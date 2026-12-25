@@ -11,6 +11,7 @@ import { DOMSerializer, Fragment, type Node as DocNode } from "@milkdown/kit/pro
 import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
+import { describe, siteOf, webAddress } from "../web-picture/address";
 import { freshHost } from "./embed-host";
 import { embedTool } from "./embed-tools";
 import { isAnimationLink, LivingPicture } from "./animation-live";
@@ -52,9 +53,14 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, aliv
   const dom = DOMSerializer.fromSchema(ctx.get(schemaCtx)).serializeFragment(blocks);
   // Pictures are linked relative to the embedded page, not this one.
   for (const img of [...dom.querySelectorAll("img")]) {
-    const picture = living(ctx, page, img);
-    if (picture) alive.push(picture);
-    else img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
+    const src = img.getAttribute("src") ?? "";
+    // One on the web is never loaded from here: it is said in words.
+    if (webAddress(src)) img.replaceWith(el("span", "kasten-web-picture-said", { textContent: `Picture: ${describe(img.alt, img.getAttribute("caption") ?? img.title)} (${siteOf(webAddress(src)!)})` }));
+    else {
+      const picture = living(ctx, page, img);
+      if (picture) alive.push(picture);
+      else img.setAttribute("src", page.url(src));
+    }
   }
   // Links inside read as page names, not as `[[brackets]]`.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {

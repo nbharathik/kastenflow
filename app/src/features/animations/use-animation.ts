@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { AnimationDoc } from "../../lib/vault/animation-types";
 import type { VaultClient } from "../../lib/vault/types";
+import { ensureMathCommands } from "../maths/commands";
 import { onAssetFiles } from "../slides/events";
 import { useWorkspace } from "../workspace/store";
 
@@ -54,7 +55,7 @@ export async function assetInputs(client: InputReader, file: AnimationFile): Pro
 export async function openAnimation(client: VaultClient, path: string): Promise<OpenAnimation> {
   const doc = await client.animation(path);
   const file = readAnimation(doc.text);
-  const [inputs, known] = await Promise.all([assetInputs(client, file), client.animationKnown(doc.codeHash).catch(() => false)]);
+  const [inputs, known] = await Promise.all([assetInputs(client, file), client.animationKnown(doc.codeHash).catch(() => false), ensureMathCommands()]);
   return { doc, file, inputs, known };
 }
 

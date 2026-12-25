@@ -79,7 +79,7 @@ export function AnimationPicture({ id, path, name, url, selected }: { id: string
         if (event.key === "Escape" && !document.fullscreenElement) leave();
       }}
     >
-      {url && <img src={url} alt={name} draggable={false} loading="lazy" decoding="async" />}
+      {url && <img className="kasten-animation-card-still" src={url} alt={name} draggable={false} loading="lazy" decoding="async" />}
       {read && (
         <Suspense fallback={null}>
           <VaultAnimation path={path} still={!alive} onKey={({ key }) => key === "Escape" && leave()} />

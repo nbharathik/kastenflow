@@ -75,7 +75,8 @@ impl Kasten {
             | AgentOp::RestoreNote { .. }
             | AgentOp::JournalDay { .. }
             | AgentOp::CreateCollection { .. }
-            | AgentOp::DuplicateDiagram { .. } => self.parity_touches(op)?,
+            | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. } => self.parity_touches(op)?,
             other => match other.path() {
                 Some(path) => (vec![path.to_owned()], 0),
                 None => (vec![], usize::from(other.creates())),
@@ -84,7 +85,7 @@ impl Kasten {
     }
 
     /// What kind of op this is for the agent modes: one that waits for review
-    /// whoever is trusted (`Always`), one over a limit that holds now (`Soft`;
+    /// whoever is trusted (`Always`, or `Person` when Autonomous does not lift it), one over a limit that holds now (`Soft`;
     /// a trusted session has had the limits lifted that trust lifts), or an
     /// ordinary one. The refusals have been made already (`refusals`).
     pub(super) fn op_class(
@@ -100,8 +101,8 @@ impl Kasten {
         {
             return self.op_class(session, place, now);
         }
-        // Skills: an instruction for every agent, so a change to one waits (not in Autonomous).
-        let class = self.skill_review_reason(op);
+        // Skills: an instruction for every agent, so a change to one waits in every mode.
+        let class = self.skill_review_reason(op)?;
         if class != OpClass::Ordinary {
             return Ok(class);
         }

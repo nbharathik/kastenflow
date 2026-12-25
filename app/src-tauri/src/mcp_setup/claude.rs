@@ -15,6 +15,9 @@ use crate::chat::cli::resolve::{Found, is_shim, resolve_with_command, shim_refus
 pub const ID: &str = "claude-code";
 const LABEL: &str = "Claude Code (also the Code tab in Claude Desktop)";
 
+/// Takes our entry off its list.
+const REMOVE: [&str; 5] = ["mcp", "remove", "kasten", "--scope", "user"];
+
 /// How long one `claude mcp` command may take: it starts Node, and may check the servers it lists.
 const WAIT: Duration = Duration::from_secs(30);
 
@@ -105,17 +108,23 @@ pub fn connect(launch: &Launch, command: &str) -> Result<String, String> {
     let add = add_args(launch);
     check_add(&found.path, &add)?;
     // An entry from before (another copy of the app, another vault) goes first: `add` does not replace one.
-    let removed = matches!(
-        run(
-            &found,
-            &["mcp", "remove", "kasten", "--scope", "user"].map(str::to_owned)
-        ),
-        Ok((Some(0), _))
-    );
+    let removed = matches!(run(&found, &REMOVE.map(str::to_owned)), Ok((Some(0), _)));
     let (code, output) = run(&found, &add).map_err(|e| not_added(&e, removed))?;
     if code == Some(0) {
         Ok("Connected Claude Code to this vault, for every folder. Start a new Claude Code session (or the Code tab in Claude Desktop) to use it.".to_owned())
     } else {
         Err(not_added(&output, removed))
+    }
+}
+
+pub fn disconnect(command: &str) -> Result<String, String> {
+    let found =
+        program(command).ok_or_else(|| "Claude Code is not on this computer.".to_owned())?;
+    match run(&found, &REMOVE.map(str::to_owned))? {
+        (Some(0), _) => Ok("Disconnected Claude Code. Sessions that are open keep the tools until you start a new one.".to_owned()),
+        (_, said) => Err(format!(
+            "Claude Code did not take the server off its list: {}",
+            said.trim().chars().take(400).collect::<String>()
+        )),
     }
 }

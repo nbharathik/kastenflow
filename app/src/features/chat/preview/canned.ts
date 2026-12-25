@@ -13,7 +13,7 @@ const INTRO = "This is the **browser preview**, so no AI answers here: this repl
 const APP = [
   "### In the desktop app",
   "",
-  "Chat talks to the **Anthropic API** or to any **OpenAI-compatible** server, such as a local vLLM server. Add one in *Settings → AI providers*; its key stays in your system keychain.",
+  "Chat talks to the **Anthropic API** or to any **OpenAI-compatible** server, such as a local vLLM server. Add one in *Settings → AI*; its key stays in your system keychain.",
   "",
   "It works through the same core ops and guardrails as MCP, in a session of its own, so it can:",
   "",

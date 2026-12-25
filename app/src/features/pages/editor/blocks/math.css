@@ -17,15 +17,9 @@
     font-size: 1.1em;
   }
 
-  &:hover,
-  &.is-selected,
-  &.is-open {
+  /* Picked, or its field open: styles/picked.css. */
+  &:hover {
     background: var(--color-hover);
-  }
-
-  &.is-selected,
-  &.is-open {
-    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   &.is-empty {
@@ -129,6 +123,19 @@
   background: var(--color-raised);
   box-shadow: var(--shadow-pop);
   animation: kasten-math-in var(--motion-fast) var(--ease-standard);
+}
+
+.kasten-math-own {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
 }
 
 .kasten-math-field {

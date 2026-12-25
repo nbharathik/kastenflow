@@ -118,6 +118,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Off in this project": "UI only: switching smart pages on or off is the person's choice",
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
+  "Use as an AI skill": "UI only: a person chooses which pages their agents follow",
+  "Stop using as a skill": "UI only: a person chooses which pages their agents follow",
   "Write this page as a talk": "tool exists: set_note_meta; layout talk",
   "Show as a plain page": "tool exists: set_note_meta; layout without a value",
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
@@ -136,6 +138,7 @@ export const PAGE_MENU_PLUGINS: Readonly<Record<string, Parity>> = {
 export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "trash-page": "tool exists: trash_note",
   "rename-page": "tool exists: rename_note",
+  "page-skill": "UI only: a person chooses which pages their agents follow",
   "lock-page": "UI only: a page is locked and unlocked by a person only",
   "favourite-page": "UI only: a favourite is kept on this computer",
   "copy-link": "UI only: the clipboard",
@@ -153,6 +156,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "talk-page": "tool exists: set_note_meta; layout talk",
   "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
+  "open-link": "UI only: follows a link; an agent reads the page it names with read_note",
   "save-template": "tool exists: create_template; waits for review",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
   "ask-page": "UI only: opens the assistant panel",
@@ -169,6 +173,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "agent-tint": "UI only: the way the page is shown",
   "page-comments": "tool exists: add_comment, list_comments, resolve_comment",
   "highlight-selection": "UI only: a person's own reading mark on a page kept from the web; add_comment with a quote points at words",
+  "open-highlight": "UI only: opens a popup on the page",
 };
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */

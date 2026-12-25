@@ -2,6 +2,7 @@
 // comes back into the text.
 
 import { TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { isTalkComment } from "../talk/model";
 
@@ -14,12 +15,14 @@ function onFirstLine(state: EditorState): boolean {
   return true;
 }
 
-/** Puts the caret at the end of the title. False when there is a line above, or no title to write in. */
-export const upToTitle: Command = (state, _dispatch, view) => {
-  if (!view || !onFirstLine(state) || !view.endOfTextblock("up")) return false;
+/** Puts the caret at the end of the title. False when there is none to write in. */
+export function goToTitle(view: EditorView): boolean {
   const title = view.dom.closest(".kasten-page")?.querySelector<HTMLTextAreaElement>("textarea.kasten-page-title");
   if (!title || title.readOnly || title.disabled) return false;
   title.focus();
   title.setSelectionRange(title.value.length, title.value.length);
   return true;
-};
+}
+
+/** Up on the first line. False when there is a line above. */
+export const upToTitle: Command = (state, _dispatch, view) => view !== undefined && onFirstLine(state) && view.endOfTextblock("up") && goToTitle(view);

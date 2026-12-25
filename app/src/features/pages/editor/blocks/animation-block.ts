@@ -217,7 +217,7 @@ const animationView = $view(imageBlock.node, (ctx) => {
       views.set(block.dom, block);
       return block;
     }
-    // Any other picture is Crepe's: its view stands before this one in the list.
+    // Any other picture has the view that stands before this one in the list.
     const crepe = ctx.get(nodeViewCtx).findLast(([name, make]) => name === BLOCK && make !== draw)![1];
     const picture = crepe(node, view, getPos, decorations, inner);
     const update = picture.update?.bind(picture);

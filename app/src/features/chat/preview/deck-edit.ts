@@ -130,6 +130,26 @@ export async function change(text: string, made: Plan, author: Author): Promise<
   }
 }
 
+/** Gives each of the slides the engine's first idea for another look, where it has one, and marks the work as the author's. No word changes. */
+export async function redesign(text: string, slides: readonly string[], author: Author): Promise<{ text: string; changed: string[] }> {
+  await loadSlides();
+  const engine = DeckEngine.open(text);
+  try {
+    const changed: string[] = [];
+    for (const slide of slides) {
+      const [idea] = engine.ideas(slide);
+      if (!idea) continue;
+      engine.apply("rearrange_slide", { slide, look: idea.look });
+      changed.push(slide);
+    }
+    const saved = JSON.parse(engine.save()) as Record<string, unknown>;
+    for (const id of changed) markWork(saved, id, engine.deck.slides.find((s) => s.id === id)?.elements.map((e) => e.id) ?? [], author);
+    return { text: canonical(saved), changed };
+  } finally {
+    engine.dispose();
+  }
+}
+
 /** Lint on a deck's text, as `lint_deck` counts it. */
 export async function check(text: string): Promise<Checked> {
   await loadSlides();

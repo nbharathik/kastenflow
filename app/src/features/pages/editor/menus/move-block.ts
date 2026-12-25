@@ -11,6 +11,7 @@ import { Fragment, type Node, type NodeType } from "@milkdown/kit/prose/model";
 import { NodeSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { insertPoint } from "@milkdown/kit/prose/transform";
 
+import { isTitle } from "../blocks/titles";
 import { besideRiders, putRiders, ridersOf, takeRiders } from "../talk/riders";
 import { isList, type BlockAt } from "./units";
 
@@ -51,6 +52,26 @@ export function asItemOf(item: Node, list: NodeType): Node {
   return item.type.create(attrs, item.content, item.marks);
 }
 
+/** Where items go that land right beside a list of their kind: into it, as the file has them in one list anyway. */
+export function listBeside(doc: Node, at: number, list: NodeType): number | null {
+  const { nodeBefore, nodeAfter } = doc.resolve(at);
+  if (nodeBefore?.type === list) return at - 1;
+  return nodeAfter?.type === list ? at + 1 : null;
+}
+
+/** Takes out the one empty line of a toggle, a callout, a quote or a column that a block has just landed in at `pos`:
+ * it was only there to be written on. */
+export function dropBlankLine(tr: Transaction, pos: number, landed: number): void {
+  const $pos = tr.doc.resolve(pos);
+  const holder = $pos.parent;
+  const first = holder.firstChild && isTitle(holder.firstChild) ? 1 : 0;
+  if ($pos.depth === 0 || isList(holder) || holder.type.name === "list_item" || holder.childCount !== first + landed + 1) return;
+  const index = $pos.index();
+  const at = index > first ? first : index + landed;
+  const blank = holder.maybeChild(at);
+  if (blank?.type.name === "paragraph" && blank.content.size === 0) tr.delete($pos.posAtIndex(at), $pos.posAtIndex(at) + blank.nodeSize);
+}
+
 export interface Landing {
   /** Where to insert, and what. */
   pos: number;
@@ -68,12 +89,16 @@ export function landing(doc: Node, at: number, node: Node, from: NodeType | null
   const index = $at.index();
   const nodes = doc.type.schema.nodes;
   const item = nodes.list_item;
+  // Columns stand on the page itself only.
+  if (node.type.name === "columns" && $at.depth > 0) return null;
   if (parent.canReplaceWith(index, index, node.type)) {
     const placed = isList(parent) && node.type === item ? asItemOf(node, parent.type) : node;
     return { pos: at, node: placed, select: at };
   }
   if (node.type === item) {
     const list = from ?? nodes.bullet_list!;
+    const beside = listBeside(doc, at, list);
+    if (beside !== null) return { pos: beside, node: asItemOf(node, list), select: beside };
     const wrapped = list.create(null, asItemOf(node, list));
     if (parent.canReplaceWith(index, index, list)) return { pos: at, node: wrapped, select: at + 1 };
   }
@@ -112,7 +137,10 @@ export function moveBlockTo(state: EditorState, from: BlockAt, to: number): Tran
   if (land.split) tr.split(land.pos);
   const at = land.split ? land.pos + 1 : land.pos;
   tr.insert(at, land.node);
-  const select = land.select + (land.split ? 1 : 0) + putRiders(tr, riders, at, at + land.node.nodeSize);
+  const by = putRiders(tr, riders, at, at + land.node.nodeSize);
+  const steps = tr.steps.length;
+  if (doc.resolve(target).parent !== $from.parent) dropBlankLine(tr, at, 1);
+  const select = tr.mapping.slice(steps).map(land.select + (land.split ? 1 : 0) + by);
   if (NodeSelection.isSelectable(tr.doc.nodeAt(select)!)) tr.setSelection(NodeSelection.create(tr.doc, select));
   return tr.setMeta("uiEvent", "drop");
 }

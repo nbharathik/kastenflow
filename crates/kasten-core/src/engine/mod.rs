@@ -17,7 +17,7 @@ mod ai_actions;
 mod animation_agent;
 mod animations;
 mod annotations;
-mod asset_add;
+pub(crate) mod asset_add;
 mod asset_files;
 mod asset_meta;
 mod asset_tables;
@@ -64,12 +64,14 @@ mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
+mod happened;
 mod health;
 mod highlight_cards;
 mod history_rescue;
 mod init;
 mod journals;
 mod keep_one;
+mod keep_pictures;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -80,6 +82,7 @@ mod latex_export;
 mod latex_figures;
 mod latex_files;
 mod latex_more;
+mod latex_pack;
 mod latex_preview;
 mod latex_send;
 mod latex_send_agent;
@@ -91,6 +94,7 @@ mod link_checks;
 mod links;
 mod live_config;
 mod marks;
+mod math_macros;
 mod ops;
 mod packing;
 mod page_edit;
@@ -127,6 +131,7 @@ mod setup_skeleton;
 mod setup_things;
 mod setups;
 mod skill_review;
+mod skills_add;
 mod smart;
 mod smart_agent;
 mod smart_author;
@@ -139,6 +144,11 @@ mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
 pub use smart_switch::{PROJECT_KEY as SMART_PROJECT_KEY, ProjectSmart, SMART_PLUGIN};
 pub use smart_template::{SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+mod source_files;
+pub use source_files::SourceRenamed;
+mod source_links;
+mod source_marks;
+mod source_notes;
 mod sources;
 mod stage;
 mod studio;
@@ -166,6 +176,7 @@ mod verify;
 mod verify_names;
 mod versions;
 mod view_order;
+mod voice;
 mod wake;
 mod walk_memo;
 
@@ -200,12 +211,14 @@ pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
+pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -221,12 +234,15 @@ pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
 pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
+pub use skills_add::SkillChoice;
+pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
+pub use voice::{Voice, VoiceTake};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
 /// How long typing or outside edits must pause before they are committed.
@@ -553,6 +569,8 @@ impl Kasten {
                 // for a person's batch as for an agent's.
                 if actor.is_agent() || op == "batch" {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
             // A mode set for a project that is gone is not one for a new

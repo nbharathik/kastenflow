@@ -138,7 +138,7 @@ pub fn send_cli(
     }
     let blocks = request.blocks;
     let begun = chats.begin_on(&chat, Instant::now(), &today, Some(blocks), |day| {
-        prompt::system_with(day, blocks)
+        prompt::system(&kasten, day, blocks)
     })?;
     let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
     chats.started(&chat, &request, &ids);
@@ -208,6 +208,7 @@ pub fn send_cli(
                 events: Arc::clone(&events),
                 chat: chat.clone(),
                 turn: begun.turn.clone(),
+                session: begun.session.id.clone(),
                 cancel: Arc::clone(&begun.cancel),
                 text: text.clone(),
                 blocks,

@@ -124,6 +124,15 @@ describe("the preview's chat about a slide", () => {
     expect(said(short.events)).toContain("already short: I changed nothing");
   });
 
+  it("gives slides another look when asked to improve the design, and changes no other slide", async () => {
+    const { vault, path, text } = await open();
+    const { events } = await ask(vault, [chip(path)], "Improve the design of slide 2.");
+    expect(tools(events)).toEqual(["get_slide", "update_elements", "lint_deck"]);
+    const [was, now] = [JSON.parse(text), JSON.parse((await vault.deck(path)).text)];
+    const changed = now.slides.filter((s: unknown, i: number) => JSON.stringify(s) !== JSON.stringify(was.slides[i])).map((s: { id: string }) => s.id);
+    expect(changed).toEqual([SLIDE]);
+  });
+
   it("checks the deck when asked to, and changes nothing", async () => {
     const { vault, path, text } = await open();
     const { events } = await ask(vault, [chip(path, BODY)], "Check the deck and fix what lint reports");

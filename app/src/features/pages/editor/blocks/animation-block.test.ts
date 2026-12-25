@@ -52,11 +52,13 @@ describe("an animation in a page", () => {
     expect(editor.save()).toBe(body);
   });
 
-  it("leaves every other picture to the editor, and an animation of the web is only a picture", () => {
+  it("leaves every other picture to the editor, and an animation of the web is a card like any picture there", () => {
     const body = "![Photo](../assets/p.png)\n\n![](https://example.org/x.animation.svg)\n";
     editor.open(body);
     expect(mount).not.toHaveBeenCalled();
-    expect(editor.view.dom.querySelectorAll(".milkdown-image-block")).toHaveLength(2);
+    expect(editor.view.dom.querySelectorAll(".milkdown-image-block")).toHaveLength(1);
+    // One on the web is not loaded, as every picture there.
+    expect(editor.view.dom.querySelectorAll(".kasten-web-picture")).toHaveLength(1);
     expect(editor.save()).toBe(body);
   });
 

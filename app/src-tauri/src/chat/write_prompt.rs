@@ -5,7 +5,8 @@
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use kasten_core::widget;
+use kasten_core::skills::SkillFilter;
+use kasten_core::{Kasten, widget};
 use serde::Deserialize;
 
 use super::animation;
@@ -63,6 +64,36 @@ pub(super) fn system(action: WriteAction) -> Cow<'static, str> {
         }
         _ => SYSTEM.into(),
     }
+}
+
+/// The most of the user's own skills sent with a request, in characters.
+const SKILLS_MOST: usize = 6_000;
+
+/// The user's active skills for pages, whole, as a request for a page's text
+/// takes them: it has no tools to read them with. Empty when there are none.
+pub fn skills_for_pages(kasten: &Kasten) -> String {
+    let filter = SkillFilter {
+        for_: Some("pages".to_owned()),
+        active_only: true,
+        ..Default::default()
+    };
+    let mut out = String::new();
+    for skill in kasten.skills(&filter).unwrap_or_default() {
+        let Ok(page) = kasten.skill_body(&skill.path) else {
+            continue;
+        };
+        let body = page.body.trim();
+        if body.is_empty() || out.chars().count() + body.chars().count() > SKILLS_MOST {
+            continue;
+        }
+        out.push_str(&format!("\n\n## {}\n\n{body}", skill.title));
+    }
+    if out.is_empty() {
+        return out;
+    }
+    format!(
+        "\n\nThe user wrote these skills, which say how to write for them. Follow the ones that fit.{out}"
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

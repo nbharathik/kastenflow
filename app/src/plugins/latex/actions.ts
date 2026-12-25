@@ -13,6 +13,8 @@ export interface ViewActions {
   build(): void;
   stop(): void;
   exportPdf(): void;
+  /** Checks the paper and packs it in a zip to hand in. */
+  handIn?(): void;
   syncToPdf(): void;
   toggleAuto(): void;
   toggleFiles(): void;

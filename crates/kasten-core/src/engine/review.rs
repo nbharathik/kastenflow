@@ -240,8 +240,11 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => (None, None, self.parity_words(op, &title)),
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
                 (None, None, self.reshape_words(op, &title))

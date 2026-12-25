@@ -6,6 +6,7 @@ import { say } from "../../../../lib/say";
 import { iconElement } from "../../../../ui/icon-dom";
 import type { IconName } from "../../../../ui/icons";
 import { occludeElement } from "../../../browser/occlusion";
+import { formatBinding, isMac } from "../../../shortcuts/keymap";
 import { el, type Rect } from "./dom";
 import { composing } from "./ime";
 
@@ -17,9 +18,9 @@ export interface MenuItem {
   icon?: string;
   /** Extra classes on the icon box, e.g. to tint a colour swatch. */
   iconClass?: string;
-  /** Draws an `icon:name` inside the icon box, as Notion's block choices are. */
+  /** Draws an `icon:name` in the place of the icon box, so that it lines up with the swatches of the same menu. */
   boxed?: boolean;
-  /** Right-aligned hint, such as the Markdown shortcut. */
+  /** Right-aligned hint: the Markdown to type, or a key such as `Mod+Alt+0`, which is shown as this system writes it. */
   hint?: string;
   /** Longer help, shown as a tooltip. */
   description?: string;
@@ -36,6 +37,8 @@ export interface MenuItem {
 export interface MenuSection {
   title?: string;
   items: MenuItem[];
+  /** Shown instead of the menu's own `emptyText` when there is nothing to pick. */
+  empty?: string;
 }
 
 export interface PopoverOptions {
@@ -55,6 +58,10 @@ export interface PopoverOptions {
 const GAP = 4;
 const MARGIN = 8;
 const PREFERRED_BELOW = 220;
+/** With less room than this on its side of the line, the menu goes to the other one. */
+const LEAST_ROOM = 80;
+
+const hintText = (hint: string) => (/^(?:Mod|Ctrl|Alt|Shift)\+/.test(hint) ? formatBinding(hint.replace(/^Ctrl\+/, "Mod+"), isMac()) : hint);
 
 /** A key written as `Mod-Alt-t`, `Mod-Shift-u`, `Mod-d` or `Delete`: the modifiers must be exactly those named. */
 function matchesKey(event: KeyboardEvent, key: string): boolean {
@@ -80,8 +87,13 @@ export class Popover {
   private index = 0;
   private child: Popover | null = null;
   private childIndex = -1;
+  private emptyText = "";
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
+  /** The side of the line it opened on; it stays there while the list grows and shrinks. */
+  private above: boolean | null = null;
+  /** The widest it has been: a shorter list does not make it jump sideways. */
+  private width = 0;
   /** Lets go of the area this menu covers: a browser tab's page beside it steps aside while the menu is open. */
   private uncover: () => void = () => {};
 
@@ -101,7 +113,10 @@ export class Popover {
     this.tell(true);
     this.uncover = occludeElement(this.el);
     if (options.ownKeys) window.addEventListener("keydown", this.onKey, true);
-    if (!parent) document.addEventListener("pointerdown", this.onOutside, true);
+    if (parent) return;
+    document.addEventListener("pointerdown", this.onOutside, true);
+    window.addEventListener("scroll", this.onMoved, true);
+    window.addEventListener("resize", this.onMoved);
   }
 
   get isOpen(): boolean {
@@ -112,12 +127,14 @@ export class Popover {
     return this.items[this.index];
   }
 
-  setSections(sections: MenuSection[]): void {
-    this.fill(sections);
+  /** Shows other rows. With `keepPick` (more came in for the same words) the picked row stays picked, and where it is. */
+  setSections(sections: MenuSection[], keepPick = false): void {
+    const row = this.rows[this.index];
+    this.fill(sections, keepPick && row ? { key: this.selected!.key, top: row.offsetTop - this.el.scrollTop } : null);
     this.tell();
   }
 
-  private fill(sections: MenuSection[]): void {
+  private fill(sections: MenuSection[], kept: { key: string; top: number } | null = null): void {
     this.closeChild();
     this.el.replaceChildren();
     this.items = [];
@@ -126,13 +143,17 @@ export class Popover {
       if (section.items.length === 0) continue;
       const group = el("div", "kasten-menu-section");
       group.setAttribute("role", "group");
+      if (section.title) group.setAttribute("aria-label", section.title);
       if (section.title) group.append(el("div", "kasten-menu-title", { textContent: section.title }));
       for (const item of section.items) group.append(this.renderItem(item));
       this.el.append(group);
     }
-    if (this.items.length === 0) this.el.append(el("div", "kasten-menu-empty", { textContent: this.options.emptyText ?? "No results" }));
-    this.select(0);
+    this.emptyText = sections.find((section) => section.empty)?.empty ?? this.options.emptyText ?? "No results";
+    if (this.items.length === 0) this.el.append(el("div", "kasten-menu-empty", { textContent: this.emptyText }));
+    const again = kept ? this.items.findIndex((item) => item.key === kept.key) : -1;
     this.position();
+    if (kept && again >= 0) this.el.scrollTop = this.rows[again]!.offsetTop - kept.top;
+    this.select(Math.max(0, again));
   }
 
   /** Handles a key for the menu; true when the menu used it. */
@@ -183,40 +204,39 @@ export class Popover {
    * A newer row takes the place of the last, so walking down the list never lags behind. */
   private tell(opening = false): void {
     const item = this.selected;
-    const { label, emptyText } = this.options;
-    const row = item ? `${item.label}${item.submenu ? ", opens a menu" : item.active ? ", chosen" : ""}, ${this.index + 1} of ${this.items.length}` : (emptyText ?? "No results");
+    const { label } = this.options;
+    const row = item ? `${item.label}${item.submenu ? ", opens a menu" : item.active ? ", chosen" : ""}, ${this.index + 1} of ${this.items.length}` : this.emptyText;
     say(opening && label ? `${label}: ${row}` : row, { about: "editor-menu" });
   }
 
-  /** Places the popover next to its anchor again, e.g. after the caret moved. */
+  /** Places the popover next to its anchor again, e.g. after the caret moved. It never covers the anchor. */
   position(): void {
     const anchor = this.options.anchor();
-    const style = this.el.style;
-    style.maxHeight = "";
-    const width = this.el.offsetWidth;
-    const height = this.el.offsetHeight;
+    const { style } = this.el;
     const { innerWidth, innerHeight } = window;
-    let left: number;
-    let top: number;
+    const width = this.el.offsetWidth;
     if (this.options.side) {
-      left = anchor.right + GAP;
-      if (left + width > innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - width - GAP);
-      top = Math.max(MARGIN, Math.min(anchor.top - 6, innerHeight - MARGIN - height));
-    } else {
-      left = Math.max(MARGIN, Math.min(anchor.left, innerWidth - MARGIN - width));
-      const below = innerHeight - anchor.bottom - GAP - MARGIN;
-      const above = anchor.top - GAP - MARGIN;
-      // Below the anchor, as Notion prefers, unless that leaves too little room.
-      if (height <= below || below >= Math.min(above, PREFERRED_BELOW)) {
-        top = anchor.bottom + GAP;
-        if (below > 0 && below < height) style.maxHeight = `${Math.max(below, 160)}px`;
-      } else {
-        top = Math.max(MARGIN, anchor.top - GAP - Math.min(height, above));
-        if (above < height) style.maxHeight = `${above}px`;
-      }
+      const beside = anchor.right + GAP;
+      style.left = `${beside + width > innerWidth - MARGIN ? Math.max(MARGIN, anchor.left - width - GAP) : beside}px`;
+      style.top = `${Math.max(MARGIN, Math.min(anchor.top - 6, innerHeight - MARGIN - this.el.offsetHeight))}px`;
+      return;
     }
-    style.left = `${left}px`;
-    style.top = `${top}px`;
+    if (width > this.width) {
+      this.width = width;
+      style.minWidth = `${width}px`;
+    }
+    const below = innerHeight - anchor.bottom - GAP - MARGIN;
+    const above = anchor.top - GAP - MARGIN;
+    // Below the anchor, as Notion prefers, unless that leaves too little room.
+    this.above ??= this.el.offsetHeight > below && below < Math.min(above, PREFERRED_BELOW);
+    // Only the page scrolling the line to an edge moves the menu to the other side.
+    const [room, other] = this.above ? [above, below] : [below, above];
+    if (room < LEAST_ROOM && other > room) this.above = !this.above;
+    style.left = `${Math.max(MARGIN, Math.min(anchor.left, innerWidth - MARGIN - width))}px`;
+    // Above, it hangs from the line by its lower edge, so a shorter list stays beside the line.
+    style.top = this.above ? "auto" : `${anchor.bottom + GAP}px`;
+    style.bottom = this.above ? `${innerHeight - anchor.top + GAP}px` : "auto";
+    style.maxHeight = `min(60vh, 440px, ${Math.max(this.above ? above : below, 0)}px)`;
   }
 
   close(): void {
@@ -227,6 +247,8 @@ export class Popover {
     this.uncover();
     this.el.remove();
     window.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("scroll", this.onMoved, true);
+    window.removeEventListener("resize", this.onMoved);
     document.removeEventListener("pointerdown", this.onOutside, true);
     this.options.onClose?.();
   }
@@ -239,13 +261,13 @@ export class Popover {
     if (item.description) row.title = item.description;
     if (item.icon?.startsWith("icon:")) {
       const glyph = el("span", item.boxed ? "kasten-menu-icon" : "kasten-menu-glyph");
-      glyph.append(iconElement(item.icon.slice(5) as IconName, item.boxed ? 14 : 16));
+      glyph.append(iconElement(item.icon.slice(5) as IconName, 16));
       row.append(glyph);
     } else if (item.icon !== undefined) {
       row.append(el("span", `kasten-menu-icon${item.iconClass ? ` ${item.iconClass}` : ""}`, { textContent: item.icon }));
     }
     row.append(el("span", "kasten-menu-label", { textContent: item.label }));
-    const hint = item.submenu ? "›" : item.active ? "✓" : item.hint;
+    const hint = item.submenu ? "›" : item.active ? "✓" : item.hint && hintText(item.hint);
     if (hint) row.append(el("span", `kasten-menu-hint${item.active && !item.submenu ? " is-check" : ""}`, { textContent: hint }));
     if (item.submenu) row.setAttribute("aria-haspopup", "menu");
     // Pointer movement, not scrolling under a still pointer, moves the selection.
@@ -268,7 +290,9 @@ export class Popover {
     if (!row) return;
     row.classList.add("is-selected");
     row.setAttribute("aria-current", "true");
-    row.scrollIntoView({ block: "nearest" });
+    // The first row brings its section's title with it.
+    if (index === 0) this.el.scrollTop = 0;
+    else row.scrollIntoView({ block: "nearest" });
   }
 
   private pickAt(index: number): void {
@@ -334,6 +358,13 @@ export class Popover {
       event.preventDefault();
       event.stopPropagation();
     }
+  };
+
+  /** The page scrolled, or the window changed: the menu goes with its line, and a flyout with its row. */
+  private readonly onMoved = (event: Event) => {
+    const inside = event.target instanceof Node && this.contains(event.target);
+    if (!inside) this.position();
+    this.child?.onMoved(event);
   };
 
   private readonly onOutside = (event: Event) => {

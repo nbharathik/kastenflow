@@ -1,0 +1,52 @@
+/* "Hand in": the check, what goes in the zip, and what stays out. */
+.latex-pack.ui-dialog {
+  width: min(100%, 540px);
+  font-size: var(--text-13);
+}
+.latex-pack h3 {
+  margin: 4px 0;
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+.latex-pack-about,
+.latex-pack-at {
+  color: var(--color-muted);
+}
+.latex-pack-list,
+.latex-pack-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 32vh;
+  overflow: auto;
+}
+.latex-pack-list button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.latex-pack-list button:hover {
+  background: var(--color-hover);
+}
+.latex-pack-files li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 8px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.latex-pack-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.latex-pack-error {
+  color: var(--color-danger);
+}

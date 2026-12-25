@@ -1,6 +1,7 @@
 // The slash menu, as in Notion: type "/" at the start of a block or after a
 // space, keep typing to filter, pick with Enter or a click. Picking removes
-// the "/query" text and changes the block; Escape keeps the text as typed.
+// the "/query" text and changes the block; Escape keeps the text as typed. A "/"
+// that the "+" beside a block put in goes again when nothing is picked.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
@@ -8,9 +9,9 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { openAi } from "../ai/ai";
-import type { Rect } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { Popover, type MenuSection } from "../ui/popover";
+import { writtenRect } from "../ui/written";
 import { filesOf } from "../files";
 import { linksOf } from "../links";
 import { insertFiles, pickFiles } from "../paste-files";
@@ -22,20 +23,23 @@ import { startAnimation } from "./animate";
 import { askForBlock } from "../widgets/ask-place";
 import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
-import { matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
+import { goesOn, matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
 import { placeEmbed, startLink } from "./mention";
+import { whenLeft, withoutMark } from "./own-mark";
 import { isFixedText } from "./places";
-import { recentChoices, rememberPick } from "./recents";
+import { habit, recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
 
 interface SlashState {
   /** Where the "/" is while the menu is open. */
   from: number | null;
+  /** The "/" was not typed: the "+" handle put it there. */
+  ours?: boolean;
 }
 
-type SlashMeta = { open: number } | { close: true };
+type SlashMeta = { open: number; ours?: boolean } | { close: true };
 
 export const slashKey = new PluginKey<SlashState>("KASTEN_SLASH");
 
@@ -61,7 +65,7 @@ export function slashAllowed(state: EditorState, pos: number): boolean {
 function nextState(tr: Transaction, prev: SlashState, state: EditorState, choices: () => readonly Choice[]): SlashState {
   const meta = tr.getMeta(slashKey) as SlashMeta | undefined;
   if (meta && "close" in meta) return CLOSED;
-  if (meta && "open" in meta) return { from: meta.open };
+  if (meta && "open" in meta) return { from: meta.open, ours: meta.ours };
   if (prev.from === null) return prev;
   const mapped = tr.mapping.mapResult(prev.from, 1);
   const from = mapped.pos;
@@ -71,14 +75,14 @@ function nextState(tr: Transaction, prev: SlashState, state: EditorState, choice
   const query = doc.textBetween(from + 1, selection.head, "\n", "￼");
   // A space right after "/", or one after a query that finds nothing, means plain text.
   if (/^\s/.test(query) || query.length > MAX_QUERY) return CLOSED;
-  if (/\s$/.test(query) && matchChoices(choices(), query).length === 0) return CLOSED;
-  return { from };
+  if (/\s$/.test(query) && !goesOn(choices(), query)) return CLOSED;
+  return { from, ours: prev.ours };
 }
 
 /** Types a "/" at `pos` (inside an empty or new block) and opens the menu, as the "+" handle does. */
 export function startSlash(view: EditorView, pos: number): void {
   const tr = view.state.tr.insertText("/", pos);
-  tr.setSelection(TextSelection.create(tr.doc, pos + 1)).setMeta(slashKey, { open: pos } satisfies SlashMeta);
+  tr.setSelection(TextSelection.create(tr.doc, pos + 1)).setMeta(slashKey, { open: pos, ours: true } satisfies SlashMeta);
   view.dispatch(tr.scrollIntoView());
   view.focus();
 }
@@ -171,7 +175,7 @@ interface Offers {
  * first otherwise. "Template…", the animations and "Ask for a block" only when the page can take them. */
 function sections(query: string, pick: (choice: Choice) => void, choices: readonly Choice[], { templates, nested, animations, asks }: Offers): MenuSection[] {
   // Columns do not nest, so the entries are not offered inside one.
-  const found = matchChoices(choices, query).filter(
+  const found = matchChoices(choices, query, habit).filter(
     (choice) =>
       (templates || choice.action.type !== "template") &&
       (asks || choice.key !== "ask-block") &&
@@ -208,7 +212,7 @@ class SlashMenuView {
     const offers = { templates, nested, animations: takesAnimations(this.view), asks: linksOf(this.ctx).canAskForBlock?.() ?? false };
     if (!this.popover) {
       this.popover = new Popover(sections(query, this.pick, choicesOf(this.ctx), offers), {
-        anchor: () => this.caretRect(),
+        anchor: () => writtenRect(this.view, slashKey.getState(this.view.state)?.from),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
@@ -233,6 +237,11 @@ class SlashMenuView {
       return false;
     }
     return this.popover.handleKey(event);
+  }
+
+  /** The keyboard is somewhere else now. */
+  leave(): void {
+    if (this.popover) this.close();
   }
 
   destroy(): void {
@@ -269,16 +278,6 @@ class SlashMenuView {
     this.query = null;
     popover?.close();
   }
-
-  private caretRect(): Rect {
-    const from = slashKey.getState(this.view.state)?.from;
-    try {
-      if (from != null) return this.view.coordsAtPos(from);
-    } catch {
-      // No layout (tests) or a stale position: fall back to the editor's corner.
-    }
-    return this.view.dom.getBoundingClientRect();
-  }
 }
 
 export const slashMenu = $prose((ctx) => {
@@ -289,6 +288,10 @@ export const slashMenu = $prose((ctx) => {
     state: {
       init: () => CLOSED,
       apply: (tr, prev, _old, state) => nextState(tr, prev, state, () => choicesOf(ctx)),
+    },
+    appendTransaction(trs, old, state) {
+      const was = slashKey.getState(old);
+      return was?.ours && was.from !== null && slashKey.getState(state)?.from === null ? withoutMark(trs, state, was.from, "/") : null;
     },
     props: {
       handleTextInput(view, from, to, text) {
@@ -305,6 +308,11 @@ export const slashMenu = $prose((ctx) => {
           const used = menus.get(view)?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;
+        },
+        // Going elsewhere with the keyboard closes the menu, as a click elsewhere does.
+        blur: (view) => {
+          whenLeft(view, () => menus.get(view)?.leave());
+          return false;
         },
       },
     },

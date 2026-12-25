@@ -14,7 +14,7 @@
   position: absolute;
   inset: 0;
 }
-.kasten-animation-card:has(> .ka) > img,
+.kasten-animation-card:has(> .ka) > .kasten-animation-card-still,
 .kasten-animation-card > [aria-hidden="true"] {
   display: none;
 }
