@@ -97,12 +97,12 @@
   margin: 6px 0;
   padding: 4px 0 6px;
   border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 1px transparent;
+  border: 1px solid transparent;
   /* Room for the names of the two sides, which stay in sight. */
   scroll-margin: 44px 0 12px;
 
   &[data-current] {
-    box-shadow: 0 0 0 1px var(--color-line-strong);
+    border-color: var(--color-line-strong);
   }
 
   &:focus-visible {
