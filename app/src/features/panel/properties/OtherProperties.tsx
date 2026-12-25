@@ -1,10 +1,12 @@
-// Properties no tag schema names, edited as text, and "Add property".
+// Properties no tag schema names, edited as text, or as a day where one stands,
+// and "Add property".
 
 import { useState, type FormEvent } from "react";
 
+import { DateField } from "../../../ui/DateField";
 import { useWorkspace } from "../../workspace/store";
 import { InlineInput } from "./fields";
-import { asText, editableAsText, fromText, validKey } from "./values";
+import { asText, editableAsText, fromText, isDate, validKey } from "./values";
 
 interface OtherPropertiesProps {
   keys: string[];
@@ -46,7 +48,9 @@ export function OtherRows({ keys, props, onSave }: OtherPropertiesProps) {
     <div key={key} className="kasten-prop">
       <dt title={key}>{key}</dt>
       <dd>
-        {editableAsText(props[key]) ? (
+        {isDate(props[key]) ? (
+          <DateField value={props[key]} label={key} time className="kasten-prop-input" placeholder="Empty" onChange={(day) => onSave(key, day ?? "")} />
+        ) : editableAsText(props[key]) ? (
           <InlineInput value={asText(props[key])} label={key} onCommit={(text) => onSave(key, fromText(text, props[key]))} />
         ) : (
           <code className="kasten-prop-raw" title="Edit this value in the Markdown file">

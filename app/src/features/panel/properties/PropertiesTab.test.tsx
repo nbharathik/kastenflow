@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { shownDay } from "../../../lib/typed-day";
 import { pageFor } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -40,7 +41,7 @@ describe("Properties tab", () => {
     await openWithPanel(vault, PATH, "details");
     const paper = await screen.findByRole("region", { name: "#paper properties" });
     expect((within(paper).getByRole("combobox", { name: "status" }) as HTMLSelectElement).value).toBe("Idea");
-    expect((within(paper).getByLabelText("deadline") as HTMLInputElement).value).toBe("2026-12-01");
+    expect((within(paper).getByLabelText("deadline") as HTMLInputElement).value).toBe(shownDay("2026-12-01"));
     expect((within(paper).getByLabelText("done") as HTMLInputElement).type).toBe("checkbox");
     expect((within(paper).getByLabelText("pages") as HTMLInputElement).type).toBe("number");
     expect(within(paper).getByRole("option", { name: "—" })).toBeTruthy();
@@ -161,7 +162,7 @@ describe("Properties tab", () => {
     await openWithPanel(vault, PATH, "details");
     const paper = await screen.findByRole("region", { name: "#paper properties" });
     const deadline = within(paper).getByLabelText("deadline") as HTMLInputElement;
-    expect(deadline.value).toBe("2026-12-01");
+    expect(deadline.value).toBe(shownDay("2026-12-01T17:00"));
     fireEvent.change(deadline, { target: { value: "2026-12-03" } });
     await act(async () => fireEvent.blur(deadline));
     await expect.poll(text).toMatch(/\n {2}deadline: "?2026-12-03T17:00"?\n/);
