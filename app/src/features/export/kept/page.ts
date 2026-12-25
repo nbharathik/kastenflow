@@ -43,7 +43,7 @@ const all = (how: Kept, but: Partial<Record<PageWay, Kept>> = {}): PageRow["ways
 const plain = (words: string): Kept => ["simpler", words];
 
 /** The widgets of the slash menu. */
-const WIDGETS = ["ask-block", "counter", "progress", "clock", "countdown", "timer", "habit", "button", "task-list", "page-list", "live-number", "chart", "calculator"] as const;
+const WIDGETS = ["ask-block", "counter", "progress", "clock", "countdown", "timer", "habit", "button", "task-list", "page-list", "live-number", "chart", "calculator", "form"] as const;
 
 export const PAGE_KINDS = {
   text: { label: "Text, bold, italic, underlined, struck out", blocks: ["paragraph"], inline: ["text", "strong", "em", "del", "u", "break"], slash: ["text"], probe: "Plainwords", ways: all("itself") },

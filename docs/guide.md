@@ -5,7 +5,6 @@ file in one folder you choose, the *vault*, and every change is kept in the vaul
 history. This page gets you going. Each part ends with the guide that knows more.
 
 New since the last version? See [What is new](whats-new.md).
-- [What each export keeps](exports.md): PDF, Word, web page, Markdown and PowerPoint, kind by kind
 
 ## The first five minutes
 
@@ -24,7 +23,6 @@ and **Show me** points at the place.
 ![Home. On the left the sidebar with the views, projects and pages; in the middle a line to write in and what to go on with; on the right what needs an answer, the projects and an old note that came back](screenshots/home.webp)
 
 Four keys are enough to begin:
-- **Export a project…** (the palette, a project card's menu, a project's row in the sidebar, or Settings → Vault) opens the export window. There a project becomes one PDF, one Word file, a folder of web pages or a folder of Markdown files, with a preview and working links ([What each export keeps](exports.md)). Its choice **Folder** makes a copy to bring into another vault, and shows what will be written before it writes anything: the project's pages, whiteboards and decks, the pictures and PDFs they use with their highlights, the tag schemas their notes use, and the works they cite as a `references.bib`. Files that were brought into the project but that none of its pages links to are listed with a tick: they go along unless you take it away, and then the folder says how many were left out. The history, `.kasten/`, the trash, chats and settings are never included. It writes into a new or empty folder outside the vault, with a manifest that records every file's size and checksum, so a damaged or edited bundle is refused on the way in.
 
 | Keys | What they do |
 | --- | --- |
@@ -174,7 +172,7 @@ KastenFlow says so and keeps what you wrote.
 | Start | [What is new](whats-new.md), [All keys](keys.md), [Coming from another app](import.md) |
 | Write | [Pages](pages.md), [Keys while you write](writing-keys.md), [Tables and databases](databases.md), [Widgets](widgets.md), [Smart pages](smart-pages.md) |
 | Plan and find | [Your day](day.md), [Projects](projects.md), [Whiteboards and diagrams](whiteboards.md), [Find things again](search.md) |
-| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md) |
+| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md), [What each export keeps](exports.md) |
 | Read | [Papers and references](papers.md), [Keep things from the web](captures.md), [LaTeX](latex.md) |
 | Safe and everywhere | [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-phone.md) |
 | AI and plugins | [The chat](chat.md), [Agents](agents.md), [Automations](automations.md), [MCP tools](mcp-tools.md), [Plugins](plugins.md) |
