@@ -59,11 +59,13 @@ export interface ViewBarProps {
   onEditProperties?(): void;
   /** Renames the tag, or merges it with another. */
   onRenameTag?(): void;
+  /** What else "More" has for the view as a whole. */
+  own?: readonly MenuEntry[];
 }
 
 type Open = "filter" | "add" | "properties" | null;
 
-export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onNewForm, onForms, onAddExisting, onSaveProperties, onEditProperties, onRenameTag }: ViewBarProps) {
+export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onNewForm, onForms, onAddExisting, onSaveProperties, onEditProperties, onRenameTag, own }: ViewBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const propertiesButton = useRef<HTMLButtonElement>(null);
@@ -169,7 +171,7 @@ export function ViewBar({ view, schema, shown, total, rows, onChange, find, subI
             onClick={() => setOpen(open === "properties" ? null : "properties")}
           />
         )}
-        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onForms, onRenameTag })}>
+        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onForms, onRenameTag, own })}>
           <Icon name="more" className="size-[17px]" />
         </Menu>
         {onNew && (
