@@ -3,6 +3,7 @@
 // answer streams in.
 
 import type { ChatRequest, ContextChip } from "../types";
+import { blockReply } from "./block-reply";
 
 /** Text to stream, or a card to make as a tool call. */
 export type Step = string | { card: string };
@@ -68,7 +69,9 @@ export function cardTitle(text: string): string {
 }
 
 /** The answer to a message, in order. */
-export function replyFor(request: Pick<ChatRequest, "text" | "context">): Step[] {
+export function replyFor(request: Pick<ChatRequest, "text" | "context" | "blocks">): Step[] {
+  const block = request.blocks === "off" ? null : blockReply(request.text);
+  if (block) return [block];
   const steps: Step[] = [INTRO + contextLine(request.context) + APP];
   if (MENTIONS_CARD.test(request.text)) steps.push("Here is a tool call, made for real in this preview:\n\n", { card: cardTitle(request.text) });
   else steps.push(HINT);

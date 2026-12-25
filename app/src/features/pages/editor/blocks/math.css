@@ -1,5 +1,5 @@
-/* Math in pages (math-view.ts). KaTeX's own stylesheet comes with Crepe's
-   latex.css (styles/crepe.css). */
+/* Math in pages (math-view.ts). KaTeX's own stylesheet comes with KaTeX
+   (katex-draw.ts). */
 
 .kasten-page-editor .kasten-math {
   display: inline-block;
@@ -103,6 +103,17 @@
 
   & .katex-display {
     margin: 0;
+  }
+}
+
+/* The room of a formula KaTeX has not drawn yet (math-room.ts), in KaTeX's sizes of text. */
+.kasten-math-room {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 1.1em;
+
+  .kasten-math-preview > & {
+    font-size: 1.21em;
   }
 }
 

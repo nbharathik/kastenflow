@@ -18,9 +18,34 @@ const host = process.env.TAURI_DEV_HOST;
 const page = (name: string) => normalizePath(fileURLToPath(new URL(name, import.meta.url)));
 const pages = { main: page("index.html"), capture: page("capture.html"), presenter: page("presenter.html") };
 
+// The views opened most, with the modules that load as each one opens: together these come in a few files (start-files.ts).
+const at = (...names: string[]) => names.map((name) => page(`src/features/${name}.tsx`));
+const views = {
+  // A journal shows its days as pages, so it needs no files of its own.
+  page: at("workspace/page/NotePage"),
+  deck: at("slides/DeckView"),
+  board: at("boards/canvas/BoardCanvas"),
+  home: at("home/Schedule", "home/ExtraCards", "home/AgentsToday"),
+  thumbs: at("home/ThumbCards"),
+  inbox: at("inbox/Inbox"),
+  calendar: at("calendar/CalendarView"),
+  library: at("library/LibraryView"),
+  settings: at("workspace/views/settings/SettingsWindow"),
+  tasks: at("tasks/TasksView"),
+  boards: at("boards/BoardsHome"),
+  slides: at("slides/SlidesHome"),
+  tags: at("tags/TagDatabase"),
+  chat: at("chat/ChatDock"),
+  panel: at("panel/RightPanel"),
+  // The browser preview's vault, so that opening it does not load a view it shares a part with.
+  preview: [page("src/features/workspace/preview/connect-preview.ts")],
+};
+/** KaTeX loads with the first formula; the reader of `$…$` only mentions it. */
+const apart = /[\\/]node_modules[\\/]katex[\\/]/;
+
 export default defineConfig({
   // drawioDev serves the real diagram editor to the preview, when it was unpacked into public/drawio, and keeps it out of builds.
-  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults(), startFiles(pages)],
+  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults(), startFiles(pages, views, apart)],
   clearScreen: false,
   server: {
     port: 1420,
