@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { DeckEngine, UNTITLED, loadSlides, themeCards } from "@kasten-slides/wasm";
+import { DeckEngine, UNTITLED, loadSlides } from "@kasten-slides/wasm";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 

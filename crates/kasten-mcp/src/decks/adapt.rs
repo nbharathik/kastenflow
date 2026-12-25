@@ -152,6 +152,10 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "Insert, Page reads a page of the app; deck_from_note starts from a note",
     ),
     (
+        "update_talk_slides",
+        "the slides of a talk follow their page when a person says so",
+    ),
+    (
         "add_storyboard_slides",
         "a storyboard is drafted and edited by a person in the editor",
     ),

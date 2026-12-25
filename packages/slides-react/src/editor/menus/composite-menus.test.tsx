@@ -35,7 +35,7 @@ describe("the Insert menu", () => {
   it("lists the composites and ready-made parts under their groups, and then the gallery", async () => {
     await setup();
     click(bar("Insert"));
-    expect(rowNames().at(-2)).toMatch(/^Insert gallery/);
+    expect(rowNames().at(-3)).toMatch(/^Insert gallery/);
     expect(row(/^Insert gallery/).textContent).toMatch(/Ctrl\+\/|⌘\//);
     expect(itemsOf(/^Text & content/)).toEqual(["Text box", "Formula", "Code block", "Citation…", "Emoji…"]);
     // A web page is also last under Media, besides under Pages & links.
