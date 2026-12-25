@@ -89,7 +89,7 @@ open **Collections** from the grid button at the foot of the sidebar and start f
 example, such as **Captured this week**.
 
 Choose a note to preview it beside the list. The ••• menu of a collection has **Pin to
-Home** and **Pin to a project's page…**.
+Home** and **Pin to a project…**.
 
 ## Find and replace
 
