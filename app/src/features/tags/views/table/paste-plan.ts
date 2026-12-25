@@ -9,7 +9,7 @@ import { BATCH_LIMITS, type BatchChange } from "../../../../lib/vault/batch-type
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
 import { propOf } from "../../../panel/properties/values";
 import type { Column } from "./columns";
-import { sameValue } from "./format";
+import { numberOf, sameValue } from "./format";
 
 /** The most pasted rows, whatever they hold. */
 export const MAX_PASTE_ROWS = 1000;
@@ -22,17 +22,6 @@ export interface Parsed {
 
 const no = (text: string): Parsed => ({ value: undefined, bad: [text] });
 const pad = (n: number) => String(n).padStart(2, "0");
-
-const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
-const THOUSANDS = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
-
-function numberOf(text: string): number | null {
-  const t = text.replace(/\s/g, "");
-  const plain = THOUSANDS.test(t) ? t.replaceAll(",", "") : t;
-  if (!NUMBER.test(plain)) return null;
-  const n = Number(plain);
-  return Number.isFinite(n) ? n : null;
-}
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
