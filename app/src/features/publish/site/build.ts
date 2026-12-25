@@ -250,7 +250,8 @@ async function drawCharts(list: readonly Block[], around: Around, drawn: Map<str
         out.push(block);
         continue;
       }
-      const path = `Chart “${chart.name}”.svg`;
+      // Not the words of its description: one that only says a file's name is left out of the page.
+      const path = `${chart.name} (chart).svg`;
       drawn.set(path, chart.svg);
       const words = (text: string): Inline[] => (text ? [{ type: "text", text }] : []);
       const { columns, rows } = chart.numbers;
