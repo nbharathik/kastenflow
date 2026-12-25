@@ -76,6 +76,13 @@ impl Proposal {
         if let AgentOp::Batch { ops, .. } = &self.op {
             return format!("batch of {} changes", ops.len());
         }
+        if let AgentOp::Organise { plan } = &self.op {
+            return format!(
+                "plan of {} changes for {}",
+                plan.changes.len(),
+                plan.project
+            );
+        }
         let what = self.op.name().replace('_', " ");
         match &self.target {
             Some(t) => format!("{what} {}", t.title),

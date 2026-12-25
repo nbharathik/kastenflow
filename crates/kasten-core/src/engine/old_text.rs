@@ -130,6 +130,8 @@ impl Kasten {
     pub fn set_old_text(&self, on: bool) -> Result<OldTextState> {
         if on != self.old_texts.on() {
             self.old_texts.set(on)?;
+            // What reads history while the app rests may sleep for minutes.
+            self.wake_workers();
         }
         self.old_text_state()
     }

@@ -153,7 +153,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
-      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
+      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
       // A peek that became the full page goes on with its undo.
       const undo = takeCarriedUndo(session.path);

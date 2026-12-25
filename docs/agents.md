@@ -143,6 +143,10 @@ likes. This needs history to be on: without it, each change is weighed by itself
 
 At most 100 changes of one agent wait in Review at a time.
 
+A plan for a whole project (**Organise with AI…**, or the `organise_project` tool)
+waits in every mode, Autonomous too. **Look at the plan** opens it; only what you
+tick there is made, as one change with one undo.
+
 ## Checkpoints and going back
 
 Before an autonomous session's first change, and before any batch of more than 20

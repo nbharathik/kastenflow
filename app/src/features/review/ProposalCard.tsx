@@ -11,6 +11,7 @@ import { isPagePath } from "../../lib/vault/note-name";
 import type { NoteMeta, Proposal } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { DiagramProposalChange, isDiagramProposal } from "../diagrams/ai/ProposalChange";
+import { isPlan, planFacts, planKinds } from "../organise/proposal";
 import { iconOf, titleOf } from "../workspace/names";
 import { isTextChange } from "../chat/review/stale";
 import { showSuggestion } from "../suggestions/store";
@@ -30,6 +31,9 @@ import { Kbd } from "../../ui/Kbd";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
 const DeckChange = lazyNow(() => import("./deck/DeckChange").then((m) => m.default));
+
+/** The picture of an animation that is proposed, loaded with the first one shown. */
+const AnimationStill = lazyNow(() => import("../animations/review/Still").then((m) => m.default));
 
 interface CardProps {
   proposal: Proposal;
@@ -116,7 +120,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
         {footer ?? (
           <>
             <button type="button" className={PRIMARY} disabled={busy} aria-keyshortcuts="A" onClick={() => onDecide("accept")}>
-              {state.busy === "accept" ? "Accepting…" : "Accept"}
+              {acceptWords(p, state)}
               <Kbd keys="A" />
             </button>
             <button type="button" className={BUTTON} disabled={busy} aria-keyshortcuts="R" onClick={() => onDecide("reject")}>
@@ -135,8 +139,15 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
   );
 }
 
+/** The words on the main button. A plan is never accepted from its card: the button leads to it. */
+export function acceptWords(p: Proposal, state: CardState): string {
+  if (isPlan(p)) return "Look at the plan";
+  return state.busy === "accept" ? "Accepting…" : "Accept";
+}
+
 /** The note the proposal is about; its title opens it. */
 function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteMeta | undefined; onOpen(path: string): void }) {
+  if (!p.target && isPlan(p)) return <span>{planFacts(p.op).project}</span>;
   if (!p.target) return <span>{p.op.kind === "create_deck" ? "New deck" : p.op.kind === "request_smart_pages" ? "Turn on smart pages?" : "New note"}</span>;
   if (p.target.path.endsWith(".deck")) {
     return (
@@ -164,7 +175,16 @@ function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteM
 
 /** The change: slides for a deck, two pictures for a diagram, else a diff when there is text after it, else the core's words. `asPage` draws a page's text as the page reads. */
 export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal: Proposal; mode: ChangeMode; asPage?: boolean }) {
+  if (isPlan(p)) return <PlanChange proposal={p} />;
   if (isDiagramProposal(p)) return <DiagramProposalChange proposal={p} />;
+  if (typeof p.op.still === "string" && (p.op.kind === "make_animation" || p.op.kind === "edit_animation")) {
+    return (
+      <div className="space-y-2.5">
+        <AnimationStill inside={p.op.still} settings={p.op.settings} title={p.target?.title ?? "the animation"} />
+        <TextChange proposal={p} mode={mode} asPage={false} />
+      </div>
+    );
+  }
   if (!isDeckProposal(p)) return <TextChange proposal={p} mode={mode} asPage={asPage && (!p.target || isPagePath(p.target.path))} />;
   return (
     <DeckChange waiting={<p aria-busy="true" className="rounded-md border border-line bg-panel px-3 py-2 text-13 text-muted">{descriptionOf(p.diff) || "Reading the slides…"}</p>} proposal={p} />
@@ -173,6 +193,18 @@ export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal
 
 /** A new page's text, where the agent wrote the whole of it. */
 const isNewPage = (p: Proposal) => p.before === null && (p.op.kind === "create_note" || p.op.kind === "capture");
+
+/** A plan in short: what it is after, and how many changes of each kind. The trees and the ticks are in its dialog. */
+function PlanChange({ proposal: p }: { proposal: Proposal }) {
+  const { note } = planFacts(p.op);
+  const kinds = planKinds(p.op).map(({ label, n }) => `${label} ${n}`);
+  return (
+    <div className="rounded-md border border-line bg-panel px-3 py-2 text-13">
+      {note && note !== p.note && <p className="mb-1">{note}</p>}
+      <p className="text-muted">{kinds.join(" · ") || "No changes."}</p>
+    </div>
+  );
+}
 
 function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: ChangeMode; asPage: boolean }) {
   const lines = useMemo(() => (p.after === null ? null : diffLines(p.before ?? "", p.after)), [p.before, p.after]);

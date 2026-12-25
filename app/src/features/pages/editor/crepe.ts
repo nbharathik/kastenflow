@@ -25,6 +25,7 @@ import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
 import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
 import { calloutView } from "./blocks/callout-view";
+import { animationBlock } from "./blocks/animation-block";
 import { imageBlock } from "./blocks/image-block";
 import { mathBlockInputRule, mathBlockSchema, mathInlineInputRule, mathInlineSchema, mathKeymap } from "./blocks/math";
 import { remarkKastenMath, remarkMathSyntax } from "./blocks/math-remark";
@@ -275,7 +276,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(findPlugin)
     .use(citePlugin)
     .use([aiPlugin, trackedPlugin])
-    .use([imageBlock, webPictures].flat())
+    .use([imageBlock, webPictures, animationBlock].flat())
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)

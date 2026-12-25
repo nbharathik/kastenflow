@@ -12,7 +12,7 @@ import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
 import { PREVIEW_KEY } from "./fresh-start";
 import { readStored } from "./stored";
-import { devSources, loadDevSamples, loadSamples } from "./samples";
+import { devSources, loadAnimations, loadDevSamples, loadSamples } from "./samples";
 
 /** The preview's notes in this browser's storage, so edits survive reloads. */
 export const browserStorage: PreviewStorage = {
@@ -64,7 +64,8 @@ export async function connectPreview(): Promise<Connection> {
   // `?samples=dev&week` has a week of work in those samples, for the reviews.
   const week = dev && new URLSearchParams(location.search).has("week") ? await import("./demo-week") : null;
   const clock = week && new week.SetClock();
-  const samples = dev ? await loadDevSamples() : await loadSamples();
+  const animations = await loadAnimations();
+  const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
   const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage).datedAsWritten();
   client.atWork = standInsFor(samples);
   // Only the vault that is gone on a reload gets changes nobody made.
@@ -72,6 +73,11 @@ export async function connectPreview(): Promise<Connection> {
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
   // In a development build the console can have an agent propose a change: `kastenPropose("library/a.md", { after: "New text\n" })`.
   if (import.meta.env.DEV) proposeFromConsole(client);
+  // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
+  for (const [name, text] of animations.files) {
+    const { path } = await client.addAsset(name, new TextEncoder().encode(text));
+    await client.allowAnimation((await client.animation(path)).codeHash);
+  }
   if (week && clock) await week.liveAWeek(client, clock);
   // `?demo=1.2.2` puts canned stand-ins behind the real screens of the 1.2.2 promo video; its code loads only then.
   if (inDemo()) await (await import("../../../demo")).installDemo(client);

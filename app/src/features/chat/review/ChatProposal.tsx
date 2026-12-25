@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 
 import type { Proposal } from "../../../lib/vault/types";
-import { ProposalCard } from "../../review/ProposalCard";
+import { acceptWords, ProposalCard } from "../../review/ProposalCard";
 import type { CardState, Verb } from "../../review/decide";
 import { BUTTON, PRIMARY } from "../../review/ui";
 import { useWorkspace } from "../../workspace/store";
@@ -112,7 +112,7 @@ export function ChatProposal({ proposal: p, state, onDecide, onRedo }: Props) {
     footer = (
       <>
         <button type="button" className={PRIMARY} disabled={busy} onClick={() => decide("accept")}>
-          <Words room="Accepting…">{state.busy === "accept" ? "Accepting…" : "Accept"}</Words>
+          <Words room="Accepting…">{acceptWords(p, state)}</Words>
         </button>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => decide("reject")}>
           <Words room="Rejecting…">{state.busy === "reject" ? "Rejecting…" : "Reject"}</Words>
