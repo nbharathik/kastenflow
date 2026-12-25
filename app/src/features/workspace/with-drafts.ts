@@ -9,6 +9,7 @@ import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
 import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
+import { AUTOMATION_RULES } from "../../lib/vault/automation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
 import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
 import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
@@ -77,6 +78,7 @@ const RULES = {
   version: "own",
   restoreVersion: "make",
   nameVersion: "pass",
+  namedVersions: "pass",
   restoreVault: "pass",
   commitEdits: "pass",
   status: "pass",
@@ -113,6 +115,7 @@ const RULES = {
   boardsWith: none,
   decks: "pass",
   deck: "pass",
+  searchSlides: "pass",
   references: "pass",
   createDeck: "pass",
   moveDeck: "pass",
@@ -131,6 +134,7 @@ const RULES = {
   voiceSound: "pass",
   saveVoice: "pass",
   removeVoice: "pass",
+  saveAiAction: "pass",
   saveMathMacros: "pass",
   diagrams: "pass",
   diagram: "pass",
@@ -156,12 +160,12 @@ const RULES = {
   proposals: "pass",
   acceptProposal: "pass",
   acceptProposalHunks: "pass",
+  settleProposalPart: "pass",
   rejectProposal: "pass",
   sessions: "pass",
   activityDigest: "pass",
   happened: "pass",
   undoSession: "pass",
-  clipUrl: "pass",
   trustSession: "pass",
   commitChanges: "pass",
   agentMarks: none,
@@ -196,7 +200,6 @@ const RULES = {
   restoreSource: "pass",
   sourceNotes: "pass",
   fetchSource: "pass",
-  fetchPicture: "pass",
   planImport: "pass",
   importNotes: "pass",
   cancelImport: "pass",
@@ -214,6 +217,7 @@ const RULES = {
   ...REFERENCE_RULES,
   ...BUNDLE_RULES,
   ...HEALTH_RULES,
+  ...AUTOMATION_RULES,
   ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,

@@ -7,6 +7,7 @@ use crate::model::{
     Text, TextFit, Theme, VAlign,
 };
 use crate::resolve::Rect;
+use crate::text_fit::needed_height;
 
 /// The part of a theme's type a piece of text is set in.
 #[derive(Clone, Copy)]
@@ -36,6 +37,14 @@ pub(super) struct Pen<'a> {
     out: Vec<Element>,
 }
 
+/// Words that end above this share of their room are little.
+const LITTLE: f64 = 0.45;
+
+/// How far down one thing alone in its room begins, of the `free` height it leaves: a little above the middle.
+pub(super) fn low(free: f64) -> f64 {
+    (free * 0.42).max(0.0).round()
+}
+
 /// A box without space around its words, so they stand exactly on the grid.
 fn flush() -> Insets {
     insets(0.0, 0.0, 0.0, 0.0)
@@ -54,6 +63,33 @@ impl<'a> Pen<'a> {
 
     pub fn finish(self) -> Vec<Element> {
         self.out
+    }
+
+    /// Moves everything down when the words take little of the room, so that they stand near its middle and the lower
+    /// half of the slide is not empty.
+    pub fn settle(&mut self) {
+        let top = self.at.1;
+        let ends = self.out.iter().filter_map(|e| {
+            let (Element::Text(t), (_, y, w, _)) = (e, e.base().rect()?) else {
+                return None;
+            };
+            let style = t.text.paragraphs.first()?.style.as_deref()?;
+            Some(y - top + needed_height(self.theme, style, &t.text, w))
+        });
+        let ends = ends.fold(0.0, f64::max);
+        if ends >= self.h * LITTLE {
+            return;
+        }
+        let by = low(self.h - ends);
+        for base in self.out.iter_mut().map(Element::base_mut) {
+            let (Some(y), Some(h)) = (base.y, base.h) else {
+                continue;
+            };
+            let foot = top + self.h;
+            // Whole hundredths, so it is read as it was saved.
+            base.y = Some(((y + by) * 100.0).round() / 100.0);
+            base.h = Some((h.min(foot - y - by).max(0.0) * 100.0).round() / 100.0);
+        }
     }
 
     fn base(&self, x: f64, y: f64, w: f64, h: f64) -> Base {

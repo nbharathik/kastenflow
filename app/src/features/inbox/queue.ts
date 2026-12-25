@@ -75,7 +75,7 @@ export function deferredFrom(notes: readonly NoteMeta[], today: string): NoteMet
 }
 
 /** The cards caught in the last seven days, as the collections count them
- * (the seven days before today, and today), by the person's own clock. */
+ * (today is the last of the seven), by the person's own clock. */
 export function caughtThisWeek<T extends Pick<NoteMeta, "created" | "modified">>(cards: readonly T[], today: string): T[] {
   const { from, to } = whenRange("last-7-days", today);
   return cards.filter((card) => {

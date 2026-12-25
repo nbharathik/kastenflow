@@ -1,55 +1,100 @@
-/* The Outline tab: headings to jump to, and facts about the page. */
+/* The outline's headings, and the facts about a page. */
 
 .kasten-side-panel {
   & .kasten-outline {
-    margin: 0 -6px;
+    margin: 0;
     padding: 0;
     list-style: none;
 
-    & button {
-      display: block;
-      width: 100%;
-      padding: 3px 6px;
-      overflow: hidden;
-      border-radius: var(--radius-md);
-      color: var(--notion-text-2);
-      text-align: left;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    & .ui-side-row {
+      color: var(--color-muted);
 
-      &:hover {
-        background: var(--notion-hover);
-        color: var(--notion-text);
+      & > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
-      &.is-h1 {
-        color: var(--notion-text);
+      &:hover {
+        color: var(--color-ink);
+      }
+
+      &:focus:not(:hover) {
+        background: none;
+      }
+
+      /* The heading being read: ink words and a short line at their left. */
+      &[aria-current] {
+        position: relative;
+        color: var(--color-ink);
         font-weight: 500;
+
+        &::before {
+          content: "";
+          position: absolute;
+          top: 7px;
+          bottom: 7px;
+          left: 0;
+          border-left: 2px solid var(--color-ink);
+        }
       }
     }
   }
 
   & .kasten-facts {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 7px 12px;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 0 var(--space-2);
     margin: 0;
+    line-height: 24px;
 
     & dt {
-      color: var(--notion-text-3);
+      color: var(--color-muted);
     }
 
     & dd {
+      min-width: 0;
       margin: 0;
       font-variant-numeric: tabular-nums;
-      text-align: right;
     }
   }
 
   & .kasten-facts-path {
-    overflow-wrap: anywhere;
-    color: var(--notion-text-2);
-    font-family: var(--notion-font-code);
-    font-size: var(--text-11);
+    display: flex;
+    max-width: calc(100% + 6px);
+    height: 24px;
+    align-items: center;
+    margin-left: -6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+
+    & > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Only the folders give way. */
+    & > span:nth-child(2) {
+      max-width: calc(100% - 20px);
+      flex: none;
+    }
+
+    & > svg {
+      flex: none;
+      margin-left: 6px;
+      color: var(--color-muted);
+      opacity: 0;
+    }
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    &:is(:hover, :focus-visible) > svg {
+      opacity: 1;
+    }
   }
 }

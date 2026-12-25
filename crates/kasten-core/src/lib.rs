@@ -14,6 +14,7 @@ pub mod animation;
 mod aside;
 pub mod assets;
 mod atomic;
+pub mod automation;
 pub mod backup;
 pub mod batch;
 pub mod bib;
@@ -158,9 +159,10 @@ pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
+pub use engine::{ProposalPart, SettledPart};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
+pub use engine::{SavedAction, Voice, VoiceTake};
 pub use engine::{SourceChapter, SourceNotes};
-pub use engine::{Voice, VoiceTake};
 pub use error::{Error, Result};
 pub use history::{HistorySource, LeftOut, Packed};
 pub use id::ulid_at;
@@ -168,14 +170,14 @@ pub use journal_path::{journal_path, journal_path_in, project_journal_of};
 pub use lock::WriteLock;
 pub use marks::AgentMark;
 pub use moving::{duplicate_note, move_note, nest_note};
-pub use note::{AI_ACTION, NoteFile, NoteMeta, content_hash, wiki_links};
+pub use note::{AI_ACTION, AUTOMATION, NoteFile, NoteMeta, content_hash, wiki_links};
 pub use note_text::Encoding;
 pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note};
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
-    Span, ThingHit,
+    Backlink, DayMention, DeckHits, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState,
+    Passage, SlideCopy, SlideHit, SlideQuery, SlidesFound, Span, ThingHit,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

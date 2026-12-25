@@ -92,10 +92,10 @@ pub(super) fn build_slide(
             shown,
         )?);
     }
-    if let Some(paragraphs) = &wanted.lead {
+    if let Some(text) = &wanted.lead {
         operations.push((
             "patch_elements".to_owned(),
-            json!({ "slide": "$1.slide", "patches": [{ "id": "$1.elements.body", "patch": { "text": { "paragraphs": paragraphs } } }] }),
+            json!({ "slide": "$1.slide", "patches": [{ "id": "$1.elements.body", "patch": { "text": text } }] }),
         ));
     }
     if !wanted.elements.is_empty() {

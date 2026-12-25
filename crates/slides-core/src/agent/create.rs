@@ -7,10 +7,10 @@ use super::build_design::{table_element, table_in};
 use super::glance;
 use super::read::slide_title;
 use super::session::Agent;
-use super::settle::{alike, blocks_of, fill, layout_for};
+use super::settle::{Little, blocks_of, fill, layout_for};
 use super::store::Store;
 use super::{ToolError, ToolOutput, ToolResult};
-use crate::arrange::{as_larger, entries, repeats};
+use crate::arrange::{entries, repeats};
 use crate::canonical;
 use crate::markdown::{self, escape_inline};
 use crate::model::{Paragraph, PlaceholderKind};
@@ -133,7 +133,7 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         let from: Vec<&Vec<Paragraph>> =
             s.blocks.iter().filter(|b| !repeats(&s.title, b)).collect();
         let mut blocks = blocks_of(&engine.deck().theme, s.layout.as_deref(), &from);
-        let mut part = None;
+        let (mut part, mut little) = (None, None);
         let (layout, why) = match &s.layout {
             Some(name)
                 if (engine.deck().theme.layout(name).is_none()
@@ -166,10 +166,10 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
             }
             None => {
                 let deck = engine.deck();
-                let (picked, taken) = layout_for(&deck.theme, &s.title, blocks, &from, alike(deck));
-                blocks = taken;
-                let layout = picked.layout;
-                part = picked.part;
+                let laid = layout_for(deck, &s.title, blocks, &from);
+                (blocks, little) = (laid.blocks, laid.little);
+                let layout = laid.pick.layout;
+                part = laid.pick.part;
                 if blocks.is_empty() && layout == "section" {
                     warnings.push(format!("Slide {} (\"{}\") has nothing under its title, so it is a section divider. If it is to hold a diagram, a picture or words, put a layout after its title, such as `<!-- layout: title-only -->`, or change it later with apply_layout.", i + 2, s.title));
                 }
@@ -184,7 +184,7 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
             }
         };
         let mut filled = fill(&layout, &s.title, &blocks)?;
-        if part.is_some() {
+        if part.is_some() || matches!(little, Some(Little::Drawn(_))) {
             filled.dropped = 0;
         }
         if filled.dropped > 0 {
@@ -240,12 +240,23 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 json!({ "slide": slide, "part": kind, "items": items }),
             )?;
         }
-        // One sentence is not a list of one point, and it can be larger than a point.
-        if layout == "title-body"
-            && let ([only], Some(id)) = (from.as_slice(), added["elements"]["body"].as_str())
-            && let Some(paragraphs) = as_larger(&engine.deck().theme, only)
-        {
-            engine.apply("patch_elements", json!({ "slide": slide, "patches": [{ "id": id, "patch": { "text": { "paragraphs": paragraphs } } }] }))?;
+        // Few words are set large, or as something else than a list.
+        match (little, added["elements"]["body"].as_str()) {
+            (Some(Little::Words(text)), Some(id)) => {
+                engine.apply(
+                    "patch_elements",
+                    json!({ "slide": slide, "patches": [{ "id": id, "patch": { "text": text } }] }),
+                )?;
+            }
+            (Some(Little::Drawn(points)), _) => {
+                let points =
+                    serde_json::to_value(points).map_err(|e| ToolError::new(e.to_string()))?;
+                engine.apply(
+                    "add_elements",
+                    json!({ "slide": slide, "elements": [points] }),
+                )?;
+            }
+            _ => {}
         }
         if s.hidden || s.backup {
             engine.apply(

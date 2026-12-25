@@ -7,10 +7,10 @@ import { buildPicture, MOST_PICTURE } from "./area.js";
 import { MENU_ITEMS, requestFromMenu } from "./capture.js";
 import { sendClip, sendWaiting } from "./deliver.js";
 import { loadSettings } from "./settings.js";
-import { FULL, keepClip, makeClip, tell, waitingClips } from "./waiting.js";
+import { FULL, keepClip, makeClip, tell, titleOf, waitingClips } from "./waiting.js";
 /** The browser's own pages, its store and its PDF viewer let no extension draw on them. */
 export const NO_AREA = "This page does not let an extension take a picture of an area.";
-/** How long a tick or a mark stays on the toolbar button. */
+/** How long a tick stays on the toolbar button. */
 const BADGE_MS = 4000;
 /** Makes the right-click menu: page, selection, link, picture and an area. */
 export async function makeMenus(env) {
@@ -66,10 +66,14 @@ export async function onArea(env, area, tab) {
     }
     return keepAndSend(env, makeClip(built));
 }
-/** A tick or a mark for a moment, then how many wait. */
+/** Counts what the button has said: the clock of an earlier tick takes nothing off that came after it. */
+let marks = 0;
+/** A tick for a moment, then how many wait. A mark stays until the popup, which says what went wrong, is opened, or until the next send. */
 function say(env, ok) {
+    const mine = ++marks;
     env.badge(ok ? "✓" : "!", ok ? "good" : "bad");
-    env.later(() => void showWaiting(env), BADGE_MS);
+    if (ok)
+        env.later(() => void (mine === marks && showWaiting(env)), BADGE_MS);
 }
 /** Nothing could be made of what was asked for: the popup says why. */
 async function failed(env, error) {
@@ -85,6 +89,6 @@ async function keepAndSend(env, clip) {
     // There is no room to keep it: it goes now, or not at all.
     const outcome = await sendClip(env, clip);
     const sent = outcome.kind === "sent";
-    await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? FULL : `${outcome.text}. Nothing was sent.`);
+    await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? `“${titleOf(clip)}” was not kept. ${FULL}` : `${outcome.text}. Nothing was sent.`);
     say(env, sent);
 }

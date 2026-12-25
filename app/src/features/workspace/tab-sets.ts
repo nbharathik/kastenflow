@@ -38,7 +38,7 @@ export interface TabSet {
   project?: string;
 }
 
-const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "published", "skills", "agents", "search", "web"]);
+const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "published", "skills", "agents", "automations", "search", "web"]);
 
 /** The most tabs one set keeps, so a stored set stays small. */
 export const MAX_SET_TABS = 60;

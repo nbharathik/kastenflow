@@ -40,8 +40,8 @@ export function PairingRow({ pollMs }: { pollMs: number }) {
     <>
       <Row
         id="extension.pair"
-        detail={waiting ? "In the extension, press Pair and type this code." : open ? "Make a code, then type it into the extension." : "Turn the extension on first."}
-        help={waiting ? "In the extension's popup, press Pair and type this code. It works once." : undefined}
+        detail={waiting ? "Open the extension and type this code." : open ? "Make a code, then type it into the extension." : "Turn the extension on first."}
+        help={waiting ? "Type it into the extension's popup and press Pair there. It works once." : undefined}
       >
         {waiting ? (
           <div className="flex flex-col items-end gap-1.5">

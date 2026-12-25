@@ -74,8 +74,7 @@ impl ToolBox {
         }
     }
 
-    /// Exactly these tools, all sent: for tests of the turn itself.
-    #[cfg(test)]
+    /// Exactly these tools, all sent: for a run nobody watches.
     pub fn just(all: Vec<ToolSpec>) -> ToolBox {
         ToolBox {
             sent: all.clone(),

@@ -5,12 +5,18 @@
 
 .kasten-cal-month {
   display: grid;
-  flex: 1;
-  grid-template-rows: auto repeat(6, minmax(112px, 1fr));
+  grid-template-rows: auto repeat(var(--weeks), minmax(82px, 1fr));
+  min-height: 0;
+  overflow: hidden auto;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
+}
+
+/* In a tag database's page the weeks have no height to share. */
+.kasten-cal.is-embedded .kasten-cal-month {
+  grid-template-rows: auto repeat(var(--weeks), minmax(112px, 1fr));
+  overflow: visible;
 }
 
 .kasten-cal-weekdays,
@@ -20,9 +26,9 @@
 }
 
 .kasten-cal-weekdays span {
-  padding: 9px 12px 7px;
+  padding: 6px 10px 5px;
   color: var(--color-muted);
-  font-size: var(--text-11);
+  font-size: var(--text-12);
   font-weight: 500;
 }
 
@@ -30,25 +36,31 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  padding: 5px 6px 8px;
+  padding: 4px 4px 2px;
   border-top: 1px solid var(--color-line);
   border-left: 1px solid var(--color-line);
-  transition: background-color var(--motion-fast), box-shadow var(--motion-fast);
+  outline: none;
+  transition: background-color var(--motion-fast);
 
   &:first-child {
     border-left: 0;
   }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
 }
 
-/* Cells fill the rounded card's corners without spilling over them. */
+/* The ring follows the frame's corners. */
 .kasten-cal-row:last-child .kasten-cal-cell:first-child {
-  border-bottom-left-radius: var(--radius-2xl);
+  border-bottom-left-radius: calc(var(--radius-2xl) - 1px);
 }
 
-.kasten-cal-row:last-child .kasten-cal-cell:last-child {
-  border-bottom-right-radius: var(--radius-2xl);
+.kasten-cal-row:last-child .kasten-cal-cell:nth-child(7) {
+  border-bottom-right-radius: calc(var(--radius-2xl) - 1px);
 }
 
 /* Days of the months before and after, as in a paper calendar. */
@@ -56,22 +68,17 @@
   background: var(--color-panel);
 }
 
-.kasten-cal-cell.is-today {
-  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
-}
-
 .kasten-cal-cell-head {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   height: 24px;
-  margin-bottom: 1px;
 }
 
 .kasten-cal-daynum {
-  height: 24px;
-  min-width: 24px;
-  padding: 0 7px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 6px;
   border-radius: 999px;
   color: var(--color-ink);
   font-size: var(--text-13);
@@ -93,7 +100,6 @@
 .kasten-cal-cell.is-today .kasten-cal-daynum,
 .kasten-cal-col.is-today .kasten-cal-col-num {
   background: var(--color-accent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-accent) 45%, transparent);
   color: var(--color-on-accent);
 }
 
@@ -103,8 +109,8 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: var(--radius-lg);
-  font-size: var(--text-12);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
   transition: background-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
 
   &:hover {
@@ -113,33 +119,23 @@
   }
 }
 
-.kasten-cal-journal {
-  font-size: var(--text-12);
-  opacity: 0.75;
-
-  &:hover {
-    opacity: 1;
-  }
-}
-
 .kasten-cal-add {
-  color: var(--color-muted);
   opacity: 0;
 }
 
 .kasten-cal-cell:hover .kasten-cal-add,
-.kasten-cal-add:focus-visible {
+.kasten-cal-cell:focus-within .kasten-cal-add {
   opacity: 1;
 }
 
 .kasten-cal-more {
   align-self: flex-start;
+  white-space: nowrap;
   height: 20px;
   padding: 0 6px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   color: var(--color-muted);
   font-size: var(--text-12);
-  font-weight: 500;
   transition: background-color var(--motion-fast), color var(--motion-fast);
 
   &:hover {
@@ -173,7 +169,7 @@
   --over-r: 2px;
 }
 
-/* "+N more": every entry of the day, over its cell. */
+/* "N more", or Enter: everything on the day, over its cell. */
 .kasten-cal .kasten-cal-pop {
   position: absolute;
   z-index: 30;
@@ -181,13 +177,13 @@
   left: -6px;
   display: flex;
   flex-direction: column;
-  width: max(calc(100% + 12px), 236px);
+  width: max(calc(100% + 12px), 260px);
   max-height: 340px;
-  padding: 8px 8px 10px;
-  border: 1px solid var(--color-line);
+  padding: 8px;
   border-radius: var(--radius-xl);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-lift);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  cursor: default;
   color: var(--color-ink);
   font-family: inherit;
   font-size: var(--text-13);
@@ -196,7 +192,7 @@
 }
 
 .kasten-cal .kasten-cal-pop[data-state="closing"] {
-  animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+  animation: kasten-leave var(--motion-base) var(--ease-standard) forwards;
 }
 
 .kasten-cal .kasten-cal-pop.is-up {
@@ -217,31 +213,34 @@
 
 .kasten-cal-pop-head {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 0 2px 8px 4px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
 }
 
 .kasten-cal-pop-weekday {
   color: var(--color-muted);
-  font-size: var(--text-11);
-  font-weight: 500;
+  font-size: var(--text-12);
 }
 
 .kasten-cal-pop-day {
-  font-size: var(--text-20);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 
-.kasten-cal-pop-close {
+.kasten-cal-pop-button {
   display: grid;
-  align-self: center;
   place-items: center;
   width: 24px;
   height: 24px;
-  margin-left: auto;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   color: var(--color-muted);
 
   &:hover {
@@ -253,22 +252,49 @@
 .kasten-cal-pop-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-height: 0;
+  margin-top: 4px;
   overflow-y: auto;
+}
+
+/* The parts of a day, as the arrows go through them. */
+.kasten-cal :is(.kasten-cal-daynum, .kasten-cal-col-num, .kasten-cal-agenda-num, .kasten-cal-journal, .kasten-cal-add, .kasten-cal-more, .kasten-cal-col-add, .kasten-cal-pop-day, .kasten-cal-pop-button, .kasten-cal-journal-chip):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -1px;
 }
 
 /* Week */
 
-.kasten-cal-weekgrid {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  min-height: 460px;
+.kasten-cal-weekgrid-in {
+  overflow: auto;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
+
+  /* Over the hours it is their all-day row, in their frame. */
+  &:has(> .is-hours) {
+    flex: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
+.kasten-cal-weekgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 100%;
+
+  /* Beside the plan in a narrow window the week scrolls sideways before its words are cut to letters. */
+  &:not(.is-hours) {
+    grid-template-columns: repeat(7, minmax(84px, 1fr));
+  }
+}
+
+.kasten-cal.is-embedded .kasten-cal-weekgrid {
+  min-height: 460px;
 }
 
 .kasten-cal-col {
@@ -276,15 +302,16 @@
   flex-direction: column;
   min-width: 0;
   border-left: 1px solid var(--color-line);
-  transition: background-color var(--motion-fast), box-shadow var(--motion-fast);
+  outline: none;
+  transition: background-color var(--motion-fast);
 
   &:first-child {
     border-left: 0;
-    border-radius: var(--radius-2xl) 0 0 var(--radius-2xl);
   }
 
-  &:last-child {
-    border-radius: 0 var(--radius-2xl) var(--radius-2xl) 0;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
   }
 }
 
@@ -292,38 +319,50 @@
   background: color-mix(in srgb, var(--color-panel) 60%, transparent);
 }
 
-.kasten-cal-col.is-today {
-  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
-}
-
-/* 50px tall: the week's band of range bars starts under it (bars.css). */
+/* 40px tall: the week's band of range bars starts under it (bars.css). */
 .kasten-cal-col-head {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 6px;
-  height: 50px;
-  padding: 0 10px 0 12px;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 6px;
+  height: 40px;
+  padding: 0 4px 0 10px;
   border-bottom: 1px solid var(--color-line);
+  container-type: inline-size;
+}
+
+/* A narrow column has no room for both in a line: the number goes under the weekday. */
+@container (max-width: 56px) {
+  .kasten-cal-col-head .kasten-cal-col-weekday {
+    flex-basis: 100%;
+    line-height: 14px;
+  }
+
+  .kasten-cal-col-head .kasten-cal-col-num {
+    height: 20px;
+    margin-left: -6px;
+  }
 }
 
 .kasten-cal-col-weekday {
+  /* In a narrow column the number stays whole. */
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-muted);
-  font-size: var(--text-11);
+  font-size: var(--text-12);
   font-weight: 500;
 }
 
-.kasten-cal-col.is-today .kasten-cal-col-weekday {
-  color: var(--color-accent);
-}
-
 .kasten-cal-col-num {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 7px;
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
   border-radius: 999px;
-  font-size: var(--text-16);
-  font-weight: 650;
+  font-size: var(--text-14);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition: background-color var(--motion-fast);
 
@@ -336,8 +375,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 7px 12px;
+  gap: 2px;
+  padding: 6px 4px 12px;
 }
 
 .kasten-cal-col-add {
@@ -359,19 +398,17 @@
 }
 
 .kasten-cal-col:hover .kasten-cal-col-add,
-.kasten-cal-col-add:focus-visible {
+.kasten-cal-col:focus-within .kasten-cal-col-add {
   opacity: 1;
 }
 
-/* Narrow panes: tighter weekday names, and weeks that scroll sideways. */
-@container pane (max-width: 760px) {
+/* Narrow panes: weeks scroll sideways. */
+@container pane (max-width: 640px) {
   .kasten-cal-weekdays span {
-    padding: 8px 6px 6px;
-    letter-spacing: 0;
+    padding-inline: 6px;
   }
 
-  .kasten-cal-weekgrid {
-    grid-template-columns: repeat(7, minmax(128px, 1fr));
-    overflow-x: auto;
+  .kasten-cal-weekgrid:not(.is-hours) {
+    grid-template-columns: repeat(7, minmax(112px, 1fr));
   }
 }

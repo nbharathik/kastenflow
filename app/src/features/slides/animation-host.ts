@@ -56,7 +56,7 @@ export function animationHost(client: VaultClient, deck: string, notify: (messag
       ...(deck
         ? {
             ask(request: AnimationRequest) {
-              const refused = (error?: unknown) => notify(error instanceof Error ? error.message : "The assistant could not take that. Check that an AI provider is set up in Settings.", "failed");
+              const refused = (error?: unknown) => notify(error instanceof Error ? error.message : "The assistant could not take that. Check that an AI is set up in Settings.", "failed");
               void useChat
                 .getState()
                 .send(threadOfDeck(deck), animationPrompt(deck, request))

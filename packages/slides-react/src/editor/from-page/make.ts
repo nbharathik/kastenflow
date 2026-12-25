@@ -24,7 +24,7 @@ export interface Ready {
   sizes: Record<string, [number, number]>;
 }
 
-const fileName = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.md$/i, "").replace(/[-_]/g, " ");
+const fileName = (path: string): string => (path.split(/[\\/]/).pop() ?? path).replace(/\.(?:md|markdown)$/i, "").replace(/[-_]/g, " ");
 
 export async function readyBlocks(host: SlidesHost, path: string, markdown: string): Promise<Ready> {
   // A page that cannot be read now still gives what was dragged out of it.

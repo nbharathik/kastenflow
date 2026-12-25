@@ -23,7 +23,7 @@ import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
 export interface BoardDeps {
-  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
+  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importSource" | "importDiagram">;
   notes(): readonly NoteMeta[];
   toast(text: string, how?: NoticeHow): void;
   open(path: string, how: OpenHow): void;

@@ -23,6 +23,9 @@ const inList = (held: Element | null): boolean => held?.closest("[data-list-keys
 /** Moves the focus into `root` whenever another place is shown in it. `opened`: also as it first shows (a tab just opened). */
 export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: string, isPage: boolean, opened: boolean): void {
   const last = useRef<string | null>(null);
+  // The page before, read as the new place is drawn: one that needs no reading (a day nobody wrote in) has taken its place by the time the effect runs.
+  const left = useRef<{ place: string; page: HTMLElement | null } | null>(null);
+  if (left.current?.place !== place) left.current = { place, page: pageIn(root.current) };
   useEffect(() => {
     const was = last.current;
     const first = was === null;
@@ -31,7 +34,7 @@ export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: strin
     if (first && !opened) return;
     const until = performance.now() + WAIT_MS;
     // The page before stays until this one is read, and what has the focus in it would lose it then.
-    const before = first ? null : pageIn(root.current);
+    const before = first ? null : (left.current?.page ?? null);
     let frame = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = (drawn: boolean) => {

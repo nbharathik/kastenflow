@@ -51,6 +51,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                     crate::page_window::tell(&events, "vault-rescanned", ());
                 }
                 crate::page_window::tell(&events, "vault-changed", &paths);
+                crate::automations::files_changed(&events, &paths, changes.rescan);
             }
             Err(problem) => {
                 crate::page_window::tell(&events, "vault-error", problem);
@@ -142,6 +143,19 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                         crate::page_window::tell(&clock, "vault-rescanned", ());
                         crate::page_window::tell(&clock, "vault-changed", Vec::<String>::new());
                     }
+                }
+                // The words of slides are read while nothing waits to be
+                // committed, a few decks at a time: a change ends it.
+                while kasten.work_mark() == mark
+                    && kasten.commit_wait(Instant::now().millis).is_none()
+                    && matches!(
+                        crash::caught(|| kasten
+                            .index_slides(SLIDES_STEP)
+                            .map_err(|err| err.to_string())),
+                        Ok(1..)
+                    )
+                {
+                    std::thread::sleep(SLIDES_STEP);
                 }
                 // Keeps history quick over the years. It ends by itself as
                 // soon as anybody writes, and goes on another time.
@@ -301,6 +315,10 @@ const LOOK_OUTSIDE: Duration = Duration::from_secs(5 * 60);
 
 /// How seldom the daily backup file is looked at.
 const FILE_LOOK: Duration = Duration::from_secs(60);
+
+/// How long the clock reads decks for the search of slides at a time, and
+/// rests after it, so a first look at hundreds of them is felt by nobody.
+const SLIDES_STEP: Duration = Duration::from_millis(30);
 
 /// Sleeps out what is left of `PACE` since `last` and starts the next round.
 fn pace(last: &mut std::time::Instant) {

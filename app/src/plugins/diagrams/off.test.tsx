@@ -131,7 +131,7 @@ describe("a diagram in a page with draw.io off", () => {
   it("shows its picture and nothing to edit it with", async () => {
     const path = await embed(true);
     const image = await screen.findByRole("img", { name: "Login flow" });
-    expect(image.getAttribute("src")).toMatch(/^blob:picture-/);
+    expect(image.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(screen.queryByRole("button", { name: "Edit Login flow" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open Login flow in a tab" })).toBeNull();
     fireEvent.doubleClick(image);
@@ -156,6 +156,8 @@ describe("a diagram in a page with draw.io off", () => {
   it("shows the new picture when the diagram changes", async () => {
     const path = await embed(true);
     const was = (await screen.findByRole("img", { name: "Login flow" })).getAttribute("src");
+    const read = await vault.diagram(path);
+    await vault.saveDiagram(path, read.xml, SVG.replace("<svg", '<svg data-new="1"'), read.hash);
     await act(async () => diagramChanged(path));
     await waitFor(() => expect(screen.getByRole("img", { name: "Login flow" }).getAttribute("src")).not.toBe(was));
   });

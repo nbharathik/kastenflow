@@ -167,4 +167,12 @@ describe("the signs that narrow it", () => {
     all[0]!.rows[0]!.run("here");
     expect(useWorkspace.getState().place).toEqual({ view: "tags", path: "#pottery" });
   });
+
+  it("shows the slides that hold the words, after the text of the notes", () => {
+    const slide = { id: "s-2", number: 2, title: "Kiln repairs", titleRanges: [[0, 4]], snippet: "", ranges: [], inNotes: false, has: [], copies: [] };
+    const slides = { decks: [{ path: "library/k.deck", title: "Kiln talk", project: null, modified: NOW, of: 2, slides: [slide] }], total: 1, waiting: 0 } as unknown as PaletteInput["slides"];
+    expect(group("slides", "kiln", { slides })).toMatchObject([{ label: "Kiln repairs", detail: "slide 2 in Kiln talk", path: "library/k.deck" }]);
+    const ids = groups("kiln", { slides }).map((g) => g.id);
+    expect(ids.indexOf("slides")).toBe(ids.length - 2);
+  });
 });

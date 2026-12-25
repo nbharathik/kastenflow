@@ -20,6 +20,7 @@ use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{eol_of, save_body};
 use crate::pages::{kept_apart, top_level};
 use crate::rollback::Rollback;
+use crate::skills::{Skill, is_skill_tag};
 use crate::time::Instant;
 use crate::vault::Vault;
 
@@ -113,6 +114,10 @@ pub(super) fn relink(
             continue;
         }
         let note = vault.read(path)?;
+        // An automation runs only as the person last looked at it.
+        if note.meta.kind == crate::note::AUTOMATION {
+            continue;
+        }
         let parts = split(&note.text);
         let place = Place::of(&note.meta);
         if let Some(body) = redirect(parts.body, sides, place, place, route) {
@@ -196,7 +201,7 @@ impl Kasten {
 
         let eol = eol_of(&target.text);
         let mut body = redirect(own, &sides, here, here, &route).unwrap_or_else(|| own.to_owned());
-        let tags: Vec<String> = sources.iter().flat_map(|s| s.meta.tags.clone()).collect();
+        let tags: Vec<String> = sources.iter().flat_map(|s| tags_along(&s.meta)).collect();
         let mut renamed = Vec::with_capacity(sources.len());
         for copy in &same {
             let was = split(&copy.text).body;
@@ -266,6 +271,14 @@ impl Kasten {
             },
         })
     }
+}
+
+/// The tags a page brings into the one it is merged into. A skill that is switched off leaves its tag behind: its
+/// Status does not come along, so the tag alone would switch it on.
+fn tags_along(source: &NoteMeta) -> Vec<String> {
+    let off = !Skill::of(source).active;
+    let comes = |tag: &&String| !(off && is_skill_tag(tag));
+    source.tags.iter().filter(comes).cloned().collect()
 }
 
 /// Says that footnotes of a merged page have other marks now.

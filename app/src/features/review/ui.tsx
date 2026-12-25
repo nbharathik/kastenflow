@@ -54,15 +54,6 @@ export function Callout({ tone, icon, role, children }: { tone: keyof typeof CAL
   );
 }
 
-/** A key hint beside a button's label; buttons name their key with `aria-keyshortcuts`. */
-export function Kbd({ children, onAccent = false }: { children: ReactNode; onAccent?: boolean }) {
-  return (
-    <kbd aria-hidden="true" className={`rounded px-1 font-sans text-11 leading-4 ${onAccent ? "bg-on-accent/20 text-on-accent" : "bg-line/80 text-muted"}`}>
-      {children}
-    </kbd>
-  );
-}
-
 interface ConfirmProps {
   title: string;
   detail?: ReactNode;

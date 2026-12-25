@@ -6,6 +6,7 @@ import "./search.css";
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { useNow } from "../../lib/flip";
 import { inFocusedPane, modalOpen, modKey } from "../../lib/keys";
 import { formatCount } from "../../lib/format-count";
 import { useToday } from "../../lib/use-today";
@@ -70,6 +71,8 @@ export function SearchView({ query: saved }: { query?: string }) {
   const passages = usePassages(client, used);
   // `version` says that more sentences were read.
   const rows = useMemo(() => rowsOf(hits ?? [], passages.of, open), [hits, passages.of, passages.version, open]);
+  // Only more sentences of a page, or fewer, asked for by hand: an answer to other words is simply there.
+  const still = useNow(open) === open;
   const recents = useMemo(() => (asked ? [] : recentSearches()), [asked]);
   const ids = useMemo(() => (asked ? [...rows.main, ...rows.near] : recents.map((q) => RECENT + q)), [asked, rows, recents]);
 
@@ -84,6 +87,20 @@ export function SearchView({ query: saved }: { query?: string }) {
     [rows, used],
   );
   const beside = useBeside(frame, spotOf);
+  // The page slides in and out when it was asked for by hand; one that comes with an answer is simply there.
+  const byHand = useRef(false);
+  useLayoutEffect(() => {
+    byHand.current = false;
+  });
+  const { show: showBeside } = beside;
+  const show = useCallback(
+    (row: string | null) => {
+      byHand.current = true;
+      showBeside(row);
+    },
+    [showBeside],
+  );
+  const room = useCallback(() => (byHand.current ? (list.current?.parentElement ?? null) : null), []);
 
   const openRow = (id: string, event: OpenEvent) => {
     if (id.startsWith(RECENT)) return setQuery(id.slice(RECENT.length));
@@ -93,7 +110,7 @@ export function SearchView({ query: saved }: { query?: string }) {
     if (hit.kind === "more") return setOpen((was) => new Set(hit.more === 0 ? [...was].filter((p) => p !== hit.found.path) : [...was, hit.found.path]));
     const how = howFrom(event);
     // With the page beside the list a click chooses the hit, and one more opens it. Enter always opens.
-    if (beside.reading && how === "here" && !("key" in event) && beside.row !== id) return beside.show(id);
+    if (beside.reading && how === "here" && !("key" in event) && beside.row !== id) return show(id);
     keepSearch(query);
     openAt(spot.path, spot, how);
   };
@@ -103,7 +120,7 @@ export function SearchView({ query: saved }: { query?: string }) {
     onOpen: openRow,
     onPeek: (id) => {
       if (id !== null) keepSearch(query);
-      beside.show(id !== null && rows.of.has(id) ? id : null);
+      show(id !== null && rows.of.has(id) ? id : null);
     },
     peek: beside.row,
     onFilter: () => focusField(),
@@ -209,7 +226,6 @@ export function SearchView({ query: saved }: { query?: string }) {
 
   const openSpot = useCallback(() => steady && openAt(steady.path, steady), [steady]);
   const onStep = useCallback((by: 1 | -1) => latest.current.step(by), []);
-  const { show } = beside;
   const closeReader = useCallback(() => show(null), [show]);
 
   return (
@@ -263,7 +279,7 @@ export function SearchView({ query: saved }: { query?: string }) {
             ) : (
               slow && answer === null && <p className="kasten-search-line">Searching…</p>
             )}
-            <RowList label={asked ? "Found" : "Searched lately"} keys={keys} still hidden={ids.length === 0 || error !== null}>
+            <RowList label={asked ? "Found" : "Searched lately"} keys={keys} still={still} hidden={ids.length === 0 || error !== null}>
               {!asked ? (
                 recents.map((q) => <Row key={q} id={RECENT + q} title={q} mark={<IconOrEmoji icon={lineIcon("clock")} />} />)
               ) : (
@@ -271,7 +287,7 @@ export function SearchView({ query: saved }: { query?: string }) {
                   <RowWindow ids={rows.main}>{(id) => <HitRow hit={rows.of.get(id)!} today={today} watch={passages.watch} />}</RowWindow>
                   {rows.near.length > 0 && (
                     <>
-                      <h2 className="kasten-search-line">Close matches</h2>
+                      <h2 data-flip="close matches" className="kasten-search-line">Close matches</h2>
                       <RowWindow ids={rows.near}>{(id) => <HitRow hit={rows.of.get(id)!} today={today} watch={passages.watch} />}</RowWindow>
                     </>
                   )}
@@ -289,7 +305,7 @@ export function SearchView({ query: saved }: { query?: string }) {
               </Suspense>
             )}
           </div>
-          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} />}
+          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} room={room} />}
         </div>
       </ViewFrame>
       {dialog === "save" && <SaveCollectionDialog saved={savedQuery(query)} onClose={() => setDialog(null)} />}

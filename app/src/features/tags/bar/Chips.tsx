@@ -4,6 +4,8 @@
 
 import { useRef, useState, type RefObject } from "react";
 
+import { droppedAt } from "../../../lib/drop";
+import { useFlip } from "../../../lib/flip";
 import type { TagView, ViewFilter } from "../../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { Button } from "../../../ui/Button";
@@ -45,23 +47,31 @@ export function Chips({ view, fields, problems, group, sorted, more, plus, count
   const any = view.filter_mode === "any";
   // The sort chip being dragged to a new place in the order.
   const [dragging, setDragging] = useState<number | null>(null);
+  // One put elsewhere slides there, and the others make room.
+  /** How far into the chip the pointer holds it. */
+  const grab = useRef(0);
+  const chips = useRef<HTMLDivElement>(null);
+  useFlip(chips, sorts.map((sort) => sort.key).join("\n"));
 
   return (
-    <div className="kasten-bar-chips">
+    <div ref={chips} className="kasten-bar-chips">
       {sorts.map((sort, i) => (
         <span
           // By place: its panel stays open while its property is changed in it.
           key={`s${i}`}
           className={`kasten-bar-chip${dragging === i ? " is-dragging" : ""}`}
+          data-flip={`sort:${sort.key}`}
           draggable={sorts.length > 1}
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", keyLabel(view, sort.key));
+            grab.current = e.clientX - e.currentTarget.getBoundingClientRect().left;
             setDragging(i);
           }}
           onDragOver={(e) => dragging !== null && e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
+            if (dragging !== null) droppedAt(`sort:${sorts[dragging]!.key}`, { x: e.clientX - grab.current });
             if (dragging !== null) set({ sort: [...moveSort(sorts, dragging, i)] });
             setDragging(null);
           }}

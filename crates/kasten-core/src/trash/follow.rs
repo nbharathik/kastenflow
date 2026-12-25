@@ -117,6 +117,10 @@ pub(super) fn elsewhere(
         if !before.contains(&plain) && !before.contains(&coded) {
             continue;
         }
+        // An automation runs only as the person last looked at it.
+        if crate::note::is_automation(&path, &before) {
+            continue;
+        }
         if let Some(text) = rewritten(&places, &path, &before)
             && done
                 .write(
