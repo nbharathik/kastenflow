@@ -2917,6 +2917,7 @@ dependencies = [
  "git2",
  "jiff",
  "kasten-core",
+ "kasten-mcp",
  "serde_json",
 ]
 
