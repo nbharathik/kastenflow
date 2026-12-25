@@ -4,6 +4,7 @@
 
 import { embedOf } from "../../features/diagrams/names";
 import { useDiagrams } from "../../features/diagrams/store";
+import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { isOnHome } from "../../features/home/home-pins";
 import { setOnHome } from "../../features/home/show-on-home";
 import { linkFor } from "../../features/workspace/links";
@@ -75,7 +76,7 @@ export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
   return [
     ...waysToOpen(target),
     // The stack holds pages: a view has none to put there.
-    ...(pathOf(target) ? [{ label: OPENS_LABEL.stack, icon: icon("stack"), hint: "Shift+click", onSelect: () => openAs(target, "stack") }] : []),
+    ...(pathOf(target) ? [{ label: OPENS_LABEL.stack, icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
     ...homeItem(target),
     ...(linkText(target) !== null ? ["divider" as const, { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }] : []),
   ];

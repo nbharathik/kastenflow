@@ -74,6 +74,50 @@
   place-items: center;
   color: var(--color-faint);
 }
+/* The checkbox shows on the card pointed at or with the focus, and on all while some are picked. */
+.kasten-hub-check {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  order: -1;
+  place-items: center;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.kasten-hub-check > svg {
+  visibility: hidden;
+}
+.kasten-hub-check[aria-checked="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.kasten-hub-check[aria-checked="true"] > svg {
+  visibility: visible;
+}
+.kasten-hub-card:hover .kasten-hub-check,
+.kasten-hub-card:focus-within .kasten-hub-check,
+[data-picking] .kasten-hub-check {
+  opacity: 1;
+}
+.kasten-hub-card[data-picked] {
+  border-color: var(--color-accent);
+}
+@media (hover: none) {
+  .kasten-hub-check {
+    opacity: 1;
+  }
+}
+@media (forced-colors: active) {
+  .kasten-hub-check[aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
 .kasten-hub-more {
   display: grid;
   width: 24px;

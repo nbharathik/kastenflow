@@ -108,8 +108,13 @@ impl Kasten {
                     quoted(title)
                 )
             }
-            AgentOp::AddComment { text, .. } => {
-                format!("Comment on {}: {}", quoted(title), quoted(text))
+            AgentOp::AddComment { text, reply_to, .. } => {
+                let what = if reply_to.is_some() {
+                    "Answer a comment"
+                } else {
+                    "Comment"
+                };
+                format!("{what} on {}: {}", quoted(title), quoted(text))
             }
             AgentOp::ResolveComment { resolved, .. } => {
                 let verb = if *resolved { "Resolve" } else { "Reopen" };

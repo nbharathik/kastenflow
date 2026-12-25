@@ -385,6 +385,7 @@ mod tests {
         for command in [
             "empty_trash",
             "restore_vault",
+            "restore_project_to",
             "set_config",
             "set_agent_policy",
             "open_vault",
