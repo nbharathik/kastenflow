@@ -99,6 +99,20 @@
   color: var(--color-ink);
   text-decoration: underline;
 }
+/* Where there is little room, the words keep the line and the day stands under them. */
+@container (max-width: 420px) {
+  .kasten-todo:has(> .kasten-todo-due:not(.is-none)) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+
+    & > .kasten-todo-text {
+      flex-basis: calc(100% - 23px);
+    }
+    & > .kasten-todo-due {
+      margin-left: 23px;
+    }
+  }
+}
 .kasten-todo-add {
   flex-wrap: wrap;
   align-items: center;

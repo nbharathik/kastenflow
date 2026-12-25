@@ -1,0 +1,323 @@
+/* The lines of the page of all projects: the list, and what needs a look. */
+
+/* A project's line. The columns have fixed widths, so they stand under each
+   other; the name and the next step share the rest. */
+.kasten-prow-cells,
+.kasten-need-cells {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+.kasten-prow .ui-row-title {
+  text-overflow: clip;
+}
+.kasten-prow-name {
+  display: flex;
+  min-width: 0;
+  flex: 5 1 0;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-prow-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-prow-name > :not(.kasten-prow-title) {
+  flex: none;
+}
+.kasten-prow-pin {
+  color: var(--color-faint);
+}
+.kasten-prow-worry {
+  color: var(--color-warning);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+.kasten-prow-worry[data-state="Stuck"] {
+  color: var(--color-danger);
+}
+.kasten-prow-cell {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  align-items: center;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+.kasten-prow-cell.is-step,
+.kasten-prow-heads .is-step {
+  flex: 7 1 0;
+  font-size: var(--text-13);
+}
+:is(.kasten-prow-cell, .kasten-prow-heads *).is-progress {
+  width: 72px;
+  flex: none;
+}
+:is(.kasten-prow-cell, .kasten-prow-heads *).is-deadline {
+  width: 132px;
+  flex: none;
+}
+:is(.kasten-prow-cell, .kasten-prow-heads *).is-last {
+  width: 200px;
+  flex: none;
+}
+:is(.kasten-prow-cell, .kasten-prow-heads *).is-standing {
+  width: 200px;
+  flex: none;
+}
+:is(.kasten-prow-cell, .kasten-prow-heads *).is-tags {
+  width: 120px;
+  flex: none;
+}
+.kasten-prow-quiet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The next step: its mark, its words, its day. */
+.kasten-prow-step {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-prow-words {
+  overflow: hidden;
+  color: var(--color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-prow-words:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.kasten-prow-step time {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-prow-step time.kasten-prow-late,
+.kasten-need-why[data-over],
+.kasten-prow-day[data-over] {
+  color: var(--color-danger);
+}
+.kasten-prow-add {
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.kasten-prow-add.is-plain {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.kasten-prow-add:hover,
+.kasten-prow-day:hover,
+.kasten-prow-last:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-prow-typing {
+  display: flex;
+  width: 100%;
+}
+.kasten-prow-typing > input,
+.kasten-step-popover > input {
+  width: 100%;
+  height: 26px;
+}
+.kasten-step-popover {
+  position: fixed;
+  padding: 6px;
+}
+
+/* A guess at the next step is paler than one that was picked. */
+.kasten-prow-step[data-guessed] .kasten-prow-words {
+  color: var(--color-muted);
+}
+.kasten-prow-went {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--color-muted);
+}
+.kasten-prow-went button {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.kasten-need-ways {
+  display: flex;
+  gap: 4px;
+}
+.kasten-prow-since {
+  overflow: hidden;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-prow-name > .kasten-prow-since {
+  flex: 0 1 auto;
+}
+.kasten-prow-more {
+  display: grid;
+  width: 20px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--color-faint);
+}
+.kasten-prow-more:hover,
+.kasten-prow-since:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-on-where {
+  overflow: hidden;
+  flex: 9 1 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-prow-day,
+.kasten-prow-last {
+  display: flex;
+  max-width: calc(100% + 6px);
+  height: 24px;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+/* Shows where one can be set, not on every line. */
+.kasten-prow-day[data-none] {
+  color: var(--color-faint);
+  opacity: 0;
+}
+.ui-list:not([data-by-keys]) .ui-row:hover .kasten-prow-day[data-none],
+.ui-list[data-by-keys] .ui-row[data-current] .kasten-prow-day[data-none],
+.kasten-prow-day[data-none]:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kasten-prow-day[data-none] {
+    opacity: 1;
+  }
+}
+.kasten-prow-day > :first-child,
+.kasten-prow-last > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kasten-prow-day > :last-child,
+.kasten-prow-last > :last-child {
+  flex: none;
+  color: var(--color-muted);
+}
+
+/* The names of the columns, over their first letters. */
+.kasten-prow-heads {
+  padding: 0 calc(var(--space-4) + 28px) 0 calc(var(--space-4) + 48px);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-prow-heads .kasten-prow-cells {
+  height: 28px;
+}
+.kasten-prow-heads .kasten-prow-cells > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-12);
+  text-align: left;
+}
+.kasten-prow-heads .is-name {
+  flex: 5 1 0;
+}
+.kasten-prow-heads button:hover,
+.kasten-prow-heads button[aria-pressed="true"] {
+  color: var(--color-ink);
+}
+
+/* A line under "Needs a look": the project, why, and what settles it. */
+.kasten-need-cells > .kasten-prow-title {
+  flex: 5 1 0;
+}
+.kasten-need-why {
+  width: 168px;
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+
+/* With less room the columns go one by one, until the name and the next step are left. */
+@container kasten-hub (max-width: 1080px) {
+  :is(.kasten-prow-cell, .kasten-prow-heads *).is-standing,
+  :is(.kasten-prow-cell, .kasten-prow-heads *).is-tags {
+    display: none;
+  }
+}
+@container kasten-hub (max-width: 940px) {
+  :is(.kasten-prow-cell, .kasten-prow-heads *).is-last {
+    display: none;
+  }
+}
+@container kasten-hub (max-width: 760px) {
+  :is(.kasten-prow-cell, .kasten-prow-heads *).is-progress {
+    display: none;
+  }
+}
+@container kasten-hub (max-width: 620px) {
+  :is(.kasten-prow-cell, .kasten-prow-heads *).is-deadline {
+    display: none;
+  }
+}
+@container kasten-hub (max-width: 520px) {
+  .kasten-need-why {
+    width: 116px;
+  }
+}
+
+/* A project being dragged, and where it would land. */
+.kasten-hub-list [data-dragged] {
+  opacity: 0.5;
+}
+.kasten-hub-list[data-dragging] .ui-row {
+  cursor: grabbing;
+}
+.kasten-hub-list .ui-row[data-drop="before"]::after,
+.kasten-hub-list .ui-row[data-drop="after"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.kasten-hub-list .ui-row[data-drop="before"]::after {
+  top: -1px;
+}
+.kasten-hub-list .ui-row[data-drop="after"]::after {
+  bottom: -1px;
+}
+.kasten-hub-list .ui-group-head[data-drop="into"] {
+  background: var(--color-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}

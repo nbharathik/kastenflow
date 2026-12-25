@@ -1,10 +1,13 @@
 // Whether a project's home is folded, remembered in this window by project.
 // Folded, its toggle stands in the line of the page's properties, so the top
-// of the page is one line and not two.
+// of the page is one line and not two. The home of a project with nothing in it
+// yet is folded from the start: its empty sections would only ask for more.
 
 import { create } from "zustand";
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { useWorkspace } from "../workspace/store";
+import { noteAt } from "../workspace/tree";
 import { projectHome } from "./home";
 
 const FOLD_KEY = "kasten.project-home.folded";
@@ -18,13 +21,24 @@ function saved(): readonly string[] {
   }
 }
 
-const useFolds = create<{ folded: readonly string[] | null }>()(() => ({ folded: null }));
+const useFolds = create<{ folded: readonly string[] | null; asked: readonly string[] }>()(() => ({ folded: null, asked: [] }));
+
+/** Whether the project of this page has nothing in it: no word on its page, and no other page. */
+export function useBareProject(project: NoteMeta): boolean {
+  return useWorkspace((s) => {
+    const page = noteAt(s.notes, project.path);
+    return Boolean(project.project) && page !== undefined && page.words === 0 && !page.locked && !s.notes.some((n) => n.project === project.project && n.path !== project.path);
+  });
+}
+
+/** Whether the person unfolded this home in this window, which keeps an empty project's open. */
+export const useHomeAsked = (folder: string): boolean => useFolds((s) => s.asked.includes(folder));
 
 /** Folds or unfolds the home of the project in `folder`. */
 export function foldHome(folder: string, folded: boolean): void {
   const rest = saved().filter((name) => name !== folder);
   const next = folded ? [...rest, folder] : rest;
-  useFolds.setState({ folded: next });
+  useFolds.setState((s) => ({ folded: next, asked: folded ? s.asked.filter((name) => name !== folder) : [...s.asked, folder] }));
   try {
     localStorage.setItem(FOLD_KEY, JSON.stringify(next));
   } catch {
@@ -38,5 +52,7 @@ export const useHomeFolded = (folder: string): boolean => useFolds((s) => (s.fol
 export function useFoldedHome(note: NoteMeta): string | null {
   const folder = note.kind === "project" ? (note.project ?? "") : "";
   const folded = useHomeFolded(folder);
-  return folder && folded && projectHome(note.props).shown ? folder : null;
+  // On an empty project's page it is one of the things to start from (hub/NewProjectStart.tsx).
+  const bare = useBareProject(note);
+  return folder && folded && !bare && projectHome(note.props).shown ? folder : null;
 }

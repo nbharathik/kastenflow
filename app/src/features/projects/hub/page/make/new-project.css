@@ -1,0 +1,94 @@
+/* A new project: its name, and pictures of what it can start with. */
+
+.kasten-make {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+.kasten-make-title {
+  margin-bottom: 12px;
+  font-size: var(--text-17);
+  font-weight: 600;
+}
+.kasten-make-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  & > .ui-field {
+    min-width: 0;
+    height: 36px;
+    flex: 1;
+    font-size: var(--text-15);
+  }
+}
+.kasten-make-enter {
+  width: 170px;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-make-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 -8px;
+}
+.kasten-make-mine {
+  margin: 16px 0 4px;
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+.kasten-make-start {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: var(--color-hover);
+  }
+  &[aria-pressed="true"] .kasten-make-picture {
+    border-color: var(--color-ink);
+  }
+}
+.kasten-make-picture {
+  width: 100%;
+  margin-bottom: 6px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  fill: var(--color-line-strong);
+
+  & .is-dark {
+    fill: var(--color-muted);
+  }
+}
+.kasten-make-name {
+  font-weight: 550;
+}
+.kasten-make-brings {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 560px) {
+  .kasten-make-enter {
+    display: none;
+  }
+}

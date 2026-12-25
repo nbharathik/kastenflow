@@ -12,8 +12,10 @@ export type CardAct = "status" | "date" | "trash";
 interface Options {
   /** The projects in the order they are shown. */
   order: readonly string[];
-  columns(): number;
-  rows: number;
+  /** The card a key goes to, where the cards say so themselves; else a grid of `columns`. */
+  next?(key: string, folder: string): string | null;
+  columns?(): number;
+  rows?: number;
   /** Moves the focus to a card. */
   focus(folder: string): void;
   act(kind: CardAct, folders: readonly string[]): void;
@@ -22,7 +24,7 @@ interface Options {
 
 const LETTERS: Record<string, CardAct> = { s: "status", d: "date" };
 
-export function useCardPicks({ order, columns, rows, focus, act, pin }: Options) {
+export function useCardPicks({ order, next: go, columns, rows, focus, act, pin }: Options) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   /** Where a run began, and what was picked before it. */
   const run = useRef<{ from: string; before: ReadonlySet<string> } | null>(null);
@@ -71,10 +73,12 @@ export function useCardPicks({ order, columns, rows, focus, act, pin }: Options)
     if (mod && event.key === " ") once(() => pick(folder));
     else if (mod && !event.shiftKey && letter === "a") all();
     else if (event.shiftKey && !mod) {
-      const to = event.key.startsWith("Arrow") ? nextIndex(event.key, index, order.length, columns(), rows) : null;
+      if (!event.key.startsWith("Arrow")) return false;
+      const at = go ? null : nextIndex(event.key, index, order.length, columns?.() ?? 1, rows ?? 1);
+      const to = go ? go(event.key, folder) : at === null ? null : order[at]!;
       if (to === null) return false;
-      extend(folder, order[to]!);
-      focus(order[to]!);
+      extend(folder, to);
+      focus(to);
     } else if (mod) return false;
     else if (event.key === "Escape" && picked.size > 0) clear();
     else if (event.key === "Delete") once(() => act("trash", subjects(folder)));

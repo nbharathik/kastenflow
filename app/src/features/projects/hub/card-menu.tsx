@@ -15,6 +15,10 @@ import { healthOfProps, statusOfProps } from "../state/status";
 import { reviewItems } from "../../review-screens/project/ProjectReviewMenu";
 import { refOfSummary } from "../../review-screens/project/refs";
 import { askToTrash } from "../trash/request";
+import type { TaskItem, TaskKeys } from "../tasks/model";
+import { askToPause } from "./page/pause";
+import { addPage, tickStep } from "./page/step-actions";
+import type { HubActions } from "./page/way-props";
 import { archiveProject, openOverviewOf, openPageOf, pageOf, resumeFor, togglePin } from "./hub-actions";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -28,11 +32,17 @@ export interface CardMenuContext {
   /** The projects stand in a list: up and down, not left and right. */
   list: boolean;
   onShift(step: -1 | 1): void;
+  /** Its next step, and how the vault's tasks say what is done. */
+  next: TaskItem | null;
+  keys: TaskKeys;
+  actions: HubActions;
+  /** Lists what was worked on last in it. */
+  onLatest(): void;
   /** Opens the list of tasks to pin as the project's next action. */
   onNextAction(s: ProjectSummary): void;
 }
 
-export function cardMenu({ s, pinned, earlier, later, list, onShift, onNextAction }: CardMenuContext): MenuEntry[] {
+export function cardMenu({ s, next, keys, pinned, earlier, later, list, onShift, onNextAction, onLatest, actions }: CardMenuContext): MenuEntry[] {
   const [earlierKey, laterKey] = list ? ["Alt+↑", "Alt+↓"] : ["Alt+←", "Alt+→"];
   const resume = resumeFor(s.folder);
   const page = pageOf(s);
@@ -41,10 +51,18 @@ export function cardMenu({ s, pinned, earlier, later, list, onShift, onNextActio
     { label: "Open", icon: icon("page"), hint: "Enter", onSelect: () => openPageOf(s) },
     { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => openPageOf(s, "tab") },
     { label: "Open to the right", icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openPageOf(s, "right") },
+    { label: "Look beside", icon: icon("panel"), hint: "Space", onSelect: () => actions.peek(s.folder) },
+    { label: "Worked on last…", icon: icon("clock"), hint: "O", onSelect: onLatest },
     { label: "Open overview", icon: icon("expand"), onSelect: () => openOverviewOf(s) },
     ...(resume.length > 0 ? ["divider" as const, ...resume.map((r) => ({ label: r.label, icon: icon("restore"), onSelect: r.run }))] : []),
     "divider",
+    ...(next ? [{ label: "Tick the next step", title: `Tick “${next.title}”`, icon: icon("check"), hint: "T", onSelect: () => void tickStep(next, keys) }] : []),
+    { label: "Add a to-do", icon: icon("plus"), hint: "A", onSelect: () => actions.edit(s.folder, "step") },
+    { label: "New page in it", icon: icon("page"), hint: "N", onSelect: () => addPage(s.folder) },
+    { label: "Deadline…", icon: icon("calendar"), hint: "D", onSelect: () => actions.edit(s.folder, "day") },
+    "divider",
     ...stateItems(current, (change) => void changeProjectState(page, change)),
+    { label: current.status === "Paused" ? "Change the pause…" : "Pause until…", title: "Until a day it comes back by itself, and for what", icon: icon("clock"), onSelect: () => askToPause(page) },
     "divider",
     { label: pinned ? "Unpin" : "Pin to the top", icon: icon(pinned ? "pin-off" : "pin"), hint: "P", onSelect: () => togglePin(s.folder) },
     ...(earlier ? [{ label: "Move earlier", icon: icon("chevron-up"), hint: earlierKey, onSelect: () => onShift(-1) }] : []),

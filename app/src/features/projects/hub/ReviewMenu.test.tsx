@@ -1,12 +1,12 @@
-// The hub card's review items: the next action, marking a project reviewed,
-// and the last review shown on the card.
+// The review items of a project's menu: the next action, marking it reviewed,
+// and the projects whose review is due.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
-import { cardOf, mountHub, setup } from "./hub-test-kit";
+import { cardOf, mountHub, setup, show, titles } from "./hub-test-kit";
 import { NOW, photos, summary, projectNote } from "./test-support";
 
 beforeEach(() => {
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const open = (title: string) => fireEvent.click(screen.getByRole("button", { name: `More for ${title}` }));
+const open = (title: string) => fireEvent.click(within(cardOf(title)).getByRole("button", { name: `More for ${title}` }));
 const task = (title: string, over: Partial<NoteMeta> = {}): NoteMeta => ({ ...projectNote("photos", title, { path: `projects/photos/pages/${title}.md`, kind: "page", tags: ["task"], props: { status: "Todo" } }), ...over });
 
 describe("the card's review items", () => {
@@ -81,12 +81,11 @@ describe("the card's review items", () => {
   });
 });
 
-describe("the last review on the card", () => {
-  it("shows the day a project was reviewed, unless its review is due again", async () => {
+describe("the projects whose review is due", () => {
+  it("are counted and listed by “Show”", async () => {
     setup([summary("trip", { title: "Trip", lastReview: "2026-10-03" }), summary("garden", { title: "Garden", lastReview: "2026-09-01", reviewDue: true, reviewAfter: "2026-10-05" })]);
     await mountHub();
-    expect(within(cardOf("Trip")).getByText(/^Reviewed /)).toBeTruthy();
-    expect(within(cardOf("Garden")).queryByText(/^Reviewed /)).toBeNull();
-    expect(within(cardOf("Garden")).getByText("Review due")).toBeTruthy();
+    show(/^Review due\s*1$/);
+    expect(titles()).toEqual(["Garden"]);
   });
 });

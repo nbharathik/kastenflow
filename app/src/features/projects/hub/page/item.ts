@@ -20,13 +20,20 @@ export interface RecentThing {
 }
 
 /** Why a project needs a look, the most pressing first. */
-export type NeedKind = "overdue" | "soon" | "late-steps" | "no-step" | "quiet";
+export type NeedKind = "overdue" | "proposals" | "soon" | "late-steps" | "no-step" | "quiet";
 export interface Need {
   kind: NeedKind;
   /** The reason in words: "Due in 3 days". */
   text: string;
   /** What settles it. */
-  settle: "move-day" | "open-step" | "add-step" | "pause";
+  settle: "move-day" | "review" | "open-step" | "add-step" | "pause";
+}
+
+/** The next day that is fixed: a dated page, never a to-do. */
+export interface FixedDay {
+  title: string;
+  day: string;
+  path: string;
 }
 
 export interface ProjectItem {
@@ -44,8 +51,15 @@ export interface ProjectItem {
   steps: readonly TaskItem[];
   /** The first of them, or the one the person picked. */
   next: TaskItem | null;
+  /** `next` is the first open one, not one the person picked. */
+  guessed: boolean;
   /** What was worked on last, newest first; the project page itself is not among them. */
   recent: readonly RecentThing[];
+  /** What the person worked on last themselves; the newest thing where that is not known. */
+  last: RecentThing | null;
+  fixed: FixedDay | null;
+  /** What agents propose here, waiting for an answer. */
+  proposals: number;
   /** The newest sentence under "Updates". */
   standing: ProjectStanding | null;
   need: Need | null;
@@ -65,6 +79,10 @@ export const isActive = (s: ProjectSummary): boolean => !s.archived && s.status 
 export interface Parts {
   steps: ReadonlyMap<string, TaskItem[]>;
   recent: ReadonlyMap<string, RecentThing[]>;
+  /** The to-dos are not read yet: that a project has no step says nothing. */
+  waiting?: boolean;
+  fixed?: ReadonlyMap<string, FixedDay>;
+  proposals?: ReadonlyMap<string, number>;
 }
 
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
@@ -110,14 +128,15 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export const between = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
 
 /** Why the project needs a look; null when it does not. */
-export function needOf(item: Omit<ProjectItem, "need">, today: string, now: number): Need | null {
+export function needOf(item: Omit<ProjectItem, "need">, today: string, now: number, waiting = false): Need | null {
   const { s, due, steps } = item;
   if (!isActive(s)) return null;
   if (due && due < today) return { kind: "overdue", text: `Deadline passed ${days(between(due, today))} ago`, settle: "move-day" };
+  if (item.proposals > 0) return { kind: "proposals", text: item.proposals === 1 ? "A proposal waits" : `${item.proposals} proposals wait`, settle: "review" };
   if (due && due <= addDays(today, SOON_DAYS)) return { kind: "soon", text: due === today ? "Due today" : `Due in ${days(between(today, due))}`, settle: steps.length > 0 ? "open-step" : "add-step" };
   const late = steps.filter((t) => t.due !== null && t.due < today).length;
   if (late > 0) return { kind: "late-steps", text: `${late} ${late === 1 ? "to-do is" : "to-dos are"} overdue`, settle: "open-step" };
-  if (steps.length === 0) return { kind: "no-step", text: "No next step", settle: "add-step" };
+  if (steps.length === 0 && !waiting) return { kind: "no-step", text: "No next step", settle: "add-step" };
   const quiet = s.latest ? Math.floor((now - s.latest.modified) / DAY_MS) : 0;
   if (quiet > QUIET_DAYS) return { kind: "quiet", text: `Quiet for ${days(quiet)}`, settle: "pause" };
   return null;
@@ -126,6 +145,8 @@ export function needOf(item: Omit<ProjectItem, "need">, today: string, now: numb
 export function itemOf(s: ProjectSummary, note: NoteMeta | null, parts: Parts, today: string, now: number): ProjectItem {
   const steps = parts.steps.get(s.folder) ?? [];
   const picked = s.nextAction && !s.nextAction.done ? steps.find((t) => t.note?.path === s.nextAction!.path) : undefined;
+  const recent = parts.recent.get(s.folder) ?? [];
+  const mine = s.mine && { ...s.mine, icon: recent.find((r) => r.path === s.mine!.path)?.icon ?? null };
   const item = {
     folder: s.folder,
     title: s.title,
@@ -137,13 +158,17 @@ export function itemOf(s: ProjectSummary, note: NoteMeta | null, parts: Parts, t
     tags: note?.tags ?? [],
     steps: picked ? [picked, ...steps.filter((t) => t !== picked)] : steps,
     next: picked ?? steps[0] ?? null,
-    recent: parts.recent.get(s.folder) ?? [],
+    guessed: picked === undefined && steps.length > 0,
+    recent,
+    last: mine ?? recent[0] ?? null,
+    fixed: parts.fixed?.get(s.folder) ?? null,
+    proposals: parts.proposals?.get(s.folder) ?? 0,
     standing: s.standing ?? null,
   };
-  return { ...item, need: needOf(item, today, now) };
+  return { ...item, need: needOf(item, today, now, parts.waiting) };
 }
 
-const PRESSING: readonly NeedKind[] = ["overdue", "soon", "late-steps", "no-step", "quiet"];
+const PRESSING: readonly NeedKind[] = ["overdue", "proposals", "soon", "late-steps", "no-step", "quiet"];
 /** The projects that need a look, the most pressing first: all of them, for the count is what a click shows. */
 export function needing(items: readonly ProjectItem[]): ProjectItem[] {
   return items.filter((i) => i.need).sort((a, b) => PRESSING.indexOf(a.need!.kind) - PRESSING.indexOf(b.need!.kind) || (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.localeCompare(b.title));

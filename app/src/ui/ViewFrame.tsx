@@ -42,9 +42,9 @@ function Heading({ title, count, middle, aside, actions = [] }: PaneBarParts & {
       {middle}
       <span className="flex-1" />
       {aside}
-      {actions.map(({ id, label, icon, onSelect, text, active, disabled }) =>
+      {actions.map(({ id, label, icon, onSelect, text, primary, active, disabled }) =>
         text ? (
-          <Button key={id} icon={icon} disabled={disabled} aria-pressed={active} onClick={onSelect}>
+          <Button key={id} tone={primary ? "primary" : "secondary"} icon={icon} disabled={disabled} aria-pressed={active} onClick={onSelect}>
             {label}
           </Button>
         ) : (

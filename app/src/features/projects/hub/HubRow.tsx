@@ -1,95 +1,168 @@
-// A project as one row of the list: its icon and name, and quiet facts at the
-// right. The next step goes first where there is little room, the day last.
+// A project as one row: what it is, what to do next in it, how much is open,
+// when it is due and what was worked on last. The columns stand under each other;
+// where there is little room only the name and the next step are left.
 
-import { memo } from "react";
+import "./hub-rows.css";
 
-import type { ProjectSummary } from "../../../lib/vault/project-types";
+import { memo, type ReactNode } from "react";
+
+import { daysBetween, longDay, nearDay } from "../../../lib/dates";
 import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
-import { Row } from "../../../ui/Row";
+import { Row, useRowState } from "../../../ui/Row";
+import { StatusButton, type Status } from "../../../ui/StatusMark";
 import { iconOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
-import { HealthMark } from "../state/StateChips";
-import type { CardActions } from "./CardParts";
-import { overdueOf, progressOf } from "./hub-model";
-import { whenOf } from "./hub-groups";
+import type { TaskKeys } from "../tasks/model";
+import { openOf, progressOf } from "./hub-model";
+import type { ColumnId } from "./hub-prefs";
+import { agoShort } from "./hub-text";
+import { StepCell } from "./page/Step";
+import type { Since } from "./page/since";
+import { standingLine } from "./page/standing";
+import type { ProjectItem } from "./page/item";
+import type { HubActions } from "./page/way-props";
+
+const MARKS: Record<string, Status> = { Active: "doing", Paused: "someday", Done: "done", Other: "todo" };
+export const markOf = (status: string): Status => MARKS[status] ?? "todo";
 
 interface Props {
-  s: ProjectSummary;
+  item: ProjectItem;
   /** When the summaries were read, for "2 h ago". */
   now: number;
   today: string;
-  /** The day the project page says it is due. */
-  due: string | null;
+  keys: TaskKeys;
+  columns: readonly ColumnId[];
   pinned: boolean;
-  actions: CardActions;
+  /** What others changed in it since the person last looked. */
+  since: Since | undefined;
+  onSince(folder: string): void;
+  /** Lists what was worked on last in it. */
+  onLatest(folder: string): void;
+  typing: boolean;
+  onType(folder: string | null): void;
+  actions: HubActions;
 }
 
-/** "12 of 30" beside a thin bar. Its room is kept where there is nothing to count, so the bars stand under each other. */
-function HowFar({ s }: { s: ProjectSummary }) {
-  const { done, total, percent } = progressOf(s);
-  if (total === 0) return <span className="kasten-hub-far" />;
+const lower = (day: string) => day.replace(/^(Today|Tomorrow|Yesterday)$/, (word) => word.toLowerCase());
+
+function Open({ item }: { item: ProjectItem }) {
+  const { done, total } = progressOf(item.s);
+  const open = openOf(item.s);
+  if (total === 0) return null;
+  return <span title={`${done} of ${total} to-dos done`}>{open === 0 ? "All done" : `${open} open`}</span>;
+}
+
+/** "Talk in 9 days": a day that is fixed and comes before the deadline. */
+export function fixedWords(title: string, day: string, today: string): string {
+  const days = daysBetween(today, day);
+  return `${title} ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}`;
+}
+
+function Deadline({ item, today, onEdit }: { item: ProjectItem; today: string; onEdit(): void }) {
+  const { due, fixed, s, title } = item;
+  const tab = useRowState(item.folder).current ? 0 : -1;
+  const over = due !== null && due < today && !s.archived && s.status === "Active";
+  if (fixed && !over && (due === null || fixed.day < due)) {
+    const words = fixedWords(fixed.title, fixed.day, today);
+    return (
+      <button type="button" tabIndex={-1} className="kasten-prow-day" aria-label={`Open ${fixed.title}, ${longDay(fixed.day)}`} title={`${words}, ${longDay(fixed.day)}${due ? `. Deadline: ${longDay(due)}` : ""}`} onClick={(event) => useWorkspace.getState().openPath(fixed.path, howFrom(event))}>
+        <span>{fixed.title}</span>
+        <span>{words.slice(fixed.title.length + 1)}</span>
+      </button>
+    );
+  }
   return (
-    <span className="kasten-hub-far">
-      <span className="kasten-hub-track" role="progressbar" aria-label="To-dos done" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-        <span style={{ transform: `scaleX(${percent / 100})` }} />
-      </span>
-      <span className="kasten-hub-far-text">
-        {done} of {total}
-      </span>
-    </span>
+    <button type="button" tabIndex={tab} className="kasten-prow-day" data-over={over || undefined} data-none={due === null || undefined} aria-haspopup="menu" aria-label={due ? `Deadline of “${title}”: ${longDay(due)}${over ? ", passed" : ""}` : `Set the deadline of “${title}”`} title={due ? `${longDay(due)} (D)` : "Set the deadline (D)"} onClick={onEdit}>
+      {due ? lower(nearDay(due, today)) : "Deadline"}
+    </button>
   );
 }
 
-export const HubRow = memo(function HubRow({ s, now, today, due, pinned, actions }: Props) {
-  const overdue = overdueOf(s);
-  const when = whenOf(s, due, today, now);
-  const next = s.nextAction && !s.nextAction.done ? s.nextAction : null;
+function Last({ item, now, onLatest }: { item: ProjectItem; now: number; onLatest(folder: string): void }) {
+  const { last } = item;
+  if (!last) return null;
+  // Its own page would say the name of the row again.
+  const title = last.path === item.s.path ? "Project page" : last.title.trim() || "Untitled";
+  return (
+    <>
+      <button type="button" tabIndex={-1} className="kasten-prow-last" aria-label={`Open ${title}, worked on ${agoShort(last.modified, now)}`} title={`Open “${title}”`} onClick={(event) => useWorkspace.getState().openPath(last.path, howFrom(event))}>
+        <span>{title}</span>
+        <span>{agoShort(last.modified, now)}</span>
+      </button>
+      <button type="button" tabIndex={-1} className="kasten-prow-more" aria-haspopup="menu" aria-label={`Worked on last in “${item.title}”`} title="More of it (O)" onClick={() => onLatest(item.folder)}>
+        <Icon name="chevron-down" className="size-3" />
+      </button>
+    </>
+  );
+}
+
+export const HubRow = memo(function HubRow({ item, now, today, keys, columns, pinned, since, onSince, onLatest, typing, onType, actions }: Props) {
+  const { s, folder, title } = item;
+  const stands = standingLine(item.standing, today);
+  const worry = item.standing?.state ?? (s.health === "Blocked" ? "Stuck" : s.health);
+  const cells: Record<ColumnId, ReactNode> = {
+    progress: <Open item={item} />,
+    deadline: <Deadline item={item} today={today} onEdit={() => actions.edit(folder, "day")} />,
+    last: <Last item={item} now={now} onLatest={onLatest} />,
+    standing: stands && (
+      <span className="kasten-prow-quiet" title={stands}>
+        {stands}
+      </span>
+    ),
+    tags: item.tags.length > 0 && <span className="kasten-prow-quiet">{item.tags.map((t) => `#${t}`).join(" ")}</span>,
+  };
   return (
     <Row
-      id={s.folder}
-      title={s.title}
+      id={folder}
+      title={title}
+      className="kasten-prow"
       done={s.archived || s.status === "Done"}
-      mark={<IconOrEmoji icon={iconOf({ icon: s.icon, kind: "project" })} />}
-      facts={[
-        next && (
-          <button key="next" type="button" tabIndex={-1} className="kasten-hub-step" aria-label={`Next: ${next.title}`} title="Open the next step" onClick={(event) => useWorkspace.getState().openPath(next.path, howFrom(event))}>
-            <Icon name="arrow-up-right" className="size-3.5" />
-            {next.title}
-          </button>
-        ),
-        overdue > 0 && (
-          <span key="overdue" className="kasten-hub-late">
-            {overdue} overdue
-          </span>
-        ),
-        s.health && <HealthMark key="health" health={s.health} />,
-        <HowFar key="far" s={s} />,
-        <span key="when" className="kasten-hub-when" data-tone={when.tone} title={when.title}>
-          {when.text}
-        </span>,
-      ]}
+      mark={<StatusButton status={markOf(s.status)} label={`${s.archived ? "Archived" : s.status}`} does={`Change the status of “${title}”`} onPress={() => actions.edit(folder, "status")} />}
       actions={
         <IconButton
           icon="more"
           size="sm"
-          label={`More for ${s.title}`}
+          label={`More for ${title}`}
           title="More"
           aria-haspopup="menu"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            actions.menu(s, { x: box.left, y: box.bottom + 4 }, event.currentTarget);
+            actions.menu(folder, { x: box.left, y: box.bottom + 4 }, event.currentTarget);
           }}
         />
       }
     >
-      {s.title}
-      {pinned && (
-        <span role="img" aria-label="Pinned" title="Pinned" className="kasten-hub-row-pin">
-          <Icon name="pin" className="size-3 rotate-45" />
+      <span className="kasten-prow-cells" data-columns={columns.join(" ")}>
+        <span className="kasten-prow-name" title={stands || s.summary || undefined}>
+          <IconOrEmoji icon={iconOf({ icon: s.icon, kind: "project" })} />
+          <span className="kasten-prow-title">{title}</span>
+          {pinned && (
+            <span role="img" aria-label="Pinned" title="Pinned" className="kasten-prow-pin">
+              <Icon name="pin" className="size-3 rotate-45" />
+            </span>
+          )}
+          {(worry === "At risk" || worry === "Stuck") && (
+            <span className="kasten-prow-worry" data-state={worry}>
+              {worry}
+            </span>
+          )}
+          {since && (
+            <button type="button" tabIndex={-1} className="kasten-prow-since" aria-haspopup="menu" title="Since you last looked" onClick={() => onSince(folder)}>
+              {since.text}
+            </button>
+          )}
         </span>
-      )}
+        <span className="kasten-prow-cell is-step">
+          <StepCell item={item} today={today} keys={keys} typing={typing} onType={onType} />
+        </span>
+        {columns.map((id) => (
+          <span key={id} className={`kasten-prow-cell is-${id}`}>
+            {cells[id]}
+          </span>
+        ))}
+      </span>
     </Row>
   );
 });

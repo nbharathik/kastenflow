@@ -3,29 +3,36 @@
 // change in one commit; this takes the new page into the note list and says
 // what happened, with an Undo that puts the old values back.
 
-import type { ProjectHealth, ProjectStateChange, ProjectStatus } from "../../../lib/vault/project-types";
+import { dayFrom, nearDay } from "../../../lib/dates";
+import type { ProjectStateChange } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { healthOfProps, statusOfProps } from "./status";
 import { still, type Say } from "../../workspace/undo";
 
-/** What a change here may touch: the status and the health. */
-export type StateChange = Pick<ProjectStateChange, "status" | "health">;
+/** What a change here may touch: the status (with the day and the reason of a pause) and the health. */
+export type StateChange = Pick<ProjectStateChange, "status" | "health" | "pausedUntil" | "pausedFor">;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const words = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 const named = (value: unknown) => typeof value === "string" && value.trim() !== "";
 
 /** The change that puts back what `change` replaces, from the page's properties
  * as they are now; null when the page says something the app cannot write
  * back (a status of its own making). */
 export function previousState(props: Readonly<Record<string, unknown>>, change: StateChange): StateChange | null {
-  const back: { status?: ProjectStatus | null; health?: ProjectHealth | null } = {};
+  const back: StateChange = {};
   if ("status" in change) {
     const was = statusOfProps(props);
     if (!named(props.status)) back.status = null;
     else if (was !== "Other") back.status = was;
     else return null;
+  }
+  // Another status takes a pause's day and reason away: they go back with it.
+  if (statusOfProps(props) === "Paused") {
+    if ("status" in change || "pausedUntil" in change) back.pausedUntil = words(props.paused_until);
+    if ("status" in change || "pausedFor" in change) back.pausedFor = words(props.paused_for);
   }
   if ("health" in change) {
     const was = healthOfProps(props);
@@ -39,6 +46,7 @@ export function previousState(props: Readonly<Record<string, unknown>>, change: 
 /** What a change is called in a notice. */
 function said(title: string, change: StateChange): string {
   if (change.status === null) return `“${title}” is Active again`;
+  if (change.status === "Paused" && change.pausedUntil) return `“${title}” is paused until ${nearDay(change.pausedUntil, dayFrom()).replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase())}`;
   if (change.status) return `“${title}” is now ${change.status}`;
   return change.health ? `“${title}” is ${change.health}` : `Cleared the health of “${title}”`;
 }
@@ -64,7 +72,7 @@ export async function changeProjectState(note: Pick<NoteMeta, "path" | "title" |
   say(said(title, change), back ? {
     label: "Undo",
     run: (say) => changeProjectState(saved.meta, back, say),
-    fits: () => still(saved.meta, (n) => [n.props.status, n.props.health]),
+    fits: () => still(saved.meta, (n) => [n.props.status, n.props.health, n.props.paused_until, n.props.paused_for]),
   } : undefined);
   return true;
 }

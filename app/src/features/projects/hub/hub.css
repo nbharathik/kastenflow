@@ -1,7 +1,7 @@
-/* The Projects hub: a calm list, or a page of cards. An 8px grid, hairline edges, one
-   card look. Nothing moves on hover, and all colour comes from the theme's
-   tokens. The cards and rows are in cards.css, the status marks in
-   ../state/state.css and the setups in new-project.css. */
+/* The page of all projects: its line at the top, its sections and the list.
+   Room separates the sections, not lines or boxes. Nothing moves on hover, and
+   all colour comes from the theme's tokens. The other ways to look at them are
+   in page/ways, the status marks in ../state/state.css. */
 
 .kasten-hub {
   container: kasten-hub / inline-size;
@@ -17,37 +17,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* What needs a look: quiet words among the filters. */
-.kasten-hub-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-.kasten-hub-stat {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  color: var(--color-muted);
-  font-size: var(--text-12);
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-}
-.kasten-hub-stat:hover {
-  background: var(--color-hover);
-  color: var(--color-ink);
-}
-.kasten-hub-stat[aria-pressed="true"] {
-  background: var(--color-selected);
-  color: var(--color-ink);
-}
-.kasten-hub-stat-value {
-  font-variant-numeric: tabular-nums;
 }
 
 /* The name of a new project, as the first row. */
@@ -74,20 +43,15 @@
   font-weight: 400;
 }
 
-/* Search, the status chips, Archived, the sort and the layout. */
+/* The line at the top: the filter, what is shown, how it is arranged. */
 .kasten-hub-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px;
   margin-top: 16px;
 }
-.kasten-hub-chipset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-.kasten-hub-filter {
+.kasten-hub-pick {
   display: inline-flex;
   height: 28px;
   align-items: center;
@@ -101,23 +65,10 @@
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
 }
-.kasten-hub-filter:hover {
+.kasten-hub-pick:hover,
+.kasten-hub-pick[aria-expanded="true"] {
   background: var(--color-hover);
   color: var(--color-ink);
-}
-.kasten-hub-filter[aria-pressed="true"] {
-  background: var(--color-selected);
-  color: var(--color-ink);
-}
-.kasten-hub-filter-count {
-  color: var(--color-faint);
-  font-size: var(--text-12);
-  font-variant-numeric: tabular-nums;
-}
-/* The sort is the library's drop-down: as tall as the chips beside it. */
-.kasten-hub-tools button[aria-haspopup="listbox"] {
-  height: 28px;
-  max-width: 14rem;
 }
 .kasten-hub-find {
   display: flex;
@@ -210,4 +161,66 @@
   border-radius: var(--radius-2xl);
   background: var(--color-panel);
   color: var(--color-muted);
+}
+
+/* A section: its head, its count beside it, its one action at the right. */
+.kasten-hub-section {
+  margin-top: var(--space-8);
+}
+.kasten-hub-tools + .kasten-hub-section,
+.kasten-hub-section[data-section="projects"] {
+  margin-top: var(--space-6);
+}
+.kasten-hub-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+.kasten-hub-head > button:first-child {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+  border-radius: var(--radius);
+  color: var(--color-ink);
+}
+.kasten-hub-head > button:first-child > span {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.kasten-hub-head > button:first-child > svg {
+  color: var(--color-faint);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.kasten-hub-head > button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.kasten-hub-head-act {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+.kasten-hub-head-act:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+/* Kept for a part that is still on its way. */
+.kasten-hub-room {
+  min-height: 60vh;
+}
+.kasten-hub-problem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-13);
 }
