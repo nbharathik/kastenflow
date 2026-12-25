@@ -8,7 +8,6 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 
-use git2::build::CheckoutBuilder;
 use git2::{ObjectType, Oid, Repository, RepositoryInitOptions};
 use serde::Serialize;
 
@@ -210,7 +209,7 @@ pub fn restore_from_bundle(bundle: &Path, target: &Path) -> Result<BundleHeader>
         repo.config()?.set_bool("core.symlinks", false)?;
         fill_from_bundle(&repo, bundle)?;
         // The folder is new and empty: nothing there to keep.
-        repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
+        super::writing_out::write_out(&repo, &work)?;
         Ok(())
     })();
     if let Err(err) = built.and_then(|()| into_place(&work, target)) {
