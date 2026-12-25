@@ -3,7 +3,7 @@
 // the calls the app makes.
 //
 // A bundle is a folder: the project's folder and sidecars, the pictures and
-// PDFs it uses (with their sidecars), the tag schemas it uses and the cited
+// PDFs it uses (with their sidecars), those nobody uses when asked, the tag schemas it uses and the cited
 // works as `references.bib`, with a manifest, `kastenflow-bundle.json`, that
 // lists every file with its size and SHA-256. Nothing from the vault's
 // history, `.kasten/`, trash or chats goes in. Importing is the Import view's:

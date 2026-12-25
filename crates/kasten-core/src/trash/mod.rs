@@ -1,5 +1,5 @@
 //! The trash: what `trash_note` moved to `.trash/<time>/<path>`, notes,
-//! boards, decks and whole projects, listed and put back. Each trashing gets
+//! boards, decks, files of `assets/` and whole projects, listed and put back. Each trashing gets
 //! a folder of its own, so a page and the sub-pages that went with it, or a
 //! project and all of its folder, stay together: the list shows the page,
 //! and putting it back brings them all. Nothing here deletes anything.
@@ -18,10 +18,10 @@ mod veiled;
 pub use contents::ProjectContents;
 pub(crate) use merge::{Taken, merge_into};
 pub(crate) use moving_in::{
-    free_stamp, trash_all, trash_animation, trash_collection, trash_pdf, trash_smart_file,
-    trash_with_folders,
+    free_stamp, trash_all, trash_animation, trash_assets, trash_collection, trash_pdf,
+    trash_smart_file, trash_with_folders,
 };
-pub(crate) use restore::{bring_back, remove_empty, restore_pdf, tidy};
+pub(crate) use restore::{bring_back, bring_back_asset, remove_empty, restore_pdf, tidy};
 pub(crate) use source::trash_source_file;
 pub(crate) use together::Together;
 pub(crate) use veiled::Veiled;
@@ -54,6 +54,15 @@ const KINDS: [&str; 6] = [
     crate::diagrams::SIDECAR_EXT,
     crate::animation::EXT,
 ];
+
+/// Whether `original` is where a file of `assets/` is kept: a picture or any
+/// other file, not a sidecar or something else in a hidden folder.
+pub(crate) fn is_asset(original: &str) -> bool {
+    original.starts_with("assets/")
+        && original
+            .split('/')
+            .all(|part| !part.is_empty() && !part.starts_with('.'))
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,6 +114,7 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) {
                 .iter()
                 .any(|ext| crate::note_name::ends_in(&name, ext))
                 || crate::collections::is_path(path.trim_start_matches('/'))
+                || is_asset(path.trim_start_matches('/'))
                 || is_pdf(path.trim_start_matches('/')))
         {
             out.push(path.trim_start_matches('/').to_owned());
@@ -158,6 +168,13 @@ fn title_of(stamp_dir: &Path, original: &str, meta: Option<&NoteMeta>) -> String
     {
         return crate::diagrams::title_of(original);
     }
+    let name = name_of(original);
+    let kept = KINDS
+        .iter()
+        .any(|ext| crate::note_name::ends_in(original, ext));
+    if is_asset(original) && !kept {
+        return name.to_owned();
+    }
     if is_pdf(original) {
         return pdf_marks(&stamp_dir.join(original))
             .and_then(|marks| marks.title().map(str::to_owned))
@@ -172,7 +189,6 @@ fn title_of(stamp_dir: &Path, original: &str, meta: Option<&NoteMeta>) -> String
     {
         return file.title().to_owned();
     }
-    let name = original.rsplit('/').next().unwrap_or(original);
     if original.ends_with(".deck") {
         return crate::deck::head_of(&text)
             .ok()

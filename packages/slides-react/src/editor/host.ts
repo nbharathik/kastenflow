@@ -259,6 +259,8 @@ export interface SlidesHost {
   imageUsage?(): Promise<Record<string, ImageUse>>;
   /** Changes an image's tags, caption or citation key; resolves to the image as it is now. */
   setImageMeta?(path: string, edit: ImageEdit): Promise<HostImage | undefined>;
+  /** Moves images that nothing uses to the host's trash; the host says what went, what stayed and how to undo it. Without it an unused image is only shown. */
+  trashImages?(paths: string[]): Promise<void>;
   /** Asks for captions to be written for these images (an agent does it); the host says so when it is done. */
   describe?(paths: string[]): Promise<void>;
   /** Calls `onChange` when the images the host holds changed (added elsewhere, an agent's); returns how to stop. */

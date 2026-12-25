@@ -65,6 +65,7 @@ describe("the page menu's structure", () => {
       "  Present this page",
       "  Turn sections into a deck",
       "  Copy as Markdown",
+      "  Export…",
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",

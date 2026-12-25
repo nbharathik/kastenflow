@@ -178,7 +178,7 @@ KastenFlow says so and keeps what you wrote.
 | Start | [What is new](whats-new.md), [All keys](keys.md), [Coming from another app](import.md) |
 | Write | [Pages](pages.md), [Keys while you write](writing-keys.md), [Tables and databases](databases.md), [Widgets](widgets.md), [Smart pages](smart-pages.md) |
 | Plan and find | [Your day](day.md), [Projects](projects.md), [Whiteboards and diagrams](whiteboards.md), [Find things again](search.md) |
-| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md) |
+| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md), [What each export keeps](exports.md) |
 | Read | [Papers and references](papers.md), [Keep things from the web](captures.md), [LaTeX](latex.md) |
 | Safe and everywhere | [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-phone.md) |
 | AI and plugins | [The chat](chat.md), [Agents](agents.md), [Automations](automations.md), [MCP tools](mcp-tools.md), [Plugins](plugins.md) |

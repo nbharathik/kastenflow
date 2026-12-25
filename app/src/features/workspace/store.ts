@@ -310,7 +310,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       const asked = notice.action;
       // Its Undo is also what Ctrl+Z takes back (undo.ts).
       if (asked) Object.assign(notice, offered(text, asked));
-      keepNotice(notice);
+      // What is still going on says how it ended in a notice of its own.
+      if (!notice.busy) keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
       const { shown, pushedOut } = withNotice(get().toasts, notice);
       set({ toasts: shown });

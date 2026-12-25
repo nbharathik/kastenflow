@@ -117,6 +117,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Present this page": "UI only: starts the show",
   "Turn sections into a deck": "tool exists: deck_from_note",
   "Copy as Markdown": "UI only: the clipboard; read_note gives the text",
+  "Export…": "UI only: makes a file for the person",
   "Print or save as PDF": "UI only: makes a file for the person",
   "Show in folder": "UI only: opens the file manager",
   "Template for new pages…": "tool exists: update_props; the project page's page_template",
