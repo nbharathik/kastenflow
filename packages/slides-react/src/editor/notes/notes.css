@@ -5,6 +5,13 @@
   flex-direction: column;
   min-height: 0;
 }
+/* What is left of them as they fold lies over the stage. */
+.ks-notes[data-ghost] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
 .ks-notes:focus-within {
   border-top-color: var(--ks-accent);
   box-shadow: 0 -1px 0 var(--ks-accent);

@@ -1,5 +1,6 @@
 /* The tall column at the right: the whole height of the editor, beside the bars and the slide, as wide as the person made it. */
 .ks-frame {
+  position: relative;
   flex: 1;
   display: flex;
   min-height: 0;
@@ -22,6 +23,14 @@
   border-left: 1px solid var(--ks-line);
   background: var(--ks-panel);
   outline: none;
+}
+/* On its way out it lies over the rest, which has its room already. */
+.ks-dock.is-going {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  right: 0;
+  bottom: 0;
 }
 .ks-dock.is-dragging {
   -webkit-user-select: none;
