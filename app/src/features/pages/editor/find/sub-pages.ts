@@ -21,7 +21,7 @@ export interface SubPageFind {
   openMenu?(event: MouseEvent, path: string): boolean;
   /** Gives the page at `path` a new title (a title is never replaced in place:
    * a rename rewrites the links to the page). */
-  rename(path: string, title: string): void;
+  rename(path: string, title: string): Promise<unknown>;
 }
 
 /** How many pages the preview lists: the core's limit. */
