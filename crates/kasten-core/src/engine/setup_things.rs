@@ -123,7 +123,7 @@ impl Kept {
     fn paths(&self, text: &str) -> String {
         let mut out = text.to_owned();
         for (old, new, named) in &self.moves {
-            out = rewrite::path(&out, old, new);
+            out = rewrite::moved(&out, old, new);
             if *named {
                 let name = old.rsplit('/').next().unwrap_or(old);
                 out = rewrite::named(&out, name, new);

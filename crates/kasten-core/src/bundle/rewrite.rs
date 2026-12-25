@@ -66,9 +66,20 @@ pub fn folder(text: &str, old: &str, new: &str) -> String {
 }
 
 /// `text` with the whole path `old` written as `new`, plain and with percent codes.
-pub fn path(text: &str, old: &str, new: &str) -> String {
+fn path(text: &str, old: &str, new: &str) -> String {
     let plain = replace_paths(text, old, new, true);
     replace_paths(&plain, &link_path(old), &link_path(new), true)
+}
+
+/// `text` with the file `old` (a vault path) written as `new` wherever its path stands; a
+/// note's also without its ending, as `[[path]]` writes it. A title or a bare name does not
+/// say where a file is, and stays.
+pub fn moved(text: &str, old: &str, new: &str) -> String {
+    let out = path(text, old, new);
+    match (old.strip_suffix(".md"), new.strip_suffix(".md")) {
+        (Some(old), Some(new)) => path(&out, old, new),
+        _ => out,
+    }
 }
 
 /// `text` with the file `old` (a vault path) written as `new`: as a path, as a link
