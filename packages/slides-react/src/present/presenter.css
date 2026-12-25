@@ -1,49 +1,142 @@
-/* The presenter's view: two columns, the slide on the audience's screen and what comes next with the notes, between a header with
-   the time and a dock with the controls. It is a page of its own, dark, and its type is the system's; a slide keeps the deck's. */
+/* The presenter's view: the time over the slide, what comes next with the notes beside it, and at the foot every slide and the tools. It is
+   a page of its own and always dark, whatever the app is: it is read in a dark room. A slide keeps the deck's own look. */
+
+.ks-presenter,
+.ks-pv-dark {
+  --ks-pv-bg: #0f1011;
+  --ks-pv-panel: #18191a;
+  --ks-pv-raised: #232425;
+  --ks-pv-fg: #f1f0ee;
+  --ks-pv-dim: #a3a19c;
+  --ks-pv-line: #2e2f31;
+  --ks-pv-accent: #4da3ff;
+  --ks-pv-good: #46c088;
+  --ks-pv-warn: #e0a54c;
+  --ks-pv-fill: #0075de;
+  color: var(--ks-pv-fg);
+  font: 14px/1.4 var(--ks-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
+}
 
 .ks-presenter {
-  --ks-pv-bg: #0e0f11;
-  --ks-pv-panel: #18191d;
-  --ks-pv-raised: #232429;
-  --ks-pv-fg: #f4f4f5;
-  --ks-pv-dim: #a1a1aa;
-  --ks-pv-line: #2c2d33;
-  --ks-pv-accent: #4f8cff;
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100vh;
   height: 100vh;
   overflow: auto;
-  padding: 10px 14px 14px;
-  gap: 10px;
   background: var(--ks-pv-bg);
-  color: var(--ks-pv-fg);
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   outline: none;
+}
+
+.ks-presenter *,
+.ks-pv-dark * {
+  box-sizing: border-box;
 }
 
 .ks-presenter.is-waiting {
   align-items: center;
   justify-content: center;
+  gap: 12px;
   font-size: 16px;
 }
+
+.ks-pv-hidden,
+.ks-pv-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ks-pv-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* ---- The top: the time, and the end of the show. ---- */
 
 .ks-pv-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  flex-shrink: 0;
+  gap: 4px 12px;
+  min-height: 60px;
+  padding: 8px 20px;
 }
 
-.ks-pv-title {
-  flex: 1 1 200px;
-  margin: 0;
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ks-pv-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.ks-pv-time-button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 40px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* How long the talk has gone on is what a speaker looks for: the largest thing in the window but for the slide. */
+.ks-pv-timer {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 40px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-pv-timer[data-paused] {
+  opacity: 0.55;
+}
+
+.ks-pv-aim {
+  color: var(--ks-pv-dim);
+}
+
+.ks-pv-pacebar {
+  position: relative;
+  width: clamp(80px, 18vw, 300px);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ks-pv-raised);
+}
+
+.ks-pv-pacebar-done {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--ks-pv-good);
+  transform-origin: 0 50%;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-pv-pacebar-now {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ks-pv-fg);
+}
+
+.ks-pv-pacebar[data-pace="behind"] .ks-pv-pacebar-done {
+  background: var(--ks-pv-warn);
 }
 
 .ks-pv-fact {
@@ -55,150 +148,338 @@
   white-space: nowrap;
 }
 
-/* Where the talk is, and the time of day, as quiet chips. */
-.ks-pv-fact[data-fact="slide"],
-.ks-pv-fact[data-fact="step"],
-.ks-pv-fact[data-fact="clock"] {
-  padding: 4px 10px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 4px;
-  background: var(--ks-pv-panel);
+.ks-pv-fact[data-pace="on"] {
+  color: var(--ks-pv-good);
 }
 
-/* How long the talk has gone on is what a speaker looks for: the largest thing in the header. */
-.ks-pv-timer {
-  padding: 2px 6px 2px 12px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 4px;
-  background: var(--ks-pv-panel);
-  color: var(--ks-pv-fg);
-  font-size: 24px;
-  font-weight: 600;
+.ks-pv-fact[data-pace="behind"],
+.ks-pv-fact[data-over] {
+  color: var(--ks-pv-warn);
+}
+
+.ks-pv-says {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 4px 14px;
 }
 
 .ks-pv-jump {
   color: var(--ks-pv-accent);
+  white-space: normal;
 }
 
-/* The middle row: the panels, and the slide gallery at the right. */
-.ks-pv-middle {
-  display: flex;
-  flex: 1;
-  gap: 10px;
-  min-height: 0;
-}
+/* ---- Buttons. ---- */
 
-/* The columns' sizes are set by the view (inline grid tracks), which also puts a splitter between them. */
-.ks-pv-body {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 0;
-}
-
-.ks-pv-body.is-stacked {
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 240px;
-}
-
-/* The slide shrinks first when the window is short (the panels under it keep a height to be read at), and then the page scrolls. */
-.ks-pv-middle:has(> .is-stacked) {
-  min-height: 240px;
-}
-
-.ks-pv-now,
-.ks-pv-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.ks-pv-side {
-  display: grid;
-  gap: 0;
-}
-
-/* The controls, in one dock along the foot. */
-.ks-pv-foot {
-  display: flex;
+.ks-pv-button,
+.ks-pv-tool,
+.ks-pv-step {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 6px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
-  background: var(--ks-pv-panel);
-}
-
-.ks-pv-controls {
-  display: flex;
+  justify-content: center;
   gap: 8px;
-}
-
-.ks-pv-controls .ks-pv-button {
-  min-height: 40px;
-}
-
-.ks-pv-controls .ks-pv-button.is-primary {
-  min-width: 144px;
-  font-weight: 600;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ks-pv-fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .ks-pv-button {
-  padding: 7px 14px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  padding: 0 14px;
   background: var(--ks-pv-raised);
-  color: var(--ks-pv-fg);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color var(--ks-base, 140ms), border-color var(--ks-base, 140ms);
 }
 
-.ks-pv-button:hover:not(:disabled) {
+.ks-pv-tool {
+  padding: 0 10px;
+  background: transparent;
+  color: var(--ks-pv-dim);
+}
+
+.ks-pv-button:hover:not(:disabled),
+.ks-pv-tool:hover,
+.ks-pv-step:hover:not(:disabled),
+.ks-pv-time-button:hover {
   background: var(--ks-pv-line);
 }
 
-.ks-pv-button:focus-visible {
-  outline: 2px solid var(--ks-pv-accent);
-  outline-offset: 2px;
+.ks-pv-tool:hover {
+  color: var(--ks-pv-fg);
 }
 
-.ks-pv-button:disabled {
-  opacity: 0.4;
+.ks-pv-button:focus-visible,
+.ks-pv-tool:focus-visible,
+.ks-pv-step:focus-visible,
+.ks-pv-time-button:focus-visible,
+.ks-pv-next-slide:focus-visible {
+  outline: 2px solid var(--ks-pv-accent);
+  outline-offset: 1px;
+}
+
+.ks-pv-button:disabled,
+.ks-pv-step:disabled {
+  opacity: 0.35;
   cursor: default;
 }
 
 .ks-pv-button.is-primary,
 .ks-pv-button.is-primary:hover:not(:disabled) {
-  border-color: var(--ks-pv-accent);
-  background: var(--ks-pv-accent);
+  background: var(--ks-pv-fill);
   color: #fff;
 }
 
 .ks-pv-button.is-small {
-  padding: 3px 9px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
+  min-height: 32px;
+  padding: 0 12px;
 }
 
-/* The pen's strip is part of the dock, not a box inside it. */
-.ks-presenter .ks-ink-tools {
-  background: transparent;
+.ks-pv-tool[aria-pressed="true"],
+.ks-pv-tool[aria-expanded="true"] {
+  background: var(--ks-pv-raised);
   color: var(--ks-pv-fg);
 }
 
-.ks-presenter .ks-ink-button:hover,
-.ks-presenter .ks-ink-button[aria-pressed="true"] {
+.ks-pv-tool[aria-pressed="true"] {
+  color: var(--ks-pv-accent);
+}
+
+.ks-pv-key {
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 4px;
+  color: var(--ks-pv-dim);
+  font: 500 12px/18px var(--ks-font, system-ui, sans-serif);
+  text-align: center;
+}
+
+.ks-pv-button.is-primary .ks-pv-key {
+  border-color: rgb(255 255 255 / 0.4);
+  color: inherit;
+}
+
+/* ---- The middle. The columns' sizes are set by the view (inline grid tracks), with a splitter between them. ---- */
+
+.ks-pv-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The slide shrinks first when the window is short (the panels under it keep a height to be read at), and then the page scrolls. */
+.ks-pv-body.is-stacked {
+  min-height: 300px;
+  padding: 0 12px;
+}
+
+.ks-pv-now,
+.ks-pv-next,
+.ks-pv-notes {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ks-pv-side {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ks-pv-heading {
+  margin: 0;
+  color: var(--ks-pv-dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* What comes next: its picture, and beside it (or under it, where the panel is tall) what it is. */
+.ks-pv-next {
+  gap: 8px;
+  container-type: size;
+}
+
+.ks-pv-next-in {
+  display: flex;
+  flex: 1 1 0;
+  gap: 14px;
+  min-height: 0;
+}
+
+.ks-pv-next-slide {
+  display: flex;
+  flex: 0 1 min(52%, 178cqh);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.ks-pv-next-words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ks-pv-next-title {
+  display: -webkit-box;
+  margin: 4px 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ks-pv-next-line {
+  margin: 0;
+  color: var(--ks-pv-dim);
+}
+
+@container (max-aspect-ratio: 3 / 2) {
+  .ks-pv-next-in {
+    flex-direction: column;
+  }
+
+  .ks-pv-next-slide {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .ks-pv-next-words {
+    flex: 0 0 auto;
+  }
+}
+
+.ks-pv-notes-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 24px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ks-pv-line) transparent;
+  outline: none;
+}
+
+.ks-pv-notes-part > .ks-show-notes {
+  margin: 0 0 0.8em;
+}
+
+/* What was said before the last click. */
+.ks-pv-notes-part {
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-pv-notes-part[data-said] {
+  opacity: 0.5;
+}
+
+.ks-pv-none {
+  margin: 0;
+  color: var(--ks-pv-dim);
+}
+
+/* ---- The foot: back and on, every slide, and the tools. ---- */
+
+.ks-pv-foot {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px 16px;
+  min-height: 84px;
+  margin-top: 12px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--ks-pv-line);
+  background: var(--ks-pv-panel);
+}
+
+.ks-pv-controls {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.ks-pv-step {
+  width: 44px;
+  height: 44px;
   background: var(--ks-pv-raised);
 }
 
-/* So that the black pen is seen on the dark dock. */
+.ks-pv-step.is-next {
+  width: 60px;
+}
+
+.ks-pv-where {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  padding: 0 4px;
+}
+
+.ks-pv-where [data-fact="slide"] {
+  gap: 4px;
+  color: var(--ks-pv-fg);
+}
+
+.ks-pv-where [data-fact="step"] {
+  font-size: 12px;
+}
+
+.ks-pv-tools {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* The pen's strip takes the filmstrip's place while a pen is in hand, so nothing covers the notes. */
+.ks-pv-foot:has(> .ks-ink-tools) > .ks-pv-gallery {
+  display: none;
+}
+
+.ks-presenter .ks-ink-tools {
+  flex-wrap: wrap;
+  padding: 0;
+  background: transparent;
+  color: var(--ks-pv-fg);
+  font-size: 14px;
+}
+
+.ks-presenter .ks-ink-button {
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.ks-presenter .ks-ink-button:hover:not(:disabled),
+.ks-presenter .ks-ink-button[aria-pressed="true"] {
+  background: var(--ks-pv-line);
+}
+
+.ks-presenter .ks-ink-swatch {
+  width: 32px;
+  height: 32px;
+  border-width: 3px;
+  background-clip: content-box;
+  padding: 2px;
+}
+
+/* So that the black pen is seen on the dark foot. */
 .ks-presenter .ks-ink-swatch[data-color="black"] {
+  background: #111 content-box;
   box-shadow: inset 0 0 0 1px var(--ks-pv-dim);
 }
 
@@ -207,88 +488,221 @@
   border-color: var(--ks-pv-fg);
 }
 
-.ks-pv-button[aria-pressed="true"] {
+.ks-pv-ended {
+  position: fixed;
+  left: 50%;
+  bottom: 100px;
+  z-index: 30;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 8px;
+  background: var(--ks-pv-raised);
+  color: #f1f0ee;
+  transform: translateX(-50%);
+}
+
+/* ---- Lists that open at a button. ---- */
+
+.ks-pv-popup {
+  position: relative;
+}
+
+.ks-pv-menu {
+  position: absolute;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  min-width: 248px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 8px;
+  background: var(--ks-pv-raised);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  animation: ks-pv-in 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-pv-menu[data-place="up-right"] {
+  right: 0;
+  bottom: calc(100% + 6px);
+}
+
+.ks-pv-menu[data-place="down-left"] {
+  top: calc(100% + 4px);
+  left: 0;
+}
+
+@keyframes ks-pv-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-pv-menu {
+    animation: none;
+  }
+
+  .ks-pv-notes-part,
+  .ks-pv-pacebar-done,
+  .ks-presenter .ks-show-slide {
+    transition: none;
+  }
+}
+
+.ks-pv-menu-item {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ks-pv-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ks-pv-menu-label {
+  flex: 1;
+}
+
+.ks-pv-menu-item:hover,
+.ks-pv-menu-item:focus-visible {
+  background: var(--ks-pv-line);
+  outline: none;
+}
+
+.ks-pv-menu-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ks-pv-accent);
+}
+
+.ks-pv-menu-item .ks-pv-key {
+  border-color: #46474a;
+}
+
+.ks-pv-menu-item[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ks-pv-menu-mark {
+  width: 1em;
+  color: var(--ks-pv-accent);
+}
+
+.ks-pv-menu-more {
+  color: var(--ks-pv-dim);
+}
+
+.ks-pv-menu-rule {
+  flex-shrink: 0;
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--ks-pv-line);
+}
+
+.ks-pv-menu-heading {
+  margin: 4px 8px;
+  color: var(--ks-pv-dim);
+  font-size: 13px;
+}
+
+.ks-pv-lengths {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.ks-pv-chip,
+.ks-pv-field {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #46474a;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ks-pv-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ks-pv-chip {
+  cursor: pointer;
+}
+
+.ks-pv-chip:hover {
+  background: var(--ks-pv-line);
+}
+
+.ks-pv-chip[aria-pressed="true"] {
   border-color: var(--ks-pv-accent);
   color: var(--ks-pv-accent);
 }
 
-.ks-presenter .ks-show-scroll-frame {
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
-  background: #fff;
+.ks-pv-chip:focus-visible,
+.ks-pv-field:focus-visible {
+  outline: 2px solid var(--ks-pv-accent);
+  outline-offset: 0;
 }
 
-/* How a slide fits its panel is in presenter-layout/layout.css. */
-
-.ks-pv-heading {
-  margin: 0;
-  color: var(--ks-pv-dim);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ks-pv-next {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
-  background: var(--ks-pv-panel);
-}
-
-.ks-pv-notes {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 6px;
-  min-height: 0;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
-  background: var(--ks-pv-panel);
-}
-
-.ks-pv-notes-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ks-pv-sizes {
-  display: inline-flex;
-  gap: 4px;
-}
-
-/* The notes read like the page they were written on in the editor: the same type (`.ks-show-notes`), with room at the sides. */
-.ks-pv-notes-text {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 2px 6px;
-}
-
-.ks-pv-notes-text > .ks-show-notes {
-  margin: 0;
-}
-
-.ks-pv-none {
-  margin: 0;
+.ks-pv-field::placeholder {
   color: var(--ks-pv-dim);
 }
 
-.ks-pv-ended {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  margin: 0;
-  padding: 8px 16px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
-  background: var(--ks-pv-panel);
-  color: var(--ks-pv-fg);
-  transform: translateX(-50%);
+/* ---- The slide, larger. ---- */
+
+.ks-presenter .ks-show-slide {
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-presenter .ks-show-slide[data-larger] {
+  cursor: grab;
+}
+
+/* ---- A window that has little room. ---- */
+
+@media (max-width: 1239px) {
+  .ks-pv-foot .ks-pv-tool-label {
+    display: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .ks-pv-head .ks-pv-tool-label,
+  .ks-pv-tools .ks-pv-key {
+    display: none;
+  }
+}
+
+@media (max-width: 759px) {
+  .ks-pv-head {
+    padding: 6px 12px;
+  }
+
+  .ks-pv-foot {
+    flex-wrap: wrap;
+    min-height: 64px;
+    margin-top: 8px;
+    padding: 8px 12px;
+  }
+
+  .ks-pv-pacebar {
+    display: none;
+  }
+
+  .ks-presenter .ks-ink-tools {
+    order: -1;
+    width: 100%;
+  }
 }

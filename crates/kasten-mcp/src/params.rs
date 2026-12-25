@@ -23,7 +23,7 @@ pub struct SearchArgs {
     pub after: Option<String>,
     /// Only notes changed before this day, YYYY-MM-DD.
     pub before: Option<String>,
-    /// At most this many results (default 20, at most 100).
+    /// At most this many results (default 10, at most 100).
     pub limit: Option<usize>,
 }
 
@@ -33,9 +33,25 @@ pub struct SearchArgs {
 pub struct ReadNoteArgs {
     /// The note's id, title or vault path.
     pub note: String,
+    /// Only the section under this heading.
+    pub heading: Option<String>,
+    /// Read from this line on (from 1): a long note comes in parts, and each says where the next begins.
+    pub from: Option<usize>,
+    /// At most this many lines.
+    pub limit: Option<usize>,
     /// Also list the notes that link here.
     #[serde(default)]
     pub with_backlinks: bool,
+}
+
+impl ReadNoteArgs {
+    pub(crate) fn wanted(&self) -> crate::tools::Wanted {
+        crate::tools::Wanted {
+            heading: self.heading.clone(),
+            from: self.from,
+            limit: self.limit,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -51,6 +67,9 @@ pub struct ListNotesArgs {
     pub note_type: Option<String>,
     /// `updated` (newest first, the default), `title` or `created`.
     pub sort: Option<String>,
+    /// Also each note's id and first words.
+    #[serde(default)]
+    pub excerpts: bool,
     /// At most this many (default 50, at most 500).
     pub limit: Option<usize>,
 }

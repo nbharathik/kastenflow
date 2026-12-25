@@ -1,6 +1,6 @@
 import type { RevealApi } from "reveal.js";
 
-import type { KeyAction, KeyRow } from "./keys.js";
+import type { Figure, KeyAction, KeyRow } from "./keys.js";
 
 export interface ChromeOptions {
   /** The column and row of a slide by its number, counted from 1; null when there is no such slide. */
@@ -23,6 +23,12 @@ export interface ChromeOptions {
   zoomPictures?: boolean;
   /** Called when the white screen comes and when it goes. */
   onWhite?: (on: boolean) => void;
+  /** Called when the talk is asked to go on past its last step (not in one that goes round). */
+  onEnd?: () => void;
+  /** Whether the toolbar comes with the pointer wherever it is; only near the bottom edge when left out. */
+  toolbarAnywhere?: () => boolean;
+  /** The drawing of a toolbar button, by its id; its sign when null or left out. */
+  icon?: (id: string) => SVGElement | null;
 }
 
 /** A toolbar button: its id, glyph, label, the key it is listed with, and what it does. */
@@ -36,6 +42,8 @@ export interface ChromeExtras {
   tools?: readonly ChromeTool[];
   /** Esc: returns true when it put something away (a pen that was up). */
   escape?: () => boolean;
+  /** Asked before a key does what it does: true when it was only for something that lies over the show. */
+  takes?: (action: KeyAction | Figure) => boolean;
 }
 
 /** One display, as the toolbar's menu lists it. */

@@ -153,7 +153,12 @@ pub fn export_with(
     let deck = &expanded;
     let pages = pages(deck, options);
     let layouts = layouts_of(deck);
+    let numbers = steps::numbers(deck);
     let mut shared = Shared::new(media);
+    shared.plain_numbers = pages
+        .iter()
+        .enumerate()
+        .any(|(n, page)| numbers[page.slide] as usize != n + 1);
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
         // A link to a slide lands on the first page written for it.
@@ -214,7 +219,7 @@ pub fn export_with(
         let (xml, rels) = part(deck, &mut shared, |cx| {
             cx.slide = Some(slide.id.clone());
             cx.layout = layout_name;
-            cx.number = number as u32;
+            cx.number = numbers[page.slide];
             cx.step = page.step;
             cx.animate = options.steps == StepsMode::Animate;
             cx.rels.add(

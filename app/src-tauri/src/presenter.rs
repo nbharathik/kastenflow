@@ -31,7 +31,7 @@ const HEIGHT: f64 = 780.0;
 /// slide and a click there, a picture shown large or put away, and the presenter's toolbar changing how the show looks (white
 /// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, and what a living animation does.
 /// `toolarge` is this file's own word that a message was too large.
-const KINDS: [&str; 19] = [
+const KINDS: [&str; 21] = [
     "hello",
     "deck",
     "state",
@@ -50,6 +50,8 @@ const KINDS: [&str; 19] = [
     "look",
     "note",
     "toolarge",
+    "magnify",
+    "question",
     "animation",
 ];
 

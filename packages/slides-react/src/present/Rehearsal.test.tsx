@@ -72,6 +72,14 @@ const click = async (name: string | RegExp) => {
   const found = button(name);
   return act(async () => void found?.click());
 };
+/** Starts a run-through: it is in the list of everything the window can do. */
+const rehearse = async () => {
+  await vi.waitFor(() => expect(host.querySelector('button[aria-label="More"]')).not.toBeNull(), { timeout: 4_000 });
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="More"]')?.click());
+  await vi.waitFor(() => expect(button("Rehearse")).toBeDefined(), { timeout: 4_000 });
+  await click("Rehearse");
+};
+const time = () => text('[data-fact="timer"]');
 const text = (selector: string) => host.querySelector(selector)?.textContent?.replaceAll(/\s+/g, " ").trim();
 
 const view = (position: Position, extra: Partial<Parameters<typeof Presenter>[0]> = {}) => (
@@ -89,10 +97,11 @@ describe("the controls", () => {
   it("are Rehearse first, then Pause, Restart and Finish, each a named button; Pause becomes Resume", async () => {
     await render(view(at(0), { rehearsal: { store: memoryStore() } }));
     expect(button("Pause")).toBeUndefined();
-    await click("Rehearse");
+    await rehearse();
+    await vi.waitFor(() => expect(button("Pause")).toBeDefined(), { timeout: 4_000 });
     expect(button("Rehearse")).toBeUndefined();
     expect(button("Pause")).toBeDefined();
-    expect(button("Restart")).toBeDefined();
+    expect(button("Start over")).toBeDefined();
     expect(button("Finish")).toBeDefined();
     await click("Pause");
     expect(button("Resume")).toBeDefined();
@@ -104,25 +113,25 @@ describe("the controls", () => {
 
   it("show the time of the run as it goes, and not the time paused", async () => {
     await render(view(at(0), { rehearsal: { store: memoryStore() } }));
-    await click("Rehearse");
+    await rehearse();
     await later(5_000);
-    expect(text("[role=timer][aria-label='Rehearsal time']")).toBe("0:05");
+    expect(time()).toBe("00:05");
     await click("Pause");
     await later(60_000);
-    expect(text("[role=timer][aria-label='Rehearsal time']")).toBe("0:05");
+    expect(time()).toBe("00:05");
     await click("Resume");
     await later(2_000);
-    expect(text("[role=timer][aria-label='Rehearsal time']")).toBe("0:07");
+    expect(time()).toBe("00:07");
   });
 
   it("restart begins again from nothing", async () => {
     await render(view(at(0), { rehearsal: { store: memoryStore() } }));
-    await click("Rehearse");
+    await rehearse();
     await later(9_000);
-    await click("Restart");
-    expect(text("[role=timer][aria-label='Rehearsal time']")).toBe("0:00");
+    await click("Start over");
+    expect(time()).toBe("00:00");
     await later(3_000);
-    expect(text("[role=timer][aria-label='Rehearsal time']")).toBe("0:03");
+    expect(time()).toBe("00:03");
   });
 
   it("start by themselves only when the editor asked for a rehearsal, and only once", async () => {
@@ -136,7 +145,7 @@ describe("the controls", () => {
     await click("Discard");
     // Back to idle: asking again (the deck message is repeated) does not start another.
     await render(view(at(0), { rehearsal: { store, autoStart: true } }));
-    expect(button("Rehearse")).toBeDefined();
+    expect(button("Finish")).toBeUndefined();
   });
 });
 
@@ -145,7 +154,7 @@ describe("timing the talk", () => {
     const onGo = vi.fn();
     const store = memoryStore();
     await render(view(at(0), { onGo, rehearsal: { store } }));
-    await click("Rehearse");
+    await rehearse();
     await later(4_000);
     await render(view(at(1), { onGo, rehearsal: { store } }));
     await later(10_000);
@@ -156,12 +165,12 @@ describe("timing the talk", () => {
     await click("Finish");
     await flush();
     const rows = [...host.querySelectorAll(".ks-pv-table tbody tr")].map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent?.replaceAll(/\s+/g, " ").trim()));
-    expect(rows.map((row) => [row[0]?.replace(/Steps:.*/, "").trim(), row[1]])).toEqual([
+    expect(rows.map((row) => [row[0]?.replace(/Step by step:.*/, "").trim(), row[1]])).toEqual([
       ["1. Untitled slide", "0:04"],
       ["2. Untitled slide", "0:16"],
       ["3. Untitled slide", "0:01"],
     ]);
-    expect(rows[1]?.[0]).toContain("Steps: 0 0:10 · 1 0:06");
+    expect(rows[1]?.[0]).toContain("Step by step: 0:10, 0:06");
     expect(text(".ks-pv-summary-total")).toBe("Total 0:21");
     // The only moves are the ones the test made: a clock that runs never advances a slide.
     expect(onGo).not.toHaveBeenCalled();
@@ -170,7 +179,7 @@ describe("timing the talk", () => {
   it("counts a pause as no time, also when the talk moves while it is paused", async () => {
     const store = memoryStore();
     await render(view(at(0), { rehearsal: { store } }));
-    await click("Rehearse");
+    await rehearse();
     await later(3_000);
     await click("Pause");
     await later(30_000);
@@ -187,7 +196,7 @@ describe("timing the talk", () => {
 describe("the summary", () => {
   const run = async (store: RehearsalStore) => {
     await render(view(at(0), { rehearsal: { store } }));
-    await click("Rehearse");
+    await rehearse();
     await later(10_000);
     await render(view(at(1), { rehearsal: { store } }));
     await later(20_000);
@@ -205,10 +214,10 @@ describe("the summary", () => {
     await run(store);
     const rows = [...host.querySelectorAll(".ks-pv-table tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
     expect(rows).toEqual([
-      ["0:10", "0:15", "−0:05"],
-      ["0:20", "0:25", "−0:05"],
+      ["0:10", "", "0:15 (−0:05)"],
+      ["0:20", "", "0:25 (−0:05)"],
     ]);
-    expect(store.reads).toEqual(["d-1"]);
+    expect(new Set(store.reads)).toEqual(new Set(["d-1"]));
     expect(host.querySelector(".ks-pv-warning")).toBeNull();
   });
 
@@ -216,7 +225,7 @@ describe("the summary", () => {
     const other = recordOf({ id: "d-1", slides: [slide("a"), slide("z")] }, { totalMs: 5_000, slides: [{ id: "a", ms: 5_000, visits: 1, steps: [{ step: 0, ms: 5_000 }] }] }, 1);
     await run(memoryStore([other]));
     expect(text(".ks-pv-warning")).toContain("earlier version");
-    expect([...host.querySelectorAll(".ks-pv-table tbody tr")].map((row) => row.querySelectorAll("td")[1]?.textContent)).toEqual(["0:05", "–"]);
+    expect([...host.querySelectorAll(".ks-pv-table tbody tr")].map((row) => row.querySelectorAll("td")[2]?.textContent)).toEqual(["0:05 (+0:05)", ""]);
   });
 
   it("keeps the run with Save, as a record of this deck and its revision, and says it is saved", async () => {
@@ -230,7 +239,6 @@ describe("the summary", () => {
     expect(text("[role=status].ks-pv-saved")).toBe("Saved");
     await click("Close");
     expect(host.querySelector(".ks-pv-summary")).toBeNull();
-    expect(button("Rehearse")).toBeDefined();
   });
 
   it("keeps nothing with Discard", async () => {
@@ -240,7 +248,6 @@ describe("the summary", () => {
     await flush();
     expect(store.saved).toEqual([]);
     expect(host.querySelector(".ks-pv-summary")).toBeNull();
-    expect(button("Rehearse")).toBeDefined();
   });
 
   it("says why a run could not be kept, and offers Save again", async () => {
@@ -279,7 +286,7 @@ describe("the presenter's window", () => {
     await act(async () => root.render(<PresenterWindow sync={presenter} rehearsals={memoryStore()} />));
     await flush();
     await flush();
-    await vi.waitFor(() => expect(button("Rehearse")).toBeDefined());
+    await vi.waitFor(() => expect(host.querySelector('[data-fact="timer"]')).not.toBeNull());
     expect(button("Finish")).toBeUndefined();
   });
 

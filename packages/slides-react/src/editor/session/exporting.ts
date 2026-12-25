@@ -10,11 +10,10 @@ import type { AnimationsAs } from "../../export/animation-pictures.ts";
 import type { PicturedDeck, StudioTools } from "../../export/animation-studio.ts";
 import { type ExportJob, drawn, eachOf, roomFor } from "../../export/job.ts";
 import { mathPictures } from "../../export/math-png.ts";
-import { pdfOf } from "../../export/pdf.ts";
+import { DRAWING, deckPdf } from "../../export/pdf-pages.ts";
 import { DEFAULT_PNG, type PngOptions, dataUrlOf, slidePictures } from "../../export/png.ts";
 import { posterPaths } from "../../export/posters.ts";
-import { DEFAULT_PRINT, type PrintOptions, mountPrintLayout, printDeck } from "../../export/print.tsx";
-import { pixelsOf, rasterizeJpeg } from "../../export/raster.ts";
+import { DEFAULT_PRINT, type PrintOptions, isHandout, mountPrintLayout, printDeck } from "../../export/print.tsx";
 import { officePictures, svgTwins } from "../../export/svg-twins.ts";
 import { zipStored } from "../../export/zip.ts";
 import type { DeliveredFile } from "../host.ts";
@@ -29,15 +28,9 @@ export interface Exported {
 const TOO_LARGE = {
   pptx: "The pictures in this deck are too large for one PowerPoint file: together they are over 512 MB. Make the largest ones smaller and try again.",
   png: "The pictures of these slides are too large for one file: together they are over 512 MB. Choose a smaller size, or save fewer slides at a time.",
-  pdf: "This deck is too large for one PDF: its pages are over 512 MB together. Use Print… and “Save as PDF” instead.",
 } as const;
 
 const NO_MEMORY = "There was not enough memory to write this file. Make the largest pictures in the deck smaller and try again.";
-
-const DRAWING = "Drawing the slides";
-
-/** How sharp a page of a PDF is: pixels to a unit of the slide. */
-const PDF_SCALE = 3;
 
 const told = (warnings: readonly string[]): ExportWarning[] => warnings.map((message) => ({ slide: null, element: null, message }));
 
@@ -173,24 +166,13 @@ export class Exports {
     return { file: { name: fileNameOf(deck.title, "zip"), bytes: zipStored(pictures), type: "application/zip" }, warnings };
   }
 
-  /** The deck as a PDF: one slide to a page, edge to edge, hidden slides left out. */
-  async pdf(options: { steps: PngOptions["steps"] } = { steps: "final" }, job: ExportJob = {}): Promise<Exported> {
+  /** The deck as a PDF, hidden slides left out: one slide to a page, edge to edge, or as handouts. */
+  async pdf(options: PrintOptions = DEFAULT_PRINT, job: ExportJob = {}): Promise<Exported> {
     const { deck, read, notes } = await this.drawable(options, job);
-    const { w, h } = deck.size;
     job.progress?.({ doing: DRAWING, done: 0, total: 0 });
-    const { pictures, warnings } = await slidePictures(deck, { scope: "all", scale: PDF_SCALE, steps: options.steps }, {
-      read,
-      raster: rasterizeJpeg,
-      signal: job.signal,
-      progress: (done, total) => job.progress?.({ doing: DRAWING, done, total }),
-      weigh: roomFor(TOO_LARGE.pdf),
-      // A PDF with a slide missing would not be noticed until it was shown, so no file is made.
-      missing: ({ number }) => `Slide ${number} could not be drawn. Use Print… and “Save as PDF” instead.`,
-    });
-    await writing(job);
-    const pixels = pixelsOf(w, h, PDF_SCALE) ?? { w, h };
-    const pages = pictures.map(({ bytes }) => ({ jpeg: bytes, ...pixels }));
-    return { file: { name: fileNameOf(deck.title, "pdf"), bytes: pdfOf(pages, w, h), type: "application/pdf" }, warnings: [...notes, ...told(warnings)] };
+    const { bytes, warnings } = await deckPdf(deck, options, { read }, job, () => writing(job));
+    const title = isHandout(options) ? `${deck.title} - handout` : deck.title;
+    return { file: { name: fileNameOf(title, "pdf"), bytes, type: "application/pdf" }, warnings: [...notes, ...told(warnings)] };
   }
 
   /** The deck as it is printed, and the addresses of its pictures. */

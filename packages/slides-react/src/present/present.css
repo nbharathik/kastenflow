@@ -90,6 +90,68 @@
   transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
+/* A part of the slide shown larger stays inside the slide's own frame. */
+.ks-show .ks-show-slide {
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-show .reveal .slides section.ks-show-larger {
+  overflow: hidden;
+  cursor: grab;
+}
+
+/* The end of the talk. */
+.ks-show .ks-show-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(20 * var(--ks-ui));
+  background: #000;
+  animation: ks-show-end-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes ks-show-end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ks-show .ks-show-end-title {
+  margin: 0;
+  color: rgb(255 255 255 / 0.6);
+  font-size: calc(22 * var(--ks-ui));
+}
+
+.ks-show .ks-show-end-ways {
+  display: flex;
+  gap: calc(8 * var(--ks-ui));
+}
+
+.ks-show .ks-show-end-ways button {
+  min-height: calc(36 * var(--ks-ui));
+  padding: 0 calc(14 * var(--ks-ui));
+  border: 0;
+  border-radius: calc(8 * var(--ks-ui));
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.85);
+  font: inherit;
+  font-size: calc(14 * var(--ks-ui));
+  cursor: pointer;
+}
+
+.ks-show .ks-show-end-ways button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.ks-show .ks-show-end-ways kbd {
+  margin-left: calc(6 * var(--ks-ui));
+  color: rgb(255 255 255 / 0.55);
+  font: inherit;
+}
+
 /* The markers reveal.js counts as steps are read out and never seen. */
 .ks-show .ks-show-step {
   position: absolute;
@@ -333,6 +395,17 @@
   cursor: pointer;
 }
 
+.ks-show .ks-show-tool-icon {
+  display: block;
+  width: calc(18 * var(--ks-ui));
+  height: calc(18 * var(--ks-ui));
+  margin: auto;
+}
+
+.ks-show .ks-show-tool[aria-pressed="true"] {
+  color: #4da3ff;
+}
+
 .ks-show .ks-show-tool:hover,
 .ks-show .ks-show-tool[aria-pressed="true"] {
   background: var(--ks-pr-tool-line);
@@ -387,7 +460,7 @@
   padding: 18px 22px 20px;
   border: 1px solid var(--ks-pr-tool-line);
   border-radius: 12px;
-  background: var(--ks-pr-tool-bg);
+  background: #1f2021;
   color: var(--ks-pr-tool-fg);
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
 }

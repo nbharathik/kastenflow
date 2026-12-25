@@ -25,7 +25,10 @@ const EDGE_SHARE = 0.08;
  * @param {HTMLElement} [options.fullscreenTarget] what F fills when it is the page's own full screen
  * @param {boolean} [options.toolbar] show the mouse toolbar at the bottom left while the pointer moves; off when left out (the exported page has none)
  * @param {{ list(): Promise<{label: string, primary?: boolean, current?: boolean}[]>, swap(): void, moveTo(label: string): void, identify?(): void }} [options.screens] the displays the show may be on; the toolbar offers a menu of them
- * @param {{ keys?: Record<string, () => void>, tools?: [string, string, string, string, () => void][], escape?: () => boolean }} [options.extras] what more keys do, by their action, and more toolbar buttons (the app's pen and highlighter); `escape` returns true when it used the Esc
+ * @param {{ keys?: Record<string, () => void>, tools?: [string, string, string, string, () => void][], escape?: () => boolean, takes?: (action: string) => boolean }} [options.extras] what more keys do, by their action, and more toolbar buttons (the app's pen and highlighter); `escape` returns true when it used the Esc, and `takes` when a key was only for something that lies over the show
+ * @param {() => void} [options.onEnd] called when the talk is asked to go on past its last step; without it nothing happens there
+ * @param {() => boolean} [options.toolbarAnywhere] the toolbar comes with the pointer wherever it is, and not only near the bottom edge
+ * @param {(id: string) => SVGElement | null} [options.icon] the drawing of a toolbar button, in place of its sign
  * @param {boolean} [options.zoomPictures] a click on a picture shows it large; on when left out
  * @param {(on: boolean) => void} [options.onWhite] called when the white screen comes and when it goes
  * @returns {{ destroy(): void, laser(on?: boolean): boolean, white(on?: boolean): boolean, uncover(): boolean, hints(on?: boolean): boolean, fullscreen(): void, setPressed(id: string, on: boolean): void }}
@@ -220,10 +223,13 @@ export function attachChrome(reveal, host, options = {}) {
   // What each key does. Next and back never go into the backup slides: those are down and up, which go past the steps of a slide (and
   // step like next and back in a deck that has none).
   const last = () => Math.max((reveal.getHorizontalSlides?.() ?? []).length - 1, 0);
+  /** The last step of the last slide is up, and the talk does not go round. */
+  const atEnd = () => !reveal.isOverview() && !reveal.getConfig?.().loop && reveal.getIndices().h >= last() && !reveal.availableFragments().next;
   const run = {
     next(event) {
       // In the overview the space bar takes the slide it is on, and goes on from it.
       if (event?.key === " " && reveal.isOverview()) reveal.toggleOverview(false);
+      if (options.onEnd && atEnd()) return options.onEnd();
       reveal.right({ skipFragments: Boolean(event?.altKey) });
     },
     back(event) {
@@ -292,6 +298,7 @@ export function attachChrome(reveal, host, options = {}) {
     reveal.toggleAutoSlide?.(action === "auto" && !moving);
     // A key held down goes on through the slides; it does not flick a screen on and off, or close one thing after another.
     if (event.repeat && !isMove(action)) return;
+    if (extras.takes?.(action)) return;
     if (figure) type(action);
     else run[action]?.(event);
   };
@@ -306,7 +313,8 @@ export function attachChrome(reveal, host, options = {}) {
     const now = win.performance.now();
     // The toolbar is for a mouse, and comes up only when it nears the bottom edge: a finger or a clicker's keys never bring it up,
     // and a mouse over the slide leaves the slide bare.
-    const atEdge = Boolean(toolbar) && event.pointerType !== "touch" && event.clientY >= win.innerHeight - Math.max(EDGE, win.innerHeight * EDGE_SHARE);
+    const near = event.clientY >= win.innerHeight - Math.max(EDGE, win.innerHeight * EDGE_SHARE);
+    const atEdge = Boolean(toolbar) && event.pointerType !== "touch" && (near || Boolean(!laserOn && options.toolbarAnywhere?.()));
     const pointing = stage?.classList.contains("is-pointing");
     // A move inside the throttle still counts when it reaches the edge: a smooth glide down must bring the toolbar up.
     if (now - wokeAt < 200 && stage?.classList.contains("is-active") && !(atEdge && !pointing)) return;
@@ -317,18 +325,26 @@ export function attachChrome(reveal, host, options = {}) {
     restTimer = win.setTimeout(() => stage?.classList.remove("is-active", "is-pointing"), 2500);
   };
   win.addEventListener("pointermove", wake);
+  // A tap at the bottom edge brings the toolbar up where there is no mouse.
+  const tap = (event) => {
+    if (!toolbar || event.pointerType !== "touch" || event.clientY < win.innerHeight - Math.max(EDGE, win.innerHeight * EDGE_SHARE)) return;
+    stage?.classList.add("is-active", "is-pointing");
+    win.clearTimeout(restTimer);
+    restTimer = win.setTimeout(() => stage?.classList.remove("is-active", "is-pointing"), 5000);
+  };
+  win.addEventListener("pointerdown", tap);
 
   // The buttons of the toolbar. Those that move the talk bring the slide back first, as their keys do.
-  const shown = (move) => () => {
-    if (!uncover()) move();
+  const shown = (action) => () => {
+    if (!uncover() && !extras.takes?.(action)) run[action]();
   };
   if (options.toolbar) {
     toolbar = attachToolbar(
       host,
       [
-        ["previous", "‹", "Previous slide", "←", shown(run.back)],
-        ["next", "›", "Next slide", "→", shown(run.next)],
-        ["overview", "▦", "Overview of all the slides", "O", shown(run.overview)],
+        ["previous", "‹", "Previous slide", "←", shown("back")],
+        ["next", "›", "Next slide", "→", shown("next")],
+        ["overview", "▦", "All slides", "G", shown("overview")],
         ["laser", "●", "Laser pointer", "L", run.laser],
         ...(extras.tools ?? []),
         ["black", "■", "Black screen", "B", run.black],
@@ -340,6 +356,7 @@ export function attachChrome(reveal, host, options = {}) {
         ...(options.onExit ? [["end", "✕", "End the show", "Esc", () => options.onExit()]] : []),
       ],
       options.screens,
+      options.icon,
     );
     toolbar.press("laser", laserOn);
     covered();
@@ -366,6 +383,7 @@ export function attachChrome(reveal, host, options = {}) {
       whiteBox.remove();
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointermove", wake);
+      win.removeEventListener("pointerdown", tap);
       win.clearTimeout(restTimer);
       win.clearTimeout(typedTimer);
       hintsBox?.remove();

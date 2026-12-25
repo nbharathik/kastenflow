@@ -39,6 +39,13 @@ const ACTIONS = new Map([
   ["t", "timer"],
   ["r", "restart"],
   ["a", "auto"],
+  ["z", "magnify"],
+  ["m", "notes"],
+  ["q", "question"],
+  ["d", "scroll"],
+  ["+", "larger"],
+  ["=", "larger"],
+  ["-", "smaller"],
 ]);
 
 /** The actions that take the talk to another step or slide. */
@@ -109,7 +116,7 @@ export const SHOW_KEYS = [
   ["←  Shift Space", "Back a step, then the slide before"],
   ["↓  ↑", "Into and out of the backup slides"],
   ["Home  End", "First and last slide"],
-  ["O  G", "Overview of all the slides"],
+  ["O  G", "All the slides"],
   ["1 2 … Enter", "Go to a slide by its number"],
   ["B  .", "Black screen"],
   ["W  ,", "White screen"],
@@ -118,11 +125,14 @@ export const SHOW_KEYS = [
   ["?", "This list"],
 ];
 
-/** The keys the show adds when it can draw on the slide (the app's show; the exported page cannot). */
+/** The keys the app's show adds: it can draw on the slide, and has the notes and the questions. The exported page has none of it. */
 export const INK_KEYS = [
   ["P", "Pen"],
   ["H", "Highlighter"],
   ["E", "Clear the ink on this slide"],
+  ["Z", "Show a part of the slide larger"],
+  ["M", "Your notes on this screen"],
+  ["Q", "Note a question"],
 ];
 
 /** What a deck with living animations adds: R in the show, and Shift R where R is the timer's. */

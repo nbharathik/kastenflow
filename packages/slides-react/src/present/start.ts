@@ -4,11 +4,13 @@
 
 import type { Deck } from "@kasten-slides/wasm";
 
+import type { Stroke } from "./ink/model.ts";
 import type { SlidesHost } from "../editor/host.ts";
 import { runPreflight } from "../editor/preflight/preflight.ts";
 import type { EditorSession } from "../editor/session/session.ts";
 import { showDeck } from "./custom-show.ts";
 import { readMatte } from "./matte.ts";
+import { ShowLog, type ShowReport } from "./show-log.ts";
 import { type Presentation, claimShow, openPresentation } from "./open.tsx";
 import { openBroadcastPresenter } from "./open-presenter.ts";
 import { readControls, readToolbar } from "./options.ts";
@@ -25,8 +27,12 @@ export interface PresentOptions {
   presenter?: boolean;
   /** A rehearsal: the presenter's window is opened and starts timing the talk. Nothing advances by itself. */
   rehearse?: boolean;
+  /** In the window as it is, without filling the screen: for a call where one window is shared. */
+  windowed?: boolean;
   /** The id of one of the deck's custom shows: only its slides are played, in its order. The whole deck when left out. */
   show?: string;
+  /** Given what was drawn, by slide, when the show is over and its window is the editor's again. */
+  onInk?: (drawn: ReadonlyMap<string, readonly Stroke[]>) => void;
 }
 
 /** What the show can do about screens while it runs; none where the host cannot move a show. */
@@ -72,6 +78,17 @@ export async function presentDeck(session: EditorSession, host: SlidesHost, from
   );
 }
 
+/** Gives the host the questions of a show. They wait here for the next one when it cannot keep them. */
+async function handOn(host: SlidesHost, report: ShowReport, log: ShowLog): Promise<void> {
+  if (!host.showEnded) return;
+  try {
+    await host.showEnded(report);
+    log.forget();
+  } catch (error) {
+    host.notify?.(`The questions could not be written to a page: ${error instanceof Error ? error.message : String(error)}. They are kept, and tried again after the next show.`, "failed");
+  }
+}
+
 /**
  * Has the host get ready, then opens the show; when it cannot be opened the host is given everything back. `onLeft` is told the last slide
  * shown. Gives what says something to the person presenting: in their window, or, where there is none, through the host (which keeps what it
@@ -84,7 +101,9 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
   let link: PresentSync | null = null;
   let presentation: Presentation | null = null;
   // The screen is the host's to fill; the show ends with it when the person leaves full screen some other way.
-  const screen = showScreen(host.fillScreen?.bind(host), () => presentation?.close(), host.toggleFullScreen?.bind(host));
+  // A show in a window leaves the screen as it is, and is not over when a call takes the window out of full screen.
+  const screen = options.windowed ? null : showScreen(host.fillScreen?.bind(host), () => presentation?.close(), host.toggleFullScreen?.bind(host));
+  const log = new ShowLog(deck.id);
 
   // The presenter's window: opened on the host's terms, else as a browser window. The S key asks for it too, once the presentation is up:
   // a window that is open already is brought to the front, one that has gone is opened again and joins in where the talk is.
@@ -134,6 +153,7 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
     presentation?.update({ note });
     if (!link) host.notify?.(note);
   };
+  let drawn: Parameters<NonNullable<PresentOptions["onInk"]>>[0] | null = null;
 
   try {
     // The screen first: with two displays the host moves this window to the external one, and the presenter's window is then placed
@@ -150,7 +170,16 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       matte: readMatte(),
       controls: readControls(),
       toolbar: readToolbar(),
-      ...(moving ? { screens: moving } : {}),
+      ...(moving && !options.windowed ? { screens: moving } : {}),
+      // A custom show may go straight on to another, and ends on its last slide.
+      ...(options.show ? { endScreen: false } : {}),
+      onSlide: (slide) => log.onSlide(slide),
+      onQuestion: (text, slide) => {
+        log.ask(text, slide);
+      },
+      onInk: (left) => {
+        drawn = left;
+      },
       ...(options.view ? { view: options.view } : {}),
       ...(options.rehearse ? { rehearse: true } : {}),
       onPresenter: () => void openLink(),
@@ -166,6 +195,9 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
         link?.post({ type: "bye" });
         closeLink();
         if (slide !== null) onLeft(slide);
+        const report = log.report(deck);
+        if (report) void handOn(host, report, log);
+        if (drawn) options.onInk?.(drawn);
       },
     });
   } catch (error) {

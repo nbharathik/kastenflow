@@ -7,12 +7,11 @@
 // on; one that has nothing to ask goes on at once and the person sees nothing. A presentation never asks: people are waiting for it, so it
 // starts, and what is missing is said to the person presenting (see present/start.ts).
 
-import { hasAnimations } from "../animation/use.ts";
 import type { ExportJob } from "../export/job.ts";
 import { showDeck } from "../present/custom-show.ts";
 import { nothingToShow } from "../present/plan.ts";
-import { keptAnimations } from "./exporting/animations-choice.ts";
 import { makeFile } from "./exporting/make-file.ts";
+import { askToKeep } from "./keep-ink/keep-ink.ts";
 import { type ExportCheck, asksFirst } from "./preflight/gate.ts";
 import type { SlidesHost } from "./host.ts";
 import type { Exported } from "./session/exporting.ts";
@@ -44,29 +43,27 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
       unless(nothingToShow(showDeck(session.deck, options?.show)), () => {
         // Loaded when it is first wanted: reveal.js and the presentation are not the editor's to carry at start.
         void import("../present/start.ts")
-          .then(({ presentDeck }) => presentDeck(session, host, from, options))
+          .then(({ presentDeck }) => presentDeck(session, host, from, ui ? { ...options, onInk: (drawn) => askToKeep(session, ui, drawn) } : options))
           .catch((error: unknown) => failed("Presenting", error));
       });
     },
     print(options) {
-      unless(noPages(), () => void session.exports.print(options).catch((error: unknown) => failed("Printing", error)));
+      const go = (): void => void session.exports.print(options).catch((error: unknown) => failed("Printing", error));
+      unless(noPages(), () => {
+        if (ui) void asksFirst(session, ui, "pdf", go).then((asked) => asked || go());
+        else go();
+      });
     },
     pdf(options) {
-      // The dialog that asks for it has already looked the deck over.
-      unless(noPages(), () => hand((job) => session.exports.pdf(options, job)));
+      unless(noPages(), () => hand((job) => session.exports.pdf(options, job), "pdf"));
     },
     png(options) {
       // The slide being edited is drawn even when it is hidden.
       unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.png(options, job), "png"));
     },
     exportAs(format, options) {
-      if (format === "pptx" && hasAnimations(session.deck.slides)) {
-        const animations = options?.animations ?? keptAnimations();
-        // Asked once, where there is a window to ask in; without an answer the pictures go in.
-        if (animations === null && ui) ui.openDialog("pptx");
-        else hand((job) => session.exports.pptx({ animations: animations ?? "still" }, job), format);
-      } else if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html(options, job), format));
-      else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx({}, job) : session.exports.markdown()), format);
+      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true }, job), format));
+      else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx(options, job) : session.exports.markdown()), format);
       else tell(`Export as ${format} is not available here yet.`);
     },
   };

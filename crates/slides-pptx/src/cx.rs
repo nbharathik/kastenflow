@@ -34,6 +34,9 @@ pub struct Shared<'m> {
     pub kept: Kept,
     /// The tags of pictures that were animations, a part each.
     pub animation_tags: Vec<Vec<u8>>,
+    /// Whether slide numbers are written as words. PowerPoint counts the pages of the file, so where those are not the deck's own
+    /// numbers (a page for each step, a hidden slide on the way) a field would show another number than the slide has.
+    pub plain_numbers: bool,
 }
 
 impl<'m> Shared<'m> {
@@ -45,6 +48,7 @@ impl<'m> Shared<'m> {
             slide_parts: HashMap::new(),
             kept: Kept::default(),
             animation_tags: Vec::new(),
+            plain_numbers: false,
         }
     }
 }
@@ -101,7 +105,7 @@ pub struct Cx<'a, 'm> {
     pub layout: String,
     /// Whether the part is the master (or a layout), which has no slide number of its own.
     pub master: bool,
-    /// The slide's place in the file, from 1: what a slide-number field shows.
+    /// The number the slide has in the deck, from 1: what a slide-number field shows.
     pub number: u32,
     /// The step being drawn; None draws every element as it is styled.
     pub step: Option<u32>,

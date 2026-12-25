@@ -2,10 +2,10 @@
 // let it go. It is also how a run in the list of past rehearsals is read (`readOnly`).
 
 import type { Deck } from "@kasten-slides/wasm";
-import type { JSX } from "react";
+import { type JSX, useEffect, useRef } from "react";
 
 import type { RehearsalRecord, RunComparison } from "./rehearsal.ts";
-import { type PaceRow, headline, paceOf } from "./rehearsal-pace.ts";
+import { type PaceRow, type PaceSummary, headline, paceOf } from "./rehearsal-pace.ts";
 import { deltaText, durationText } from "./rehearsal-text.ts";
 import "./rehearsal.css";
 
@@ -25,41 +25,30 @@ export interface RehearsalSummaryProps {
 }
 
 /** What a slide's line says of it against the plan: how far over or under, and the pace when it was off. */
-function paceLine(row: PaceRow): string {
+function paceLine(row: PaceRow | undefined): string {
+  if (!row) return "";
   const parts: string[] = [];
-  if (row.status === "over" || row.status === "under") parts.push(`${row.status === "over" ? "Over" : "Under"} by ${durationText(Math.abs(row.deltaMs ?? 0))} (plan ${durationText(row.plannedMs ?? 0)})`);
-  if (row.tempo === "fast" || row.tempo === "slow") parts.push(`${row.tempo === "fast" ? "Fast" : "Slow"}, ${row.wordsPerMinute} words a minute`);
-  return parts.join(" · ");
+  if (row.status === "over" || row.status === "under") parts.push(`${durationText(Math.abs(row.deltaMs ?? 0))} ${row.status === "over" ? "over" : "under"} (plan ${durationText(row.plannedMs ?? 0)})`);
+  if (row.tempo === "fast" || row.tempo === "slow") parts.push(`${row.tempo === "fast" ? "fast" : "slow"}, ${row.wordsPerMinute} words a minute`);
+  return parts.join(", ");
 }
 
-/** The run against the plan: a line for the whole, then the slides that ran over or under or were got through fast or slowly. */
-function PaceSection({ deck, record, numbers }: { deck: Pick<Deck, "slides">; record: RehearsalRecord; numbers: Map<string, number> }): JSX.Element {
-  const pace = paceOf(deck, record);
-  const notable = pace.rows.filter((row) => paceLine(row) !== "");
-  return (
-    <section className="ks-pv-pace" aria-label="Against the plan">
-      <p className="ks-pv-pace-head">{headline(pace)}</p>
-      {pace.over + pace.under + pace.on > 0 ? (
-        <p className="ks-pv-splits">
-          {pace.fromTarget ? "Planned from the time aimed for" : "Planned from the speaker notes"}: {durationText(pace.plannedMs)} in all, {pace.deltaMs === 0 ? "on the plan" : `${durationText(Math.abs(pace.deltaMs))} ${pace.deltaMs > 0 ? "over" : "under"}`}.
-        </p>
-      ) : null}
-      {notable.length > 0 ? (
-        <ul className="ks-pv-pace-list" aria-label="Slides that left the plan">
-          {notable.map((row) => (
-            <li key={row.id} className={row.status === "over" ? "is-longer" : row.status === "under" ? "is-shorter" : ""}>
-              <strong>{numbers.get(row.id) ?? "·"}. {row.title}</strong> {paceLine(row)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
-  );
+/** The words for how the whole run went against its plan. */
+function wholeLine(pace: PaceSummary): string {
+  const off = pace.deltaMs === 0 ? "on the plan" : `${durationText(Math.abs(pace.deltaMs))} ${pace.deltaMs > 0 ? "over" : "under"}`;
+  return `${pace.fromTarget ? "Planned from the time aimed for" : "Planned from the speaker notes"}: ${durationText(pace.plannedMs)} in all, ${off}.`;
 }
 
 export function RehearsalSummary({ deck, record, comparison, saved = false, error = null, onSave, onDiscard, inline = false }: RehearsalSummaryProps): JSX.Element {
   const numbers = new Map(deck.slides.map((slide, i) => [slide.id, i + 1]));
   const steps = new Map(record.slides.map((slide) => [slide.id, slide.steps]));
+  const pace = paceOf(deck, record);
+  const paces = new Map(pace.rows.map((row) => [row.id, row]));
+  // The run is over: Enter keeps it.
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!inline) first.current?.focus({ preventScroll: true });
+  }, [inline, saved]);
   const hasPrevious = comparison.rows.some((row) => row.previousMs !== undefined);
   return (
     <section className={`ks-pv-summary${inline ? " is-inline" : ""}`} role={inline ? "region" : "dialog"} aria-label="Rehearsal summary">
@@ -68,6 +57,12 @@ export function RehearsalSummary({ deck, record, comparison, saved = false, erro
         Total <strong>{durationText(record.totalMs)}</strong>
         {record.targetMs !== undefined ? <> of {durationText(record.targetMs)} aimed for</> : null}
       </p>
+      {comparison.rows.length > 0 ? (
+        <p className="ks-pv-pace-head">
+          {headline(pace)}
+          {pace.over + pace.under + pace.on > 0 ? <span className="ks-pv-splits">{wholeLine(pace)}</span> : null}
+        </p>
+      ) : null}
       {comparison.rows.length === 0 ? (
         <p className="ks-pv-none">No slide was timed.</p>
       ) : (
@@ -76,31 +71,31 @@ export function RehearsalSummary({ deck, record, comparison, saved = false, erro
             <tr>
               <th scope="col">Slide</th>
               <th scope="col">Time</th>
-              <th scope="col">Last time</th>
-              <th scope="col">Difference</th>
+              <th scope="col">Against the plan</th>
+              {hasPrevious ? <th scope="col">Last time</th> : null}
             </tr>
           </thead>
           <tbody>
             {comparison.rows.map((row) => {
+              const against = paces.get(row.id);
               const splits = (steps.get(row.id) ?? []).filter((split) => split.ms > 0);
               return (
                 <tr key={row.id}>
                   <th scope="row">
                     <span className="ks-pv-slide-name">
-                      {numbers.get(row.id) ?? "·"}. {row.title}
+                      {numbers.get(row.id) ?? ""}. {row.title}
                     </span>
-                    {splits.length > 1 ? <span className="ks-pv-splits">Steps: {splits.map((split) => `${split.step} ${durationText(split.ms)}`).join(" · ")}</span> : null}
+                    {splits.length > 1 ? <span className="ks-pv-splits">Step by step: {splits.map((split) => durationText(split.ms)).join(", ")}</span> : null}
                   </th>
                   <td>{durationText(row.ms)}</td>
-                  <td>{row.previousMs === undefined ? "–" : durationText(row.previousMs)}</td>
-                  <td className={row.deltaMs === undefined ? "" : row.deltaMs > 0 ? "is-longer" : row.deltaMs < 0 ? "is-shorter" : ""}>{row.deltaMs === undefined ? "–" : deltaText(row.deltaMs)}</td>
+                  <td className={against?.status === "over" ? "is-longer" : against?.status === "under" ? "is-shorter" : ""}>{paceLine(against) || (against?.status === "on" ? "on time" : "")}</td>
+                  {hasPrevious ? <td>{row.previousMs === undefined ? "" : `${durationText(row.previousMs)} (${deltaText(row.deltaMs ?? 0)})`}</td> : null}
                 </tr>
               );
             })}
           </tbody>
         </table>
       )}
-      {comparison.rows.length > 0 ? <PaceSection deck={deck} record={record} numbers={numbers} /> : null}
       {!hasPrevious ? <p className="ks-pv-none">There is no earlier run to compare with.</p> : null}
       {comparison.outdated ? <p className="ks-pv-warning">The last run was of an earlier version of this deck, so only the slides they share are compared. It is marked outdated.</p> : null}
       {error ? (
@@ -115,13 +110,13 @@ export function RehearsalSummary({ deck, record, comparison, saved = false, erro
               <span role="status" className="ks-pv-saved">
                 Saved
               </span>
-              <button type="button" className="ks-pv-button" onClick={onDiscard}>
+              <button ref={first} type="button" className="ks-pv-button" onClick={onDiscard}>
                 Close
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="ks-pv-button is-primary" onClick={onSave}>
+              <button ref={first} type="button" className="ks-pv-button is-primary" onClick={onSave}>
                 Save
               </button>
               <button type="button" className="ks-pv-button" onClick={onDiscard}>

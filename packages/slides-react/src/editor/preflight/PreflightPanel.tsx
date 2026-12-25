@@ -31,7 +31,7 @@ function Group({ deck, issues, title, onShow, actionOf }: { deck: Deck; issues: 
     const slide = deck.slides[index];
     const where = slide ? `Slide ${index + 1}: ${slideTitle(slide)}` : "The theme";
     return (
-      <li key={`${issue.id}-${i}`} className={`ks-pf-issue is-${issue.severity}`}>
+      <li key={`${issue.id}-${i}`} className={`ks-pf-issue is-${issue.severity}`} data-rule={issue.rule}>
         <span className="ks-pf-sev" aria-label={issue.severity === "error" ? "Error" : "Warning"}>
           <Icon name={issue.severity === "error" ? "circle-x" : "triangle-alert"} size={14} />
         </span>
@@ -41,7 +41,6 @@ function Group({ deck, issues, title, onShow, actionOf }: { deck: Deck; issues: 
           {issue.hint ? <span className="ks-pf-hint">{issue.hint}</span> : null}
           {actionOf?.(issue)}
         </span>
-        <span className="ks-pf-rule">{issue.rule}</span>
         {slide ? (
           <button type="button" className="ks-btn ks-pf-go" aria-label={`Show on slide ${index + 1}: ${issue.message}`} onClick={() => onShow(issue)}>
             Show

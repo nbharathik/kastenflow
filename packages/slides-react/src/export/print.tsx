@@ -14,6 +14,7 @@ import type { ImageUrl } from "../render/index.ts";
 import { SlideBoundary, SlideView } from "../render/index.ts";
 import { engineFor } from "../render/engine.ts";
 import { paperOf } from "../render/paper.ts";
+import { PAPER, type PerPage, SheetView, sheetsOf } from "./handout.tsx";
 // Formulas must be drawn when the pages are, so KaTeX is loaded with this file.
 import "../render/math.ts";
 
@@ -22,7 +23,12 @@ export interface PrintOptions {
   steps: "final" | "each";
   /** A handout: the slide on the upper half of a portrait page with its speaker notes under it. */
   notes: boolean;
+  /** A handout with this many slides to a page, without the notes. */
+  perPage?: PerPage | undefined;
 }
+
+/** Whether these pages are paper with slides on it, and not the slides themselves. */
+export const isHandout = (options: Pick<PrintOptions, "notes" | "perPage">): boolean => options.notes || options.perPage !== undefined;
 
 export const DEFAULT_PRINT: PrintOptions = { steps: "final", notes: false };
 
@@ -50,13 +56,8 @@ export function pagesOf(deck: Deck, options: PrintOptions): PrintPage[] {
   return pages;
 }
 
-/** A4 portrait in CSS pixels, for handouts. */
-const HANDOUT = { w: 794, h: 1123 };
-const HANDOUT_SCALE = 0.75;
-
 const cssFor = (deck: Deck, options: PrintOptions): string => {
-  const w = options.notes ? HANDOUT.w : deck.size.w;
-  const h = options.notes ? HANDOUT.h : deck.size.h;
+  const { w, h } = isHandout(options) ? PAPER : deck.size;
   return `
     @page { size: ${w}px ${h}px; margin: 0; }
     @media print {
@@ -70,36 +71,29 @@ const cssFor = (deck: Deck, options: PrintOptions): string => {
     .ks-print-page { position: relative; width: ${w}px; height: ${h}px; overflow: hidden; break-after: page; page-break-after: always; background: #fff; }
     .ks-print-page:last-child { break-after: auto; page-break-after: auto; }
     .ks-print-slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-    .ks-print-notes { position: absolute; left: 48px; right: 48px; font: 13px/1.5 system-ui, sans-serif; color: #222; white-space: pre-wrap; overflow: hidden; }
-    .ks-print-notes h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #777; }
   `;
 };
 
 function Pages({ deck, options, imageUrl }: { deck: Deck; options: PrintOptions; imageUrl: ImageUrl }) {
   const pages = pagesOf(deck, options);
+  if (isHandout(options)) {
+    const sheets = sheetsOf(deck, pages, options.perPage);
+    return sheets.map((sheet, i) => (
+      <section key={i} className="ks-print-page">
+        <SheetView deck={deck} sheet={sheet} perPage={options.perPage} at={i + 1} of={sheets.length} imageUrl={imageUrl} />
+      </section>
+    ));
+  }
   const count = deck.slides.filter((s) => !s.hidden).length;
-  return (
-    <>
-      {pages.map((page, i) => (
-        <section key={`${page.slide.id}:${page.step ?? "-"}:${i}`} className="ks-print-page" data-slide={page.slide.id} data-step={page.step}>
-          <div
-            className="ks-print-slide"
-            style={options.notes ? { left: (HANDOUT.w - deck.size.w * HANDOUT_SCALE) / 2, top: 48, transform: `scale(${HANDOUT_SCALE})`, outline: "1px solid #c8c8c8" } : undefined}
-          >
-            <SlideBoundary size={deck.size} on={[page.slide]}>
-              <SlideView deck={deck} slide={page.slide} number={page.number} count={count} step={page.step} mode="export" imageUrl={imageUrl} />
-            </SlideBoundary>
-          </div>
-          {options.notes ? (
-            <div className="ks-print-notes" style={{ top: 48 + deck.size.h * HANDOUT_SCALE + 32, bottom: 48 }}>
-              <h4>Speaker notes, slide {page.number}</h4>
-              {page.slide.notes ?? ""}
-            </div>
-          ) : null}
-        </section>
-      ))}
-    </>
-  );
+  return pages.map((page, i) => (
+    <section key={`${page.slide.id}:${page.step ?? "-"}:${i}`} className="ks-print-page" data-slide={page.slide.id} data-step={page.step}>
+      <div className="ks-print-slide">
+        <SlideBoundary size={deck.size} on={[page.slide]}>
+          <SlideView deck={deck} slide={page.slide} number={page.number} count={count} step={page.step} mode="export" imageUrl={imageUrl} />
+        </SlideBoundary>
+      </div>
+    </section>
+  ));
 }
 
 /** How long the fonts and pictures may take, in milliseconds. One that never comes (on a drive that went away) is left blank. */
