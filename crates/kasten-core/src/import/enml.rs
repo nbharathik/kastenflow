@@ -246,10 +246,7 @@ pub(crate) fn markdown(html: &str, around: &Around) -> Shown {
         shown: Shown::default(),
     };
     let nodes = reader.all(parse(html).children);
-    let writer = Writer {
-        base: HERE,
-        frame: false,
-    };
+    let writer = Writer::new(HERE, false, usize::MAX);
     let mut out = String::new();
     let mut listed = false;
     for block in writer.blocks(&nodes) {

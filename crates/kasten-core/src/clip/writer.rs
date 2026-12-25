@@ -2,7 +2,9 @@
 //! content gathered into paragraphs, lists nested, links and images made
 //! absolute against the page's address.
 
-use super::escape::{code_block, code_span, plain, target};
+use std::cell::Cell;
+
+use super::escape::{BREAK, code_block, code_span, line, paragraph, target, text as words};
 use super::html::{Element, Node};
 use super::one_line;
 
@@ -13,14 +15,21 @@ const SKIP: [&str; 10] = [
 /// Page furniture, left out when there is no article or main part.
 const FRAME: [&str; 2] = ["header", "footer"];
 
-pub(crate) struct Writer<'a> {
-    pub base: &'a str,
-    /// Leave out headers and footers: the page has no article.
-    pub frame: bool,
-}
+/// How deep lists and quotes go; past this they go on at the same level. Each
+/// level is written again before every line in it.
+const DEEPEST: usize = 20;
 
-/// Placeholder for a line break inside a paragraph, until spaces are tidied.
-const BREAK: char = '\u{1}';
+pub(crate) struct Writer<'a> {
+    base: &'a str,
+    /// Leave out headers and footers: the page has no article.
+    frame: bool,
+    /// How many bytes may still be written.
+    room: Cell<usize>,
+    /// Something did not fit, and nothing after it is written.
+    full: Cell<bool>,
+    /// How many quotes are around what is written now.
+    quotes: Cell<usize>,
+}
 
 fn is_block(name: &str) -> bool {
     matches!(
@@ -56,7 +65,38 @@ fn is_block(name: &str) -> bool {
     )
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
+    /// A writer of `most` bytes at most.
+    pub fn new(base: &'a str, frame: bool, most: usize) -> Self {
+        Writer {
+            base,
+            frame,
+            room: Cell::new(most),
+            full: Cell::new(false),
+            quotes: Cell::new(0),
+        }
+    }
+
+    /// Whether something was left out for want of room.
+    pub fn is_full(&self) -> bool {
+        self.full.get()
+    }
+
+    /// Takes the room for `size` bytes on `lines` lines, or says there is none.
+    fn takes(&self, size: usize, lines: usize) -> bool {
+        // Each line stands behind the marks of its quotes.
+        let size = size + 2 + 2 * self.quotes.get() * (lines + 1);
+        match self.room.get().checked_sub(size) {
+            Some(left) if !self.full.get() => self.room.set(left),
+            _ => self.full.set(true),
+        }
+        !self.full.get()
+    }
+
+    fn fits(&self, text: &str) -> bool {
+        self.takes(text.len(), text.split('\n').count())
+    }
+
     fn skipped(&self, e: &Element) -> bool {
         SKIP.contains(&e.name.as_str())
             || (self.frame && FRAME.contains(&e.name.as_str()))
@@ -69,13 +109,13 @@ impl Writer<'_> {
         let mut out = Vec::new();
         let mut run: Vec<&Node> = Vec::new();
         let flush = |run: &mut Vec<&Node>, out: &mut Vec<String>| {
-            let text = tidy(&self.inline_nodes(run));
-            if !text.is_empty() {
-                out.push(text);
-            }
+            out.extend(self.kept(self.paragraph(run)));
             run.clear();
         };
         for node in nodes {
+            if self.is_full() {
+                return out;
+            }
             match node {
                 Node::Element(e) if self.skipped(e) => {}
                 Node::Element(e) if is_block(&e.name) => {
@@ -89,28 +129,37 @@ impl Writer<'_> {
         out
     }
 
+    /// `text` as a block, unless it is empty or there is no room for it.
+    fn kept(&self, text: String) -> Vec<String> {
+        if text.is_empty() || !self.fits(&text) {
+            return Vec::new();
+        }
+        vec![text]
+    }
+
     fn block(&self, e: &Element) -> Vec<String> {
         match e.name.as_str() {
             h if h.len() == 2 && h.starts_with('h') && h.as_bytes()[1].is_ascii_digit() => {
-                let text = tidy(&self.inline(&e.children)).replace(['\n', BREAK], " ");
+                let text = self.one_line(&e.children);
                 if text.is_empty() {
                     return Vec::new();
                 }
-                vec![format!(
-                    "{} {text}",
-                    "#".repeat(usize::from(h.as_bytes()[1] - b'0'))
-                )]
+                let level = usize::from(h.as_bytes()[1] - b'0');
+                self.kept(format!("{} {text}", "#".repeat(level)))
             }
             "ul" | "ol" => {
-                let list = self.list(e, "");
-                if list.is_empty() {
+                let mut lines = Vec::new();
+                self.list(e, "", 1, &mut String::new(), &mut lines);
+                if lines.is_empty() {
                     Vec::new()
                 } else {
-                    vec![list]
+                    vec![lines.join("\n")]
                 }
             }
-            "blockquote" => {
+            "blockquote" if self.quotes.get() < DEEPEST => {
+                self.quotes.set(self.quotes.get() + 1);
                 let inner = self.blocks(&e.children).join("\n\n");
+                self.quotes.set(self.quotes.get() - 1);
                 if inner.is_empty() {
                     return Vec::new();
                 }
@@ -140,87 +189,103 @@ impl Writer<'_> {
                             .find_map(|c| c.strip_prefix("language-"))
                     })
                     .unwrap_or("");
-                vec![code_block(code, lang)]
+                self.kept(code_block(code, lang))
             }
-            "hr" => vec!["---".to_owned()],
+            "hr" => self.kept("---".to_owned()),
             "table" => self.table(e).into_iter().collect(),
-            "figcaption" => {
-                let text = tidy(&self.inline(&e.children));
-                if text.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![format!("*{text}*")]
-                }
-            }
-            "dt" => {
-                let text = tidy(&self.inline(&e.children));
-                if text.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![format!("**{text}**")]
-                }
-            }
+            "figcaption" => self.wrapped(e, "*"),
+            "dt" => self.wrapped(e, "**"),
             _ => self.blocks(&e.children),
         }
     }
 
-    /// A list, its items one per line, nested lists indented under them.
-    fn list(&self, list: &Element, indent: &str) -> String {
-        let ordered = list.name == "ol";
-        let mut lines: Vec<String> = Vec::new();
+    /// The words of `e` as a paragraph between two marks.
+    fn wrapped(&self, e: &Element, mark: &str) -> Vec<String> {
+        let text = tidy(&self.inline(&e.children));
+        if text.is_empty() {
+            return Vec::new();
+        }
+        self.kept(paragraph(&format!("{mark}{text}{mark}")))
+    }
+
+    /// Inline content as a paragraph.
+    fn paragraph(&self, nodes: &[&Node]) -> String {
+        paragraph(&tidy(&self.inline_nodes(nodes)))
+    }
+
+    /// Inline content on one line, for a heading or a table's cell.
+    fn one_line(&self, nodes: &[Node]) -> String {
+        line(&tidy(&self.inline(nodes)).replace('\n', " "))
+    }
+
+    /// The lines of a list, each item on one with its nested lists indented
+    /// under it, added to `out`. `lead` is what the next line starts with when
+    /// it already starts an item: a list can be the first thing in one.
+    fn list(
+        &self,
+        list: &Element,
+        indent: &str,
+        level: usize,
+        lead: &mut String,
+        out: &mut Vec<String>,
+    ) {
         let mut n = 0;
         for item in list.children.iter().filter_map(|c| match c {
             Node::Element(e) if e.name == "li" => Some(e),
             _ => None,
         }) {
+            if self.is_full() {
+                return;
+            }
             n += 1;
-            let marker = if ordered {
+            let marker = if list.name == "ol" {
                 format!("{n}. ")
             } else {
                 "- ".to_owned()
             };
+            let before = lead.len();
+            if lead.is_empty() {
+                lead.push_str(indent);
+            }
+            lead.push_str(&marker);
             let deeper = format!("{indent}{}", " ".repeat(marker.len()));
-            let mut first = true;
             let mut inline: Vec<&Node> = Vec::new();
-            let mut parts: Vec<String> = Vec::new();
+            let write = |inline: &mut Vec<&Node>, lead: &mut String, out: &mut Vec<String>| {
+                let text = self.paragraph(inline);
+                inline.clear();
+                if text.is_empty() {
+                    return;
+                }
+                let start = if lead.is_empty() {
+                    deeper.clone()
+                } else {
+                    std::mem::take(lead)
+                };
+                let line = format!("{start}{}", text.replace('\n', &format!("\n{deeper}")));
+                if self.fits(&line) {
+                    out.push(line);
+                }
+            };
             for child in &item.children {
                 match child {
                     Node::Element(e) if matches!(e.name.as_str(), "ul" | "ol") => {
-                        let text = tidy(&self.inline_nodes(&inline));
-                        inline.clear();
-                        if !text.is_empty() {
-                            parts.push(text);
+                        write(&mut inline, lead, out);
+                        if level < DEEPEST {
+                            self.list(e, &deeper, level + 1, lead, out);
+                        } else {
+                            // Its items go on as items of this list.
+                            lead.truncate(before);
+                            self.list(e, indent, level, lead, out);
                         }
-                        parts.push(self.list(e, &deeper).trim_start().to_owned());
                     }
                     Node::Element(e) if self.skipped(e) => {}
                     other => inline.push(other),
                 }
             }
-            let text = tidy(&self.inline_nodes(&inline));
-            if !text.is_empty() {
-                parts.push(text);
-            }
-            for part in parts {
-                let is_list = part.starts_with("- ")
-                    || part.split_once(". ").is_some_and(|(n, _)| {
-                        n.chars().all(|c| c.is_ascii_digit()) && !n.is_empty()
-                    });
-                let line = if first {
-                    format!(
-                        "{indent}{marker}{}",
-                        part.replace('\n', &format!("\n{deeper}"))
-                    )
-                } else if is_list {
-                    format!("{deeper}{part}")
-                } else {
-                    format!("{deeper}{}", part.replace('\n', &format!("\n{deeper}")))
-                };
-                lines.push(line);
-                first = false;
-            }
+            write(&mut inline, lead, out);
+            // An item with nothing in it is left out.
+            lead.truncate(before);
         }
-        lines.join("\n")
     }
 
     fn table(&self, table: &Element) -> Option<String> {
@@ -230,11 +295,9 @@ impl Writer<'_> {
                 .children
                 .iter()
                 .filter_map(|c| match c {
-                    Node::Element(cell) if matches!(cell.name.as_str(), "td" | "th") => Some(
-                        tidy(&self.inline(&cell.children))
-                            .replace(['\n', BREAK], " ")
-                            .replace('|', "\\|"),
-                    ),
+                    Node::Element(cell) if matches!(cell.name.as_str(), "td" | "th") => {
+                        Some(in_cell(&self.one_line(&cell.children)))
+                    }
                     _ => None,
                 })
                 .collect();
@@ -263,8 +326,14 @@ impl Writer<'_> {
             all.resize(width, "");
             format!("| {} |", all.join(" | "))
         };
+        // Short rows are filled up: asked before they are written.
+        let fits =
+            |r: &[String]| self.takes(r.iter().map(String::len).sum::<usize>() + 3 * width, 1);
+        if !fits(&rows[0]) || !self.takes(6 * width, 1) {
+            return None;
+        }
         let mut out = vec![line(&rows[0]), format!("|{}", " --- |".repeat(width))];
-        out.extend(rows[1..].iter().map(|r| line(r)));
+        out.extend(rows[1..].iter().take_while(|r| fits(r)).map(|r| line(r)));
         Some(out.join("\n"))
     }
 
@@ -277,10 +346,17 @@ impl Writer<'_> {
         for node in nodes {
             match node {
                 Node::Text(text) => {
-                    out.push_str(&plain(&text.replace(|c: char| c.is_whitespace(), " ")));
+                    out.push_str(&words(&text.replace(|c: char| c.is_whitespace(), " ")));
                 }
                 Node::Element(e) if self.skipped(e) => {}
-                Node::Element(e) => out.push_str(&self.inline_element(e)),
+                Node::Element(e) => {
+                    let part = self.inline_element(e);
+                    // The backticks of two pieces of code side by side would run together.
+                    if out.ends_with('`') && part.starts_with('`') {
+                        out.push(' ');
+                    }
+                    out.push_str(&part);
+                }
             }
         }
         out
@@ -304,7 +380,7 @@ impl Writer<'_> {
             "strong" | "b" => wrap("**"),
             "em" | "i" => wrap("*"),
             "del" | "s" | "strike" => wrap("~~"),
-            "code" | "kbd" => code_span(&one_line(&e.text())),
+            "code" | "kbd" => code_span(&e.text()),
             "img" => {
                 // A picture that loads late has a stand-in (`data:`) in its `src`.
                 let Some(src) = ["src", "data-src"]
@@ -317,18 +393,24 @@ impl Writer<'_> {
                 };
                 format!(
                     "![{}]({src})",
-                    plain(&one_line(e.attr("alt").unwrap_or("")))
+                    words(&one_line(e.attr("alt").unwrap_or("")))
                 )
             }
             "a" => {
-                let text = tidy(&inner());
+                let inner = inner();
+                let text = tidy(&inner);
                 let href = e.attr("href").unwrap_or("").trim();
-                if href.is_empty() || href.starts_with('#') || text.is_empty() {
-                    return inner();
+                // One that starts with a link of its own would open with `[[`.
+                if href.is_empty()
+                    || href.starts_with('#')
+                    || text.is_empty()
+                    || text.starts_with('[')
+                {
+                    return inner;
                 }
                 match target(self.base, href) {
                     Some(to) => format!("[{text}]({to})"),
-                    None => inner(),
+                    None => inner,
                 }
             }
             _ => inner(),
@@ -344,4 +426,19 @@ fn tidy(text: &str) -> String {
         .trim_matches(|c: char| c.is_whitespace() && c != '\n')
         .trim_end_matches("  \n")
         .to_owned()
+}
+
+/// `text` for a table's cell. A `|` takes a backslash of its own, also after
+/// one that code holds, or it would end the cell.
+fn in_cell(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut slashes = 0;
+    for c in text.chars() {
+        if c == '|' {
+            out.push_str(if slashes % 2 == 1 { "\\\\" } else { "\\" });
+        }
+        slashes = if c == '\\' { slashes + 1 } else { 0 };
+        out.push(c);
+    }
+    out
 }
