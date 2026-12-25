@@ -11,7 +11,8 @@ The ten things you notice first. The [changelog](../CHANGELOG.md) has every chan
 3. **One line understands you.** "Call Ana tomorrow 14:00 #work" is a to-do with a day, a
    time and a tag, wherever you write it. `Ctrl+N` opens a small box for it over whatever
    you are doing. [Your day](day.md)
-4. **Home, the Inbox and Tasks are calmer.** Home is one short screen. The Inbox is sorted
+4. **Home, the Inbox and Tasks are calmer.** Home shows what to go on with, what is due
+   and what needs an answer. The Inbox is sorted
    note by note with one key each. Tasks has every to-do in one list, with the task beside it.
    [Your day](day.md)
 5. **Search is a view of its own.** It shows the sentences it found, forgives a wrong letter

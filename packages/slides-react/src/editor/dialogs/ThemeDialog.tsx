@@ -1,7 +1,8 @@
-import { Fragment, type HTMLAttributes, type JSX } from "react";
+import { Fragment, type HTMLAttributes, type JSX, useEffect } from "react";
 
 import type { ImageUrl } from "../../render/index.ts";
-import { SlideThumb } from "../filmstrip/SlideThumb.tsx";
+import { SlideThumb, useImageUrl } from "../filmstrip/SlideThumb.tsx";
+import { DeckPreview } from "../layouts/DeckPreview.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import { type ThemeChoice, isChosen, themeChoices, themeGroups } from "../panels/format/themes.ts";
 import { ThemeStrip } from "../panels/format/ThemeStrip.tsx";
@@ -13,7 +14,9 @@ import { Icon } from "../ui/Icon.tsx";
 import { useEditor } from "../useEditor.ts";
 import { AccentColor, ThemeColors } from "./ThemeColors.tsx";
 import { ThemeFonts } from "./ThemeFonts.tsx";
+import { ThemeFooter } from "./ThemeFooter.tsx";
 import { ThemeLogo } from "./ThemeLogo.tsx";
+import { beginLook, changeLook, lookChanged } from "./theme-edit.ts";
 import type { DialogProps } from "./types.ts";
 import "./dialogs.css";
 
@@ -42,42 +45,74 @@ function ThemeCard({ choice, on, tabIndex, onPick, tries }: { choice: ThemeChoic
   );
 }
 
-/** The deck's theme: its colours, typefaces and logo, and under them the built-in ones to change to. Each change is made as it is chosen and can be undone. It stands at the side, undimmed, so that the slide shows what is tried. */
-export function ThemeDialog({ session, onClose }: DialogProps): JSX.Element {
-  const { theme } = useEditor(session).deck;
+/**
+ * How the whole deck looks, in one place: its colours, typefaces, logo, footer and slide number, and the built-in themes to change to,
+ * with every slide drawn small beside them. Each change is made as it is chosen; one undo takes back all that was changed here.
+ * It stands at the side, undimmed, so that the slide shows a theme that is only pointed at.
+ */
+export function ThemeDialog({ session, ui, onClose }: DialogProps): JSX.Element {
+  const { deck } = useEditor(session);
+  const { theme } = deck;
+  const imageUrl = useImageUrl(session);
+  useEffect(() => beginLook(session), [session]);
   const tries = useTryLook(session, (name) => (themeChoices().some((choice) => choice.name === name && isChosen(choice, theme)) ? null : themeLook(name)));
   return (
-    <Dialog title="Theme" width={520} side clear onClose={onClose} footer={<TextButton primary onClick={onClose}>Done</TextButton>}>
-      <section className="ks-dg-section" aria-label="Colours">
-        <h3 className="ks-dg-heading">Colours</h3>
-        <AccentColor session={session} theme={theme} />
-        <ThemeColors session={session} theme={theme} />
-      </section>
-      <section className="ks-dg-section" aria-label="Fonts">
-        <h3 className="ks-dg-heading">Fonts</h3>
-        <ThemeFonts session={session} theme={theme} />
-      </section>
-      <section className="ks-dg-section" aria-label="Logo">
-        <h3 className="ks-dg-heading">Logo</h3>
-        <ThemeLogo session={session} theme={theme} />
-      </section>
-      <section className="ks-dg-section" aria-label="Built-in themes">
-        {themeGroups(themeChoices()).map((group) => {
-          const chosen = group.choices.findIndex((choice) => isChosen(choice, theme));
-          return (
-            <Fragment key={group.label}>
-              <h3 className="ks-dg-heading">{group.label}</h3>
-              <div className="ks-dg-themes" role="listbox" aria-label={group.label} {...tries.list((event) => walkOptions(event, 3))}>
-                {group.choices.map((choice, i) => (
-                  <ThemeCard key={choice.name} choice={choice} on={i === chosen} tabIndex={stopAt(i, chosen)} tries={tries.option(choice.name)} onPick={() => session.slides.applyTheme(choice.name)} />
-                ))}
-              </div>
-            </Fragment>
-          );
-        })}
-        {tries.said}
-        <p className="ks-sp-hint">Switching keeps every slide's words and layout.</p>
-      </section>
+    <Dialog
+      title="Theme"
+      width={760}
+      side
+      clear
+      onClose={onClose}
+      footer={
+        <>
+          <TextButton className="ks-dg-left" disabled={!lookChanged(session)} onClick={() => session.undo()}>
+            Undo all changes
+          </TextButton>
+          <TextButton primary onClick={onClose}>
+            Done
+          </TextButton>
+        </>
+      }
+    >
+      <div className="ks-dp-split">
+        <div className="ks-dp-side">
+          <section className="ks-dg-section" aria-label="Colours">
+            <h3 className="ks-dg-heading">Colours</h3>
+            <AccentColor session={session} theme={theme} />
+            <ThemeColors session={session} theme={theme} />
+          </section>
+          <section className="ks-dg-section" aria-label="Fonts">
+            <h3 className="ks-dg-heading">Fonts</h3>
+            <ThemeFonts session={session} theme={theme} />
+          </section>
+          <section className="ks-dg-section" aria-label="Logo">
+            <h3 className="ks-dg-heading">Logo</h3>
+            <ThemeLogo session={session} theme={theme} />
+          </section>
+          <section className="ks-dg-section" aria-label="Footer and slide number">
+            <h3 className="ks-dg-heading">Footer and slide number</h3>
+            <ThemeFooter session={session} ui={ui} deck={deck} />
+          </section>
+          <section className="ks-dg-section" aria-label="Built-in themes">
+            {themeGroups(themeChoices()).map((group) => {
+              const chosen = group.choices.findIndex((choice) => isChosen(choice, theme));
+              return (
+                <Fragment key={group.label}>
+                  <h3 className="ks-dg-heading">{group.label}</h3>
+                  <div className="ks-dg-themes is-two" role="listbox" aria-label={group.label} {...tries.list((event) => walkOptions(event, 2))}>
+                    {group.choices.map((choice, i) => (
+                      <ThemeCard key={choice.name} choice={choice} on={i === chosen} tabIndex={stopAt(i, chosen)} tries={tries.option(choice.name)} onPick={() => changeLook(session, ["apply_theme", { name: choice.name }])} />
+                    ))}
+                  </div>
+                </Fragment>
+              );
+            })}
+            {tries.said}
+            <p className="ks-sp-hint">Switching keeps every slide's words and layout.</p>
+          </section>
+        </div>
+        <DeckPreview deck={deck} label="The whole deck as it looks now" imageUrl={imageUrl} />
+      </div>
     </Dialog>
   );
 }

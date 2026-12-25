@@ -110,8 +110,12 @@ In the list of slides, drag to reorder; Shift and Ctrl pick several. A right-cli
 
 - **Another layout for a slide:** **Layout**, or **Slide → Change layout…**. Your words go along.
 - **A layout of your own:** design a slide, then **Slide → Save slide as layout…**. Say which things are slots to fill in; the rest becomes the background. You can keep it for all your decks or for this one. **Manage layouts…** has the rest.
-- **The look of a deck, for other decks:** **File → Save as template…**. It is then in the New deck window, and **File → Apply a template…** puts it on a deck you have.
-- **A logo, colours and fonts for a project or the whole vault:** **Tools → Brand kit…**. New decks from a built-in design start with them.
+- **The look of another deck:** **File → Look like another deck…** puts the look of a template or of any
+  other deck on this one. You see every slide before and after, and no word changes. **File → Save as
+  template…** keeps a look; it is then in the New deck window.
+- **One look for a project:** **Use this look for the project**, in the **Theme** panel, keeps the deck's
+  look there. New decks of the project start with it. **Tools → Brand kit…** does the same with a logo,
+  colours and fonts, for a project or the whole vault.
 - **Background, logo and slide numbers in one place:** **Slide → Master…**.
 - **Another shape:** **File → Page setup…** refits every slide.
 

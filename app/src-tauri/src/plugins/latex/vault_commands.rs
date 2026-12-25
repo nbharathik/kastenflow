@@ -13,6 +13,7 @@ use tauri::{AppHandle, State};
 use super::build::{built_places, stem_of};
 use super::collect::{pdf_path, pdf_stamp};
 use super::commands::{NOT_BUILT, document};
+use super::engines::Engine;
 use super::files::{DocFile, list_files};
 use super::snapshot::read_plain;
 use crate::open_vault::OpenVault;
@@ -89,6 +90,7 @@ pub fn latex_create(
 }
 
 /// Chooses the engine the document builds with (kept in its settings file).
+/// LuaLaTeX is also noted on this computer, where alone it counts.
 #[tauri::command(async)]
 pub fn latex_set_engine(
     app: AppHandle,
@@ -100,10 +102,16 @@ pub fn latex_set_engine(
     let folder = folder.trim_end_matches('/').to_owned();
     vault.run(|k| {
         let mut config = k.latex_config(&folder)?;
-        config.engine = Some(engine);
+        config.engine = Some(engine.clone());
         k.set_latex_config(&PERSON, &folder, &config, Instant::now())?;
         Ok(())
-    })
+    })?;
+    if engine == Engine::LatexmkLua.id() {
+        let file = super::commands::lua_file(&app).map_err(|e| e.message)?;
+        let root = vault.require()?.root().to_path_buf();
+        super::lua_choice::allow(&file, &root, &folder)?;
+    }
+    Ok(())
 }
 
 /// Keeps the entries of the References cited in the document `folder` in its
