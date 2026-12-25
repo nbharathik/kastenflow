@@ -4,6 +4,7 @@
 
 import { inDemo } from "../../../demo/flag";
 import type { Connection } from "../vault";
+import { sampleWork, standInsFor } from "./agents-at-work";
 import { bigBoard, bigBoardSize } from "./big-board";
 import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
@@ -52,6 +53,9 @@ export async function connectPreview(): Promise<Connection> {
   const dev = new URLSearchParams(location.search).get("samples") === "dev";
   const samples = dev ? await loadDevSamples() : await loadSamples();
   const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }) : new MemoryVault(samples, browserStorage);
+  client.atWork = standInsFor(samples);
+  // Only the vault that is gone on a reload gets changes nobody made.
+  if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
   // `?demo=1.2.2` puts canned stand-ins behind the real screens of the 1.2.2 promo video; its code loads only then.
   if (inDemo()) await (await import("../../../demo")).installDemo(client);

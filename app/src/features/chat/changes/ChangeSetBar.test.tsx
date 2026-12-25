@@ -63,7 +63,8 @@ describe("the staged changes bar", () => {
     const list = await screen.findByRole("region", { name: "Staged changes" });
     expect(await within(list).findByRole("article", { name: "Changed note Welcome" })).toBeTruthy();
     expect(within(list).getByRole("article", { name: "New note Trip plan" })).toBeTruthy();
-    // The diff of the first: the line the chat added.
+    // The first is drawn as the page reads; its diff, with the line the chat added, is one press away.
+    fireEvent.click(within(within(list).getByRole("article", { name: /Welcome$/ })).getByRole("button", { name: "Line by line" }));
     const diff = within(list).getByRole("table", { name: "Changes to Welcome" });
     expect(diff.textContent).toContain("Three");
     expect(within(list).getByRole("region", { name: "Pictures" }).textContent).toContain("assets/figure.png");
