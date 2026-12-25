@@ -129,7 +129,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       const kept = client.kind === "preview";
       // Typing a crash kept from being written goes back in, based on the
       // version it was typed on, so its save joins the two or keeps a copy.
-      let base = note;
+      let base = note.hash;
       let restored = false;
       let typedNow = false;
       let retitled: string | undefined;
@@ -141,7 +141,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
         states.get(closedBefore)?.end();
         // Where both changed the same words, its save is still on the version it was typed on, so the core keeps a copy.
         if (left.body !== null) pending = joined ?? left.body;
-        if (left.body !== null && joined === null) base = { ...note, hash: left.base };
+        if (left.body !== null && joined === null) base = left.base;
       }
       // What another pane has typed in this page and not saved yet is not left over: it comes with that pane's save.
       if (pending === null && !left && !kept && !heldOpen(note.meta.path, session.current)) {
@@ -166,7 +166,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           if (legacy) forgetLegacy(note.meta.path);
         }
         if (what === "restore" && unsaved) {
-          base = { ...note, hash: unsaved.base };
+          base = unsaved.base;
           pending = unsaved.body;
           retitled = unsaved.retitled;
           restored = true;
@@ -180,8 +180,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
         }
       }
       // A file from an old program is read as what it is; the first change to it writes it anew, which is said once.
-      let other = base.encoding ?? null;
-      const next = new PageSession(client, note.meta.path, base, {
+      let other = note.encoding ?? null;
+      const next = new PageSession(client, note.meta.path, note, {
         onState: (state) => says.say(state),
         onNote: (saved) => {
           workspace.noteChanged(saved.meta);
@@ -293,6 +293,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       forget.current?.();
       forget.current = registerPage(next, () => check(false), check);
       const { prefix, body } = splitFrontmatter(note.text);
+      // What the file says already has no other version to be joined with.
+      if (pending !== null && pending !== body) next.typedOn(base);
       if (pending !== null) next.editBody(pending);
       const title = retitled ?? left?.title ?? null;
       if (title !== null) next.rename(title);
