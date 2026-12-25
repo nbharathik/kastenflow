@@ -148,7 +148,8 @@ export async function addNewBoard(board: BoardController, title: string, at: Poi
 
 /** Opens what a file card shows: a note where asked (the side stack by
  * default), a nested board in this tab unless asked otherwise, a diagram in
- * the editor over the board unless a tab or a split was asked for. */
+ * the editor over the board unless a tab or a split was asked for, a PDF in
+ * the reader beside the board. */
 export function openFile(board: BoardController, file: string, how: OpenHow): void {
   if (file.endsWith(".drawio")) {
     if (how === "here" || how === "stack") editDiagram(file);
@@ -161,4 +162,5 @@ export function openFile(board: BoardController, file: string, how: OpenHow): vo
     return;
   }
   if (isPagePath(file)) board.deps.open(file, how === "here" ? "stack" : how);
+  else if (/^sources\/.+\.pdf$/i.test(file)) board.deps.open(file, how === "here" || how === "stack" ? "right" : how);
 }
