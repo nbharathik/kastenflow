@@ -11,6 +11,7 @@ import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
 import { withoutBlankLines } from "./content";
+import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
 
@@ -31,7 +32,7 @@ interface Span extends BlockRange {
   to: number;
 }
 
-function rangesOf(children: MdNode[]): Span[] {
+function rangesOf(children: MdNode[], markdown: string): Span[] {
   const offsets = (child: MdNode) => {
     const start = child.position?.start.offset;
     const end = child.position?.end.offset;
@@ -42,10 +43,12 @@ function rangesOf(children: MdNode[]): Span[] {
   const toggles = new Map(findToggles(children, htmlBlockValue).map((t) => [t.start, t.end]));
   // So is a columns block, markers and all (unless a column's own blocks are being read).
   const columns = new Map((columnsEnabled() ? findColumns(children, htmlBlockValue) : []).map((c) => [c.start, c.end]));
+  // And a view of pages: its comments with the list between them.
+  const views = new Map(findPagesViews(children, markdown).map((v) => [v.start, v.end]));
   const ranges: Span[] = [];
   for (let i = 0; i < children.length; i++) {
     const child = children[i]!;
-    const last = columns.get(i) ?? toggles.get(i) ?? i;
+    const last = columns.get(i) ?? toggles.get(i) ?? views.get(i) ?? i;
     const context = child.type === "definition" || child.type === "footnoteDefinition";
     ranges.push({ start: offsets(child).start, end: offsets(children[last]!).end, context, from: i, to: last + 1 });
     i = last;
@@ -65,10 +68,10 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
   const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
 
   return {
-    blockRanges: (markdown) => rangesOf(treeOf(markdown)),
+    blockRanges: (markdown) => rangesOf(treeOf(markdown), markdown),
     read(markdown) {
       const children = treeOf(markdown);
-      const ranges = rangesOf(children);
+      const ranges = rangesOf(children, markdown);
       const context = ranges.filter((r) => r.context).flatMap((r) => children.slice(r.from, r.to));
       /** What the page shows for `blocks`: the editor's own steps and schema, over text taken apart already. */
       const shown = (blocks: MdNode[]): Node[] => {

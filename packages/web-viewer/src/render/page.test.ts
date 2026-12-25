@@ -120,6 +120,18 @@ describe("blocks Markdown has no words for", () => {
     expect(page("<!-- columns -->\n\nNever closed").blocks.map((b) => b.type)).toEqual(["raw", "paragraph"]);
   });
 
+  it("reads a view of pages as its name and its list, wherever a page's own blocks are", () => {
+    const view = '<!-- view gallery {"name":"Reading","later":1} -->\n\n- [[Page one]]\n- [[a/plan.md|Plan]] words\n\n<!-- /view -->';
+    for (const text of [view, view.replace(/\n\n/g, "\n")]) {
+      expect(page(text).blocks).toMatchObject([{ type: "paragraph", children: [{ type: "strong", children: [{ text: "Reading" }] }] }, { type: "list", items: [{}, {}] }]);
+    }
+    expect(page(`<details>\n<summary>T</summary>\n\n${view}\n\n</details>`).blocks[0]).toMatchObject({ children: [{ type: "paragraph" }, { type: "list" }] });
+    expect(page("<!-- view list -->\n\n<!-- /view -->").blocks).toEqual([]);
+    // Not a view: nothing written is left out.
+    expect(page(view.replace("<!-- /view -->", "")).blocks.map((b) => b.type)).toEqual(["raw", "list"]);
+    expect(page("<!-- view list -->\n\nWords\n\n<!-- /view -->").blocks.map((b) => b.type)).toEqual(["raw", "paragraph", "raw"]);
+  });
+
   it("reads the app's colours and underline, and shows other HTML as it is", () => {
     expect(inlines(first('<span style="color: red">a **b**</span> <u>c</u> <span style="color: teal">d</span>'))).toEqual([
       { type: "color", on: "text", color: "red", children: [{ type: "text", text: "a " }, { type: "strong", children: [{ type: "text", text: "b" }] }] },

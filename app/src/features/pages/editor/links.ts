@@ -124,6 +124,8 @@ export interface LinkProvider {
   /** The name of `tag`'s first view of kind `view`, one added when it has
    * none; null when that was refused. */
   viewOf?(tag: string, view: TagViewKind): Promise<string | null>;
+  /** Draws a view of picked pages (a list of links in the page, as `api` has it) into `host`, live, and returns how to take it away. */
+  mountPagesView?(host: HTMLElement, api: PagesViewApi): () => void;
   /** Copies `text` to the clipboard and tells the person `done` ("Copied the table as CSV"). */
   copyText?(text: string, done: string): void;
   /** Turns a table into a tag database: the tag with its properties, a note per
@@ -134,6 +136,22 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+}
+
+/** A view of picked pages in the page, for what draws it: its text (features/pages-view/form.ts) and how to change it. */
+export interface PagesViewApi {
+  /** The block's text now. */
+  source(): string;
+  /** Calls `listener` whenever the text changes, by whatever changed it. */
+  subscribe(listener: () => void): () => void;
+  /** Whether the page can be written in now. */
+  editable(): boolean;
+  /** False once the page was closed or drawn anew: this block is gone then. */
+  open(): boolean;
+  /** Changes the text as one step of the page's undo; false when the page cannot be written in, or the block is gone. */
+  change(edit: (source: string) => string): boolean;
+  /** Just made by hand and still empty: it asks which pages go in. */
+  fresh: boolean;
 }
 
 export interface DatabaseLink {

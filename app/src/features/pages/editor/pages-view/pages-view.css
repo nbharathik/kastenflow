@@ -1,0 +1,14 @@
+/* A view in a page (view.ts): it stands in the page like its text, without a frame. */
+
+.kasten-page-editor .kasten-pages-view {
+  margin: 8px 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+  cursor: default;
+
+  &.ProseMirror-selectednode {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+    border-radius: 4px;
+  }
+}

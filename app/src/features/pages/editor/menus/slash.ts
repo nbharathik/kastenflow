@@ -14,6 +14,7 @@ import { Popover, type MenuSection } from "../ui/popover";
 import { filesOf } from "../files";
 import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
+import { startPagesView } from "../pages-view/ops";
 import { smartPage } from "../sections/smart-page";
 import { onlySlash, templatePickerOf } from "../template-pick";
 import { colorBlocks, insertBlock } from "./block-ops";
@@ -104,6 +105,7 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "smart") return smartPage(ctx);
   if (action.type === "columns") return insertColumns(action.count);
+  if (action.type === "pages-view") return (_state, _dispatch, view) => Boolean(view && startPagesView(view));
   if (action.type === "plugin") {
     const { run } = action;
     return (state, _dispatch, view) => {

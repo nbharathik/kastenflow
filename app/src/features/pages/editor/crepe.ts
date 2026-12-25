@@ -26,10 +26,12 @@ import { mathBlockView, mathEditing, mathInlineView } from "./blocks/math-view";
 import { bgColorSchema, remarkColor, textColorSchema } from "./blocks/color";
 import { remarkToggle, toggleSchema, toggleTitleSchema, toggleTitleView, wrapInToggleCommand } from "./blocks/toggle";
 import { columns } from "./columns";
+import { pagesViews } from "./pages-view";
 import { setTableLinks, tables } from "./tables";
 import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
+import { pickLinks } from "./pick-links/plugin";
 import { dividerView } from "./blocks/divider-view";
 import { codeKeys } from "./blocks/code-keys";
 import { typeAfterPicked } from "./blocks/inline-picked";
@@ -202,11 +204,13 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
     .use(columns)
+    .use(pagesViews)
     .use(tables)
     .use([remarkColor, textColorSchema, bgColorSchema].flat())
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
-    // The slash menu sees keys before the Notion keymap, so Esc closes it first.
+    // The slash menu sees keys before the Notion keymap, so Esc closes it first; so do the picked links.
+    .use(pickLinks)
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);

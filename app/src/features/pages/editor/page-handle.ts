@@ -16,6 +16,7 @@ import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
+import { insertPagesView, type NewPagesView } from "./pages-view/ops";
 import { historyOf, type PageHistory } from "./page-history";
 import { moveSection } from "./sections/reorder";
 
@@ -59,6 +60,8 @@ export interface PageEditorHandle {
   showSection(index: number): boolean;
   /** Moves section `from` so that it is section `to`, as one step of the page's history. */
   moveSection(from: number, to: number): boolean;
+  /** Puts a view of pages in the page, as one step of its undo; false when the page cannot be written in. */
+  insertView(request: NewPagesView): boolean;
   /** The page's own undo, for Ctrl+Z while the text does not have the focus. */
   history: PageHistory;
   /** Hands the latest typing to `onChange` now. Changes reach it after a
@@ -162,6 +165,7 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     foldAll: (folded) => foldAll(view(), folded),
     showSection: (index) => jumpToSection(view(), index),
     moveSection: (from, to) => moveSection(view(), from, to),
+    insertView: (request) => insertPagesView(view(), request),
     history: historyOf(view()),
     flush,
     annotationText: () => editorText(view().state.doc),

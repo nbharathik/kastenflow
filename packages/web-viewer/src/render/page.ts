@@ -6,7 +6,7 @@ import { siteOf, webAddress } from "./address";
 import { calloutKind, calloutOf } from "./callout";
 import { inline, pictureOf, plainText, wikiOf, type Reading } from "./inline";
 import { parseMarkdown, sourceOf, type Md } from "./markdown";
-import { columnsOf, togglesOf } from "./pairs";
+import { columnsOf, togglesOf, viewsOf } from "./pairs";
 import type { Block, Footnote, Inline, Item, Page, Resolver } from "./tree";
 
 /** Blocks inside blocks deeper than this are shown as they are written: no page reads that deep, and drawing it would not end well. */
@@ -72,7 +72,16 @@ function build(root: Md, src: string, ask: Resolver): Page {
     const out: Block[] = [];
     const toggles = new Map(togglesOf(nodes).map((t) => [t.start, t]));
     const columns = new Map((depth === 0 ? columnsOf(nodes) : []).map((c) => [c.start, c]));
+    const views = new Map((own ? viewsOf(nodes) : []).map((v) => [v.start, v]));
     for (let i = 0; i < nodes.length; i++) {
+      const view = views.get(i);
+      if (view) {
+        // A view of pages reads as the list it is, its name above it.
+        if (view.name) out.push({ type: "paragraph", children: [{ type: "strong", children: [{ type: "text", text: view.name }] }] });
+        for (const node of nodes.slice(i + 1, view.end)) blockOf(node, depth, own, out);
+        i = view.end;
+        continue;
+      }
       const row = columns.get(i);
       const toggle = toggles.get(i);
       if (row) {

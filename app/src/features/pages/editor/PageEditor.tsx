@@ -27,6 +27,7 @@ import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
 import { finishBigPaste } from "./paste-big";
+import { PickMount } from "./pick-links/PickMount";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
 import { openNote, type OpenNote } from "./session";
@@ -217,6 +218,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
         </div>
       )}
       <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />
+      {view && crepeRef.current && <PickMount ctx={crepeRef.current.editor.ctx} view={view} pageKey={pageKey} />}
       {ai &&
         view &&
         createPortal(

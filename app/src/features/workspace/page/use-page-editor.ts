@@ -11,7 +11,7 @@ import { presentingIn } from "../../pages/editor/sections/presenting";
 import { useWorkspace } from "../store";
 import { usePageJump, usePageJumps } from "./jump";
 import { leave } from "./left-at";
-import { setPageHistory, setPageView } from "./open-page";
+import { setPageHistory, setPageInsert, setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
 
@@ -108,11 +108,13 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         const caret = last?.caret() ?? null;
         leave(session, tab, { ...spot.current, caret, focused: caret !== null });
         setPageHistory(session, null);
+        setPageInsert(session, null);
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
+      setPageInsert(session, handle.insertView);
       hold.current?.filled();
       const { keep } = loaded;
       if (keep && keep.caret !== null) {
