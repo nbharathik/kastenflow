@@ -92,8 +92,7 @@
   /* A switch that draws its knob in the track: the track is the input itself, or the span after it. */
   :is(.kasten-switch > input, .kasten-smart-switch, .kasten-w-set-switch > span, .latex-track) {
     /* A line that takes no room, so the knob stays where it is. */
-    outline: 1px solid ButtonText;
-    outline-offset: -1px;
+    box-shadow: inset 0 0 0 1px ButtonText;
     forced-color-adjust: none;
     background: ButtonFace !important;
     &::before,

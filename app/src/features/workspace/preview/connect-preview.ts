@@ -76,6 +76,8 @@ export async function connectPreview(): Promise<Connection> {
   // Only the vault that is gone on a reload gets changes nobody made.
   if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
+  // In a development build the console can have an agent propose a change: `kastenPropose("library/a.md", { after: "New text\n" })`.
+  if (import.meta.env.DEV) proposeFromConsole(client);
   // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
   for (const [name, text] of animations.files) {
     const { path } = await client.addAsset(name, new TextEncoder().encode(text));
@@ -85,4 +87,20 @@ export async function connectPreview(): Promise<Connection> {
   // `?demo=1.2.2` puts canned stand-ins behind the real screens of the 1.2.2 promo video; its code loads only then.
   if (inDemo()) await (await import("../../../demo")).installDemo(client);
   return { client };
+}
+
+// A development build connects twice (React's strict mode), and the window keeps one of the two: the proposal goes to every vault that has the page.
+const vaults: MemoryVault[] = [];
+function proposeFromConsole(client: MemoryVault): void {
+  vaults.push(client);
+  const propose = (...[path, wants]: Parameters<MemoryVault["propose"]>) =>
+    vaults.flatMap((vault) => {
+      try {
+        return [vault.propose(path, wants)];
+      } catch {
+        // Not in this one.
+        return [];
+      }
+    });
+  Object.assign(window, { kastenPropose: propose });
 }

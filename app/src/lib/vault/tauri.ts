@@ -9,6 +9,7 @@ import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import { tauriAutomations } from "./automations-tauri";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
@@ -79,6 +80,7 @@ import type {
   Saved,
   TaskSet,
   SessionInfo,
+  SettledPart,
   SourceHighlights,
   SourceInfo,
   SourceNotes,
@@ -158,7 +160,7 @@ export function tauriVault(label: string): VaultClient {
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
-    nameVersion: (path, label) => invoke<string>("name_version", { path, label }),
+    nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -253,6 +255,7 @@ export function tauriVault(label: string): VaultClient {
     proposals: () => invoke<Proposal[]>("list_proposals"),
     acceptProposal: (id) => invoke<unknown>("accept_proposal", { id }),
     acceptProposalHunks: (id, body) => invoke<unknown>("accept_proposal_hunks", { id, body }),
+    settleProposalPart: (id, part) => invoke<SettledPart>("settle_proposal_part", { id, part }),
     rejectProposal: (id) => invoke<void>("reject_proposal", { id }),
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
@@ -291,6 +294,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...tauriAutomations,
     ...tauriRescue,
     ...tauriSearch,
     ...tauriAgentModes,

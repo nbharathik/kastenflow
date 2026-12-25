@@ -289,6 +289,8 @@ export function layoutSlice(set: Set, get: Get) {
         usePeek.getState().follow(moves);
         // Chats tied to a moved page, deck or diagram follow it (loaded on demand).
         void import("../chat/binding/moves").then((m) => m.rebindChats(moves), () => {});
+        // So does a comment being written about a page.
+        void import("../pages/comments/comment-drafts").then((m) => m.moveCommentDrafts(moves), () => {});
       },
     },
   };

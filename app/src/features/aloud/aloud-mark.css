@@ -7,13 +7,13 @@
 }
 /* A picture or code is marked around it: a ground would not show. */
 .kasten-aloud-now:is(div, pre, figure, table) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
   background: none;
 }
 @media (forced-colors: active) {
   .kasten-aloud-now {
-    outline: 1px solid Highlight;
+    outline: var(--focus-ring);
   }
 }
 

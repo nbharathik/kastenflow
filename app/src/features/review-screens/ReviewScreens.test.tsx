@@ -239,6 +239,20 @@ describe("the review of a project", () => {
     expect(screen.getByRole("textbox", { name: "What is the next step?" })).toBeTruthy();
   });
 
+  it("does not list the project itself, and says how it moved, in the note too", async () => {
+    const row = { folder: "kiln", path: "projects/kiln/_project.md", title: "Kiln", icon: null, written: 0, changed: 0, done: 0, moves: ["Status: Active to Paused"] };
+    await open("project:kiln", { happened: async () => ({ ...nothingHappened(since, TODAY), project: "kiln", projects: [row] }) });
+    expect(await screen.findByText("Status: Active to Paused")).toBeTruthy();
+    noGroup("Projects");
+    expect(screen.queryByText("Nothing needs a look.")).toBeNull();
+    expect(screen.queryByText(/Nothing was written/)).toBeNull();
+    const kept = new Set((await vault.list()).map((n) => n.path));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save as note" })));
+    const made = async () => (await vault.list()).find((n) => !kept.has(n.path));
+    await waitFor(async () => expect(await made()).toBeTruthy());
+    expect((await vault.read((await made())!.path)).text).toContain("Status: Active to Paused.");
+  });
+
   it("goes on showing the same days once it is marked reviewed", async () => {
     const asked: string[] = [];
     await open("project:kiln", { happened: async (ask) => (asked.push(ask.since), mine()) });

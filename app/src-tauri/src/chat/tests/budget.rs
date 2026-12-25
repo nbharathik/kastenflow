@@ -227,6 +227,7 @@ fn a_turn_past_its_minutes_pauses_before_it_asks_again() {
         link: &Quiet,
         budgets: ChatBudgets::default(),
         window: 100_000,
+        unattended: false,
         window_exact: false,
         spent: Duration::from_secs(31 * 60),
     };

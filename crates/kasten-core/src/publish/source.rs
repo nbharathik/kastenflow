@@ -12,7 +12,7 @@ use super::{
 };
 use crate::error::Error;
 use crate::frontmatter::{read_map, split};
-use crate::note::{AI_ACTION, NoteFile, NoteMeta, content_hash};
+use crate::note::{AI_ACTION, AUTOMATION, NoteFile, NoteMeta, content_hash};
 use crate::structure::arranged;
 use crate::studio::folder_of_page;
 use crate::vault::{Vault, in_templates};
@@ -83,10 +83,10 @@ fn readable(vault: &Vault, path: &str) -> Result<NoteFile, LeftOutWhy> {
     Ok(note)
 }
 
-/// Whether the note is of a kind that is never published: chats, templates
-/// and AI actions, by what they say or by where they are.
+/// Whether the note is of a kind that is never published: chats, templates,
+/// AI actions and automations, by what they say or by where they are.
 fn never(note: &NoteMeta) -> bool {
-    ["chat", "template", AI_ACTION].contains(&note.kind.as_str())
+    ["chat", "template", AI_ACTION, AUTOMATION].contains(&note.kind.as_str())
         || note.path.starts_with("chats/")
         || in_templates(&note.path)
         || crate::companions::in_folder(&note.path)

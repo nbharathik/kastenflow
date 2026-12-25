@@ -96,6 +96,7 @@ const NAMES = {
   gallery: "layout-grid",
   list: "list",
   timeline: "gantt-chart",
+  chart: "chart-column",
   // Things
   help: "circle-help",
   info: "info",

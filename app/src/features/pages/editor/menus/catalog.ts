@@ -130,6 +130,7 @@ export const BLOCK_CHOICES: Choice[] = [
   dbView("list", "List view", "icon:list", "A database of notes as a simple list.", ["list"]),
   dbView("gallery", "Gallery view", "icon:gallery", "A database of notes as cards with their covers.", ["gallery", "cards", "grid", "images"]),
   dbView("calendar", "Calendar view", "icon:calendar", "A database of notes on a calendar, by date.", ["calendar", "dates", "schedule", "month"]),
+  dbView("chart", "Chart view", "icon:chart", "A database of notes counted or added up in a chart.", ["chart", "graph", "bars", "columns", "line", "pie", "ring", "number", "statistics"]),
   { key: "database", label: "Database", icon: "icon:database", description: "Show an existing tag database in the page.", keywords: ["table", "gallery", "database", "kanban", "board", "list", "inline", "tag", "view", "existing"], section: DATABASE, action: { type: "link", mode: "database" } },
   { key: "ask-ai", label: "Ask AI…", icon: "icon:sparkle", description: "Ask AI to write or change something here.", keywords: ["ai", "write", "draft", "assistant", "generate"], section: AI, action: { type: "ai", action: "ask" } },
   { key: "continue-ai", label: "Continue writing", icon: "icon:sparkle", description: "AI carries on from where you are.", keywords: ["ai", "continue", "more", "next", "write"], section: AI, action: { type: "ai", action: "continue" } },
