@@ -51,28 +51,43 @@ describe("the template gallery", () => {
   it("has a card for every built-in theme, each drawn with a title slide and two example slides", async () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     render(<NewDeck />);
-    await waitFor(() => expect(templates()).toHaveLength(11));
+    await waitFor(() => expect(templates()).toHaveLength(17));
     expect(templates().map((card) => card.getAttribute("aria-label"))).toEqual([
       "Light template",
       "Dark template",
-      "Serif template",
-      "Lecture template",
-      "Minimal template",
-      "Bold template",
-      "Modern template",
-      "Academic template",
-      "Pitch template",
-      "Dark Studio template",
+      "Classic template",
+      "Classic Dark template",
       "Warm Paper template",
+      "Warm Paper Dark template",
+      "Academic template",
+      "Academic Dark template",
+      "Lecture template",
+      "Lecture Dark template",
+      "Modern template",
+      "Modern Dark template",
+      "Minimal template",
+      "Minimal Dark template",
+      "Bold template",
+      "Bold Dark template",
+      "Report template",
     ]);
     await waitFor(() => expect(templates().every((card) => card.querySelectorAll(".ks-slide").length === 3)).toBe(true));
     expect(templates()[0]?.getAttribute("aria-checked")).toBe("true");
   });
 
+  it("keeps the earlier designs behind a button", async () => {
+    useWorkspace.setState({ client: fakeVault(), notes: [] });
+    render(<NewDeck />);
+    await waitFor(() => expect(templates()).toHaveLength(17));
+    expect(screen.queryByRole("radio", { name: "Pitch template" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show earlier designs" }));
+    expect(["Serif", "Pitch", "Dark Studio"].every((name) => screen.queryByRole("radio", { name: `${name} template` }) !== null)).toBe(true);
+  });
+
   it("picks one at a time", async () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     render(<NewDeck />);
-    await waitFor(() => expect(templates()).toHaveLength(11));
+    await waitFor(() => expect(templates()).toHaveLength(17));
     fireEvent.click(screen.getByRole("radio", { name: "Bold template" }));
     expect(screen.getByRole("radio", { name: "Bold template" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "Light template" }).getAttribute("aria-checked")).toBe("false");
@@ -94,7 +109,7 @@ describe("my templates", () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     render(<NewDeck />);
     expect(within(screen.getByRole("region", { name: "My templates" })).getByText(/choose File, Save as template/)).toBeTruthy();
-    await waitFor(() => expect(templates()).toHaveLength(11));
+    await waitFor(() => expect(templates()).toHaveLength(17));
   });
 
   it("lists the templates of the vault with their own layouts drawn, and makes a deck of the one picked in its shape", async () => {
@@ -116,7 +131,7 @@ describe("my templates", () => {
     render(<NewDeck />);
     const mine = await screen.findByRole("radiogroup", { name: "My templates" });
     const card = within(mine).getByRole("radio", { name: "Pitch look template" });
-    expect(templates(), "the built-in ones stay apart").toHaveLength(11);
+    expect(templates(), "the built-in ones stay apart").toHaveLength(17);
     await waitFor(() => expect(card.querySelectorAll(".ks-slide").length).toBeGreaterThan(1));
     fireEvent.click(card);
     expect(card.getAttribute("aria-checked")).toBe("true");
@@ -129,7 +144,7 @@ describe("my templates", () => {
     const deck = DeckEngine.open((await vault.deck(made!.path)).text).deck;
     expect(deck.size).toEqual({ w: 960, h: 720 });
     expect(deck.theme.layouts.some((layout) => layout.name === "side-stripe")).toBe(true);
-    expect(deck.slides).toHaveLength(7);
+    expect(deck.slides).toHaveLength(13);
     expect((await vault.deckTemplates()).map((t) => t.path), "the template itself is untouched").toEqual([path]);
   });
 
@@ -174,7 +189,7 @@ describe("making a deck", () => {
     const openPath = vi.fn();
     useWorkspace.setState({ client, openPath, notes: [] });
     render(<NewDeck />);
-    await waitFor(() => expect(templates()).toHaveLength(11));
+    await waitFor(() => expect(templates()).toHaveLength(17));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Quarterly review" } });
     fireEvent.click(screen.getByRole("radio", { name: "Academic template" }));
     expect(shapes().map((shape) => shape.textContent)).toEqual(["16:9", "16:10", "4:3", "1:1"]);
@@ -184,7 +199,21 @@ describe("making a deck", () => {
     const deck = made(client);
     expect(deck.theme.name).toBe("Academic");
     expect(deck.size).toEqual({ w: 960, h: 720 });
-    expect(deck.slides.map((slide) => slide.layout)).toEqual(["title", "section", "title-body", "two-columns", "title-image", "quote", "title"]);
+    expect(deck.slides.map((slide) => slide.layout)).toEqual([
+      "title",
+      "agenda",
+      "section",
+      "title-image",
+      "title-body",
+      "comparison",
+      "big-number",
+      "table",
+      "title-only",
+      "chart",
+      "quote",
+      "references",
+      "thanks",
+    ]);
   });
 
   it("makes a deck of a title slide alone when the example slides are turned off", async () => {

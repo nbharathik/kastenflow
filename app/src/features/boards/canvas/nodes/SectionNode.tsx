@@ -14,6 +14,7 @@ import { insideCount } from "../model/sections";
 import { putText, setText, toggleFold } from "../state/gestures";
 import { LineEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
+import { UnsavedMark } from "./UnsavedMark";
 
 export const SectionNode = memo(function SectionNode({ id, data, selected }: BoardNodeProps) {
   const board = useBoard();
@@ -37,6 +38,7 @@ export const SectionNode = memo(function SectionNode({ id, data, selected }: Boa
           ) : (
             <span className="kasten-section-label">{node.label || "Section"}</span>
           )}
+          {!editing && <UnsavedMark id={id} />}
           {folded && <span className="kasten-section-count">{inside === 1 ? "1 inside" : `${inside} inside`}</span>}
         </div>
       </div>

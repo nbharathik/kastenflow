@@ -1,7 +1,7 @@
-/* The menus that open above the message box: "+ Context" with its steps,
-   and the provider and model. */
+/* The menus that open above the message box: "+" with its steps, the list
+   behind "/" and "@", and the model with what goes with it. */
 
-/* "+ Context" and its steps open above the box. The board and tag steps
+/* "+" and its steps open above the box. The board and tag steps
    are the Card Library's picker, which places itself the same way. */
 .kasten-chat-menu {
   position: absolute;
@@ -75,10 +75,48 @@
   }
 }
 
+/* The first chip's choice is set apart from what adds a chip. */
+.kasten-chat-menu .kasten-chat-follow {
+  margin-top: 4px;
+  box-shadow: 0 -2px 0 -1px var(--notion-line-soft);
+}
+
+/* The list behind "/" and "@": the cursor stays in the box below it. */
+.kasten-chat-menu.kasten-chat-box-menu {
+  box-sizing: border-box;
+  width: min(22rem, 100%);
+  max-height: min(18rem, 45vh);
+  overflow-y: auto;
+}
+
+.kasten-chat-box-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+
+  &[aria-selected="true"] {
+    background: var(--notion-hover);
+  }
+
+  & small {
+    flex: none;
+    max-width: 45%;
+    overflow: hidden;
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .kasten-chat-menu-title {
   margin: 4px 8px 4px;
   color: var(--notion-text-3);
-  font-size: var(--text-11);
+  font-size: var(--text-12);
   font-weight: 500;
 }
 
@@ -132,11 +170,6 @@
     background: var(--notion-hover);
     color: var(--notion-text);
   }
-
-  & > span:last-child {
-    color: var(--notion-text-3);
-    font-size: var(--text-11);
-  }
 }
 
 .kasten-chat-model-provider {
@@ -147,19 +180,28 @@
 .kasten-chat-model-name {
   min-width: 0;
   overflow: hidden;
-  color: var(--notion-text-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* What happens to changes, when it is not the default. */
+.kasten-chat-model-mode {
+  flex: none;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
 .kasten-chat-model-menu {
+  right: 0;
   bottom: calc(100% + 8px);
-  left: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 17rem;
+  width: 18rem;
+  max-height: min(30rem, 60vh);
   padding: 6px;
+  overflow-y: auto;
   font-size: var(--text-13);
 
   & [role="radiogroup"] {
@@ -181,8 +223,13 @@
       font-size: var(--text-12);
     }
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--notion-hover);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
 
     &[aria-checked="true"] {
@@ -275,34 +322,43 @@
   line-height: 1.4;
 }
 
-/* The settings button beside the model, and the popover it opens. */
+/* "Generation settings" in the panel, and what it opens in place. */
 .kasten-chat .kasten-chat-settings-button {
-  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 
-  &[data-set] {
-    color: var(--notion-accent);
+  & small {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & > span,
+  & > svg {
+    flex: none;
   }
 }
 
 .kasten-chat-settings {
-  gap: 10px;
-  padding: 10px;
-}
-
-.kasten-chat-setting-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  color: var(--notion-text);
-  font-family: var(--notion-font-code);
-  font-size: var(--text-12);
-  overflow-wrap: anywhere;
+  gap: 10px;
+  padding: 2px 8px 8px 28px;
 
-  & small {
+  & > small {
     color: var(--notion-text-3);
-    font-family: inherit;
+    font-size: var(--text-12);
   }
+}
+
+.kasten-chat-changes {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--notion-line-soft);
 }
 
 .kasten-chat-setting {

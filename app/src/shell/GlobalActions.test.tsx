@@ -4,10 +4,14 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { usePanelPrefs } from "../features/chat/panel-prefs";
 import { useUnread } from "../features/chat/unread";
 import { GlobalActions } from "./GlobalActions";
 
-beforeEach(() => useUnread.setState({ unseen: {}, viewing: {}, working: 0 }));
+beforeEach(() => {
+  usePanelPrefs.setState({ button: false });
+  useUnread.setState({ unseen: {}, viewing: {}, working: 0 });
+});
 afterEach(cleanup);
 
 const chat = () => screen.getByRole("button", { name: "Chat" });

@@ -1,5 +1,5 @@
 // Attachments on the message box: a long paste, a picture or a file from the
-// clipboard, files dropped on the box or picked from + Context. They show as
+// clipboard, files dropped on the box or picked from "+". They show as
 // chips in the box's row, can be looked at, go with the message, and are
 // refused in a sentence when they cannot be used.
 
@@ -158,10 +158,10 @@ describe("files dropped on the box", () => {
   });
 });
 
-describe("+ Context", () => {
+describe("Add context", () => {
   it("offers Attach a file…, which opens the system's picker", async () => {
     const { id } = await show();
-    fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Attach a file/ }));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(pickFiles).toHaveBeenCalledOnce();

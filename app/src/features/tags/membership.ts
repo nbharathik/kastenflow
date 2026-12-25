@@ -10,6 +10,7 @@ import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { undoCommitted, type Say } from "../workspace/undo";
 import { applyView, notesWith, scoped } from "./model";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** Where the pages are going: the view they should show up in. */
 export interface Destination {
@@ -39,7 +40,7 @@ export function hiddenBy(changed: readonly NoteMeta[], destination: Destination,
 /** Adds the tag to the pages at `paths` (pages only: a board or a PDF dropped with them is left out). Null when nothing could be done, which is toasted. */
 export async function addPagesToTag(paths: readonly string[], destination: Destination): Promise<TagAdded | null> {
   const { client, noteChanged, toast } = useWorkspace.getState();
-  const pages = [...new Set(paths.filter((p) => p.endsWith(".md")))];
+  const pages = [...new Set(paths.filter((p) => isPagePath(p)))];
   if (!client || pages.length === 0) return null;
   let added: TagAdded;
   try {

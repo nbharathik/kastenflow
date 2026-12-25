@@ -1,4 +1,4 @@
-// A diagram as context for a chat: the chip, "+ Context → A diagram…", and what goes with the message.
+// A diagram as context for a chat: the chip, "+", "A diagram…", and what goes with the message.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -43,10 +43,10 @@ describe("the diagram chip", () => {
     expect(diagramChip({ path: "library/Login-flow.drawio", title: "Login flow" }, "Second")).toEqual({ kind: "diagram", label: "Login flow", ref: ["library/Login-flow.drawio", "Second"] });
   });
 
-  it("is added from + Context, found among the vault's diagrams", async () => {
+  it("is added from Add context, found among the vault's diagrams", async () => {
     await vault.createDiagram("Network map", null);
     const chips = await showPanel();
-    fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /A diagram/ }));
     const option = await screen.findByRole("option", { name: /Login flow/ });
     expect(screen.getByRole("option", { name: /Network map/ })).toBeTruthy();
@@ -59,7 +59,7 @@ describe("the diagram chip", () => {
 
   it("goes with the message as the request the backend reads the diagram from", async () => {
     const chips = await showPanel();
-    fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /A diagram/ }));
     fireEvent.click(await screen.findByRole("option", { name: /Login flow/ }));
     await expect.poll(() => chipLabels(chips)).toContain("Login flow");
@@ -84,7 +84,7 @@ describe("the diagram chip", () => {
   it("says there are none when the vault has no diagram", async () => {
     vault = new MemoryVault(SEED);
     await showPanel();
-    fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /A diagram/ }));
     expect(await screen.findByText("No diagrams yet")).toBeTruthy();
   });
