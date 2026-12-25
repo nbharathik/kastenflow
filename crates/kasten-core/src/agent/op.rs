@@ -406,6 +406,38 @@ pub enum AgentOp {
         #[serde(default)]
         reason: Option<String>,
     },
+    /// A new animation in `assets/` and, with `place`, where it is shown: words added to a page
+    /// (`append`) or a picture put on a slide (`edit_deck`). `asset` is the path the file would get;
+    /// `place` names it by that, and is told the real one when the name is taken meanwhile. The file
+    /// and its place are one change, which one undo takes back.
+    MakeAnimation {
+        /// `title`, and whatever else is set (`description`, `inputs`, the steps of a run).
+        settings: Map<String, Value>,
+        code: String,
+        /// The picture a run of the program drew; without it the file says it is not drawn yet.
+        #[serde(default)]
+        still: Option<String>,
+        asset: String,
+        #[serde(default)]
+        place: Option<Box<AgentOp>>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A change to an animation: each part that is given takes the old one's place (settings key by
+    /// key, null takes one out). `base` is what the agent read (`animation::version`): a file that
+    /// somebody wrote in since is left as it is.
+    EditAnimation {
+        path: String,
+        base: String,
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        settings: Option<Map<String, Value>>,
+        #[serde(default)]
+        still: Option<String>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
     /// A text file of a Studio written whole (`app/index.html`, `app/app.js`, the manifest, a mini
     /// app's file, a `data/<key>.json`). `page` is the Studio's project page
     /// (`projects/<name>/_project.md`) and `path` the file inside the project's folder. `base` is

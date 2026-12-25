@@ -102,6 +102,12 @@ fn format_name(format: ImageFormat) -> String {
     format!("{format:?}").to_uppercase()
 }
 
+/// Whether the SVG at `path` is an animation that still has its program.
+fn holds_a_program(path: &str, bytes: &[u8]) -> bool {
+    path.to_ascii_lowercase().ends_with(".animation.svg")
+        && String::from_utf8_lossy(bytes).contains("<metadata")
+}
+
 fn is_svg(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(2048)];
     String::from_utf8_lossy(head).contains("<svg")
@@ -198,10 +204,13 @@ impl Images {
             };
             if let Kind::Raster("png", content_type) = kind_of(&png) {
                 let raster = self.raster(&twin, png, "png", content_type)?;
-                let svg = self.store(bytes, "svg", "image/svg+xml", raster.width, raster.height);
+                // An animation's file has its program in it, which nobody expects in slides: the PNG stands for it.
+                let svg = (!holds_a_program(path, &bytes)).then(|| {
+                    self.store(bytes, "svg", "image/svg+xml", raster.width, raster.height)
+                });
                 return Ok(Picture {
                     raster,
-                    svg: Some(svg),
+                    svg,
                     caution: None,
                 });
             }
@@ -391,6 +400,20 @@ mod tests {
         );
         assert_eq!(picture.svg.map(|s| s.ext), Some("svg"));
         assert_eq!(images.len(), 2);
+    }
+
+    #[test]
+    fn an_animation_goes_without_its_program() {
+        let whole = br#"<svg xmlns="http://www.w3.org/2000/svg"><metadata>code</metadata></svg>"#;
+        let still = br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#;
+        let png = samples::solid(4, 4, [5, 5, 5]);
+        for (svg, kept) in [(&whole[..], false), (&still[..], true)] {
+            let files = Files::default()
+                .with("a.animation.svg", svg)
+                .with("a.animation.svg.png", &png);
+            let picture = Images::new().load(&files, "a.animation.svg").unwrap();
+            assert_eq!(picture.svg.is_some(), kept);
+        }
     }
 
     #[test]

@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use rusqlite::{Connection, params};
 
 use super::Index;
-use super::search::match_expression;
 use crate::error::Result;
 use crate::vault::FileStat;
 
@@ -46,6 +45,22 @@ pub(crate) struct ThingRow {
 
 pub(super) fn set_up(conn: &Connection) -> Result<()> {
     Ok(conn.execute_batch(TABLES)?)
+}
+
+/// The words as an FTS5 query: each a quoted prefix match, all required.
+fn match_expression(words: &[String]) -> Option<String> {
+    let parts: Vec<String> = words
+        .iter()
+        .map(|w| {
+            w.split(|c: char| !c.is_alphanumeric())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|w| !w.is_empty())
+        .map(|w| format!("\"{w}\"*"))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 impl Index {

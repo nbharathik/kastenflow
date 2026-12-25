@@ -29,8 +29,28 @@ import {
 import { GALLERY, titleOf } from "@kasten-slides/animation/gallery";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-/** What the drawing script of the gallery calls (`scripts/animation-gallery.mjs`). */
-const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, themeFromDeck, wasRunning, writeAnimation, GALLERY };
+/** A deck as the app exports it to a web page, with its animations alive: they are the ones given here, by their path. */
+async function livingDeck(text: string, files: Record<string, string>) {
+  const { DeckEngine, loadSlides } = await import("@kasten-slides/wasm");
+  // Only now: it brings the fonts of the slides, and an animation made by itself takes along every font its page has.
+  const { exportHtmlPage } = await import("@kasten-slides/react/render-host");
+  await loadSlides();
+  const open = async (path: string) => {
+    const file = files[path];
+    if (file === undefined) throw new Error(`There is no ${path}.`);
+    return { text: file, inputs: {}, known: true, hash: "" };
+  };
+  const engine = DeckEngine.open(text);
+  try {
+    const { file, warnings } = await exportHtmlPage(engine.deck, { imageUrl: () => undefined, animations: { open, allow: async () => {} } });
+    return { html: new TextDecoder().decode(file.bytes), warnings: warnings.map((w) => w.message) };
+  } finally {
+    engine.dispose();
+  }
+}
+
+/** What the drawing scripts call (`scripts/animation-gallery.mjs`, `scripts/site-live.mjs`). */
+const tools = { DARK, LIGHT, checkAnimation, editAnimation, filmKinds, filmOf, livingDeck, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, themeFromDeck, wasRunning, writeAnimation, GALLERY };
 (window as unknown as { animationTools: typeof tools }).animationTools = tools;
 
 type Look = { name: string; theme: AnimationTheme };

@@ -44,6 +44,8 @@ function picture(blocks: readonly HTMLElement[], width: number): HTMLElement {
     copy.querySelectorAll<HTMLInputElement>("input, textarea").forEach((field, i) => {
       field.value = fields[i]?.value ?? "";
     });
+    // A living animation is carried as its still: a copy of its frame is empty.
+    for (const still of copy.querySelectorAll<HTMLElement>(".ka-still")) still.hidden = false;
     for (const node of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) for (const name of PICTURE_ONLY) node.removeAttribute(name);
     copy.classList.remove("ProseMirror-selectednode", "kasten-block-lifted", "kasten-range-picked");
     ghost.append(copy);

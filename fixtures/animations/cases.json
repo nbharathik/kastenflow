@@ -20,6 +20,58 @@
       },
       "code": "title(\"Hello\");",
       "gives": "empty.animation.svg"
+    },
+    {
+      "name": "inputs that say where their numbers were read",
+      "settings": {
+        "title": "From a page",
+        "inputs": [
+          {
+            "name": "sales",
+            "kind": "table",
+            "value": "month,sum\nJan,3\n\"Feb, early\",\"a \"\"good\"\" one\"",
+            "label": "Sales",
+            "from": {
+              "kind": "table",
+              "page": "01K0PAGE0000000000000000AB",
+              "index": 1,
+              "heading": "Numbers | 2026",
+              "ownKey": [
+                1,
+                null
+              ]
+            }
+          },
+          {
+            "name": "papers",
+            "kind": "table",
+            "value": "Title,Year\nA,2020",
+            "from": {
+              "kind": "tag",
+              "tag": "paper"
+            },
+            "unknown": {
+              "kept": true
+            }
+          },
+          {
+            "name": "later",
+            "kind": "text",
+            "value": "x",
+            "from": {
+              "kind": "something newer"
+            }
+          }
+        ],
+        "still": {
+          "of": "bf8d2aa4130be700",
+          "step": 0,
+          "time": 0
+        }
+      },
+      "code": "bars(rows(\"sales\"));",
+      "still": "<rect id=\"paper\" width=\"960\" height=\"540\" fill=\"#ffffff\"/>",
+      "gives": "from-page.animation.svg"
     }
   ],
   "read": [
@@ -95,6 +147,61 @@
       },
       "code": "dot({ x: 1 < 2 ? 3 : 4 });",
       "still": "<g id=\"ours\"><rect width=\"10\" height=\"10\"/></g>",
+      "width": 960,
+      "height": 540,
+      "drawnFrom": null
+    },
+    {
+      "name": "where the numbers of an input were read, and sources nobody knows",
+      "file": "from-page.animation.svg",
+      "settings": {
+        "title": "From a page",
+        "inputs": [
+          {
+            "name": "sales",
+            "kind": "table",
+            "value": "month,sum\nJan,3\n\"Feb, early\",\"a \"\"good\"\" one\"",
+            "label": "Sales",
+            "from": {
+              "kind": "table",
+              "page": "01K0PAGE0000000000000000AB",
+              "index": 1,
+              "heading": "Numbers | 2026",
+              "ownKey": [
+                1,
+                null
+              ]
+            }
+          },
+          {
+            "name": "papers",
+            "kind": "table",
+            "value": "Title,Year\nA,2020",
+            "from": {
+              "kind": "tag",
+              "tag": "paper"
+            },
+            "unknown": {
+              "kept": true
+            }
+          },
+          {
+            "name": "later",
+            "kind": "text",
+            "value": "x",
+            "from": {
+              "kind": "something newer"
+            }
+          }
+        ],
+        "still": {
+          "of": "bf8d2aa4130be700",
+          "step": 0,
+          "time": 0
+        }
+      },
+      "code": "bars(rows(\"sales\"));",
+      "still": "<rect id=\"paper\" width=\"960\" height=\"540\" fill=\"#ffffff\"/>",
       "width": 960,
       "height": 540,
       "drawnFrom": null
@@ -179,6 +286,53 @@
         }
       },
       "gives": "drawn-back.animation.svg"
+    },
+    {
+      "name": "newer numbers for one input, and its source stays",
+      "file": "from-page.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "sales",
+              "kind": "table",
+              "value": "month,sum\nJan,4",
+              "label": "Sales",
+              "from": {
+                "kind": "table",
+                "page": "01K0PAGE0000000000000000AB",
+                "index": 1,
+                "heading": "Numbers | 2026",
+                "ownKey": [
+                  1,
+                  null
+                ]
+              }
+            },
+            {
+              "name": "papers",
+              "kind": "table",
+              "value": "Title,Year\nA,2020",
+              "from": {
+                "kind": "tag",
+                "tag": "paper"
+              },
+              "unknown": {
+                "kept": true
+              }
+            },
+            {
+              "name": "later",
+              "kind": "text",
+              "value": "x",
+              "from": {
+                "kind": "something newer"
+              }
+            }
+          ]
+        }
+      },
+      "gives": "from-page-newer.animation.svg"
     }
   ],
   "refused": [
