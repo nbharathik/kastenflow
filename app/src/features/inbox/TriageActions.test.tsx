@@ -110,6 +110,19 @@ describe("putting a card off", () => {
     expect(screen.getByText("1 of 3")).toBeTruthy();
   });
 
+  it("the last one leaves the Inbox empty, where U still brings it back and Esc still stops", async () => {
+    await start({ "inbox/plain.md": SEED["inbox/plain.md"]! });
+    await press("1");
+    expect(await screen.findByText("Inbox zero")).toBeTruthy();
+    await press("u");
+    await waitFor(() => expect(heading()).toBe("Plain thought"));
+    expect((await props("inbox/plain.md")).review_after).toBeUndefined();
+    await press("1");
+    expect(await screen.findByText("Inbox zero")).toBeTruthy();
+    await press("Escape");
+    await waitFor(() => expect(screen.queryByText("Inbox zero")).toBeNull());
+  });
+
   it("2 and 3 put it off a week and a month", async () => {
     await start();
     await press("2");
