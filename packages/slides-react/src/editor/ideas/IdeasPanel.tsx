@@ -3,6 +3,7 @@ import { type JSX, useMemo } from "react";
 import { SlideThumb, useImageUrl, useThumbDeck } from "../filmstrip/SlideThumb.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import type { EditorSession } from "../session/session.ts";
+import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { applyIdea, insertBlock } from "./apply.ts";
@@ -22,6 +23,7 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
   const deck = useThumbDeck(state.deck);
   const slide = state.deck.slides.find((s) => s.id === state.slideId);
   const ideas = useMemo(() => (slide ? designIdeas(session.core, slide) : []), [session, state.deck, slide]);
+  const scale = WIDTH / deck.size.w;
   const number = Math.max(1, state.deck.slides.findIndex((s) => s.id === state.slideId) + 1);
 
   return (
@@ -45,7 +47,14 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => applyIdea(session, idea)}
               >
-                <SlideThumb deck={deck} slide={idea.preview} number={number} count={state.deck.slides.length} width={WIDTH} imageUrl={imageUrl} />
+                <span className="ks-ideas-thumb">
+                  <SlideThumb deck={deck} slide={idea.preview} number={number} count={state.deck.slides.length} width={WIDTH} imageUrl={imageUrl} />
+                  {idea.gaps?.map((gap) => (
+                    <span key={gap.role} className="ks-ideas-gap" aria-hidden="true" style={{ left: gap.x * scale, top: gap.y * scale, width: gap.w * scale, height: gap.h * scale }}>
+                      {gap.kind === "image" ? <Icon name="image" size={16} /> : null}
+                    </span>
+                  ))}
+                </span>
                 <span className="ks-ideas-name">{idea.label}</span>
               </button>
             ))}

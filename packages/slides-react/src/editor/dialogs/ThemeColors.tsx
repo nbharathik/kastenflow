@@ -31,7 +31,7 @@ export function AccentColor({ session, theme }: { session: EditorSession; theme:
   };
   return (
     <div className="ks-dg-accent">
-      <ColorButton theme={theme} label="Accent colour" value={theme.colors.accent1} noneLabel="Keep this colour" onPick={pick} />
+      <ColorButton first theme={theme} label="Accent colour" value={theme.colors.accent1} noneLabel="Keep this colour" onPick={pick} />
       <div>
         <span className="ks-sp-label">Accent colour</span>
         <p className="ks-sp-hint" role="status">

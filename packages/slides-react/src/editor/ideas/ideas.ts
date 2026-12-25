@@ -3,7 +3,7 @@
 // them, the person's own among them. No model is asked, and the same slide always gives the same ideas. An idea is a list of operations
 // that one undo takes back, and the slide as it would look.
 
-import type { Deck, DeckEngine, Layout, Slide } from "@kasten-slides/wasm";
+import type { Deck, DeckEngine, Layout, PlaceholderDef, Slide } from "@kasten-slides/wasm";
 
 import { hasContent, usedRoles } from "./content.ts";
 
@@ -18,11 +18,15 @@ export interface Idea {
   hint: string;
   /** The slide as it would look, for the thumbnail. */
   preview: Slide;
+  /** The slots of the layout that the slide has nothing for yet, to be shown as frames, in the slide's units. */
+  gaps?: readonly PlaceholderDef[];
   operations: Operations;
 }
 
 /** The most ideas offered. */
 export const MOST_IDEAS = 6;
+/** With this many, a layout that would leave a place for words empty is not offered as well. */
+const ENOUGH_IDEAS = 4;
 
 /** Layouts for one place in a talk. Offering them for any slide that has a title and words would be noise. */
 const FOR_ONE_PLACE: ReadonlySet<string> = new Set(["title", "section", "agenda", "references", "thanks", "code"]);
@@ -53,15 +57,18 @@ function layoutIdeas(deck: Deck, slide: Slide): Idea[] {
     .filter((layout) => layout.name !== slide.layout && !FOR_ONE_PLACE.has(layout.name) && used.every((role) => layout.placeholders.some((slot) => slot.role === role)))
     .map((layout) => {
       const filled = layout.placeholders.filter((slot) => used.includes(slot.role)).length;
-      // A slot with nothing to put in it is a prompt left on the slide: fewer of those is better.
-      return { layout, score: filled - (layout.placeholders.length - filled) * 0.75 };
+      const gaps = layout.placeholders.filter((slot) => !used.includes(slot.role));
+      // A slot with nothing to put in it is a prompt left on the slide: fewer of those is better, and a place for a picture says more
+      // than a second place for words.
+      return { layout, gaps, score: filled - gaps.reduce((sum, slot) => sum + (slot.kind === "image" ? 0.75 : 1.5), 0) };
     })
     .sort((a, b) => b.score - a.score)
-    .map(({ layout }) => ({
+    .map(({ layout, gaps }) => ({
       id: `layout:${layout.name}`,
       label: describeLayout(layout, deck.size),
       hint: `Use the "${layout.label}" layout`,
       preview: { ...slide, layout: layout.name },
+      gaps,
       operations: [step(["set_layout", { slide: slide.id, layout: layout.name }])],
     }));
 }
@@ -80,5 +87,6 @@ export function designIdeas(engine: Pick<DeckEngine, "deck" | "ideas">, slide: S
   );
   const seen = new Set<string>();
   // Two that look the same to a person are one idea.
-  return [...looks, ...layoutIdeas(engine.deck, slide)].filter((idea) => !seen.has(idea.label) && seen.add(idea.label)).slice(0, most);
+  const all = [...looks, ...layoutIdeas(engine.deck, slide)].filter((idea) => !seen.has(idea.label) && seen.add(idea.label));
+  return all.filter((idea, i) => i < ENOUGH_IDEAS || !idea.gaps?.some((slot) => slot.kind !== "image")).slice(0, most);
 }
