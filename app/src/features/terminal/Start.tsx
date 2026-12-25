@@ -13,6 +13,7 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { ErrorState } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
+import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { canStart, launch, openWith } from "./actions";
 import { terminalBackend } from "./backend";
@@ -116,6 +117,7 @@ function NoHistory({ onChanged }: { onChanged(): void }) {
     setBusy(true);
     try {
       await client?.startHistory();
+      void useVaultStatus.getState().refresh();
       toast("History is on: every change is now kept");
       onChanged();
     } catch (err) {

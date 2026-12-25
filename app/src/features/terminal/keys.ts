@@ -15,11 +15,19 @@ export interface KeyNow {
   picked: boolean;
   /** An agent runs, which takes a new line from Shift+Enter. */
   agent: boolean;
+  /** Nothing runs any more. */
+  ended?: boolean;
 }
 
 const SIZES: Record<string, KeyAct> = { "=": "larger", "+": "larger", "-": "smaller", _: "smaller", "0": "usual" };
 
-export function keyFor(event: Press, { mac, picked, agent }: KeyNow): KeyFor {
+export function keyFor(event: Press, now: KeyNow): KeyFor {
+  const whose = keyWhileRunning(event, now);
+  // With no program left, its combinations are the window's again.
+  return now.ended && whose === "program" && (event.ctrlKey || event.altKey) ? "window" : whose;
+}
+
+function keyWhileRunning(event: Press, { mac, picked, agent }: KeyNow): KeyFor {
   const { ctrlKey: ctrl, metaKey: meta, altKey: alt, shiftKey: shift } = event;
   const key = event.key.toLowerCase();
   // F6 and Shift+F6 go through the parts of the window: the way out, wherever you are.
