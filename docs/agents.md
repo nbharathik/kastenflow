@@ -256,8 +256,10 @@ look at*.
   with the reason. If the agent still runs, it goes on and may change more.
 - When two agents work at once, a change made past the tools can be either's. It
   says so, and **Undo all** leaves it.
-- If an agent rewrites the vault's history, KastenFlow puts the history back and
-  the list says so.
+- If an agent rewrites or deletes the vault's history, KastenFlow puts the history
+  back within seconds, and the list says so.
+- If KastenFlow was closed while an agent worked, or a copy still waits for your
+  look, the terminal's start screen lists it under **From before**.
 
 ### Working in a copy
 
