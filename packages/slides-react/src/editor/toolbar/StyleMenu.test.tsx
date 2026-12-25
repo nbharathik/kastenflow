@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { runCommand } from "../commands/index.ts";
 import { styleNames } from "../commands/text-style.ts";
 import { textBox } from "../factory.ts";
@@ -13,6 +14,7 @@ afterEach(cleanup);
 
 async function withBox() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   const [id] = editor.session.elements.insert([textBox({ x: 40, y: 40, w: 400, h: 80 }, "Hello world")]) as [string];
   act(() => editor.session.select([id]));
@@ -30,6 +32,7 @@ async function open() {
 describe("the text style list", () => {
   it("is not in the bar with nothing to format, and shows the style the box is set in", async () => {
     const editor = await openEditor();
+    chromeOf(editor.ui).setFormatBar(true);
     render(<Toolbar session={editor.session} ui={editor.ui} />);
     act(() => editor.session.select([]));
     expect(screen.queryByRole("button", { name: "Text style" })).toBeNull();

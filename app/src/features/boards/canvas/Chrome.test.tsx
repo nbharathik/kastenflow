@@ -9,6 +9,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
+import { useSettingsJump } from "../../workspace/views/settings/jump";
 import { useBoardPrefs } from "../board-prefs";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
@@ -191,7 +192,7 @@ describe("the top of the board", () => {
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Copied the board as an outline");
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /^Whiteboard settings/ }));
-    expect(useWorkspace.getState().place.view).toBe("settings");
+    expect(useSettingsJump.getState().open).toBe(true);
   });
 
   it("keeps a board inside a page quiet: its header presents it, so no Present or breadcrumb", async () => {

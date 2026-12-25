@@ -1,7 +1,7 @@
 # Agent modes
 
 An AI agent can read and change your notes: the chat in KastenFlow, Claude Code,
-Codex or any other client you connect (see [Connect AI agents](guide.md#connect-ai-agents)).
+Codex or any other client you connect, or an agent in a terminal (see [Connect AI agents](guide.md#connect-ai-agents)).
 You decide how much it may do without asking. There are three modes, and you can
 give each project its own.
 
@@ -89,13 +89,21 @@ nodes removed, pictures added) go by agent, not by connection:
 
 - An agent is known by the name it gives itself. When it connects again, starts
   again or runs twice at once, it goes on with the same count. Claude Code in the
-  chat panel and Claude Code in a terminal are one agent.
+  chat panel and Claude Code in a terminal are one agent, whether it is connected or
+  uses the `kastenflow` command.
 - Two different agents each have a count of their own. Together, all agents have
   twice each limit, so a new name each time does not get one past it.
 - The chat with your own AI provider, smart pages and Studios count session by
   session, since you start those yourself.
 - What you accept in Review does not count. What an agent did in a session you
   trusted, or in autonomous mode, is not held against its other sessions.
+
+The share of a text an agent may take out (40 %) also holds over ten minutes,
+not for one change at a time. What agents took out of the same page, LaTeX file or
+diagram just before is added to it, so a page cannot be emptied section by section.
+It starts again when you edit the file yourself or accept a change to it. Text an
+agent wrote itself is not counted, so it can go over its own draft as often as it
+likes. This needs history to be on: without it, each change is weighed by itself.
 
 At most 100 changes of one agent wait in Review at a time.
 
@@ -113,7 +121,9 @@ changes, KastenFlow notes a **restore point**.
 
 ## Undo this chat's changes
 
-When the chat has made changes, its header offers **Undo this chat's changes**.
+When the chat has made changes, its header offers **Undo this chat's changes**. This
+holds for a coding agent such as Claude Code in the chat too: all its messages in one
+chat are one session, also after you restart KastenFlow.
 
 - Five changes or fewer are taken back at once, with **Undo the undo** in the
   notice.
@@ -137,6 +147,11 @@ notes. A batch is **all or nothing**:
   batch back.
 - If something goes wrong half way (the disk fills), every file is put back as it
   was and nothing is left in History.
+- The same holds when the agent is ended half way: you press **Stop**, quit the app,
+  or the computer switches off. KastenFlow notes on disk what a change is about to
+  do, and puts the files back as soon as it sees that nobody is finishing it. This
+  is so for every change an agent makes, not only for batches. What you typed in
+  such a file in the meantime stays.
 
 In the chat panel, a batch is shown as one preview.
 
@@ -150,6 +165,8 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 - **Pages:** read a page as blocks and change it by block (insert, move, replace,
   put blocks in columns, tick a task, edit table cells) without touching the rest.
   Blocks you did not name keep every byte.
+- **Tidying up:** find notes that say the same, merge notes (the links to them move
+  along), split a long page into sub-pages, and see a whole project at a glance.
 - **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.

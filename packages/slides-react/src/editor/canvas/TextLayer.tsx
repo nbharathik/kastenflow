@@ -12,6 +12,7 @@ import { tooLong } from "../clipboard/too-long.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
+import { useSlash } from "../slash/useSlash.tsx";
 import { linkActions } from "../text-ui/link-actions.ts";
 import { LinkPopover } from "../text-ui/LinkPopover.tsx";
 import { useOpenWords } from "../text-ui/open-words.ts";
@@ -19,7 +20,7 @@ import "../text-ui/text-ui.css";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
 import { useEditor } from "../useEditor.ts";
-import { slotProps } from "./slot-keys.ts";
+import { isCodeText, slotProps } from "./slot-keys.ts";
 
 /** A box with nothing typed in it yet: a shape that had no words, or a connector without a label. */
 const NO_WORDS: Text = { paragraphs: [{ runs: [{ t: "" }] }] };
@@ -87,6 +88,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   // Where the caret goes as the box opens: where the click that opened it was, else at the end of the words. Read once for each box.
   const from = useMemo(() => session.state.editFrom, [session, id]);
   const element = findElement(session.slide.elements, id);
+  const slash = useSlash({ session, ui, id, handle, words: typing, off: !element || isCodeText(session, element) });
   const theme = state.deck.theme;
   const layout = session.slide.layout;
   const box = useMemo(() => (element ? boxOf(theme, layout, element) : null), [element, theme, layout]);
@@ -117,6 +119,10 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
       className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`}
       style={frameStyle({ ...box, h: height }, element, 1)}
       data-editing={id}
+      onKeyDownCapture={slash.onKeyDownCapture}
+      // The caret may have been taken away from the "/", or back to it.
+      onKeyUp={(event) => !["ArrowUp", "ArrowDown", "Escape"].includes(event.key) && slash.look()}
+      onMouseUp={slash.look}
       // Before the box takes it.
       onPasteCapture={(event) => {
         if (!tooLong(session, event.clipboardData.getData("text/plain"))) return;
@@ -141,6 +147,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
             onChange={(text) => {
               typing.type(text);
               if (link?.mode === "card") setLink(null);
+              slash.look();
             }}
             onDone={() => {
               typing.write();
@@ -153,6 +160,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
           />
         </Upright>
       </div>
+      {slash.list}
       {link && handle.current
         ? createPortal(
             <LinkPopover

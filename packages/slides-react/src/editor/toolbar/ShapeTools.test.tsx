@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { line, shape, table, textBox } from "../factory.ts";
 import { button, click, openEditor, row } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
@@ -12,6 +13,7 @@ const queryButton = (name: string | RegExp) => screen.queryByRole("button", { na
 
 async function setup() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   /** Puts an element on the slide, as a person's action would, and answers its id. */
   const one = (element: Element) => {

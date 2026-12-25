@@ -5,7 +5,7 @@ description: Draw, edit and check diagrams in the KastenFlow vault (architecture
 
 # Drawing diagrams (catalogue version 1)
 
-Draw with the typed diagram tools, never with draw.io XML or a style of your own. The tools write the XML, place the boxes, and keep what a person drew meanwhile.
+Draw with the typed diagram tools, never with draw.io XML or a style of your own. The tools write the XML, place the boxes, and keep what a person drew meanwhile. If they are not in your list, `find_tools` with `diagrams` shows them and `use_tool` calls them.
 
 ## The order of work
 

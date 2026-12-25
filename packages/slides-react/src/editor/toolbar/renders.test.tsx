@@ -5,6 +5,7 @@ import { Profiler } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { shape } from "../factory.ts";
 import { openEditor } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
@@ -13,6 +14,8 @@ afterEach(cleanup);
 
 async function setup() {
   const editor = await openEditor();
+  // The row that follows what is picked: the one with something to draw again.
+  chromeOf(editor.ui).setFormatBar(true);
   const draws = { count: 0 };
   render(
     <Profiler id="toolbar" onRender={() => void (draws.count += 1)}>

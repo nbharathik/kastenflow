@@ -1,6 +1,8 @@
 // Math as it reads. Inline math is drawn with KaTeX; a click, or
 // Enter on it, opens a small field under it with the TeX, drawn live as it
 // changes. A block shows its drawing, and its TeX while the caret is in it.
+// KaTeX loads with the first formula; until it is here a formula's room is
+// kept, and once it is, a formula is drawn at once.
 
 import "./math.css";
 
@@ -9,22 +11,52 @@ import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { $prose, $view } from "@milkdown/kit/utils";
 
+import { later } from "../../../../lib/later";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { EDIT_FORMULA } from "./inline-picked";
-import { drawTex } from "./katex-draw";
+import { mathRoom } from "./math-room";
 import { mathBlockSchema, mathInlineSchema } from "./math";
 
 export { KATEX } from "./katex-limits";
 
+const katex = later(() => import("./katex-draw"));
+
+/** The formulas that wait for KaTeX, each with what it says now. */
+const waiting = new Map<HTMLElement, { tex: string; displayMode: boolean }>();
+
+function drawWaiting(): void {
+  const all = [...waiting];
+  waiting.clear();
+  for (const [host, { tex, displayMode }] of all) draw(host, tex, displayMode);
+}
+
+/** Without KaTeX a formula stands as it is written. The next one drawn tries again. */
+function showWaiting(): void {
+  for (const [host, { tex }] of waiting) host.textContent = tex;
+  waiting.clear();
+}
+
 /** Draws `tex` into `host`; says so, gently, when the TeX does not parse. */
 function draw(host: HTMLElement, tex: string, displayMode: boolean): void {
+  waiting.delete(host);
   host.classList.toggle("is-empty", !tex.trim());
   if (!tex.trim()) {
     host.textContent = displayMode ? "An empty equation" : "New equation";
     return;
   }
-  host.classList.toggle("is-error", !drawTex(host, tex, displayMode));
+  const code = katex.now();
+  if (code) {
+    host.classList.toggle("is-error", !code.drawTex(host, tex, displayMode));
+    return;
+  }
+  const room = mathRoom(tex, displayMode);
+  const place = el("span", "kasten-math-room");
+  place.style.width = `${room.width.toFixed(2)}em`;
+  place.style.height = `${room.height.toFixed(2)}em`;
+  host.replaceChildren(place);
+  if (waiting.size === 0) void katex.fetch().then(drawWaiting, showWaiting);
+  waiting.set(host, { tex, displayMode });
 }
 
 class MathInlineView implements NodeView {

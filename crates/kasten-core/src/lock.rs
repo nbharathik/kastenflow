@@ -1,7 +1,7 @@
 //! The vault's write lock, `.kasten/write.lock`: the app, the CLI and the MCP
 //! server take it for every op, so two processes never write at once.
 
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, TryLockError};
 use std::thread::ThreadId;
@@ -23,6 +23,10 @@ pub struct WriteLock {
     /// holds the lock while each of its ops takes it for itself); any other
     /// thread waits its turn.
     owner: Mutex<Option<ThreadId>>,
+    /// The vault whose files the lock is for; none for the agents' turns.
+    vault: Option<PathBuf>,
+    /// The files of changes cut short that were put back, until somebody asks.
+    put_back: Mutex<Vec<String>>,
 }
 
 /// Lets go of the thread's claim on the lock, even when the op panics.
@@ -36,24 +40,27 @@ impl Drop for Claim<'_> {
 
 impl WriteLock {
     pub fn new(root: &Path) -> WriteLock {
-        WriteLock::at(root.join(LOCK_PATH))
+        WriteLock::at(root.join(LOCK_PATH), Some(root.to_owned()))
     }
 
     /// The same kind of lock for agents' ops (`AGENTS_LOCK_PATH`).
     pub fn for_agents(root: &Path) -> WriteLock {
-        WriteLock::at(root.join(AGENTS_LOCK_PATH))
+        WriteLock::at(root.join(AGENTS_LOCK_PATH), None)
     }
 
-    fn at(path: PathBuf) -> WriteLock {
+    fn at(path: PathBuf, vault: Option<PathBuf>) -> WriteLock {
         WriteLock {
             path,
             local: Mutex::new(()),
             owner: Mutex::new(None),
+            vault,
+            put_back: Mutex::new(Vec::new()),
         }
     }
 
     /// Runs `op` while holding the lock, waiting for any other holder. A
-    /// thread that holds it already runs `op` at once.
+    /// thread that holds it already runs `op` at once. A change whose program
+    /// was ended in the middle of it is put back first (underway.rs).
     pub fn hold<T>(&self, op: impl FnOnce() -> Result<T>) -> Result<T> {
         let held = self.take(true, op)?;
         // Waiting always ends in having it.
@@ -80,16 +87,7 @@ impl WriteLock {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
         };
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(&self.path)?;
-        let mut lock = fd_lock::RwLock::new(file);
+        let mut lock = fd_lock::RwLock::new(self.file()?);
         let _held = if wait {
             lock.write()?
         } else {
@@ -101,7 +99,52 @@ impl WriteLock {
         };
         *self.owner.lock().unwrap_or_else(|p| p.into_inner()) = Some(me);
         let _claim = Claim(&self.owner);
+        self.mend();
         op().map(Some)
+    }
+
+    fn file(&self) -> Result<File> {
+        if let Some(dir) = self.path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        Ok(OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&self.path)?)
+    }
+
+    /// Puts back a change that was cut short, if there is one and nobody has
+    /// the lock: with it held, the change noted is being made right now.
+    pub fn mend_if_free(&self) -> Result<()> {
+        if !self.vault.as_deref().is_some_and(crate::underway::is_noted) {
+            return Ok(());
+        }
+        // Taking the lock is what puts it back.
+        self.hold_if_free(|| Ok(())).map(|_| ())
+    }
+
+    /// With the lock held: whatever is noted was cut short.
+    fn mend(&self) {
+        let Some(vault) = self
+            .vault
+            .as_deref()
+            .filter(|v| crate::underway::is_noted(v))
+        else {
+            return;
+        };
+        let paths = crate::underway::put_back(vault);
+        self.put_back
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .extend(paths);
+    }
+
+    /// The files put back since this was last asked, for the search index and
+    /// the views to follow.
+    pub fn take_put_back(&self) -> Vec<String> {
+        std::mem::take(&mut *self.put_back.lock().unwrap_or_else(|p| p.into_inner()))
     }
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Slideshow button and its options: the host's actions arrive after the first draw, and the displays are asked for once per opening.
+// The Present button and its options: the host's actions arrive after the first draw, and the displays are asked for once per opening.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ class ScreenHost extends MemoryHost {
   }
 }
 
-const slideshow = () => screen.getByRole("button", { name: "Slideshow" }) as HTMLButtonElement;
+const slideshow = () => screen.getByRole("button", { name: "Present" }) as HTMLButtonElement;
 
 async function setup(host: MemoryHost) {
   const session = new EditorSession(await newDeck("Talk"), host, { saveDelay: 10_000 });
@@ -53,15 +53,15 @@ describe("Present on", () => {
     act(() => void (ui.actions = { present: vi.fn() }));
     expect(screens.list).not.toHaveBeenCalled();
 
-    click(screen.getByRole("button", { name: "Slideshow options" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
     await act(async () => {});
     expect(screens.list).toHaveBeenCalledTimes(1);
     expect(screens.displays).not.toHaveBeenCalled();
     expect(screen.getByRole("menuitem", { name: "Present on" })).toBeTruthy();
 
     // Closed and opened again: asked again, once more, as a display may have been plugged in.
-    click(screen.getByRole("button", { name: "Slideshow options" }));
-    click(screen.getByRole("button", { name: "Slideshow options" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
     await act(async () => {});
     expect(screens.list).toHaveBeenCalledTimes(2);
   });
@@ -70,7 +70,7 @@ describe("Present on", () => {
     const screens: PresentScreens = { displays: vi.fn(async () => ["A", "B"]), chosen: () => "auto", choose: vi.fn() };
     const { ui } = await setup(new ScreenHost(screens));
     act(() => void (ui.actions = { present: vi.fn() }));
-    click(screen.getByRole("button", { name: "Slideshow options" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
     await act(async () => {});
     expect(screens.displays).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("menuitem", { name: "Present on" })).toBeTruthy();
