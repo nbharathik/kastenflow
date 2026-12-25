@@ -70,6 +70,7 @@ export const ENTRIES: SettingEntry[] = [
       ["pageWidth", "Page width", "How wide page text runs: the usual column, a wider one, or the whole window.", "full width wide normal column margins"],
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
+      ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
     ],
   ),
   ...make(
@@ -290,6 +291,10 @@ export const ENTRIES: SettingEntry[] = [
   ...make("diagrams", [
     ["editor", "Diagram editor", "A separate download, checked to be exactly the file KastenFlow expects before it is installed. Apache-2.0. It never reaches the network.", "draw.io drawio install remove download flowchart"],
     ["credit", "Licence and credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
+  ]),
+  ...make("latex", [
+    ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
+    ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
   ]),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],

@@ -57,7 +57,7 @@ function oneEdit(t: string, at: number, len: number, q: string): boolean {
 
 /** Whether a word of `t` starts with `q` give or take one typo. Short
  * queries match too much this way, so they are left out. */
-function nearWordStart(t: string, q: string): boolean {
+export function nearWordStart(t: string, q: string): boolean {
   if (q.length < 4) return false;
   for (let i = 0; i <= t.length - q.length + 1; i++) {
     if (i > 0 && !WORD_BREAK.includes(t[i - 1]!)) continue;

@@ -277,6 +277,18 @@ impl<'a> Scene<'a> {
     }
 }
 
+/// The title of the slide, when it has one with words: the box in the title's slot.
+pub fn title_of<'s, 'a>(scene: &'s Scene<'a>) -> Option<(&'s Leaf<'a>, &'a Text)> {
+    scene.leaves.iter().find_map(|leaf| match leaf.el {
+        Element::Text(t)
+            if !leaf.undrawn && leaf.el.base().placeholder.as_deref() == Some("title") =>
+        {
+            Some((leaf, &t.text))
+        }
+        _ => None,
+    })
+}
+
 /// Whether two things ever show together.
 pub fn together(a: Steps, b: Steps) -> bool {
     a & b != 0

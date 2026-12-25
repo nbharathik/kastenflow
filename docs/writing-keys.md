@@ -8,6 +8,7 @@ block first takes off what the block is (a heading becomes text, a list item bec
 text), and only then joins it to the block above.
 
 - [In every block](#in-every-block)
+- [Moving a block with the mouse](#moving-a-block-with-the-mouse)
 - [Text and headings](#text-and-headings)
 - [Lists and to-dos](#lists-and-to-dos)
 - [Toggles, callouts and quotes](#toggles-callouts-and-quotes)
@@ -23,17 +24,42 @@ text), and only then joins it to the block above.
 | Key | Does |
 |---|---|
 | **Shift+Enter** | A new line in the same block (in a heading or a title it is the same as Enter) |
+| **Ctrl+A** | Picks the text of the block; again, every block of the page. In a table: the cell, the table, the page. **Escape** lets go, with the cursor where it was |
 | **Escape** | Picks the block; once more puts the cursor back in its text |
-| **Up**, **Down** with a block picked | Pick the block above or below; with Shift, pick more of them |
-| **Enter** with a block picked | Puts the cursor in it |
-| **Ctrl+Shift+Up**, **Ctrl+Shift+Down** | Move the block up or down |
+| **Ctrl+Shift+Up**, **Ctrl+Shift+Down**, or **Alt+Shift+Up**, **Alt+Shift+Down** | Move the block up or down. From the first or last place in a toggle, a callout or columns it goes out to just above or below them; from a nested list it goes one level out |
+| **Alt+Enter** at a link | Opens it, a page or a web address; with Shift, to the right |
 | **Ctrl+/** | Opens the menu of the block |
 | **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
 
+The arrows pass a picture, a line, an embed or a formula by picking it; the next press goes
+on into the text after it. Letters never take its place. They never go into a toggle that
+is folded.
+
+Home, End, Page Up and Page Down do what they do everywhere else.
+
+With a block picked:
+
+| Key | Does |
+|---|---|
+| **Up**, **Down** | Pick the block seen above or below, in and out of lists, toggles and columns |
+| **Shift+Up**, **Shift+Down** | Pick more blocks, or fewer |
+| **Enter** | Puts the cursor in it; below a picture, a line or an embed it starts a new line |
+| **Backspace**, **Delete** | Remove what is picked |
+| **Ctrl+D** | Makes a copy below |
+| **Tab** | Leaves the text |
+| Letters, **Space** | Nothing |
+
 Tab does nothing in plain text, so that it never moves you out of the page by accident.
 To leave the text with the keyboard, press Escape and then Tab.
+
+## Moving a block with the mouse
+
+Drag the handle beside a block. A blue line shows where it lands, starting at the level it
+will have; where there is no line, letting go changes nothing. Move left or right to go out
+of a list or toggle, or in; an item held to the right goes under the item above it. Rest on
+a folded toggle and it opens. **Escape** lets go and leaves everything as it was.
 
 ## Text and headings
 
@@ -70,6 +96,8 @@ and formulas.
 | **Backspace** at the start of a callout's title | The title becomes the first line inside |
 | **Backspace** at the start of the first line inside | Joins it to the title. Without a title, or in a quote, it takes the box off |
 
+Alt+click on the arrow of a toggle folds or unfolds every toggle beside it.
+
 A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
 its title, as in Obsidian. The icon of a callout opens a menu that lets it fold, or adds a title.
 
@@ -81,7 +109,15 @@ its title, as in Obsidian. The icon of a callout opens a menu that lets it fold,
 | **Enter** | The cell below; from the last row, out of the table |
 | **Shift+Enter** | A new line in the cell |
 | **Backspace** at the start, **Delete** at the end | Nothing: a cell never runs into the next one |
-| **Escape** | Picks the table |
+| **Alt+Shift+Up**, **Alt+Shift+Down** | Move the row, or the rows picked. The header stays first |
+| **Alt+Shift+Left**, **Alt+Shift+Right** | Move the column, or the columns picked. On a Mac, only picked ones |
+| **Escape** | Picks the table; the same keys then move all of it |
+
+With the pointer over a table, a small handle stands at the edge for its row and one for
+its column: drag it to move the row or column, or press it for a menu that adds, copies,
+moves, clears or deletes it. **+** at the bottom and right edges adds a row or a column. The same
+is in the menu of **Ctrl+/**. While you pick cells with numbers, a line under the table shows
+their sum and average.
 
 ## Columns
 
@@ -96,6 +132,7 @@ to the column beside it.
 | **Enter** | A new line of code |
 | **Tab**, **Shift+Tab** | Indent the line, or take the indent back |
 | **Up** on the first line, **Down** on the last | Leave the code |
+| **Ctrl+A** | Picks the code; again, every block of the page |
 | **Ctrl+Enter** | Leaves the code, to a new line below |
 | **Backspace** at the start of a block with one line | Makes it text |
 | **Escape** | Picks the block, so that Tab and the arrows leave it |
@@ -128,6 +165,8 @@ A formula on its own line:
 | `---` | A line across the page |
 | ```` ``` ```` and a language, then Space or Enter | A block of code |
 | `$$ ` | A formula on its own line |
+| `\|3x2\| ` | A table with 3 columns and 2 rows |
+| `> [!tip] ` | A callout |
 | `**bold**`, `*slanted*`, `~~struck out~~`, `==highlighted==`, `` `code` ``, `$x^2$` | What they say |
 | `->`, `<-`, `<->`, `=>` | Arrows |
 | An address, or `[words](address)` | A link |
@@ -142,3 +181,7 @@ Text, lists, tables, code and links keep what they were when they come from a we
 Word, a spreadsheet or another note. Markdown is read as Markdown. **Ctrl+Shift+V** pastes
 the plain words only. What you copy out of a page arrives formatted in Word or a mail, and
 as Markdown in a plain text field.
+
+Cells pasted into a table fill it from the cell you are in, and the table grows if it needs
+to. In an empty line they become a new table. Cells you copy go into a spreadsheet as cells.
+A web address pasted over picked words links them.

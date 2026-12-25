@@ -5,7 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
-import type { SkillsSetup } from "../../../lib/vault/project-types";
+import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
@@ -55,7 +55,7 @@ import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
 import { MemorySearch } from "./memory-search";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
-import { setUpSkills } from "./memory-skills";
+import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
@@ -436,6 +436,14 @@ export class MemoryVault extends MemorySearch implements VaultClient {
   /** The Skills project, the #skill database and three starter pages (what the core's setup_skills does). */
   setupSkills(): Promise<SkillsSetup> {
     return setUpSkills(this, isoDay(new Date(this.now())));
+  }
+
+  addSkill(skill: SkillDraft): Promise<NoteFile> {
+    return addSkill(this, skill, isoDay(new Date(this.now())));
+  }
+
+  useAsSkill(path: string, choice: SkillChoice): Promise<NoteFile> {
+    return useAsSkill(this, path, choice);
   }
 
   async saveDownload(name: string, bytes: Uint8Array, type: string): Promise<string> {

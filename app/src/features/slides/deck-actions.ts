@@ -2,6 +2,7 @@ import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { inTauri } from "../../lib/api";
+import { useShell } from "../../lib/store";
 import type { VaultClient } from "../../lib/vault/types";
 import { goSteps } from "../workspace/step";
 import { useWorkspace } from "../workspace/store";
@@ -63,13 +64,14 @@ function back(): void {
 
 /**
  * What the editor calls on the app: Back goes where the person came from. Home goes to the Slides home, which opens in a tab of its own so this deck stays open (its tab
- * brings it back). Slide numbers opens the app's dialog for the numbers of every deck, which the editor's Master dialog links to (a
+ * brings it back). Shortcuts opens the app's sheet of all keys. Slide numbers opens the app's dialog for the numbers of every deck, which the editor's Master dialog links to (a
  * deck holds no setting for them). Full screen takes the desktop window full screen too. One object, so the editor is not given the
  * actions again on every draw.
  */
 export const DECK_ACTIONS = {
   close: () => back(),
   home: () => goToSlides(),
+  shortcuts: () => useShell.getState().setShortcuts(true),
   slideNumbers: () => useSlideNumbers.getState().show(),
   fullScreen: (on: boolean) => setWindowFullScreen(on),
 };

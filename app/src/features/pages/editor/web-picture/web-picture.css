@@ -1,0 +1,160 @@
+/* A picture from the web that is not in the vault (view.ts): what it shows
+   and where it is, with "Keep this picture" and "Open". */
+
+.kasten-page-editor .milkdown .ProseMirror .kasten-web-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--notion-line-soft);
+  border-radius: var(--radius-lg);
+  cursor: default;
+  font-size: var(--text-13);
+  line-height: 1.4;
+  user-select: none;
+
+  &.selected {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+
+  & [hidden] {
+    display: none;
+  }
+
+  & .kasten-web-picture-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--notion-text-3);
+  }
+
+  & .kasten-web-picture-words {
+    display: flex;
+    flex: 1 1 180px;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  & .kasten-web-picture-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    color: var(--notion-text);
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+
+  & .kasten-web-picture-site {
+    overflow: hidden;
+    color: var(--notion-text-2);
+    font-size: var(--text-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & .kasten-web-picture-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  & button {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--notion-line);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--notion-text);
+    cursor: pointer;
+    font: inherit;
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--notion-hover);
+    }
+
+    &:active {
+      background: var(--notion-press);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
+    }
+
+    &[aria-disabled="true"] {
+      color: var(--notion-text-2);
+      cursor: default;
+    }
+  }
+
+  & .kasten-web-picture-open,
+  & .kasten-web-picture-all {
+    border-color: transparent;
+    color: var(--notion-text-2);
+  }
+
+  /* For the whole page, so it comes only with the pointer or the keyboard; its room is kept. */
+  & .kasten-web-picture-all {
+    opacity: 0;
+  }
+
+  &:hover .kasten-web-picture-all,
+  &.selected .kasten-web-picture-all,
+  &:focus-within .kasten-web-picture-all {
+    opacity: 1;
+  }
+
+  /* In a line of text, or a table's cell. */
+  &.is-inline {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0 2px;
+    padding: 1px 2px 1px 6px;
+    border-radius: var(--radius-md);
+    vertical-align: middle;
+
+    & .kasten-web-picture-words {
+      flex: 0 1 auto;
+    }
+
+    & .kasten-web-picture-name {
+      display: block;
+      max-width: 24ch;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    & .kasten-web-picture-site {
+      display: none;
+    }
+
+    & .kasten-web-picture-actions {
+      flex-wrap: nowrap;
+      gap: 0;
+    }
+
+    & button {
+      height: 24px;
+      padding: 0 6px;
+      border-color: transparent;
+    }
+  }
+}
+
+/* The empty picture's field while a web address is in it. */
+.kasten-page-editor .milkdown .is-web-address .image-preview {
+  display: none;
+}
+
+/* In an embedded page: the words only. */
+.kasten-page-editor .milkdown .kasten-web-picture-said {
+  color: var(--notion-text-2);
+  font-size: var(--text-13);
+}

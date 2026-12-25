@@ -16,6 +16,7 @@ import { EmojiDialog } from "./EmojiDialog.tsx";
 import { FindDialog } from "./FindDialog.tsx";
 import { LayoutsDialog } from "./LayoutsDialog.tsx";
 import { LinkDialog } from "./LinkDialog.tsx";
+import { VoiceDialog } from "./VoiceDialog.tsx";
 import { KeepInkDialog } from "../keep-ink/KeepInkDialog.tsx";
 import { ExportDialog } from "../export-dialog/ExportDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
@@ -54,6 +55,9 @@ const AnimationDialog = lazy(() => import("../animation/gallery/AnimationDialog.
 const AnimateThisDialog = lazy(() => import("../animation/AnimateThisDialog.tsx").then((module) => ({ default: module.AnimateThisDialog })));
 const AnimationCodeDialog = lazy(() => import("../animation/code/AnimationCodeDialog.tsx").then((module) => ({ default: module.AnimationCodeDialog })));
 const AnimationFilmDialog = lazy(() => import("../animation/code/AnimationFilmDialog.tsx").then((module) => ({ default: module.AnimationFilmDialog })));
+
+/** The review of a new design is loaded when there is one to look at. */
+const DesignReviewDialog = lazy(() => import("../design-review/DesignReviewDialog.tsx").then((module) => ({ default: module.DesignReviewDialog })));
 
 export interface DialogSwitchProps {
   session: EditorSession;
@@ -104,6 +108,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <SpellingDialog {...props} />;
     case "export":
       return <ExportDialog {...props} />;
+    case "voice":
+      return <VoiceDialog {...props} />;
     case "keep-ink":
       return <KeepInkDialog {...props} />;
     case "import":
@@ -144,6 +150,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
+        </Suspense>
+      );
+    case "design-review":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <DesignReviewDialog {...props} />
         </Suspense>
       );
     case "header-footer":

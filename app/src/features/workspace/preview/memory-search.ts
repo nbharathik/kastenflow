@@ -6,7 +6,7 @@
 import type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "../../../lib/vault/search-types";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { MemoryProjectTrash } from "./memory-project-trash";
+import { MemoryMarks } from "./memory-marks";
 import { oldSamples } from "./old-samples";
 
 /** Text to compare: lower case, without accents, each letter still where it was. */
@@ -64,7 +64,7 @@ function passagesOf(body: string, words: readonly string[]): (Passage & { held: 
   return out;
 }
 
-export class MemorySearch extends MemoryProjectTrash implements SearchOps {
+export class MemorySearch extends MemoryMarks implements SearchOps {
   private oldText = true;
 
   private bodyOf(path: string): string {

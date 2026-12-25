@@ -34,7 +34,8 @@ const DEV_PORT: u16 = 1420;
 
 /// What the quick capture window needs: the places to offer, today's
 /// journal, saving, room for its place picker, and, for a web address
-/// pasted into it, the page's article (`clip_url`) or its title (`web_title`).
+/// pasted into it, the page's article (`clip_url`), its title (`web_title`), or
+/// the PDF it turns out to be (`fetch_source`).
 const CAPTURE_COMMANDS: &[&str] = &[
     "list_notes",
     "journal_day",
@@ -45,6 +46,7 @@ const CAPTURE_COMMANDS: &[&str] = &[
     "capture_resize",
     "clip_url",
     "web_title",
+    "fetch_source",
 ];
 
 /// What the presenter's window needs: to pass a message to the window that presents, to close itself, and, for a rehearsal, to read the
@@ -183,6 +185,7 @@ pub fn may_call(window: &str, command: &str) -> bool {
         MAIN => true,
         CAPTURE => CAPTURE_COMMANDS.contains(&command),
         PRESENTER => PRESENTER_COMMANDS.contains(&command),
+        _ if crate::page_window::is_page_window(window) => crate::page_window::may_call(command),
         _ => false,
     }
 }

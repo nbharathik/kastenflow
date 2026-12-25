@@ -187,7 +187,9 @@ impl Kasten {
     pub(super) fn parity_projects(&self, op: &AgentOp) -> Result<Vec<Option<String>>> {
         Ok(match op {
             AgentOp::RestoreNote { path } => vec![project_of(original_of(path))],
-            AgentOp::MoveDiagram { project, .. } => vec![project.clone()],
+            AgentOp::MoveDiagram { project, .. } | AgentOp::MoveBoard { project, .. } => {
+                vec![project.clone()]
+            }
             AgentOp::UndoSession { session } => {
                 let mut out = Vec::new();
                 for commit in self.session_commits_left(session)? {
@@ -297,6 +299,17 @@ impl Kasten {
                 };
                 let base = self.bibliography()?.managed.hash;
                 to_json(self.add_reference_as(actor, &reference, &base, now)?)?
+            }
+            AgentOp::RenameBoard { path, title } => {
+                let moved = self.rename_board(actor, path, title, now)?;
+                json!({ "path": moved.path, "relinked": moved.relinked })
+            }
+            AgentOp::MoveBoard { path, project } => {
+                let moved = self.move_board(actor, path, project.as_deref(), now)?;
+                json!({ "path": moved.path, "relinked": moved.relinked })
+            }
+            AgentOp::DuplicateBoard { path } => {
+                json!({ "path": self.duplicate_board(actor, path, now)? })
             }
             AgentOp::RenameDiagram { path, title } => {
                 let moved = self.rename_diagram(actor, path, title, now)?;

@@ -18,6 +18,13 @@ describe("a highlight card's source", () => {
     expect(sourceOf(front)).toEqual({ source: "sources/My paper (v2), draft {final} #3.pdf", page: 3, highlight: "01K5ZK" });
   });
 
+  it("is a page and its highlight for a card made from a page", () => {
+    const front = "---\ntype: highlight\nsource: {file: inbox/a-long-read.md, highlight: h-01K5, note: 01PAGE}\n---\n";
+    expect(sourceOf(front)).toEqual({ file: "inbox/a-long-read.md", highlight: "h-01K5", note: "01PAGE" });
+    expect(sourceOf("---\nsource: {file: inbox/a.md, highlight: h-1}\n---\n")).toEqual({ file: "inbox/a.md", highlight: "h-1", note: null });
+    expect(sourceOf("---\nsource: {file: inbox/a.md}\n---\n")).toBeNull();
+  });
+
   it("is nothing for other notes, or a file outside sources/", () => {
     expect(sourceOf("---\ntitle: Plain\n---\n")).toBeNull();
     expect(sourceOf("---\nsource: {file: assets/x.pdf, page: 1}\n---\n")).toBeNull();

@@ -119,7 +119,7 @@ pub fn view(vault: &Vault, path: &str) -> Result<BoardView> {
 }
 
 /// A board's title: `x-kasten.title`, else its file name without `.canvas`.
-fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
+pub(super) fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
     canvas
         .and_then(Canvas::title)

@@ -235,6 +235,12 @@ pub trait Store {
         unavailable("Drawing a slide")
     }
 
+    /// Every slide in one picture, for a build that was just written: a store may give up sooner than for a drawing that
+    /// was asked for, since the build's answer waits for it.
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        self.draw(deck, Draw::Grid)
+    }
+
     /// Draws a slide before and after a change, side by side, with the changed boxes outlined.
     /// Only a store that can draw and put two pictures together can.
     fn draw_compare(&mut self, _compare: &Compare) -> StoreResult<Drawn> {
