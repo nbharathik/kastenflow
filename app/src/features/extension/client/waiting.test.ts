@@ -40,6 +40,25 @@ describe("clips made while Kasten is closed", () => {
     expect(said(storage)).toEqual(["Sent to Captures: Page 1", "Sent to Captures: Page 2", "Sent to Captures: Page 3"]);
   });
 
+  it("go in the order they were made, also within one millisecond and after the clock was set back", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(5000);
+    try {
+      let closed = true;
+      const { env, fake } = setup(() => (closed ? "closed" : undefined));
+      const made = ["One", "Two", "Three", "Four", "Five"];
+      for (const [n, text] of made.entries()) {
+        if (n === 3) clock.mockReturnValue(1000);
+        await onMenuClick(env, words(text), tab(n));
+      }
+      closed = false;
+      fake.calls.length = 0;
+      await sendNow(env);
+      expect(fake.calls.map((call) => (call.body as { text: string }).text)).toEqual(made);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("go when the browser starts", async () => {
     let closed = true;
     const { env, storage, badges } = setup(() => (closed ? "closed" : undefined));

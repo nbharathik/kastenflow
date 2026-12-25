@@ -78,6 +78,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Open links from this page in…": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
+  "Own window": "UI only: windows and tabs",
   "Side peek": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
@@ -231,6 +232,8 @@ export const BOARD: Readonly<Record<string, Parity>> = {
 export const BOARD_COMMANDS: Readonly<Record<string, Parity>> = {
   "board-focus": "UI only: hides the chrome",
   "board-present": "UI only: starts the show",
+  "board-rename": "tool exists: rename_board",
+  "board-duplicate": "tool exists: duplicate_board",
   "board-outline": "UI only: the clipboard; read_board gives the nodes",
   "board-minimap": "UI only: the way the board is shown",
   "board-toolbar": "UI only: the way the board is shown",
