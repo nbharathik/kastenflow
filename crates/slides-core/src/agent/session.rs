@@ -140,7 +140,7 @@ impl Agent {
             .and_then(Value::as_str)
             .filter(|d| !d.trim().is_empty())
         {
-            return Ok(full_name(given));
+            return Ok(store.own_name(&full_name(given)));
         }
         let decks = store.decks()?;
         match decks.as_slice() {
@@ -252,13 +252,14 @@ impl Agent {
     pub(super) fn problems(&self, store: &mut dyn Store, deck: &Deck, touched: &[String]) -> Value {
         let refs = store.references();
         let measures = lint::estimate::measures_with(deck, refs.as_ref());
-        let report = lint::lint_deck_with(
+        let mut report = lint::lint_deck_with(
             deck,
             &Options {
                 measures: Some(&measures),
                 refs: refs.as_ref(),
             },
         );
+        super::missing::add_to(&mut report, deck, store);
         let told = |i: &&lint::Issue| touched.is_empty() || touched.contains(&i.slide);
         let is_design = |i: &&lint::Issue| lint::DESIGN.contains(&i.rule.as_str());
         let wrong = report.issues.iter().filter(told);
