@@ -3,17 +3,18 @@
 // whether the board's things or something copied elsewhere since is the
 // newest. It pastes onto this board or another one, with the lines
 // between the copied things; the copies get new ids and go in through the
-// core's `restore`, one step to undo. A note's card stays one per board,
+// core's `restore`, one step to undo. A section takes along what it holds. A note's card stays one per board,
 // so a card already on the board is left out of a paste. The words of what
 // was copied are on the clipboard too, to paste into a page.
 
 import { isPagePath } from "../../../../lib/vault/note-name";
 import type { BoardEdge, BoardNode } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
-import { bounds, shownRect } from "../model/geometry";
+import { bounds, holds, rectOf, shownRect, type Rect } from "../model/geometry";
 import { clearCorner } from "../model/pasted";
-import type { Point } from "../model/placement";
+import { freeSpot, type Point } from "../model/placement";
 import { rawEdge, rawNode } from "../model/raw";
+import { carried } from "../model/sections";
 import type { BoardController } from "./controller";
 import { removeFromBoard } from "./gestures";
 import { select, selectedNodes } from "./store";
@@ -21,6 +22,8 @@ import { select, selectedNodes } from "./store";
 export interface Copied {
   nodes: BoardNode[];
   edges: BoardEdge[];
+  /** Which of them were chosen, when a section among those took along what it holds. */
+  chosen?: string[];
 }
 
 /** What this window copied last, the mark it has on the clipboard, and its words. */
@@ -39,13 +42,22 @@ const STEP = 24;
 
 export const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^0-9a-f]/gi, "").slice(0, 16);
 
-/** What is selected, with the lines between the selected things. */
+/** What is selected, and what the sections among it hold, as when they are dragged, with the lines between these things. */
 function selection(board: BoardController): Copied {
-  const state = board.store.getState();
-  const nodes = selectedNodes(state).map((n) => board.node(n.id)).filter((n): n is BoardNode => Boolean(n));
-  const ids = new Set(nodes.map((n) => n.id));
+  const chosen = selectedNodes(board.store.getState()).map((n) => n.id);
+  const inside = carried(board.doc.nodes, new Set(chosen));
+  const ids = new Set([...chosen, ...inside]);
+  const nodes = board.doc.nodes.filter((n) => ids.has(n.id));
   const edges = board.doc.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
-  return { nodes, edges };
+  return { nodes, edges, ...(inside.length > 0 ? { chosen } : {}) };
+}
+
+/** The nearest corner to `box` where the copies cover nothing. A copied section may lie on no other one either, unless
+ * it goes into it whole: each would hold what is in the other. */
+function cornerFor(board: BoardController, things: Copied, box: Rect): Point {
+  const { nodes } = board.doc;
+  if (!things.nodes.some((n) => n.kind === "group")) return clearCorner(nodes, box);
+  return freeSpot(nodes.filter((n) => n.kind !== "group" || n.collapsed || !holds(rectOf(n), box)).map(rectOf), box);
 }
 
 /** The words of what was copied, one thing a line, for a page. */
@@ -94,7 +106,7 @@ export function copiedOn(read: (type: string) => string, files = 0): Copied | nu
   if (things) {
     try {
       const got = JSON.parse(things) as Partial<Copied>;
-      if (Array.isArray(got.nodes) && Array.isArray(got.edges)) return { nodes: got.nodes, edges: got.edges };
+      if (Array.isArray(got.nodes) && Array.isArray(got.edges)) return { nodes: got.nodes, edges: got.edges, ...(Array.isArray(got.chosen) ? { chosen: got.chosen } : {}) };
     } catch {
       // Not readable: it is pasted as the words it came with.
     }
@@ -142,7 +154,8 @@ async function place(board: BoardController, from: Copied, dx: number, dy: numbe
   ]);
   const applied = await board.commit([{ kind: "restore", nodes: copies.map(rawNode), edges: lines.map(rawEdge) }, ...sized]);
   if (!applied) return null;
-  select(board.store, copies.map((n) => n.id));
+  const chosen = from.chosen && new Set(from.chosen);
+  select(board.store, nodes.filter((n) => !chosen || chosen.has(n.id)).map((n) => ids.get(n.id)!));
   return { placed: copies.length, skipped, gone };
 }
 
@@ -153,16 +166,19 @@ export async function pasteThings(board: BoardController, things: Copied, at: Po
   const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   // Onto the same spot of the same board, it sits a step down and right.
   const same = things.nodes.every((n) => board.node(n.id)?.x === n.x && board.node(n.id)?.y === n.y);
-  const step = same && Math.hypot(at.x - from.x, at.y - from.y) < STEP;
-  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : clearCorner(board.doc.nodes, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 });
+  const step = same && !things.nodes.some((n) => n.kind === "group") && Math.hypot(at.x - from.x, at.y - from.y) < STEP;
+  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : cornerFor(board, things, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 });
   const [dx, dy] = [corner.x - box.x, corner.y - box.y];
   report(board, await place(board, things, dx, dy));
 }
 
-/** Copies what is selected beside itself, a step down and right. */
+/** Copies what is selected beside itself: a step down and right, a section where it lies on nothing. */
 export async function duplicateSelection(board: BoardController): Promise<void> {
   const picked = selection(board);
-  if (picked.nodes.length) report(board, await place(board, picked, STEP, STEP));
+  const box = bounds(picked.nodes.map(shownRect));
+  if (!box) return;
+  const corner = picked.nodes.some((n) => n.kind === "group") ? cornerFor(board, picked, box) : { x: box.x + STEP, y: box.y + STEP };
+  report(board, await place(board, picked, corner.x - box.x, corner.y - box.y));
 }
 
 function report(board: BoardController, done: Placed | null): void {
