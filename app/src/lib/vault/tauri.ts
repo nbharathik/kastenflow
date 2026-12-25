@@ -17,6 +17,7 @@ import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriPlans } from "./plans-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
 import { tauriRevisions } from "./revisions-tauri";
@@ -246,6 +247,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriRescue,
     ...tauriAgentModes,
     ...tauriBatch,
+    ...tauriPlans,
     ...tauriTagChanges,
     ...tauriJournals,
     ...tauriRevisions,

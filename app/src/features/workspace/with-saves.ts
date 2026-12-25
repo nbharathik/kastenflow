@@ -26,9 +26,9 @@ const PAGE = [
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
 const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram"] as const satisfies readonly MethodName[];
 
-/** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
+/** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes", "keepCopy", "changeTagProperties", "renameTag",
 ] as const satisfies readonly MethodName[];
 
