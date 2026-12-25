@@ -103,8 +103,9 @@ export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) =>
 
 /** There is no box to write in (no AI is set up): the first thing to press gets the focus instead. */
 export function giveUpBox(chat: HTMLElement): void {
-  if (!catcher) return;
-  const had = document.activeElement === catcher;
+  const now = document.activeElement;
+  // The box may have the cursor already: it could be written in until the list of AIs was read.
+  const had = now !== null && (now === catcher || (chat.contains(now) && now.matches(BOX)));
   dropCatcher();
   if (had) chat.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
 }
