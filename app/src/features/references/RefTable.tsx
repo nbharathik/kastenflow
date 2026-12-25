@@ -31,6 +31,10 @@ const COLUMNS: { by: RowOrder; label: string }[] = [
   { by: "title", label: "Title" },
 ];
 
+/** The title keeps its room beside the panel: the link and the uses, which the panel says too, go first. */
+const WIDE_ONLY = "@max-[60rem]:hidden";
+const ROOM_FOR_USES = "@max-[48rem]:hidden";
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "2 pages, 1 deck"; "Not cited" when it is cited nowhere; a dash while it is being read. */
@@ -57,7 +61,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
   };
 
   return (
-    <table className="w-full table-fixed border-collapse text-13">
+    <table className="w-full min-w-[34rem] table-fixed border-collapse text-13">
       <caption className="sr-only">References</caption>
       <colgroup>
         <col className="w-9" />
@@ -65,8 +69,8 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
         <col className="w-36" />
         <col className="w-14" />
         <col />
-        <col className="w-40" />
-        <col className="w-36" />
+        <col className={`w-40 ${WIDE_ONLY}`} />
+        <col className={`w-36 ${ROOM_FOR_USES}`} />
       </colgroup>
       <thead className="sticky top-0 z-10 bg-canvas text-12 text-muted">
         <tr className="border-b border-line">
@@ -77,10 +81,10 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
             <Head key={column.by} column={column} order={order} onOrder={onOrder} />
           ))}
           <Head column={COLUMNS[3]!} order={order} onOrder={onOrder} />
-          <th scope="col" className="px-2 py-2 text-left font-normal">
+          <th scope="col" className={`px-2 py-2 text-left font-normal ${WIDE_ONLY}`}>
             Link
           </th>
-          <th scope="col" className="px-2 py-2 text-left font-normal">
+          <th scope="col" className={`px-2 py-2 text-left font-normal ${ROOM_FOR_USES}`}>
             Cited in
           </th>
         </tr>
@@ -106,7 +110,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
             </td>
             <td className="px-2 py-2 tabular-nums">{row.year || <span className="text-faint">—</span>}</td>
             <td className="px-2 py-2">{row.title || <span className="text-faint">No title</span>}</td>
-            <td className="px-2 py-2">
+            <td className={`px-2 py-2 ${WIDE_ONLY}`}>
               {row.link ? (
                 <a href={row.link.href} target="_blank" rel="noreferrer noopener" className="inline-flex max-w-full items-center gap-1 text-accent hover:underline" title={row.link.href}>
                   <span className="truncate">{row.link.text}</span>
@@ -116,7 +120,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
                 <span className="text-faint">—</span>
               )}
             </td>
-            <td className="px-2 py-2 text-muted">{citedIn(uses.get(row.key))}</td>
+            <td className={`px-2 py-2 text-muted ${ROOM_FOR_USES}`}>{citedIn(uses.get(row.key))}</td>
           </tr>
         ))}
       </tbody>
