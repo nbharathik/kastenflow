@@ -180,6 +180,10 @@ fn connecting_and_disconnecting_leaves_every_other_byte_as_it_was() {
             FileApp::Codex,
             "# mine\nmodel = \"o4\"   # the good one\n\n[mcp_servers.other]\ncommand = \"y\"\n",
         ),
+        (
+            FileApp::Codex,
+            "model = \"o4\"\r\n\r\n[mcp_servers.other]\r\ncommand = \"y\"\r\n",
+        ),
     ] {
         let file = app.file(&homes);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();

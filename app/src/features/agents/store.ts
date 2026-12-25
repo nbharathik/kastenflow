@@ -46,7 +46,7 @@ let reads = 0;
 async function known(get: () => AgentModeState): Promise<boolean> {
   await get().load();
   if (get().view !== null && get().error === null) return true;
-  useWorkspace.getState().toast("Could not read how much agents may do, so nothing was changed. Try again in a moment.");
+  useWorkspace.getState().toast("Could not read how much agents may do, so nothing was changed. Try again in a moment.", "failed");
   return false;
 }
 

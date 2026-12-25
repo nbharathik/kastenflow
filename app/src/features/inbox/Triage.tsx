@@ -16,6 +16,7 @@ import { TriageContext } from "./TriageContext";
 import { archiveCard, deferCard, makeTask, setReading } from "./triage-actions";
 import { HELP, actOf, helpText, type TriageAct } from "./triage-keys";
 import { undoLast } from "../workspace/undo";
+import { Said } from "../../ui/Said";
 
 /** Triage: the cards waiting to be dealt with, one at a time, with the list
  * around it in view. Every action has a key (the help line under the buttons
@@ -126,9 +127,9 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
   return (
     <section ref={root} aria-label="Sort the Inbox" className="mt-8">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-13 font-medium text-muted" aria-live="polite">
+        <Said as="p" about="triage" className="text-13 font-medium text-muted">
           {index + 1} of {shown.length}
-        </p>
+        </Said>
         <div className="h-1 min-w-24 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full origin-left rounded-full bg-accent transition-transform duration-(--motion-slow)" style={{ transform: `scaleX(${(index + 1) / shown.length})` }} />
         </div>

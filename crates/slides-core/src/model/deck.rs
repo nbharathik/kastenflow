@@ -133,6 +133,9 @@ model! {
         /// Font files the deck carries, drawn with in the editor, the show and the HTML export.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub fonts: Vec<DeckFont>,
+        /// The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub language: Option<String>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -247,6 +250,7 @@ impl Default for Present {
             guides: None,
             dictionary: Vec::new(),
             fonts: Vec::new(),
+            language: None,
             extra: Extra::new(),
         }
     }
