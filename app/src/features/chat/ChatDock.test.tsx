@@ -13,6 +13,7 @@ import { chatShortcut } from "./focus";
 import { activePath } from "./open-pages";
 import { askAboutPage } from "./ask-page";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
+import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
 import { chatButton, resetChat, scriptedChat } from "./test-kit";
 
@@ -311,6 +312,21 @@ describe("the pop-up", () => {
     await act(async () => fireEvent.click(await within(list).findByText("The first one")));
     expect(useChat.getState().active).toBe(first);
     await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+  });
+
+  it("stays open when it comes back after a page's AI panel was opened", async () => {
+    await openTwoPages();
+    await openDock();
+    act(() => useShell.getState().toggleChat(false));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat dock" })).toBeNull());
+    act(() => void openAiPanel({ path: "library/plan.md" }));
+    act(() => useShell.getState().toggleChat(true));
+    await screen.findByRole("complementary", { name: "Chat dock" });
+    expect(useShell.getState().chatOpen).toBe(true);
+    // One opened while the chat is there still has the room.
+    act(() => void openAiPanel({ path: "library/notes.md" }));
+    expect(useShell.getState().chatOpen).toBe(false);
+    act(() => usePanels.getState().clear());
   });
 
   it("leads the keyboard to setting up an AI when the list of them turns out empty", async () => {

@@ -127,6 +127,10 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   // A page's own AI panel that opens beside the page needs the room the chat has, or stands under it: the chat makes way.
   const panels = usePanels((s) => s.list.length);
   const had = useRef(panels);
+  // Folded, the chat hears nothing: panels opened meanwhile are not new ones as it comes back, or it would fold again at once.
+  useEffect(() => {
+    had.current = usePanels.getState().list.length;
+  }, []);
   useEffect(() => {
     const [more, first] = [panels > had.current, had.current === 0];
     had.current = panels;
