@@ -77,7 +77,8 @@ describe("the comments column", () => {
   it("has a stack for the page as a whole and one for each section, named as the section strip names them", async () => {
     await open();
     for (const name of ["Whole page", "Opening words about hashing.", "Plan"]) expect(stack(name)).toBeTruthy();
-    expect(screen.getByText("No comments yet")).toBeTruthy();
+    // The fields to add one say enough.
+    expect(screen.queryByText("No comments yet")).toBeNull();
     expect(screen.queryByRole("region", { name: "Comments: Detached" })).toBeNull();
   });
 
@@ -101,7 +102,8 @@ describe("the comments column", () => {
     const box = within(stack("Whole page")).getByRole("textbox", { name: "Comment on the whole page" });
     fireEvent.change(box, { target: { value: "Overall: good" } });
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-    await within(stack("Whole page")).findByText("Overall: good");
+    // The comment itself, not the words still in the field.
+    await within(stack("Whole page")).findByText("Overall: good", { selector: ":not(textarea)" });
     expect((await vault.comments(PATH))[0]!.anchor).toEqual({ section: "", nth: 1 });
   });
 

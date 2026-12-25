@@ -365,6 +365,21 @@
   }
 }
 
+/* Its place beside the page, without a box of its own (PanelRoom); here and not with the panel, whose styles come with its code. Closed, the page has the room at once and the panel slides out over it. */
+.kasten-panel-room {
+  display: contents;
+}
+.kasten-page[data-gliding] {
+  position: relative;
+}
+.kasten-panel-room[data-state="closing"] > * {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
 /* The room of a part beside the page whose code is still on its way (page-parts.tsx). */
 .kasten-panel-place,
 .kasten-comments-place {
@@ -374,6 +389,7 @@
 
 .kasten-panel-place {
   border-left: 1px solid var(--notion-line-soft);
+  background: var(--notion-bg);
 }
 
 .kasten-comments-place {

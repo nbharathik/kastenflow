@@ -53,6 +53,8 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     // A chat that opens, closes or is dragged wider makes the panes another width; its box grows with what is written.
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     for (const el of document.querySelectorAll(`.kasten-pane, ${COMPOSER}, ${AI_BUTTON}`)) sizes?.observe(el);
+    // A reminder grows once its code is there.
+    if (stack.current) sizes?.observe(stack.current);
     window.addEventListener("resize", measure);
     // A chat that was still loading takes the keyboard once it is there.
     document.addEventListener("focusin", measure);

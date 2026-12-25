@@ -10,6 +10,7 @@ import "./cards.css";
 
 import { lazy, Suspense, useMemo, useRef } from "react";
 
+import { laterPart } from "../../lib/later";
 import { Button } from "../../ui/Button";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { BackupCard } from "../backup/told-up-front";
@@ -22,7 +23,6 @@ import { usePrefs } from "../workspace/prefs";
 import { StartHere } from "../start-here/StartHere";
 import { useStarting } from "../start-here/model";
 import { useWorkspace } from "../workspace/store";
-import { AgentStrip } from "./AgentStrip";
 import { CaptureBar } from "./CaptureBar";
 import { HomeAside } from "./HomeAside";
 import { HomeSectionView } from "./HomeSections";
@@ -30,6 +30,8 @@ import { useKeptRoom } from "./kept-room";
 import { homeSections, inZone, type HomeSection } from "./sections";
 
 const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
+// It waits for what the vault answers in any case, and stands last.
+const AgentStrip = laterPart(() => import("./AgentStrip").then((m) => m.AgentStrip));
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);

@@ -26,6 +26,7 @@ pub const KINDS: [&str; 9] = [
     "formula",
 ];
 
+pub mod chart;
 pub(crate) mod convert;
 pub(crate) mod follow;
 pub mod formula;
@@ -35,7 +36,9 @@ pub mod timeline;
 pub mod view_order;
 
 /// View types a tag database shows.
-pub const VIEW_KINDS: [&str; 6] = ["table", "kanban", "list", "calendar", "gallery", "timeline"];
+pub const VIEW_KINDS: [&str; 7] = [
+    "table", "kanban", "list", "calendar", "gallery", "timeline", "chart",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PropDef {
@@ -271,6 +274,9 @@ fn check_timelines(schema: &Map<String, Value>) -> std::result::Result<(), Strin
         table_options::check_view(&view, &kind_of)?;
         if view.get("type").and_then(Value::as_str) == Some("timeline") {
             timeline::check_view(&view, &kind_of)?;
+        }
+        if view.get("type").and_then(Value::as_str) == Some("chart") {
+            chart::check_view(&view, &kind_of)?;
         }
     }
     Ok(())
