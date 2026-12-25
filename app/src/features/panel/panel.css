@@ -3,21 +3,6 @@
    what its tabs share. Rules sit under .kasten-side-panel so they win over the
    page's button reset. */
 
-/* Its place beside the page, without a box of its own (PanelRoom). Closed, the page has the room at once and the panel slides out over it. */
-.kasten-panel-room {
-  display: contents;
-}
-.kasten-page[data-gliding] {
-  position: relative;
-}
-.kasten-panel-room[data-state="closing"] > * {
-  position: absolute;
-  z-index: 6;
-  top: 0;
-  right: 0;
-  bottom: 0;
-}
-
 .kasten-side-panel {
   --kasten-panel-focus: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }

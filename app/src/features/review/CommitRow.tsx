@@ -11,6 +11,7 @@ import { FoldBox } from "../../lib/FoldBox";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { whoOf, type Entry } from "../history/entries";
 import { VersionName, WhoDot } from "../history/EntryRow";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
@@ -159,7 +160,7 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
   return (
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
       <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-        {busy ? "Undoing…" : "Undo this change"}
+        <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
       </button>
       {!commit.merge && <RestoreVault commit={commit} />}
       {problem && (

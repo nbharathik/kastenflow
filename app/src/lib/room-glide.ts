@@ -28,9 +28,17 @@ const MOST_MOVED = 160;
 /** These move as they are, whatever became of their width. */
 const WHOLE = ".ProseMirror, svg, canvas, button, input, textarea, iframe, video, img, table, [data-glide='whole']";
 
+/** A window of its own over what is beside it: what is in it goes with its left edge, and it is as wide as it was until all stands. */
+const OWN_EDGE = /auto|scroll|hidden|clip/;
+/** What is lower than this and cuts off its text (a name in a row) is not held as wide as it was. */
+const LOWEST_HELD = 60;
+/** Boxes that are held as well though they cut off nothing: their ground is seen. */
+const GROUND = ".kasten-pane, .kasten-tabs, .kasten-page-cover";
+
 interface Edges {
   left: number;
   right: number;
+  top: number;
 }
 type Places = Map<Element, Edges>;
 
@@ -49,11 +57,36 @@ export function places(box: Element): Places {
         continue;
       }
       if (at.bottom < 0 || at.top > bottom) continue;
-      found.set(el, { left: at.left, right: at.right });
+      found.set(el, { left: at.left, right: at.right, top: at.top });
       if (!el.matches(WHOLE)) queue.push(el);
     }
   }
   return found;
+}
+
+const FRAME_MS = 16;
+const starting = new Set<Animation>();
+
+/** Drawing a page for the first time can take several frames, and the clock of a motion runs on meanwhile: seen would be a jump and then
+ * the rest. In its first frames a motion is put back to where the next step belongs. All that start together stay in step. */
+export function startEven(...motions: Animation[]): void {
+  if (starting.size === 0) {
+    let frames = 0;
+    let last = 0;
+    const look = () => {
+      const at = Math.max(0, ...[...starting].map((one) => Number(one.currentTime) || 0));
+      const late = at - last - FRAME_MS;
+      const lost = late > FRAME_MS / 2;
+      if (lost) {
+        for (const one of starting) if (one.playState === "running") one.currentTime = Math.max(0, Number(one.currentTime) - late);
+      }
+      last = lost ? at - late : at;
+      if (++frames < 5) requestAnimationFrame(look);
+      else starting.clear();
+    };
+    requestAnimationFrame(look);
+  }
+  for (const one of motions) starting.add(one);
 }
 
 /** The glides that still run, to be ended where the next begins. */
@@ -65,16 +98,67 @@ function endGlides(box: Element): void {
     glide.cancel();
     running.delete(el);
   }
+  letGo(box);
 }
 
-/** How far each part has to come, from the outside in. */
-function moves(box: Element, before: Places): { el: Element; dx: number }[] | null {
-  const found: { el: Element; dx: number }[] = [];
+/** What is held as wide as it was, with its own styles. */
+const held = new Map<HTMLElement, { margin: string; padding: string }>();
+
+function letGo(box: Element): void {
+  for (const [el, own] of held) {
+    if (!box.contains(el)) continue;
+    el.style.marginRight = own.margin;
+    el.style.paddingRight = own.padding;
+    held.delete(el);
+  }
+}
+
+/** Keeps boxes that became narrower and cut off what goes over their edge as wide as they were seen, so that no empty strip shows before
+ * the panel is there. Their content keeps its new width: only the edge they cut at is further to the right. */
+function hold(boxes: { el: HTMLElement; by: number }[]): void {
+  const inner = (el: HTMLElement) => {
+    const { paddingLeft, paddingRight } = getComputedStyle(el);
+    return el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+  };
+  const own = boxes.map(({ el, by }) => ({ el, by, width: inner(el), margin: parseFloat(getComputedStyle(el).marginRight) || 0, padding: parseFloat(getComputedStyle(el).paddingRight) || 0 }));
+  for (const { el, by, margin, padding } of own) {
+    held.set(el, { margin: el.style.marginRight, padding: el.style.paddingRight });
+    el.style.marginRight = `${margin - by}px`;
+    el.style.paddingRight = `${padding + by}px`;
+  }
+  // One whose width is set some other way would lay out its content anew: not that one.
+  for (const { el } of own.filter(({ el, width }) => Math.abs(inner(el) - width) > 1)) {
+    const was = held.get(el)!;
+    el.style.marginRight = was.margin;
+    el.style.paddingRight = was.padding;
+    held.delete(el);
+  }
+}
+
+/** Whether what is in `el` can go to another line when there is less room. */
+const wraps = (el: Element): boolean => {
+  const { display, flexWrap } = getComputedStyle(el);
+  return display.includes("grid") || (display.includes("flex") && flexWrap === "wrap");
+};
+
+interface Move {
+  el: Element;
+  dx: number;
+  /** It stands in another line now: it fades in there, for it would cross the others on its way. */
+  anew?: true;
+}
+
+/** How far each part has to come, from the outside in, and what has to stay as wide as it was meanwhile. */
+function moves(box: Element, before: Places): { found: Move[]; wide: { el: HTMLElement; by: number }[] } | null {
+  const found: Move[] = [];
+  const wide: { el: HTMLElement; by: number }[] = [];
   /** What is still to be looked into, with how far it is moved already by what it is in. */
   const queue: { el: Element; by: number }[] = [{ el: box, by: 0 }];
   for (let i = 0; i < queue.length; i++) {
-    const { by } = queue[i]!;
-    for (const el of queue[i]!.el.children) {
+    const { el: parent, by } = queue[i]!;
+    const parentWas = before.get(parent);
+    const drop = parentWas && wraps(parent) ? parentWas.top - parent.getBoundingClientRect().top : null;
+    for (const el of parent.children) {
       const was = before.get(el);
       if (!was) {
         if (el.firstElementChild && !el.matches("[data-glide='still']") && getComputedStyle(el).display === "contents") queue.push({ el, by });
@@ -84,11 +168,17 @@ function moves(box: Element, before: Places): { el: Element; dx: number }[] | nu
       const left = was.left - now.left;
       const right = was.right - now.right;
       if (Math.abs(left) < 1 && Math.abs(right) < 1 && by === 0) continue;
+      if (drop !== null && Math.abs(was.top - now.top - drop) > 8) {
+        if (found.length === MOST_MOVED) return null;
+        found.push({ el, dx: 0, anew: true });
+        continue;
+      }
       const same = Math.abs(left - right) < 1;
       let dx = left;
-      if (!same && !el.matches(WHOLE) && el.firstElementChild) {
+      if (!same && !el.matches(WHOLE) && (el.firstElementChild || el.matches(GROUND))) {
         // What scrolls cuts off what is in it, so it goes with its own edge, and what is in it comes the rest of the way.
-        const scrolls = /auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowX);
+        const scrolls = el.matches(GROUND) || OWN_EDGE.test(getComputedStyle(el).overflowX);
+        if (scrolls && right - left > 1 && (now.height > LOWEST_HELD || el.matches(GROUND))) wide.push({ el: el as HTMLElement, by: right - left });
         queue.push({ el, by: scrolls ? left : by });
         if (!scrolls) continue;
       } else if (!same) {
@@ -100,7 +190,7 @@ function moves(box: Element, before: Places): { el: Element; dx: number }[] | nu
       found.push({ el, dx: dx - by });
     }
   }
-  return found;
+  return { found, wide };
 }
 
 const marked = new WeakMap<Element, ReturnType<typeof setTimeout>>();
@@ -109,7 +199,10 @@ const marked = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 function markGliding(box: Element): void {
   box.toggleAttribute("data-gliding", true);
   clearTimeout(marked.get(box));
-  marked.set(box, setTimeout(() => box.removeAttribute("data-gliding"), ROOM_MS + 40));
+  marked.set(box, setTimeout(() => {
+    box.removeAttribute("data-gliding");
+    letGo(box);
+  }, ROOM_MS + 40));
 }
 
 /** Lets what is in `box` glide from where `before` saw it. */
@@ -118,10 +211,14 @@ export function glideRoom(box: Element, before: Places, ms = ROOM_MS): void {
   endGlides(box);
   if (motionKind() !== "slide" || typeof box.animate !== "function") return;
   markGliding(box);
-  for (const { el, dx } of moves(box, before) ?? []) {
+  const now = moves(box, before);
+  if (!now) return;
+  hold(now.wide);
+  for (const { el, dx, anew } of now.found) {
     // Added to a place the part has by its own styles.
-    const glide = el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration: ms, easing: EASE, composite: "add" });
+    const glide = anew ? el.animate([{ opacity: 0 }, {}], { duration: ms, easing: EASE }) : el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration: ms, easing: EASE, composite: "add" });
     running.set(el, glide);
+    startEven(glide);
     glide.onfinish = () => running.get(el) === glide && running.delete(el);
   }
 }
@@ -138,6 +235,7 @@ export function useRoomGlide(box: RefObject<Element | null>, key: unknown, pace?
     last.current.before = null;
     if (!box.current || !before) return;
     const way = pace?.()?.getAnimations().find((one) => one instanceof CSSTransition && one.transitionProperty === "translate");
+    if (way) startEven(way);
     glideRoom(box.current, before, Number(way?.effect?.getComputedTiming().duration ?? ROOM_MS));
     // How the pace is found does not matter to when.
   }, [box, key]);
@@ -161,7 +259,9 @@ function slidePanel(room: Element, panel: HTMLElement, open: boolean, seen: numb
   const ms = how === "fade" ? FADE_MS : Math.round(ROOM_MS * Math.max(0.3, Math.abs(from - to) / far));
   const faded = how === "fade" || far !== at.width;
   const frame = (x: number, shown: boolean): Keyframe => ({ ...(how === "slide" && { translate: `${x}px 0` }), ...(faded && { opacity: shown ? 1 : 0 }) });
-  panels.set(panel, panel.animate([frame(from, !open), frame(to, open)], { duration: ms, easing: EASE, fill: open ? "none" : "forwards" }));
+  const way = panel.animate([frame(from, !open), frame(to, open)], { duration: ms, easing: EASE, fill: open ? "none" : "forwards" });
+  panels.set(panel, way);
+  startEven(way);
   return ms;
 }
 
@@ -190,6 +290,26 @@ export function useSidePanel(room: () => HTMLElement | null, panel: () => HTMLEl
     glideRoom(box, before, ms || ROOM_MS);
     // The two are only asked when the panel opens or closes.
   }, [open]);
+}
+
+/** Its code loaded only now: the panel takes the place that was kept for it. On its way in it goes on from there; later it fades in. */
+export function useTakesOver(holder: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    if (!holder.current || typeof MutationObserver !== "function") return;
+    const watch = new MutationObserver((changes) => {
+      const gone = changes.flatMap((one) => [...one.removedNodes]).find((node): node is HTMLElement => node instanceof HTMLElement);
+      const come = holder.current?.firstElementChild;
+      const how = motionKind();
+      if (!gone || !(come instanceof HTMLElement) || !how || typeof come.animate !== "function") return;
+      const way = panels.get(gone);
+      if (way?.playState !== "running" || !(way.effect instanceof KeyframeEffect)) return void come.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: EASE });
+      const on = come.animate(way.effect.getKeyframes(), way.effect.getTiming());
+      on.currentTime = way.currentTime;
+      panels.set(come, on);
+    });
+    watch.observe(holder.current, { childList: true });
+    return () => watch.disconnect();
+  }, [holder]);
 }
 
 /** What the panes share with the columns beside them (AppShell). */
