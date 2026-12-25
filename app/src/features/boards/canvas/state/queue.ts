@@ -16,6 +16,8 @@ export interface Applied {
   made: string[];
   /** What it took off the board, as the file had it. */
   taken?: RawItems;
+  /** What it turned into something else, as it was. */
+  turned?: BoardApplied["turned"];
   /** The board right before this batch and right after it. */
   before: BoardDoc;
   after: BoardDoc;
@@ -25,7 +27,7 @@ export interface Applied {
 export type Settle = (now: BoardDoc) => BoardChange[];
 
 /** Whether a change takes something off the board or writes over words. */
-const replaces = ({ kind }: BoardChange) => kind === "remove" || kind === "unlink" || kind === "text" || kind === "edge";
+const replaces = ({ kind }: BoardChange) => kind === "remove" || kind === "unlink" || kind === "text" || kind === "edge" || kind === "note" || kind === "unnote";
 
 /** A batch that was queued behind one the core refused. */
 export class Dropped extends Error {
@@ -89,7 +91,7 @@ export class BoardQueue {
         this.pending.shift();
         this.server = reconcile(this.server, result.board);
         this.show();
-        return { changes: now, made: result.made, taken: result.taken, before, after: this.server };
+        return { changes: now, made: result.made, taken: result.taken, turned: result.turned, before, after: this.server };
       } catch (err) {
         this.round++;
         this.pending = [];

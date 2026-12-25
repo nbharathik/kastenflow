@@ -8,20 +8,27 @@ import "./styles/menus.css";
 import "./styles/chrome.css";
 import "./styles/drawing.css";
 import "./styles/present.css";
+import "./styles/keys.css";
 
 import { ReactFlowProvider } from "@xyflow/react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
+import { useShell } from "../../../lib/store";
 import { useKept } from "../../../lib/use-kept";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Wait } from "../../../ui/Wait";
+import { usePaneId } from "../../workspace/pane-context";
 import { useWorkspace } from "../../workspace/store";
+import { noteAt } from "../../workspace/tree";
+import { untouched } from "../../workspace/undo";
 import { boardTitle, useBoards } from "../store";
 import { Canvas } from "./Canvas";
 import { BoardContext } from "./context";
 import { BoardController, type BoardDeps } from "./state/controller";
 import { leaseBoard, type Lease } from "./state/registry";
 import { entered } from "./trail";
+
+const SectionsPanel = lazy(() => import("./SectionsPanel"));
 
 /** What the board at `path` uses from the rest of the app. */
 export function boardDeps(client: VaultClient, path: string): BoardDeps {
@@ -34,6 +41,14 @@ export function boardDeps(client: VaultClient, path: string): BoardDeps {
     open: (file, how) => workspace().openPath(file, how),
     create: (draft) => workspace().create(draft, false),
     trash: async (file) => void (await workspace().trash(file)),
+    refresh: () => workspace().refresh(),
+    fresh: {
+      // The path alone may be another new note's by now.
+      untouched: async (note) => noteAt(workspace().notes, note.meta.path)?.id === note.meta.id && (await untouched(note, client)),
+      putAway: (note) => workspace().trash(note.meta.path, true),
+      // It comes back without a notice: the card on the board says it.
+      bringBack: async (trashed, note) => (await workspace().restore(trashed, () => {})) && noteAt(workspace().notes, note.meta.path)?.id === note.meta.id,
+    },
     enter: (child) => {
       entered(path, child);
       workspace().go({ view: "boards", path: child });
@@ -43,11 +58,28 @@ export function boardDeps(client: VaultClient, path: string): BoardDeps {
 
 /** An open board's canvas. `embedded`: it is shown inside a page. */
 export function BoardView({ board, embedded = false }: { board: BoardController; embedded?: boolean }) {
+  const pane = usePaneId();
+  const listed = useShell((s) => !embedded && s.panels.includes(pane));
   return (
     <BoardContext.Provider value={board}>
-      <ReactFlowProvider>
-        <Canvas embedded={embedded} />
-      </ReactFlowProvider>
+      {embedded ? (
+        <ReactFlowProvider>
+          <Canvas embedded />
+        </ReactFlowProvider>
+      ) : (
+        <div className="flex h-full min-h-0">
+          <div className="relative min-w-0 flex-1">
+            <ReactFlowProvider>
+              <Canvas />
+            </ReactFlowProvider>
+          </div>
+          {listed && (
+            <Suspense fallback={null}>
+              <SectionsPanel pane={pane} path={board.path} />
+            </Suspense>
+          )}
+        </div>
+      )}
     </BoardContext.Provider>
   );
 }

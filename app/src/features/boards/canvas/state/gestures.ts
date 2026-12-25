@@ -5,6 +5,7 @@
 import type { BoardChange, BoardEnd, BoardNode, BoardSide, LineStyle } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
 import { CARD } from "../model/geometry";
+import { Z } from "../model/flow";
 import { align, clusterByTag, distribute, tidy, type Alignment, type Axis } from "../model/layout";
 import { mindMap } from "../model/mind-map";
 import { carried } from "../model/sections";
@@ -101,6 +102,15 @@ export function setCardSize(board: BoardController, ids: string[], size: "title"
     }
   }
   void board.commit(changes);
+}
+
+/** Brings things to the front of the others, or sends them to the back. What is chosen is drawn on top of the rest, which would hide where it
+ * went, so it shows in its new place at once. */
+export function stackNodes(board: BoardController, ids: string[], to: "front" | "back"): void {
+  if (ids.length === 0) return;
+  const moved = new Set(ids);
+  board.store.setState({ menu: null, nodes: board.store.getState().nodes.map((n) => (moved.has(n.id) && n.zIndex === Z.lifted ? { ...n, zIndex: Z.node } : n)) });
+  void board.commit([{ kind: "stack", ids, to }]);
 }
 
 /** Folds a section to its label, or opens it again. */

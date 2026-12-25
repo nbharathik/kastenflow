@@ -22,6 +22,7 @@ import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
 import { SEARCH_RULES } from "../../lib/vault/search-types";
+import { TASK_RULES } from "../../lib/vault/task-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
@@ -58,6 +59,7 @@ const RULES = {
   journal: "pass",
   applyTemplate: "own",
   search: "pass",
+  searchThings: "pass",
   backlinks: none,
   listTrash: "pass",
   readTrashed: "pass",
@@ -97,6 +99,9 @@ const RULES = {
   boards: "pass",
   board: "pass",
   createBoard: "pass",
+  createBoardFrom: "pass",
+  boardTemplates: "pass",
+  saveBoardTemplate: "pass",
   renameBoard: "pass",
   moveBoard: "pass",
   duplicateBoard: "pass",
@@ -213,6 +218,7 @@ const RULES = {
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,
   ...BATCH_RULES,
+  ...TASK_RULES,
   ...PLAN_RULES,
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
