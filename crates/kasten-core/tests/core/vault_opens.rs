@@ -254,6 +254,45 @@ fn a_folder_that_may_not_be_read_is_skipped_and_named() {
     assert!(k.vault().read("library/closed/inside.md").is_ok());
 }
 
+/// The kinds and places `verify` names.
+fn checked(k: &Kasten) -> Vec<(String, Option<String>)> {
+    let report = k.verify().unwrap();
+    report
+        .problems
+        .into_iter()
+        .map(|p| (p.kind, p.path))
+        .collect()
+}
+
+#[test]
+fn a_check_names_damaged_settings_a_damaged_history_and_a_closed_folder() {
+    let t = with_history();
+    let root = t.vault.root();
+    let named = |found: &[(String, Option<String>)], kind: &str, path: Option<&str>| {
+        found.iter().any(|(k, p)| k == kind && p.as_deref() == path)
+    };
+    let found = checked(&Kasten::open(root).unwrap());
+    assert!(
+        !found
+            .iter()
+            .any(|(kind, _)| kind == "settings" || kind == "history")
+    );
+
+    fs::write(root.join(".kasten/config.yaml"), "name: [x\n").unwrap();
+    beyond_mending(root);
+    let closed = root.join("library/closed");
+    fs::create_dir(&closed).unwrap();
+    let shut = common::close_folder(&closed);
+    let found = checked(&Kasten::open(root).unwrap());
+    common::open_folder(&closed);
+    assert!(
+        named(&found, "settings", Some(".kasten/config.yaml")),
+        "{found:?}"
+    );
+    assert!(named(&found, "history", None), "{found:?}");
+    assert_eq!(named(&found, "unreadable", Some("library/closed")), shut);
+}
+
 /// Only Linux lets these names be made at all.
 #[cfg(target_os = "linux")]
 #[test]
