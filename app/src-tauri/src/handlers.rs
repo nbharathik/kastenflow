@@ -70,6 +70,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::imports::undo_commit,
         commands::replace::find_under,
         commands::replace::replace_under,
+        commands::replace::find_within,
+        commands::replace::replace_within,
         commands::graph::vault_graph,
         calendars::commands::calendars_list,
         calendars::commands::calendar_add,

@@ -207,7 +207,8 @@ pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT
 pub use push::BackupRecord;
 pub use references::MAX_BIB_BYTES;
 pub use replace::{
-    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
+    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
+    Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
 pub use revision::{Revision, RevisionArea, area_of};

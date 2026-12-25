@@ -42,6 +42,7 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
@@ -298,6 +299,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </Suspense>
       )}
       <OpenMenuHost />
+      <ReplaceMount />
       {diagramsWork && (
         <Suspense fallback={null}>
           <DiagramHost />
