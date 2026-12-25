@@ -30,7 +30,13 @@ fn stale() -> Error {
 fn places(prepared: &Prepared) -> Places {
     let folder = (prepared.slug != prepared.old_folder)
         .then_some((prepared.old_folder.as_str(), prepared.slug.as_str()));
-    Places::new(folder, prepared.files.iter()).with_names(&prepared.files)
+    // In the pages of a bundle a bare file name means the file that came with them.
+    let name = |path: &'_ str| path.rfind('/').map_or(0, |at| at + 1);
+    let names = prepared
+        .files
+        .iter()
+        .map(|(old, new)| (&old[name(old)..], &new[name(new)..]));
+    Places::new(folder, prepared.files.iter()).with_names(names)
 }
 
 /// The text of a file with what the import settled written in it. A skill arrives switched off: what another person

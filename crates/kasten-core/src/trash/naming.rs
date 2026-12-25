@@ -50,11 +50,18 @@ impl Places {
         out
     }
 
-    /// The same, with `[[name]]` following too: in the pages of a bundle a bare
-    /// file name can only mean the file that came with them.
-    pub(crate) fn with_names(mut self, files: &[(String, String)]) -> Places {
-        let name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_owned();
-        self.names = files.iter().map(|(a, b)| (name(a), name(b))).collect();
+    /// The same, with `[[name]]` following too, where a bare file name can only
+    /// mean one file: each name, and what to write for it. Of two files with
+    /// one name the first counts.
+    pub(crate) fn with_names<'a>(
+        mut self,
+        names: impl Iterator<Item = (&'a str, &'a str)>,
+    ) -> Places {
+        for (old, new) in names {
+            self.names
+                .entry(old.to_owned())
+                .or_insert_with(|| new.to_owned());
+        }
         self
     }
 
@@ -398,7 +405,7 @@ mod tests {
         );
         assert_eq!(
             Places::new(None, files.iter())
-                .with_names(&files)
+                .with_names([("fig.png", "fig-2.png")].into_iter())
                 .in_page(page)
                 .unwrap(),
             "![[fig-2.png|300]] [[fig-2.png#x]] [[fig.png.old]] `![[fig.png]]` fig.png ![a](../../assets/fig-2.png) assets/fig.png [b](https://x.org/assets/fig.png)\n"
