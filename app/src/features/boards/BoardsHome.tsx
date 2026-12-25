@@ -1,16 +1,19 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { relativeTime } from "../../lib/dates";
+import { useWidth } from "../../lib/use-width";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
-import { Icon } from "../../ui/Icon";
-import { Menu, type MenuEntry } from "../../shell/Menu";
 import { openItems } from "../../shell/open-menu";
 import { PointMenu } from "../../shell/PointMenu";
+import { IconButton } from "../../ui/Button";
+import { useRowState } from "../../ui/Row";
+import { RowList, useRowList } from "../../ui/RowList";
 import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
+import { useListField, useListKeys, type ListGroup } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
-import { HIDDEN_LABEL, HiddenMark } from "../hidden-from-ai/HiddenMark";
-import { useHiddenFromAi } from "../hidden-from-ai/store";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { usePeek } from "../peek/store";
 import { dragNotes } from "../workspace/drag";
 import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
@@ -20,6 +23,7 @@ import { boardItems } from "./board-items";
 import { NewBoard } from "./NewBoard";
 import { usePreview } from "./previews";
 import { projectTitle, useBoards } from "./store";
+import "./home.css";
 
 interface Group {
   key: string;
@@ -40,6 +44,12 @@ function groups(boards: readonly BoardInfo[], notes: readonly NoteMeta[]): Group
   return [...byKey.values()].sort((a, b) => (a.key === "") !== (b.key === "") ? (a.key === "" ? 1 : -1) : a.title.localeCompare(b.title));
 }
 
+/** The tiles' least width and the gap between them: how many stand side by side is worked out from these, for the arrow keys. */
+const TILE = 228;
+const GAP = 16;
+
+const start = () => useBoards.setState({ creating: true, draftProject: null });
+
 /** The Whiteboards view: every board as a card with
  * a sketch of what is on it, by project, and a way to start a new one. */
 export function BoardsHome() {
@@ -57,11 +67,34 @@ export function BoardsHome() {
   const words = query.trim().toLowerCase();
   const shown = useMemo(() => list.filter((b) => (!only || b.project === only) && (!words || b.title.toLowerCase().includes(words))), [list, words, only]);
   const sections = useMemo(() => groups(shown, notes), [shown, notes]);
-  const start = () => useBoards.setState({ creating: true, draftProject: null });
+  const rows = useMemo<ListGroup[]>(() => sections.map((group) => ({ id: `project:${group.key}`, items: group.boards.map((b) => b.path) })), [sections]);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const columns = Math.max(1, Math.floor((useWidth(box) + GAP) / (TILE + GAP)));
+  const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
+  const onMenu = useCallback((path: string, at: { x: number; y: number }) => setMenu({ path, ...at }), []);
+  const beside = usePeek((s) => s.peek?.path ?? null);
+  const peek = shown.some((b) => b.path === beside) ? beside : null;
+  const keys = useListKeys({
+    rows,
+    layout: "gallery",
+    columns,
+    main: true,
+    peek,
+    onOpen: (path, event) => useWorkspace.getState().openPath(path, howFrom(event)),
+    onPeek: (path) => (path ? usePeek.getState().open(path, "side") : usePeek.getState().close()),
+    onNew: start,
+    onFilter: () => field.current?.focus(),
+    onMenu,
+    textOf: (path) => list.find((b) => b.path === path)?.title ?? "",
+    actions: { trash: ([path]) => path && void useWorkspace.getState().trash(path) },
+  });
+  const typing = useListField(keys, "grid");
+  const asked = menu && list.find((b) => b.path === menu.path);
 
   return (
     <ViewFrame title="Whiteboards" className="pb-24" count={list.length || undefined} actions={[{ id: "new", label: "New whiteboard", icon: "plus", text: true, onSelect: start }]}>
-      {list.length > 0 && <SearchField value={query} onChange={setQuery} placeholder="Find a whiteboard" className="w-60" />}
+      {list.length > 0 && <SearchField value={query} onChange={setQuery} placeholder="Find a whiteboard" keys="/" field={field} input={typing} className="w-60" />}
 
       {only && (
         <p className="mt-4 flex flex-wrap items-center gap-2 text-13 text-muted">
@@ -80,75 +113,84 @@ export function BoardsHome() {
 
       {words && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No whiteboard is called “{query.trim()}”.</p>}
 
-      {sections.map((group) => (
-        <section key={group.key} aria-label={group.title} className="mt-6">
-          <h2 className="mb-3 flex items-center gap-2 text-12 font-medium text-muted">
-            {group.title}
-            <span className="rounded bg-well px-1.5 text-11 font-medium normal-case tracking-normal text-muted">{group.boards.length}</span>
-          </h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(228px,1fr))] gap-4">
-            {group.boards.map((board) => (
-              <BoardTile key={board.path} info={board} />
+      <div ref={box}>
+        {sections.length > 0 && (
+          <RowList label="Whiteboards" keys={keys} className="kasten-boards">
+            {sections.map((group) => (
+              <div key={group.key} role="rowgroup" aria-label={group.title} className="mt-6">
+                <h2 className="mb-3 flex items-center gap-2 text-12 font-medium text-muted">
+                  {group.title}
+                  <span className="rounded bg-well px-1.5 text-11 font-medium normal-case tracking-normal text-muted">{group.boards.length}</span>
+                </h2>
+                <div role="presentation" className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP }}>
+                  {group.boards.map((board) => (
+                    <BoardTile key={board.path} info={board} onMenu={onMenu} />
+                  ))}
+                </div>
+              </div>
             ))}
-          </div>
-        </section>
-      ))}
+          </RowList>
+        )}
+      </div>
+      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openItems(asked.path), "divider", ...boardItems(asked, notes)]} onClose={() => setMenu(null)} />}
     </ViewFrame>
   );
 }
 
-const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
+/** One board of the list. The clicks, the keys and the menu are the list's (RowList). */
+const BoardTile = memo(function BoardTile({ info, onMenu }: { info: BoardInfo; onMenu(path: string, at: { x: number; y: number }): void }) {
+  const keys = useRowList()?.keys;
+  const { current } = useRowState(info.path);
   const board = usePreview(info);
   const favourite = usePrefs((s) => s.favourites.includes(info.path));
-  const hidden = useHiddenFromAi(info.path);
-  const notes = useWorkspace((s) => s.notes);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const items = useMemo<MenuEntry[]>(() => [...openItems(info.path), "divider", ...boardItems(info, notes)], [info, notes, hidden]);
-  const { openPath } = useWorkspace.getState();
   const things = info.nodes === 1 ? "1 thing" : `${info.nodes} things`;
   return (
     <div
+      id={keys?.domId(info.path)}
+      role="row"
+      data-row={info.path}
+      data-current={current ? "" : undefined}
+      aria-rowindex={(keys?.drawn.at.get(info.path) ?? 0) + 1}
       draggable
       onDragStart={(e) => dragNotes(e, [info.path])}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        setMenu({ x: e.clientX, y: e.clientY });
-      }}
-      className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
+      className="kasten-board-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <div className="h-[136px] border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
+      <div role="gridcell" className="h-[136px] rounded-t-xl border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
+        {/* The name of the tile starts with the board's own, not with "Empty board". */}
+        <div aria-hidden="true" className="h-full">
           <BoardThumb board={board} />
         </div>
-        <div className="px-3.5 pb-3 pt-2.5">
-          <div className="flex items-center gap-1.5 text-14 font-semibold">
-            <span className="truncate">{info.title}</span>
-            <HiddenMark path={info.path} />
-          </div>
-          <div className="mt-0.5 text-12 text-muted">
-            {things} · {relativeTime(info.modified)}
-          </div>
-        </div>
-      </button>
-      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 opacity-0 shadow-card transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[on=true]:opacity-100" data-on={favourite}>
-        <button
-          type="button"
-          aria-label={favourite ? `Remove ${info.title} from Favourites` : `Add ${info.title} to Favourites`}
-          title={favourite ? "Remove from Favourites" : "Add to Favourites"}
-          onClick={() => usePrefs.getState().toggleFavourite(info.path)}
-          className={`grid size-6 place-items-center rounded-md hover:bg-hover ${favourite ? "text-favourite" : "text-muted"}`}
-        >
-          <Icon name="star" className={`size-4 ${favourite ? "fill-current" : ""}`} />
-        </button>
-        <Menu
-          label={`More for ${info.title}`}
-          buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
-          items={items}
-        >
-          <Icon name="more" className="size-4" />
-        </Menu>
       </div>
-      {menu && <PointMenu {...menu} label={info.title} items={items} onClose={() => setMenu(null)} />}
+      <div role="gridcell" className="px-3.5 pb-3 pt-2.5">
+        <div className="flex items-center gap-1.5 text-14 font-semibold">
+          <span className="truncate" title={info.title}>
+            {info.title}
+          </span>
+          <HiddenMark path={info.path} />
+        </div>
+        <div className="mt-0.5 text-12 text-muted">
+          {things} · {relativeTime(info.modified)}
+        </div>
+      </div>
+      <div role="gridcell" className="kasten-board-tile-actions absolute right-2 top-2 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 shadow-card" data-on={favourite || undefined}>
+        <IconButton
+          icon="star"
+          size="sm"
+          label={favourite ? `Remove ${info.title} from Favourites` : `Add ${info.title} to Favourites`}
+          iconClass={favourite ? "size-4 fill-current text-favourite" : undefined}
+          onClick={() => usePrefs.getState().toggleFavourite(info.path)}
+        />
+        <IconButton
+          icon="more"
+          size="sm"
+          label={`More for ${info.title}`}
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const at = event.currentTarget.getBoundingClientRect();
+            onMenu(info.path, { x: at.left, y: at.bottom + 4 });
+          }}
+        />
+      </div>
     </div>
   );
 });

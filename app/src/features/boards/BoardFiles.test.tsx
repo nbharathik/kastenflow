@@ -103,7 +103,7 @@ describe("the menus", () => {
         <RenameBoard />
       </>,
     );
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Open Reading map" }));
+    fireEvent.contextMenu(await screen.findByRole("row", { name: /^Reading map/ }));
     const names = within(screen.getByRole("menu", { name: "Reading map" })).getAllByRole("menuitem").map((i) => i.textContent);
     for (const name of ["Rename…", "Duplicate", "Move to project", "Move to Trash"]) expect(names.some((n) => n?.startsWith(name)), name).toBe(true);
     await choose(/^Rename…/);
@@ -111,7 +111,7 @@ describe("the menus", () => {
     expect((field as HTMLInputElement).value).toBe("Reading map");
     fireEvent.change(field, { target: { value: "Books" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Rename" })));
-    expect(await screen.findByRole("button", { name: "Open Books" })).toBeTruthy();
+    expect(await screen.findByRole("row", { name: /^Books/ })).toBeTruthy();
   });
 
   it("move a board from the title of the open one", async () => {

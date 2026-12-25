@@ -9,7 +9,8 @@ use std::io;
 use std::path::Path;
 
 use super::History;
-use crate::error::Result;
+use crate::error::{Error, Result};
+use crate::time::Instant;
 
 /// What is copied anew each time: small, and changed in place.
 const SMALL: [&str; 5] = ["HEAD", "config", "packed-refs", "shallow", "info/exclude"];
@@ -96,11 +97,24 @@ impl History {
         grown().unwrap_or(false)
     }
 
-    /// Whether the vault's history has all that `dir` holds, by its newest entry.
+    /// Whether the vault's history goes on from the newest entry `dir` holds,
+    /// so that it has all of it. An entry nothing leads to does not count: git may clean it away.
     pub(crate) fn has_sheltered(&self, dir: &Path) -> bool {
-        let newest =
-            git2::Repository::open(dir).and_then(|held| Ok(held.head()?.peel_to_commit()?.id()));
-        newest.is_ok_and(|id| self.repo().find_commit(id).is_ok())
+        let newest = |repo: &git2::Repository| Some(repo.head().ok()?.peel_to_commit().ok()?.id());
+        let Some(held) = git2::Repository::open(dir).ok().as_ref().and_then(newest) else {
+            return false;
+        };
+        let repo = self.repo();
+        newest(&repo)
+            .is_some_and(|now| now == held || repo.graph_descendant_of(now, held).unwrap_or(false))
+    }
+
+    /// After a crash: watches on from where `dir` stands, so that a rewrite nobody saw is found.
+    pub(crate) fn guard_from(&self, dir: &Path) {
+        let held = git2::Repository::open(dir).ok();
+        if let Some(mark) = held.as_ref().and_then(super::guarding::Mark::of) {
+            self.guard_recall(mark);
+        }
     }
 }
 
@@ -118,4 +132,27 @@ pub(crate) fn bring_back(root: &Path, dir: &Path) -> Result<bool> {
     index.read_tree(&repo.head()?.peel_to_tree()?)?;
     index.write()?;
     Ok(true)
+}
+
+/// Sets whatever is at `.git` aside, under a name of its own in the vault, and
+/// makes the history again from `dir`. All of it or nothing.
+pub(crate) fn take_the_place(
+    root: &Path,
+    dir: &Path,
+    now: Instant,
+) -> Result<(History, Option<String>)> {
+    let aside = super::aside::set_aside(root, now)?;
+    let made = bring_back(root, dir).and_then(|_| {
+        History::open(root)?
+            .ok_or_else(|| Error::Invalid("The history could not be brought back".to_owned()))
+    });
+    match made {
+        Ok(history) => Ok((history, aside)),
+        Err(err) => {
+            if let Some(name) = &aside {
+                super::aside::put_back(root, name);
+            }
+            Err(err)
+        }
+    }
 }
