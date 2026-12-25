@@ -218,12 +218,15 @@ impl Vault {
     /// file when there is one, else the one with another ending of a note.
     pub(crate) fn note_at(&self, stem: &str) -> Option<String> {
         let usual = format!("{stem}{}", crate::note_name::NOTE_EXT);
-        if self.exists(&usual) {
-            return Some(usual);
-        }
+        let there = self.exists(&usual);
         let (dir, name) = stem.rsplit_once('/').unwrap_or(("", stem));
         // Refuses what is not a plain path before any folder is read.
         self.path_of(&usual).ok()?;
+        // A disk that ignores case finds `Old.MD` as `Old.md` too: only there
+        // the folder is read for the name the file has.
+        if there && !self.exists(&format!("{stem}.MD")) {
+            return Some(usual);
+        }
         let mut found: Vec<String> = fs::read_dir(self.root.join(dir))
             .ok()?
             .flatten()
@@ -232,6 +235,12 @@ impl Vault {
             .map(|file| within(dir, &file))
             .filter(|path| self.exists(path))
             .collect();
+        if found.contains(&usual) {
+            return Some(usual);
+        }
+        if found.is_empty() {
+            return there.then_some(usual);
+        }
         found.sort();
         found.into_iter().next()
     }
