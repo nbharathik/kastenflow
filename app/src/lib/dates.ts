@@ -89,6 +89,14 @@ export function nearDay(day: string, today: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+
+/** As `nearDay`, with the weekday for the days of the week ahead: "Today", "Tomorrow", "Fri", "Oct 2". */
+export function soonDay(day: string, today: string): string {
+  const offset = daysBetween(today, day);
+  return offset > 1 && offset < 7 ? WEEKDAY.format(dateOf(day)) : nearDay(day, today);
+}
+
 /** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
 export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
   const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));
