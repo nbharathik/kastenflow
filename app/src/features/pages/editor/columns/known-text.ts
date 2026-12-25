@@ -10,8 +10,9 @@ const texts = new WeakMap<Node, string>();
 /** Blocks in columns whose texts have not been looked up yet, and what looks them up. */
 const waiting = new WeakMap<Node, () => void>();
 
+/** The text is kept with plain line ends, as the editor writes a block: the save gives all of them the page's own. */
 export function rememberText(node: Node, text: string): void {
-  texts.set(node, text);
+  texts.set(node, text.replace(/\r\n/g, "\n"));
 }
 
 /** `find` remembers the text of each of `nodes`; it is called when the first is asked for. */
