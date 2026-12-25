@@ -32,6 +32,8 @@ pub struct Synced {
     pub copies: Vec<String>,
     /// The other computer's settings that clashed, under `.kasten/conflicts/`.
     pub set_aside: Vec<String>,
+    /// The settings that came in let agents do more here than before.
+    pub agents_freer: bool,
     pub captured: Captured,
 }
 

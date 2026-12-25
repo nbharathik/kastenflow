@@ -3,9 +3,10 @@
 //! whether the folder's file system ignores case, and git's index brought
 //! in step with the files written.
 
+use std::collections::HashSet;
 use std::path::Path;
 
-use git2::{ObjectType, Oid};
+use git2::{Delta, Index, IndexEntry, IndexTime, ObjectType, Oid, Repository};
 
 use super::{History, local_only, locks::Writing};
 use crate::error::Result;
@@ -39,8 +40,11 @@ impl History {
 
     /// Brings git's index in step with files Get latest wrote or removed:
     /// each path with `true` is taken as it is on disk, and each with
-    /// `false` leaves the index, whatever a file of another case holds.
-    pub(crate) fn index_paths(&self, paths: &[(String, bool)]) -> Result<()> {
+    /// `false` leaves the index, whatever a file of another case holds. What
+    /// `tree` holds that the folder cannot (a name this system does not have,
+    /// a repository of its own) is kept as the tree has it, or the next
+    /// commit would remove it for the other computers.
+    pub(crate) fn index_paths(&self, tree: &str, paths: &[(String, bool)]) -> Result<()> {
         self.clear_stale_locks();
         let _writing = Writing::start(&self.root);
         let repo = self.repo();
@@ -53,7 +57,46 @@ impl History {
                 index.remove_path(rel)?;
             }
         }
+        for entry in Self::only_in(&repo, tree, &index, paths)? {
+            index.add(&entry)?;
+        }
         index.write()?;
         Ok(())
+    }
+
+    /// The entries of `tree` that `index` lacks or has otherwise, but for `paths`.
+    fn only_in(
+        repo: &Repository,
+        tree: &str,
+        index: &Index,
+        paths: &[(String, bool)],
+    ) -> Result<Vec<IndexEntry>> {
+        let tree = repo.find_tree(Oid::from_str(tree)?)?;
+        let written: HashSet<&[u8]> = paths.iter().map(|(path, _)| path.as_bytes()).collect();
+        Ok(repo
+            .diff_tree_to_index(Some(&tree), Some(index), None)?
+            .deltas()
+            .filter(|delta| matches!(delta.status(), Delta::Deleted | Delta::Modified))
+            .filter_map(|delta| {
+                let file = delta.old_file();
+                let path = file.path_bytes()?.to_vec();
+                let kept =
+                    !written.contains(&path[..]) && !local_only(&String::from_utf8_lossy(&path));
+                kept.then(|| IndexEntry {
+                    ctime: IndexTime::new(0, 0),
+                    mtime: IndexTime::new(0, 0),
+                    dev: 0,
+                    ino: 0,
+                    mode: file.mode().into(),
+                    uid: 0,
+                    gid: 0,
+                    file_size: 0,
+                    id: file.id(),
+                    flags: u16::try_from(path.len().min(0xfff)).unwrap_or(0xfff),
+                    flags_extended: 0,
+                    path,
+                })
+            })
+            .collect())
     }
 }

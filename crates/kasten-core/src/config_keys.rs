@@ -92,7 +92,55 @@ pub struct AgentsConfig {
     pub extra: Extra,
 }
 
+fn ranked(mode: AgentMode) -> u8 {
+    match mode {
+        AgentMode::Review => 0,
+        AgentMode::Balanced => 1,
+        AgentMode::Autonomous => 2,
+    }
+}
+
 impl Config {
+    /// Whether agents may do more under `after` than under this one: a freer
+    /// mode, a wider limit, an agent let in again, a hidden place shown.
+    /// Settings that another computer sends are told of when they do that.
+    pub(crate) fn is_freer_in(&self, after: &Config) -> bool {
+        let mode = |config: &Config, project: Option<&str>| ranked(config.agent_mode_for(project));
+        let none = AgentsConfig::default();
+        let was = self.agents.as_ref().unwrap_or(&none);
+        let is = after.agents.as_ref().unwrap_or(&none);
+        let projects = was.projects.keys().chain(is.projects.keys());
+        let clients = was.clients.iter().any(|(name, had)| {
+            let has = is.clients.get(name);
+            let strict = |mode: Option<AgentMode>| mode.map_or(u8::MAX, ranked);
+            has.and_then(|c| c.access).unwrap_or_default() < had.access.unwrap_or_default()
+                || strict(has.and_then(|c| c.mode)) > strict(had.mode)
+        });
+        let shown = was.hidden.iter().any(|(path, had)| {
+            had.as_bool() == Some(true)
+                && is.hidden.get(path).and_then(|v| v.as_bool()) != Some(true)
+        }) || is.hidden.iter().any(|(path, has)| {
+            has.as_bool() == Some(false)
+                && was.hidden.get(path).and_then(|v| v.as_bool()) != Some(false)
+        });
+        let (a, b) = (&self.guardrails, &after.guardrails);
+        mode(self, None) < mode(after, None)
+            || projects
+                .into_iter()
+                .any(|p| mode(self, Some(p)) < mode(after, Some(p)))
+            || clients
+            || shown
+            || a.max_removed_fraction < b.max_removed_fraction
+            || a.max_notes_per_session_10min < b.max_notes_per_session_10min
+            || a.max_trash_per_session < b.max_trash_per_session
+            || a.max_board_nodes_removed < b.max_board_nodes_removed
+            || a.max_slides_removed < b.max_slides_removed
+            || a.max_write_bytes < b.max_write_bytes
+            || a.max_asset_bytes < b.max_asset_bytes
+            || a.max_assets_per_session_10min < b.max_assets_per_session_10min
+            || a.max_asset_bytes_per_session_10min < b.max_asset_bytes_per_session_10min
+    }
+
     /// Whether plugin `id` is on: diagrams unless turned off, LaTeX only
     /// when turned on, any other plugin only when turned on by name.
     pub fn plugin_enabled(&self, id: &str) -> bool {
@@ -152,6 +200,29 @@ mod tests {
         assert_eq!(config.plugins, None);
         let text = serde_saphyr::to_string(&config).unwrap();
         assert!(!text.contains("plugins") && !text.contains("agents"));
+    }
+
+    #[test]
+    fn settings_that_let_agents_do_more_are_told_from_the_others() {
+        let was = parse(
+            "agents:\n  mode: balanced\n  clients:\n    codex:\n      access: off\n  hidden:\n    diary: true\n",
+        );
+        let same = "  clients:\n    codex:\n      access: off\n  hidden:\n    diary: true\n";
+        for freer in [
+            format!("agents:\n  mode: autonomous\n{same}"),
+            format!("agents:\n  projects:\n    x:\n      mode: autonomous\n{same}"),
+            format!("guardrails:\n  max_removed_fraction: 1.0\nagents:\n{same}"),
+            "agents:\n  hidden:\n    diary: true\n".to_owned(),
+            "agents:\n  clients:\n    codex:\n      access: off\n".to_owned(),
+        ] {
+            assert!(was.is_freer_in(&parse(&freer)), "{freer}");
+        }
+        for not in [
+            format!("name: Other\nagents:\n{same}"),
+            format!("agents:\n  mode: review\n{same}"),
+        ] {
+            assert!(!was.is_freer_in(&parse(&not)), "{not}");
+        }
     }
 
     #[test]

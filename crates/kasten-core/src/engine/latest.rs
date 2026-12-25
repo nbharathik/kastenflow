@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Kasten;
 use super::latest_apply::Stopped;
+use crate::config::{CONFIG_PATH, Config};
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split};
 use crate::history::{History, merging::unrelated, redacted};
@@ -52,6 +53,8 @@ pub struct Latest {
     /// The other computer's settings and tag schemas set aside under
     /// `.kasten/conflicts/`.
     pub set_aside: Vec<String>,
+    /// The settings that came in let agents do more here than before.
+    pub agents_freer: bool,
 }
 
 impl Latest {
@@ -62,6 +65,7 @@ impl Latest {
             changed: Vec::new(),
             copies: Vec::new(),
             set_aside: Vec::new(),
+            agents_freer: false,
         }
     }
 
@@ -83,6 +87,7 @@ impl Latest {
         all.changed.dedup();
         all.copies.extend(self.copies);
         all.set_aside.extend(self.set_aside);
+        all.agents_freer |= self.agents_freer;
         all
     }
 }
@@ -200,10 +205,11 @@ impl Kasten {
             if !history.related(&ours, theirs)? {
                 return Err(unrelated());
             }
-            if fast_forward_only && !history.holds(theirs, &ours) {
+            let forward = history.holds(theirs, &ours) && !history.holds_git_folders(theirs)?;
+            if fast_forward_only && !forward {
                 return Ok(None);
             }
-            let journal = if history.holds(theirs, &ours) {
+            let journal = if forward {
                 Journal {
                     tree: history.tree_of(theirs)?,
                     ours,
@@ -287,7 +293,16 @@ impl Kasten {
             state.backup.behind = false;
             state.backup.refused = 0;
         }
-        let changed = history.changed_between(&history.tree_of(&journal.ours)?, &journal.tree)?;
+        let ours = history.tree_of(&journal.ours)?;
+        let changed = history.changed_between(&ours, &journal.tree)?;
+        let settings = |tree: &str| -> Result<Config> {
+            history
+                .blob_in_tree(tree, CONFIG_PATH)?
+                .map_or_else(|| Ok(Config::default()), |bytes| Config::parse(&bytes))
+        };
+        // Settings that do not read are never taken over (live_config), so they free nobody.
+        let agents_freer = changed.iter().any(|path| path == CONFIG_PATH)
+            && matches!((settings(&ours), settings(&journal.tree)), (Ok(was), Ok(is)) if was.is_freer_in(&is));
         self.refresh_or_later(&changed);
         self.state().last_commit = Some(now.millis);
         Ok(Latest {
@@ -300,6 +315,7 @@ impl Kasten {
             changed,
             copies: journal.copies.clone(),
             set_aside: journal.set_aside.clone(),
+            agents_freer,
         })
     }
 

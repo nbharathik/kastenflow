@@ -11,5 +11,7 @@ describe("what a sync brought", () => {
     expect(describeSync({ ...NOTHING, brought: 2, setAside: [".kasten/conflicts/202609281020/tags/book.yaml"] })).toContain("Settings changed on two computers");
     expect(describeSync({ ...NOTHING, brought: 2 })).toBe("Brought in 2 changes from another computer");
     expect(describeSync(NOTHING)).toBeNull();
+    // What agents may do comes before everything else.
+    expect(describeSync({ ...NOTHING, brought: 2, copies: ["a.md"], agentsFreer: true })).toContain("let agents do more");
   });
 });

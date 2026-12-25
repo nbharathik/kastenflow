@@ -21,6 +21,8 @@ export type SyncAnswer =
       copies: string[];
       /** Settings of the other computer that clashed, kept under `.kasten/conflicts/`. */
       setAside: string[];
+      /** The settings that came in let agents do more here than before. */
+      agentsFreer?: boolean;
       captured: Captured;
     };
 
