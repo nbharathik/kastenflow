@@ -213,6 +213,7 @@ export type * from "./SetCellBorders.ts";
 export type * from "./SetCellFill.ts";
 export type * from "./SetCells.ts";
 export type * from "./SetDeckFonts.ts";
+export type * from "./SetDeckLanguage.ts";
 export type * from "./SetDictionary.ts";
 export type * from "./SetGuides.ts";
 export type * from "./SetHeaderFooter.ts";
