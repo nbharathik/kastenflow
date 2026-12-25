@@ -11,6 +11,7 @@
 
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
 import { nowAt } from "./drafts";
+import { forgetAhead } from "./page/ahead";
 import { NotSavedError } from "./page/not-saved";
 import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
@@ -85,6 +86,8 @@ const FIRST = new Map<string, (path: string) => Promise<unknown>>([
   ...WHOLE.map((name) => [name, everything] as const),
 ]);
 const WAITED = new Set<string>([...FIRST.keys(), ...SAVES]);
+/** The calls that write only the file they name. Any other one here can reach more (links to a page, a batch), so nothing read ahead is trusted after it. */
+const ONE_FILE = new Set<string>([...PAGE, "saveBody", "setMeta"] satisfies MethodName[]);
 /** The calls that can put a page's file somewhere else. */
 const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert"] satisfies MethodName[]);
 /** What an open page saves itself with. */
@@ -136,9 +139,16 @@ export function withSaves(client: VaultClient): VaultClient {
     const first = FIRST.get(name);
     out[name] = async (...args: unknown[]) => {
       if (first) await first(args[0] as string);
-      const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
-      if (first && isNote(answer)) takeIn(answer);
-      return answer;
+      // Before the write, for whoever opens the page meanwhile, and after it, for a read that crossed it.
+      const written = () => forgetAhead(ONE_FILE.has(name) ? [args[0] as string] : undefined);
+      written();
+      try {
+        const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
+        if (first && isNote(answer)) takeIn(answer);
+        return answer;
+      } finally {
+        written();
+      }
     };
   }
   return out as unknown as VaultClient;
