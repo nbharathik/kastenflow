@@ -188,8 +188,8 @@ describe("the weekly review", () => {
     render(<ReviewScreens path="weekly" />);
     expect((screen.getByRole("textbox", { name: "What went well?" }) as HTMLTextAreaElement).value).toBe("The glaze held.");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save as note" })));
-    await waitFor(async () => expect((await vault.list()).some((n) => n.title === `Weekly review ${TODAY}`)).toBe(true));
-    const { text } = await vault.read((await vault.list()).find((n) => n.title === `Weekly review ${TODAY}`)!.path);
+    await waitFor(async () => expect((await vault.list()).some((n) => n.title === `${TODAY} Weekly review`)).toBe(true));
+    const { text } = await vault.read((await vault.list()).find((n) => n.title === `${TODAY} Weekly review`)!.path);
     expect(text).toContain("## What went well?\n\nThe glaze held.");
     expect(text).toContain("## Written (1)\n\n- New 3,");
   });
@@ -295,14 +295,24 @@ describe("marking a review done, and saving it", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("knows a review saved as a page on another computer, and the newer day counts", async () => {
+    const saved = { ...SEED, "library/week.md": `---\nid: 01J8WEEK000000000000000001\ntype: page\ntitle: Week\nprops:\n  review: weekly\n  date: ${dayFrom(-1)}\n---\nDone.\n` };
+    await open("weekly", { seed: saved });
+    expect(screen.getByText(/Last weekly review: yesterday/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark the weekly review done" }));
+    expect(screen.getByText(/marked done for today/)).toBeTruthy();
+    useWorkspace.getState().toasts.at(-1)!.action!.run();
+    expect(await screen.findByText(/Last weekly review: yesterday/)).toBeTruthy();
+  });
+
   it("saves a normal page only when asked, and not before", async () => {
     const calls = await open("weekly");
     await settled();
     expect(calls).toEqual([]);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save as note" })));
-    await waitFor(async () => expect((await vault.list()).some((n) => n.title === `Weekly review ${TODAY}`)).toBe(true));
+    await waitFor(async () => expect((await vault.list()).some((n) => n.title === `${TODAY} Weekly review`)).toBe(true));
     expect(calls.filter((c) => c === "create")).toHaveLength(1);
-    const made = (await vault.list()).find((n) => n.title === `Weekly review ${TODAY}`)!;
+    const made = (await vault.list()).find((n) => n.title === `${TODAY} Weekly review`)!;
     expect(made.kind).toBe("page");
     expect((await vault.read(made.path)).text).toContain("- 2 notes wait in the Inbox");
     expect(currentReview().last.weekly).toBe(TODAY);

@@ -4,9 +4,7 @@
 
 import { useRef } from "react";
 
-import { useWorkspace } from "../../features/workspace/store";
 import { useShell } from "../../lib/store";
-import { focusPageSoon } from "./focus-page";
 import { foldSection } from "./open-row";
 import { showRow } from "./tree-state";
 
@@ -19,15 +17,12 @@ export function NamingField() {
     if (name.trim()) foldSection("Projects", false);
     useShell.getState().nameProject(false);
     if (!name.trim()) return;
-    const { create, openPath, toast } = useWorkspace.getState();
     // A new project starts blank; "/" then "Template…" in its empty page fills it from one.
-    void create({ kind: "project", title: name.trim(), template: null }, byKey).then((made) => {
-      if (!made) return;
-      if (byKey) {
-        showRow(made.meta.path);
-        focusPageSoon(made.meta.title);
-      } else toast(`Created “${made.meta.title}”`, { label: "Open", run: () => openPath(made.meta.path) });
-    });
+    void import("../../features/projects/hub/create-project")
+      .then((m) => m.createProject(name, byKey))
+      .then((path) => {
+        if (path && byKey) showRow(path);
+      });
   };
   return (
     <div className="side-naming">

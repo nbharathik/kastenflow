@@ -21,6 +21,8 @@ use crate::chat::cli::mcp::{McpServer, server_for, write_claude_config};
 use crate::chat::cli::prefs::AgentPrefs;
 use crate::chat::cli::process::{Process, Spec};
 use crate::chat::cli::resolve::{Found, resolve_named, resolve_with_command};
+use crate::chat::model::Message;
+use crate::chat::veil;
 
 /// How long Codex may take to say what options it has.
 const HELP_WAIT: Duration = Duration::from_secs(10);
@@ -67,8 +69,10 @@ fn run(
     bounds: &Bounds,
     job: &Job<'_>,
 ) -> Answer {
+    // Links and names of hidden pages stay here, as in every other message to an agent.
+    let sent = veil::for_agent(job.kasten, &[Message::User(prompt.to_owned())]);
     match Process::start(spec) {
-        Ok(mut process) => watch(&mut process, prompt, reader, bounds, job.cancel),
+        Ok(mut process) => watch(&mut process, sent.as_str(), reader, bounds, job.cancel),
         Err(err) => no(format!(
             "{label} could not be started: {}",
             super::words::clean(&err)

@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { keyTitle } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window";
+import { useTypedTitle } from "../features/workspace/page/typed-title";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
 import { activeTab, type Pane, type Place, type Tab } from "../features/workspace/tabs";
@@ -153,7 +154,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
                 onClick={on.onClick}
                 onKeyDown={(event) => onKeyDown(event, index)}
               >
-                <Face face={face} pinned={tab.pinned} />
+                <Face face={face} pinned={tab.pinned} path={tab.place.view === "page" ? tab.place.path : undefined} />
                 <PluginMark place={tab.place} />
               </button>
               {!tab.pinned && (
@@ -186,18 +187,20 @@ function PluginMark({ place }: { place: Place }) {
   return Mark ? <Mark place={place} /> : null;
 }
 
-function Face({ face, pinned }: { face: TabFace; pinned: boolean }) {
+function Face({ face, pinned, path }: { face: TabFace; pinned: boolean; path?: string }) {
+  // A title being typed shows here at once.
+  const title = useTypedTitle(path) ?? face.title;
   return (
     <>
       <span aria-hidden="true" className="kasten-tab-icon">
         <IconOrEmoji icon={face.icon} />
       </span>
       {pinned ? (
-        <span className="sr-only">{face.title}</span>
+        <span className="sr-only">{title}</span>
       ) : (
         // Its width is that of the strong text, so choosing a tab moves nothing.
-        <span className="kasten-tab-title" data-title={face.title}>
-          <span>{face.title}</span>
+        <span className="kasten-tab-title" data-title={title}>
+          <span>{title}</span>
         </span>
       )}
     </>

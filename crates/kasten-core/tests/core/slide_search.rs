@@ -326,3 +326,24 @@ fn measures() {
         assert_eq!(k.index_slides(ALL).unwrap(), 0)
     });
 }
+
+#[test]
+fn an_ai_finds_no_slide_of_a_hidden_deck_and_a_person_still_does() {
+    let (_t, k) = open();
+    let new = |title: &str| {
+        k.create_deck(&Actor::Human, title, None, &kites(), NOW)
+            .unwrap()
+    };
+    let (secret, shown) = (new("Kite season"), new("Kites for all"));
+    k.set_hidden_from_ai(&Actor::Human, &secret, Some(true), NOW)
+        .unwrap();
+    // An AI that looks first fills the index: with every deck.
+    let found = k.for_ai(|_| ask(&k, "zeppelins"));
+    assert_eq!(found.decks.len(), 1);
+    assert_eq!(found.decks[0].path, shown);
+    // The same slide in the hidden deck is not named as a copy either.
+    assert!(found.decks[0].slides.iter().all(|s| s.copies.is_empty()));
+    let found = ask(&k, "zeppelins");
+    assert_eq!(found.total, 2);
+    assert!(found.decks[0].slides.iter().all(|s| s.copies.len() == 1));
+}

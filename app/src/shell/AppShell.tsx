@@ -193,7 +193,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const problem = useWorkspace((s) => s.problem);
   const choosing = useWorkspace((s) => s.choosing);
   const whatsNew = useUpdates((s) => s.open);
-  const diagramsWork = useDiagramHost((s) => s.modal !== null || s.picker !== null || s.queue.length > 0 || s.pngs.length > 0);
+  const diagramsWork = useDiagramHost((s) => s.modal !== null || s.picker !== null || s.renaming !== null || s.queue.length > 0 || s.pngs.length > 0);
   const storyboarding = useStoryboard((s) => s.request !== null || s.choosing !== null);
   const numbering = useSlideNumbers((s) => s.open);
   const slidesDialog = storyboarding || numbering;

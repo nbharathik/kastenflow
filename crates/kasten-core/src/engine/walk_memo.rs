@@ -100,6 +100,13 @@ impl Kasten {
     /// when nothing has been counted as changed since (and the engine is told
     /// of outside changes), else from a walk.
     pub(super) fn walked_files(&self, endings: &[&str]) -> Result<Vec<FileStat>> {
+        // The list is kept whole, whoever asked for it first.
+        let mut found = crate::veil::scope::lifted(|| self.all_walked_files(endings))?;
+        crate::veil::scope::sift(&mut found, |file| &file.path);
+        Ok(found)
+    }
+
+    fn all_walked_files(&self, endings: &[&str]) -> Result<Vec<FileStat>> {
         let on = self.walk_memo.on.load(Ordering::Relaxed);
         let key = endings.join("\u{1}");
         let at = self.walk_changes();

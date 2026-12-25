@@ -86,6 +86,7 @@ fn exported(deck: &Deck, files: &Files, steps: StepsMode) -> (Package, Vec<Strin
     let refs = Refs::from_bibtex(&read("references.bib"));
     let options = Options {
         steps,
+        include_hidden: true,
         ..Options::default()
     };
     let made = export_with(deck, files, &options, Some(&refs)).unwrap_or_else(|e| panic!("{e}"));

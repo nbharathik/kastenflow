@@ -16,6 +16,7 @@ import type { BUNDLE_RULES } from "../../lib/vault/bundle-types";
 import type { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import type { HEALTH_RULES } from "../../lib/vault/health-types";
+import { HIDDEN_RULES } from "../../lib/vault/hidden-types";
 import type { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import type { PLAN_RULES } from "../../lib/vault/plan-types";
 import { MOVE_RULES } from "../../lib/vault/move-types";
@@ -56,7 +57,7 @@ type Passed =
   | "diagramPreview" | "diagramDraftSvg" | "createDiagram" | "importDiagram" | "saveDiagram" | "saveDiagramPreview" | "renameDiagram" | "moveDiagram"
   | "duplicateDiagram" | "restoreDiagram" | "animations" | "animation" | "createAnimation" | "editAnimation" | "trashAnimation" | "restoreAnimation"
   | "animationKnown" | "allowAnimation" | "animationsToDraw" | "proposals" | "acceptProposal" | "acceptProposalHunks" | "settleProposalPart"
-  | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "commitChanges" | "watch" | "importSource"
+  | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "trustedSessions" | "commitChanges" | "watch" | "importSource"
   | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage" | "trashAssets" | "restoreAssets"
   | "saveDownload" | "readSource" | "sources" | "highlights" | "allHighlights" | "addHighlight" | "editHighlight" | "removeHighlight"
   | "highlightCard" | "addHighlights" | "putBackHighlights" | "rereadHighlights" | "renameSource" | "trashSource" | "restoreSource" | "sourceNotes"
@@ -116,6 +117,7 @@ const RULES = {
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
   ...ANNOTATION_RULES,
+  ...HIDDEN_RULES,
   ...MOVE_RULES,
 } satisfies Partial<Record<Passed, "pass">> & Record<Exclude<MethodName, Passed>, Rule>;
 

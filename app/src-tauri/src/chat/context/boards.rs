@@ -5,6 +5,7 @@ use kasten_core::Kasten;
 use kasten_core::board::{BoardView, NodeView};
 
 use super::{Part, attr, cut, quoted};
+use crate::chat::veil;
 
 fn node_name(view: &BoardView, id: &str) -> String {
     let Some(node) = view.nodes.iter().find(|n| n.id == id) else {
@@ -66,7 +67,10 @@ fn board_body(view: &BoardView) -> String {
 
 pub(super) fn board(kasten: &Kasten, path: &str) -> Part {
     let (title, body) = match kasten.board(path) {
-        Ok(view) => (view.title.clone(), board_body(&view)),
+        Ok(view) => {
+            let view = veil::board_shown(&kasten.veil(), view);
+            (view.title.clone(), board_body(&view))
+        }
         Err(err) => (path.to_owned(), format!("(It could not be read: {err})")),
     };
     Part {

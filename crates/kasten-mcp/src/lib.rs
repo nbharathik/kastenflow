@@ -12,6 +12,7 @@ mod config_watch;
 pub mod decks;
 mod diagram_guide;
 pub mod diagram_words;
+mod door;
 mod groups;
 mod http;
 mod json_entry;

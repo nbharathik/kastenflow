@@ -196,9 +196,9 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "export",
             false,
-            "Writes the deck as a file beside it: `pptx` (editable PowerPoint with native shapes, text and pictures; warnings say what could not be written exactly), `markdown` (the outline) or `png` (a picture of each slide, up to 20, which needs a browser or the open app). PDF and HTML are written by the app itself (File, Download).",
+            "Writes the deck as a file beside it: `pptx` (editable PowerPoint with native shapes, text and pictures; warnings say what could not be written exactly, and how many hidden or backup slides stayed out: they go in only with `hidden`), `markdown` (the outline) or `png` (a picture of each slide, up to 20, which needs a browser or the open app). PDF and HTML are written by the app itself (File, Download).",
             object(
-                json!({ "deck": deck_property(), "format": { "type": "string", "enum": ["pptx", "markdown", "pdf", "png", "html"] } }),
+                json!({ "deck": deck_property(), "format": { "type": "string", "enum": ["pptx", "markdown", "pdf", "png", "html"] }, "hidden": { "type": "boolean", "description": "pptx only: put the hidden and backup slides in the file too, with their notes. Only when the person asks for it." } }),
                 &[],
             ),
         ),

@@ -148,7 +148,7 @@ pub(super) fn pages_of<'a>(notes: &'a [NoteMeta], folder: &str) -> Vec<&'a NoteM
         .filter(|n| {
             n.kind == "page"
                 && n.path.starts_with(&prefix)
-                && n.path.ends_with(".md")
+                && crate::note_name::is_note(&n.path)
                 && !in_templates(&n.path)
         })
         .collect();
@@ -179,7 +179,12 @@ pub(super) fn kept_props(page_text: &str) -> Map<String, Value> {
 /// when another file there has it (`names`, in lower case).
 fn free_rel(path: &str, folder: &str, ext: &str, names: &mut BTreeSet<String>) -> Result<String> {
     let base = path.rsplit('/').next().unwrap_or_default();
-    let stem = base.strip_suffix(ext).unwrap_or(base);
+    // A page is kept as `.md`, whatever ending it has.
+    let stem = match ext {
+        crate::note_name::NOTE_EXT => crate::note_name::without_ending(base),
+        _ => base.strip_suffix(ext).unwrap_or(base),
+    };
+    let base = format!("{stem}{ext}");
     let mut rel = format!("{folder}/{base}");
     let mut k = 2;
     while names.contains(&rel.to_lowercase()) {

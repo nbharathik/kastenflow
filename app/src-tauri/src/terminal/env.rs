@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use kasten_core::guard::COPY_OF_ENV;
 
-use crate::chat::cli::env::scrubbed;
+use crate::chat::cli::env::{git_kept_out, scrubbed};
 use crate::plugins::latex::proc::sensitive;
 
 /// Kept for an agent beside what the chat's agents get: where Codex keeps its
@@ -65,6 +65,9 @@ pub fn build(
     if let Some(worker) = worker {
         put("KASTEN_AGENT", worker.client);
         put("KASTEN_SESSION", worker.session);
+        if let Some((name, value)) = git_kept_out(vault) {
+            put(&name, &value);
+        }
         if let Some(original) = worker.copy_of {
             put("KASTEN_SAFE", "1");
             put(COPY_OF_ENV, &original.to_string_lossy());

@@ -9,6 +9,7 @@ import { titleAndText, type Clip } from "../../pages/page/title-paste";
 import { setPagePass } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
+import { titleSettled, typeTitle, useTypedTitles } from "./typed-title";
 import { rememberHeader } from "./value-steps";
 
 export function usePageHeader(loaded: LoadedNote, session: PageSession, journal: boolean, editor: RefObject<PageEditorHandle | null>, editorReady: number) {
@@ -30,8 +31,10 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
 
   const onHeader = (key: MetaKey, value: string | null) => {
     setHeader((h) => ({ ...h, [key]: value ?? "" }));
-    if (key === "title") typedTitle.current = value ?? "";
-    else {
+    if (key === "title") {
+      typedTitle.current = value ?? "";
+      typeTitle(session, typedTitle.current);
+    } else {
       rememberHeader(key, header[key], value ?? "", typedTitle.current, () => session.path);
       session.editHeader(key, value);
     }
@@ -40,10 +43,13 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
   const onTitleDone = () => {
     const title = typedTitle.current.trim();
     if (!title) return setHeader((h) => ({ ...h, title: committed.current }));
-    if (title === committed.current) return;
-    committed.current = title;
-    session.rename(title);
-    void session.flush();
+    const { typed } = useTypedTitles.getState();
+    if (title !== committed.current) {
+      committed.current = title;
+      session.rename(title);
+    } else if (!session.busy) return titleSettled(session, typed);
+    // The tab and the sidebar go on with what was typed until the vault has it.
+    void session.flush().then(() => titleSettled(session, typed));
   };
 
   const onTitlePaste = (clip: Clip, whole: boolean) => {
@@ -67,6 +73,15 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
     });
     return () => setPagePass(session, null);
   }, [session, journal]);
+
+  // A page that is left while its title is typed: the same, once that is written.
+  useEffect(
+    () => () => {
+      const { typed } = useTypedTitles.getState();
+      if (typed?.session === session) void session.flush().then(() => titleSettled(session, typed));
+    },
+    [session],
+  );
 
   // Enter in the title of a page whose editor is still loading: the text takes the keyboard once it is there,
   // if the title still has it.

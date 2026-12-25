@@ -68,7 +68,11 @@ impl Kasten {
         // Off where the page would be made (its project's key, else the vault's
         // plugin): the agent is told to ask the person.
         let folder = match (project_for(op), parent) {
-            (Some(project), _) => Some(crate::slug::slugify(&project)),
+            (Some(project), None) => Some(crate::project_names::project_folder_in(
+                &self.vault,
+                &project,
+            )?),
+            (Some(project), Some(_)) => Some(crate::slug::slugify(&project)),
             (None, Some(parent)) => super::boards::project_of(parent),
             (None, None) => None,
         };

@@ -9,6 +9,7 @@ import { useShallow } from "zustand/shallow";
 import { lazyNow } from "../../../lib/lazy-now";
 import { ErrorState } from "../../../ui/States";
 import { useShell } from "../../../lib/store";
+import { holdForShow } from "../../browser/show";
 import { useOverWindow } from "../../../lib/use-over-window";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
@@ -18,6 +19,7 @@ import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { PageComments } from "../../pages/comments/PageComments";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
@@ -219,6 +221,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const frame = useRef<HTMLDivElement>(null);
   const presenting = usePresenting(frame) !== null;
   useOverWindow(frame, presenting);
+  // The chat's button, notices and web pages in other panes keep out of the show.
+  useEffect(() => {
+    if (presenting) return holdForShow();
+  }, [presenting]);
   /** "/smart page" in the editor: the page keeps the layout in its frontmatter. */
   const keepSmart = useCallback(() => setLayout(session, "layout", "sections"), [session]);
   const scroller = useCallback(() => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null, []);
@@ -324,6 +330,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}
             files={files}
+            mark={<HiddenMark path={session.path} className="kasten-page-mark" iconClass="size-[18px]" />}
             spellCheck={spellcheck}
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
@@ -343,7 +350,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} path={session.path} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {showProps && !peek && !smartOn && <BelongsHere note={live} client={client} body={typed} root={bodyRoot} />}
           {journal && !compact && <TodayStrip path={session.path} />}

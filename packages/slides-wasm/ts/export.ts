@@ -6,7 +6,7 @@ import type { Deck } from "./generated/index.ts";
 export interface ExportOptions {
   /** Write the speaker notes (default true). */
   notes?: boolean;
-  /** Keep hidden and backup slides, still hidden in the file (default true). */
+  /** Keep hidden and backup slides, still hidden in the file (default false: whoever has the file can show them). A warning says how many stay out or go in. */
   includeHidden?: boolean;
   /**
    * What a slide with steps becomes: `expand` (the default) is a slide for each state, in order,

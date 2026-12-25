@@ -8,7 +8,7 @@ import { dayFrom } from "../../../lib/dates";
 import { useShell } from "../../../lib/store";
 import { projectFolderOf } from "../../tags/model";
 import { flushPath, pageFor } from "../../workspace/page/open-page";
-import { keepLayout, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
+import { keepLayout, noteLayoutBeforeSmart, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
 import { settingValues } from "../../../lib/vault/smart-types";
@@ -17,7 +17,7 @@ import { setSmartSide } from "../use-smart-side";
 import { type AuthorBackend, type MadeSmart, sentence, tauriAuthorBackend } from "./backend";
 import { buildExportHtml } from "./export-html";
 import { snapshotOf, wasShown } from "./snapshot";
-import { EXPORT_DONE, EXPORT_NEEDS_VIEW, NEEDS_APP } from "./words";
+import { EXPORT_DONE, EXPORT_NEEDS_VIEW, KEPT_CODE, NEEDS_APP } from "./words";
 
 const say = (text: string) => useWorkspace.getState().toast(text);
 const desktop = (backend?: AuthorBackend) => backend !== undefined || inTauri();
@@ -58,18 +58,22 @@ export async function turnIntoSmartPage(path: string, starter: string, backend?:
   }
   const author = backend ?? tauriAuthorBackend;
   const session = pageFor(path);
+  const was = session && usePageLayouts.getState().of.get(session)?.layout;
   try {
     if (session) {
+      noteLayoutBeforeSmart(session);
       keepLayout(session, { ...usePageLayouts.getState().of.get(session), layout: "smart" });
       session.editHeader("layout", "smart");
       await flushPath(path);
     }
-    await author.turnInto(path, starter);
+    const made = await author.turnInto(path, starter);
     setSmartSide(pageKey(path), "smart");
     await reloadLists();
+    // It was a smart page before: its code is never replaced, so what was picked is not what shows.
+    if (made?.files === 0) say(KEPT_CODE);
     return true;
   } catch (err) {
-    if (session) setLayout(session, "layout", null);
+    if (session) setLayout(session, "layout", was ?? null);
     say(`The page could not be turned into a smart page: ${sentence(err)}`);
     return false;
   }

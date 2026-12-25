@@ -78,12 +78,12 @@ fn every_page_of_a_hidden_slide_goes_with_it() {
     let mut deck = deck_of(&[2, 1]);
     deck.slides[1].hidden = true;
     deck.slides[2].backup = true;
-    assert_eq!(pages(&deck, &Options::default()).len(), 1 + 3 + 2);
-    let lean = Options {
-        include_hidden: false,
+    let whole = Options {
+        include_hidden: true,
         ..Options::default()
     };
-    assert_eq!(places(&pages(&deck, &lean)), [(0, Some(0))]);
+    assert_eq!(pages(&deck, &whole).len(), 1 + 3 + 2);
+    assert_eq!(places(&pages(&deck, &Options::default())), [(0, Some(0))]);
 }
 
 #[test]

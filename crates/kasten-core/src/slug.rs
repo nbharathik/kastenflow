@@ -61,6 +61,15 @@ pub fn windows_device(name: &str) -> bool {
         || numbered("lpt")
 }
 
+/// Whether a coding agent takes a file of this name (without `.md`), in any case, for its rules when it works in the
+/// folder: `CLAUDE.md`, `AGENTS.md`. A page about Claude is no such file, so no new page is given the name.
+pub(crate) fn read_as_rules(name: &str) -> bool {
+    matches!(
+        name.to_lowercase().as_str(),
+        "claude" | "claude.local" | "agents" | "gemini"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

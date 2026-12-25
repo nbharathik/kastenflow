@@ -253,3 +253,31 @@ fn saying_what_is_already_so_changes_and_commits_nothing() {
         .unwrap();
     assert_eq!(head(&k), head_before);
 }
+
+#[test]
+fn a_project_is_found_as_it_is_written_and_a_slip_is_told_what_comes_close() {
+    let t = dev_vault();
+    let root = t.vault.root().join("projects");
+    for (folder, title) in [("garden", "Garden plan"), ("My Trip", "My Trip")] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+        let page = format!("---\ntitle: {title}\n---\n");
+        std::fs::write(root.join(folder).join("_project.md"), page).unwrap();
+    }
+    std::fs::create_dir_all(root.join("no-page")).unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    for (name, folder) in [
+        (" Garden ", "garden"),
+        ("My Trip", "My Trip"),
+        ("my-trip", "My Trip"),
+    ] {
+        assert_eq!(k.project_folder(name).unwrap(), folder, "{name}");
+    }
+    let said = |name: &str| k.project_folder(name).unwrap_err().to_string();
+    let garden = "Close to it: garden (“Garden plan”)";
+    assert_eq!(said("gardn"), format!("No project called gardn. {garden}"));
+    assert!(said("Garden plan").ends_with(garden));
+    assert_eq!(said("holiday"), "No project called holiday");
+    // A folder without a project's page is no project.
+    assert_eq!(said("no-page"), "No project called no-page");
+    assert_eq!(said("../x"), "Not a project folder: ../x");
+}

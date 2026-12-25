@@ -44,6 +44,8 @@ export interface PageHeaderProps {
   fresh?: boolean;
   /** Keeps a picture with the vault for a cover, and shows kept pictures. */
   files?: { save: (file: File) => Promise<string>; url: (src: string) => string };
+  /** A quiet mark beside the title, such as "Hidden from AI". */
+  mark?: ReactNode;
   /** The page's date (`YYYY-MM-DD`), shown as a chip beside the title. */
   date?: string | null;
   /** Typing `@` in the title offers dates; a pick sets the page's date, and
@@ -56,7 +58,7 @@ export interface PageHeaderProps {
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, mayFocusTitle, customize, place, onAddProperty, fresh, files, date, onDate, weekStart, spellCheck = true }: PageHeaderProps) {
+export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, mayFocusTitle, customize, place, onAddProperty, fresh, files, mark, date, onDate, weekStart, spellCheck = true }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
   const [customizing, setCustomizing] = useState(false);
@@ -175,6 +177,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
               spellCheck={spellCheck}
             />
           </h1>
+          {mark}
           {date && (
             <div className="kasten-page-date-slot">
               <span className="kasten-page-date" role="group" aria-label={`Date: ${longDay(date)}`}>

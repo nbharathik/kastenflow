@@ -146,8 +146,10 @@ describe("views that were added", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add view" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: kind }));
   };
+  // The bar's one menu has what is done with the view as a whole.
   const choose = async (view: string, item: string) => {
-    fireEvent.click(await screen.findByRole("button", { name: `Options of ${view}` }));
+    await waitFor(() => expect(tab(view).getAttribute("aria-selected")).toBe("true"));
+    fireEvent.click(await waitFor(() => within(document.querySelector<HTMLElement>(".kasten-project-view-bar")!).getByRole("button", { name: "More" })));
     fireEvent.click(await screen.findByRole("menuitem", { name: item }));
   };
 
@@ -170,6 +172,24 @@ describe("views that were added", () => {
     localStorage.clear();
     await open();
     expect(await screen.findByRole("tab", { name: "Gallery" })).toBeTruthy();
+  });
+
+  it("keep an order by hand", async () => {
+    // Pages are told apart by their ids there.
+    const files = Object.entries(SEED).map(([path, text], i) => [path, text.startsWith("---\n") && !text.includes("\nid:") ? text.replace("---\n", `---\nid: n-${i}\n`) : text]);
+    vault = new MemoryVault(Object.fromEntries(files));
+    await state().connect({ client: vault });
+    await open();
+    await add("List");
+    const list = await screen.findByRole("grid");
+    const shown = () => within(list).getAllByRole("checkbox").map((box) => box.getAttribute("aria-label")!.slice("Pick ".length));
+    await waitFor(() => expect(shown().length).toBeGreaterThan(1));
+    const [first, second] = shown();
+    list.focus();
+    fireEvent.keyDown(list, { key: "Home" });
+    fireEvent.keyDown(list, { key: "ArrowDown", altKey: true });
+    await waitFor(() => expect(shown().slice(0, 2)).toEqual([second, first]));
+    await waitFor(async () => expect((await views())[0]!.order).toHaveLength(shown().length));
   });
 
   it("take a filter from the bar and save it", async () => {

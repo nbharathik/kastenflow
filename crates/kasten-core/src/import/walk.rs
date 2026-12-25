@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use super::ImportKind;
+use super::compose::composed;
 use crate::error::{Error, Result};
 
 /// One file in the folder.
@@ -150,7 +151,7 @@ fn source_file(rel: String, abs: PathBuf, meta: &fs::Metadata) -> SourceFile {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as u64);
     SourceFile {
-        rel,
+        rel: composed(&rel).into_owned(),
         abs,
         size: meta.len(),
         modified,

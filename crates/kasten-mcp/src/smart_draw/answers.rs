@@ -140,12 +140,15 @@ pub(super) fn answer(
     asks: &[String],
     known: &mut BTreeMap<String, Value>,
 ) {
+    // The page draws its answers into a picture, where no name can be taken out any more: they go in without what is
+    // hidden from AI.
+    let veil = k.veil();
     let mut held: usize = known.values().map(|v| v.to_string().len()).sum();
     for ask in asks {
         let mut said = match call_of(ask).and_then(|call| value(k, page, &call)) {
             None => refusal("bad_request", "That call is not one the app knows."),
             Some(Err(message)) => refusal("refused", &message),
-            Some(Ok(value)) => json!({ "value": value }),
+            Some(Ok(value)) => json!({ "value": veil.clean(value) }),
         };
         let size = said.to_string().len();
         if size > MAX_ANSWER_BYTES || held + size > TOGETHER {

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::chat::cli::args::{
     CLAUDE_FILE_TOOLS, claude_args, opencode_args, opencode_config, opencode_env,
@@ -530,4 +530,48 @@ fn what_is_said_of_live_blocks_goes_on_the_same_plain_line() {
             args[at + 1]
         );
     }
+}
+
+#[test]
+fn a_vault_that_names_programs_gives_the_agents_no_git() {
+    use crate::chat::cli::env::git_kept_out;
+    let v = crate::chat::tests::vault();
+    v.kasten.start_history().unwrap();
+    assert_eq!(git_kept_out(&v.dir), None, "a history of the app's own");
+    let config = v.dir.join(".git/config");
+    let held = std::fs::read_to_string(&config).unwrap();
+    let ran = v.dir.join("ran");
+    std::fs::write(
+        &config,
+        format!(
+            "{held}[core]\n\tfsmonitor = \"touch '{}'; false\"\n",
+            ran.display()
+        ),
+    )
+    .unwrap();
+    let kept = git_kept_out(&v.dir).expect("git is kept out");
+    assert_eq!(kept.0, "GIT_DIR");
+    if cfg!(windows) {
+        return;
+    }
+    // Nothing to try it with where there is no git.
+    if let Ok(out) = std::process::Command::new("git")
+        .arg("status")
+        .current_dir(&v.dir)
+        .env(&kept.0, &kept.1)
+        .output()
+    {
+        assert!(!out.status.success());
+        assert!(!ran.exists(), "git started what the vault names");
+    }
+}
+
+#[test]
+fn a_git_command_of_claude_code_is_asked_about() {
+    use crate::chat::cli::args::{claude_settings, with_settings};
+    let ask = claude_settings()["permissions"]["ask"].clone();
+    assert!(ask.as_array().unwrap().contains(&json!("Bash(git:*)")));
+    let args = with_settings(claude_args("mcp.json", Some("abc")), "settings.json");
+    let at = args.iter().position(|a| a == "--settings").unwrap();
+    assert_eq!(args[at + 1], "settings.json");
 }

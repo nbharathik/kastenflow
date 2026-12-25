@@ -2,12 +2,14 @@
 // They are given out again by `ui-state.ts`, which is where the rest of the editor takes them from.
 
 import type { ExportOptions, TransitionKind } from "@kasten-slides/wasm";
+import type { ReactNode } from "react";
 
 import type { AnimationsAs } from "../export/animation-pictures.ts";
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
 import type { Room } from "./chrome/room.ts";
 import type { TextHandle } from "./text-handle.ts";
+import type { IconName } from "./ui/Icon.tsx";
 
 export type ViewMode = "edit" | "outline" | "grid";
 /** What a new slide starts from: nothing on it, the layout of the slide shown, or the deck's own default layout. */
@@ -204,7 +206,7 @@ export interface EditorActions {
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
    * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs; scope?: PngOptions["scope"] }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs; scope?: PngOptions["scope"]; includeHidden?: boolean }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
@@ -230,6 +232,10 @@ export interface EditorActions {
    * that sees the person leave full screen some other way calls `ui.setFullScreen(false)`.
    */
   fullScreen?(on: boolean): void | Promise<void>;
+  /** The host's own rows for the File menu, about the deck's file as the host keeps it. Asked for each time the menu opens. */
+  fileItems?(): { id: string; label: string; description?: string; icon?: IconName; run(): void }[];
+  /** What the host shows after the deck's name in the title bar, such as a quiet mark. */
+  titleMark?: ReactNode;
 }
 
 /** See `EditorUi.memory`. */

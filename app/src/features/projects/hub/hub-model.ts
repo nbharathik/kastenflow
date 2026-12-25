@@ -69,7 +69,8 @@ export function filterProjects(list: readonly ProjectSummary[], query: HubQuery,
   return list.filter((s) => {
     if (s.archived !== query.archived) return false;
     if (query.status !== "all" && s.status !== WANTS[query.status]) return false;
-    if (query.focus === "overdue" && overdueOf(s) === 0) return false;
+    // As the count beside it: what is done does not press any more.
+    if (query.focus === "overdue" && (s.status === "Done" || overdueOf(s) === 0)) return false;
     if (query.focus === "review" && !s.reviewDue) return false;
     if (query.focus === "stale" && !isStale(s, now)) return false;
     if (words.length === 0) return true;

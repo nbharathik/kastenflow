@@ -85,3 +85,52 @@ fn every_file_the_app_serves_as_the_kit_is_here_too() {
         assert!(page::CLOSED.contains(part), "{part}");
     }
 }
+
+/// A picture cannot be cleaned afterwards, so nothing hidden may reach the browser.
+#[test]
+fn what_is_hidden_from_ai_is_not_in_what_is_drawn() {
+    use kasten_core::agent::Session;
+
+    let dir = std::env::temp_dir().join(format!("kasten-drawn-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("cards")).unwrap();
+    std::fs::write(
+        dir.join("cards/quokka-ledger.md"),
+        "---\nid: 01HIDDENPAGE00000000000001\ntitle: Quokka ledger\ntags: [money]\nhidden_from_ai: true\n---\nSecret sum\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("cards/plain.md"),
+        "---\nid: 01SHOWNPAGE000000000000001\ntitle: Plain\ntags: [money]\nrelated: \"[[Quokka ledger]]\"\n---\nSee [[Quokka ledger]].\n",
+    )
+    .unwrap();
+    let k = Kasten::open(&dir).unwrap();
+    let now = kasten_core::Instant::now();
+    k.set_plugin_enabled(&kasten_core::history::Actor::Human, "smart", true, now)
+        .unwrap();
+    let made = crate::tools::call_for_page(
+        &k,
+        &Session::start("test", now),
+        "smart_create",
+        json!({ "title": "Sums", "files": [
+            { "path": "index.html", "content": "<p>From [[Quokka ledger]]</p>" },
+        ] }),
+    )
+    .unwrap();
+    let note = k.read(made["result"]["page"].as_str().unwrap()).unwrap();
+    let asks = ["[\"query\",{\"tag\":\"money\"}]".to_owned()];
+    let drawn = || {
+        let page = page::Page::load(&k, &note, None).unwrap();
+        let mut known = BTreeMap::new();
+        answers::answer(&k, &note, &asks, &mut known);
+        page.html(&json!({ "event": "init" }), &known, true)
+    };
+    let html = k.for_ai(|_| drawn());
+    // Both the page's own words and its answer spoke of the hidden page.
+    assert!(html.contains("Plain") && html.matches("hidden page ").count() >= 2);
+    for word in ["Quokka", "quokka", "Secret", "01HIDDENPAGE"] {
+        assert!(!html.contains(word), "{word}");
+    }
+    drop(k);
+    let _ = std::fs::remove_dir_all(&dir);
+}

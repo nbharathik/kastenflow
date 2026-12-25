@@ -101,7 +101,8 @@ export function useHomeKeys(root: RefObject<HTMLElement | null>): void {
       if (!el || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       const inside = target !== null && el.contains(target);
-      const nowhere = target === document.body || target === null;
+      // The window, or the part of it Home stands in: G then H puts the focus on that.
+      const nowhere = target === null || (!inside && target.contains(el));
       if ((!inside && !nowhere) || !inFocusedPane(el) || modalOpen()) return;
       if (inside && target.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
       const go = (to: HTMLElement | null) => {

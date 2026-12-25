@@ -266,7 +266,7 @@ impl Store for FolderStore {
         fs::read(real).map_err(|e| StoreError::Io(e.to_string()))
     }
 
-    fn make_pptx(&mut self, deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    fn make_pptx(&mut self, deck: &Deck, hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         // A citation is written as the editor draws it, from the `.bib` files in the folder.
         let refs = crate::refs::in_folder(self.root());
         let made = export_with(
@@ -274,6 +274,7 @@ impl Store for FolderStore {
             &Pictures(&self.folder),
             &Options {
                 today: Some(crate::deckfile::today()),
+                include_hidden: hidden,
                 ..Options::default()
             },
             refs.as_ref(),

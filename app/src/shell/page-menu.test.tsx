@@ -50,6 +50,7 @@ describe("the page menu's structure", () => {
       "Merge into…",
       "Save as template",
       "Lock for agents",
+      "Hide from AI",
       "-",
       "> View",
       "  Show Markdown file",

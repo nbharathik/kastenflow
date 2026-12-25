@@ -23,9 +23,9 @@ const OPEN = new Set<ReviewGroup["id"]>(["overdue", "inbox", "begun", "reviews"]
 /** Pages named for one agent; the rest are counted. */
 const PAGES_NAMED = 12;
 
-/** The page's title: the kind (or the project) and the last day, with a number when the name is taken. */
+/** The page's title: the last day, then the kind (or the project), so that a narrow list still tells one from the next; with a number when the name is taken. */
 export function reviewTitle(period: ReviewPeriod, notes: readonly Pick<NoteMeta, "title">[], project?: string): string {
-  const base = period.kind === "project" ? `Review of ${project ?? "the project"} ${period.to}` : `${KIND_WORD[period.kind]} review ${period.to}`;
+  const base = period.kind === "project" ? `${period.to} Review of ${project ?? "the project"}` : `${period.to} ${KIND_WORD[period.kind]} review`;
   const taken = new Set(notes.map((n) => n.title.toLowerCase()));
   for (let n = 1; ; n++) {
     const title = n === 1 ? base : `${base} (${n})`;
