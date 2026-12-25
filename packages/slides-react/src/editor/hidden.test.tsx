@@ -32,8 +32,10 @@ async function open() {
   const journal = memoryJournal();
   host.recovery = journal;
   const told: { session: EditorSession | null; ui: EditorUi | null }[] = [];
+  /** Counts the times the host says that the deck's pane is in use again. */
+  let used = 1;
   const tab = (mode: "visible" | "hidden", closed = false) => (
-    <Activity mode={mode}>{closed ? null : <SlidesEditor text={text} host={host} autoFocus focusKey={1} onSession={(session, ui) => told.push({ session, ui })} />}</Activity>
+    <Activity mode={mode}>{closed ? null : <SlidesEditor text={text} host={host} autoFocus focusKey={used} onSession={(session, ui) => told.push({ session, ui })} />}</Activity>
   );
   const view = render(tab("visible"));
   await waitFor(() => expect(view.container.querySelector(".ks-stage")).not.toBeNull(), { timeout: 30_000 });
@@ -44,7 +46,11 @@ async function open() {
     if (mode === "hidden") act(() => (document.activeElement as HTMLElement).blur());
     await act(async () => {});
   };
-  return { session: told[0]!.session!, ui: told[0]!.ui!, told, host, journal, go, container: view.container };
+  const useAgain = () => {
+    used += 1;
+    return go("visible");
+  };
+  return { session: told[0]!.session!, ui: told[0]!.ui!, told, host, journal, go, useAgain, container: view.container };
 }
 
 describe("a deck in a tab that is hidden and shown again", () => {
@@ -90,6 +96,22 @@ describe("a deck in a tab that is hidden and shown again", () => {
     await go("hidden");
     await go("visible");
     expect(document.activeElement).toBe(container.querySelector(".ks-stage"));
+  });
+
+  it("gives the keys to the text box left open, not to the slide, when its pane is in use again", async () => {
+    const { session, ui, useAgain } = await open();
+    act(() => session.slides.add({ layout: "blank" }));
+    act(() => addTextBoxNow({ session, ui }));
+    const view = viewOfHandle(ui.state.text!)!;
+    // A press on a tab of the other pane takes the focus, and leaves the box as it is.
+    const tabs = document.createElement("button");
+    tabs.dataset["ksKeepFocus"] = "";
+    document.body.append(tabs);
+    act(() => tabs.focus());
+    expect(session.state.editing).not.toBeNull();
+    await useAgain();
+    expect(view.hasFocus()).toBe(true);
+    tabs.remove();
   });
 
   it("keeps an open text box open, with its caret, what is selected in it and its own undo", async () => {

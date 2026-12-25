@@ -1,5 +1,5 @@
 // When an editor takes the keys: as it opens, whenever its host says it is in use again, and as its tab is shown again after it was hidden. The
-// first two give them to the editor's home. The last gives them back to the place that had them: words meant for the speaker notes must
+// first two give them to the text box that is open, else to the editor's home. The last gives them back to the place that had them: words meant for the speaker notes must
 // not go to the slide, where a letter opens the selected text box.
 
 import { type FocusEvent, type RefObject, useEffect, useLayoutEffect, useRef } from "react";
@@ -71,7 +71,11 @@ export function useTakeKeys(root: RefObject<HTMLElement | null>, ui: EditorUi, a
     asked.current = { autoFocus, focusKey };
     if (back) {
       if (autoFocus || focusKey) goBack(last.current, root.current, ui);
-    } else if ((autoFocus && autoFocus !== was.autoFocus) || (focusKey && focusKey !== was.focusKey)) focusHome(root.current);
+    } else if ((autoFocus && autoFocus !== was.autoFocus) || (focusKey && focusKey !== was.focusKey)) {
+      // A text box left open beside another pane is written in further; on the slide, what is typed would go nowhere.
+      if (ui.state.text) ui.state.text.focus();
+      else focusHome(root.current);
+    }
   }, [autoFocus, focusKey]);
 
   // As the focus leaves, the caret is still where it was.
