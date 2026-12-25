@@ -89,11 +89,11 @@ Colours and letters are named (`text`, `accent`, `good`) and come from the slide
 
 ## What an agent is told
 
-After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its
-steps, each mistake with its line, and what to put right, such as words outside the picture, words over other words, text too
-small to read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one that is very long. With it comes a sheet of
-small pictures: the start, the middle and the end of each step. When the program does not run, what was noticed before the mistake is
-told with it: a table asked for by a wrong name is often the reason.
+After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its steps,
+each mistake with its line, and what to put right, such as words outside the picture, words over other words, text too small to
+read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one
+that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
+not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
 
 ## How it is kept safe
 

@@ -62,7 +62,8 @@ it in words for an agent.
 
 ## The frame
 
-`setFrameSource` says where the frame's page comes from. By default it is written into the frame (`srcdoc`). The desktop app's policy lets no
+`setFrameSource` (from `@kasten-slides/animation/frame-source`, a small module of its own, so a window can call it when it starts) says
+where the frame's page comes from. The library and the parser of JavaScript are loaded with the first program that runs. By default it is written into the frame (`srcdoc`). The desktop app's policy lets no
 script run that way, so there it is served by the app's closed `smart` scheme (`app/src/features/animations/setup.ts`,
 `app/src-tauri/src/smart/animation.rs`). The page is two frames: the outer one holds the policy that lets the inner one load nothing
 and go nowhere, and hands messages on. The files of `runner/` are put into both by `src/runner-source.ts` and by the app in the same way.

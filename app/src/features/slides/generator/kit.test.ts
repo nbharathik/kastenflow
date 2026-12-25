@@ -190,6 +190,8 @@ describe("the runner", () => {
       }
       return append.call(this, node) as T;
     };
+    // The seal changes the page for good, so it is tried in a browser (`scripts/animation-walls.mjs`) and only asked for here.
+    Object.assign(window, { __seal: () => {} });
     new Function("window", "document", "console", source("runner.js"))(window, document, window.console);
     return {
       heard,
@@ -201,8 +203,9 @@ describe("the runner", () => {
     };
   }
 
-  it("is served as three files and the page names the other two", () => {
+  it("is served with the seal and the kit, and every script has the word of this one answer", () => {
     const page = source("runner.html");
+    expect(page).toContain('src="seal.js"');
     expect(page).toContain('src="kit.js"');
     expect(page).toContain('src="runner.js"');
     expect(page).not.toMatch(/https?:|<link|<img|<iframe/);
