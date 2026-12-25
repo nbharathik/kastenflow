@@ -3,6 +3,7 @@
 // never sees GitHub, a note or the token: requests to any other place, or
 // outside this folder, are none of its business.
 
+import { keepShared } from "./app/shared";
 import { DiskStore } from "./store/idb";
 import { CACHE, DATABASES } from "./store/names";
 
@@ -63,11 +64,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(caches.open(cacheName).then(async (cache) => (await cache.match(file)) ?? fetch(request)));
 });
 
-/** Something shared from another app waits in a small store of its own until the page takes it. Its words never go into an address. */
+/** Something shared from another app waits in a small store of its own until the person adds or discards it. Its words never go into an address. */
 async function share(request: Request): Promise<Response> {
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? "").slice(0, 100_000);
   const store = new DiskStore(DATABASES.shared, ["shared"]);
-  await store.write([{ table: "shared", key: "last", value: { title: text("title"), text: text("text"), url: text("url") } }]);
+  await keepShared(store, { title: text("title"), text: text("text"), url: text("url") });
   return Response.redirect(at("./?shared"), 303);
 }

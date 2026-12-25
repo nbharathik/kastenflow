@@ -152,7 +152,7 @@ again on the new computer. More ways to back up are under
 - Every project page opens with its own home: a summary, a quick note, its pages, its whiteboards, to-dos and what changed lately. A kanban of its tasks and more sections are there to turn on.
 - Tasks gathers every to-do from every page, and every page tagged `#task`, in one list: **Today**, **Upcoming**, **All**, **By project** and **Done**. The display button groups **All** by status, day, project or page, or shows the task pages as a board; the filter button narrows the list by place and day, and `/` finds by words. Type the next one on the last line of a group (C goes there): it goes to that page, project or day, and "Call Anna friday 3pm" gets its day. Space ticks, → shows the task beside the list, X picks, and S, D, M and T change the status, day, place and tag of everything picked, with one Undo. **Move to today** beside Overdue moves all that is late. End a to-do with "every monday", "every 2 weeks" or "every month on the 1st" and ticking it writes the next one.
 - Wherever a day goes, type it as you would say it: "2 oct", "tomorrow", "next friday", "in 3 weeks", "24.12." or "24/12/2026" in the order you are used to. What was understood shows below before you press Enter, ↓ goes into the small calendar there, and Esc leaves everything as it was. Text that is no day is not saved: the field keeps it, marked in red, and says so. A day typed over one with a time keeps the time. In the date filters of **All notes** "1 sep" is the last 1 September, as they are about when a page was made.
-- The Calendar is your notes by day: each day's journal, dated notes and to-dos, and the pages that mention the day, as a month, a week or an agenda. Click a day to open its journal; its + adds a to-do, a task, a note or a page there. Drag a note to reschedule it. The week's **Hours** button (H) lays it out by the hour, with timed events and to-dos like `@14:00` on their hours.
+- The Calendar is your notes by day: each day's journal, dated notes and to-dos, and the pages that mention the day, as a month (M), a week (W) or an agenda (A). Click a day to open its journal; its + adds a to-do, a task, a note or a page there. A press on the ring ticks a to-do, and dragging a to-do or a note gives it another day. One that repeats shows its next times faintly. By keys: the arrows go from day to day, Page Up and Page Down turn the page, T is today, C adds a to-do. Enter goes into a day, ↑ and ↓ go through what is on it, Alt with an arrow moves it, Space ticks it, Backspace takes a to-do's day away, and Esc goes back to the day. The week's **Hours** button (H) lays it out by the hour, with timed events and to-dos like `@14:00` on their hours, and its **Plan** button (P) shows the to-dos without a day beside it, to be dragged onto one.
 - Subscribed calendars (the desktop app): Settings → Calendar → Subscribe… (or **Subscribe to a calendar…** in the palette) takes a Google, Outlook, iCloud or other calendar's `.ics` address (`webcal://` works too) and shows its events on the Calendar, in the journal's On this day and in Home's Today. They are read-only: nothing is written to your notes or sent back to the calendar. The address is a secret, since anyone who has it can read the calendar, so KastenFlow keeps it in your system's keychain. Click an event for its details; **Make meeting note** makes a page from your meeting template, with the event's link, only when you ask. Drag an event onto a day of the Calendar or of the journal (its list of days, its month, or its page) to make that note for that day, or press **Note for a day…** in the event's details: the notice has **Undo**, and the event itself never moves. The feeds are fetched through your computer's proxy settings, if it has any; a proxy that wants a sign-in or is down is said in words, without the address. A repeating event whose later runs were changed ("this and following events" in Google or Outlook) shows the new time from that day on.
 
 **Think visually.**
@@ -193,7 +193,7 @@ again on the new computer. More ways to back up are under
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options. A new name goes into every page that has the option, as one change with **Undo**. A page that holds a removed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
 - **Collections** keep a search under a name, in the `views` folder. In Search or **All notes**, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
-- The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
+- The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint circle. Click a page to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a faint circle to make that page, drag a page onto another to link it, and drag it onto empty space to make a page linked from it; Undo takes either back. Show the whole vault, one project, or the pages around one page, and filter by pages with no links, missing pages, kind or tag. Type a title in **Find** and press Enter to go to it, and Enter again to open it. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
   - A review opens filled in, from the vault's own history and files: the pages written and changed, journal days, to-dos ticked, projects that moved on, and what agents changed. Below that are the open ends: to-dos whose day has passed, the Inbox's count, and pages begun and left. **Ahead** has what is due next, decisions (pages tagged `#decision`) and a few highlights to revisit. At most three plain questions follow, for you to answer or leave.
   - Everything is kept at first: untick what you do not want, and **Save as note** writes it as an ordinary page. Opening a review changes nothing; a page is written only when you press the button. **Mark the review done** only notes the day: in this window, or for a project on its own page.
@@ -220,12 +220,14 @@ again on the new computer. More ways to back up are under
 - Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` All notes, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
 - When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
+- F8 (or Ctrl+;) puts one or two letters on everything in view that can be pressed: buttons, links, tabs, rows, fields. Type them and it is pressed, so nothing needs a mouse. It works while you write, in a window such as Settings, in an open menu, with two panes and in a deck. Backspace takes a letter back; Escape, a click or a scroll takes the letters away. Settings → Keyboard shortcuts changes the key.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
 
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
+- **Read aloud** (**Read this page aloud** in the ••• menu, the speaker over selected words, or the palette) has a voice of your computer read a page to you, with the sentence marked as it goes. Nothing is sent anywhere, and it shows only where the computer has a voice. See [Read aloud](pages.md#read-aloud).
 - **Focus mode** (Ctrl+Shift+\\, or the palette) leaves only the page: the sidebar, the tabs, the row above the page, the right panel and the status bar go, and the text stays where it was. The same key or Esc brings them back.
 - Settings → Appearance → **Around the page** sets how close the rows stand in the sidebar and in lists and tables (**Comfortable** or **Compact**), and whether there is a status bar.
 - Settings → Appearance → **Easy to read** has stronger contrast, more space between lines and letters in pages, underlined links and larger buttons, with a sample to see them on.
@@ -405,7 +407,7 @@ KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one pl
 
 **Export and print.** **File → Export…** has every kind of file in one place, with a preview of its pages: a **PDF** whose words can be searched and copied, with working links and a list of the slides; a **Handout**, a PDF for paper with each slide and its notes, or 2, 3 (with lines to write on) or 6 slides to a page; **PowerPoint**, where you choose whether steps become animations, a slide each, or only how they end; **Pictures** (PNG at 1×, 2× or 4×, for each slide or each step); one **Web page** (.html) that plays offline; and a Markdown **Outline**. Your choices are there again the next time. Slide numbers are the same in every kind. **File → Print…** prints it. While a file is being made, a ring in the top bar shows how far it is, and the cross in the ring cancels it. Before an export KastenFlow looks for pictures the deck uses that are not there any more, and asks only when it finds one: each is listed with its slide and a **Show** that goes there, and **Export anyway** always goes ahead. Everything else that may be wrong with a slide is in **Tools → Lint**. A show starts at once, without a check; **Tools → Check before presenting…** opens a panel that lists what to put right before a talk and keeps up while you work. [Presenting](presenting.md) says more about it.
 
-**Import.** **File → Import slides from PowerPoint…** reads a `.pptx` and asks whether to add its slides to the deck, replace the deck with them, or bring them in as a new version of a deck you took to PowerPoint and edited there (what is still in the file keeps its place, what is new is added, and slides the file lacks stay). Runs of similar slides can be collapsed into steps. What KastenFlow cannot draw, such as a chart, is kept as it was and written back untouched, and the import lists what it could not keep exactly. It is one step of undo.
+**Import.** **File → Import slides from PowerPoint…** reads a `.pptx` and asks whether to add its slides to the deck, replace the deck with them, or bring them in as a new version of a deck you took to PowerPoint and edited there (what is still in the file keeps its place, what is new is added, and slides the file lacks stay). Runs of similar slides can be collapsed into steps. Bar, line and pie charts become charts of the deck. What KastenFlow cannot draw, such as a diagram, is kept as it was and written back untouched, and the import lists what it could not keep exactly. It is one step of undo.
 
 **A deck from a page.** **Turn sections into a deck** in a page's ••• menu (or **Turn this page's sections into a deck** in the palette) first opens a storyboard: a row for each slide the page's sections would make, with a picture of the slide as it will look and its words beside it. Type in the title, the point and the lines where they stand: Enter makes a new line, Tab moves it deeper, and the picture follows. Point at a row for its actions: pick a **layout** from small pictures of this slide, move it up or down (Alt+↑ and Alt+↓), split it at the cursor (Ctrl+Enter), merge it with the next, or leave it out. On a picture the arrow keys go from slide to slide, M merges and X leaves out. Ctrl+Z takes back one thing at a time. Choose the deck's name, project, template and slide shape; **Make the deck** builds it and lists anything left out. The slides remember the section they came from. When the page changes later, **Tools → Review sources…** compares every slide with its section: slides you have not touched can be updated, and a slide you edited is kept as it is or replaced, as you choose. An update changes a slide's body, not its title or notes.
 
@@ -518,7 +520,7 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 - From the web: with a page open in the browser tab, **Save as paper** in the browser bar (or **Browser: save the page as a paper** in the palette) reads the page's own citation tags and opens the form filled in; a page without them gives only its title and address, and says so. The browser extension's popup has the same **Save as paper** when the page offers tags: it opens the form in KastenFlow and makes no note in the Inbox. After you import a single PDF, a notice offers **Add paper…**: the form is filled from the PDF's own information and a DOI or arXiv number on its first page, and the PDF is linked to the reference, so **Open the PDF** appears in References.
 
 **Cite in a page.**
-- Pick **Citation** from the `/` menu, or **Insert citation…** in the palette, and choose a paper by key, author, title or year (add `, p. 4` for a page). It writes `[@key]`, or `[@key, p. 4]`, `[see @a; @b]` and `[-@key]` (the year alone) as plain text in the page; the file keeps exactly that.
+- Type `@` or `[@` and a few letters, pick **Citation** from the `/` menu, or choose **Insert citation…** in the palette, and choose a paper by key, author, title or year (add `, p. 4` for a page). It writes `[@key]`, or `[@key, p. 4]`, `[see @a; @b]` and `[-@key]` (the year alone) as plain text in the page; the file keeps exactly that.
 - The page shows each citation as a chip such as "(Vaswani et al., 2017)", and a card with the title, venue, a link and **Copy citation** when you point at it. A key that is in no `.bib` file shows in a warning colour. The words come back while the cursor is in a citation, so you can edit them. **Ctrl+click** a chip, or press **Ctrl+Enter** inside a citation, to open the reference.
 - **Rename a key** in References shows what the change will touch (the `.bib` file, pages, decks, and pictures clipped from papers that name the key) before it makes it as one change, with **Undo**. Only a managed work can be renamed, and not to a key already used. A citation in a deck's master or layouts is reported and left alone.
 
@@ -643,19 +645,22 @@ AI is optional, and you bring the model.
   reads it again and **Clear** empties it. It is kept on this computer,
   not in your vault.
 - **While you write.** Select text and choose **Ask AI** in the toolbar or the
-  right-click menu: **Make it shorter**, **Make it clearer**, **Translate
-  to…**, **Explain**, **Find related notes**, one of your skills, or a question
-  of your own. The answer comes in the chat with **Replace**, **Insert below**
+  right-click menu: **Make it shorter**, **Make it clearer**, **Fix spelling
+  and grammar**, **Turn into a list**, **Translate to…**, **Explain**, **Find
+  related notes**, one of the AI actions or of your skills, or a question of
+  your own. The answer comes in the chat with **Replace**, **Insert below**
   and **Copy**. Nothing enters the page until you take it, and Ctrl+Z takes it
   back; if the text has changed since you asked, nothing is replaced and you
   are told so. Type `/` in a page for **Ask AI…**, **Continue writing** or
-  **Summarize page**; on an empty page, **Ask AI…** drafts it. Those answer in
-  a preview beside the text, with **Insert**, **Try again** and **Discard**.
+  **Summarize page**, or one of the AI actions; on an empty page, **Ask AI…**
+  drafts it. They open the same chat, and **Insert** under the answer puts it
+  where the cursor was. (A page in a window of its own has no chat: there the
+  answer comes in a panel below the text.)
 - **Explain.** Select words and choose **Explain** in the toolbar (or
   right-click the selection: it offers Explain, Ask AI, Copy and Cut). The
-  answer appears in a read-only panel, for the text nearby or, with a
-  switch, the whole page, with **Copy**, **Continue in chat** and
-  **Discard**. It explains; it never writes into the page.
+  answer comes in the chat, which has the page to read as well; take the
+  page's chip away to send the selected words alone. It explains; it never
+  writes into the page.
 - **The chat** opens from the round AI button at the lower right, or with
   Ctrl+Shift+A, which also puts the cursor in its box; the same key folds it
   again. It opens as a small window over the page, which stays as it is and can
@@ -810,7 +815,13 @@ AI is optional, and you bring the model.
   needs (the selection, the page, sources, the project), whether its answer
   is only read, inserted or proposed for review, and where it is offered
   (the editor, the chat or the PDF reader); the rest is the instruction.
-  They ship with KastenFlow. To change one, or add your own, put a file in
+  They ship with KastenFlow.
+- **Keep a question as an action.** When a question worked well, point at it
+  in the chat and press **Save as action**. Give it a name, select any words
+  that change each time and choose **Make a field**. The action is then behind
+  `/` in the chat and in a page, and under **Ask AI** for selected text; one
+  with fields asks for them first. The notice has **Undo**.
+- **Your own actions as files.** To change an action, or add your own, put a file in
   the vault's `templates/ai/` folder; one named like a built-in, such as
   `Compare sources.md`, replaces it. They are not page templates: they stay
   out of the template gallery, search, backlinks and the graph, and agents
@@ -848,6 +859,21 @@ AI is optional, and you bring the model.
   ready, or a chat has an answer, has paused or could not finish, only
   while KastenFlow is in the background, and never show what a note or a
   chat says. They can be turned off in Settings → Quick note and notifications.
+- **Reminders** tell you when a to-do with an hour is due, such as
+  `- [ ] Call Anna @2026-12-28 14:00`. They are off until you ask for them:
+  KastenFlow asks once, when your vault has such a to-do, and **Remind me of
+  to-dos with an hour** in Settings → Quick note and notifications turns them on
+  or off. Choose there to hear at the time, or 5, 10 or 30 minutes before.
+  - KastenFlow has to be running; closed to the tray is enough. What came due
+    while the computer slept or KastenFlow was closed is said once.
+  - The notice only says that a to-do is due. Turn on **Show the to-do's name**
+    to see which one.
+  - In the window the to-do stands at the bottom right with **Done**, **In an
+    hour**, **Tomorrow** and **Another day**. Each changes the to-do's own line,
+    and Undo takes it back. After a notice, open KastenFlow to find it there.
+  - KastenFlow has no quiet hours of its own: your system's Do Not Disturb or
+    Focus decides when notices show. With **Notifications** off there are no
+    reminders at all.
 
 ## The browser tab
 

@@ -3,11 +3,14 @@
 // are put inline, pictures become data addresses, and the data of the moment
 // (what the page read, kept by `snapshot.ts`) is carried in the file. The
 // bridge is replaced by a read-only stand-in (`export-stub.ts`): the copy
-// sends no messages, makes no connection and has no way to write. Its policy
-// allows nothing from the network, so a script that tries fails.
+// makes no connection and has no way to write. The page runs in a sealed frame
+// of the file (`export-door.ts`), after the script that closes the ways out of a
+// page in the app (`lib/closed.js`), and the policy allows nothing from the
+// network, so a script that tries fails.
 
 import { isAnimationPath, stillOnly } from "@kasten-slides/animation/file";
 
+import { behindDoor } from "./export-door";
 import { EXPORT_CSP, START_SOURCE, STUB_SOURCE } from "./export-stub";
 import type { SnapshotEntry } from "./snapshot";
 
@@ -28,6 +31,8 @@ export interface Exported {
   left: string[];
 }
 
+/** Run before anything of the page, as in the app. */
+const CLOSED = "lib/closed.js";
 const KIT_URL = /^(?:smart:\/\/kit|https?:\/\/smart\.localhost\/kit)\/[^/]+\/(.+)$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 /** The one place the kit posts a message to the window; the copy has none. */
@@ -75,23 +80,32 @@ function dataAddress(path: string, content: string | Uint8Array): string | null 
 
 const text = (value: string | Uint8Array | undefined): string | null => (typeof value === "string" ? value : null);
 
+/** The document and what its templates hold, which a search of the document does not enter. */
+function withTemplates(part: ParentNode): ParentNode[] {
+  return [part, ...Array.from(part.querySelectorAll("template")).flatMap((template) => withTemplates(template.content))];
+}
+
 /** Builds the saved copy of a page from its files, the kit and the data of the moment. */
 export function buildExportHtml(input: ExportInput): Exported {
   const index = text(input.files["index.html"]);
   if (index === null) throw new Error("This page has no index.html to save.");
+  const closed = input.kit[CLOSED];
+  if (!closed) throw new Error("The kit is not whole, so this copy cannot be made safely.");
   const doc = new DOMParser().parseFromString(index, "text/html");
   const left: string[] = [];
   const head = doc.head;
 
   // Whatever the policy says: nothing that loads another page or program, changes where addresses point,
   // sends the reader away on its own, or pings an address. (Their addresses are not carried along either.)
-  for (const gone of Array.from(doc.querySelectorAll("iframe, frame, frameset, object, embed, applet, base, meta[http-equiv], link:not([rel~='stylesheet'])"))) {
-    const address = gone.getAttribute("src") ?? gone.getAttribute("href") ?? gone.getAttribute("data");
-    if (address) left.push(address);
-    gone.remove();
-  }
-  for (const element of Array.from(doc.querySelectorAll("[ping], [srcset], [formaction]"))) {
-    for (const name of ["ping", "srcset", "formaction"]) element.removeAttribute(name);
+  for (const part of withTemplates(doc)) {
+    for (const gone of Array.from(part.querySelectorAll("iframe, frame, frameset, object, embed, applet, base, meta[http-equiv], link:not([rel~='stylesheet']), script[type='speculationrules' i]"))) {
+      const address = gone.getAttribute("src") ?? gone.getAttribute("href") ?? gone.getAttribute("data");
+      if (address) left.push(address);
+      gone.remove();
+    }
+    for (const element of Array.from(part.querySelectorAll("[ping], [srcset], [formaction]"))) {
+      for (const name of ["ping", "srcset", "formaction"]) element.removeAttribute(name);
+    }
   }
 
   // The character set, then the policy before any script or style: nothing from the network, whatever the page does.
@@ -128,7 +142,9 @@ export function buildExportHtml(input: ExportInput): Exported {
   const pre = doc.createElement("script");
   const saved = JSON.stringify(input.snapshot).replace(/</g, "\\u003c");
   pre.textContent = STUB_SOURCE.replace("__DATA__", () => saved);
-  policy.after(pre);
+  const closing = doc.createElement("script");
+  closing.textContent = inline(closed);
+  policy.after(closing, pre);
   for (const script of Array.from(doc.querySelectorAll("script[src]"))) {
     const src = script.getAttribute("src") ?? "";
     const where = target(src);
@@ -167,5 +183,6 @@ export function buildExportHtml(input: ExportInput): Exported {
   }
 
   const note = `<!-- A saved copy of “${input.title.replace(/--+/g, "-")}” from KastenFlow, ${input.day}. It shows the data of that day and cannot change anything. -->\n`;
-  return { html: `<!doctype html>\n${note}${doc.documentElement.outerHTML}\n`, left };
+  const page = `<!doctype html>\n${doc.documentElement.outerHTML}\n`;
+  return { html: `<!doctype html>\n${note}${behindDoor(page, doc.title, doc.documentElement.lang)}`, left };
 }

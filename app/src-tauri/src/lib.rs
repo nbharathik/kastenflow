@@ -43,6 +43,7 @@ mod presenter_screen;
 mod programs;
 mod publish;
 mod rehearsals;
+mod reminders;
 mod rest;
 mod reveal;
 mod runtime;
@@ -166,6 +167,7 @@ pub fn run() {
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
+        .manage(reminders::Reminders::default())
         .manage(automations::Automations::default())
         .manage(terminal::Terminal::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
@@ -249,6 +251,8 @@ pub fn run() {
                 // Agents on MCP can ask the app to build a LaTeX document or keep its PDF.
                 let bell = kasten_core::bridge::Bell::new();
                 bridge::start_for_app(&handle, kasten, bell.clone());
+                // To-dos with an hour are said when they are due, once the person asked for it.
+                reminders::start(&handle, kasten);
                 // What the person set to happen by itself, on a clock of its own.
                 automations::start(&handle, kasten);
                 let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten), bell);

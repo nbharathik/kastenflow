@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { longDay } from "../../lib/dates";
 import { IconButton } from "../../ui/Button";
 import { addMonths, movedBy } from "../../ui/DayPicker";
 import { monthGrid, monthTitle, weekdayNames } from "../calendar/dates";
@@ -83,7 +84,7 @@ interface MiniDayProps {
 }
 
 function MiniDay({ day, mark, today, current, at, other, onPick }: MiniDayProps) {
-  const label = [day, mark?.journal && "journal page", mark?.activity && `${mark.activity} notes`, mark?.due && `${mark.due} due`, mark?.ongoing && `${mark.ongoing} ongoing`].filter(Boolean).join(", ");
+  const label = [longDay(day), mark?.journal && "journal page", mark?.activity && `${mark.activity} ${mark.activity === 1 ? "note" : "notes"}`, mark?.due && `${mark.due} due`, mark?.ongoing && `${mark.ongoing} ongoing`].filter(Boolean).join(", ");
   // An event of a subscribed calendar dropped on the day makes a note for it.
   const drop = useEventDrop(day);
   return (
