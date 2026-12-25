@@ -10,8 +10,8 @@ export function OpenMenuHost() {
   return menu ? <Shown key={`${menu.x},${menu.y}`} {...menu} /> : null;
 }
 
-function Shown({ x, y, target }: NonNullable<ReturnType<typeof useOpenMenu.getState>["menu"]>) {
+function Shown({ x, y, target, more }: NonNullable<ReturnType<typeof useOpenMenu.getState>["menu"]>) {
   const close = useOpenMenu.getState().close;
-  const items = useMemo(() => openItems(target), [target]);
+  const items = useMemo(() => [...openItems(target), ...(more?.length ? ["divider" as const, ...more] : [])], [target, more]);
   return <PointMenu x={x} y={y} label="Open" items={items} onClose={close} />;
 }

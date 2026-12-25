@@ -197,6 +197,25 @@ impl History {
         Ok(found)
     }
 
+    /// The entries that name a version of `path`, newest first, however long ago: only what each entry says is read,
+    /// not the files it holds.
+    pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(Vec::new());
+        }
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let mut out = Vec::new();
+        for id in walk {
+            let commit = repo.find_commit(id?)?;
+            if names_version_of(&commit, path) {
+                out.push(info(&commit));
+            }
+        }
+        Ok(out)
+    }
+
     /// The commit that made the file or folder at `path` as it is now: its
     /// making, whatever was done to it since and wherever it was before a
     /// rename or move (a page a person renamed was still made by whoever made

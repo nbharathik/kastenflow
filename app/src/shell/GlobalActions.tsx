@@ -1,6 +1,6 @@
 // The window's own actions, always at the top right: the quick glance (the
 // side stack, to look at other pages beside this one) and, where the round AI
-// button at the lower right is turned off, the chat. The chat button pulses a
+// button at the lower right is turned off or a web page is in front, the chat. The chat button pulses a
 // dot while a chat works and carries a count of those that finished or need
 // you while you were elsewhere.
 
@@ -9,6 +9,7 @@ import { useRef } from "react";
 import { lazyNow } from "../lib/lazy-now";
 import { usePanelPrefs } from "../features/chat/panel-prefs";
 import { useUnread } from "../features/chat/unread";
+import { useWebInView } from "../features/browser/web-in-view";
 import { useShell } from "../lib/store";
 import { keyTitle } from "../features/shortcuts/store";
 import { useWorkspace } from "../features/workspace/store";
@@ -21,7 +22,8 @@ const RunningChats = lazyNow(() => import("./RunningChats").then((m) => m.defaul
 
 export function GlobalActions() {
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const aiButton = usePanelPrefs((s) => s.button);
+  const web = useWebInView();
+  const aiButton = usePanelPrefs((s) => s.button) && !web;
   const working = useUnread((s) => s.working);
   const needs = useUnread((s) => Object.values(s.unseen).filter((o) => o === "needs").length);
   const running = useRunningChats((s) => s.open);

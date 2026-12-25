@@ -39,12 +39,13 @@ impl Element {
         None
     }
 
-    /// All the text below, as it is.
+    /// All the text below, as it is; a line break is one in the text too.
     pub fn text(&self) -> String {
         let mut out = String::new();
         for child in &self.children {
             match child {
                 Node::Text(t) => out.push_str(t),
+                Node::Element(e) if e.name == "br" => out.push('\n'),
                 Node::Element(e) => out.push_str(&e.text()),
             }
         }

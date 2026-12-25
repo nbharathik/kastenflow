@@ -13,15 +13,9 @@ import { openToggleAt } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
 import { changedBlocks, remarked } from "../changed-span";
 import { revealPos } from "../sections/api";
+import { NO_OPTIONS, type FindOptions } from "./options";
 
-export interface FindOptions {
-  /** Capitals must agree. */
-  matchCase: boolean;
-  /** No letter, digit or underscore beside the match. */
-  wholeWord: boolean;
-}
-
-export const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false };
+export { NO_OPTIONS, type FindOptions };
 
 export interface Match {
   from: number;

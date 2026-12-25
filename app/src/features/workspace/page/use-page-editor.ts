@@ -146,7 +146,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       editor.current = handle;
       if (!handle) {
         const caret = last?.caret() ?? null;
-        leave(session, tab, { ...spot.current, caret, focused: caret !== null });
+        leave(session, tab, { ...spot.current, caret, focused: caret !== null, heading: last?.heading() ?? null, line: last?.line() ?? null });
         setPageHistory(session, null);
         setPageInsert(session, null);
         setPageShow(session, null);
@@ -154,7 +154,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
-      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), focused: handle.focused() }));
+      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), line: handle.line(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
       // A peek that became the full page goes on with its undo.
       const undo = takeCarriedUndo(session.path);
@@ -192,5 +192,16 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [loaded, session, journal, compact, headless, tab, paneId, body, onRestart],
   );
+  // A window that closes puts no page away: where each one stands is kept as it goes.
+  useEffect(() => {
+    const going = () => {
+      const handle = editor.current;
+      if (!handle) return;
+      const caret = handle.caret();
+      leave(session, tab, { ...spot.current, caret, focused: caret !== null, heading: handle.heading(), line: handle.line() });
+    };
+    window.addEventListener("pagehide", going);
+    return () => window.removeEventListener("pagehide", going);
+  }, [session, tab, editor]);
   return { body, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll };
 }

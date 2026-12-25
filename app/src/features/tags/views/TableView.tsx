@@ -324,7 +324,7 @@ function Table(props: ViewProps) {
         >
           <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} drag={columnDrag} />
           {itemCount === 0 ? (
-            <Empty filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
+            <Empty tag={tag} filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
           ) : (
             <Body
               notes={notes}

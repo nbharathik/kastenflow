@@ -44,13 +44,12 @@ describe("an archived project beyond the sidebar", () => {
     expect(row("Archived (1)").getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("stays in search, and off Home, which follows the sidebar's order", async () => {
-    // Home's projects row is optional: turn it on.
+  it("stays in search, and off Home, which has the pinned projects first", async () => {
     usePrefs.setState({ pinnedProjects: ["beta"], homeSections: ["projects", "recent"] });
     await renderShell(vault);
-    const home = await within(screen.getByRole("region", { name: "Pane" })).findByRole("group", { name: "Projects" });
-    const chips = [...home.querySelectorAll(".kasten-home-chip-label")].map((chip) => chip.textContent);
-    expect(chips).toEqual(["Beta", "Alpha"]);
+    const home = await within(screen.getByRole("region", { name: "Pane" })).findByRole("region", { name: "Projects" });
+    const rows = [...home.querySelectorAll(".kasten-part-row-text")].map((name) => name.textContent);
+    expect(rows).toEqual(["Beta", "Alpha"]);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads on first use.
