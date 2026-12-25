@@ -14,11 +14,13 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { ViewFrame } from "../../../ui/ViewFrame";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { NextActionDialog } from "../../review-screens/project/NextActionDialog";
 import { refOfSummary, type ProjectRef } from "../../review-screens/project/refs";
+import { setUpSkills } from "../skills/setup-skills";
 import { cardMenu } from "./card-menu";
 import type { CardActions } from "./CardParts";
 import { Collection, Skeleton } from "./Collection";
@@ -53,6 +55,11 @@ export function ProjectsHub() {
   const [text, setText] = usePlaceState("text", "");
   const [archived, setArchived] = usePlaceState("archived", false);
   const [focus, setFocus] = usePlaceState<Focus | null>("focus", null);
+  const [settingUp, setSettingUp] = useState(false);
+  const startSkills = () => {
+    setSettingUp(true);
+    void setUpSkills().finally(() => setSettingUp(false));
+  };
   const [naming, setNaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   /** The project whose next action is being picked. */
@@ -132,17 +139,19 @@ export function ProjectsHub() {
   const kind: EmptyKind | null = error !== null && list === null ? "error" : list === null ? null : all.length === 0 ? "none" : shown.length > 0 ? null : archived && archivedCount === 0 ? "archived" : "matches";
 
   return (
-    <div className="kasten-hub" ref={root}>
-      <div className="kasten-hub-page">
-        {kind === "none" || kind === "error" || list === null ? (
-          <header className="kasten-hub-bar">
-            <h1>Projects</h1>
-          </header>
-        ) : (
+    <ViewFrame
+      title="Projects"
+      count={kind === "none" || list === null ? undefined : counts.all}
+      actions={[
+        { id: "skills", label: settingUp ? "Setting up…" : "Set up Skills", icon: "book", disabled: settingUp, onSelect: startSkills },
+        { id: "new", label: "New project", icon: "plus", text: true, onSelect: () => setNaming(true) },
+      ]}
+    >
+      <div className="kasten-hub" ref={root}>
+        {kind !== "none" && kind !== "error" && list !== null && (
           <>
             <HubBar
               ref={field}
-              total={counts.all}
               status={prefs.status}
               onStatus={(status) => choose({ status })}
               counts={counts}
@@ -157,7 +166,6 @@ export function ProjectsHub() {
               onSort={(sort) => choose({ sort })}
               layout={prefs.layout}
               onLayout={(layout) => choose({ layout })}
-              onNew={() => setNaming(true)}
               onDown={() => root.current?.querySelector<HTMLElement>("[data-card]")?.focus()}
             />
             {!archived && <StatStrip stats={stats} status={prefs.status} focus={focus} onStatus={(status) => choose({ status })} onFocus={setFocus} />}
@@ -203,6 +211,6 @@ export function ProjectsHub() {
           })}
         />
       )}
-    </div>
+    </ViewFrame>
   );
 }

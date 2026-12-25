@@ -10,11 +10,11 @@ import "./graph.css";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { GraphScope } from "../../lib/vault/types";
-import { Icon } from "../../ui/Icon";
 import { IconButton } from "../../ui/Button";
 import { showOpenMenu } from "../../shell/open-menu";
 import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { noteAt, projects } from "../workspace/tree";
 import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
@@ -143,15 +143,9 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   }, [model]);
   const waiting = scope !== null && !graph && !error;
 
-  return (
+  const view = (
     <div className={`kasten-graph${embedded ? " is-embedded" : ""}`}>
       <div className="kasten-graph-bar" role="toolbar" aria-label="Graph controls">
-        {!embedded && (
-          <h1 className="mr-1 flex items-center gap-2 text-16 font-semibold">
-            <Icon name="graph" className="size-[18px] text-muted" />
-            Graph
-          </h1>
-        )}
         {!fixed && (
           <ScopeBar
             choice={choice}
@@ -207,9 +201,9 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         )}
         <div className="kasten-graph-foot">
           <p className="text-12 text-muted" aria-live="polite">
-            {counts.things.toLocaleString()} {counts.things === 1 ? "thing" : "things"} · {counts.links.toLocaleString()} {counts.links === 1 ? "link" : "links"}
-            {counts.ghosts > 0 ? ` · ${counts.ghosts.toLocaleString()} missing` : ""}
-            {graph && !layout.settled ? " · laying out…" : ""}
+            {counts.things.toLocaleString()} {counts.things === 1 ? "thing" : "things"}, {counts.links.toLocaleString()} {counts.links === 1 ? "link" : "links"}
+            {counts.ghosts > 0 ? `, ${counts.ghosts.toLocaleString()} missing` : ""}
+            {graph && !layout.settled ? ", laying out…" : ""}
           </p>
           <Legend model={model} by={prefs.colourBy} titles={titles} />
         </div>
@@ -218,5 +212,13 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         </p>
       </div>
     </div>
+  );
+  // In a project's overview it is a part of that view, whose name and row stay.
+  return embedded ? (
+    view
+  ) : (
+    <ViewFrame title="Graph" width="full">
+      {view}
+    </ViewFrame>
   );
 }
