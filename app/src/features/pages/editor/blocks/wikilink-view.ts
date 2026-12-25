@@ -204,6 +204,14 @@ class WikiLinkView implements NodeView {
 
   /** What the link shows: a whiteboard, a database, a deck or a page in
    * place, or a mention (a file that has no view of its own is one too). */
+  /** Points the link at something else: one change of the page, taken back by one Undo. */
+  private point(value: string): boolean {
+    const pos = this.getPos?.();
+    if (pos === undefined || !this.view?.editable) return false;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, value }));
+    return true;
+  }
+
   private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "project" | "page" | "mention" {
     if (!embed || !this.alone()) return "mention";
     if (isProjectViewTarget(value)) return "project";
@@ -259,7 +267,7 @@ class WikiLinkView implements NodeView {
       return this.database.render(value);
     }
     if (kind === "deck") {
-      this.deck ??= new DeckEmbed(this.dom, this.ctx);
+      this.deck ??= new DeckEmbed(this.dom, this.ctx, (next) => this.point(next));
       return this.deck.render(value);
     }
     if (kind === "diagram") {
