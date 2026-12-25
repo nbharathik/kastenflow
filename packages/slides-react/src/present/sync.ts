@@ -6,7 +6,7 @@
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 
-import { type AnimationWord, readAnimationWord } from "./animation/channel.ts";
+import type { AnimationWord, Unread } from "./animation/channel.ts";
 import type { DeckPatch } from "./deck-patch.ts";
 import { type InkEvent, type LaserAt, readInk, readPointer } from "./ink/model.ts";
 import { type MediaEvent, readMedia } from "./media.ts";
@@ -27,7 +27,7 @@ export type PresentMessage =
   /** A picture of the slide is shown large (its element's id), or was put away (null): the other window does the same. */
   | { type: "zoom"; element: string | null }
   /** A living animation: what was done in it, where it stands, or a file of one that the presenter's window asks for. */
-  | { type: "animation"; word: AnimationWord }
+  | { type: "animation"; word: AnimationWord | Unread }
   /** A part of the slide is shown larger round this place, or all of it again (null): the other window does the same. */
   | { type: "magnify"; at: LaserAt | null }
   /** A question from the audience, with the slide it was asked at, for the show to keep; without `text`, the show asks the presenter's window to open its line for one. */
@@ -94,10 +94,9 @@ export function readMessage(data: unknown): PresentMessage | null {
       const media = readMedia(message.media);
       return media ? { type: "media", media } : null;
     }
-    case "animation": {
-      const word = readAnimationWord(message.word);
-      return word ? { type: "animation", word } : null;
-    }
+    // What it says is read where it is used (`createAnimationLink`): that comes with the first deck that has an animation.
+    case "animation":
+      return { type: "animation", word: { unread: message.word } };
     case "ink": {
       const ink = readInk(message.ink);
       return ink ? { type: "ink", ink } : null;

@@ -281,6 +281,24 @@ pub trait Store {
         unavailable("Running a code picture")
     }
 
+    /// The animation at `path`, read from its file without running it; `None` when there is none that can be read.
+    fn animation(&mut self, _path: &str) -> Option<super::AnimationFacts> {
+        None
+    }
+
+    /// Writes an animation's file and runs its program once where programs are run safely (in KastenFlow, the app's
+    /// sandbox). Nothing is kept. One that does not run is an error whose words say what to put right, with the line.
+    fn run_animation(&mut self, _job: &super::AnimationJob) -> StoreResult<super::AnimationRan> {
+        unavailable("Running an animation")
+    }
+
+    /// Keeps a picture with the next `save` that names it, in one change with it, so that one that never comes leaves
+    /// nothing behind. Returns the path to name it by; the deck that was saved says where it is. A store that cannot
+    /// do both together keeps it at once.
+    fn hold_asset(&mut self, name: &str, bytes: &[u8]) -> StoreResult<String> {
+        self.add_asset(name, bytes)
+    }
+
     /// The scripts and notes saved beside the deck `deck` (`results.js`, `design.txt`, `resume.txt`), by name.
     /// A store with no such folder answers that it cannot; one with none yet answers an empty list.
     fn script_files(&mut self, _deck: &str) -> StoreResult<Vec<StoredScript>> {
