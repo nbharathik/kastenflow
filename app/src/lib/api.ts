@@ -3,6 +3,7 @@
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { exampleOpen } from "./example";
 import type { KitInfo } from "./vault/types";
 
 export interface VaultPath {
@@ -25,14 +26,21 @@ export interface AppInfo {
   canInstall?: boolean;
 }
 
-/** True inside the Tauri webview, false in a plain browser or test runner. */
-export function inTauri(): boolean {
+/** True in the desktop app's window, whichever vault it shows: for what belongs to the window itself (its title, its size, its closing). */
+export function inWindow(): boolean {
   return isTauri();
+}
+
+/** True in the desktop app with its own vaults behind it, false in a plain
+ * browser or test runner, and in the example, which is kept in memory: the
+ * app has no folder open then, so nothing may ask it about one. */
+export function inTauri(): boolean {
+  return isTauri() && !exampleOpen();
 }
 
 /** Opens a web or mail address in the system's browser or mail app. */
 export async function openUrl(url: string): Promise<void> {
-  if (!inTauri()) {
+  if (!inWindow()) {
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }
@@ -208,7 +216,7 @@ export async function folderSynced(path: string): Promise<string | null> {
 }
 
 /** What a folder in the folder browser is, from its markers. */
-export type FolderKind = "kasten" | "obsidian" | "notes" | "folder";
+export type FolderKind = "kasten" | "obsidian" | "logseq" | "notes" | "folder";
 
 export interface FolderListing {
   path: string;
@@ -231,6 +239,7 @@ export interface FolderSurvey {
   /** A Kasten vault: its name and format, and whether this Kasten reads it. */
   kasten: { name: string; format: number; readable: boolean } | null;
   obsidian: boolean;
+  logseq: boolean;
   notes: number;
   /** More notes than were counted. */
   more: boolean;

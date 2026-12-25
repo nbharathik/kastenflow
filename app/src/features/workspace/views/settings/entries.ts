@@ -267,15 +267,15 @@ export const ENTRIES: SettingEntry[] = [
     ["health", "Vault health", "How the vault stands: saving and indexing, backup, second versions of a page, what is in no list, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts copies history damaged unreadable indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
   ]),
   ...make("backup", [
-    ["setup", "Set up backup", "A guided setup: pick GitHub, another git host or a folder, and the first backup is made for you.", "wizard guide start github folder drive sync", { only: "desktop" }],
-    ["github", "Back up to GitHub", "Sign in, and KastenFlow makes a private repository in your account for this vault.", "sign in remote repository"],
+    ["setup", "GitHub sync", "The repository this vault syncs with, who is signed in and how the last sync went. A guided setup signs in, makes a private repository and syncs for the first time.", "set up backup sync now test connection wizard guide start github repository account status", { card: "GitHub sync", only: "desktop" }],
+    ["github", "Back up to GitHub", "Sign in, and KastenFlow makes a private repository in your account for this vault.", "sign in remote repository", { quiet: true }],
     ["remote", "Back up to another git host", "A private git repository on any host, such as GitLab, Gitea or your own server. Nothing on the server is ever overwritten.", "git gitlab gitea server push token url"],
     ["status", "Backup status", "When this vault was last backed up, and a button to back up now.", "push now", { quiet: true }],
-    ["latest", "Get latest", "Brings in what you changed on another computer. Nothing here is overwritten: a page changed on both keeps the other version beside yours.", "pull sync another computer restore", { quiet: true }],
+    ["latest", "Get latest", "Only brings in what you changed on another computer, and sends nothing. Nothing here is overwritten: where both changed the same lines, the other version is kept as a copy beside the page.", "pull sync another computer restore", { quiet: true }],
     ["token", "Backup token", "A personal access token that can read and write the backup repository. It is checked now and sent to that server only.", "password credentials git", { quiet: true }],
     ["signin", "GitHub sign-in", "The GitHub account KastenFlow signs in with. Signing out forgets it on this computer; revoking takes the access away on GitHub too.", "account sign out revoke access token github", { only: "desktop", quiet: true }],
-    ["when", "When to back up", "As I work: 2 minutes after you stop changing things, and at least once an hour. Every hour: once an hour when something changed. Only when I close or by hand: never by itself.", "push delay interval schedule hourly manual automatic", { card: "When it happens", only: "desktop" }],
-    ["others", "Changes from other computers", "Automatically when safe brings in what another computer backed up when nothing here is waiting and no page has unsaved typing. Ask me tells you first. Only by hand never looks. Two sets of changes that need joining always ask first.", "get latest pull fetch sync interval minutes look automatic ask manual", { card: "When it happens", only: "desktop" }],
+    ["when", "When to back up", "As I work: about 30 seconds after you pause, and at least once an hour. Every hour: once an hour when something changed. Only when I close or by hand: never by itself.", "sync push delay interval schedule hourly manual automatic", { card: "When it happens", only: "desktop" }],
+    ["others", "Changes from other computers", "Automatically joins both computers' changes and overwrites nothing: where both changed the same lines, the other version is kept as a copy beside the page. Ask me tells you first. Only by hand never looks.", "get latest pull fetch sync interval minutes look automatic ask manual conflict", { card: "When it happens", only: "desktop" }],
     ["files", "Backup files", "For Dropbox, Google Drive, OneDrive or a disk: a file of the whole vault in their folder, written daily. Not encrypted.", "folder bundle dropbox drive onedrive disk"],
     ["keep", "Backup files to keep", "How many of this computer's backup files stay in the folder, from 3 to 60. Seven by default.", "retention count folder bundle", { card: "When it happens", only: "desktop" }],
     ["safety", "State of the backup", "Whether the backup is private and locked against rewriting, when it was last read back whole, which files were left out and how big the history is.", "private public visibility protection verify size 100 mb skipped", { card: "How safe it is", only: "desktop" }],
@@ -295,6 +295,22 @@ export const ENTRIES: SettingEntry[] = [
     ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
     ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
   ]),
+  ...make("terminal", [
+    ["fontSize", "Font size", "Text in terminals.", "terminal letters bigger smaller"],
+    ["screenReader", "Screen reader mode", "Tells a screen reader each line as it comes.", "terminal accessibility nvda voiceover orca"],
+    ["copy", "Agents work in a copy", "Claude Code and Codex start in a copy of your vault. You bring their changes in, or not.", "terminal safe mode sandbox review"],
+  ]),
+  ...make("terminal", [["files", "In this vault", undefined, "agents.md claude.md rules settings claude code codex remove take out write"]], "Files for agents"),
+  ...make(
+    "terminal",
+    [
+      ["rules", "Rules", "The agent is told to change pages only through KastenFlow.", "claude code codex guardrails agents.md"],
+      ["limits", "The agent's own limits", "Its settings here turn off changing and deleting files directly.", "claude code codex guardrails permissions hook"],
+      ["watch", "KastenFlow watches", "A change made past the tools goes into History under the agent's name, and a page it deleted comes back.", "claude code codex guardrails outside undo"],
+      ["github", "GitHub", "A backup there is out of reach of a mistake on this computer.", "branch rule protect force push ruleset"],
+    ],
+    "What protects your vault",
+  ),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],
     ["journal", "Journal days start from", "The template each new day's page is made from; days already written keep theirs.", "daily diary"],
@@ -310,7 +326,8 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("shortcuts", [
     ["sheet", "All shortcuts on one sheet", "Every key on one page, to read.", "list cheat sheet help"],
-    ["letters", "Single-letter keys in lists", "In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental"],
+    ["letters", "Single-letter keys", "G and then a letter goes to a view, and ? lists every key. In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental go to view"],
+    ["tips", "Name the key of what I click", "After the fifth time you do something with the mouse that has a key, one line names it: once for each, one a day at most. The counts stay on this computer.", "hint tip learn teach mouse key shortcut"],
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [

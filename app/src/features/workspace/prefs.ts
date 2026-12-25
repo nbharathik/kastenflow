@@ -88,8 +88,10 @@ interface Stored extends VaultLists, EasyRead {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
-  /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
+  /** Single letters act in lists (J, K, X, C, S…), and G and a letter go to a view. Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
+  /** One line names the key of something done with the mouse again and again. */
+  keyTips: boolean;
   /** The bar at the foot of the window. Off, how things stand is at the foot of the sidebar. */
   statusBar: boolean;
   /** The row of tabs is left out while there is one tab in one pane. */
@@ -208,6 +210,7 @@ const DEFAULTS: Stored = {
   subItemsOpen: {},
   agentTint: false,
   singleKeys: true,
+  keyTips: true,
   statusBar: false,
   hideOneTab: false,
   hideSidebarInDecks: true,
@@ -271,6 +274,7 @@ function load(): Stored {
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
       singleKeys: saved.singleKeys !== false,
+      keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,

@@ -39,6 +39,8 @@ const press = (name: string | RegExp) => act(async () => void fireEvent.click(wi
 const undo = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Undo" })));
 const paths = async () => (await vault.list()).map((n) => n.path);
 
+// The bar loads with the first pick; its load time is not what these tests are about.
+beforeAll(async () => void (await import("./PickedBar")));
 beforeEach(() => {
   localStorage.clear();
   vault = new MemoryVault(SEED);
@@ -59,7 +61,7 @@ describe("picking pages in the sidebar", () => {
     expect(bar().textContent).toContain("2 pages");
     expect(useWorkspace.getState().place.view).toBe("home");
 
-    await press(/^Move to Trash/);
+    await press(/^Move to trash/);
     await waitFor(async () => {
       expect(await paths()).not.toContain("library/alpha.md");
       expect(await paths()).not.toContain("projects/demo/pages/roadmap.md");
@@ -76,7 +78,7 @@ describe("picking pages in the sidebar", () => {
     expect(bar().textContent).toContain("1 project");
     await click("Alpha");
     expect(bar().textContent).toContain("1 project and 1 page");
-    await press(/^Move to Trash/);
+    await press(/^Move to trash/);
     const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 1 page to the trash?" });
     await act(async () => void fireEvent.click(within(ask).getByRole("button", { name: "Move to trash" })));
     expect(await screen.findByText("Moved 1 project and 1 page, with everything in the project, to the trash")).toBeTruthy();
@@ -104,7 +106,7 @@ describe("picking pages in the sidebar", () => {
     await click("Gamma", undefined, { shiftKey: true });
     expect(picked()).toEqual(["Alpha", "Beta", "Gamma"]);
     await key("t");
-    const picker = within(bar()).getByRole("dialog", { name: "Add tag" });
+    const picker = within(bar()).getByRole("dialog", { name: "Tag" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "summer" } });
     await act(async () => fireEvent.click(within(picker).getByText("Add #summer")));
     const tagged = async () => (await vault.list()).filter((n) => n.tags.includes("summer")).map((n) => n.title).sort();

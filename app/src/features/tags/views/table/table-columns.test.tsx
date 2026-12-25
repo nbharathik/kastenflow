@@ -19,7 +19,7 @@ describe("table columns", () => {
     const { grid } = await open();
     expect(headers(grid)).toEqual(["Title", "status", "due", "points", "urgent", "summary", "link", "labels", "blocks"]);
     expect(titles(grid).sort()).toEqual(["Book flights", "Plan budget", "Write intro"]);
-    expect(grid.getAttribute("aria-rowcount")).toBe("4");
+    expect(grid.getAttribute("aria-rowcount")).toBe("5");
     expect(count()).toBe("3 notes");
   });
 
@@ -38,19 +38,19 @@ describe("table columns", () => {
     expect((await savedView(vault)).sort).toEqual([{ key: "points", dir: "desc" }]);
 
     const status = columnMenu("status");
-    await act(async () => fireEvent.click(within(status).getByRole("menuitem", { name: "Move right" })));
+    await act(async () => fireEvent.click(within(status).getByRole("menuitem", { name: /^Move right/ })));
     await expect.poll(async () => (await savedView(vault)).columns).toEqual(["points", "status"]);
-    expect(within(columnMenu("points")).getByRole("menuitem", { name: "Move left" }).hasAttribute("disabled")).toBe(true);
+    expect(within(columnMenu("points")).getByRole("menuitem", { name: /^Move left/ }).hasAttribute("disabled")).toBe(true);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
-    const plus = screen.getByRole("menu", { name: "Show a property" });
-    expect(within(plus).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["New property…", "due", "urgent", "summary", "link", "labels", "blocks", "Created", "Updated", "Edited"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add a property" }));
+    const plus = screen.getByRole("menu", { name: "Add a property" });
+    expect(within(plus).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Text", "Number", "Select", "Multi-select", "Date", "Checkbox", "URL", "due", "urgent", "summary", "link", "labels", "blocks", "Created", "Updated", "Edited"]);
     await act(async () => fireEvent.click(within(plus).getByRole("menuitem", { name: "due" })));
     await expect.poll(async () => (await savedView(vault)).columns).toEqual(["points", "status", "due"]);
     expect(headers(grid)).toEqual(["Title", "points", "status", "due"]);
     // Keys go back to the "+" button.
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show a property" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a property" }));
   });
 
   it("sorts by a column from its header, replacing the view's sorts", async () => {

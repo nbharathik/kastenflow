@@ -1,9 +1,10 @@
 // The status area's one indicator: Saved, Saving, Indexing, External changes,
 // Proposed, Stale or Failed (activity.ts says which). Beside "Saved" it keeps
-// saying how fresh the backup is, as the backup dot did. A click goes to what
+// saying how the sync stands. A click goes to what
 // needs a look: Review for proposals, otherwise the health page in Settings.
 
-import { describeBackup, useVaultStatus } from "../workspace/status";
+import { useSyncState } from "../backup/use-sync-state";
+import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import type { ActivityState } from "./activity";
 import { openActivity, useActivity } from "./activity-now";
@@ -25,9 +26,10 @@ export function ActivityStatus() {
   const status = useVaultStatus((s) => s.status);
   const health = useHealth((s) => s.activity);
   const activity = useActivity();
+  const sync = useSyncState();
   if (!client) return null;
-  // Beside "Saved", how fresh the backup is (a vault on this computer; the preview keeps none).
-  const backup = activity.state === "saved" && status && client.kind === "vault" ? describeBackup(status) : null;
+  // Beside "Saved", how the sync stands (a vault on this computer; the preview keeps none).
+  const backup = activity.state === "saved" && status && client.kind === "vault" ? sync : null;
   const count = activity.state === "external" ? health?.conflicts.length : activity.state === "proposed" ? health?.proposals : undefined;
   const lines = [activity.detail, ...activity.also.map((c) => c.detail)];
   const full = backup ? `${activity.label}. ${backup.label}. ${backup.detail}`.trim() : `${activity.label}. ${lines.join(" ")}`;

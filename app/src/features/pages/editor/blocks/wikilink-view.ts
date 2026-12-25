@@ -31,6 +31,7 @@ import { chooseLink } from "./link-chooser";
 import { OPEN_LINK, type ClickKeys } from "./link-here";
 import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
 import { viewInHeading } from "../project-view";
+import { isTickable } from "../pick-links/tickable";
 import { wikiLinkSchema } from "../wikilink";
 
 /** Stops the watch that draws the days again when another begins; it runs while there are mentions. */
@@ -70,6 +71,8 @@ class WikiLinkView implements NodeView {
     private aloneOnLine: boolean,
     private readonly view?: EditorView,
     private readonly getPos?: () => number | undefined,
+    /** It is a checkbox now, while links are picked. */
+    private tickable = false,
   ) {
     this.dom = el("span", "kasten-mention", { contentEditable: "false" });
     this.dom.addEventListener("mousedown", (event) => {
@@ -171,6 +174,7 @@ class WikiLinkView implements NodeView {
     if (node.attrs.value !== this.node.attrs.value) closeCalendar(this.dom);
     this.node = node;
     this.aloneOnLine = isAlone(decorations);
+    this.tickable = isTickable(decorations);
     this.render();
     return true;
   }
@@ -338,7 +342,7 @@ class WikiLinkView implements NodeView {
     this.dom.className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
     this.dom.title = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     this.dom.dataset.wikiLink = value;
-    this.dom.setAttribute("role", "link");
+    this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
     this.dom.setAttribute("aria-label", label);
     const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
@@ -350,5 +354,5 @@ class WikiLinkView implements NodeView {
 
 export const wikiLinkView = $view(
   wikiLinkSchema.node,
-  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos),
+  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos, isTickable(decorations)),
 );

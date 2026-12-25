@@ -2,7 +2,8 @@
 // engine/tag_lists.rs do them: one list in a tag's YAML is replaced and
 // every other byte of the file stays.
 
-import { writeFlow } from "../../../lib/flow-yaml";
+import { readFlow, writeFlow } from "../../../lib/flow-yaml";
+import type { PropDef } from "../../../lib/vault/types";
 
 const KINDS = ["text", "number", "select", "multi_select", "date", "checkbox", "url", "relation", "formula"];
 // As kasten-core's VIEW_KINDS (engine/tag_lists.rs).
@@ -146,6 +147,23 @@ export function checkProperties(tag: string, properties: readonly unknown[]): vo
     if (keys.includes(key)) throw bad(`two properties are called “${key}”`);
     keys.push(key);
   }
+}
+
+/** The properties to write, each with what its line in the file says besides: another tool's keys stay, as in the core. */
+export function withTheirKeys(yaml: string, properties: readonly PropDef[]): Record<string, unknown>[] {
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((line) => isKeyLine(line, "properties"));
+  const known = new Map<unknown, Record<string, unknown>>();
+  for (const line of at < 0 ? [] : lines.slice(at + 1)) {
+    const item = /^\s*-\s+(.*)$/.exec(line);
+    if (!item) break;
+    const old = readFlow(item[1]!);
+    if (isMap(old)) known.set(old.key, old);
+  }
+  return properties.map((prop) => {
+    const { key: _key, type: _type, options: _options, formula: _formula, ...theirs } = known.get(prop.key) ?? {};
+    return { ...prop, ...theirs };
+  });
 }
 
 /** A new tag file's first line. */

@@ -135,7 +135,7 @@ impl Default for GitConfig {
     fn default() -> Self {
         GitConfig {
             remote: None,
-            push_delay_seconds: 120,
+            push_delay_seconds: 30,
             push_interval_minutes: 60,
         }
     }
@@ -273,7 +273,7 @@ mod tests {
             serde_saphyr::from_str("name: X\nguardrails:\n  max_trash_per_session: 2\n").unwrap();
         assert_eq!(partial.guardrails.max_trash_per_session, 2);
         assert_eq!(partial.guardrails.max_write_bytes, 204_800);
-        assert_eq!(partial.git.push_delay_seconds, 120);
+        assert_eq!(partial.git.push_delay_seconds, 30);
     }
 
     #[test]
