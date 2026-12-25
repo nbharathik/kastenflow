@@ -19,8 +19,19 @@ export function useSelectedWords(editor: RefObject<SelectionEditor | null>, read
       setWords((was) => (was?.quote === now?.quote && was?.from === now?.from ? was : now));
     };
     read();
-    document.addEventListener("selectionchange", read);
-    return () => document.removeEventListener("selectionchange", read);
+    // The editor may hear of the same change only after this: the last letter
+    // picked would be missing, so it is read once more when all have heard.
+    let later = 0;
+    const changed = () => {
+      read();
+      window.clearTimeout(later);
+      later = window.setTimeout(read);
+    };
+    document.addEventListener("selectionchange", changed);
+    return () => {
+      window.clearTimeout(later);
+      document.removeEventListener("selectionchange", changed);
+    };
   }, [editor, ready, most]);
   return words;
 }
