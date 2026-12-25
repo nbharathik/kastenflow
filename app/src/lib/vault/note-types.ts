@@ -53,6 +53,8 @@ export interface Placed extends NoteFile {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still point at the old place. */
   notRelinked?: string[];
+  /** The one commit that holds all of it; `undoCommit` takes it back to the byte. Null without history. */
+  commit?: string | null;
 }
 
 export type Saved =

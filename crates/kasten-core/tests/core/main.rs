@@ -206,6 +206,7 @@ mod parity_stress;
 mod parity_stress_pages;
 mod paths;
 mod placing_rollback;
+mod placing_undo;
 mod plugin_state;
 mod project_journal;
 mod project_summaries;
