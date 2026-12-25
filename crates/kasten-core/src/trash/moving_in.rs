@@ -46,6 +46,15 @@ pub(crate) fn trash_animation(vault: &Vault, rels: &[String], now: Instant) -> R
     trash_kinds(vault, rels, now, &[crate::animation::EXT, ".json"])
 }
 
+/// Moves a PDF of `sources/` and its highlights file (which is not listed
+/// apart) into one new trash folder; returns where each went.
+pub(crate) fn trash_pdf(vault: &Vault, rels: &[String], now: Instant) -> Result<Vec<String>> {
+    let ext = rels
+        .first()
+        .map_or("", |pdf| &pdf[pdf.len() - ".pdf".len()..]);
+    trash_kinds(vault, rels, now, &[ext, crate::companions::HIGHLIGHTS])
+}
+
 fn trash_kinds(
     vault: &Vault,
     rels: &[String],

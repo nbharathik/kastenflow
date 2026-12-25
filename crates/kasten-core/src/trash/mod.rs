@@ -16,7 +16,8 @@ mod together;
 pub use contents::ProjectContents;
 pub(crate) use merge::{Taken, merge_into};
 pub(crate) use moving_in::{
-    free_stamp, trash_all, trash_animation, trash_collection, trash_smart_file, trash_with_folders,
+    free_stamp, trash_all, trash_animation, trash_collection, trash_pdf, trash_smart_file,
+    trash_with_folders,
 };
 pub(crate) use restore::{bring_back, remove_empty, tidy};
 pub(crate) use source::trash_source_file;
@@ -35,7 +36,7 @@ use crate::vault::Vault;
 
 pub use restore::{
     restore_animation, restore_board, restore_collection, restore_deck, restore_diagram,
-    restore_note, restore_note_with_sub_pages, restore_smart_file,
+    restore_note, restore_note_with_sub_pages, restore_pdf, restore_smart_file,
 };
 
 /// What the trash holds: notes, boards, decks and diagrams (the source, and
@@ -100,11 +101,48 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) {
             && (KINDS
                 .iter()
                 .any(|ext| crate::note_name::ends_in(&name, ext))
-                || crate::collections::is_path(path.trim_start_matches('/')))
+                || crate::collections::is_path(path.trim_start_matches('/'))
+                || is_pdf(path.trim_start_matches('/')))
         {
             out.push(path.trim_start_matches('/').to_owned());
         }
     }
+}
+
+fn name_of(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// Whether `original` is a PDF of `sources/`. Any other PDF is only listed
+/// with the project it went with.
+fn is_pdf(original: &str) -> bool {
+    crate::sources::sidecar_of(original).is_ok()
+}
+
+/// The highlights file that went to the trash with the PDF at `pdf`, when it
+/// is there and can be read.
+fn pdf_marks(pdf: &Path) -> Option<crate::sources::Sidecar> {
+    let marks = pdf.with_extension(&crate::companions::HIGHLIGHTS[1..]);
+    crate::sources::Sidecar::parse(&fs::read_to_string(marks).ok()?).ok()
+}
+
+/// What to show of a trashed PDF, which is no text itself: the passages
+/// marked in it, with their comments, as quotations.
+fn marks_text(pdf: &Path) -> String {
+    let highlights = pdf_marks(pdf).map_or_else(Vec::new, |marks| marks.highlights());
+    let quotes: Vec<String> = crate::sources::passages(&highlights)
+        .into_iter()
+        .map(|passage| {
+            let h = passage.highlight;
+            let quote = format!("> {}", crate::sources::one_line(&h.text));
+            h.comment
+                .map_or(quote.clone(), |said| format!("{quote}\n\n{said}"))
+        })
+        .collect();
+    if quotes.is_empty() {
+        return "A PDF without highlights.\n".to_owned();
+    }
+    format!("{}\n", quotes.join("\n\n"))
 }
 
 /// A trashed file's title: a note's, a board's, a deck's, a diagram's, a
@@ -116,6 +154,11 @@ fn title_of(stamp_dir: &Path, original: &str, meta: Option<&NoteMeta>) -> String
     if original.ends_with(crate::diagrams::EXT) || original.ends_with(crate::diagrams::SIDECAR_EXT)
     {
         return crate::diagrams::title_of(original);
+    }
+    if is_pdf(original) {
+        return pdf_marks(&stamp_dir.join(original))
+            .and_then(|marks| marks.title().map(str::to_owned))
+            .unwrap_or_else(|| name_of(original)[..name_of(original).len() - 4].to_owned());
     }
     let text = fs::read_to_string(stamp_dir.join(original)).unwrap_or_default();
     if crate::collections::is_path(original) {
@@ -160,7 +203,8 @@ fn notes_of(vault: &Vault, when: &str) -> Result<Vec<NoteMeta>> {
 }
 
 /// The text of a note, board or deck in the trash, to look at before it comes
-/// back. Only a file inside `.trash/`, of the kinds the trash holds.
+/// back; for a PDF, what was marked in it. Only a file inside `.trash/`, of the
+/// kinds the trash holds.
 pub fn read_trashed(vault: &Vault, trashed: &str) -> Result<String> {
     let inside = trashed
         .strip_prefix(".trash/")
@@ -168,7 +212,8 @@ pub fn read_trashed(vault: &Vault, trashed: &str) -> Result<String> {
         .is_some_and(|(stamp, rel)| {
             !stamp.is_empty()
                 && (KINDS.iter().any(|ext| crate::note_name::ends_in(rel, ext))
-                    || crate::collections::is_path(rel))
+                    || crate::collections::is_path(rel)
+                    || is_pdf(rel))
         });
     if !inside {
         return Err(Error::InvalidPath(trashed.to_owned()));
@@ -176,6 +221,9 @@ pub fn read_trashed(vault: &Vault, trashed: &str) -> Result<String> {
     let path = vault.tracked_file(trashed)?;
     if !path.is_file() {
         return Err(Error::NotFound(trashed.to_owned()));
+    }
+    if is_pdf(original_of(trashed)) {
+        return Ok(marks_text(&path));
     }
     Ok(crate::note_text::read(&path)?)
 }

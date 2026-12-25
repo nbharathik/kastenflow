@@ -13,6 +13,7 @@ mod digest;
 mod extras;
 mod figure;
 mod finders;
+mod highlights;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -57,6 +58,7 @@ pub(crate) use diagram_ai::{
 pub(crate) use digest::activity_digest;
 pub(crate) use extras::*;
 pub(crate) use figure::{diagram_to_latex_figure, export_png, get_selection};
+pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -385,6 +387,7 @@ pub fn call_full(
         "list_comments" => list_comments(k, parse(args)?),
         "list_collections" => list_collections(k),
         "list_references" => list_references(k, parse(args)?),
+        "list_highlights" => list_highlights(k, parse(args)?),
         "list_sessions" => list_sessions(k, parse(args)?),
         "activity_digest" => activity_digest(k, parse(args)?),
         "trash_note" => {

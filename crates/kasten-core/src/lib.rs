@@ -131,9 +131,11 @@ pub use engine::{
     ProjectSummary, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
+pub use engine::SourceRenamed;
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
+pub use engine::{SourceChapter, SourceNotes};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use error::{Error, Result};

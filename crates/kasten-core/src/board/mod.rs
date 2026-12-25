@@ -189,6 +189,19 @@ impl Canvas {
         changed
     }
 
+    /// Gives each text card's words to `change`, and takes what it answers.
+    /// Returns how many cards changed.
+    pub(crate) fn change_texts(&mut self, change: impl Fn(&str) -> Option<String>) -> usize {
+        let mut changed = 0;
+        for node in self.list_mut("nodes") {
+            if let Some(text) = field(node, "text").and_then(&change) {
+                node["text"] = text.into();
+                changed += 1;
+            }
+        }
+        changed
+    }
+
     fn list(&self, key: &str) -> &[Value] {
         self.doc
             .get(key)

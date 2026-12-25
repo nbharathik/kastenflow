@@ -47,6 +47,8 @@ fn a_browser_webview_calls_nothing_and_no_other_window_calls_the_browser() {
             "open_url",
             "clip_url",
             "web_title",
+            "fetch_source",
+            "fetch_picture",
             "chat_send",
             "allow_embeds",
             "frame_policy",

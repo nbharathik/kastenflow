@@ -20,6 +20,7 @@ use crate::ops::{self, Kind, NewNote, eol_of};
 use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::time::Instant;
+use crate::vault::Vault;
 
 /// The most HTML or text a capture takes in: what the web clipper takes of a
 /// whole page. (The browser tab's own script sends at most 900,000 characters
@@ -79,15 +80,20 @@ pub struct Preview {
     pub bytes: usize,
 }
 
-struct Checked {
-    url: String,
-    title: String,
-    site: String,
-    via: String,
+pub(super) struct Checked {
+    pub url: String,
+    pub title: String,
+    pub site: String,
+    pub via: String,
     /// The extra tags, cleaned: no `#`, no repeats, none called `capture`.
-    tags: Vec<String>,
-    markdown: Option<String>,
+    pub tags: Vec<String>,
+    pub markdown: Option<String>,
 }
+
+/// The body of a new capture's card, made once the card has a path: files it
+/// needs are written through the rollback and named in the list.
+pub(super) type BodyFn<'a> =
+    dyn FnMut(&Vault, &str, &mut Rollback, &mut Vec<String>) -> Result<String> + 'a;
 
 /// Plain text as Markdown: paragraphs apart, line breaks kept, and nothing
 /// that forms a link, a tag, a heading, a list or a quote.
@@ -136,7 +142,7 @@ fn block_safe(line: &str) -> String {
 }
 
 impl WebCapture {
-    fn check(&self) -> Result<Checked> {
+    pub(super) fn check(&self) -> Result<Checked> {
         let url = address(&self.url)?;
         let site = site_of(&url);
         let via = self.via.trim();
@@ -205,6 +211,15 @@ impl WebCapture {
         }
     }
 
+    /// The web addresses of the pictures in what this keeps, each once.
+    pub fn pictures(&self) -> Vec<String> {
+        // Only HTML brings pictures: plain text is kept as words.
+        let html = self.html.as_deref().filter(|html| html.len() <= MAX_INPUT);
+        html.map_or_else(Vec::new, |html| {
+            super::web_pictures(&clip(&self.url, html).markdown)
+        })
+    }
+
     /// What keeping this would keep, or why it cannot be kept.
     pub fn preview(&self) -> Result<Preview> {
         let checked = self.check()?;
@@ -216,6 +231,15 @@ impl WebCapture {
             bytes: markdown.len(),
         })
     }
+}
+
+/// Where a capture is from and when, as the last line of its card.
+pub(super) fn source_line(how: &str, checked: &Checked, day: &str) -> String {
+    format!(
+        "{how} from [{}]({}) on {day}.\n",
+        checked.site,
+        link_target(&checked.url, &checked.url).unwrap_or_else(|| checked.url.clone())
+    )
 }
 
 /// A quote of `markdown` from the page, with its source, for a page's body.
@@ -281,97 +305,119 @@ impl Kasten {
                 return self.append(actor, path, &text, heading, now);
             }
             Target::Inbox => None,
-            Target::Project(name) => {
-                let folder = self.root().join("projects").join(name);
-                if name.is_empty() || slugify(name) != *name || !folder.is_dir() {
-                    return Err(Error::Invalid(format!("No project called {name}")));
-                }
-                Some(name.as_str())
-            }
+            Target::Project(name) => Some(self.project_for(name)?),
         };
         // Read before the write lock is taken; the first card is not written.
         let origin = match capture.snapshot_of.as_deref() {
             Some(reference) => Some(self.snapshot_origin(reference)?),
             None => None,
         };
+        let source = source_line("Captured", &checked, day);
+        let mut body = |_: &Vault, _: &str, _: &mut Rollback, _: &mut Vec<String>| {
+            Ok(match &checked.markdown {
+                Some(markdown) => format!("{markdown}\n{source}"),
+                None => source.clone(),
+            })
+        };
         self.apply(actor, "capture_web", false, now.millis, |vault| {
-            let new = NewNote {
-                kind: Kind::Card,
-                title: checked.title.clone(),
-                date: day.to_owned(),
-                project: project.map(str::to_owned),
-                parent: None,
-                template: None,
-                icon: None,
-            };
-            let created = ops::create_note(vault, &new, now)?;
-            let path = created.meta.path.clone();
-            let mut undo = Rollback::default();
-            let made = (|| -> Result<(NoteFile, bool)> {
-                let eol = eol_of(&created.text);
-                let parts = split(&created.text);
-                let mut tags = created.meta.tags.clone();
-                if !tags.iter().any(|t| t.eq_ignore_ascii_case(TAG)) {
-                    tags.push(TAG.to_owned());
+            self.capture_card(
+                vault,
+                &checked,
+                project,
+                origin.as_deref(),
+                day,
+                &mut body,
+                now,
+            )
+        })
+    }
+
+    /// `name` when it is a project's folder, for a card to go into.
+    pub(super) fn project_for<'a>(&self, name: &'a str) -> Result<&'a str> {
+        let folder = self.root().join("projects").join(name);
+        if name.is_empty() || slugify(name) != name || !folder.is_dir() {
+            return Err(Error::Invalid(format!("No project called {name}")));
+        }
+        Ok(name)
+    }
+
+    /// Writes a capture's card, and the `capture` tag's database if there is
+    /// none yet, as one change. `day` is when it was captured. Whatever fails,
+    /// nothing is left behind.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn capture_card(
+        &self,
+        vault: &Vault,
+        checked: &Checked,
+        project: Option<&str>,
+        origin: Option<&str>,
+        day: &str,
+        body: &mut BodyFn,
+        now: Instant,
+    ) -> Result<Change<NoteFile>> {
+        let new = NewNote {
+            kind: Kind::Card,
+            title: checked.title.clone(),
+            date: now.day(),
+            project: project.map(str::to_owned),
+            parent: None,
+            template: None,
+            icon: None,
+        };
+        let created = ops::create_note(vault, &new, now)?;
+        let path = created.meta.path.clone();
+        let mut undo = Rollback::default();
+        let mut paths = vec![path.clone()];
+        let made = (|| -> Result<NoteFile> {
+            let eol = eol_of(&created.text);
+            let parts = split(&created.text);
+            let mut tags = created.meta.tags.clone();
+            if !tags.iter().any(|t| t.eq_ignore_ascii_case(TAG)) {
+                tags.push(TAG.to_owned());
+            }
+            for tag in &checked.tags {
+                if !tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
+                    tags.push(tag.clone());
                 }
-                for tag in &checked.tags {
-                    if !tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
-                        tags.push(tag.clone());
-                    }
-                }
-                let mut props = Map::new();
-                props.insert("url".to_owned(), json!(checked.url));
-                props.insert("site".to_owned(), json!(checked.site));
-                props.insert("captured".to_owned(), json!(day));
-                props.insert("via".to_owned(), json!(checked.via));
-                if let Some(origin) = &origin {
-                    props.insert("snapshot_of".to_owned(), json!(origin));
-                }
-                let prefix = set_key_raw(parts.prefix, "tags", Some(&yaml_list(&tags)), eol);
-                let prefix = crate::props::set_props(&prefix, &props, eol)?;
-                let prefix = set_key(&prefix, "url", Some(&checked.url), eol);
-                still_readable(parts.prefix, &prefix)?;
-                let source = format!(
-                    "Captured from [{}]({}) on {day}.\n",
-                    checked.site,
-                    link_target(&checked.url, &checked.url).unwrap_or_else(|| checked.url.clone())
-                );
-                let body = match &checked.markdown {
-                    Some(markdown) => format!("{markdown}\n{source}"),
-                    None => source,
-                };
-                // The file `create_note` made is ours: put back if a later step fails.
-                undo.write(
-                    &vault.path_of(&path)?,
-                    join(&prefix, &body, eol).as_bytes(),
-                    None,
-                )?;
-                let file = vault.file_of(SCHEMA, &[".yaml"])?;
-                let first = !file.exists();
-                if first {
-                    let yaml = crate::tags::schema_yaml(TAG, &schema())?;
-                    undo.create(&file, yaml.as_bytes())?;
-                }
-                Ok((vault.read(&path)?, first))
-            })();
-            let (note, first) = match made {
-                Ok(done) => done,
-                Err(err) => {
-                    undo.put_back();
-                    return Err(err);
-                }
-            };
-            let mut paths = vec![path];
-            if first {
+            }
+            let mut props = Map::new();
+            props.insert("url".to_owned(), json!(checked.url));
+            props.insert("site".to_owned(), json!(checked.site));
+            props.insert("captured".to_owned(), json!(day));
+            props.insert("via".to_owned(), json!(checked.via));
+            if let Some(origin) = origin {
+                props.insert("snapshot_of".to_owned(), json!(origin));
+            }
+            let prefix = set_key_raw(parts.prefix, "tags", Some(&yaml_list(&tags)), eol);
+            let prefix = crate::props::set_props(&prefix, &props, eol)?;
+            let prefix = set_key(&prefix, "url", Some(&checked.url), eol);
+            still_readable(parts.prefix, &prefix)?;
+            // The file `create_note` made is ours: put back if a later step fails.
+            let file = vault.path_of(&path)?;
+            undo.made(&file);
+            let body = body(vault, &path, &mut undo, &mut paths)?;
+            crate::atomic::write_atomic(&file, join(&prefix, &body, eol).as_bytes())?;
+            let file = vault.file_of(SCHEMA, &[".yaml"])?;
+            if !file.exists() {
+                let yaml = crate::tags::schema_yaml(TAG, &schema())?;
+                undo.create(&file, yaml.as_bytes())?;
                 paths.push(SCHEMA.to_owned());
             }
-            paths.extend(self.keep_for_new(vault, &note.meta)?);
-            let again = if origin.is_some() { " (snapshot)" } else { "" };
-            Ok(Change {
-                message: format!("capture: {}{again}", note.meta.title),
-                paths,
-                value: note,
-            })
+            vault.read(&path)
+        })();
+        let note = match made {
+            Ok(note) => note,
+            Err(err) => {
+                undo.put_back();
+                return Err(err);
+            }
+        };
+        paths.extend(self.keep_for_new(vault, &note.meta)?);
+        let again = if origin.is_some() { " (snapshot)" } else { "" };
+        Ok(Change {
+            message: format!("capture: {}{again}", note.meta.title),
+            paths,
+            value: note,
         })
     }
 }

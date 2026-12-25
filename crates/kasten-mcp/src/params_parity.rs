@@ -179,6 +179,22 @@ pub struct ListReferencesArgs {
     pub limit: Option<usize>,
 }
 
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct ListHighlightsArgs {
+    /// Words that must all be in it, its comment or its source's title.
+    pub query: Option<String>,
+    /// One PDF or page: its path, title or id.
+    pub source: Option<String>,
+    /// yellow, green, blue, pink or purple.
+    pub color: Option<String>,
+    /// At most this many (default 50, at most 200).
+    pub limit: Option<usize>,
+    /// Leave out the first ones: `next` of the last answer.
+    pub skip: Option<usize>,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
