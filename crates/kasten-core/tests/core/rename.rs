@@ -169,3 +169,44 @@ fn a_linking_note_the_vault_will_not_open_keeps_its_links_and_the_rename_goes_on
     );
     assert_eq!(fs::read_to_string(&odd).unwrap(), "See [[Budget]].\n");
 }
+
+#[test]
+fn links_in_a_page_of_an_old_encoding_follow_too() {
+    let t = dev_vault();
+    fs::write(
+        t.vault.root().join("library/zed.md"),
+        "---\ntitle: Zed\n---\nZ\n",
+    )
+    .unwrap();
+    let old = t.vault.root().join("library/w.md");
+    fs::write(&old, b"Caf\xe9 [[Zed]]\n").unwrap();
+    let k = kasten_core::Kasten::open(t.vault.root()).unwrap();
+    let renamed = k
+        .rename(
+            &kasten_core::history::Actor::Human,
+            "library/zed.md",
+            "Zulu",
+            NOW,
+        )
+        .unwrap();
+    assert_eq!(renamed.relinked, ["library/w.md"]);
+    assert!(renamed.not_relinked.is_empty());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "Café [[Zulu]]\n");
+    let told = k.notices().join(" ");
+    assert!(
+        told.contains("library/w.md") && told.contains("UTF-8"),
+        "{told}"
+    );
+
+    // One that stopped being text since it was read keeps its link and is named.
+    fs::write(&old, b"\x89PNG\0 [[Zulu]]\n").unwrap();
+    let renamed = k
+        .rename(
+            &kasten_core::history::Actor::Human,
+            "library/zulu.md",
+            "Zone",
+            NOW,
+        )
+        .unwrap();
+    assert_eq!(renamed.not_relinked, ["library/w.md"]);
+}

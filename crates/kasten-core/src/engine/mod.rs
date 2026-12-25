@@ -25,6 +25,7 @@ mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -173,6 +174,7 @@ pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
@@ -207,6 +209,7 @@ pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
@@ -313,6 +316,10 @@ impl Kasten {
             history_rescue::opened(crate::history::find(vault.root(), &lock));
         let history = found.map_or_else(OnceLock::new, OnceLock::from);
         // Settings that do not read keep nobody from their notes.
+        let settings = match live_config::went_missing(vault.root(), history.get()) {
+            Some(why) if settings.is_ok() => Err(why),
+            _ => settings,
+        };
         let (config, watch) = match settings {
             Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
             Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
@@ -432,7 +439,11 @@ impl Kasten {
         let history = self.history_notice();
         let settings = self.config_notice();
         let index = self.index().notice();
-        [history, settings, index].into_iter().flatten().collect()
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, encoding]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     /// Runs one op under the write lock, indexes what it touched, and

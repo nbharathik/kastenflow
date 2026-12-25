@@ -115,6 +115,7 @@ impl Kasten {
             .map(|file| LeftOut {
                 path: file.path,
                 why: format!("it is over {limit} MiB, more than a backup takes"),
+                chosen: false,
             })
             .chain(history.left_out())
             .collect()

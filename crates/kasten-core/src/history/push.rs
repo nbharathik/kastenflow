@@ -1,7 +1,7 @@
 //! Off-site backup: pushing to the private remote, never forcing, and the
 //! status the status bar shows.
 
-use git2::{PushOptions, RemoteCallbacks};
+use git2::{ErrorClass, PushOptions, RemoteCallbacks};
 use serde::Serialize;
 
 use super::auth::{GitToken, credentials};
@@ -232,6 +232,15 @@ impl History {
             // The server took none of it, and printed why.
             (Err(err), _) if err.message().contains("unpacking the sent packfile") => {
                 Err(plain::refused(err.message(), &told, url))
+            }
+            // Not on the way there: an object here cannot be read.
+            (Err(err), _)
+                if matches!(
+                    err.class(),
+                    ErrorClass::Odb | ErrorClass::Object | ErrorClass::Tree | ErrorClass::Zlib
+                ) =>
+            {
+                Err(err.into())
             }
             (Err(err), _) => Err(plain::said(&err, url)),
             (Ok(()), Some(why)) => Err(plain::refused(&why, &told, url)),

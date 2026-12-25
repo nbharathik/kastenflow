@@ -130,6 +130,7 @@ mod highlight_cards;
 mod highlights;
 mod history;
 mod history_complete;
+mod history_heals;
 mod history_packing;
 mod history_paths;
 mod history_two_handles;

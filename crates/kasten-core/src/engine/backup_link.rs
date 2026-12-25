@@ -27,13 +27,18 @@ impl Kasten {
             Some(_) => history.fetch_latest(url, token.as_ref()).map_err(hide)?,
             None => None,
         };
+        let mut new_start = false;
         let (empty, behind) = match &tip {
             None => (true, false),
             Some(tip) => {
-                if !history.related(&head, tip)? {
+                let related = history.related(&head, tip)?;
+                // The vault's own backup, from before a new history was
+                // started here: the two are joined when it is next used.
+                new_start = !related && self.shared_with_backup(tip).is_some();
+                if !related && !new_start {
                     return Ok(LinkResult::refused());
                 }
-                (false, !history.holds(&head, tip))
+                (false, related && !history.holds(&head, tip))
             }
         };
         self.update_config(|config| {
@@ -57,7 +62,11 @@ impl Kasten {
             record.fetched = None;
             record.fetched_from = None;
         }
-        if let Some(tip) = tip {
+        record.restarted = new_start.then(|| super::Restarted {
+            url: url.to_owned(),
+            sent: tip.as_deref().and_then(|tip| self.shared_with_backup(tip)),
+        });
+        if let Some(tip) = tip.filter(|_| !new_start) {
             record.fetched = Some(tip);
             record.fetched_from = Some(url.to_owned());
         }

@@ -48,27 +48,63 @@ fn keep_last_good(root: &Path) {
     }
 }
 
+/// The settings `bytes` hold, when there are any and this version knows them.
+fn settings_in(bytes: &[u8]) -> Option<Config> {
+    let config = Config::parse(bytes).ok()?;
+    (config.format <= FORMAT && !bytes.trim_ascii().is_empty()).then_some(config)
+}
+
 fn last_good(root: &Path) -> Option<Config> {
-    let bytes = std::fs::read(root.join(LAST_GOOD)).ok()?;
-    Config::parse(&bytes).ok().filter(|c| c.format <= FORMAT)
+    settings_in(&std::fs::read(root.join(LAST_GOOD)).ok()?)
+}
+
+/// The last settings in history that read, for a vault whose cache has none.
+/// They are kept in the cache then, and so is that there were none (as an
+/// empty file): history is searched once, however long it is.
+fn from_history(root: &Path, history: &History) -> Option<Config> {
+    let kept = root.join(LAST_GOOD);
+    if kept.exists() {
+        return None;
+    }
+    let versions = history.log(Some(CONFIG_PATH), VERSIONS).ok()?;
+    let found = versions.iter().find_map(|commit| {
+        let bytes = history.blob_at(&commit.id, CONFIG_PATH).ok()??;
+        settings_in(&bytes).map(|config| (config, bytes))
+    });
+    let (config, bytes) = found.unzip();
+    let _ = crate::atomic::write_atomic(&kept, &bytes.unwrap_or_default());
+    config
+}
+
+const GONE: &str = "is gone";
+
+fn damaged(how: &str) -> Error {
+    Error::Invalid(format!("{CONFIG_PATH} {how}"))
+}
+
+/// Why the vault has settings no more, when it opens without the file and
+/// the cache knows of none, but its history does.
+pub(super) fn went_missing(root: &Path, history: Option<&History>) -> Option<Error> {
+    (blank(root) == Some(GONE) && from_history(root, history?).is_some()).then(|| damaged(GONE))
 }
 
 /// How the file is there without settings in it, if it is.
 fn blank(root: &Path) -> Option<&'static str> {
     match std::fs::read(root.join(CONFIG_PATH)) {
         Ok(bytes) if bytes.trim_ascii().is_empty() => Some("is empty"),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Some("is gone"),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Some(GONE),
         _ => None,
     }
 }
 
-/// The settings, which `load` reads from the file. A file that held some and
-/// is empty or gone now is a damaged one, not one that asks for the defaults.
+/// The settings, which `load` reads from the file. A file that is empty, or
+/// that held some and is gone, is a damaged one, not one that asks for the
+/// defaults: nothing of KastenFlow's writes an empty one.
 pub(super) fn read(root: &Path, load: impl Fn(&Path) -> Result<Config>) -> Result<Config> {
     let config = load(root)?;
     match blank(root) {
-        Some(how) if last_good(root).is_some() => {
-            return Err(Error::Invalid(format!("{CONFIG_PATH} {how}")));
+        Some(how) if how != GONE || last_good(root).is_some() => {
+            return Err(damaged(how));
         }
         None if config.format <= FORMAT => keep_last_good(root),
         _ => {}
@@ -81,23 +117,14 @@ const VERSIONS: usize = 50;
 
 /// The settings to open a vault with when its config file does not read, and
 /// `why` it does not. They are the last ones that did read, from the cache or
-/// else from history. Without those they are the usual ones, but agents ask before every change: they may
-/// have been held to that before.
+/// else from history. Without those they are the usual ones, but agents ask
+/// before every change: they may have been held to that before.
 pub(super) fn without_the_file(
     root: &Path,
     history: Option<&History>,
     why: &Error,
 ) -> (Config, ConfigWatch) {
-    let in_history = || {
-        let history = history?;
-        let versions = history.log(Some(CONFIG_PATH), VERSIONS).ok()?;
-        versions.iter().find_map(|commit| {
-            let bytes = history.blob_at(&commit.id, CONFIG_PATH).ok()??;
-            let config = Config::parse(&bytes).ok()?;
-            (config.format <= FORMAT && !bytes.trim_ascii().is_empty()).then_some(config)
-        })
-    };
-    let before = last_good(root).or_else(in_history);
+    let before = last_good(root).or_else(|| from_history(root, history?));
     let (config, meanwhile) = match before {
         Some(config) => (config, FROM_BEFORE),
         None => {
@@ -186,6 +213,13 @@ impl Kasten {
     pub fn config_problem(&self) -> Option<String> {
         self.look_at_config_file();
         self.watch().problem.as_ref().map(|p| p.full.clone())
+    }
+
+    /// Why the settings file is not in force, for as long as it is not, in a
+    /// short sentence without its full stop.
+    pub(super) fn settings_trouble(&self) -> Option<String> {
+        self.look_at_config_file();
+        self.watch().problem.as_ref().map(|p| p.short.clone())
     }
 
     /// What to tell the person about the settings file: why it is not in

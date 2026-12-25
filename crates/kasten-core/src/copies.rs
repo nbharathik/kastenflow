@@ -43,23 +43,33 @@ fn split(name: &str) -> Option<(&str, &str)> {
     (dot > 0).then(|| name.split_at(dot))
 }
 
+/// Whether `word` is a day, as `2026-12-24`.
+fn is_day(word: &str) -> bool {
+    crate::engine::is_day(word)
+        && ("01"..="12").contains(&&word[5..7])
+        && ("01"..="31").contains(&&word[8..])
+}
+
 /// `Plan (X's conflicted copy 2026-12-24).md`, and KastenFlow's own.
 fn in_brackets(stem: &str) -> Option<(&str, &'static str)> {
     let inner = stem.strip_suffix(')')?;
     let at = inner.rfind(" (")?;
     let words = inner[at + 2..].to_lowercase();
-    // A page can be about a conflict: the time it was made is what tells.
-    let dated = words
-        .split(|c: char| !c.is_ascii_digit())
-        .any(|digits| digits.len() == 4);
-    if !dated {
+    // A page can be about a conflict, also one of a year: the day the copy
+    // was made is what tells, and every program writes it the same way.
+    if !words.split([' ', ',', ')']).any(is_day) {
         return None;
     }
-    let by = if words.starts_with("conflict ") {
+    let from = |start: &str| {
+        words
+            .strip_prefix(start)
+            .is_some_and(|rest| rest.split(' ').next().is_some_and(is_day))
+    };
+    let by = if from("conflict ") {
         KASTEN
-    } else if words.starts_with("from other computer ") {
+    } else if from("from other computer ") {
         LATEST
-    } else if words.starts_with("conflicted copy ") {
+    } else if from("conflicted copy ") {
         "Nextcloud"
     } else if CONFLICT.iter().any(|word| words.contains(word)) {
         "Dropbox"
@@ -218,6 +228,10 @@ mod tests {
             "Trip (conflict resolution).md",
             "Conflict 2026.md",
             "Plan (2026).md",
+            "Korea (conflict 1950).md",
+            "Syria (war and conflict since 2011).md",
+            "Border (conflict 1950-1953).md",
+            "Talks (Konflikt 2011-99-01).md",
             "Plan (draft 2).md",
             "my-laptop-notes.md",
             "Plan-2.md",

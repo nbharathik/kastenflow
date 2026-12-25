@@ -129,6 +129,66 @@ fn settings_that_turned_empty_come_back_from_the_cache() {
 }
 
 #[test]
+fn settings_that_turned_empty_come_back_from_history_when_the_cache_is_gone() {
+    // As at the first start after an update from a version that kept none.
+    for left in [Some(""), Some(" \n\n"), None] {
+        let t = dev_vault();
+        fs::write(
+            file(&t),
+            "name: Mine\nagents:\n  mode: review\nguardrails:\n  max_trash_per_session: 2\n",
+        )
+        .unwrap();
+        Kasten::open(t.vault.root())
+            .unwrap()
+            .start_history()
+            .unwrap();
+        fs::remove_dir_all(t.vault.root().join(".kasten/cache")).unwrap();
+        match left {
+            Some(text) => fs::write(file(&t), text).unwrap(),
+            None => fs::remove_file(file(&t)).unwrap(),
+        }
+        for _ in 0..2 {
+            let k = Kasten::open(t.vault.root()).unwrap();
+            assert_eq!(chosen(&k).0, "Mine", "{left:?}");
+            assert_eq!(chosen(&k).1, AgentMode::Review);
+            assert_eq!(k.config().guardrails.max_trash_per_session, 2);
+            assert!(k.notices()[0].contains("before"), "{:?}", k.notices());
+            assert!(k.config_problem().is_some());
+            // The emptied file goes into history as the next entry, and the
+            // settings stay.
+            k.commit_external().unwrap();
+        }
+        let k = Kasten::open(t.vault.root()).unwrap();
+        k.write_settings_again().unwrap();
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&k).1, AgentMode::Review);
+        assert!(k.notices().is_empty());
+    }
+}
+
+#[test]
+fn an_empty_settings_file_with_nothing_from_before_has_agents_ask_first() {
+    let t = dev_vault();
+    fs::write(file(&t), "").unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    assert_eq!(k.config().agent_mode_for(None), AgentMode::Review);
+    assert!(k.notices()[0].contains("agents ask"), "{:?}", k.notices());
+    // The status bar says so for as long as it lasts.
+    let told = |k: &Kasten| k.activity(1).settings;
+    assert!(told(&k).unwrap().contains("is empty"));
+    fs::write(file(&t), "name: Mine\n").unwrap();
+    assert_eq!(told(&Kasten::open(t.vault.root()).unwrap()), None);
+    // A folder that never had settings is no vault gone wrong.
+    let t = dev_vault();
+    fs::remove_file(file(&t)).unwrap();
+    for _ in 0..2 {
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert!(k.notices().is_empty(), "{:?}", k.notices());
+        let _ = k.start_history();
+    }
+}
+
+#[test]
 fn without_settings_from_before_agents_ask_first() {
     let t = dev_vault();
     fs::write(file(&t), DAMAGED).unwrap();
