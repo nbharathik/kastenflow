@@ -25,6 +25,7 @@ import type { ByMeaning, PaletteInput, PaletteList, PaletteOptions } from "./inp
 import { useKeep } from "./keep";
 import { prefixOf } from "./prefixes";
 import { recentSearches } from "./searches";
+import { useThings } from "./things";
 
 const FOUND = 20;
 /** Longer than this is a passage somebody marked, not words to look for. */
@@ -99,6 +100,7 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
   const sources = useSources((s) => s.list);
   const tasks = useTaskRows((s) => s.rows);
   const answer = useFound(q);
+  const things = useThings(useWorkspace((s) => s.client), q);
   const keep = useKeep(query);
   // Commands of a plugin turned on or off, and keys changed, while the box is open.
   const plugins = usePluginsVersion();
@@ -139,12 +141,13 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
       here: open ? noteAt(notes, open) : undefined,
       found: answer.notes,
       foundFor: answer.query,
+      things,
       keep,
       meaning: byMeaning,
       askMeaning: meaning.available() ? ask : undefined,
     };
     return paletteGroups(input);
     // `plugins` and `keymap` are read by the commands' rows.
-  }, [atOpen, query, notes, boards, decks, diagrams, sources, tasks, recent, open, answer, byMeaning, meaning, ask, keep, plugins, keymap]);
+  }, [atOpen, query, notes, boards, decks, diagrams, sources, tasks, recent, open, answer, things, byMeaning, meaning, ask, keep, plugins, keymap]);
   return { groups, pending: asks(q) && answer.query !== q, meant: answer.query === q ? (answer.notes?.meant ?? null) : null };
 }

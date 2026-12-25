@@ -6,7 +6,7 @@ use kasten_core::history::Actor;
 use kasten_core::index::{Related, TaskRow};
 use kasten_core::{
     Backlink, DayMention, Emptied, Hit, Instant, Kasten, NewNote, NoteFile, NoteMeta, NoteTasks,
-    PageChange, Placed, Renamed, Saved, TaskSet, TasksChanged, TodoChange, Trashed,
+    PageChange, Placed, Renamed, Saved, TaskSet, TasksChanged, ThingHit, TodoChange, Trashed,
 };
 use tauri::State;
 
@@ -145,6 +145,16 @@ pub fn search_notes(
     limit: Option<usize>,
 ) -> Result<Vec<Hit>, String> {
     state.run(|k| k.search(&query, limit.unwrap_or(20)))
+}
+
+/// The things on boards and in diagrams whose words match.
+#[tauri::command(async)]
+pub fn search_things(
+    state: State<'_, OpenVault>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<ThingHit>, String> {
+    state.run(|k| k.search_things(&query, limit.unwrap_or(20)))
 }
 
 /// Notes whose links go to the note at `path`.

@@ -116,7 +116,7 @@ fn told(remote: Result<BackUpNow, BackupError>, file: Option<Result<bool, String
 }
 
 fn say(app: &AppHandle, how: Told) {
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(app, "vault-committed", kasten_core::Tick::default());
     if how.settle {
         crate::main_window::show_main(app);
     } else {

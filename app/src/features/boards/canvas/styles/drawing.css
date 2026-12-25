@@ -120,3 +120,36 @@
   opacity: 0.25;
   transition: opacity var(--motion-fast);
 }
+
+/* ---- Lines while something moves ------------------------------------- */
+
+/* What a dragged thing has lined up with. */
+.kasten-snap path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1;
+}
+
+/* A connection being drawn, where it starts and what it would join. */
+.kasten-joining path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.kasten-joining circle {
+  fill: var(--color-accent);
+}
+
+.kasten-joining rect {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  stroke-width: 1.5;
+}
+
+.kasten-joining .is-target rect {
+  fill: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}

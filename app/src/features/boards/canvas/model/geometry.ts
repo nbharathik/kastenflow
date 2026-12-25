@@ -77,3 +77,13 @@ export function holds(section: Rect, item: Rect): boolean {
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a);
 }
+
+/** The thing at a point of the board: what lies on top there, a section only where nothing is on it, the smallest first. */
+export function thingAt(nodes: readonly BoardNode[], at: { x: number; y: number }, hidden: ReadonlySet<string> = new Set()): BoardNode | null {
+  const over = nodes.filter((n) => {
+    const r = shownRect(n);
+    return !hidden.has(n.id) && at.x >= r.x && at.x <= right(r) && at.y >= r.y && at.y <= bottom(r);
+  });
+  const things = over.filter((n) => n.kind !== "group");
+  return things.at(-1) ?? over.sort((a, b) => area(shownRect(a)) - area(shownRect(b)))[0] ?? null;
+}
