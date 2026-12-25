@@ -77,6 +77,7 @@ import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
 import { repeatTodo } from "./repeat-todo";
 import { bigPasteBusy, onBigPaste, pasteBig } from "./paste-big";
+import { dropPages } from "./drop-pages";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { configurePageHistory } from "./page-history";
@@ -283,7 +284,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([aiPlugin, trackedPlugin])
     .use([imageBlock, webPictures, animationBlock].flat())
     .use(pictureFields)
-    .use(pasteFiles)
+    .use([pasteFiles, dropPages])
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
