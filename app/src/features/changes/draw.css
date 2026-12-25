@@ -1,0 +1,298 @@
+/* What changed between two versions of a page, drawn in it (draw.ts): new
+   words underlined, words that are gone struck through, and beside a whole
+   block a bar with its sign. Never by colour alone. */
+
+.kasten-page-editor {
+  /* A little nearer to the text's own colour, to be read on a callout as well. */
+  --change-added: color-mix(in srgb, var(--color-success) 88%, var(--color-ink));
+  --change-removed: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+}
+
+.kasten-page-editor .milkdown .ProseMirror {
+  & .change-words {
+    text-underline-offset: 2px;
+
+    &.is-added {
+      color: var(--change-added);
+      text-decoration: underline;
+    }
+
+    &.is-removed {
+      color: var(--change-removed);
+      text-decoration: line-through;
+    }
+  }
+
+  & .change-words .kasten-mention,
+  & .change-words .kasten-mention-title {
+    color: inherit;
+  }
+
+  /* The same words, looking otherwise. */
+  & .change-look {
+    text-decoration: underline dotted var(--notion-text-2);
+    text-underline-offset: 3px;
+  }
+
+  & .changes-block {
+    position: relative;
+    text-decoration: none;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: -24px;
+      display: block;
+      box-sizing: border-box;
+      width: 14px;
+      height: auto;
+      padding-right: 2px;
+      border: none;
+      border-right: 2px solid var(--notion-line);
+      border-radius: 0;
+      background: none;
+      color: var(--notion-text-2);
+      font: 600 var(--text-12)/1.5 var(--notion-font);
+      text-align: center;
+      text-indent: 0;
+      transform: none;
+      pointer-events: none;
+    }
+
+    &.is-added {
+      color: var(--change-added);
+
+      &::before {
+        content: "+";
+        content: "+" / "Added";
+        border-color: var(--change-added);
+        color: var(--change-added);
+      }
+    }
+
+    &.is-removed {
+      color: var(--change-removed);
+
+      &::before {
+        content: "\2212";
+        content: "\2212" / "Removed";
+        border-color: var(--change-removed);
+        color: var(--change-removed);
+      }
+    }
+
+    &.is-moved::before {
+      content: "\2195";
+      content: "\2195" / "Moved";
+      border-color: var(--notion-text-3);
+    }
+
+    /* The one being looked at. */
+    &.is-current-change {
+      border-radius: var(--radius);
+      outline: 1px solid var(--color-accent);
+      outline-offset: 2px;
+
+      &::before {
+        border-right-width: 4px;
+        border-color: var(--color-accent);
+      }
+    }
+  }
+
+  & .is-current-change .is-current-change {
+    outline: none;
+  }
+
+  /* Whole blocks are read as blocks: the words in them take the colour and no line. */
+  & .changes-block.is-added :is(p, h1, h2, h3, h4, h5, h6, blockquote, code, a),
+  & .changes-block.is-removed :is(p, h1, h2, h3, h4, h5, h6, blockquote, code, a) {
+    color: inherit;
+  }
+
+  & .changes-other {
+    user-select: text;
+  }
+
+  & :is(del, ins).changes-block {
+    display: block;
+
+    & > * {
+      margin-top: 2px;
+      margin-bottom: 1px;
+    }
+  }
+
+  /* A table has no margin of its own to put a sign in: its cells say it by a line through or under the words. */
+  & :is(tr, td, th).changes-block {
+    &:is(.is-added, .is-removed, .is-current-change)::before {
+      display: none;
+      content: none;
+    }
+
+    &.is-added {
+      background: color-mix(in srgb, var(--change-added) 7%, transparent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    &.is-removed {
+      background: color-mix(in srgb, var(--change-removed) 7%, transparent);
+      text-decoration: line-through;
+    }
+
+    & :is(ins, del) {
+      text-decoration: inherit;
+    }
+
+    &.is-current-change {
+      outline-offset: -1px;
+    }
+  }
+
+  & .has-other-cells .handle {
+    display: none;
+  }
+
+  /* Code with its changed words stands in the place of the code's own editor, until that is written in. */
+  & .changes-code {
+    margin: 4px 0;
+    padding: 12px 16px;
+    overflow: visible;
+
+    & pre {
+      margin: 0;
+      padding: 0;
+      overflow-x: auto;
+      background: none;
+      font-family: var(--notion-font-code);
+      font-size: 85%;
+      line-height: 1.5;
+      white-space: pre;
+    }
+
+    & code {
+      padding: 0;
+      background: none;
+      color: var(--notion-text);
+      font-size: inherit;
+      line-height: inherit;
+    }
+
+    &:has(+ .has-code-changes:focus-within) {
+      display: none;
+    }
+  }
+
+  & .has-code-changes:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  & .changes-note {
+    padding: 0 6px;
+    color: var(--notion-text-2);
+    font: 400 var(--text-12)/1.5 var(--notion-font);
+    letter-spacing: normal;
+    text-decoration: none;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  & span.changes-note {
+    display: inline-block;
+    margin-left: 4px;
+  }
+
+  & .changes-here {
+    margin: 4px 0;
+    padding: 2px;
+
+    &.is-moved {
+      border-top: 1px dashed var(--notion-text-3);
+    }
+
+    color: var(--notion-text-2);
+    font: 400 var(--text-12)/1.5 var(--notion-font);
+  }
+
+  & .changes-picture-block {
+    margin: 4px 0;
+  }
+
+  & .changes-picture {
+    max-width: 100%;
+    height: auto;
+  }
+
+  & .changes-caption {
+    font-size: var(--text-13);
+    text-align: center;
+  }
+
+  /* What stands beside a change: no room of its own, so the text stays where it is. */
+  & .changes-beside {
+    position: relative;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    text-decoration: none;
+  }
+
+  /* A heading at the top of the page keeps its place under it. */
+  & > .changes-beside:first-child + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 2px;
+  }
+
+  & .changes-beside-content {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    width: max-content;
+
+    &.is-in-margin {
+      right: auto;
+      left: calc(100% + 12px);
+    }
+  }
+}
+
+.kasten-page.is-compact .kasten-page-editor .milkdown .ProseMirror > .changes-block::before {
+  left: -17px;
+}
+
+/* A page only to read (ReadPage.tsx): what would change it does not ask for the pointer. */
+.kasten-page-editor.is-read-only {
+  & .kasten-columns-gutters {
+    display: none;
+  }
+
+  & .kasten-callout-icon {
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .kasten-page-editor .milkdown .ProseMirror .changes-block {
+    &::before {
+      border-color: CanvasText;
+    }
+
+    &.is-current-change {
+      outline: 2px solid Highlight;
+
+      &::before {
+        border-color: Highlight;
+      }
+    }
+  }
+}
