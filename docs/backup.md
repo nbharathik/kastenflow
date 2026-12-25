@@ -139,9 +139,20 @@ vault itself: it starts without one.
 
 The vault opens without it, and nothing is backed up until it is back. Settings →
 Vault health offers to bring the whole history back from your backup, or from a
-backup file, or to start a new one. What changed since the last backup becomes
-the next entry. The damaged history is moved to `.git-damaged-` and the time, in
-the vault's folder, and never deleted.
+backup file, or to start a new one. With a backup, bringing the history back from
+it is the better way: every version it holds is there at once, and what changed
+here since becomes the next entry. The damaged history is moved to
+`.git-damaged-` and the time, in the vault's folder, and never deleted.
+
+A backup you have goes on after a new history too. The next time it is reached,
+the new history is joined with the one it holds, from the entry this computer
+last sent. Its versions come back that way, nothing in it is replaced, and what
+another computer sent since comes with Get latest. Only when this computer no
+longer knows what it sent does the app ask for a new backup.
+
+Sometimes only an older version is damaged, one the backup does not hold yet.
+Then new versions are still kept on this computer, nothing is backed up, and
+Vault health offers the same ways back.
 
 ## What is not in the backup
 
