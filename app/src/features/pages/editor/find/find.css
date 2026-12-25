@@ -10,16 +10,6 @@
   }
 }
 
-/* Takes no room in the page; the bar hangs from it. */
-.kasten-find-dock {
-  position: sticky;
-  top: 8px;
-  z-index: 30;
-  display: flex;
-  justify-content: flex-end;
-  height: 0;
-}
-
 .kasten-find-bar {
   display: flex;
   flex-direction: column;

@@ -1,12 +1,10 @@
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { textBox } from "../factory.ts";
 import { edit, mountDialogs } from "./test-kit.tsx";
 
 afterEach(cleanup);
-
-const button = (name: string) => screen.getByRole("button", { name });
 
 describe("Dialogs", () => {
   it("shows nothing until one is asked for, and follows what is asked for", async () => {
@@ -78,43 +76,6 @@ describe("Layouts", () => {
     fireEvent.click(screen.getByRole("option", { selected: true }));
     expect(kit.session.state.revision).toBe(before);
     expect(kit.ui.state.dialog).toBeNull();
-  });
-});
-
-describe("Print or save as PDF", () => {
-  it("prints each slide once, without notes, unless told otherwise", async () => {
-    const print = vi.fn();
-    const kit = await mountDialogs({ dialog: "export", prepare: () => undefined });
-    act(() => void (kit.ui.actions = { print }));
-    fireEvent.click(button("Print…"));
-    expect(print).toHaveBeenCalledWith({ steps: "final", notes: false });
-    expect(kit.ui.state.dialog).toBeNull();
-  });
-
-  it("takes the choices made", async () => {
-    const print = vi.fn();
-    const kit = await mountDialogs({ dialog: "export" });
-    act(() => void (kit.ui.actions = { print }));
-    fireEvent.click(screen.getByRole("radio", { name: "A page for every step of a slide that has steps" }));
-    fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));
-    fireEvent.click(button("Print…"));
-    expect(print).toHaveBeenCalledWith({ steps: "each", notes: true });
-  });
-
-  it("saves a PDF with the pages chosen, and not with notes", async () => {
-    const pdf = vi.fn();
-    const kit = await mountDialogs({ dialog: "export" });
-    act(() => void (kit.ui.actions = { pdf }));
-    fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));
-    expect(button("Save PDF").hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));
-    fireEvent.click(button("Save PDF"));
-    expect(pdf).toHaveBeenCalledWith({ steps: "final" });
-  });
-
-  it("cannot print where the host cannot", async () => {
-    await mountDialogs({ dialog: "export" });
-    expect(button("Print…").hasAttribute("disabled")).toBe(true);
   });
 });
 

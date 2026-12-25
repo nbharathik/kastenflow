@@ -269,7 +269,8 @@ function triggerAt(state: EditorState, pos: number, text: string): { trigger: Tr
 }
 
 export const mentionMenu = $prose((ctx) => {
-  let menu: MentionMenuView | null = null;
+  /** The menu of each page the editor shows, one after another. */
+  const menus = new WeakMap<EditorView, MentionMenuView>();
   return new Plugin<MentionState>({
     key: mentionKey,
     state: { init: () => CLOSED, apply: (tr, prev, _old, state) => nextState(tr, prev, state) },
@@ -281,17 +282,18 @@ export const mentionMenu = $prose((ctx) => {
         return true;
       },
       handleDOMEvents: {
-        keydown: (_view, event) => {
+        keydown: (view, event) => {
           if (composing(event)) return false;
-          const used = menu?.handleKey(event) ?? false;
+          const used = menus.get(view)?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;
         },
       },
     },
     view: (view) => {
-      menu = new MentionMenuView(ctx, view);
-      return { update: () => menu?.update(), destroy: () => menu?.destroy() };
+      const menu = new MentionMenuView(ctx, view);
+      menus.set(view, menu);
+      return { update: () => menu.update(), destroy: () => menu.destroy() };
     },
   });
 });

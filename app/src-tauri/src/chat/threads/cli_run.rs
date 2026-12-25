@@ -74,7 +74,10 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
-    let server = mcp::server_for(&setup.exe, &root);
+    let mut server = mcp::server_for(&setup.exe, &root);
+    if *look {
+        server = mcp::looking(server);
+    }
     let (args, start, extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {

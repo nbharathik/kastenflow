@@ -12,6 +12,9 @@ fn names(tools: &ToolBox) -> Vec<String> {
 
 fn catalogue() -> Vec<ToolSpec> {
     kasten_mcp::tools::specs()
+        .into_iter()
+        .filter(|tool| !FOR_AGENTS.contains(&tool.name.as_str()))
+        .collect()
 }
 
 #[test]
@@ -46,6 +49,16 @@ fn a_service_without_a_limit_gets_them_all_and_needs_no_search() {
     let tools = ToolBox::new(catalogue(), limits, false);
     assert_eq!(tools.sent().len(), catalogue().len() + 1);
     assert!(!names(&tools).contains(&FIND.to_owned()));
+}
+
+#[test]
+fn no_tool_runs_another_by_name() {
+    for look in [false, true] {
+        let tools = ToolBox::new(kasten_mcp::tools::specs(), OPENAI, look);
+        assert!(tools.get("use_tool").is_none());
+        assert!(tools.find(&json!({"query": "use tool"})).is_ok());
+        assert!(!names(&tools).contains(&"use_tool".to_owned()));
+    }
 }
 
 #[test]

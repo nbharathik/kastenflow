@@ -8,7 +8,7 @@ use serde_json::json;
 use super::turns::{request, results, turn};
 use super::{Fake, Seen, Step, Vault, vault};
 use crate::chat::cli::args::{claude_args, claude_looks, opencode_looks};
-use crate::chat::cli::mcp::McpServer;
+use crate::chat::cli::mcp::{self, McpServer};
 use crate::chat::model::Stop;
 use crate::chat::threads::Chats;
 use crate::chat::{ChatRequest, WriteMode};
@@ -103,6 +103,8 @@ fn a_coding_agent_is_given_only_the_tools_that_read() {
         .filter(|tool| !tool.read_only)
         .map(|tool| tool.name)
         .collect();
+    // It could run any other.
+    assert!(writes.iter().any(|name| name == "use_tool"));
     let args = claude_looks(claude_args("c.json", Some("abc")));
     let after = |option: &str| {
         let at = args.iter().position(|arg| arg == option).unwrap();
@@ -118,10 +120,11 @@ fn a_coding_agent_is_given_only_the_tools_that_read() {
         assert!(taken.contains(&named.as_str()), "{name}");
     }
 
-    let server = McpServer {
+    let server = mcp::looking(McpServer {
         command: "kasten".to_owned(),
-        args: vec![],
-    };
+        args: vec!["--mcp".to_owned()],
+    });
+    assert_eq!(server.args, ["--mcp", "--tools", "all"]);
     for (key, value) in opencode_looks(&server) {
         let value: serde_json::Value = serde_json::from_str(&value).unwrap_or_default();
         let rules = match key.as_str() {

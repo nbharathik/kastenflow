@@ -424,9 +424,13 @@ fn only_picture(held: &Held) -> Option<usize> {
 /// The looks a slide could have, best first, each with the slide as it would be. The one it has is
 /// not among them.
 pub fn ideas(deck: &Deck, slide: &str) -> Vec<Idea> {
-    let Some(slide) = deck.slide(slide) else {
-        return Vec::new();
-    };
+    deck.slide(slide)
+        .map(|slide| ideas_of(&deck.theme, &deck.size, slide))
+        .unwrap_or_default()
+}
+
+/// The looks of a slide that need not be in a deck: one drawn from a page.
+pub fn ideas_of(theme: &Theme, size: &Size, slide: &Slide) -> Vec<Idea> {
     // The ids are only for the pictures of the ideas; doing one makes its own.
     let mut ids = IdGen::new(1);
     let mut ideas: Vec<Idea> = Vec::new();
@@ -438,7 +442,7 @@ pub fn ideas(deck: &Deck, slide: &str) -> Vec<Idea> {
         {
             continue;
         }
-        let Some(made) = arrange(&mut ids, &deck.theme, &deck.size, slide, look) else {
+        let Some(made) = arrange(&mut ids, theme, size, slide, look) else {
             continue;
         };
         if made.layout == slide.layout

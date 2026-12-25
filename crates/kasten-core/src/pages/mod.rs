@@ -28,6 +28,7 @@ mod todo;
 mod tree;
 mod wrap;
 
+pub(crate) use apply::plain;
 pub use apply::{Edited, MAX_STEPS, edit_body};
 pub use blocks::{Block, Kind, Page, TableSize};
 pub use check::{Changed, Findings, findings};

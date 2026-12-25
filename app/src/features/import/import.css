@@ -185,6 +185,12 @@
   border-top: 1px solid var(--color-line);
   scroll-margin-top: 12px;
 
+  /* The result stands alone: nothing above to part it from. */
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   /* It takes the keys when it comes; there is nothing to press on the card itself. */
   &:focus {
     outline: none;

@@ -20,6 +20,10 @@ use super::plan;
 
 /// The tool that finds the others.
 pub const FIND: &str = "find_tools";
+/// The pair that does the same for an agent over MCP. The chat has its own
+/// above, and one tool that runs any other by name would hide from the chat
+/// which one it is: what only looks, and what waits for the person.
+const FOR_AGENTS: [&str; 2] = [FIND, "use_tool"];
 /// The most tools an OpenAI-compatible service takes in one request.
 pub const MOST_TOOLS: usize = 128;
 /// The share of a model's window (percent) its tools may fill.
@@ -60,6 +64,7 @@ impl ToolBox {
     pub fn new(catalogue: Vec<ToolSpec>, limits: Limits, look: bool) -> ToolBox {
         let mut all: Vec<ToolSpec> = catalogue
             .into_iter()
+            .filter(|tool| !FOR_AGENTS.contains(&tool.name.as_str()))
             .filter(|tool| !look || tool.read_only)
             .collect();
         // The plan changes nothing in the vault, so a chat that looks has it too.

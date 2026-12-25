@@ -9,8 +9,8 @@ use tauri::ipc::Invoke;
 use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, poster, presenter, presenter_move, presenter_screen, rehearsals, reveal, shortcut,
-    startup, update_install, updates, web,
+    meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reveal,
+    shortcut, startup, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -319,6 +319,17 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         backup::github_cmds::github_gh_cli_available,
         backup::github_cmds::github_gh_cli_sign_in,
         backup::github_cmds::github_revoke_link,
+        // --- published pages
+        publish::publish_source,
+        publish::published,
+        publish::publish_account,
+        publish::publish_site_create,
+        publish::publish_site_use,
+        publish::publish_site_public,
+        publish::publish_site_again,
+        publish::publish_send,
+        publish::publish_take_back,
+        publish::publish_live,
         // --- smart (1.2.2): Smart pages go here only
         // --- slides
         presenter::open_presenter,
