@@ -16,10 +16,14 @@ pub fn conversation_gone(outcome: &Outcome) -> bool {
     if outcome.session.is_some() || !outcome.text.trim().is_empty() {
         return false;
     }
-    let Ending::Error { message, .. } = &outcome.ending else {
+    let Ending::Error {
+        message, detail, ..
+    } = &outcome.ending
+    else {
         return false;
     };
-    let said = message.to_lowercase();
+    // The CLI's own words are behind the plain ones, or are the message itself.
+    let said = detail.as_deref().unwrap_or(message).to_lowercase();
     let names = said.contains("conversation") || said.contains("session");
     let missing = [
         "not found",

@@ -11,7 +11,7 @@ const field = "h-7 min-w-0 rounded-md border border-line bg-raised px-1.5 text-1
 
 /** "Created" or "Updated": a preset (today, this or last week, this or last
  * month) from the list, or a chosen month or a custom range under it. */
-export function DateFilterField({ label, value, onChange }: { label: "Created" | "Updated"; value: DateFilter; onChange(value: DateFilter): void }) {
+export function DateFilterField({ label, value, onChange }: { label: "Created" | "Updated" | "Changed"; value: DateFilter; onChange(value: DateFilter): void }) {
   const custom = value.startsWith("month:") || value.startsWith("range:");
   const display = value === "any" ? `${label} any time` : custom ? `${label}: ${dateFilterLabel(value)}` : `${label} ${dateFilterLabel(value).toLowerCase()}`;
   return (

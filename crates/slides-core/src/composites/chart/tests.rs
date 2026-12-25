@@ -234,12 +234,13 @@ fn a_pie_is_one_shape_a_slice_with_the_categories_named_at_its_side() {
         &["Rent", "Food", "Fun"],
         vec![series("Budget", &[50.0, 30.0, 20.0])],
     ));
-    // Half of the pie from the top, then 108 and 72 degrees, each to the middle of the circle.
+    // Half of the pie from the top, then 108 and 72 degrees, each to the middle of the circle. Each reaches two degrees under the one
+    // drawn after it, and the first under the last, so that no background shows between them.
     assert_eq!(
         slices(&parts),
         [
-            ("accent1", vec![16_200_000, 5_400_000, 50_000]),
-            ("accent2", vec![5_400_000, 11_880_000, 50_000]),
+            ("accent1", vec![16_080_000, 5_520_000, 50_000]),
+            ("accent2", vec![5_400_000, 12_000_000, 50_000]),
             ("accent3", vec![11_880_000, 16_200_000, 50_000]),
         ]
     );

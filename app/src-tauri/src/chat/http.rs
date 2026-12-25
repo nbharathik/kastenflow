@@ -5,6 +5,7 @@
 //! reason that passes is sent again (reply.rs), and every request leaves a
 //! line in the connection report (run.rs).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,9 +16,14 @@ use super::capabilities::Applied;
 use super::chatgpt::Account;
 use super::clients::Shared;
 use super::diagnostics::{self, Diagnostics, RequestOutcome};
+use super::errors::{FailKind, Told};
 pub use super::errors::{http_error, unreachable};
-use super::model::Call;
+use super::http_wait::{Decoder, Pieces};
+use super::local::facts::{Facts, ModelFacts, Server};
+use super::local::{ask, ollama};
+use super::model::{Call, Used};
 use super::retry::Policy;
+use super::sse::SseParser;
 use super::{anthropic, openai, responses};
 
 mod open;
@@ -80,6 +86,11 @@ pub struct HttpModel {
     account: Option<Arc<Account>>,
     /// What the person's settings come to for this model: none unless set.
     applied: Applied,
+    /// What is known of a model on the person's own server.
+    known: ModelFacts,
+    /// Asked in Ollama's own chat: where that is, and how many tokens the
+    /// model is to read. None for every other server.
+    ollama: Option<(String, u32)>,
     /// Things to tell the person about the last request, given once.
     notices: Arc<Mutex<Vec<String>>>,
     /// Tries that are about to be repeated, for the turn to say as they happen.
@@ -90,6 +101,12 @@ pub struct HttpModel {
     report: Arc<Diagnostics>,
     /// The outcome of this model's latest request.
     last: Arc<Mutex<Option<RequestOutcome>>>,
+    /// What the requests since it was last asked for took.
+    used: Arc<Mutex<Option<Used>>>,
+    /// Where it is remembered that a model uses no tools.
+    facts: Option<Arc<Facts>>,
+    /// The model uses no tools: it is asked without them.
+    no_tools: Arc<AtomicBool>,
 }
 
 /// Shown without the key.
@@ -147,12 +164,56 @@ impl HttpModel {
             key: key.filter(|_| kind != Kind::ChatGpt),
             account: None,
             applied: Applied::default(),
+            known: ModelFacts::default(),
+            ollama: None,
             notices: Arc::default(),
             retries: Arc::default(),
             policy: Policy::default(),
             report: diagnostics::shared(),
             last: Arc::default(),
+            used: Arc::default(),
+            facts: None,
+            no_tools: Arc::default(),
         })
+    }
+
+    /// Remembers in `facts` that this model uses no tools, and asks without
+    /// them when that is known already.
+    pub fn with_facts(mut self, facts: Arc<Facts>) -> HttpModel {
+        let known = facts.of(&self.origin(), &self.model).tools;
+        self.no_tools.store(known == Some(false), Ordering::SeqCst);
+        self.facts = Some(facts);
+        self
+    }
+
+    /// The server the requests go to, as the facts name it.
+    fn origin(&self) -> String {
+        reqwest::Url::parse(&self.url)
+            .map(|url| url.origin().ascii_serialization())
+            .unwrap_or_default()
+    }
+
+    /// A request was refused because the model uses no tools.
+    fn learn_no_tools(&self) {
+        self.no_tools.store(true, Ordering::SeqCst);
+        if let Some(facts) = &self.facts {
+            facts.learn_no_tools(&self.origin(), &self.model);
+        }
+    }
+
+    /// Tools are tried again: for a test the person asks for.
+    pub fn try_tools_again(&self) {
+        self.no_tools.store(false, Ordering::SeqCst);
+        if let Some(facts) = &self.facts {
+            facts.forget_no_tools(&self.origin(), &self.model);
+        }
+    }
+
+    /// The longest answer of a chat-completions model: a small window has to
+    /// hold the question too.
+    fn answer_room(&self) -> u32 {
+        let window = self.applied.context.or(self.known.window);
+        window.map_or(MAX_TOKENS, |tokens| MAX_TOKENS.min((tokens / 4).max(256)))
     }
 
     /// Answers a ChatGPT provider's requests as `account`.
@@ -165,6 +226,23 @@ impl HttpModel {
     /// model takes (capabilities::resolve).
     pub fn with_settings(mut self, applied: Applied) -> HttpModel {
         self.applied = applied;
+        self.asks_ollama()
+    }
+
+    /// Asks with what is known of the model (local::ask): one that Ollama
+    /// runs is asked in Ollama's own chat, which takes the window's size.
+    pub fn with_known(mut self, known: ModelFacts) -> HttpModel {
+        self.known = known;
+        self.asks_ollama()
+    }
+
+    /// The person's own size comes before what the server says.
+    fn asks_ollama(mut self) -> HttpModel {
+        let tokens = self.applied.context.or(self.known.window);
+        self.ollama = match (self.known.server, tokens) {
+            (Some(Server::Ollama), Some(tokens)) => ask::ollama_chat(&self.url).zip(Some(tokens)),
+            _ => None,
+        };
         self
     }
 
@@ -206,6 +284,36 @@ impl HttpModel {
         self.http.clone()
     }
 
+    /// What is known of the model, when the person's own server runs it.
+    pub fn known(&self) -> ModelFacts {
+        self.known
+    }
+
+    /// What the person's settings come to for this model.
+    pub fn applied(&self) -> &Applied {
+        &self.applied
+    }
+
+    /// The key its requests carry, for asking the same server of the model.
+    pub(super) fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// What reads this model's answers.
+    fn decoder(&self) -> Decoder {
+        match self.ollama {
+            Some(_) => Decoder::Ollama(ollama::Stream::default()),
+            None => Decoder::of(self.kind),
+        }
+    }
+
+    fn pieces(&self) -> Pieces {
+        match self.ollama {
+            Some(_) => Pieces::Lines(ollama::Lines::default()),
+            None => Pieces::Events(SseParser::default()),
+        }
+    }
+
     fn say(&self, notice: &str) {
         if let Ok(mut notices) = self.notices.lock() {
             notices.push(notice.to_owned());
@@ -232,6 +340,25 @@ impl HttpModel {
         shape: responses::Shape,
     ) -> reqwest::RequestBuilder {
         let key = self.key.as_deref().unwrap_or_default();
+        if let Some((url, num_ctx)) = &self.ollama {
+            let body = ollama::body(
+                &self.model,
+                *num_ctx,
+                self.answer_room(),
+                call,
+                &self.applied,
+            );
+            let request = match key {
+                "" => http.post(url),
+                key => http
+                    .post(url)
+                    .header(AUTHORIZATION, format!("Bearer {key}")),
+            };
+            return request
+                .header(CONTENT_TYPE, "application/json")
+                .header(ACCEPT, "application/x-ndjson")
+                .body(body.to_string());
+        }
         let (request, body) = match self.kind {
             Kind::Anthropic => {
                 let request = http
@@ -249,12 +376,24 @@ impl HttpModel {
             }
             Kind::OpenAi if key.is_empty() => (
                 http.post(&self.url),
-                openai::body(&self.url, &self.model, MAX_TOKENS, call, &self.applied),
+                openai::body(
+                    &self.url,
+                    &self.model,
+                    self.answer_room(),
+                    call,
+                    &self.applied,
+                ),
             ),
             Kind::OpenAi => (
                 http.post(&self.url)
                     .header(AUTHORIZATION, format!("Bearer {key}")),
-                openai::body(&self.url, &self.model, MAX_TOKENS, call, &self.applied),
+                openai::body(
+                    &self.url,
+                    &self.model,
+                    self.answer_room(),
+                    call,
+                    &self.applied,
+                ),
             ),
             Kind::ChatGpt => (
                 http.post(&self.url)
@@ -268,11 +407,14 @@ impl HttpModel {
             .body(body.to_string())
     }
 
-    fn silent_words(&self) -> String {
-        format!(
-            "{} sent nothing for {} minutes, so the answer was given up",
-            self.name,
-            IDLE.as_secs() / 60
+    fn silent_words(&self) -> Told {
+        Told::new(
+            FailKind::Connection,
+            format!(
+                "{} did not answer in time. Try again in a moment.",
+                self.name
+            ),
+            format!("Nothing came for {} minutes", IDLE.as_secs() / 60),
         )
     }
 }

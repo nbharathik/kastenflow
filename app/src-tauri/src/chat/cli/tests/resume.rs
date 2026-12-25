@@ -15,23 +15,25 @@ fn failed(said: &str) -> Outcome {
     Outcome {
         text: String::new(),
         session: None,
+        used: None,
         ending: Ending::Error {
-            message: said.to_owned(),
+            message: "Claude Code stopped unexpectedly. Send the message again to go on."
+                .to_owned(),
+            detail: Some(said.to_owned()),
             kind: FailKind::Other,
         },
     }
 }
 
 fn gone() -> Outcome {
-    failed(
-        "Claude Code stopped unexpectedly (exit code 1). It said: No conversation found with session ID: old-1",
-    )
+    failed("Exit code 1\nNo conversation found with session ID: old-1")
 }
 
 fn answered(session: &str) -> Outcome {
     Outcome {
         text: "Hello again.".to_owned(),
         session: Some(session.to_owned()),
+        used: None,
         ending: Ending::Done { stopped: false },
     }
 }

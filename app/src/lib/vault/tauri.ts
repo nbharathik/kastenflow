@@ -18,6 +18,7 @@ import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
+import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
@@ -46,6 +47,7 @@ import type {
   DeckFile,
   DeckInfo,
   DeckSaved,
+  DeckMoved,
   DecksSaved,
   Digest,
   Highlight,
@@ -217,6 +219,7 @@ export function tauriVault(label: string): VaultClient {
     deck: (path) => invoke<DeckFile>("read_deck", { path }),
     references: () => invoke<string>("references"),
     createDeck: (title, project, text, copyScriptsFrom) => invoke<string>("create_deck", { title, project, text, copyScriptsFrom: copyScriptsFrom ?? null }),
+    moveDeck: (path, project) => invoke<DeckMoved>("move_deck", { path, project }),
     saveDeck: (path, text, baseHash) => invoke<DeckSaved>("save_deck", { path, text, baseHash }),
     saveDecks: (request) => invoke<DecksSaved>("save_decks", { request }),
     deckTemplates: () => invoke<DeckInfo[]>("list_deck_templates"),
@@ -251,6 +254,8 @@ export function tauriVault(label: string): VaultClient {
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
+    findWithin: (scope, spec, maxNotes) => invoke<NoteMatches[]>("find_within", { scope, spec, maxNotes: maxNotes ?? null }),
+    replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
     // This call always keeps the page (a page saved before makes a snapshot); `clipPage` asks first.
     clipUrl: async (url) => {
@@ -273,6 +278,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriBundles,
     ...tauriHealth,
     ...tauriRescue,
+    ...tauriSearch,
     ...tauriAgentModes,
     ...tauriAgentsNow,
     ...tauriBatch,

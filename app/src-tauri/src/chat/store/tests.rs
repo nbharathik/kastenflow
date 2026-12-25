@@ -41,6 +41,7 @@ fn record(id: &str, updated: u64, status: Status) -> Record {
         attachments: vec![],
         archived: false,
         bound: None,
+        used: Default::default(),
         rev: updated,
     }
 }

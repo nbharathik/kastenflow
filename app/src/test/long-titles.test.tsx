@@ -1,7 +1,7 @@
 // A very long title breaks no layout and is never lost. Rows cut it with an
 // ellipsis (the CSS says so) and keep all of it in their `title`, which the
-// window's tooltip layer shows on hover and on keyboard focus; the palette's
-// chosen row, which the keyboard holds by arrows, wraps it instead.
+// window's tooltip layer shows on hover and on keyboard focus; the palette
+// has the whole name of its chosen row over what else can be done with it.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { resetChat, scriptedChat } from "../features/chat/test-kit";
 import { RecentRow } from "../features/home/RecentRow";
 import { useBoards } from "../features/boards/store";
 import { useTags } from "../features/tags/store";
-import { Palette } from "../features/workspace/overlays/Palette";
+import { field, openPalette } from "../features/workspace/overlays/palette/test-kit";
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
 import { derive } from "../features/workspace/store-layout";
 import { useWorkspace } from "../features/workspace/store";
@@ -51,15 +51,19 @@ describe("a very long page title", () => {
     expect(css("features/home/recent.css")).toMatch(/\.kasten-home-row-title[\s\S]*?overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap/);
   });
 
-  it("in the palette is in the row's tooltip and name, and wraps while the arrows hold the row", () => {
-    render(<Palette />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "unreasonably long" } });
+  it("in the palette is in the row's tooltip and name, and whole over what else can be done with the row", async () => {
+    await openPalette();
+    fireEvent.change(field(), { target: { value: "unreasonably long" } });
     const option = screen.getAllByRole("option")[0]!;
     expect(option.getAttribute("title")).toContain(LONG);
     expect(option.textContent).toContain(LONG);
-    const sheet = css("features/workspace/overlays/overlays.css");
-    expect(sheet).toMatch(/\.kasten-palette-label \{[^}]*text-overflow: ellipsis/);
-    expect(sheet).toMatch(/\.kasten-palette-row\[aria-selected="true"\] :is\(\.kasten-palette-label[^{]*\{[^}]*white-space: normal/);
+    const sheet = css("features/workspace/overlays/palette/palette.css");
+    expect(sheet).toMatch(/\.kasten-palette-item-name \{[^}]*text-overflow: ellipsis/);
+    fireEvent.keyDown(field(), { key: "Tab" });
+    expect(screen.getByRole("group", { name: LONG }).textContent).toContain(LONG);
+    expect(sheet).toMatch(/&\.is-whole \{[^}]*white-space: normal/);
+    const pickers = css("features/workspace/overlays/palette/picker.css");
+    expect(pickers).toMatch(/\.kasten-palette-row\[aria-selected="true"\] :is\(\.kasten-palette-label[^{]*\{[^}]*white-space: normal/);
   });
 
   it("in a context chip is in the chip's tooltip and in its buttons' names", async () => {

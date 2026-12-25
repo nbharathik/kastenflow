@@ -53,8 +53,8 @@ describe("an archived project beyond the sidebar", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads on first use.
-    fireEvent.change(await screen.findByRole("textbox", { name: "Search" }, { timeout: 20_000 }), { target: { value: "gamma" } });
-    const found = screen.getByRole("listbox", { name: "Results" }).querySelector('[aria-selected="true"]');
+    fireEvent.change(await screen.findByRole("combobox", { name: "Search" }, { timeout: 20_000 }), { target: { value: "gamma" } });
+    const found = (await screen.findByRole("listbox", { name: "Results" })).querySelector('[aria-selected="true"]');
     expect(found?.textContent).toContain("Gamma");
     expect(found?.textContent).toContain("Archived project");
   });
