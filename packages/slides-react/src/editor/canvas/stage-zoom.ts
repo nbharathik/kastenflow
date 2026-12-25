@@ -54,8 +54,11 @@ function seenAt(el: HTMLElement, look: Look): Look {
   return { ...look, rect: new DOMRect(left + e, top + f, width * a, height * a), zoom: look.zoom * a };
 }
 
+/** The last glide of each stage. */
+const latest = new WeakMap<HTMLElement, Animation>();
+
 /** Moves the page from where it was seen to where it is now; null when it stays, or nothing moves. */
-function glideFrom(el: HTMLElement, was: DOMRect, now: DOMRect): Animation | null {
+function glideFrom(area: HTMLElement, el: HTMLElement, was: DOMRect, now: DOMRect): Animation | null {
   const scale = was.width / now.width;
   const x = was.left - now.left;
   const y = was.top - now.top;
@@ -68,7 +71,18 @@ function glideFrom(el: HTMLElement, was: DOMRect, now: DOMRect): Animation | nul
     { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${scale})` },
     { transformOrigin: "0 0", transform: "translate(0px, 0px) scale(1)" },
   ];
-  return play(el, frames, { duration, easing: EASE });
+  // Seen larger than it will be, the page must not call for scroll bars it does not need when it has arrived: they would take room from it.
+  const fits = area.scrollWidth <= area.clientWidth && area.scrollHeight <= area.clientHeight;
+  const glide = play(el, frames, { duration, easing: EASE });
+  area.style.overflow = glide && fits ? "hidden" : "";
+  if (!glide) return null;
+  latest.set(area, glide);
+  // One that was turned round leaves the stage to the next.
+  const free = () => {
+    if (latest.get(area) === glide) area.style.overflow = "";
+  };
+  glide.finished.then(free, free);
+  return glide;
 }
 
 /** What a canvas can ask of its zoom motion. */
@@ -114,7 +128,7 @@ export function useStageZoom({ stage, page, ui, zoom, request, room, beside }: O
     // The first drawing, and a "fit" that follows the window, have nothing to glide from.
     if (!before) return;
     if (before.request === request) {
-      if (performance.now() - moved.current.at < SOON) running.current = glideFrom(el, before.rect, rect);
+      if (performance.now() - moved.current.at < SOON) running.current = glideFrom(area, el, before.rect, rect);
       return;
     }
     const how = ui.takeZoomIntent();
@@ -127,7 +141,7 @@ export function useStageZoom({ stage, page, ui, zoom, request, room, beside }: O
     area.scrollTop += dy;
     const after = el.getBoundingClientRect();
     last.current = { rect: after, zoom, request };
-    if (!how.instant) running.current = glideFrom(el, before.rect, after);
+    if (!how.instant) running.current = glideFrom(area, el, before.rect, after);
   }, [zoom, request, room.w, room.h, beside]);
 
   // Where the page is changes as the stage scrolls: what a zoom starts from must be where it is.
