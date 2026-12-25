@@ -1,18 +1,21 @@
 //! A Notion database's columns as a tag's properties: each column's type
-//! read from its values (checkbox, number, date, URL, relation, select,
+//! read from its values (checkbox, number, date, link, relation, select,
 //! multi-select or text), and each row's values as a note's `props`. A date
-//! that is a range gets a second property for its end.
+//! that is a range gets a second property for its end, and a number with a
+//! unit has it in its property's name. A column whose values are of several
+//! kinds is text, so that each stays as it is written.
 
 use std::collections::HashSet;
 
 use serde_json::{Map, Value, json};
 
-use super::days::parse_day;
-use super::markdown::percent_decode;
-use super::outline_text::typed;
+use super::notion_choices::{MULTIS, PEOPLE, PHONES, SELECTS, in_order, is_status};
+use super::notion_dates::{Slashes, moment, slashes};
+use super::notion_links::{Named, Titles, relations};
+use super::notion_numbers::amount;
 
 /// One column: its name in Notion, its key in Kasten, its type.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Column {
     pub name: String,
     pub key: String,
@@ -20,13 +23,24 @@ pub(crate) struct Column {
     pub options: Vec<String>,
     /// For a date column with ranges: the key of the day each ends.
     pub end: Option<String>,
+    /// What a number counts: `eur`, `percent`.
+    pub unit: Option<&'static str>,
+    /// E-mail addresses, which are links that begin with `mailto:`.
+    pub mail: bool,
+    /// Which comes first in its slashed dates.
+    slashes: Option<Slashes>,
+    /// For a relation told only by titles: the database they are in.
+    pub titles: Option<usize>,
+    /// Why it is text though some of its values are more.
+    pub why: Option<&'static str>,
 }
 
 /// A row's values, and those that say more than a property can hold.
 #[derive(Debug, Default)]
 pub(crate) struct RowValues {
     pub props: Map<String, Value>,
-    pub inexact: Vec<String>,
+    /// Dates with a time zone that has no offset.
+    pub zones: Vec<String>,
     /// Pages a relation names that did not come in: the column, and their names.
     pub lost: Vec<(String, Vec<String>)>,
 }
@@ -49,151 +63,42 @@ pub(crate) fn prop_key(name: &str) -> String {
     }
 }
 
-/// A date as Notion writes one (`September 20, 2026`, with a time or as a
-/// range, or `2026-09-20`), as `YYYY-MM-DD`.
-pub(crate) fn notion_date(text: &str) -> Option<String> {
-    let start = text.split('→').next()?.trim();
-    // Up to the year: a time after it is left out.
-    let bytes = start.as_bytes();
-    let end = (0..bytes.len().saturating_sub(3))
-        .find(|&i| bytes[i..i + 4].iter().all(u8::is_ascii_digit))
-        .map(|i| i + 4)?;
-    let hour = start[end..].trim_start();
-    let timed = hour.starts_with(|c: char| c.is_ascii_digit()) && hour.contains(':');
-    let candidates = [start, if timed { &start[..end] } else { start }];
-    let formats = [
-        "MMMM D, YYYY",
-        "MMM D, YYYY",
-        "D MMMM YYYY",
-        "YYYY-MM-DD",
-        "YYYY/MM/DD",
-        "MM/DD/YYYY",
-    ];
-    candidates
-        .iter()
-        .flat_map(|c| formats.iter().map(move |f| parse_day(f, c)))
-        .flatten()
-        .next()
-}
-
-/// A date at the start of `text` as a mention writes it (`September 20, 2026
-/// 2:00 PM`): the day, the time, and how long it is.
-pub(crate) fn notion_moment(text: &str) -> Option<(String, Option<String>, usize)> {
-    let digits = text.find(|c: char| c.is_ascii_digit() || c == '\n')?;
-    let year = text[digits..].find(", ")? + digits + 2;
-    let end = year + 4;
-    let written = text.get(..end).filter(|_| digits <= 10)?;
-    let day = parse_day("MMMM D, YYYY", written).or_else(|| parse_day("MMM D, YYYY", written))?;
-    match clock(&text[end..]) {
-        Some((time, len)) => Some((day, Some(time), end + len)),
-        None => Some((day, None, end)),
-    }
-}
-
-/// A time after a date, ` 2:00 PM` or ` 14:00`, as `14:00`, and its length.
-fn clock(text: &str) -> Option<(String, usize)> {
-    let rest = text.strip_prefix(' ')?;
-    let (hour, after) = rest.split_once(':')?;
-    let minute = after.get(..2)?;
-    if hour.is_empty() || hour.len() > 2 {
-        return None;
-    }
-    let (hour, minute): (u32, u32) = (hour.parse().ok()?, minute.parse().ok()?);
-    let len = 1 + rest.find(':')? + 3;
-    let (hour, len) = match text.get(len..len + 3) {
-        Some(" AM") => (hour % 12, len + 3),
-        Some(" PM") => (hour % 12 + 12, len + 3),
-        _ => (hour, len),
-    };
-    (hour < 24 && minute < 60).then(|| (format!("{hour:02}:{minute:02}"), len))
-}
-
-/// The two ends of a range of dates.
-fn range(text: &str) -> (&str, Option<&str>) {
-    match text.split_once('→') {
-        Some((from, to)) => (from.trim(), Some(to.trim())),
-        None => (text.trim(), None),
-    }
-}
-
-/// Whether a date says an hour too.
-fn has_hour(text: &str) -> bool {
-    let (from, to) = range(text);
-    from.contains(':') || to.is_some_and(|to| to.contains(':'))
-}
-
-/// Notion's ids in a relation cell: `Title (Title%20<32 hex>.md), …`, or
-/// in a `notion.so` address: runs of exactly 32 hex digits.
-pub(crate) fn notion_ids(text: &str) -> Vec<String> {
-    let text = percent_decode(text);
-    let bytes = text.as_bytes();
-    let mut ids = Vec::new();
-    let mut run = 0;
-    for (i, b) in bytes.iter().enumerate() {
-        if b.is_ascii_hexdigit() {
-            run += 1;
-        } else {
-            if run == 32 {
-                ids.push(text[i - 32..i].to_lowercase());
-            }
-            run = 0;
-        }
-    }
-    if run == 32 {
-        ids.push(text[bytes.len() - 32..].to_lowercase());
-    }
-    ids
-}
-
-/// The pages a relation cell names, each with its id.
-fn relations(cell: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let mut rest = cell;
-    for id in notion_ids(cell) {
-        let Some(at) = rest.to_lowercase().find(&id) else {
-            continue;
-        };
-        let end = rest[at..]
-            .find(')')
-            .map_or(rest.len(), |close| at + close + 1);
-        let named = rest[..at].rfind(" (").unwrap_or(at);
-        let title = rest[..named].trim_matches([',', ' ']);
-        out.push((if title.is_empty() { &id } else { title }.to_owned(), id));
-        rest = &rest[end..];
-    }
-    out
-}
-
-/// A number, and written here just as it is there: `0301234567`, `+49151` and
-/// `1.50` stay text.
-fn is_number(v: &str) -> bool {
-    typed(v).is_number()
-}
-
-/// A day or a range of days, whose hour at most is left out.
-fn is_date(v: &str) -> bool {
-    let (from, to) = range(v);
-    notion_date(from).is_some() && to.is_none_or(|to| notion_date(to).is_some() || to.contains(':'))
-}
-
 fn is_url(v: &str) -> bool {
-    v.starts_with("http://") || v.starts_with("https://")
+    (v.starts_with("http://") || v.starts_with("https://")) && !v.contains(char::is_whitespace)
 }
 
-fn parts(v: &str) -> impl Iterator<Item = &str> {
-    v.split(',').map(str::trim).filter(|p| !p.is_empty())
+fn is_mail(v: &str) -> bool {
+    let plain = |c: char| !c.is_whitespace() && !",;:<>()[]\"/".contains(c);
+    v.split_once('@').is_some_and(|(name, host)| {
+        !name.is_empty()
+            && v.chars().all(plain)
+            && !host.contains('@')
+            && host
+                .split_once('.')
+                .is_some_and(|(a, b)| !a.is_empty() && !b.is_empty())
+    })
 }
 
-/// Columns named for one choice of a few, even when they hold numbers
-/// (a priority of 1 to 3).
-const SELECTS: [&str; 9] = [
-    "status", "stage", "state", "type", "category", "priority", "kind", "phase", "level",
-];
-const MULTIS: [&str; 5] = ["tags", "labels", "topics", "categories", "keywords"];
+/// A list of choices, as Notion writes it: `, ` between them. None when it
+/// could not be written back just as it is.
+fn choices(v: &str) -> Option<Vec<&str>> {
+    let parts: Vec<&str> = v.split(", ").collect();
+    let mut seen = HashSet::new();
+    let fits =
+        |p: &&str| !p.is_empty() && p.trim() == *p && !p.contains(',') && p.chars().count() <= 60;
+    parts
+        .iter()
+        .all(|p| fits(p) && seen.insert(*p))
+        .then_some(parts)
+}
 
-/// The columns after the first, which is each row's title.
-pub(crate) fn columns(headers: &[String], rows: &[Vec<String>]) -> Vec<Column> {
-    let mut taken: HashSet<String> = HashSet::new();
+/// Fields every page has, which a property of the same name would hide.
+const TAKEN: [&str; 4] = ["title", "created", "updated", "modified"];
+
+/// The columns after the first, which is each row's title. `titles` are the
+/// names of the rows of every database of the export.
+pub(crate) fn columns(headers: &[String], rows: &[Vec<String>], titles: &[Titles]) -> Vec<Column> {
+    let mut taken: HashSet<String> = TAKEN.iter().map(|&k| k.to_owned()).collect();
     let mut free = |key: String| {
         (1..)
             .map(|n| match n {
@@ -203,138 +108,261 @@ pub(crate) fn columns(headers: &[String], rows: &[Vec<String>]) -> Vec<Column> {
             .find(|key| taken.insert(key.clone()))
             .unwrap_or(key)
     };
-    let keys: Vec<String> = headers.iter().skip(1).map(|h| free(prop_key(h))).collect();
-    headers
+    let mut out: Vec<Column> = headers
         .iter()
-        .skip(1)
-        .zip(keys)
         .enumerate()
-        .map(|(i, (name, key))| {
-            let i = i + 1;
+        .skip(1)
+        .map(|(i, name)| {
             let values: Vec<&str> = rows
                 .iter()
                 .filter_map(|r| r.get(i))
                 .map(|v| v.trim())
                 .filter(|v| !v.is_empty())
                 .collect();
-            let (kind, options) = kind_of(&key, &values);
-            let ranges = kind == "date" && values.iter().any(|v| range(v).1.is_some());
+            let found = read_column(&prop_key(name), &values, rows.len(), titles);
+            let named = |unit: &str| found.key.split('_').any(|word| word == unit);
+            let key = match found.unit {
+                Some(unit) if !named(unit) => format!("{}_{unit}", found.key),
+                _ => found.key.clone(),
+            };
             Column {
-                end: ranges.then(|| free(format!("{key}_end"))),
                 name: name.trim().to_owned(),
-                key,
-                kind,
-                options,
+                key: free(key),
+                ..found
             }
         })
-        .collect()
-}
-
-fn first_seen<'a>(items: impl Iterator<Item = &'a str>) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for item in items {
-        if !out.iter().any(|o| o == item) {
-            out.push(item.to_owned());
+        .collect();
+    // After every column has its own name.
+    for column in &mut out {
+        if column.end.is_some() {
+            column.end = Some(free(format!("{}_end", column.key)));
         }
     }
     out
 }
 
-fn kind_of(key: &str, values: &[&str]) -> (&'static str, Vec<String>) {
-    let all = |f: fn(&str) -> bool| !values.is_empty() && values.iter().all(|v| f(v));
-    if all(|v| v.eq_ignore_ascii_case("yes") || v.eq_ignore_ascii_case("no")) {
-        return ("checkbox", Vec::new());
-    }
-    if all(is_number) && !SELECTS.contains(&key) {
-        return ("number", Vec::new());
-    }
-    if all(is_date) {
-        return ("date", Vec::new());
-    }
-    if all(is_url) {
-        return ("url", Vec::new());
-    }
-    if all(|v| !notion_ids(v).is_empty() && v.contains('(')) {
-        return ("relation", Vec::new());
-    }
-    let short = values.iter().all(|v| v.chars().count() <= 60);
-    let split: Vec<&str> = values.iter().flat_map(|v| parts(v)).collect();
-    let repeats = |items: &[&str]| {
-        let distinct = first_seen(items.iter().copied()).len();
-        distinct < items.len()
-    };
-    if short && values.iter().any(|v| v.contains(',')) && (repeats(&split) || MULTIS.contains(&key))
-    {
-        return ("multi_select", first_seen(split.into_iter()));
-    }
-    let distinct = first_seen(values.iter().copied());
-    if short
-        && !values.is_empty()
-        && distinct.len() <= 20
-        && (repeats(values) || SELECTS.contains(&key) || MULTIS.contains(&key))
-    {
-        let kind = if MULTIS.contains(&key) {
-            "multi_select"
-        } else {
-            "select"
-        };
-        return (kind, distinct);
-    }
-    ("text", Vec::new())
+pub(crate) fn first_seen<'a>(items: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    items
+        .filter(|item| seen.insert(*item))
+        .map(str::to_owned)
+        .collect()
 }
 
-/// A row's values as `props`, relations as the ids `ids` gives Notion's.
+/// What a column of `rows` rows holds, from its values.
+fn read_column(key: &str, values: &[&str], rows: usize, titles: &[Titles]) -> Column {
+    let of = |kind: &'static str| Column {
+        key: key.to_owned(),
+        kind,
+        ..Column::default()
+    };
+    let all = |f: &dyn Fn(&str) -> bool| !values.is_empty() && values.iter().all(|v| f(v));
+    let phone = PHONES.contains(&key);
+    // A checkbox is never empty; a choice called Yes may be.
+    if values.len() == rows && all(&|v| v == "Yes" || v == "No") {
+        return of("checkbox");
+    }
+    let amounts: Vec<_> = values.iter().filter_map(|v| amount(v)).collect();
+    let numbers = !phone && !amounts.is_empty() && amounts.len() == values.len();
+    if numbers && amounts.iter().all(|a| a.unit == amounts[0].unit) {
+        let unit = amounts[0].unit;
+        if unit.is_some() || !SELECTS.contains(&key) {
+            return Column {
+                unit,
+                ..of("number")
+            };
+        }
+    }
+    let order = slashes(values);
+    let dates = values
+        .iter()
+        .filter_map(|v| moment(v, order))
+        .collect::<Vec<_>>();
+    if !values.is_empty() && dates.len() == values.len() {
+        let ranges = dates.iter().any(|d| d.end.is_some());
+        return Column {
+            slashes: order,
+            end: ranges.then(String::new),
+            ..of("date")
+        };
+    }
+    if all(&|v| relations(v).is_some()) {
+        return of("relation");
+    }
+    if all(&is_url) {
+        return of("url");
+    }
+    if all(&is_mail) {
+        return Column {
+            mail: true,
+            ..of("url")
+        };
+    }
+    let named = |names: &[&str]| names.contains(&key);
+    if !phone && !named(&SELECTS) && !named(&MULTIS) {
+        let titles = titles.iter().position(|t| all(&|v| t.split(v).is_some()));
+        if titles.is_some() {
+            return Column {
+                titles,
+                ..of("relation")
+            };
+        }
+    }
+    let either_day = order.is_none()
+        && all(&|v| {
+            moment(v, Some(Slashes::MonthFirst)).is_some()
+                || moment(v, Some(Slashes::DayFirst)).is_some()
+        });
+    let several = numbers
+        || !dates.is_empty()
+        || (!phone && !amounts.is_empty() && amounts.len() * 2 >= values.len());
+    let text = Column {
+        why: if either_day {
+            Some("as a date such as 03/04/2024 can be two days")
+        } else if several && !named(&SELECTS) {
+            Some("as its values are of several kinds")
+        } else {
+            None
+        },
+        ..of("text")
+    };
+    if either_day || (several && !named(&SELECTS)) || phone {
+        return text;
+    }
+    let lists: Option<Vec<Vec<&str>>> = values.iter().map(|v| choices(v)).collect();
+    let Some(lists) = lists.filter(|lists| !lists.is_empty()) else {
+        return text;
+    };
+    let count: usize = lists.iter().map(Vec::len).sum();
+    let options = first_seen(lists.iter().flatten().copied());
+    // Words that come again and again are choices; those that hardly do are text.
+    let again = options.len() * 4 <= count * 3;
+    let several = lists.iter().any(|l| l.len() > 1);
+    let kind = if several && (again || named(&MULTIS) || named(&PEOPLE)) || named(&MULTIS) {
+        "multi_select"
+    } else if !several && options.len() <= 20 && (again || named(&SELECTS) || named(&PEOPLE)) {
+        "select"
+    } else {
+        return text;
+    };
+    Column {
+        options: in_order(key, options),
+        ..of(kind)
+    }
+}
+
+/// A row's values as `props`, relations as the ids `find` gives the pages.
 pub(crate) fn props(
     columns: &[Column],
     row: &[String],
-    ids: impl Fn(&str) -> Option<String>,
+    titles: &[Titles],
+    find: impl Fn(&Named, &Column) -> Option<String>,
 ) -> RowValues {
     let mut found = RowValues::default();
     for (i, column) in columns.iter().enumerate() {
-        let raw = row.get(i + 1).map_or("", |v| v.trim());
+        let whole = row.get(i + 1).map_or("", String::as_str);
+        let raw = whole.trim();
         if raw.is_empty() {
             continue;
         }
+        // What cannot be read as the column's kind stays as it is written.
+        let mut end = None;
         let value = match column.kind {
-            "checkbox" => json!(raw.eq_ignore_ascii_case("yes")),
-            "number" => typed(raw),
-            "date" => notion_date(raw).map_or(Value::Null, Value::String),
+            "checkbox" => json!(raw == "Yes"),
+            "number" => amount(raw).map_or(json!(raw), |a| a.value),
+            "date" => match moment(raw, column.slashes) {
+                Some(date) => {
+                    end = column.end.clone().zip(date.end);
+                    if date.zone_lost {
+                        found.zones.push(format!("{} {raw}", column.name));
+                    }
+                    json!(date.start)
+                }
+                None => json!(raw),
+            },
             "relation" => {
-                let (here, lost): (Vec<_>, Vec<_>) = relations(raw)
-                    .into_iter()
-                    .map(|(title, id)| ids(&id).map(Value::String).ok_or(title))
-                    .partition(Result::is_ok);
-                let lost: Vec<String> = lost.into_iter().filter_map(Result::err).collect();
+                let (mut here, mut lost) = (Vec::new(), Vec::new());
+                for page in named_in(raw, column, titles) {
+                    match find(&page, column) {
+                        Some(id) => here.push(Value::String(id)),
+                        None => lost.push(page.title),
+                    }
+                }
                 if !lost.is_empty() {
                     found.lost.push((column.name.clone(), lost));
                 }
-                match here.into_iter().flatten().collect::<Vec<_>>() {
-                    none if none.is_empty() => Value::Null,
-                    here => Value::Array(here),
+                if here.is_empty() {
+                    continue;
                 }
+                Value::Array(here)
             }
-            "multi_select" => Value::Array(parts(raw).map(|p| json!(p)).collect()),
+            "multi_select" => json!(raw.split(", ").collect::<Vec<_>>()),
+            "url" if column.mail => json!(format!("mailto:{raw}")),
+            "text" => json!(whole.replace("\r\n", "\n")),
             _ => json!(raw),
         };
-        if !value.is_null() {
-            found.props.insert(column.key.clone(), value);
-        }
-        if column.kind == "date" {
-            let to = range(raw).1.and_then(notion_date);
-            if let (Some(key), Some(to)) = (&column.end, to) {
-                found.props.insert(key.clone(), json!(to));
-            }
-            if has_hour(raw) {
-                found.inexact.push(format!("{} {raw}", column.name));
-            }
+        found.props.insert(column.key.clone(), value);
+        if let Some((key, end)) = end {
+            found.props.insert(key, json!(end));
         }
     }
     found
 }
 
-/// The tag schema for a database: its columns, a table, a board by the
-/// first select column and a calendar by the first date column.
-pub(crate) fn schema(columns: &[Column]) -> Value {
+/// The pages a relation's cell names.
+fn named_in(raw: &str, column: &Column, titles: &[Titles]) -> Vec<Named> {
+    let by_title = || titles.get(column.titles?)?.split(raw);
+    relations(raw).or_else(by_title).unwrap_or_else(|| {
+        vec![Named {
+            title: raw.to_owned(),
+            id: None,
+        }]
+    })
+}
+
+/// The table an export shows of a database: the columns it had, and all rows
+/// in its order.
+#[derive(Debug, Default)]
+pub(crate) struct Shown {
+    /// The keys of its columns, when it did not show all.
+    pub columns: Option<Vec<String>>,
+    /// The ids of the rows.
+    pub order: Vec<String>,
+}
+
+/// The column a board is made by, and the one a calendar is.
+pub(crate) fn board(columns: &[Column]) -> Option<&Column> {
+    columns
+        .iter()
+        .find(|c| c.kind == "select" && is_status(&c.key, &c.options))
+}
+
+pub(crate) fn calendar(columns: &[Column]) -> Option<&Column> {
+    let own = |c: &&Column| {
+        let mut names = CLOCKS.iter().flat_map(|names| names.iter());
+        !names.any(|name| c.name.eq_ignore_ascii_case(name))
+    };
+    columns.iter().filter(|c| c.kind == "date").find(own)
+}
+
+/// What Notion calls the times it keeps by itself: when a page was made, and
+/// last changed.
+const CLOCKS: [&[&str]; 2] = [&["Created time"], &["Last edited time", "Last edited"]];
+
+/// When a row was made and last changed, where its database has columns for that.
+pub(crate) fn clocks(columns: &[Column], props: &Map<String, Value>) -> [Option<String>; 2] {
+    CLOCKS.map(|names| {
+        let column = columns
+            .iter()
+            .filter(|c| c.kind == "date")
+            .find(|c| names.iter().any(|n| c.name.eq_ignore_ascii_case(n)))?;
+        props.get(&column.key)?.as_str().map(str::to_owned)
+    })
+}
+
+/// The tag schema for a database: its columns, a table, a board by its
+/// status and a calendar by its first date.
+pub(crate) fn schema(columns: &[Column], shown: &Shown) -> Value {
     let properties: Vec<Value> = columns
         .iter()
         .flat_map(|c| {
@@ -350,11 +378,34 @@ pub(crate) fn schema(columns: &[Column]) -> Value {
                 .collect::<Vec<_>>()
         })
         .collect();
-    let mut views = vec![json!({"name": "All", "type": "table"})];
-    if let Some(select) = columns.iter().find(|c| c.kind == "select") {
-        views.push(json!({"name": "Board", "type": "kanban", "group_by": select.key}));
+    let table = |name: &str| {
+        let mut view = Map::new();
+        view.insert("name".to_owned(), json!(name));
+        view.insert("type".to_owned(), json!("table"));
+        view
+    };
+    let mut first = table(if shown.columns.is_some() {
+        "Table"
+    } else {
+        "All"
+    });
+    if let Some(keys) = &shown.columns {
+        first.insert("columns".to_owned(), json!(keys));
     }
-    if let Some(date) = columns.iter().find(|c| c.kind == "date") {
+    let mut views = vec![first];
+    if shown.columns.is_some() {
+        views.push(table("All"));
+    }
+    if !shown.order.is_empty() {
+        for view in &mut views {
+            view.insert("order".to_owned(), json!(shown.order));
+        }
+    }
+    let mut views: Vec<Value> = views.into_iter().map(Value::Object).collect();
+    if let Some(status) = board(columns) {
+        views.push(json!({"name": "Board", "type": "kanban", "group_by": status.key}));
+    }
+    if let Some(date) = calendar(columns) {
         views.push(json!({"name": "Calendar", "type": "calendar", "date": date.key}));
     }
     json!({"properties": properties, "views": views})

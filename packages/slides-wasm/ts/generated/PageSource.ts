@@ -59,6 +59,10 @@ table?: number | null,
  */
 tag?: string | null, 
 /**
+ * For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.
+ */
+view?: string | null, 
+/**
  * For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.
  */
 columns?: Array<string>, 
