@@ -221,7 +221,11 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
             className="kasten-chat-stop"
             disabled={thread.stopping}
             label={thread.stopping ? "Stopping…" : "Stop"}
-            onClick={() => void useChat.getState().stop(thread.id)}
+            onClick={() => {
+              // This button goes with the answer; the next question is written in the box.
+              box.current?.focus();
+              void useChat.getState().stop(thread.id);
+            }}
           />
         )}
         <IconButton
