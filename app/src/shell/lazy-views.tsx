@@ -29,6 +29,7 @@ const browser = () => import("../features/browser/BrowserView");
 const collections = () => import("../features/collections/CollectionsView");
 const references = () => import("../features/references/ReferencesView");
 const reviewScreens = () => import("../features/review-screens/ReviewScreens");
+const skills = () => import("../features/skills/SkillsView");
 /** A project page's home; the page loads it itself, this only fetches it early. */
 const projectHome = () => import("../features/projects/ProjectHome");
 
@@ -64,6 +65,9 @@ export const CollectionsView = lazy(() => collections().then((m) => ({ default: 
 export const ReferencesView = lazy(() => references().then((m) => ({ default: m.ReferencesView })));
 /** The daily and weekly review: what waits, read from the vault, changing nothing by being open. */
 export const ReviewScreens = lazy(() => reviewScreens().then((m) => ({ default: m.ReviewScreens })));
+
+/** What the AI knows: the skills, styles and memory it follows. */
+export const SkillsView = lazy(() => skills().then((m) => ({ default: m.SkillsView })));
 
 /** The views preloaded, most used first. */
 const PRELOADED = [projectHome, inbox, journal, library, tasks, calendar, boardsHome, tagsHome, tagDatabase, chat, highlights, settings, history, review, trash];

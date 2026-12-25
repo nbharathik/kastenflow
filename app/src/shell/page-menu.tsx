@@ -8,6 +8,7 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
 import { smartAvailable } from "../features/smart/availability";
@@ -92,8 +93,16 @@ export const PALETTE_IDS: Record<string, string> = {
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Use as an AI skill": "page-skill",
+  "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
 };
+
+/** Has the assistant follow this page, or no longer; the skills' code loads when it is used. */
+function skillItem(note: NoteMeta): MenuItem {
+  const skill = hasSkillTag(note);
+  return { label: skill ? "Stop using as a skill" : "Use as an AI skill", icon: icon("wand"), onSelect: () => toggleSkill(note) };
+}
 
 const smartFlows = () => import("../features/smart/author/flows");
 
@@ -220,6 +229,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

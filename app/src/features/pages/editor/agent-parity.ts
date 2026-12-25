@@ -101,6 +101,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Off in this project": "UI only: switching smart pages on or off is the person's choice",
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
+  "Use as an AI skill": "UI only: a person chooses which pages their agents follow",
+  "Stop using as a skill": "UI only: a person chooses which pages their agents follow",
   "Ask AI about this page": "UI only: opens the assistant panel",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
@@ -114,6 +116,7 @@ export const PAGE_MENU_PLUGINS: Readonly<Record<string, Parity>> = {
 export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "trash-page": "tool exists: trash_note",
   "rename-page": "tool exists: rename_note",
+  "page-skill": "UI only: a person chooses which pages their agents follow",
   "lock-page": "UI only: a page is locked and unlocked by a person only",
   "favourite-page": "UI only: a favourite is kept on this computer",
   "copy-link": "UI only: the clipboard",

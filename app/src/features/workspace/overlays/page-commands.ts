@@ -11,6 +11,7 @@ import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { movePageToTrash } from "../../projects/trash/request";
+import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection } from "../../annotations/highlight-registry";
@@ -69,6 +70,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
+    },
+  },
+  {
+    id: "page-skill",
+    label: "Use this page as an AI skill, or stop",
+    words: "skill style memory assistant agent instructions follow",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note && movable(note)) toggleSkill(note);
     },
   },
   {
