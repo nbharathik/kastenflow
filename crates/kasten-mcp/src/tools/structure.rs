@@ -96,7 +96,7 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
         .map(|folder| Some(folder.to_owned()))
         .ok_or_else(|| {
             Error::Invalid(format!(
-                "No project called {name}; list_projects names them"
+                "No project called {name}; list_projects names them. One that waits for review is not there yet"
             ))
         })
 }
