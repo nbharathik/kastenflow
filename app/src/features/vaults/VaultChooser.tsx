@@ -8,6 +8,7 @@ import { BrandMark } from "../../ui/BrandMark";
 import { Disclosure } from "../../ui/Disclosure";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { Icon } from "../../ui/Icon";
+import { focusIsLost } from "../../ui/place";
 import { FolderPicker } from "./FolderPicker";
 import { askToKeepSafe } from "../backup/told-up-front";
 import { openOnFirstRun } from "./first-page";
@@ -68,6 +69,8 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
 
   const go = async (path: string, create: boolean, label: string) => {
     if (!path.trim()) return setError("Type a folder path first.");
+    // The buttons are off meanwhile, which takes the focus from the one pressed: it has it again when the vault did not open.
+    const pressed = document.activeElement;
     setBusy(label);
     setError(null);
     try {
@@ -80,6 +83,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(null);
+      setTimeout(() => focusIsLost() && pressed instanceof HTMLElement && pressed.focus());
     }
   };
 

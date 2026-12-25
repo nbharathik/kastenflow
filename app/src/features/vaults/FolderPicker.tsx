@@ -2,16 +2,17 @@
 // the path so far, and the folders in it, each marked as a Kasten vault, an
 // Obsidian vault, a Logseq graph or a folder of notes. A click selects a folder, a double
 // click (or Enter) goes into it, and Choose takes the selected folder, or
-// the one open when none is. It reads folder names only. Given `files`, it
+// the one open when none is. The arrow keys move along the list. It reads folder names only. Given `files`, it
 // picks a file of that kind instead, such as a backup file; with `either`, a
 // folder or such a file.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { browseFolders, type FolderKind, type FolderListing } from "../../lib/api";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { Modal } from "../../ui/Modal";
+import { focusIsLost } from "../../ui/place";
 
 const KINDS: Record<FolderKind, { icon: IconName; badge: string | null }> = {
   kasten: { icon: "cards", badge: "KastenFlow vault" },
@@ -62,10 +63,14 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, either
   const [listing, setListing] = useState<FolderListing | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  /** The folder that was open before this one: going up, the keys go on from it. */
+  const left = useRef<string | null>(null);
 
   const go = (path?: string) =>
     browseFolders(path, files).then(
       (found) => {
+        left.current = listing?.path ?? null;
         setListing(found);
         setSelected(null);
         setError(null);
@@ -78,6 +83,31 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, either
     void browseFolders(start || undefined, files).then(setListing, () => go());
     // Only the first folder comes from `start`.
   }, []);
+
+  // The row that was opened is gone with its list, and a dialog that has just opened has the focus itself: the keys go on in the
+  // list, on the folder one came up from or the first. A button outside the list that was pressed keeps them.
+  useEffect(() => {
+    const now = document.activeElement;
+    if (!listing || !(focusIsLost() || now === list.current || now?.getAttribute("role") === "dialog")) return;
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    const from = rows.find((row) => row.dataset.path === left.current) ?? rows[0];
+    (from ?? list.current)?.focus();
+  }, [listing]);
+
+  /** Up, Down, Home and End along the rows; Backspace and Left go up a folder. */
+  const onKeys = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.key === "Backspace" || event.key === "ArrowLeft") && listing?.parent) {
+      event.preventDefault();
+      return void go(listing.parent);
+    }
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: Math.min(at + 1, rows.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: rows.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    rows[to]?.focus();
+  };
 
   // A file must be picked; a folder may be the one open.
   const fileOnly = files !== undefined && !either;
@@ -120,7 +150,7 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, either
               {error}
             </p>
           )}
-          <ul aria-label="Folders" className="kasten-folder-picker-list">
+          <ul ref={list} tabIndex={-1} aria-label="Folders" className="kasten-folder-picker-list" onKeyDown={onKeys}>
             {listing?.folders.length === 0 && !listing.files?.length && <li className="kasten-folder-picker-empty">{fileOnly ? "No folders or backup files here" : either ? "No folders or exports here" : "No folders here"}</li>}
             {listing?.folders.map((folder) => {
               const kind = KINDS[folder.kind];
@@ -128,6 +158,7 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, either
                 <li key={folder.path}>
                   <button
                     type="button"
+                    data-path={folder.path}
                     aria-pressed={selected === folder.path}
                     title={`${folder.path}\nDouble-click to open`}
                     onClick={() => setSelected(folder.path)}
