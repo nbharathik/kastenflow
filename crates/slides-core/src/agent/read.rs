@@ -83,13 +83,15 @@ pub(super) fn slide_id(deck: &Deck, given: &Value) -> Result<String, ToolError> 
 fn counts(deck: &Deck, store: &mut dyn Store) -> lint::Report {
     let refs = store.references();
     let measures = lint::estimate::measures_with(deck, refs.as_ref());
-    lint::lint_deck_with(
+    let mut report = lint::lint_deck_with(
         deck,
         &Options {
             measures: Some(&measures),
             refs: refs.as_ref(),
         },
-    )
+    );
+    super::missing::add_to(&mut report, deck, store);
+    report
 }
 
 /// The report with the text laid out by the store's browser, when it has one, else estimated. True when measured.
@@ -98,13 +100,14 @@ fn measured_counts(deck: &Deck, store: &mut dyn Store) -> (lint::Report, bool) {
         return (counts(deck, store), false);
     };
     let refs = store.references();
-    let report = lint::lint_deck_with(
+    let mut report = lint::lint_deck_with(
         deck,
         &Options {
             measures: Some(&measures),
             refs: refs.as_ref(),
         },
     );
+    super::missing::add_to(&mut report, deck, store);
     (report, true)
 }
 

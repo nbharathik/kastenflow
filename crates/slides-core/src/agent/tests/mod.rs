@@ -9,6 +9,7 @@ mod designs;
 mod editor_only;
 mod edits;
 mod files;
+mod missing;
 mod more_tools;
 mod raw;
 mod render;

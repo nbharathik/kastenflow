@@ -27,6 +27,7 @@ mod images;
 mod instructions;
 mod look;
 mod memory;
+mod missing;
 mod newer;
 mod place;
 mod raw;
