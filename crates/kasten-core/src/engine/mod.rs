@@ -49,6 +49,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_picture;
 mod deck_scripts;
 mod decks;
 mod diagram_agent;

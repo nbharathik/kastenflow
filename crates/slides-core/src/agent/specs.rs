@@ -421,6 +421,7 @@ fn described(name: &str, about: &str) -> String {
 pub fn tools() -> Vec<ToolSpec> {
     let mut all = catalog::custom();
     all.extend(super::code_pictures::specs());
+    all.push(super::animation_facts::spec());
     all.extend(super::scripts::specs());
     for spec in ops::specs() {
         if HIDDEN.contains(&spec.name.as_str()) || all.iter().any(|t| t.name == spec.name) {
@@ -509,7 +510,7 @@ mod tests {
             .sum();
         // A host that lists tools by group (the vault's MCP server lists most deck tools only while a deck is there)
         // keeps what a session sends small; the whole list is for the chat and for `slides mcp`.
-        assert!(total < 75_000, "{total} bytes in all");
+        assert!(total < 79_000, "{total} bytes in all");
         let add = all.iter().find(|t| t.name == "add_elements").unwrap();
         assert!(
             add.input_schema.to_string().contains("markdown"),
