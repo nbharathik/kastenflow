@@ -46,8 +46,11 @@ function CustomDates({ label, value, onChange }: { label: string; value: DateFil
         <label htmlFor={`${label}-from`}>From</label>
         <DateField id={`${label}-from`} label={`${label} from`} value={from} onChange={(day) => range(day ?? "", to)} className={field} placeholder="Any day" past />
         <label htmlFor={`${label}-to`}>To</label>
-        <DateField id={`${label}-to`} label={`${label} to`} value={to} onChange={(day) => range(from, day ?? "")} className={field} placeholder="Any day" past />
+        <DateField id={`${label}-to`} label={`${label} to`} value={to} onChange={(day) => range(from, day ?? "")} className={field} placeholder="Any day" past after={from || null} />
       </div>
+      <p role="status" className="text-danger empty:hidden">
+        {from && to && to < from ? "The end is before the start, so this range is not used." : ""}
+      </p>
     </div>
   );
 }

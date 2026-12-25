@@ -5,35 +5,105 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
+import { withoutDay } from "../../lib/repeat";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 
+/** A to-do in the lists. One that was ticked a moment ago keeps the place it had: `filed` is whether it was done then. */
+export type ListedTask = TaskRow & { filed?: boolean };
+
+/** Whether a list shows the to-do among the done ones. */
+export const listedDone = (row: ListedTask): boolean => row.filed ?? row.done;
+
 interface TaskRowsState {
   /** Null until read. */
-  rows: TaskRow[] | null;
+  rows: ListedTask[] | null;
   load(): Promise<void>;
-  /** Shows a tick before the vault has it. */
-  patch(row: TaskRow, done: boolean): void;
+  /** Shows a tick before the vault has it, also in a list read meanwhile; the answer is called when it is written or
+   * refused. With `still` the lists stand still for a moment, so that the next click meets the to-do it was meant for:
+   * the ticked one stays where it is, and what else changed is read once the ticking pauses. */
+  expect(row: TaskRow, still: boolean): () => void;
+}
+
+/** Where the to-do `meant` stands now among `tasks` of its page: on its line, or, when lines above it came or went, on
+ * the only one that says the same. Null when it says something else by now, or nobody can tell which one it is. */
+export function placeOf<T extends Pick<TaskRow, "line" | "done" | "text">>(tasks: readonly T[], meant: Pick<TaskRow, "line" | "done" | "text">): T | null {
+  const same = tasks.filter((t) => t.done === meant.done && t.text === meant.text);
+  return same.find((t) => t.line === meant.line) ?? (same.length === 1 ? same[0]! : null);
+}
+
+/** The rows a list shows, each named by its page and words, not by its line or day: a row that is in use (its day is
+ * being typed) stays the same one while the page changes round it. */
+export function rowKeys(rows: readonly ListedTask[] | null): ReadonlyMap<TaskRow, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    (rows ?? []).map((row) => {
+      const words = `${row.path}\n${row.due ? withoutDay(row.text) : row.text}`;
+      const n = seen.get(words) ?? 0;
+      seen.set(words, n + 1);
+      return [row, `${words}\n${n}`];
+    }),
+  );
 }
 
 /** Loads cross: the newest one's answer wins. */
 let latest = 0;
+/** The to-dos ticked or unticked here and not written yet, as they were, in that order. */
+let ticked: readonly TaskRow[] = [];
+/** How long the lists stand still after a tick. */
+const STILL_MS = 900;
+let still: ReturnType<typeof setTimeout> | null = null;
 
-export const useTaskRows = create<TaskRowsState>()((set) => ({
+function asTicked(rows: ListedTask[], those: readonly TaskRow[], stays = false): ListedTask[] {
+  return those.reduce((list, was) => {
+    const now = placeOf(list.filter((r) => r.path === was.path), was);
+    return now ? list.map((r) => (r === now ? { ...r, done: !r.done, filed: stays ? listedDone(r) : undefined } : r)) : list;
+  }, rows);
+}
+
+/** How many lists are open, and the order their pages have. The vault names the page changed last first; while a list
+ * is open each page keeps its place all the same, or ticking in one would throw it to the top under the pointer. */
+let openLists = 0;
+let pages: string[] = [];
+
+function inPlace(rows: TaskRow[]): TaskRow[] {
+  if (!openLists) return rows;
+  const place = new Map(pages.map((path, i) => [path, i]));
+  // A page that is new to the list comes first.
+  const held = [...rows].sort((a, b) => (place.get(a.path) ?? -1) - (place.get(b.path) ?? -1));
+  pages = [...new Set(held.map((r) => r.path))];
+  return held;
+}
+
+export const useTaskRows = create<TaskRowsState>()((set, get) => ({
   rows: null,
   async load() {
     const client = useWorkspace.getState().client;
-    if (!client) return;
+    // While the lists stand still they are read when that is over.
+    if (!client || still) return;
     const mine = ++latest;
     try {
       const rows = await client.tasks();
-      if (mine === latest) set({ rows });
+      if (mine === latest) set({ rows: asTicked(inPlace(rows), ticked) });
     } catch {
       // Keep what we had.
     }
   },
-  patch(row, done) {
-    set((s) => ({ rows: s.rows?.map((r) => (r.path === row.path && r.line === row.line ? { ...r, done } : r)) ?? null }));
+  expect(row, stays) {
+    ticked = [...ticked, row];
+    set((s) => ({ rows: s.rows && asTicked(s.rows, [row], stays) }));
+    if (stays) {
+      // A read on its way says how things were before.
+      latest++;
+      if (still) clearTimeout(still);
+      still = setTimeout(() => {
+        still = null;
+        void get().load();
+      }, STILL_MS);
+    }
+    return () => {
+      ticked = ticked.filter((r) => r !== row);
+    };
   },
 }));
 
@@ -41,6 +111,9 @@ export const useTaskRows = create<TaskRowsState>()((set) => ({
 useWorkspace.subscribe((state, before) => {
   if (!before.client || state.client === before.client) return;
   latest++;
+  if (still) clearTimeout(still);
+  still = null;
+  ticked = [];
   useTaskRows.setState({ rows: null });
 });
 
@@ -52,8 +125,14 @@ let readers = 0;
 /** The vault's to-dos, read again a moment after the notes change. Any number of
  * dashboards share one read; the wait ends with the last of them, and another
  * vault never shows the first one's to-dos. */
-export function useTaskList(): TaskRow[] | null {
+export function useTaskList(): ListedTask[] | null {
   const notes = useWorkspace((s) => s.notes);
+  useEffect(() => {
+    openLists++;
+    return () => {
+      if (--openLists === 0) pages = [];
+    };
+  }, []);
   useEffect(() => {
     readers++;
     if (notes !== askedFor) {
@@ -76,8 +155,8 @@ export function useTaskList(): TaskRow[] | null {
 }
 
 /** Open to-dos first: overdue, then by day (undated last), then by page and line. */
-export function byUrgency(a: TaskRow, b: TaskRow): number {
-  if (a.done !== b.done) return a.done ? 1 : -1;
+export function byUrgency(a: ListedTask, b: ListedTask): number {
+  if (listedDone(a) !== listedDone(b)) return listedDone(a) ? 1 : -1;
   if (a.due !== b.due) return a.due === null ? 1 : b.due === null ? -1 : a.due.localeCompare(b.due);
   return a.path.localeCompare(b.path) || a.line - b.line;
 }

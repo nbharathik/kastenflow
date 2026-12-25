@@ -44,6 +44,9 @@ export const isChecked = (value: unknown) => value === true || value === "true";
 /** The YYYY-MM-DD day a date value names, or "". */
 export const dayOf = (value: unknown): string => (typeof value === "string" ? dayIn(value) ?? "" : "");
 
+/** Whether a value is a day or a time stamp and nothing more, so that a date field can hold it: a range of two days is text. */
+export const isDate = (value: unknown): value is string => dayOf(value) !== "" && /^\S{10}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.test(String(value).trim());
+
 /** Whether a URL is safe to open from the panel. */
 export const openableUrl = (url: string) => /^(https?:\/\/|mailto:)\S+$/i.test(url.trim());
 

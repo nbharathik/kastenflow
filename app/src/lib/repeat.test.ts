@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import cases from "../../../fixtures/days/repeat.json";
 import { tasksIn } from "../features/workspace/tasks";
-import { nextText, tickBody, withDay } from "./repeat";
+import { nextDay, repeatOf, tickBody, withDay } from "./repeat";
 import { dueAt } from "./due";
 
 describe("to-dos that repeat", () => {
   it("finds the next day from the words and guesses nothing", () => {
     for (const { text, today, next } of cases.next) {
-      const again = nextText(text, today);
-      expect(again === null ? null : dueAt(again)!.day, text).toBe(next);
+      const repeat = repeatOf(text);
+      expect(repeat && nextDay(repeat, dueAt(text)?.day ?? null, today), text).toBe(next);
     }
   });
 
@@ -28,6 +28,19 @@ describe("to-dos that repeat", () => {
       const back = tickBody(ticked.body, tasksIn(ticked.body), line, false, today)!;
       expect(back.body, name).toBe(body);
       expect(back.takenBack, name).toBe(ticked.next !== null);
+    }
+  });
+
+  it("keeps its own day when it is ticked again and again", () => {
+    for (const { text, times, out } of cases.chain) {
+      let body = `- [ ] ${text}\n`;
+      for (let line = 0; line < times; line++) {
+        const due = dueAt(tasksIn(body)[line]!.text)!.day;
+        const ticked = tickBody(body, tasksIn(body), line, true, due)!.body;
+        expect(tickBody(ticked, tasksIn(ticked), line, false, due)!.body).toBe(body);
+        body = ticked;
+      }
+      expect(body).toBe(out);
     }
   });
 });

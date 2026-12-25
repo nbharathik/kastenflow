@@ -4,7 +4,7 @@
 // so the clock is an argument.
 
 import type { TaskRow } from "../../lib/vault/types";
-import { byUrgency } from "../dashboard/task-rows";
+import { byUrgency, listedDone, type ListedTask } from "../dashboard/task-rows";
 import type { EventPart } from "../calendar/external/types";
 
 /** Things shown in a group before "+N more". */
@@ -45,7 +45,7 @@ export interface TodayModel {
 }
 
 /** The to-dos that are due on `day`, open ones only, most urgent first. */
-export const dueOn = (rows: readonly TaskRow[] | null, day: string): TaskRow[] => (rows ?? []).filter((r) => !r.done && r.due === day && !r.path.startsWith("templates/")).sort(byUrgency);
+export const dueOn = (rows: readonly ListedTask[] | null, day: string): ListedTask[] => (rows ?? []).filter((r) => !listedDone(r) && r.due === day && !r.path.startsWith("templates/")).sort(byUrgency);
 
 export function buildToday(parts: readonly EventPart[], rows: readonly TaskRow[] | null, day: string, now: number): TodayModel {
   const allDay: EventPart[] = [];

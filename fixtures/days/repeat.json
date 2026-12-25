@@ -1,5 +1,5 @@
 {
-  "about": "To-dos that repeat: run by crates/kasten-core/src/repeat_tests.rs and app/src/lib/repeat.test.ts. In `next`, `next` is the day the to-do comes back on when it is ticked on `today`, null for one that does not repeat; in `tick`, `out` is the body and `next` the new line, null for none.",
+  "about": "To-dos that repeat: run by crates/kasten-core/src/repeat_tests.rs and app/src/lib/repeat.test.ts. In `next`, `next` is the day the to-do comes back on when it is ticked on `today`, null for one that does not repeat; in `tick`, `out` is the body and `next` the new line, null for none; in `chain`, the to-do is ticked on its own day again and again, and `out` is the whole list after it.",
   "next": [
     {"text": "Water the plants every monday", "today": "2026-12-24", "next": "2026-12-28"},
     {"text": "Water the plants every Monday @2026-12-21", "today": "2026-12-24", "next": "2026-12-28"},
@@ -35,6 +35,8 @@
     {"text": "Report every month @2026-08-24", "today": "2026-12-24", "next": "2027-01-24"},
     {"text": "Insurance every year @2026-03-01", "today": "2026-12-24", "next": "2027-03-01"},
     {"text": "Leap day every year @2024-02-29", "today": "2026-12-24", "next": "2027-02-28"},
+    {"text": "Leap day every year on the 29th @2031-02-28", "today": "2031-02-28", "next": "2032-02-29"},
+    {"text": "Rent every year on the last day", "today": "2026-12-24", "next": null},
     {"text": "Service the car every 2 years @2025-05-05", "today": "2026-12-24", "next": "2027-05-05"},
     {"text": "Water the plants every monday #home", "today": "2026-12-24", "next": "2026-12-28"},
     {"text": "Water the plants every monday #home @2026-12-28 #garden", "today": "2026-12-24", "next": "2027-01-04"},
@@ -101,6 +103,18 @@
     {"name": "a heading does not", "body": "- [ ] Stretch every day @2026-12-24\n## Next\n", "line": 0, "done": true, "today": "2026-12-24", "out": "- [x] Stretch every day @2026-12-24\n- [ ] Stretch every day @2026-12-25\n## Next\n", "next": 1},
     {"name": "a to-do in code is none", "body": "```\n- [ ] Stretch every day\n```\n", "line": 1, "done": true, "today": "2026-12-24", "out": null, "next": null},
     {"name": "a line that is no to-do", "body": "Text\n", "line": 0, "done": true, "today": "2026-12-24", "out": null, "next": null},
+    {"name": "a month too short for its day keeps the day in words", "body": "- [ ] Report, Every Month, @2027-01-31 09:00 #every #month\n", "line": 0, "done": true, "today": "2027-01-31", "out": "- [x] Report, Every Month, @2027-01-31 09:00 #every #month\n- [ ] Report, Every Month on the 31st, @2027-02-28 09:00 #every #month\n", "next": 1},
+    {"name": "also when the day is that of the tick", "body": "- [ ] Report every other month\n", "line": 0, "done": true, "today": "2026-12-31", "out": "- [x] Report every other month\n- [ ] Report every other month on the 31st @2027-02-28\n", "next": 1},
+    {"name": "a month that is long enough does not", "body": "- [ ] Report every month @2027-01-31\n", "line": 0, "done": true, "today": "2027-03-10", "out": "- [x] Report every month @2027-01-31\n- [ ] Report every month @2027-03-31\n", "next": 1},
+    {"name": "an old one ticked again starts no second row", "body": "- [ ] Rent every month @2026-12-31\n- [x] Rent every month @2027-01-31\n- [ ] Rent every month on the 31st @2027-02-28\n", "line": 0, "done": true, "today": "2026-12-31", "out": "- [x] Rent every month @2026-12-31\n- [x] Rent every month @2027-01-31\n- [ ] Rent every month on the 31st @2027-02-28\n", "next": null},
+    {"name": "nor where the day is a link", "body": "- [ ] Rent [[2026-12-31]] every month\n- [x] Rent [[2027-01-31]] every month\n", "line": 0, "done": true, "today": "2026-12-31", "out": "- [x] Rent [[2026-12-31]] every month\n- [x] Rent [[2027-01-31]] every month\n", "next": null},
+    {"name": "a day in a link goes back from a short month too", "body": "- [x] Rent [[2027-01-31]] every month\n- [ ] Rent [[2027-02-28]] every month on the 31st\n", "line": 0, "done": false, "today": "2027-01-31", "out": "- [ ] Rent [[2027-01-31]] every month\n", "next": null},
+    {"name": "nor weeks later, while the row still has an open one", "body": "- [ ] Stretch every day @2026-12-21\n- [x] Stretch every day @2026-12-22\n- [ ] Stretch every day @2026-12-23\n", "line": 0, "done": true, "today": "2027-02-01", "out": "- [x] Stretch every day @2026-12-21\n- [x] Stretch every day @2026-12-22\n- [ ] Stretch every day @2026-12-23\n", "next": null},
+    {"name": "done ones of another day are not the next", "body": "- [ ] Stretch every day @2026-12-24\n- [x] Stretch every day @2026-12-23\n", "line": 0, "done": true, "today": "2026-12-24", "out": "- [x] Stretch every day @2026-12-24\n- [ ] Stretch every day @2026-12-25\n- [x] Stretch every day @2026-12-23\n", "next": 1},
     {"name": "ticked already", "body": "- [x] Stretch every day\n", "line": 0, "done": true, "today": "2026-12-24", "out": null, "next": null}
+  ],
+  "chain": [
+    {"text": "Report every month @2027-01-31", "times": 4, "out": "- [x] Report every month @2027-01-31\n- [x] Report every month on the 31st @2027-02-28\n- [x] Report every month on the 31st @2027-03-31\n- [x] Report every month on the 31st @2027-04-30\n- [ ] Report every month on the 31st @2027-05-31\n"},
+    {"text": "Birthday every year @2028-02-29", "times": 4, "out": "- [x] Birthday every year @2028-02-29\n- [x] Birthday every year on the 29th @2029-02-28\n- [x] Birthday every year on the 29th @2030-02-28\n- [x] Birthday every year on the 29th @2031-02-28\n- [ ] Birthday every year on the 29th @2032-02-29\n"}
   ]
 }

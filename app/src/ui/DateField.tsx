@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { boxOf } from "../features/browser/bounds";
 import { useOccludes } from "../features/browser/occlusion";
 import { usePrefs } from "../features/workspace/prefs";
+import { useWorkspace } from "../features/workspace/store";
 import { dayFrom, dayOf, movedValue } from "../lib/dates";
 import { DAY_WORDS, DAY_WORD_LABELS, dayWordOf, type DayWord } from "../lib/day-words";
 import { useLeaveGhost } from "../lib/presence";
@@ -44,6 +45,8 @@ export interface DateFieldProps {
   time?: boolean;
   /** "1 sep" is the last one, not the next: for a day something was made. */
   past?: boolean;
+  /** With `past`: "31 dec" is the first one from this day on, where the last one is before it: for the end of a range. */
+  after?: string | null;
   /** Whether the day can be taken away again; yes by default. */
   clearable?: boolean;
   placeholder?: string;
@@ -55,13 +58,15 @@ export interface DateFieldProps {
   seed?: string | null;
   disabled?: boolean;
   onLeave?(how: DateLeave): void;
-  /** Left with text that is no day. It is still in the field; a cell that closes says so itself. */
+  /** Left with text that is no day: nothing was saved, and a notice says so unless this does. The text is still in the field. */
   onUnread?(text: string): void;
 }
 
 const EXIT_MS = 90;
 
-export function DateField({ value, onChange, label, id, words = false, time = false, past = false, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, seed = null, disabled, onLeave, onUnread }: DateFieldProps) {
+const tellUnread = (text: string) => useWorkspace.getState().toast(`“${text}” is no day that can be read, so nothing was saved`, "failed");
+
+export function DateField({ value, onChange, label, id, words = false, time = false, past = false, after = null, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, seed = null, disabled, onLeave, onUnread = tellUnread }: DateFieldProps) {
   const own = useId();
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -72,13 +77,16 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
   const [draft, setShownDraft] = useState<string | null>(seed);
   // The same at once, for a field that is taken away in the moment it is left.
   const pending = useRef<string | null>(seed);
+  // What was already said to be no day.
+  const told = useRef<string | null>(null);
   const setDraft = (text: string | null) => {
+    told.current = null;
     pending.current = text;
     setShownDraft(text);
   };
   const [open, setOpen] = useState(autoFocus);
   const typing = draft !== null && draft.trim() !== shown;
-  const typed = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time, past }) : null;
+  const typed = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time, past, after }) : null;
   const read = typed && typedOver(value, typed, time);
   const unread = typing && draft.trim() !== "" && read === null;
 
@@ -95,15 +103,22 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
     } else if (clearable && value) onChange(null);
     return true;
   };
-  const latest = useRef(settle);
+  /** Saves on the way out, or says that nothing was. */
+  const finish = () => {
+    if (settle() || told.current === draft) return;
+    told.current = draft;
+    onUnread(draft!.trim());
+  };
+  const latest = useRef(finish);
   useEffect(() => {
-    latest.current = settle;
+    latest.current = finish;
   });
   // A day typed in a row that is scrolled out of view, or in a panel that closes, is kept.
   useEffect(
     () => () => {
-      if (pending.current !== null) latest.current();
+      if (pending.current !== null && pending.current !== seed) latest.current();
     },
+    // Only as it goes away. The letter that opened it is nothing typed.
     [],
   );
 
@@ -132,7 +147,7 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
   const onBlur = (event: FocusEvent) => {
     const to = event.relatedTarget as Node | null;
     if (to && (input.current === to || panel.current?.contains(to))) return;
-    if (!settle()) onUnread?.(draft!.trim());
+    finish();
     leave("blur");
   };
 
@@ -156,7 +171,7 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
     } else if (event.key === "Tab" && onLeave && !event.altKey && !event.ctrlKey && !event.metaKey) {
       // A grid says itself where Tab goes.
       event.preventDefault();
-      if (!settle()) onUnread?.(draft!.trim());
+      finish();
       leave(event.shiftKey ? "previous" : "next");
     }
   };
@@ -179,7 +194,7 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
         aria-invalid={unread || undefined}
         title={unread && !open ? `“${draft.trim()}” is no day that can be read, so nothing was saved` : undefined}
         placeholder={placeholder}
-        className={`${className}${unread ? " is-unread" : ""}`}
+        className={`${className}${unread && !open ? " is-unread" : ""}`}
         value={draft ?? shown}
         onChange={(event) => {
           setDraft(event.target.value);
