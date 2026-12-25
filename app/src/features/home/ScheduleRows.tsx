@@ -21,7 +21,7 @@ function useEvent(part: EventPart) {
   return { calendar, open, setOpen, anchor, tone };
 }
 
-/** `caption` marks the meeting on now or the next one ("Next up · in 12 min"). */
+/** `caption` marks the meeting on now or the next one ("Next up, in 12 min"). */
 export function EventRow({ meeting, past = false, caption = null }: { meeting: Meeting; past?: boolean; caption?: string | null }) {
   const making = useRef(false);
   const { part } = meeting;
@@ -30,7 +30,7 @@ export function EventRow({ meeting, past = false, caption = null }: { meeting: M
   const hours = hoursOf(part);
   const span = spanWords(part);
   const overlaps = meeting.overlaps.length > 0;
-  const full = [hours ?? "All day", event.title, calendar?.name, event.location, span, overlaps ? `Overlaps with ${meeting.overlaps.join(", ")}` : ""].filter(Boolean).join(" · ");
+  const full = [hours ?? "All day", event.title, calendar?.name, event.location, span, overlaps ? `Overlaps with ${meeting.overlaps.join(", ")}` : ""].filter(Boolean).join(", ");
   return (
     <li className={`kasten-today-event${caption ? " is-next" : ""}${past ? " is-past" : ""}`}>
       {caption && (
@@ -73,7 +73,7 @@ export function AllDayChip({ part }: { part: EventPart }) {
   const span = spanWords(part);
   return (
     <li>
-      <button ref={anchor} type="button" data-rove="" className="kasten-today-chip" aria-haspopup="dialog" aria-expanded={open} title={[event.title, "All day", span, calendar?.name].filter(Boolean).join(" · ")} onClick={() => setOpen((o) => !o)}>
+      <button ref={anchor} type="button" data-rove="" className="kasten-today-chip" aria-haspopup="dialog" aria-expanded={open} title={[event.title, "All day", span, calendar?.name].filter(Boolean).join(", ")} onClick={() => setOpen((o) => !o)}>
         <span className="kasten-feed-dot kasten-ext-dot" aria-hidden="true" style={{ background: swatch(calendar?.color)?.fg ?? "var(--color-accent)" }} />
         <span className="kasten-today-chip-title">{event.title}</span>
         {span && <span className="kasten-today-chip-note">{span}</span>}
