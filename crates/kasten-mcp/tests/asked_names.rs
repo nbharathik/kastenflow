@@ -82,3 +82,21 @@ fn a_slip_in_a_name_is_told_and_the_right_name_finds_its_notes() {
     let found = call(&k, &s, "search", json!({"query": "", "tag": "Big Idea"})).unwrap();
     assert_eq!(found.as_array().map(Vec::len), Some(1), "{found}");
 }
+
+#[test]
+fn a_project_hidden_from_ai_is_not_named_as_a_close_one() {
+    let v = vault();
+    let page = v.0.join("projects/photo-organiser/_project.md");
+    let text = std::fs::read_to_string(&page).unwrap();
+    std::fs::write(
+        &page,
+        text.replacen("---\n", "---\nhidden_from_ai: true\n", 1),
+    )
+    .unwrap();
+    let k = Kasten::open(&v.0).unwrap();
+    let s = Session::start("claude-code", Instant::now());
+    for name in ["photo-organizer", "photo-organiser"] {
+        let err = call(&k, &s, "list_notes", json!({"project": name})).unwrap_err();
+        assert!(!err.contains("Close to it"), "{err}");
+    }
+}

@@ -39,6 +39,8 @@ pub struct Shared<'m> {
     pub plain_numbers: bool,
     /// The day the file is written, for what shows today's date.
     pub today: Option<crate::Day>,
+    /// Whether the cropped part of a picture is cut out of its pixels.
+    pub cut_cropped: bool,
 }
 
 impl<'m> Shared<'m> {
@@ -52,6 +54,7 @@ impl<'m> Shared<'m> {
             shape_tags: Vec::new(),
             plain_numbers: false,
             today: None,
+            cut_cropped: true,
         }
     }
 }
@@ -168,6 +171,17 @@ impl<'a, 'm> Cx<'a, 'm> {
     pub fn picture(&mut self, path: &str) -> Result<Picture, String> {
         let Shared { media, images, .. } = &mut *self.shared;
         images.load(*media, path)
+    }
+
+    /// Only what `cuts` leave of the picture a deck names by `path`; nothing when it cannot be cut.
+    pub fn cut_picture(&mut self, path: &str, cuts: [f64; 4]) -> Option<Picture> {
+        let Shared { media, images, .. } = &mut *self.shared;
+        images.cut(*media, path, cuts)
+    }
+
+    /// The address of a picture or a film from the part being written, which is then in the file.
+    pub fn target_of(&mut self, stored: &Stored) -> String {
+        self.shared.images.target_of(stored)
     }
 
     /// The film a deck names by `path`, kept once however often it is used.

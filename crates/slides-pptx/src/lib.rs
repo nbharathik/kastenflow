@@ -27,6 +27,7 @@ mod media;
 mod notes;
 mod numbers;
 mod package;
+pub mod photo;
 mod presentation;
 mod props;
 mod rawpart;
@@ -73,6 +74,9 @@ pub struct Options {
     pub markers: bool,
     /// Write this slide alone, by id, even when it is hidden: it keeps its number.
     pub only: Option<String>,
+    /// Cut the cropped part of a picture out of its pixels. When false it is only hidden in the file,
+    /// and whoever has the file can bring it back.
+    pub cut_cropped: bool,
     /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
     /// one it says its format.
     pub today: Option<Day>,
@@ -93,6 +97,7 @@ impl Default for Options {
             steps: StepsMode::Expand,
             markers: true,
             only: None,
+            cut_cropped: true,
             today: None,
         }
     }
@@ -172,6 +177,7 @@ pub fn export_with(
     let layouts = layouts_of(deck);
     let mut shared = Shared::new(media);
     shared.today = options.today;
+    shared.cut_cropped = options.cut_cropped;
     shared.warnings.extend(steps::told_of_hidden(deck, options));
     let numbers = steps::numbers(deck, &pages);
     shared.plain_numbers = numbers

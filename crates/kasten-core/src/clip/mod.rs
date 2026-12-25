@@ -52,14 +52,37 @@ pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// `text` without the characters that draw nothing: what the page shows is
+/// what is kept. The two joiners stay, and so do the letters after a black
+/// flag that make it the flag of a place.
+fn without_hidden(text: &str) -> String {
+    // How many of a flag's letters may still come.
+    let mut flag = 0;
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let letter = matches!(c, '\u{E0000}'..='\u{E007F}');
+        if letter && flag == 0 {
+            continue;
+        }
+        flag = match c {
+            '\u{1F3F4}' => 7,
+            _ if letter => flag - 1,
+            _ => 0,
+        };
+        if letter || matches!(c, '\u{200C}' | '\u{200D}') || !is_invisible(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// A title a web page gives itself, made to read as it is written: on one
 /// line, without control characters and without the marks that draw nothing but
 /// turn text round or hide a gap in it, which can pass one site off as another.
 /// The two joiners stay: they hold an emoji, or a word of some languages, together.
 pub fn shown_title(title: &str) -> String {
-    let plain: String = title
+    let plain: String = without_hidden(title)
         .chars()
-        .filter(|c| matches!(c, '\u{200C}' | '\u{200D}') || !is_invisible(*c))
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect();
     one_line(&plain)
@@ -135,7 +158,8 @@ pub fn title_of(url: &str, page: &str) -> String {
 
 /// Reads a page for keeping.
 pub fn clip(url: &str, page: &str) -> Clipped {
-    let root = parse(page);
+    let mut root = parse(page);
+    root.change_words(&without_hidden);
     let title = page_title(&root, url);
     let part = root
         .find(&|e| e.name == "article")
@@ -144,17 +168,12 @@ pub fn clip(url: &str, page: &str) -> Clipped {
         Some(part) => (part, false),
         None => (root.find(&|e| e.name == "body").unwrap_or(&root), true),
     };
-    let writer = Writer { base: url, frame };
-    let mut markdown = String::new();
-    for block in writer.blocks(&part.children) {
-        if markdown.len() + block.len() > MAX_MARKDOWN {
-            markdown.push_str("*The rest of the page was left out.*\n\n");
-            break;
-        }
-        markdown.push_str(&block);
-        markdown.push_str("\n\n");
+    let writer = Writer::new(url, frame, MAX_MARKDOWN);
+    let mut blocks = writer.blocks(&part.children);
+    if writer.is_full() {
+        blocks.push("*The rest of the page was left out.*".to_owned());
     }
-    let markdown = markdown.trim_end().to_owned();
+    let markdown = blocks.join("\n\n").trim_end().to_owned();
     Clipped {
         title,
         markdown: if markdown.is_empty() {
@@ -201,7 +220,9 @@ impl Kasten {
             .unwrap_or(url);
         let day = &now.day();
         let article = crate::import::without_title(&clipped.markdown, &clipped.title);
-        let body = format!("{article}\nClipped from [{host}]({url}) on {day}.\n");
+        let host = escape::plain(host);
+        let source = escape::target(url, url).unwrap_or_else(|| url.to_owned());
+        let body = format!("{article}\nClipped from [{host}]({source}) on {day}.\n");
         let title = crate::import::clean_title(&crate::sources::shortened(&clipped.title, 100, 90));
         self.apply(actor, "clip", false, now.millis, |vault| {
             let new = NewNote {

@@ -5,17 +5,15 @@
 
 import { memo } from "react";
 
-import { resolveLink } from "../../../../lib/vault/assets";
-import { fileUrl } from "../../../../lib/vault/file-url";
 import { isDoneIn } from "../../../../lib/done";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { Icon } from "../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../../../ui/Row";
 import { useListState, type ListKeys } from "../../../../ui/useListKeys";
-import { coverBackground } from "../../../pages/page/covers";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { useParentTitle } from "../../sub-items";
+import { useCover } from "../cover";
 import { PageActionsButtons } from "../list/PageRow";
 import type { RowApi } from "../list/use-page-list";
 import type { CardPreview, ShownDef } from "../shown";
@@ -31,22 +29,13 @@ interface Props {
   shape: CardShape;
 }
 
-/** A cover as the card's background: a colour, or a picture kept in the vault. */
-const coverOf = (note: NoteMeta): string | null =>
-  note.cover
-    ? coverBackground(note.cover, (src) => {
-        const path = resolveLink(note.path, src);
-        return (path && fileUrl(path)) || src;
-      })
-    : null;
-
 export const PageCard = memo(function PageCard({ note, defs, api, keys, preview, shape }: Props) {
   const { path } = note;
   const { current, picked } = useRowState(path);
   const open = useListState(keys, (s) => s.peek === path);
   const parent = useParentTitle(note);
   const title = titleOf(note);
-  const cover = preview === "cover" && shape.top > 0 ? coverOf(note) : null;
+  const cover = useCover(note, preview === "cover" && shape.top > 0);
   return (
     <div
       id={keys.domId(path)}

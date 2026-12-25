@@ -3,6 +3,7 @@
 //! or stop trusting it, and turn on history.
 
 use kasten_core::Instant;
+use kasten_mcp::is_session_id;
 use serde_json::json;
 
 use crate::args::Args;
@@ -29,22 +30,29 @@ fn arg<'a>(args: &'a Args, what: &str) -> Result<&'a str, String> {
 /// none, or the word on a `.git` folder that can start programs.
 pub fn start_history(args: &Args) -> Outcome {
     let kasten = open(args)?;
-    if kasten.has_history() {
+    let already = kasten.has_history();
+    if !already {
+        match kasten.history_trouble().and_then(|trouble| trouble.asks) {
+            Some(asks) if args.has("--trust-git") => kasten.trust_git_folder(&asks.mark, Instant::now()),
+            Some(asks) => {
+                return Err(format!(
+                    "The vault's .git folder can start programs or read files elsewhere: {}. If you set this up yourself, run `{} start-history --trust-git`. Otherwise open the vault in KastenFlow and choose “Open without these settings” in Vault health",
+                    asks.found.join(", "),
+                    crate::program()
+                ));
+            }
+            None => kasten.start_history(),
+        }
+        .map_err(|e| e.to_string())?;
+    }
+    if args.has("--json") {
+        say!("{}", json_text(json!({ "history": true })));
+        return Ok(0);
+    }
+    if already {
         say!("History is already on.");
         return Ok(0);
     }
-    match kasten.history_trouble().and_then(|trouble| trouble.asks) {
-        Some(asks) if args.has("--trust-git") => kasten.trust_git_folder(&asks.mark, Instant::now()),
-        Some(asks) => {
-            return Err(format!(
-                "The vault's .git folder can start programs or read files elsewhere: {}. If you set this up yourself, run `{} start-history --trust-git`. Otherwise open the vault in KastenFlow and choose “Open without these settings” in Vault health",
-                asks.found.join(", "),
-                crate::program()
-            ));
-        }
-        None => kasten.start_history(),
-    }
-    .map_err(|e| e.to_string())?;
     say!(
         "History is on: every change is now a commit in {}.",
         kasten.root().display()
@@ -155,7 +163,11 @@ pub fn accept(args: &Args) -> Outcome {
     kasten
         .accept_proposal(id, &who(args), Instant::now())
         .map_err(|e| e.to_string())?;
-    say!("Accepted {id}.");
+    if args.has("--json") {
+        say!("{}", json_text(json!({ "accepted": id })));
+    } else {
+        say!("Accepted {id}.");
+    }
     Ok(0)
 }
 
@@ -166,7 +178,11 @@ pub fn reject(args: &Args) -> Outcome {
     kasten
         .reject_proposal(id, &who(args), Instant::now())
         .map_err(|e| e.to_string())?;
-    say!("Rejected {id}; it stays in .kasten/proposals/archive/.");
+    if args.has("--json") {
+        say!("{}", json_text(json!({ "rejected": id })));
+    } else {
+        say!("Rejected {id}; it stays in .kasten/proposals/archive/.");
+    }
     Ok(0)
 }
 
@@ -175,10 +191,31 @@ pub fn trust(args: &Args) -> Outcome {
     let session = arg(args, "session")?;
     let minutes = args.number("--minutes", 60)?.min(24 * 60) as u64;
     let kasten = open(args)?;
+    // One that is only about to begin may be trusted before it has done
+    // anything, but not a word that is no session's id.
+    if !is_session_id(session) {
+        let known = kasten.sessions(usize::MAX).map_err(|e| e.to_string())?;
+        if !known.iter().any(|s| s.id == session) {
+            return Err(format!(
+                "No agent session {session} in this vault's history"
+            ));
+        }
+    }
+    let until = Instant::now().millis + minutes * 60_000;
     kasten
-        .trust_session(session, Instant::now().millis + minutes * 60_000)
+        .trust_session(session, until)
         .map_err(|e| e.to_string())?;
-    say!("Session {session} is trusted for {minutes} minutes; refusals still apply.");
+    if args.has("--json") {
+        say!(
+            "{}",
+            json_text(json!({ "session": session, "minutes": minutes, "trustedUntil": until }))
+        );
+        return Ok(0);
+    }
+    say!(
+        "Session {session} is trusted for {minutes} minute{}; refusals still apply.",
+        if minutes == 1 { "" } else { "s" }
+    );
     Ok(0)
 }
 

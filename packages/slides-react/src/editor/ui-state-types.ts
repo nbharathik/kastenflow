@@ -206,7 +206,7 @@ export interface EditorActions {
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
    * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs; scope?: PngOptions["scope"]; includeHidden?: boolean }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs; scope?: PngOptions["scope"]; includeHidden?: boolean; cutCropped?: boolean }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */

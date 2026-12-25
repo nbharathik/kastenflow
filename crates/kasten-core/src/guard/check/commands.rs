@@ -13,6 +13,8 @@ const DEEPEST: usize = 8;
 
 pub(super) struct Checker<'a> {
     pub place: &'a Place,
+    /// The folder the agent was started in: the vault, or the copy of it.
+    pub home: &'a Path,
     /// The agent works in a copy of its own: files are its to change, history is not.
     pub copy: bool,
 }
@@ -28,13 +30,46 @@ pub(super) struct Call<'a> {
     pub deep: usize,
 }
 
-fn known(place: &Place, name: &str) -> Option<String> {
+fn known(home: &Path, shell: Grammar, name: &str) -> Option<String> {
     match name {
         "PWD" => Some(".".to_owned()),
-        "KASTEN_VAULT" => Some(place.root().to_string_lossy().into_owned()),
+        "KASTEN_VAULT" => Some(home.to_string_lossy().into_owned()),
         "HOME" | "USERPROFILE" => std::env::home_dir().map(|p| p.to_string_lossy().into_owned()),
         "TMPDIR" | "TMP" | "TEMP" => Some(std::env::temp_dir().to_string_lossy().into_owned()),
+        // Nowhere at all.
+        _ if shell == Grammar::PowerShell && name.eq_ignore_ascii_case("null") => {
+            Some("NUL".to_owned())
+        }
         _ => None,
+    }
+}
+
+/// Variables that lead git to a repository.
+const LEADS_GIT: [(&str, &str); 2] = [("GIT_DIR", "--git-dir"), ("GIT_WORK_TREE", "--work-tree")];
+
+fn leads_git(word: &Word) -> Option<Word> {
+    let (name, value) = word.text.split_once('=')?;
+    let (_, option) = LEADS_GIT.iter().find(|(named, _)| *named == name)?;
+    Some(Word {
+        text: format!("{option}={value}"),
+        open: word.open,
+    })
+}
+
+/// The text a command prints, for the shell it is piped into.
+fn printed(command: &Simple) -> Option<String> {
+    let (first, rest) = command.words.split_first()?;
+    match name_of(&first.text).as_str() {
+        "cat" => command.fed.clone(),
+        "echo" | "printf" | "write-output" => Some(
+            rest.iter()
+                .filter(|w| !matches!(w.text.as_str(), "-e" | "-n" | "-ne" | "-en"))
+                .map(|w| w.text.replace("\\n", "\n"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        // PowerShell hands on a text that stands alone.
+        _ => rest.is_empty().then(|| first.text.clone()),
     }
 }
 
@@ -51,13 +86,15 @@ impl Checker<'_> {
         if deep > DEEPEST {
             return Ok(());
         }
-        let parts = split(text, shell, &|name| known(self.place, name));
+        let parts = split(text, shell, &|name| known(self.home, shell, name));
         for inner in &parts.nested {
             self.line(inner, shell, cwd, None, deep + 1)?;
         }
         // Where each bracket began, to go back to.
         let mut folders: Vec<Option<PathBuf>> = vec![cwd.map(Path::to_owned)];
         let mut upstream: Vec<Word> = Vec::new();
+        let mut said: Option<String> = None;
+        let mut exported: Vec<Word> = Vec::new();
         for command in &parts.commands {
             while folders.len() > command.depth + 1 {
                 folders.pop();
@@ -73,7 +110,28 @@ impl Checker<'_> {
             let piped = command
                 .piped
                 .then(|| self.pipes_the_vaults(&upstream, here));
-            self.simple(command, shell, here, more, piped, deep)?;
+            let fed = command
+                .fed
+                .clone()
+                .or_else(|| said.take().filter(|_| command.piped));
+            let mut words = exported.clone();
+            words.extend(command.words.iter().cloned());
+            for file in &command.writes {
+                self.writes(file, here)?;
+            }
+            let call = Call {
+                args: &words,
+                cwd: here,
+                more,
+                shell,
+                deep,
+            };
+            self.run(&call, piped, fed.as_deref())?;
+            said = printed(command);
+            if command.words.first().is_some_and(|w| w.text == "export") {
+                let leads = |w: &&Word| leads_git(w).is_some();
+                exported.extend(command.words.iter().filter(leads).cloned());
+            }
             if let Some(gone) = self.goes_to(command, here)
                 && let Some(folder) = folders.last_mut()
             {
@@ -137,28 +195,6 @@ impl Checker<'_> {
         cwd.is_some_and(|cwd| self.place.holds(cwd))
     }
 
-    fn simple(
-        &self,
-        command: &Simple,
-        shell: Grammar,
-        cwd: Option<&Path>,
-        more: Option<bool>,
-        piped: Option<bool>,
-        deep: usize,
-    ) -> Held {
-        for file in &command.writes {
-            self.writes(file, cwd)?;
-        }
-        let call = Call {
-            args: &command.words,
-            cwd,
-            more,
-            shell,
-            deep,
-        };
-        self.run(&call, piped, command.fed.as_deref())
-    }
-
     /// Checks the command in `call.args`, its name first.
     pub(super) fn run(&self, call: &Call, piped: Option<bool>, fed: Option<&str>) -> Held {
         let skip = call
@@ -166,6 +202,7 @@ impl Checker<'_> {
             .iter()
             .take_while(|w| is_assignment(&w.text))
             .count();
+        let set = &call.args[..skip];
         let Some((first, args)) = call.args[skip..].split_first() else {
             return Ok(());
         };
@@ -177,11 +214,22 @@ impl Checker<'_> {
             } else {
                 call.more
             };
-            let inner = Call {
-                more,
-                ..of(&args[own..])
-            };
+            // What was set in front holds for the command inside too.
+            let given = args[..own].iter().filter(|_| name == "env");
+            let mut words: Vec<Word> = set
+                .iter()
+                .chain(given)
+                .filter(|w| leads_git(w).is_some())
+                .cloned()
+                .collect();
+            words.extend_from_slice(&args[own..]);
+            let inner = Call { more, ..of(&words) };
             return self.run(&inner, piped, fed);
+        }
+        if name == "git" && set.iter().any(|w| leads_git(w).is_some()) {
+            let mut words: Vec<Word> = set.iter().filter_map(leads_git).collect();
+            words.extend_from_slice(args);
+            return self.program(&name, &of(&words), fed);
         }
         if call.shell != Grammar::Sh
             && let Some(done) = powershell::check(self, &name, &of(args), piped)
@@ -198,7 +246,8 @@ impl Checker<'_> {
             // As far as it is known: `/tmp/$name` is in `/tmp`.
             let sure = text.find('$').unwrap_or(text.len());
             let Some(slash) = text[..sure].rfind(['/', '\\']) else {
-                return whole && self.in_vault(cwd);
+                // Which file it is nobody knows: one of the folder's, as `"$f"` in a loop.
+                return self.in_vault(cwd);
             };
             text = &text[..slash + 1];
         }

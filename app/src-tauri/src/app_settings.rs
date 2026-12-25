@@ -83,6 +83,8 @@ pub struct AppSettings {
     /// The vaults the person let agents work in from the terminal, by folder,
     /// with the version of the terms they said yes to (`terminal::agree`).
     pub terminal_agreed: BTreeMap<String, u32>,
+    /// For those vaults, a hash of what they started for agents themselves when the person said yes.
+    pub terminal_programs: BTreeMap<String, String>,
 }
 
 /// The settings of a damaged file that still read, each on its own: one bad

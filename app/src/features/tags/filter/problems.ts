@@ -17,6 +17,6 @@ export function useFilterProblems(view: TagView, schema: TagSchema | null, rows:
     if (!rows || filters.length === 0) return filters.map(() => null);
     const fields = fieldsOf(schema, view);
     const known = new Set(fields.map((f) => f.key));
-    return whyNever({ filters, any: view.filter_mode === "any", fieldOf: (key) => fieldOf(fields, view, key), known: (key) => known.has(key), rows, notes, titles: titlesOf(notes) });
+    return whyNever({ filters, any: view.filter_mode === "any", fieldOf: (key) => fieldOf(fields, view, key), known: (key) => known.has(key), rows, notes, titles: () => titlesOf(notes) });
   }, [view, schema, rows, notes]);
 }

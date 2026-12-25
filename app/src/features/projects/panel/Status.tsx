@@ -1,5 +1,5 @@
-// The Status section: how the project stands, what it does next and when it
-// was last reviewed, each changed where it is read.
+// The Status section: how the project stands, in its state and in a sentence,
+// what it does next and when it was last reviewed, each changed where it is read.
 
 import { useMemo, useState } from "react";
 
@@ -8,6 +8,8 @@ import { IconButton } from "../../../ui/Button";
 import { DashCard } from "../../dashboard/DashCard";
 import { NextActionDialog } from "../../review-screens/project/NextActionDialog";
 import { ProjectReviewMenu } from "../../review-screens/project/ProjectReviewMenu";
+import { Standing } from "../hub/page/StandingForm";
+import { useSummaries } from "../hub/use-summaries";
 import { refOfNote } from "../../review-screens/project/refs";
 import { titleOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
@@ -17,6 +19,8 @@ import { ProjectStateMenu } from "../state/StateChips";
 export function Status({ project }: { project: NoteMeta }) {
   const ref = useMemo(() => refOfNote(project), [project]);
   const [choosing, setChoosing] = useState(false);
+  const { list } = useSummaries();
+  const standing = list?.find((s) => s.path === project.path)?.standing ?? null;
   const next = useWorkspace((s) => (ref.nextActionId ? treeOf(s.notes).byId.get(ref.nextActionId) : undefined));
   return (
     <DashCard title="Status" icon="circle-dot">
@@ -45,6 +49,7 @@ export function Status({ project }: { project: NoteMeta }) {
           <ProjectReviewMenu project={project} />
         </dd>
       </dl>
+      <Standing project={project} standing={standing} />
       {choosing && <NextActionDialog project={ref} onClose={() => setChoosing(false)} />}
     </DashCard>
   );

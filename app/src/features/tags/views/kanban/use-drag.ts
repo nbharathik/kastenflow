@@ -114,8 +114,8 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
       const from = event.currentTarget.dataset.column;
       const target = event.target as HTMLElement;
       const card = target.closest<HTMLElement>("[data-card]");
-      // Modifier clicks open the card elsewhere; they never drag. Nor does a card's own button.
-      if (!card || from === undefined || target.closest("button, a, input, [data-pick]") || active.current) return;
+      // Modifier clicks open the card elsewhere; they never drag. Nor does a card's own button (`data-hit` is the card itself as one).
+      if (!card || from === undefined || target.closest("button:not([data-hit]), a, input, [data-pick]") || active.current) return;
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       settling.current?.drop();
       const path = card.dataset.card!;
@@ -141,7 +141,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
         const carried = latest.current.carries(path);
         s.moving = new Set(carried);
         s.ghost = ghostOf(card, carried.length);
-        root.current?.setAttribute("data-dragging", "");
+        root.current?.setAttribute("data-carrying", "");
         document.getSelection()?.removeAllRanges();
         for (const one of carried) cardIn(root.current, one)?.closest("[data-flip]")?.setAttribute("data-carried", "");
       };
@@ -229,10 +229,10 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
           if (lands) {
             // At once, so that the card stands in its place in this same frame, where the gap was: nothing around it moves.
             board?.setAttribute("data-dropping", "");
-            board?.removeAttribute("data-dragging");
+            board?.removeAttribute("data-carrying");
             flushSync(() => latest.current.drop([...s.moving], to, s.spot));
           } else {
-            board?.removeAttribute("data-dragging");
+            board?.removeAttribute("data-carrying");
             // Back it goes, and the others with it.
             board?.setAttribute("data-returning", "");
           }

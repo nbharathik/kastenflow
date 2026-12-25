@@ -305,6 +305,7 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
+            | AgentOp::ProjectStanding { .. }
             | AgentOp::SetTagViews { .. }
             | AgentOp::RenameTag { .. }
             | AgentOp::UpdateProps { .. } => self.structure_refusals(op, staged_new)?,

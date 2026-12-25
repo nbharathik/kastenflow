@@ -46,14 +46,14 @@ export function AgreeDialog({ onAnswer }: { onAnswer(yes: boolean): void }) {
     setBusy(true);
     setProblem(null);
     try {
-      await terminalBackend().agree();
+      await terminalBackend().agree(found?.info.mark);
       onAnswer(true);
     } catch (err) {
       setProblem(message(err));
       setBusy(false);
     }
   };
-  const { leftOut = 0, protectUrl = null } = found?.info ?? {};
+  const { leftOut = 0, protectUrl = null, starts = [] } = found?.info ?? {};
 
   return (
     <Modal labelledBy="kg-agree-title" describedBy="kg-agree-can" onClose={() => onAnswer(false)} className="ui-dialog w-[min(100%,560px)]">
@@ -67,6 +67,25 @@ export function AgreeDialog({ onAnswer }: { onAnswer(yes: boolean): void }) {
           ))}
         </ul>
         {leftOut > 0 && <p>History does not hold {count(leftOut, "file")} here (too big, or left out). If an agent changes {leftOut === 1 ? "it" : "one"}, it cannot be brought back.</p>}
+        {starts.length > 0 && (
+          <section aria-labelledby="kg-agree-starts">
+            <h3 id="kg-agree-starts" className="kg-agree-files">
+              This vault also starts these programs
+            </h3>
+            <p>They are in the vault's own settings, not KastenFlow's. They run with your rights as soon as an agent starts. Go on only if you know them.</p>
+            <ul className="kg-starts" tabIndex={0} aria-labelledby="kg-agree-starts">
+              {starts.map((one) => (
+                <li key={`${one.path} ${one.setting} ${one.text}`}>
+                  <code>{one.text}</code>
+                  <span>
+                    {one.path}
+                    {one.setting && `, ${one.setting}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <h3 className="kg-agree-files">Files it adds to your vault</h3>
         {found ? <GuardFiles files={found.files} writing /> : problem === null && <Wait label="Reading the files" />}
         {problem !== null && (

@@ -270,6 +270,64 @@ fn a_projects_state_is_set_by_name_and_update_props_points_to_it() {
 }
 
 #[test]
+fn how_a_project_stands_is_proposed_and_read_where_a_project_is_read() {
+    let (_v, k, s) = open();
+    let said = json!({ "state": "At risk", "text": "The venue is late" });
+    let run = |change: Value| {
+        call(
+            &k,
+            &s,
+            "set_project_state",
+            json!({ "project": "Note-taking study", "change": change }),
+        )
+    };
+    let before = k.read(PROJECT).unwrap().text;
+    let told = run(json!({ "standing": said })).unwrap();
+    assert_eq!(told["status"], "pending_review", "{told}");
+    assert_eq!(k.read(PROJECT).unwrap().text, before);
+
+    for (change, words) in [
+        (
+            json!({ "standing": said, "status": "Paused" }),
+            "goes alone",
+        ),
+        (json!({ "standing": "At risk" }), "standing is an object"),
+        (
+            json!({ "standing": { "state": "Fine", "text": "x" } }),
+            "is one of",
+        ),
+    ] {
+        let err = run(change).unwrap_err();
+        assert!(err.contains(words), "{words}: {err}");
+    }
+
+    let held = k.proposals().unwrap();
+    assert_eq!(held.len(), 1);
+    k.accept_proposal(&held[0].id, "me", Instant::now())
+        .unwrap();
+    let outline = call(
+        &k,
+        &s,
+        "project_outline",
+        json!({ "project": "Note-taking study" }),
+    )
+    .unwrap();
+    assert_eq!(
+        outline["standing"]["text"], "The venue is late",
+        "{outline}"
+    );
+    assert_eq!(outline["health"], "At risk");
+    let all = call(&k, &s, "list_projects", json!({})).unwrap();
+    let found = all["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["path"] == PROJECT)
+        .unwrap();
+    assert_eq!(found["standing"]["state"], "At risk", "{found}");
+}
+
+#[test]
 fn views_are_set_checked_and_a_view_left_out_waits() {
     let (v, k, s) = open();
     let file = v.0.join("tags/paper.yaml");

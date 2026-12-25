@@ -86,3 +86,23 @@ fn a_note_history_has_goes_on_being_kept_after_a_rule_names_it() {
     assert!(String::from_utf8_lossy(&kept).contains("New words."));
     assert_eq!(k.health(NOW.millis).kept_out, [DIARY]);
 }
+
+/// A project cloned into the vault brings its own ignore list along.
+#[test]
+fn notes_the_list_of_a_cloned_project_keeps_out_are_named() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.start_history().unwrap();
+    let cloned = t.vault.root().join("projects/cloned");
+    fs::create_dir_all(cloned.join("docs")).unwrap();
+    fs::write(cloned.join(".gitignore"), "drafts.md\n").unwrap();
+    for page in ["docs/drafts.md", "docs/guide.md"] {
+        fs::write(cloned.join(page), "Words.\n").unwrap();
+    }
+    k.reindex().unwrap();
+    k.commit_external().unwrap().expect("the others go in");
+    assert_eq!(
+        k.health(NOW.millis).kept_out,
+        ["projects/cloned/docs/drafts.md"]
+    );
+}

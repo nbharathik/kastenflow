@@ -5,7 +5,7 @@
 import type { ChangedFile, CommitInfo, VaultClient } from "../../../lib/vault/types";
 import { counted } from "../guard/report";
 import type { GuardBackend } from "../guard/backend";
-import type { CopyChange, FileWhat, GuardChange, GuardFile, GuardSession, TerminalInfo } from "../types";
+import type { CopyChange, FileWhat, ForeignSetting, GuardChange, GuardFile, GuardSession, TerminalInfo } from "../types";
 
 export const DEMO_SESSION = "demo-session";
 export const DEMO_COPY = "demo-copy";
@@ -72,7 +72,7 @@ export interface GuardDemo extends GuardBackend {
   readonly did: string[];
 }
 
-export function guardDemo({ now = Date.now(), agreed = false } = {}): GuardDemo {
+export function guardDemo({ now = Date.now(), agreed = false, starts = [] as ForeignSetting[] } = {}): GuardDemo {
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
   const did: string[] = [];
@@ -111,6 +111,8 @@ export function guardDemo({ now = Date.now(), agreed = false } = {}): GuardDemo 
     history: true,
     leftOut: 3,
     protectUrl: "https://github.com/example/notes/settings/rules",
+    starts,
+    mark: starts.length > 0 ? "mark" : "",
   });
 
   return {

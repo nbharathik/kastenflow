@@ -54,6 +54,8 @@ export class MemoryNotes {
     seed: Record<string, string>,
     private readonly storage?: PreviewStorage,
     protected readonly now: () => number = Date.now,
+    /** When each of the first files was last changed, by path; now, for one that is not named. */
+    times: Readonly<Record<string, number>> = {},
   ) {
     this.kept = storage ? "browser" : "memory";
     const saved = storage?.load();
@@ -63,11 +65,12 @@ export class MemoryNotes {
     this.starters = Object.fromEntries(pick((p) => p.startsWith("templates/") && p.endsWith(".md")));
     this.bibFiles = Object.fromEntries(pick((p) => p.endsWith(".bib") && !p.split("/").some((part) => part.startsWith("."))).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     this.data = parsed ?? {
-      files: Object.fromEntries(pick((p) => p.endsWith(".md")).map(([p, text]) => [p, { text, modified: now() }])),
+      files: Object.fromEntries(pick((p) => p.endsWith(".md")).map(([p, text]) => [p, { text, modified: times[p] ?? now() }])),
       trash: {},
       boards: Object.fromEntries(pick((p) => p.endsWith(".canvas"))),
       decks: Object.fromEntries(pick((p) => p.endsWith(".deck"))),
       tags: Object.fromEntries(pick((p) => p.startsWith("tags/") && p.endsWith(".yaml"))),
+      ages: Object.fromEntries(pick((p) => times[p] !== undefined && !p.endsWith(".md")).map(([p, text]) => [p, { text, at: times[p]! }])),
     };
   }
 
@@ -84,6 +87,12 @@ export class MemoryNotes {
       if (at < file.modified) file.modified = at;
     }
     return this;
+  }
+
+  /** When the board or deck at `path` was last changed: known until its text changes, now after that. */
+  protected changedAt(path: string, text: string | undefined, now = this.now()): number {
+    const age = this.data.ages?.[path];
+    return age && age.text === text ? age.at : now;
   }
 
   /** Takes in what another window of the preview saved: its storage is the one both have. */

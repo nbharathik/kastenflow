@@ -11,7 +11,6 @@ use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, NewNote};
 use crate::rollback::Rollback;
-use crate::slug::slugify;
 use crate::tags::TagSchema;
 use crate::time::Instant;
 use crate::vault::Vault;

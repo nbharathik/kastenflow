@@ -22,6 +22,7 @@ import { ViewBody } from "./ViewBody";
 import { ViewTabs } from "./ViewTabs";
 import { openBeside } from "./views/beside";
 import { canPlace } from "./views/kanban/place";
+import { useViewNow } from "./use-view-now";
 import { useNewPage } from "./views/new-page";
 
 interface Props {
@@ -46,13 +47,14 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
   const [query, setQuery] = usePlaceState(inPage ? `query ${tag}` : "query", "");
   // Typing stays instant; a long list catches up a moment later.
   const typed = useDeferredValue(query);
-  const passing = useMemo(() => applyView(tagged, view, schema), [tagged, view, schema]);
+  const { at, titles } = useViewNow(view, schema);
+  const passing = useMemo(() => applyView(tagged, view, schema, at, titles), [tagged, view, schema, at, titles]);
   const shown = useMemo(() => (typed.trim() ? findInView(passing, typed) : passing), [passing, typed]);
   const [editing, setEditing] = useState(false);
   // Pages dropped on the body, or picked with "Add existing pages", gain the tag.
   const membership = useTagMembership(tag, view, schema, folder);
   const listed = useMemo(() => withRevealed(shown, tagged, membership.revealed), [shown, tagged, membership.revealed]);
-  const sub = useSubItems(tag, view, schema, tagged, listed);
+  const sub = useSubItems(tag, view, schema, tagged, listed, titles);
 
   const make = useNewPage({ tag, schema, view });
   const making = useRef(false);

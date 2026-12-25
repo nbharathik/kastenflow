@@ -157,6 +157,9 @@ impl Kasten {
             AgentOp::Template { .. } => {
                 return always("A template made or changed by an agent always waits for review");
             }
+            AgentOp::ProjectStanding { .. } => {
+                return always("How a project stands, said by an agent, always waits for review");
+            }
             AgentOp::SaveProjectSetup { .. } => {
                 return always(
                     "A setup saved by an agent is written into the templates folder, which always waits for review",

@@ -15,6 +15,7 @@ use kasten_core::{Kasten, ProjectState, ProjectSummary};
 
 mod incremental;
 mod kept;
+mod mine;
 
 const TODAY: &str = "2026-10-06";
 

@@ -16,6 +16,9 @@ use crate::time::Instant;
 const GUARD_QUIET_MS: u64 = 3_000;
 /// And at most this long, however busy the agent is.
 const GUARD_MOST_MS: u64 = 20_000;
+/// With no agent, changes that never pause for the quiet spell (a program that
+/// writes every few seconds) go into history after this long all the same.
+const OUTSIDE_MOST_MS: u64 = 5 * 60_000;
 /// How often one file is put back in a session: an agent that keeps deleting
 /// it has a reason, and the person decides.
 const PUT_BACK_MOST: usize = 3;
@@ -36,14 +39,13 @@ impl State {
     /// When the outside changes that wait are due in history.
     pub(in crate::engine) fn outside_due_at(&self) -> Option<u64> {
         let last = self.outside?;
-        if self.guards.is_empty() {
-            return Some(last.saturating_add(QUIET_MS));
-        }
         let first = self.outside_since.unwrap_or(last);
-        Some(
-            last.saturating_add(GUARD_QUIET_MS)
-                .min(first.saturating_add(GUARD_MOST_MS)),
-        )
+        let (quiet, most) = if self.guards.is_empty() {
+            (QUIET_MS, OUTSIDE_MOST_MS)
+        } else {
+            (GUARD_QUIET_MS, GUARD_MOST_MS)
+        };
+        Some(last.saturating_add(quiet).min(first.saturating_add(most)))
     }
 }
 

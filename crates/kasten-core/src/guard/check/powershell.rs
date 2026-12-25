@@ -56,7 +56,7 @@ fn read(call: &Call) -> Named {
             "-path" | "-literalpath" | "-filepath" | "-lp" | "-pspath" => {
                 out.files.extend(args.next().iter().flat_map(|w| each(w)));
             }
-            "-destination" | "-newname" | "-outfile" => {
+            "-destination" | "-destinationpath" | "-newname" | "-outfile" => {
                 out.to.extend(args.next().iter().flat_map(|w| each(w)));
             }
             name if VALUED.contains(&name) => {
@@ -122,6 +122,12 @@ pub(super) fn check(
                 write(&named.to)
             })
         }
+        "expand-archive" => {
+            let named = named();
+            let to = named.to.into_iter().chain(named.files.into_iter().skip(1));
+            checker.unpacks(true, to.into_iter().next(), name, call)
+        }
+        "robocopy" => write(named().files.get(1..2).unwrap_or_default()),
         "invoke-webrequest" | "iwr" | "invoke-restmethod" | "irm" => write(&named().to),
         _ => return None,
     })

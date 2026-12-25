@@ -83,7 +83,8 @@ export interface Asked {
   rows: readonly NoteMeta[];
   /** Every note of the vault, for the pages relations name. */
   notes: readonly NoteMeta[];
-  titles?: Titles;
+  /** Asked for only where a filter looks wrong. */
+  titles?: () => Titles;
 }
 
 /** For each filter, why it lets nothing through; null for one that works. */
@@ -93,7 +94,7 @@ export function whyNever({ filters, any, fieldOf, known, rows, notes, titles }: 
     const field = fieldOf(f.key);
     const def: PropDef | undefined = field.def;
     const why = alone(f, field, known(f.key), rows, notes);
-    return why && !rows.some((n) => passes(n, f, def, undefined, titles)) ? why : null;
+    return why && !rows.some((n) => passes(n, f, def, undefined, titles?.())) ? why : null;
   });
   if (any) return found;
   return filters.map((f, i) => {

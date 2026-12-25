@@ -12,16 +12,32 @@ export interface Span {
   end: number;
 }
 
+/** Rows drawn beyond the view: the way it scrolls, the way it came from, and at first or after a jump. */
+const AHEAD = 8;
+const BEHIND = 4;
+export const BARELY = 2;
+
 /** Rows assumed in view before the table is measured (and in tests). */
 const UNMEASURED_ROWS = 30;
 
 /** The rows to draw for a view `viewport` px tall at `offset` px down the
- * rows, with `overscan` more either side so fast scrolling finds them drawn. */
-export function windowOf(offset: number, viewport: number, rowHeight: number, count: number, overscan = 8): Span {
+ * rows, with `before` and `after` more above and below. */
+export function windowOf(offset: number, viewport: number, rowHeight: number, count: number, before = 8, after = before): Span {
   if (count <= 0) return { start: 0, end: 0 };
   const inView = Math.max(1, Math.ceil((viewport > 0 ? viewport : UNMEASURED_ROWS * rowHeight) / rowHeight));
   const first = Math.min(Math.floor(Math.max(0, offset) / rowHeight), Math.max(0, count - inView));
-  return { start: Math.max(0, first - overscan), end: Math.min(count, first + inView + overscan) };
+  return { start: Math.max(0, first - before), end: Math.min(count, first + inView + after) };
+}
+
+/** How many rows more to draw before and after those in view, for a table
+ * that went from `was` to `offset`: ahead of the way it goes, so that they are
+ * there when they come, and few behind. A jump by more than a view has none to
+ * use again on either side, so it draws hardly more than it must. */
+export function overscanFor(was: number, offset: number, viewport: number): readonly [before: number, after: number] {
+  const moved = offset - was;
+  if (moved === 0) return [AHEAD, AHEAD];
+  if (Math.abs(moved) > Math.max(viewport, 1)) return [BARELY, BARELY];
+  return moved > 0 ? [BEHIND, AHEAD] : [AHEAD, BEHIND];
 }
 
 /** The scroll offset that shows `[start, start + size)` in a view `viewport`

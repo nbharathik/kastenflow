@@ -408,9 +408,13 @@ describe("cards put in place by hand", () => {
   it("puts a card back where the vault refuses", async () => {
     await open("task", more);
     let refuse = () => {};
-    history().runBatch.mockImplementation(() => new Promise((_, no) => (refuse = () => no(new Error("Note is locked")))));
+    const { runBatch } = history();
+    runBatch.mockImplementation(() => new Promise((_, no) => (refuse = () => no(new Error("Note is locked")))));
     await carry(card("Write intro"), column("Done"), 70);
+    // It lies in its new column before the vault is asked at all.
     expect(titlesIn("Done")).toContain("Write intro");
+    expect(runBatch).not.toHaveBeenCalled();
+    await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
     await act(async () => refuse());
     expect(await screen.findByText(/Nothing was changed: note is locked/)).toBeTruthy();
     await waitFor(() => expect(titlesIn("Doing")).toEqual(["Write intro"]));

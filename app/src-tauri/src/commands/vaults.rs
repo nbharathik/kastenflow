@@ -168,6 +168,13 @@ fn prepare(
             .map(str::to_owned)
             .or_else(|| folder.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "Kasten".to_owned());
+        // One that is there already is opened by its own button: a new name or a kit is not put into it.
+        if folder.join(".kasten/config.yaml").is_file() {
+            return Err(format!(
+                "There is a vault at {} already. Choose Open a folder to open it, or another name for the new one.",
+                folder.display()
+            ));
+        }
         let kasten = Kasten::init(folder, &name).map_err(|e| e.to_string())?;
         if let Some(kit) = kit {
             kasten.add_kit(&HUMAN, kit, Instant::now()).map_err(|e| {
@@ -217,6 +224,10 @@ mod tests {
         assert!(fresh.join(".git").is_dir(), "history starts at once");
         // Opening it again works, and a missing folder is refused.
         prepare(&fresh, false, None, None).unwrap();
+        // It is not made again, and no kit is put into it.
+        let again = prepare(&fresh, true, Some("Other"), Some("daily-planner")).unwrap_err();
+        assert!(again.contains("already"), "{again}");
+        assert!(!fresh.join("library/daily-planner.md").exists());
         assert!(prepare(&scratch("missing"), false, None, None).is_err());
     }
 

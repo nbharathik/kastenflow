@@ -15,15 +15,15 @@ interface FoldBoxProps extends HTMLAttributes<HTMLElement> {
   "data-flip"?: string;
   "data-agent"?: string;
   "data-item"?: string;
-  /** For whoever has to find something in the box. */
-  outer?: RefObject<HTMLElement | null>;
   as?: "div" | "li" | "section" | "article" | "tbody";
+  /** The box itself, for who asks. */
+  boxRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
-export function FoldBox({ open, stage, head, as = "div", outer, children, ...rest }: FoldBoxProps) {
+export function FoldBox({ open, stage, head, as = "div", boxRef, children, ...rest }: FoldBoxProps) {
   const own = useRef<HTMLElement>(null);
-  const box = outer ?? own;
+  const box = boxRef ?? own;
   useFoldGlide(box, open, { stage, head });
   return createElement(as, { ...rest, ref: box }, children);
 }

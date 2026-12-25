@@ -1,7 +1,7 @@
 // One thing to look at on the health page: what it is, where it opens, and, if
 // there is a repair, a preview of what it would do before it does anything.
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { FoldBox } from "../../lib/FoldBox";
 import { Button } from "../../ui/Button";
@@ -12,6 +12,7 @@ import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { openFromSettings, openSettingsAt } from "../workspace/views/settings/jump";
 import type { Goto, Issue, Level } from "./health-sections";
+import { useHealth } from "./health-store";
 import { planRepair, type RepairContext } from "./repairs";
 
 /** Opens what an issue points at: a file, the Review or Automations view, or a place in Settings. */
@@ -24,6 +25,9 @@ export function open(to: Goto): void {
 const wordsOf = (to: Goto): string => ("path" in to ? "Open" : "view" in to ? (to.view === "review" ? "Open Review" : "Open Automations") : "Open settings");
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** The button of a row that shows its fix, or its last one. */
+const fixButton = (row: Element | null | undefined) => row?.querySelector<HTMLElement>("[aria-expanded]") ?? [...(row?.querySelectorAll<HTMLElement>("button") ?? [])].pop();
 
 interface Props {
   issue: Issue;
@@ -41,19 +45,35 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   const [typed, setTyped] = useState("");
   /** What the fix did, for one that leaves the row standing for a while. */
   const [done, setDone] = useState<string | null>(null);
-  const row = useRef<HTMLLIElement>(null);
   const plan = issue.repair ? planRepair(issue.repair, context) : null;
 
+  const row = useRef<HTMLLIElement>(null);
+  // A row that goes with the focus in it (its fix is done) hands it to the one beside it, or the keyboard would start at the top again.
+  useLayoutEffect(() => {
+    const li = row.current;
+    return () => {
+      if (!li?.contains(document.activeElement)) return;
+      const next = fixButton(li.nextElementSibling ?? li.previousElementSibling) ?? li.closest(".kasten-health")?.querySelector<HTMLElement>(".kasten-health-bar button:last-of-type");
+      if (next) next.focus({ preventScroll: true });
+      else giveFocus(li.closest("section")?.querySelector<HTMLElement>(".kasten-health-title"));
+    };
+  }, []);
+  /** Folds the preview up, with the focus back on the button that opened it. */
+  const fold = () => {
+    fixButton(row.current)?.focus({ preventScroll: true });
+    setPreviewing(false);
+  };
+
   const apply = async () => {
-    if (!plan) return;
-    // The button pressed goes, and often the row before the fix is through: the keyboard goes on from the heading above.
-    const heading = row.current?.closest("section")?.querySelector<HTMLElement>(".kasten-health-title");
+    if (!plan || !issue.repair) return;
+    // The button pressed goes quiet while the fix runs, and the row can go before it is through.
+    fixButton(row.current)?.focus({ preventScroll: true });
     setBusy(true);
     setProblem(null);
     try {
       setDone(await plan.apply(typed));
-      giveFocus(heading);
-      setPreviewing(false);
+      fold();
+      useHealth.getState().repaired(issue.repair);
       onRepaired();
     } catch (err) {
       setProblem(message(err));
@@ -62,13 +82,8 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
     }
   };
 
-  const cancel = () => {
-    giveFocus(row.current?.querySelector<HTMLElement>("[aria-expanded]"));
-    setPreviewing(false);
-  };
-
   return (
-    <FoldBox as="li" outer={row} open={previewing} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
+    <FoldBox as="li" boxRef={row} open={previewing} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
       <span aria-hidden="true" className="kasten-health-issue-dot" />
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
@@ -102,7 +117,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
               <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
                 <Words room="Working…">{busy ? "Working…" : "Do it"}</Words>
               </Button>
-              <Button size="sm" tone="quiet" onClick={cancel}>
+              <Button size="sm" tone="quiet" onClick={fold}>
                 Cancel
               </Button>
             </div>

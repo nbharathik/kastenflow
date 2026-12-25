@@ -60,6 +60,37 @@ pub(super) fn value_of(args: &[Word], names: &[&str]) -> Option<Word> {
     None
 }
 
+/// What the letter `short` of a command is set to, also at the end of a group
+/// or glued to its value: `-sSLo x`, `-ox`. The letters in `valued` take the rest of a word themselves.
+pub(super) fn short_value(args: &[Word], short: char, valued: &str) -> Option<Word> {
+    let mut args = args.iter();
+    while let Some(word) = args.next() {
+        let Some(letters) = word.text.strip_prefix('-').filter(|w| !w.starts_with('-')) else {
+            continue;
+        };
+        let Some(at) = letters.find(|c| c == short || valued.contains(c)) else {
+            continue;
+        };
+        let rest = &letters[at..];
+        let mut after = rest.chars();
+        let ours = after.next() == Some(short);
+        match (ours, after.as_str()) {
+            (true, "") => return args.next().cloned(),
+            (true, value) => {
+                return Some(Word {
+                    text: value.to_owned(),
+                    open: word.open,
+                });
+            }
+            (false, "") => {
+                args.next();
+            }
+            (false, _) => {}
+        }
+    }
+    None
+}
+
 /// The words of a command as a line again, for the shell that reads them.
 pub(super) fn line(words: &[Word]) -> String {
     let quoted = |word: &Word| {

@@ -238,8 +238,7 @@ function automations({ health, now }: HealthInput): Section[] {
   return [{ id: "automations", title: "Automations", level: "warn", summary: `${plural(issues.length, "automation", "automations")} could not finish the last run. Nothing of it was written.`, issues }];
 }
 
-function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[]): Issue {
-  const id = `${problem.kind}:${problem.path ?? ""}:${index}`;
+function problemIssue(problem: Problem, id: string, notes: readonly NoteMeta[]): Issue {
   const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history", row: "history.check" } }) };
   if (problem.path) {
     const title = missingTitle(problem);
@@ -252,6 +251,17 @@ function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[
   return base;
 }
 
+/** Every problem as an issue, named by what it is and not by its place, so that a row stays the same one when another is put right. */
+function problemIssues(problems: readonly Problem[], notes: readonly NoteMeta[]): Issue[] {
+  const seen = new Map<string, number>();
+  return problems.map((problem) => {
+    const what = `${problem.kind}:${problem.path ?? ""}:${problem.detail}`;
+    const before = seen.get(what) ?? 0;
+    seen.set(what, before + 1);
+    return problemIssue(problem, before > 0 ? `${what}:${before}` : what, notes);
+  });
+}
+
 function references({ health, report, notes, now }: HealthInput): Section {
   if (report) {
     const problems = stillThere(report.problems, notes);
@@ -261,8 +271,7 @@ function references({ health, report, notes, now }: HealthInput): Section {
       title: "References and files",
       level: n > 0 ? "warn" : "ok",
       summary: n > 0 ? `${plural(n, "problem", "problems")} in ${plural(report.notes, "note", "notes")}.` : `All ${plural(report.notes, "note", "notes")} look fine.`,
-      // By their place in the report, so a line keeps what it said when one before it is put right.
-      issues: problems.map((problem) => problemIssue(problem, report.problems.indexOf(problem), notes)),
+      issues: problemIssues(problems, notes),
     };
   }
   const last = health.lastCheck;
@@ -299,7 +308,7 @@ function linked({ diagrams }: HealthInput): Section {
 function meaning({ health }: HealthInput): Section {
   const m = health.meaning;
   if (!m || !m.provider) return { id: "meaning", title: "Search by meaning", level: "info", summary: "Search by meaning is off. Searching still finds the words you type.", issues: [] };
-  const covered = `${m.done} of ${m.total} notes have a vector${m.running ? " (running)" : ""}.`;
+  const covered = `${m.done} of ${m.total} notes are prepared${m.running ? " (running)" : ""}.`;
   return { id: "meaning", title: "Search by meaning", level: m.done < m.total ? "info" : "ok", summary: covered, issues: [] };
 }
 

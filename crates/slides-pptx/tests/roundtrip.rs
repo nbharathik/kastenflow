@@ -29,7 +29,11 @@ fn fixtures() -> Vec<PathBuf> {
 
 fn there_and_back(name: &str, deck: &Deck, files: Files) -> (Imported, Vec<String>) {
     let files = pictures_for(deck, files);
-    let options = Options::default();
+    // A crop comes back as one where the whole picture is in the file.
+    let options = Options {
+        cut_cropped: false,
+        ..Options::default()
+    };
     let exported = export(deck, &files, &options).unwrap_or_else(|e| panic!("{name}: {e}"));
     let imported = import(&exported.bytes, &ImportOptions::default())
         .unwrap_or_else(|e| panic!("{name}: {e}"));

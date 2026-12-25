@@ -33,6 +33,8 @@ export function useFormulasOf(schemas: readonly TagSchema[], properties: readonl
     const used = new Set(notes.flatMap((note) => note.tags.map((tag) => tag.toLowerCase())));
     return JSON.stringify(schemas.filter((schema) => used.has(schema.name.toLowerCase()) && formulaDefs(schema).length > 0).map((schema) => [schema.name, formulaDefs(schema).map((def) => [def.key, def.formula])]));
   }, [keys, notes, schemas]);
+  // Any note may count: a formula reads the notes a relation names, and the links to a page.
+  const vault = useWorkspace((s) => (asked === "" ? null : s.notes));
   const [fill, setFill] = useState<{ for: string; answer: FormulaFill } | null>(null);
   useEffect(() => {
     if (!client || asked === "") return;
@@ -46,7 +48,7 @@ export function useFormulasOf(schemas: readonly TagSchema[], properties: readonl
     return () => {
       current = false;
     };
-  }, [client, asked, keys, notes]);
+  }, [client, asked, keys, vault]);
   const answer = asked !== "" && fill?.for === asked ? fill.answer : null;
   return useMemo(() => (answer ? { notes: withFormulas(notes, answer), problems: answer.problems } : { notes, problems: NO_PROBLEMS }), [notes, answer]);
 }

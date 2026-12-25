@@ -14,10 +14,11 @@ import { tipIfCut, useRowState } from "../../../../ui/Row";
 import { useListState } from "../../../../ui/useListKeys";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { ParentChip } from "../../sub-items";
+import { useCover } from "../cover";
 import type { CardPreview, ShownDef } from "../shown";
 import { hasValue, ValueText } from "../value-text";
 import { useBoard } from "./context";
-import { coverOf, isLate, toneOf } from "./values";
+import { isLate, toneOf } from "./values";
 
 export interface CardLook {
   /** The properties it shows. */
@@ -36,7 +37,7 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
   const open = useListState(keys, (s) => s.peek === path);
   const title = titleOf(note);
   const tone = toneOf(note, colorBy);
-  const cover = preview === "cover" ? coverOf(note) : null;
+  const cover = useCover(note, preview === "cover");
   const words = preview === "text" && note.excerpt !== title ? note.excerpt : "";
   const shown = defs.filter((def) => hasValue(note, def));
   return (

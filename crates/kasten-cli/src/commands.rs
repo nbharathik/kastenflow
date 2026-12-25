@@ -1,12 +1,12 @@
 //! The commands, each a thin call into kasten-core (the CLI
 //! never writes vault files itself).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use kasten_core::dates::due_at;
 use kasten_core::history::Actor;
 use kasten_core::thought::{Meaning, Thought};
-use kasten_core::{Instant, Kasten};
+use kasten_core::{Instant, Kasten, home_folder};
 
 use crate::args::Args;
 use crate::show::{say, say_err};
@@ -35,6 +35,12 @@ pub fn when(millis: u64) -> String {
     format!("{} {clock}", at.day())
 }
 
+/// Whether `dir` is the person's home folder, however it is written.
+fn is_home(dir: &Path) -> bool {
+    let whole = |path: &Path| std::fs::canonicalize(path).ok();
+    home_folder().is_some_and(|home| whole(&home).is_some() && whole(&home) == whole(dir))
+}
+
 /// `kasten init [DIR] [--name NAME]`
 pub fn init(args: &Args) -> Outcome {
     let dir = match args.positional.get(1) {
@@ -43,6 +49,13 @@ pub fn init(args: &Args) -> Outcome {
             .vault()
             .or_else(|_| std::env::current_dir().map_err(|e| e.to_string()))?,
     };
+    if is_home(&dir) && !dir.join(".kasten").is_dir() {
+        return Err(format!(
+            "{} is your home folder, and a vault's history keeps every file in it. Give the vault a folder of its own: {} init DIR",
+            dir.display(),
+            crate::program()
+        ));
+    }
     let name = args.value("--name").map(str::to_owned).unwrap_or_else(|| {
         dir.file_name()
             .map_or_else(|| "Kasten".to_owned(), |n| n.to_string_lossy().into_owned())
@@ -52,6 +65,15 @@ pub fn init(args: &Args) -> Outcome {
     let notes = kasten.list().map_or(0, |all| {
         all.iter().filter(|note| note.kind != "template").count()
     });
+    if args.has("--json") {
+        say!(
+            "{}",
+            json_text(
+                serde_json::json!({ "vault": dir, "notes": notes, "history": kasten.has_history() })
+            )
+        );
+        return Ok(0);
+    }
     say!(
         "Vault ready at {} ({}, history on).",
         dir.display(),
@@ -142,31 +164,6 @@ fn understood(thought: &Thought) -> Option<String> {
     (said != "Note").then_some(said)
 }
 
-/// `kasten search QUERY [--limit N]`
-pub fn search(args: &Args) -> Outcome {
-    let query = args.positional[1..].join(" ");
-    let kasten = open(args)?;
-    let hits = kasten
-        .search(&query, args.number("--limit", 20)?)
-        .map_err(|e| e.to_string())?;
-    if args.has("--json") {
-        say!("{}", json_text(serde_json::json!(hits)));
-    } else if hits.is_empty() {
-        say!("No matches.");
-    } else {
-        for hit in &hits {
-            say!("{}  {}", hit.title, hit.path);
-            if !hit.snippet.is_empty() {
-                say!(
-                    "    {}",
-                    hit.snippet.split_whitespace().collect::<Vec<_>>().join(" ")
-                );
-            }
-        }
-    }
-    Ok(0)
-}
-
 /// `kasten verify` exits 1 when it finds problems. The backup remote is
 /// reached only with `--remote`: the vault's config names it, so reaching
 /// it is the person's choice.
@@ -201,9 +198,9 @@ pub fn verify(args: &Args) -> Outcome {
             n => format!(", {n} decks"),
         };
         say!(
-            "Checked {} notes, {} boards{decks} and {} git objects.",
-            report.notes,
-            report.boards,
+            "Checked {}, {}{decks} and {} git objects.",
+            counted(report.notes, "note"),
+            counted(report.boards, "board"),
             report.git_objects
         );
         for p in &report.problems {
@@ -308,6 +305,10 @@ pub fn restore(args: &Args) -> Outcome {
         let report = kasten
             .restore_vault(&Actor::Human, rev, now)
             .map_err(|e| e.to_string())?;
+        if args.has("--json") {
+            say!("{}", json_text(serde_json::json!(report)));
+            return Ok(0);
+        }
         say!(
             "Restored {} files; {} made since went to the trash.",
             report.written.len() - report.trashed.len(),
@@ -326,6 +327,10 @@ pub fn restore(args: &Args) -> Outcome {
     let note = kasten
         .restore_version(&Actor::Human, &path, rev, now)
         .map_err(|e| e.to_string())?;
+    if args.has("--json") {
+        say!("{}", json_text(serde_json::json!(note.meta)));
+        return Ok(0);
+    }
     say!("Restored “{}” as its newest version.", note.meta.title);
     Ok(0)
 }
@@ -335,19 +340,29 @@ pub fn reindex(args: &Args) -> Outcome {
     let kasten = open(args)?;
     let started = std::time::Instant::now();
     let count = kasten.reindex().map_err(|e| e.to_string())?;
-    say!(
-        "Indexed {count} notes in {} ms.",
-        started.elapsed().as_millis()
-    );
+    let ms = started.elapsed().as_millis() as u64;
+    if args.has("--json") {
+        say!(
+            "{}",
+            json_text(serde_json::json!({ "notes": count, "ms": ms }))
+        );
+    } else {
+        say!("Indexed {count} notes in {ms} ms.");
+    }
     Ok(0)
 }
 
-/// `kasten dev-generate DIR [--notes N] [--boards N]`: the big vault for
-/// performance checks. Never a real vault.
+fn counted(n: usize, what: &str) -> String {
+    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
+}
+
+/// `kasten dev-generate DIR [--notes N] [--boards N] [--tagged N] [--pictures N]`:
+/// the big vault for performance checks; `--tagged` of its notes are one
+/// database (`#work`), `--pictures` of those with a cover. Never a real vault.
 pub fn generate(args: &Args) -> Outcome {
     let dir = args.positional.get(1).ok_or_else(|| {
         format!(
-            "Usage: {} dev-generate DIR [--notes N] [--boards N]",
+            "Usage: {} dev-generate DIR [--notes N] [--boards N] [--tagged N] [--pictures N]",
             crate::program()
         )
     })?;
@@ -362,14 +377,29 @@ pub fn generate(args: &Args) -> Outcome {
     }
     let notes = args.number("--notes", 10_000)?;
     let boards = args.number("--boards", 50)?;
+    let tagged = args.number("--tagged", 0)?;
+    let pictures = args.number("--pictures", tagged * 2 / 15)?;
     kasten_core::generate::generate_vault(&dir, notes, boards, 42).map_err(|e| e.to_string())?;
+    if tagged > 0 {
+        kasten_core::generate::generate_database(&dir, notes, tagged, pictures, 42)
+            .map_err(|e| e.to_string())?;
+    }
     let started = std::time::Instant::now();
     let kasten = Kasten::open(&dir).map_err(|e| e.to_string())?;
-    say!(
-        "Generated {} notes and {boards} boards in {}; indexed in {} ms.",
-        kasten.list().map(|l| l.len()).unwrap_or(0),
-        dir.display(),
-        started.elapsed().as_millis()
-    );
+    let ms = started.elapsed().as_millis() as u64;
+    let notes = kasten.list().map(|l| l.len()).unwrap_or(0);
+    if args.has("--json") {
+        say!(
+            "{}",
+            json_text(
+                serde_json::json!({ "vault": dir, "notes": notes, "boards": boards, "ms": ms })
+            )
+        );
+    } else {
+        say!(
+            "Generated {notes} notes and {boards} boards in {}; indexed in {ms} ms.",
+            dir.display()
+        );
+    }
     Ok(0)
 }

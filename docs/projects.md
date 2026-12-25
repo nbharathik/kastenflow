@@ -26,7 +26,7 @@ project's page and can write.
 An empty project offers two ways to begin, and both go away once you write:
 
 - **Start from** adds a setup: a few pages, a whiteboard and sometimes a deck.
-  **Research**, **Writing** and **Presentation** come with the app, and your own setups
+  **Research**, **Paper**, **Talk**, **Course**, **Experiment** and **Trip** come with the app, and your own setups
   stand beside them. **More setups…** lists what each one makes before you choose.
 - The small pictures are layouts for the page itself: **Board + notes**,
   **Timeline + tasks** and **Sub-pages in two columns**. They put views of the project
@@ -79,19 +79,24 @@ takes it off the page.
 
 ## See all projects
 
-Press the grid button beside **Projects** in the sidebar, or `G` and then `P`. The projects
-stand under **Active**, **Paused**, **Done** and **Archived**. A row shows the next action,
-what is overdue, how many to-dos are done and the day that matters next.
+Press the word **Projects** in the sidebar, or `G` and then `P`. Every project stands under
+**Active**, **Paused** or **Done**, in your own order; archived ones are folded at the end.
 
-- The filter button narrows the list by status or to the archived ones. Counts such as
-  *overdue*, *reviews due* and *quiet* (untouched for 30 days) appear when there is
-  something to count. Press one to see only those projects.
-- Drag a project to put the list in your own order, or into another group to change its
-  status.
-- Right-click a project for everything else, such as **Pin to the top**.
-- With the keyboard: `Enter` opens, `Space` looks at it beside the list, `S` sets the
-  status and health, `D` the review day, `P` pins, and `Alt+↑` or `Alt+↓` moves it.
-- The buttons at the top right switch between the list and a gallery.
+- A row has the **next step**, the open to-dos, the deadline and what you worked on last.
+  Tick the step and the next one appears. With none, press **Add the next step** and type it.
+- **Needs a look** names up to five projects: a deadline that passed or is near, overdue
+  to-dos, no next step, or nothing changed for two weeks. Each has what settles it beside it.
+- **Go on** takes you back to the last places you worked in.
+- **Go through them** asks about each active project in turn: still active, what is next, is
+  the deadline right. Leave whenever you like; your answers are kept.
+- The buttons at the top show the same projects as **cards**, a **board** or a **timeline**.
+  **Customize** groups, sorts and chooses the columns.
+- Drag a project to change your order, or into another group to change its status.
+
+With the keyboard: the arrows go through the page, `Enter` opens, `Space` looks at a project
+beside the list, `T` ticks the next step, `A` adds a to-do, `N` writes a page, `O` lists what
+was worked on last, `S` sets the status and health, `D` the deadline, `P` pins, `X` picks
+several, `C` makes a project and `/` finds one.
 
 ## Say how a project stands
 

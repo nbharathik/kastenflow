@@ -10,7 +10,7 @@ use kasten_core::import::{ImportKind, ImportOptions, ImportSummary};
 
 use crate::args::Args;
 use crate::commands::{Outcome, json_text, open};
-use crate::show::{say, say_err};
+use crate::show::say;
 
 const KINDS: &str = "obsidian|markdown|notion|logseq|roam|evernote|heptabase|bundle";
 
@@ -84,10 +84,6 @@ pub fn import(args: &Args) -> Outcome {
         ..ImportOptions::default()
     };
     let kasten = open(args)?;
-    // Such as an import that was cut short and taken back.
-    for notice in kasten.notices() {
-        say_err!("{notice}");
-    }
     let now = Instant::now();
     if args.has("--dry-run") {
         let plan = kasten

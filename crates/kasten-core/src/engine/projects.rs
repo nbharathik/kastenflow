@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
+use crate::clip::shown_title;
 use crate::dates::is_real_day;
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split, still_readable};
@@ -73,6 +74,80 @@ pub struct ProjectState {
         skip_serializing_if = "Option::is_none"
     )]
     pub review_after: Option<Option<String>>,
+    /// The day a paused project comes back by itself, `YYYY-MM-DD`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paused_until: Option<Option<String>>,
+    /// Why it is paused, in a few words.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paused_for: Option<Option<String>>,
+}
+
+/// The longest reason for a pause, in characters.
+const MAX_REASON: usize = 200;
+
+/// A pause's reason on one line, without characters nobody sees.
+fn reason(value: &str) -> Result<String> {
+    let line = shown_title(value);
+    if line.is_empty() || line.chars().count() > MAX_REASON {
+        return Err(Error::Invalid(format!(
+            "What a project is paused for is a few words, at most {MAX_REASON} characters"
+        )));
+    }
+    Ok(line)
+}
+
+/// Takes away a pause's day and reason where they no longer hold: the
+/// project is not Paused after the change, or it is paused anew and the page
+/// still has those of an earlier pause. They go with the status, unsaid.
+/// Refuses a day or a reason for a project that is not Paused.
+fn settle_pause(
+    changes: &mut Map<String, Value>,
+    had: &Map<String, Value>,
+    today: &str,
+) -> Result<()> {
+    const KEYS: [&str; 2] = ["paused_until", "paused_for"];
+    let is_paused = |v: Option<&Value>| {
+        v.and_then(Value::as_str)
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("Paused"))
+    };
+    let was = is_paused(had.get("status"));
+    let paused = match changes.get("status") {
+        Some(status) => is_paused(Some(status)),
+        None => was,
+    };
+    if !paused
+        && KEYS
+            .iter()
+            .any(|key| changes.get(*key).is_some_and(Value::is_string))
+    {
+        return Err(Error::Invalid(
+            "Only a Paused project has a day it comes back and a reason; set the status to Paused with them".to_owned(),
+        ));
+    }
+    if !changes.contains_key("status") {
+        return Ok(());
+    }
+    let over = had
+        .get("paused_until")
+        .and_then(Value::as_str)
+        .and_then(crate::days::day_of)
+        .is_some_and(|day| day.as_str() <= today);
+    if !paused || !was || over {
+        for key in KEYS {
+            if had.contains_key(key) && !changes.contains_key(key) {
+                changes.insert(key.to_owned(), Value::Null);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Whether `path` is a project's page: `projects/<folder>/_project.md`.
@@ -145,8 +220,8 @@ struct Task {
 
 /// A change that passed every check: what it will set, what its commit will
 /// say, and the task note a next action names.
-struct Checked {
-    changes: Map<String, Value>,
+pub(super) struct Checked {
+    pub(super) changes: Map<String, Value>,
     said: Vec<String>,
     task: Option<Task>,
 }
@@ -160,7 +235,8 @@ impl Kasten {
             client: String::new(),
             session: String::new(),
         };
-        self.checked_state(&agent, page, state).map(|_| ())
+        self.checked_state(&agent, page, state, &crate::time::today())
+            .map(|_| ())
     }
 
     /// Changes a project page's state in one commit, `project: <title> —
@@ -180,7 +256,7 @@ impl Kasten {
             changes,
             said,
             task,
-        } = self.checked_state(actor, page, state)?;
+        } = self.checked_state(actor, page, state, &now.day())?;
         let title = self.vault.read(page)?.meta.title;
         self.apply(actor, "set_project_state", false, now.millis, |vault| {
             let mut changes = changes;
@@ -227,7 +303,13 @@ impl Kasten {
     }
 
     /// The checks of `set_project_state`, before anything is written.
-    fn checked_state(&self, actor: &Actor, page: &str, state: &ProjectState) -> Result<Checked> {
+    pub(super) fn checked_state(
+        &self,
+        actor: &Actor,
+        page: &str,
+        state: &ProjectState,
+        today: &str,
+    ) -> Result<Checked> {
         if !is_project_page(page) {
             return Err(Error::Invalid(format!(
                 "Only a project page (projects/<name>/_project.md) has a status, a health and a next action, not {page}"
@@ -271,6 +353,22 @@ impl Kasten {
             |v| format!("review after {v}"),
             "no review due",
         )?;
+        field(
+            &mut out,
+            "paused_until",
+            &state.paused_until,
+            |v| day(v, "day a paused project comes back"),
+            |v| format!("until {v}"),
+            "no day to come back",
+        )?;
+        field(
+            &mut out,
+            "paused_for",
+            &state.paused_for,
+            reason,
+            |v| format!("for {v}"),
+            "no reason",
+        )?;
 
         let task = match &state.next_action {
             Some(Some(reference)) => Some(self.find_task(actor, reference)?),
@@ -288,6 +386,7 @@ impl Kasten {
         // The page's own tags may define these properties (a `paper` tag has
         // its own `status`): their rules hold, and the tag is named.
         let current = self.vault.read(page)?;
+        settle_pause(&mut changes, &props_of(split(&current.text).prefix), today)?;
         let schemas = self.tag_schemas()?;
         let mut probe = changes.clone();
         if task.is_some() {

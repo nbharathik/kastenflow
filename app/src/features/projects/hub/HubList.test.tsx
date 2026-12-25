@@ -5,7 +5,6 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
-import { usePeek } from "../../peek/store";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useTrashRequest } from "../trash/request";
@@ -15,7 +14,6 @@ import { garden, NOW, old, photos, summary, taxes, trip } from "./test-support";
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  usePeek.setState({ peek: null });
 });
 afterEach(() => {
   cleanup();
@@ -45,28 +43,25 @@ describe("the list", () => {
     expect(rowTitles()).toContain("Old plans");
   });
 
-  it("says the next step, what is late, the health, how far, and the day it is due", async () => {
+  it("says the health, what is open, the day it is due, and what was worked on last", async () => {
     setup([photos, trip], {}, null);
     const notes = useWorkspace.getState().notes;
     useWorkspace.setState({ notes: notes.map((n) => (n.project === "photos" ? { ...n, props: { ...n.props, due: "2026-10-12" } } : n)) });
     await mountHub("Project list");
     const row = within(rowOf("Photo organiser"));
-    expect(row.getByText("2 overdue")).toBeTruthy();
     expect(row.getByText("At risk")).toBeTruthy();
-    expect(row.getByText("5 of 8")).toBeTruthy();
-    expect(row.getByText("due tomorrow")).toBeTruthy();
-    expect(within(rowOf("Trip")).queryByText(/overdue/)).toBeNull();
-    expect(within(rowOf("Trip")).queryByRole("progressbar")).toBeNull();
-    fireEvent.click(row.getByRole("button", { name: "Next: Write importer" }));
-    expect(useWorkspace.getState().place.path).toBe("projects/photos/cards/Write importer.md");
+    expect(row.getByText("3 open").title).toBe("5 of 8 to-dos done");
+    expect(row.getByText("tomorrow")).toBeTruthy();
+    expect(within(rowOf("Trip")).queryByText(/open/)).toBeNull();
   });
 
   it("opens a project's page on a click and on Enter, and beside on Space", async () => {
     await list([garden, photos], "Photo organiser");
     key(" ");
-    expect(usePeek.getState().peek).toEqual({ path: "projects/photos/_project.md", mode: "side" });
+    expect(await screen.findByRole("complementary", { name: /Photo organiser/ })).toBeTruthy();
     key("Enter");
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/photos/_project.md" });
+    act(() => theList().focus());
     fireEvent.click(rowOf("Garden"));
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/garden/_project.md" });
   });
@@ -105,11 +100,11 @@ describe("the list", () => {
     expect(client.setProjectState).toHaveBeenLastCalledWith(expect.any(String), { status: null });
   });
 
-  it("sets the day of the next review with D", async () => {
+  it("sets the deadline with D, on the project's page", async () => {
     const { client } = await list([photos], "Photo organiser");
     key("d");
     fireEvent.click(screen.getByRole("menuitem", { name: /^In a week/ }));
-    await waitFor(() => expect(client.setProjectState).toHaveBeenCalledWith("projects/photos/_project.md", { reviewAfter: "2026-10-18" }));
+    await waitFor(() => expect(client.updateProps).toHaveBeenCalledWith("projects/photos/_project.md", { due: "2026-10-18" }));
   });
 
   it("asks before the trash on Del, for one and for several", async () => {
@@ -128,10 +123,10 @@ describe("a new project", () => {
   it("is a name and Enter: made, opened, and nothing asked", async () => {
     const { client } = await list([photos]);
     key("c");
-    const field = screen.getByRole("textbox", { name: "Project name" });
+    const field = await screen.findByRole("textbox", { name: "Project name" });
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "Thesis" } });
-    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.submit(field.closest("form")!);
     await waitFor(() => expect(client.create).toHaveBeenCalledWith(expect.objectContaining({ kind: "project", title: "Thesis", template: null })));
     await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Created “Thesis”"));
     expect(useWorkspace.getState().toasts.at(-1)?.action?.label).toBe("Undo");
@@ -143,12 +138,12 @@ describe("a new project", () => {
   it("is not made on Escape, nor without a name", async () => {
     const { client } = await list([summary("trip")]);
     fireEvent.click(screen.getByRole("button", { name: "New project" }));
-    const field = screen.getByRole("textbox", { name: "Project name" });
+    const field = await screen.findByRole("textbox", { name: "Project name" });
     fireEvent.change(field, { target: { value: "Nope" } });
     fireEvent.keyDown(field, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Project name" })).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "New project" }));
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "Project name" }), { key: "Enter" });
-    expect(screen.queryByRole("textbox", { name: "Project name" })).toBeNull();
+    fireEvent.submit((await screen.findByRole("textbox", { name: "Project name" })).closest("form")!);
     expect(client.create).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,7 @@ impl Kasten {
                 let no_version = || Error::NotFound(format!("{path} at {rev}"));
                 let commit = history.commit_info(rev).map_err(|_| no_version())?;
                 history
-                    .blob_len_at(&commit.id, path)?
+                    .blob_len_at(&commit.id, &history.path_then(&commit.id, path)?)?
                     .ok_or_else(no_version)?;
                 Some(commit.id)
             }

@@ -103,6 +103,8 @@ pub(crate) const STACK_BYTES: usize = 8 << 20;
 
 /// Builds and runs the Tauri application.
 pub fn run() {
+    // Before anything loads a library.
+    vault_path::leave_start_folder();
     startup::begin();
     crash::install();
     // Before anything reads or writes a day.

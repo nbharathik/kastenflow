@@ -230,25 +230,43 @@ describe("opening from the sidebar", () => {
 });
 
 describe("a section's header", () => {
-  it("folds with a click or the keys, and its buttons do not fold it", async () => {
+  const word = (id: string) => section(id).querySelector(".side-head-name")!;
+  const arrow = (id: string) => section(id).querySelector(".side-head-fold")!;
+
+  it("opens its page by its name, and folds by its arrow or the keys", async () => {
     mount();
-    fireEvent.click(within(section("Projects")).getByRole("button", { name: "All projects" }));
+    fireEvent.click(word("Projects"));
     expect(state().place).toEqual({ view: "projects" });
     expect(usePrefs.getState().foldedSections).toEqual([]);
-    fireEvent.click(section("Projects").querySelector(".side-head-name")!);
+    expect(within(section("Projects")).getAllByRole("treeitem")[0]!.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(word("Pages"));
+    expect(state().place).toEqual({ view: "library" });
+    fireEvent.click(arrow("Projects"));
     expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
     expect(titles("Projects")).toEqual([]);
     expect(current()).toBe("Projects");
+    expect(state().place).toEqual({ view: "library" });
+    await key("Enter");
+    expect(state().place).toEqual({ view: "projects" });
+    expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
     await key("ArrowRight");
     expect(usePrefs.getState().foldedSections).toEqual([]);
+    await key("ArrowLeft");
+    expect(usePrefs.getState().foldedSections).toEqual(["Projects"]);
+  });
+
+  it("folds by its name where it has no page of its own", () => {
+    usePrefs.setState({ favourites: ["library/Loose beta.md"] });
+    mount();
+    fireEvent.click(word("Favourites"));
+    expect(usePrefs.getState().foldedSections).toEqual(["Favourites"]);
   });
 
   it("opens every project in a tab with Ctrl, and beside with Ctrl+Alt", () => {
     mount();
-    const all = () => within(section("Projects")).getByRole("button", { name: "All projects" });
-    fireEvent.click(all(), { ctrlKey: true });
+    fireEvent.click(word("Projects"), { ctrlKey: true });
     expect(state().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "projects"]);
-    fireEvent.click(all(), { ctrlKey: true, altKey: true });
+    fireEvent.click(word("Projects"), { ctrlKey: true, altKey: true });
     expect(state().layout.panes).toHaveLength(2);
   });
 });
