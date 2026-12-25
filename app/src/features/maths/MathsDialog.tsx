@@ -75,7 +75,7 @@ export default function MathsDialog() {
     };
   }, []);
   const ready = text !== null;
-  useEffect(() => field.current?.focus(), [ready]);
+  useEffect(() => void field.current?.focus(), [ready]);
 
   const save = async (from: string) => {
     const { client, toast } = useWorkspace.getState();
