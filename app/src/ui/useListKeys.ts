@@ -115,7 +115,7 @@ export class ListKeys {
   private asked: { id: string | null; at: number }[] = [];
   /** The key that last did something, while it is held. */
   private held: string | null = null;
-  /** When Space opened the page beside, while it is held. */
+  /** When the Space that opened the page beside was pressed, while it is held. */
   private glance: number | null = null;
 
   constructor(
@@ -346,7 +346,7 @@ export class ListKeys {
     if (!this.press(command, event)) return;
     event.preventDefault();
     if (!steady) this.held = event.key;
-    if (command.type === "peek" && peek === null && this.state.peek !== null) this.glance = performance.now();
+    if (command.type === "peek" && peek === null && this.state.peek !== null) this.glance = event.timeStamp;
     this.byKeys(true);
     // A new row or a filter puts the focus where it wants it.
     if (command.type === "go" || command.type === "extend" || command.type === "find") this.focus();
@@ -355,7 +355,8 @@ export class ListKeys {
   readonly onKeyUp = (event: KeyboardEvent): void => {
     if (event.key === this.held) this.held = null;
     if (event.key !== " " || this.glance === null) return;
-    const long = performance.now() - this.glance > GLANCE_MS;
+    // By when the keys themselves went down and up: drawing the page may take longer than a short press.
+    const long = event.timeStamp - this.glance > GLANCE_MS;
     this.glance = null;
     if (long && this.state.peek !== null) this.set({ ...this.state, peek: null });
   };
