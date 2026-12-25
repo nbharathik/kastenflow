@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **101 tools** for notes, tags,
+The list below was taken from the tools the server registers: **104 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -196,6 +196,9 @@ have selected in the app right now.
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
 | `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
+| `rename_board` | yes | Gives a whiteboard a new title; its file, links, embeds and cards follow. |
+| `move_board` | yes | Moves a whiteboard into a project or the library; what links to it keeps working. |
+| `duplicate_board` | yes | Makes a copy of a whiteboard next to it. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |

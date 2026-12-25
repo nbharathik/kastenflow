@@ -18,12 +18,12 @@ import type { MethodName } from "./with-drafts";
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
   "append", "setTask", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
-  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
+  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
 ] as const satisfies readonly MethodName[];
 
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
-const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram"] as const satisfies readonly MethodName[];
+const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard"] as const satisfies readonly MethodName[];
 
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [

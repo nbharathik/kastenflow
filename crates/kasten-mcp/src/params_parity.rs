@@ -337,6 +337,34 @@ pub struct BoardEditArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub struct RenameBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
+    /// The new title. Its file, and the links, embeds and cards that name it, follow.
+    pub title: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MoveBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
+    /// The project's folder name under projects/; left out moves it to the library.
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct DuplicateBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RenameDiagramArgs {
     /// The diagram: its title or vault path (`.drawio`).
     pub diagram: String,

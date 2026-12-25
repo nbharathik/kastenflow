@@ -144,6 +144,12 @@ export function opWords(op: AgentOp): string {
       return `Add the reference ${String(op.key ?? "")} to the bibliography`;
     case "board_changes":
       return String(op.summary ?? "").trim() ? sentence(String(op.summary)) : "Change the board";
+    case "rename_board":
+      return `Rename the whiteboard to ${quote(op.title)}`;
+    case "move_board":
+      return op.project ? `Move the whiteboard to project ${quote(op.project)}` : "Move the whiteboard to the library";
+    case "duplicate_board":
+      return "Make a copy of the whiteboard";
     case "rename_diagram":
       return `Rename the diagram to ${quote(op.title)}`;
     case "move_diagram":

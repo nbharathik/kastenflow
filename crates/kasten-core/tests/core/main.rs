@@ -48,6 +48,7 @@ mod batch_unheld;
 mod bibliography;
 mod board;
 mod board_engine;
+mod board_files;
 mod board_locks_hold;
 mod board_nodes_limit;
 mod brainstorm;

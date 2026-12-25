@@ -76,7 +76,8 @@ impl Kasten {
             | AgentOp::RestoreNote { .. }
             | AgentOp::JournalDay { .. }
             | AgentOp::CreateCollection { .. }
-            | AgentOp::DuplicateDiagram { .. } => self.parity_touches(op)?,
+            | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. } => self.parity_touches(op)?,
             other => match other.path() {
                 Some(path) => (vec![path.to_owned()], 0),
                 None => (vec![], usize::from(other.creates())),
