@@ -15,6 +15,7 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
@@ -214,6 +215,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     go(place, how = "here") {
       if (!get().navigated) set({ navigated: true });
       const { newTabs, peekMode } = usePrefs.getState();
+      // A page's own window shows one place: a link is followed in it.
+      if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const way = wayToOpen(how, place, { current: get().place, layout: get().layout, newTabs, peekMode, peekOpen: usePeek.getState().peek?.mode ?? null });
       if ("peek" in way) return usePeek.getState().open(place.path!, way.peek ?? undefined);
       if (way.how === "tab") return get().openTab(place);

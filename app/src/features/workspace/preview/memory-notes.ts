@@ -79,6 +79,11 @@ export class MemoryNotes {
     return this;
   }
 
+  /** Takes in what another window of the preview saved: its storage is the one both have. */
+  catchUp(): void {
+    this.data = readStored(this.storage?.load()) ?? this.data;
+  }
+
   protected persist(): void {
     this.storage?.save(JSON.stringify(this.data));
   }

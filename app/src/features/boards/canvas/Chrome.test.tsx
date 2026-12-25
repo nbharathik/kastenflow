@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useShell } from "../../../lib/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
@@ -177,7 +178,7 @@ describe("the top of the board", () => {
     fireEvent.keyDown(within(finder).getByRole("textbox"), { key: "Escape" });
     more();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Board keys/ }));
-    expect(screen.getByRole("dialog", { name: "Board keys" })).toBeTruthy();
+    expect(useShell.getState()).toMatchObject({ shortcutsOpen: true, shortcutsHere: "board" });
   });
 
   it("copies the board as an outline, and opens the board's settings", async () => {

@@ -4,6 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use kasten_core::agent::Via;
+use kasten_core::config_keys::AgentAccess;
+use kasten_core::history::Actor;
 use kasten_core::{Instant, Kasten, ulid_at};
 use serde_json::{Value, json};
 
@@ -223,4 +226,26 @@ fn an_agent_finds_its_tools_and_is_known_by_what_it_leaves_in_the_environment() 
     std::fs::create_dir_all(Path::new(bare.path()).join(".kasten")).unwrap();
     let (ok, said) = bare.agent("codex", &["capture", "Hi"]);
     assert!(!ok && said.contains("keeps no history"), "{said}");
+}
+
+#[test]
+fn an_agent_at_the_command_line_is_seen_and_can_be_turned_off() {
+    let vault = Vault::new();
+    vault.tool(
+        "create_note",
+        json!({"type": "page", "title": "Plan", "body": "One."}),
+    );
+    vault.tool("read_note", json!({"note": "Plan"}));
+    let k = Kasten::open(&vault.0).unwrap();
+    let agents = k.agents_now(0, Instant::now()).unwrap().agents;
+    assert_eq!(agents.len(), 1, "{agents:?}");
+    assert_eq!(agents[0].via, Via::Terminal);
+    assert_eq!((agents[0].client.as_str(), agents[0].changes), ("codex", 1));
+    let doing = agents[0].doing.as_ref().unwrap();
+    assert_eq!(doing.words, "Reading “Plan”");
+
+    k.set_agent_access(&Actor::Human, "codex", AgentAccess::Off, Instant::now())
+        .unwrap();
+    let (ok, said) = vault.try_tool("read_note", json!({"note": "Plan"}));
+    assert!(!ok && said.contains("is turned off"), "{said}");
 }

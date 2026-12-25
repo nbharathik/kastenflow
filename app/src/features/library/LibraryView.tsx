@@ -229,7 +229,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <button
               type="button"
               onClick={() => setSaving(true)}
-              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Save as collection
             </button>
@@ -283,7 +283,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <button
               type="button"
               onClick={() => setPaging({ view, limit: limit + PAGE })}
-              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Show {Math.min(PAGE, shown.length - visible.length)} more
             </button>

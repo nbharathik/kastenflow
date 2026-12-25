@@ -1,21 +1,28 @@
 // Every commit, newest first and grouped by day, a hundred at a time; a
-// search and "You" or "Agents" narrow it down.
+// search, who made it, and one agent, project or day narrow it down.
 
-import { useDeferredValue, useEffect, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import type { CommitInfo } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { Wait } from "../../ui/Wait";
 import { usePlaceState } from "../workspace/place-state";
-import { describeChange } from "./change-words";
+import { useWorkspace } from "../workspace/store";
+import { ChangeFilter, FilterChips } from "./ChangeFilter";
+import { filterCommits, NO_NARROW, type Narrow, type Who } from "./change-filter";
 import { CommitRow } from "./CommitRow";
 import { groupByDay, undoneIds } from "./group";
+import { message } from "./store";
 import { BUTTON, Empty, QUIET } from "./ui";
 
 /** Commits drawn per page. */
 export const PAGE = 100;
+/** Commits of one project read at first, and how many more each time. */
+const PROJECT_BATCH = 300;
+const NO_COMMITS: CommitInfo[] = [];
 
-export type Who = "all" | "you" | "agents" | "today";
+export { filterCommits };
 
 const WHO = [
   { value: "all", label: "All" },
@@ -23,21 +30,6 @@ const WHO = [
   { value: "agents", label: "Agents", icon: "agent" },
   { value: "today", label: "Today by agents", icon: "agent" },
 ] as const;
-
-/** The commits a search and an author filter keep. "Today by agents" keeps
- * what agents changed since midnight, local time; `now` is for tests. */
-export function filterCommits(commits: readonly CommitInfo[], query: string, who: Who, now: Date = new Date()): CommitInfo[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return commits.filter((c) => {
-    if ((who === "you" && c.agent) || ((who === "agents" || who === "today") && !c.agent)) return false;
-    if (who === "today" && c.time < midnight) return false;
-    if (words.length === 0) return true;
-    const change = describeChange(c.summary);
-    const text = `${change.subject} ${change.action ?? ""} ${change.detail ?? ""} ${c.author}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
-}
 
 interface ChangesProps {
   commits: CommitInfo[];
@@ -49,26 +41,53 @@ interface ChangesProps {
   preset?: { who: Who; at: number } | null;
 }
 
-export function ChangesTab({ commits, full, onOlder, preset = null }: ChangesProps) {
+/** The changes that touched one project, from the vault: the history of its folder. Null while it is read. */
+function useProjectChanges(folder: string | null, limit: number): { list: CommitInfo[] | null; error: string | null } {
+  const client = useWorkspace((s) => s.client);
+  const notes = useWorkspace((s) => s.notes);
+  const [read, setRead] = useState<{ folder: string; list: CommitInfo[] | null; error: string | null } | null>(null);
+  useEffect(() => {
+    if (!client || folder === null) return;
+    let live = true;
+    client.history(folder, limit).then(
+      (list) => live && setRead({ folder, list, error: null }),
+      (err: unknown) => live && setRead({ folder, list: null, error: message(err) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, folder, limit, notes]);
+  return read && read.folder === folder ? read : { list: null, error: null };
+}
+
+export function ChangesTab({ commits: everything, full: listFull, onOlder, preset = null }: ChangesProps) {
   const [shown, setShown] = usePlaceState("changes limit", PAGE);
   const [query, setQuery] = usePlaceState("changes query", "");
   const [who, setWho] = usePlaceState<Who>("changes by", preset?.who ?? "all");
   useEffect(() => {
     if (preset) setWho(preset.who);
   }, [preset]);
+  const [narrow, setNarrow] = usePlaceState<Narrow>("changes narrowed", NO_NARROW);
+  const [projectLimit, setProjectLimit] = usePlaceState("changes project limit", PROJECT_BATCH);
   const typed = useDeferredValue(query);
-  const kept = useMemo(() => filterCommits(commits, typed, who), [commits, typed, who]);
+  const { project } = narrow;
+  const ofProject = useProjectChanges(project, projectLimit);
+  const commits = project === null ? everything : (ofProject.list ?? NO_COMMITS);
+  const full = project === null ? listFull : commits.length >= projectLimit;
+  const older = project === null ? onOlder : () => setProjectLimit((n) => n + PROJECT_BATCH);
+  const kept = useMemo(() => filterCommits(commits, typed, who, new Date(), narrow), [commits, typed, who, narrow]);
   const groups = useMemo(() => groupByDay(kept.slice(0, shown), (c) => c.time), [kept, shown]);
-  const undone = useMemo(() => undoneIds(commits), [commits]);
+  const undone = useMemo(() => undoneIds(everything), [everything]);
 
-  if (commits.length === 0) {
+  if (everything.length === 0) {
     return (
       <Empty icon="history" title="No changes yet">
         Every edit is kept as a version once history is on. Your changes and your agents' show up here.
       </Empty>
     );
   }
-  const filtered = typed.trim() !== "" || who !== "all";
+  const narrowed = Object.values(narrow).some((value) => value !== null);
+  const filtered = typed.trim() !== "" || who !== "all" || narrowed;
   const more = kept.length > shown || full;
   return (
     <div>
@@ -85,13 +104,23 @@ export function ChangesTab({ commits, full, onOlder, preset = null }: ChangesPro
           />
         </label>
         <Segmented label="Made by" value={who} choices={WHO} onChange={setWho} />
+        <ChangeFilter commits={everything} value={narrow} onChange={setNarrow} />
       </div>
-      {filtered && kept.length === 0 ? (
+      <FilterChips value={narrow} onChange={setNarrow} />
+      {project !== null && ofProject.list === null ? (
+        ofProject.error === null ? (
+          <Wait className="py-10 text-center" label="Reading the project's history" />
+        ) : (
+          <p role="alert" className="mt-6 text-13 text-(--kr-bad-ink)">
+            Could not read the project's history: {ofProject.error}
+          </p>
+        )
+      ) : filtered && kept.length === 0 ? (
         <div className="mt-10 flex flex-col items-center gap-2 text-center text-13 text-muted">
-          <p>{who === "today" && typed.trim() === "" ? "No agent changes today" : full ? "No changes match in the ones read so far." : "No changes match."}</p>
+          <p>{who === "today" && typed.trim() === "" && !narrowed ? "No agent changes today" : full ? "No changes match in the ones read so far." : "No changes match."}</p>
           <div className="flex gap-2">
             {full && who !== "today" && (
-              <button type="button" className={BUTTON} onClick={onOlder}>
+              <button type="button" className={BUTTON} onClick={older}>
                 Look further back
               </button>
             )}
@@ -101,6 +130,7 @@ export function ChangesTab({ commits, full, onOlder, preset = null }: ChangesPro
               onClick={() => {
                 setQuery("");
                 setWho("all");
+                setNarrow(NO_NARROW);
               }}
             >
               Clear the filter
@@ -125,7 +155,7 @@ export function ChangesTab({ commits, full, onOlder, preset = null }: ChangesPro
             type="button"
             className={BUTTON}
             onClick={() => {
-              if (kept.length <= shown) onOlder();
+              if (kept.length <= shown) older();
               setShown((n) => n + PAGE);
             }}
           >

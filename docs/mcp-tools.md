@@ -175,7 +175,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. |
+| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark. So `Call Ana tomorrow 14:00 #work` becomes a to-do with a day, a time and a tag; `>project` stays words, and a longer text is kept as it is. |
 | `create_note` | yes | A new card or page with a body, tags and properties, in a project, the inbox or the library, or under a parent page; optionally from a template. |
 | `append` | yes | Adds Markdown to a note, at its end or under a heading. Never removes text. |
 | `replace_section` | yes | Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review. |
@@ -400,6 +400,13 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
+- **Animations:** `place_animation` (the assistant writes a small program that people step through and
+  change live, for a slot, a box or in the place of what a slide has, or changes one that is there:
+  its program, its words, when it starts and which steps the slide goes through). KastenFlow must be
+  open on the vault: its window runs the program once, and the assistant gets the steps, each mistake
+  with its line, what to put right and a sheet of small pictures. One that does not run is not placed.
+  A program an assistant wrote waits for Allow to run, once for each program. `get_slide` tells which
+  pictures are animations, with their title, steps and program. See [Animations](animations.md).
 - **Saved scripts:** `deck_script` keeps scripts that build slides, and two short notes (a design
   note and a resume note), as plain files in a folder beside the deck (`talk.scripts/`), so a later
   session can carry on in the same design. It has one `kind` for each job: `list`, `read`, `save`

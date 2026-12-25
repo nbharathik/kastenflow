@@ -6,6 +6,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 import { type ExportChoices, type ExportKind, KINDS, askedKind, forgetAsked, keepChoices, pagesFor, readChoices } from "./choices.ts";
+import { useVoiced } from "../../voice/useVoiced.ts";
 import { ExportOptions } from "./ExportOptions.tsx";
 import { ExportPreview } from "./ExportPreview.tsx";
 import "../dialogs/dialogs.css";
@@ -59,6 +60,7 @@ export function ExportDialog({ session, ui, onClose }: DialogProps): JSX.Element
   const [started, setStarted] = useState(false);
   const making = useSyncExternalStore(ui.exporting.subscribe, ui.exporting.getSnapshot);
   const { kind } = choices;
+  const voiced = useVoiced(session.host.voice, deck);
   const outline = useCallback(() => session.core.outline(), [session]);
   const imageUrl = useCallback((path: string) => session.host.imageUrl(path), [session]);
   useEffect(() => () => forgetAsked(ui), [ui]);
@@ -119,7 +121,7 @@ export function ExportDialog({ session, ui, onClose }: DialogProps): JSX.Element
               {hidden > 0 && kind !== "pptx" && kind !== "markdown" ? ` ${hidden === 1 ? "One hidden slide is" : `${hidden} hidden slides are`} left out.` : ""}
             </p>
             <div className="ks-dg-form">
-              <ExportOptions deck={deck} kind={kind} choices={choices} onChange={setChoices} />
+              <ExportOptions deck={deck} kind={kind} choices={choices} voiced={voiced} onChange={setChoices} />
             </div>
           </div>
         </div>

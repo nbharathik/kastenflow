@@ -22,7 +22,7 @@ export function FieldRow({ spec, value, guessed, missing, onChange }: { spec: Fi
     <div className={spec.narrow ? "" : "col-span-2"}>
       <label htmlFor={id} className="mb-1 flex items-baseline gap-2 text-12 font-medium">
         {spec.label}
-        {guessed && <span className="rounded bg-soft px-1.5 text-11 font-normal text-accent">Check this</span>}
+        {guessed && <span className="rounded bg-soft px-1.5 text-11 font-normal text-ink">Check this</span>}
         {missing && !guessed && <span className="text-11 font-normal text-warning">Missing</span>}
       </label>
       {spec.long ? (

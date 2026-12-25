@@ -8,7 +8,9 @@ use serde_json::Value;
 use crate::smart::{SmartManifest, parse_manifest};
 
 /// The keys of the manifest this version knows.
-const KNOWN: [&str; 6] = ["version", "title", "kit", "queries", "views", "size"];
+const KNOWN: [&str; 7] = [
+    "version", "title", "kit", "queries", "views", "size", "settings",
+];
 
 /// One top-level key of the file: the comment and blank lines in front of it,
 /// then its own line and every line below it that belongs to it.

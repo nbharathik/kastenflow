@@ -3,6 +3,7 @@
 // was typed. A pick says what to put in the link and, for a time, the text
 // to write after it.
 
+import { nearWordStart } from "../../../workspace/overlays/match";
 import { findLink, findPage, foundPage, type LinkProvider, type PageLink } from "../links";
 import { dateItems } from "./mention-dates";
 import type { MenuItem, MenuSection } from "../ui/popover";
@@ -17,24 +18,34 @@ export const MAX_PAGES = 8;
 /** Whiteboards, decks, tags and people beside the pages in `@`. */
 const MAX_OTHER = 4;
 
-/** Items whose titles hold `query`, those starting with it first. */
-function byTitle<T>(items: readonly T[], title: (item: T) => string, query: string, max: number): T[] {
+/** Items whose titles hold `query`, those starting with it first; with `near`, those with a word that starts with it but for one letter. */
+function byTitle<T>(items: readonly T[], title: (item: T) => string, query: string, max: number, near = false): T[] {
   const q = query.trim().toLowerCase();
-  const starts = (item: T) => Number(!title(item).toLowerCase().startsWith(q));
-  return items
-    .filter((item) => title(item).toLowerCase().includes(q))
-    .sort((a, b) => starts(a) - starts(b))
-    .slice(0, max);
+  const starting: T[] = [];
+  const holding: T[] = [];
+  for (const item of items) {
+    const name = title(item).toLowerCase();
+    if (near ? nearWordStart(name, q) : name.startsWith(q)) starting.push(item);
+    else if (!near && holding.length < max && name.includes(q)) holding.push(item);
+    if (starting.length === max) break;
+  }
+  return [...starting, ...holding].slice(0, max);
+}
+
+/** Items whose titles match `query`; when none does as typed, those one letter away. */
+export function findTitles<T>(items: readonly T[], title: (item: T) => string, query: string, max: number): T[] {
+  const found = byTitle(items, title, query, max);
+  return found.length > 0 ? found : byTitle(items, title, query, max, true);
 }
 
 /** Pages whose titles match, those starting with the query first. */
 export function matchPages(links: LinkProvider, query: string, max = MAX_PAGES) {
-  return byTitle(links.pages(), (p) => p.title, query, max);
+  return findTitles(links.pages(), (p) => p.title, query, max);
 }
 
 /** Whiteboards whose titles match, those starting with the query first. */
 function matchBoards(links: LinkProvider, query: string, max = MAX_PAGES) {
-  return byTitle(links.boards?.() ?? [], (b) => b.title, query, max);
+  return findTitles(links.boards?.() ?? [], (b) => b.title, query, max);
 }
 
 /** The /whiteboard menu: boards to embed, and a new one. `board` gets a path, or null to make one. */
@@ -53,14 +64,15 @@ export function headingSections(query: string, links: LinkProvider, pick: (value
   const page = foundPage(findLink(links, query.slice(0, hash).trim()));
   if (!page) return [{ title: "Headings", items: [] }];
   const part = query.slice(hash + 1).trim().toLowerCase();
-  const headings = links.headings(page, again) ?? [];
+  const known = links.headings(page, again);
+  const headings = known ?? [];
   const target = links.linkText?.(page) ?? page.title;
   // A heading in a link cannot hold `|` or `]`.
   const items: MenuItem[] = headings
     .filter((h) => h.toLowerCase().includes(part) && !/[|\]]/.test(h))
     .slice(0, MAX_PAGES)
     .map((h) => ({ key: `heading:${h}`, label: h, hint: page.title, icon: "icon:heading-2", onPick: () => pick(`${target}#${h}`) }));
-  return [{ title: `Headings in ${page.title}`, items }];
+  return [{ title: `Headings in ${page.title}`, items, empty: known ? "No headings match" : "Reading the headings…" }];
 }
 
 const pageItem = (links: LinkProvider, page: PageLink, pick: PickLink, icon = "icon:page"): MenuItem => ({
@@ -73,20 +85,20 @@ const pageItem = (links: LinkProvider, page: PageLink, pick: PickLink, icon = "i
 });
 
 /** The `@` menu: dates, people, pages, then whiteboards, decks and tags. The
- * last three wait for something typed, so a bare `@` stays short. */
-function mentionSections(query: string, links: LinkProvider, pick: PickLink): MenuSection[] {
+ * last three wait for something typed, so a bare `@` stays short. `near` takes words with one letter wrong. */
+function mentionSections(query: string, links: LinkProvider, pick: PickLink, near = false): MenuSection[] {
   const typed = query.trim().length > 0;
-  const dates = dateItems(query, { weekStart: links.weekStart?.() }, (day, after) => pick(day, undefined, after));
-  const people = byTitle(links.people?.() ?? [], (p) => p.title, query, MAX_OTHER);
+  const dates = dateItems(query, { weekStart: links.weekStart?.(), near }, (day, after) => pick(day, undefined, after));
+  const people = byTitle(links.people?.() ?? [], (p) => p.title, query, MAX_OTHER, near);
   const known = new Set(people.map((p) => p.path ?? p.title));
-  const pages = matchPages(links, query, MAX_PAGES + MAX_OTHER).filter((p) => !known.has(p.path ?? p.title)).slice(0, MAX_PAGES);
-  const boards: MenuItem[] = typed ? matchBoards(links, query, MAX_OTHER).map((b) => ({ key: `board:${b.path}`, label: b.title, hint: b.hint, icon: "icon:board", onPick: () => pick(b.path) })) : [];
+  const pages = byTitle(links.pages(), (p) => p.title, query, MAX_PAGES + MAX_OTHER, near).filter((p) => !known.has(p.path ?? p.title)).slice(0, MAX_PAGES);
+  const boards: MenuItem[] = typed ? byTitle(links.boards?.() ?? [], (b) => b.title, query, MAX_OTHER, near).map((b) => ({ key: `board:${b.path}`, label: b.title, hint: b.hint, icon: "icon:board", onPick: () => pick(b.path) })) : [];
   const decks: MenuItem[] = typed
-    ? byTitle(links.decks?.() ?? [], (d) => d.title, query, MAX_OTHER).map((d) => ({ key: `deck:${d.path}`, label: d.title, hint: d.hint, icon: "icon:present", onPick: () => pick(d.path) }))
+    ? byTitle(links.decks?.() ?? [], (d) => d.title, query, MAX_OTHER, near).map((d) => ({ key: `deck:${d.path}`, label: d.title, hint: d.hint, icon: "icon:present", onPick: () => pick(d.path) }))
     : [];
   // A tag is a reference to the tag's page (its database), not an edit of this page's tags.
   const tags: MenuItem[] = typed
-    ? byTitle(links.databases?.() ?? [], (d) => d.tag, query.replace(/^#/, ""), MAX_OTHER).map((d) => ({
+    ? byTitle(links.databases?.() ?? [], (d) => d.tag, query.replace(/^#/, ""), MAX_OTHER, near).map((d) => ({
         key: `tag:${d.path}`,
         label: `#${d.tag}`,
         hint: `${d.count} ${d.count === 1 ? "note" : "notes"}`,
@@ -120,5 +132,6 @@ export function sections(trigger: Trigger, query: string, links: LinkProvider, p
       title && links.create ? [{ key: "create", label: exists ? `Another page “${title}”` : `New page “${title}”`, icon: "icon:plus", onPick: () => pick(title, title) }] : [];
     return [{ title: "Link to page", items: pageItems }, { items: create }];
   }
-  return mentionSections(query, links, pick);
+  const found = mentionSections(query, links, pick);
+  return found.some((section) => section.items.length > 0) ? found : mentionSections(query, links, pick, true);
 }

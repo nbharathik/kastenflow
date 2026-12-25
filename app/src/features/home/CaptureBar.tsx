@@ -1,17 +1,18 @@
-// Home's capture field: the one control Home leads with. Enter keeps what
-// you typed as a card in the Inbox, Shift+Enter starts a new line, and
+// Home's field for a quick note: the one control Home leads with. Enter keeps
+// what you typed in the Inbox, Shift+Enter starts a new line, and
 // Ctrl+Enter keeps it and opens it, to go on writing. A web address is clipped
 // as a page. A "/" at the start lists the things Home can start instead.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { ThoughtRow } from "../../capture/ThoughtRow";
+import { useThought } from "../../capture/use-thought";
 import { isAddress } from "../../lib/address";
 import { Icon } from "../../ui/Icon";
 import { Kbd } from "../../ui/Kbd";
 import { editorKeys } from "../shortcuts/editor-keys";
-import { captureThought } from "../workspace/capture";
+import { useReading } from "../workspace/reading";
 import { useWorkspace } from "../workspace/store";
-import { clipOrKeep } from "../workspace/views/clip";
 import { matchingActions, slashActions, type HomeAction } from "./actions";
 
 /** The most lines the field grows to before it scrolls. */
@@ -27,6 +28,8 @@ export function CaptureBar() {
   const clip = desktop && isAddress(text);
   const slash = text.startsWith("/") && !text.includes("\n") ? text.slice(1) : null;
   const options = useMemo(() => (slash === null ? [] : matchingActions(slashActions(), slash)), [slash]);
+  const reading = useReading();
+  const field = useThought({ text, setText, box, reading });
   const current = Math.max(0, Math.min(asked, options.length - 1));
 
   // The field grows with its text, up to MAX_ROWS lines.
@@ -42,11 +45,13 @@ export function CaptureBar() {
     const markdown = text.trim();
     if (!markdown || busy) return;
     setBusy(true);
-    const done = clip ? clipOrKeep(markdown) : captureThought(markdown, { open });
-    void Promise.resolve(done)
+    void Promise.all([import("../workspace/keep-thought"), field.read()])
+      .then(([{ keepRead }, thought]) => keepRead(thought, { open }))
       .then((kept) => {
-        // A thought not kept stays in the field to try again (the notice says why).
-        if (kept) setText((now) => (now.trim() === markdown ? "" : now));
+        // A note not kept stays in the field to try again (the notice says why).
+        if (!kept) return;
+        setText((now) => (now.trim() === markdown ? "" : now));
+        field.reset();
       })
       .finally(() => {
         setBusy(false);
@@ -77,7 +82,9 @@ export function CaptureBar() {
           onChange={(event) => {
             setText(event.target.value);
             setAsked(0);
+            field.moved();
           }}
+          onSelect={field.moved}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
             if (options.length > 0) {
@@ -94,11 +101,11 @@ export function CaptureBar() {
               }
               return;
             }
-            if (event.key !== "Enter" || event.shiftKey) return;
+            if (field.onKeyDown(event) || event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
             save(event.ctrlKey || event.metaKey);
           }}
-          placeholder="Capture a thought, or type / for actions"
+          placeholder="Write a note, or / for actions"
           aria-label="Quick note"
           aria-autocomplete="list"
           aria-controls={options.length > 0 ? list : undefined}
@@ -121,6 +128,7 @@ export function CaptureBar() {
           )
         )}
       </form>
+      {options.length === 0 && <ThoughtRow field={field} clips={clip} className="kasten-home-capture-row" />}
       {options.length > 0 && (
         <ul id={list} role="listbox" aria-label="Actions" className="kasten-home-slash">
           {options.map((action, i) => (

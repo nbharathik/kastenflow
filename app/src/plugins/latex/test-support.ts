@@ -41,6 +41,8 @@ export function fakeBackend(initial: Record<string, string> = {}) {
     // A PDF exists once a build has made one (an earlier visit's PDF: set `state.hasPdf` first).
     readPdf: vi.fn(() => (state.hasPdf ? Promise.resolve(new Uint8Array([37, 80, 68, 70])) : Promise.reject("There is no PDF yet: build the document first"))),
     exportPdf: vi.fn(() => Promise.resolve(`${FOLDER}/main.pdf`)),
+    packCheck: vi.fn(() => Promise.resolve({ files: [{ name: "main.tex", bytes: 2048 }], leftOut: ["old.png"], findings: [{ matter: "citation" as const, what: "nobody", file: "main.tex", line: 2 }], comments: 1, cited: 1, works: 3 })),
+    packSave: vi.fn(() => Promise.resolve("/home/me/Downloads/paper.zip")),
     engines: vi.fn(() => Promise.resolve(state.engines)),
     syncForward: vi.fn(() => Promise.resolve([{ page: 1, x: 72, y: 100, width: 100, height: 10, depth: 2 }])),
     syncInverse: vi.fn(() => Promise.resolve({ file: "main.tex", line: 3 })),

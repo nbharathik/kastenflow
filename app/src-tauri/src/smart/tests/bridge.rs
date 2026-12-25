@@ -298,6 +298,36 @@ fn the_window_answers_its_own_calls_and_a_page_that_is_not_smart_gets_nothing() 
 }
 
 #[test]
+fn a_long_note_comes_whole_and_empty_fields_are_there() {
+    let s = smart();
+    // Longer than an agent gets in one answer, with a tag nothing else has and no properties.
+    let line = "zebra ".repeat(50);
+    let body = format!("{line}\n").repeat(200);
+    let text =
+        format!("---\nid: 01LONG000000000000000000000\ntitle: Long\ntype: page\n---\n{body}");
+    std::fs::write(s.vault.dir.join("library/long.md"), text).unwrap();
+    s.k().reindex().unwrap();
+
+    let note = ask(&s, "read", json!({ "id": "01LONG000000000000000000000" })).unwrap();
+    assert_eq!(note["body"], json!(body));
+    assert_eq!(note["tags"], json!([]));
+    assert!(note["props"].is_object());
+    assert_eq!(note["locked"], json!(false));
+    assert!(
+        note["frontmatter"]
+            .as_str()
+            .unwrap()
+            .contains("title: Long")
+    );
+
+    let hits = ask(&s, "search", json!({ "q": "zebra" })).unwrap();
+    let hit = &hits[0];
+    assert_eq!(hit["title"], "Long");
+    let old = s.k().search("zebra", 20).unwrap();
+    assert_eq!(hits, serde_json::to_value(old).unwrap());
+}
+
+#[test]
 fn an_answer_over_two_megabytes_is_cut_with_an_error() {
     let s = smart();
     // A page of the vault with a body larger than an answer may be.

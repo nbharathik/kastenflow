@@ -1,6 +1,7 @@
 // What the block menu offers on a table (Ctrl+/ with the caret in it, or the
-// block handle): rows and columns, column alignment, Copy as CSV, and Turn
-// into database. Each is reachable by keyboard through the menu.
+// block handle): the row and the column of the caret, adding to the table,
+// column alignment, Copy as CSV, and Turn into database. Each is reachable by
+// keyboard through the menu.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { Selection } from "@milkdown/kit/prose/state";
@@ -8,9 +9,9 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { LinkProvider } from "../links";
 import type { MenuItem } from "../ui/popover";
-import type { Align } from "./cells";
 import { toCsv } from "./csv";
 import { gridOf } from "./grid";
+import { alignItems, lineSections } from "./handle-menu";
 import { alignColumn, columnAlignment, insertColumn, insertRow, tableAround } from "./ops";
 import { askToTurn } from "./turn";
 
@@ -21,13 +22,6 @@ export function setTableLinks(view: EditorView, provider: LinkProvider | undefin
   if (provider) links.set(view, provider);
   else links.delete(view);
 }
-
-const ALIGNMENTS: { align: Align; label: string }[] = [
-  { align: "left", label: "Left" },
-  { align: "center", label: "Centre" },
-  { align: "right", label: "Right" },
-  { align: null, label: "Default" },
-];
 
 /** Puts the caret in the first (or last) cell of the table at `pos` unless it is in that table
  * already: the menu may have been opened from the table's handle, and then a row or a column
@@ -54,14 +48,22 @@ export function tableMenuItems(view: EditorView, pos: number, table: Node): Menu
   };
   const inside = tableAround(view.state)?.pos === pos;
   const current = inside ? columnAlignment(view.state) : undefined;
+  // With the caret in a cell: all that its row's and its column's handle offer, without the mouse.
+  const lines: MenuItem[] = inside
+    ? [
+        { key: "table-this-row", label: "Row", icon: "icon:table", submenu: () => lineSections(view, "row") },
+        { key: "table-this-column", label: "Column", icon: "icon:table", submenu: () => lineSections(view, "column") },
+      ]
+    : [];
   const items: MenuItem[] = [
+    ...lines,
     { key: "table-row", label: "Add row below", icon: "icon:plus", onPick: act(insertRow("below"), "last") },
     { key: "table-column", label: "Add column to the right", icon: "icon:plus", onPick: act(insertColumn("right"), "last") },
     {
       key: "table-align",
       label: "Align column",
       icon: "icon:table",
-      submenu: () => [{ items: ALIGNMENTS.map(({ align, label }) => ({ key: `align-${align ?? "default"}`, label, active: align === current, onPick: act(alignColumn(align)) })) }],
+      submenu: () => [{ items: alignItems(current, (align) => act(alignColumn(align))()) }],
     },
     { key: "table-csv", label: "Copy as CSV", icon: "icon:copy", onPick: () => copyAsCsv(view, table) },
   ];

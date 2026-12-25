@@ -14,6 +14,7 @@ import { applyMotion, watchHidden, watchSystemMotion } from "./lib/motion";
 import { startZoom } from "./lib/zoom";
 import { watchWake } from "./lib/wake";
 import { applyAccent, applyTheme, watchSystemTheme } from "./features/workspace/theme";
+import { ownPlace } from "./features/workspace/own-window";
 import { AppShell } from "./shell/AppShell";
 import { watchProblems } from "./shell/problems";
 import { ViewBoundary } from "./ui/ViewBoundary";
@@ -57,11 +58,16 @@ function resetLayout(): void {
 // In the browser preview the presenter's window is this page with `?presenter=…`: it draws the speaker's view of a talk, not the app.
 // The desktop app's presenter window has a page of its own (presenter.html) and loads none of the app.
 const presenter = new URLSearchParams(location.search).get("presenter");
+// A page, whiteboard or deck in a window of its own: `?window=…`.
+const alone = ownPlace();
+const PageWindow = lazy(() => import("./shell/PageWindow").then((m) => ({ default: m.PageWindow })));
 const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
   // The design-system page (tokens and kit on one page): dev server only, so no production build holds it.
   if (new URLSearchParams(location.search).get("design") === "animations") void import("./dev/design/animations/AnimationsPage").then(({ AnimationsPage }) => createRoot(root).render(<AnimationsPage />));
+  else if (new URLSearchParams(location.search).get("design") === "smart") void import("./dev/design/smart/SmartDesignPage").then(({ SmartDesignPage }) => createRoot(root).render(<SmartDesignPage />));
+  else if (new URLSearchParams(location.search).get("design") === "gallery") void import("./dev/design/gallery/GalleryPage").then(({ GalleryPage }) => createRoot(root).render(<GalleryPage />));
   else void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
 } else {
   createRoot(root).render(
@@ -72,7 +78,13 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
     ) : (
       <StrictMode>
         <ViewBoundary place="app" reset={{ label: "Reset the layout", run: resetLayout }}>
-          <AppShell />
+          {alone ? (
+            <Suspense fallback={null}>
+              <PageWindow place={alone} />
+            </Suspense>
+          ) : (
+            <AppShell />
+          )}
         </ViewBoundary>
       </StrictMode>
     ),

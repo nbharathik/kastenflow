@@ -6,7 +6,7 @@
 // nothing selected, F fit, + and − zoom), P presents the sections as
 // slides; 1 to 9 colour the selection (0 takes the colour off) and \ is
 // focus mode; Mod+D duplicates (copy, cut and paste come as events of their
-// own, useClipboard); ? lists them all (BoardHelp).
+// own, useClipboard); ? lists them all (the sheet of all keys).
 
 import { useReactFlow, type XYPosition } from "@xyflow/react";
 import type { KeyboardEvent } from "react";
@@ -27,10 +27,8 @@ export interface CanvasKeys {
   /** The middle of what is in view, on the board. */
   centre(): XYPosition;
   toggleMinimap(): void;
-  toggleHelp(): void;
-  /** Whether the board keys are showing, which Escape closes first. */
-  helpOpen(): boolean;
-  closeHelp(): void;
+  /** Opens the sheet of all keys, the board's first. */
+  help(): void;
   /** Opens Find on this board. */
   find(): void;
 }
@@ -123,7 +121,6 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
       void (key === "Tab" ? addChild(board, one.id) : addSibling(board, one.id));
     } else if (key === "Enter" && any) enterSelection(board);
     else if (key === "Escape" && state.menu) board.store.setState({ menu: null });
-    else if (key === "Escape" && canvas.helpOpen()) canvas.closeHelp();
     else if (key === "Escape" && state.tool !== "select") setTool(board, "select");
     else if (key === "Escape" && any) select(board.store, []);
     else if (key === "Escape" && state.focus) setFocus(board, false);
@@ -145,7 +142,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
     else if (key === "-" || key === "_") void flow.zoomOut({ duration: motionMs(160) });
     else if (key === "m" && !event.shiftKey) canvas.toggleMinimap();
     else if (key === "p" && !event.shiftKey) present(board);
-    else if (key === "?") canvas.toggleHelp();
+    else if (key === "?") canvas.help();
     else handled = false;
     if (handled) {
       event.preventDefault();

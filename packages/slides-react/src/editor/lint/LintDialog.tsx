@@ -7,6 +7,7 @@ import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
+import { forPeople } from "./hint-words.ts";
 import { SEVERITY_LABEL } from "./LintBadge.tsx";
 import { lintOf } from "./service.ts";
 import { useLintSnapshot } from "./use-lint.ts";
@@ -118,7 +119,7 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
                     </span>
                     <span className="ks-lint-what">
                       <span className="ks-lint-message">{issue.message}</span>
-                      {issue.hint ? <span className="ks-lint-hint">{issue.hint}</span> : null}
+                      {issue.hint ? <span className="ks-lint-hint">{forPeople(issue.hint)}</span> : null}
                     </span>
                     {canSplit(slide, issue) ? (
                       <button

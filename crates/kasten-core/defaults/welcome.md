@@ -9,21 +9,21 @@ a plain Markdown file in a folder you chose, and every change is kept in that
 folder's history.
 
 > [!tip] Four keys to remember
-> **Ctrl+K** finds any page or command. **Ctrl+N** catches a quick note.
+> **Ctrl+K** finds any page or command. **Ctrl+N** writes a quick note.
 > **Ctrl+Shift+N** starts a page. **Ctrl+J** opens today's journal.
 
 ## Start here
 
 - [ ] Type `/` on an empty line and pick a block: a heading, a to-do, a table
 - [ ] Type `[[` to link to a page, or to make a new one
-- [ ] Press **Ctrl+N**, write a thought, and find it in the **Inbox**
+- [ ] Press **Ctrl+N**, write a note, and find it in the **Inbox**
 - [ ] Press **+** beside **Projects** in the sidebar and give a project its name
 
 ## Where things live
 
 | Place | What it is for |
 |---|---|
-| **Inbox** | Quick notes, caught in a second and sorted later |
+| **Inbox** | Quick notes, written in a second and sorted later |
 | **Journal** | One page a day, blank until you write in it |
 | **Tasks** | Every to-do, from whichever page it stands in |
 | **Calendar** | Journal days, and whatever has a date |
