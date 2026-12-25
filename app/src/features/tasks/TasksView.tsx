@@ -95,8 +95,8 @@ export function Tasks() {
             Tasks
           </h1>
           <p className="mt-1 text-14 text-muted">
-            {rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
-            {late > 0 && <span className="text-danger"> · {late} overdue</span>}
+            {mode === "board" ? "Notes tagged #task, by status" : rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
+            {mode === "list" && late > 0 && <span className="text-danger"> · {late} overdue</span>}
           </p>
         </div>
         <Segmented label="Show tasks as" value={mode} onChange={(m) => change({ mode: m })} choices={[{ value: "list", label: "To-dos", icon: "tasks" }, { value: "board", label: "Board", icon: "kanban" }]} />
@@ -105,7 +105,7 @@ export function Tasks() {
       <div className="kasten-tasks-bar" role="toolbar" aria-label="Filters">
         <label className="ui-search">
           <Icon name="search" className="size-[15px]" />
-          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder="Find a to-do…" aria-label="Find a to-do" />
+          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder={mode === "board" ? "Find a task…" : "Find a to-do…"} aria-label={mode === "board" ? "Find a task" : "Find a to-do"} />
         </label>
         <select aria-label="Where" value={filter.where} onChange={(e) => change({ filter: { ...filter, where: e.target.value } })} className="kasten-tasks-select">
           {(mode === "board" ? places.filter((p) => p.value !== "journal") : places).map((p) => (
