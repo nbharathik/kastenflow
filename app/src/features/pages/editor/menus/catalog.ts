@@ -40,6 +40,8 @@ export type ChoiceAction =
   | { type: "smart" }
   /** Puts blocks side by side: a columns block with this many columns. */
   | { type: "columns"; count: 2 | 3 }
+  /** Puts an empty list of pages in the page, which asks which pages go in. */
+  | { type: "pages-view" }
   /** Shows a view of the project the page is in. */
   | { type: "project-view"; value: string }
   /** Puts a small live block in the page (`open`: with its settings open), or opens the box to ask a model for one. */
@@ -115,6 +117,7 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "table", label: "Table", icon: "icon:table", hint: "|3x3|", description: "Add a simple table.", keywords: ["grid", "rows", "columns"], section: ADVANCED, action: insert("table") },
   { key: "math", label: "Block equation", icon: "icon:sigma", hint: "$$", description: "Display a standalone equation.", keywords: ["math", "equation", "latex", "tex", "katex", "formula", "$$"], section: ADVANCED, action: turn("math") },
   { key: "inline-equation", label: "Inline equation", icon: "icon:radical", hint: "$", description: "Write an equation inside a line of text.", keywords: ["math", "equation", "inline", "latex", "tex", "katex", "formula", "$"], section: ADVANCED, action: insert("inline-equation") },
+  { key: "pages-view", label: "List of pages", icon: "icon:list", description: "Show pages you pick as a list, table, gallery or board.", keywords: ["pages", "view", "links", "collection", "pick"], section: DATABASE, action: { type: "pages-view" } },
   dbView("table", "Table view", "icon:table", "A database of notes as a table, with properties as columns.", ["table", "spreadsheet", "rows", "columns"]),
   dbView("kanban", "Board view", "icon:kanban", "A database of notes as a board, by status.", ["board", "kanban", "status", "columns"]),
   dbView("list", "List view", "icon:list", "A database of notes as a simple list.", ["list"]),

@@ -56,6 +56,8 @@ export interface PluginView {
   lazy: LazyExoticComponent<ComponentType<PluginViewProps>>;
   /** What a tab at this view is called and drawn with, when the place names a file; null for the view's own face. */
   face?: (place: Place) => { icon: IconName; title: string } | null;
+  /** A small mark after a tab's name for how things stand there; it follows that by itself. */
+  mark?: ComponentType<PluginViewProps>;
 }
 
 /** Opens files whose name ends in one of `ext` (".drawio", or "drawio") in `view`. */

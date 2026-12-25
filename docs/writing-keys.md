@@ -29,6 +29,7 @@ text), and only then joins it to the block above.
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down**, or **Alt+Shift+Up**, **Alt+Shift+Down** | Move the block up or down. From the first or last place in a toggle, a callout or columns it goes out to just above or below them; from a nested list it goes one level out |
 | **Alt+Enter** at a link | Opens it, a page or a web address; with Shift, to the right |
 | **Ctrl+/** | Opens the menu of the block |
+| **Ctrl+Shift+H** | Gives the selected words the last colour you picked, or **Highlight** (`==words==`), from the colour button over them |
 | **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
@@ -99,7 +100,8 @@ and formulas.
 Alt+click on the arrow of a toggle folds or unfolds every toggle beside it.
 
 A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
-its title, as in Obsidian. The icon of a callout opens a menu that lets it fold, or adds a title.
+its title, as in Obsidian, or with **Ctrl+Enter** inside it. Folding only changes how it looks: `+` and `-`
+say how it starts. The icon of a callout opens a menu that lets it fold, or adds a title.
 
 ## Tables
 
@@ -168,6 +170,7 @@ A formula on its own line:
 | `\|3x2\| ` | A table with 3 columns and 2 rows |
 | `> [!tip] ` | A callout |
 | `**bold**`, `*slanted*`, `~~struck out~~`, `==highlighted==`, `` `code` ``, `$x^2$` | What they say |
+| `@2027-01-01 ` | A link to that day |
 | `->`, `<-`, `<->`, `=>` | Arrows |
 | An address, or `[words](address)` | A link |
 

@@ -58,8 +58,11 @@ Your notes then arrive, the newest and most used first. You can read and write f
 moment on. A few thousand notes take a minute or two, once; later visits fetch only what
 changed.
 
-Your notes are read from a branch named `kasten-sync`. If yours has another name, open
-**Repository and branch** before you connect, or change it later in the page's Settings.
+A repository can hold several versions side by side, called **branches**. The page finds the one
+your computer sends your notes to by itself, normally `main`. If you want another one, open
+**Advanced** before you connect, or change it later in the page's Settings under
+**Connection**. If it says that your computer has not sent any notes yet, let KastenFlow sync
+once on your computer and try again.
 
 ## Put it on your Home Screen
 
@@ -80,6 +83,10 @@ The page opens on **Quick note** with the cursor in the box. Write, and tap **Sa
 
 - **Inbox** keeps it as a new note in your inbox. The first line becomes its title.
 - **Journal today** keeps it as a line for today's journal.
+
+Your computer takes them in the next time it syncs, by itself within a few minutes while
+KastenFlow is open there. A journal line is added to the page of its day, below what is there,
+and a note stays in your inbox.
 
 Without a connection it says **Waiting to send**. The note is safe on your phone, also when you
 close the page, and is sent once as soon as you open the page with a connection.
@@ -147,7 +154,8 @@ If you do not need the token any more, delete it on GitHub as well.
 | --- | --- |
 | GitHub no longer accepts your token | It ran out or was deleted. Make a new one and paste it under Settings → **Connection**. Your notes and what waits stay. |
 | Your token may only read | On GitHub, open the token and set **Contents** to **Read and write**. |
-| GitHub does not find the branch | Check that GitHub sync is on, on your computer, and look at the branch under Settings → **Connection**. |
+| Your computer has not sent any notes yet | Turn on GitHub sync in KastenFlow's Settings on your computer, let it sync once, and try again. If the token opens another repository, name yours under **Advanced**. |
+| GitHub does not find your notes | The page looks for the right branch by itself. If it finds none, check on GitHub that the repository is still there and that your token opens it, and on your computer that GitHub sync is on. What waits stays on your phone. |
 | GitHub asks to wait a while | GitHub allows only so many requests in an hour. It goes on by itself at the time shown while the page is open; you can read what is there meanwhile, and what you save waits on your phone. |
 | Not sent | GitHub does not take this one note. Tap it to edit, copy or remove it. |
 | This browser does not let the page keep anything | You are in a private window, or the phone is full. Open the page in a normal window. |

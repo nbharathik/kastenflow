@@ -123,8 +123,8 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
         }}
         onAuxClick={(event) => {
           if (event.button !== 1) return;
+          // After opening: a click whose default was prevented opens nothing.
           open(event);
-          // After it: a press that something else has taken already opens nothing.
           event.preventDefault();
         }}
         onContextMenu={(event) => {

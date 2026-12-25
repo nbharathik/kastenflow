@@ -59,9 +59,9 @@ describe("a table of 10,000 notes with sub-items", () => {
     const started = performance.now();
     const { grid } = await openTable(files);
     const opened = performance.now() - started;
-    const drawn = () => within(grid).getAllByRole("row").length - 1;
+    const drawn = () => within(grid).getAllByRole("row").length - 2;
     // Shut: the 100 epics only.
-    expect(grid.getAttribute("aria-rowcount")).toBe("101");
+    expect(grid.getAttribute("aria-rowcount")).toBe("102");
     expect(drawn()).toBeLessThan(60);
     expect(titles(grid)[0]).toBe("E00");
     // jsdom is slow; a real window is many times quicker. The same 20 s the 2,000-note table is allowed.
@@ -71,7 +71,7 @@ describe("a table of 10,000 notes with sub-items", () => {
     const openStarted = performance.now();
     await act(async () => expandAll("task|Tree", ids));
     const reopened = performance.now() - openStarted;
-    expect(grid.getAttribute("aria-rowcount")).toBe("10001");
+    expect(grid.getAttribute("aria-rowcount")).toBe("10002");
     expect(drawn()).toBeLessThan(60);
     const body = grid.querySelector<HTMLElement>(".kasten-table-body")!;
     expect(parseFloat(body.style.paddingTop) + drawn() * ROW_HEIGHT + parseFloat(body.style.paddingBottom)).toBe(10_000 * ROW_HEIGHT);

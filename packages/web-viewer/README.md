@@ -54,7 +54,8 @@ a title: a to-do's box, a link's address, code. A text without words is called "
 
 **A journal line** has `journal: <day>`, and its body is always the whole text, the first
 line included. To take it in, append the body to that day's journal page. Several lines of
-one day go in by `created`, the oldest first. The `title` is only there for lists.
+one day go in by `created`, the oldest first. The `title` is only there for lists. The desktop
+app does this at its next sync, and leaves notes without `journal` in the inbox.
 
 **A link** is a capture with exactly one web address, alone on its line. The address goes
 into `url` and `props.url` and stays in the body as well.
@@ -104,6 +105,13 @@ their own (another owner or a domain of their own), or a policy without scripts.
 strongest separation, publish the viewer itself on a domain of its own.
 
 ## Reading from GitHub
+
+The viewer reads and writes the branch the desktop app sends the vault to. Unless a person names
+one, that is the repository's default branch if it holds a vault (a `.kasten` folder at its top),
+else `main` if that does (`src/github/branch.ts`). A branch named `kasten/recovered-…` is never
+taken: it is the older history of a backup somebody rewrote. The branch is kept with the token.
+When it is gone from GitHub, the viewer looks again in the same way and sends there what still
+waits; a capture that reached the old branch is not sent a second time.
 
 One request asks for the list of files with their hashes. When nothing has changed, GitHub
 answers that without counting it. Only files with a new hash are fetched, up to 60 in one

@@ -154,6 +154,7 @@
     margin-bottom: var(--space-2);
   }
   .ui-state-title {
+    text-wrap: balance;
     color: var(--color-ink);
     font-size: var(--text-14);
     font-weight: 500;

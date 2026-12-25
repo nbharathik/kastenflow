@@ -4,6 +4,7 @@ KastenFlow is a desktop app for notes, whiteboards and a journal. Everything it
 keeps is a plain file in one folder you choose, the *vault*, and every
 change is saved in the vault's history.
 
+- [The first five minutes](#the-first-five-minutes)
 - [Back up to GitHub](#back-up-to-github)
 - [Use on another computer](#use-on-another-computer)
 - [Your vault](#your-vault)
@@ -38,6 +39,22 @@ Longer guides, one for each bigger feature:
 - [Presenting](presenting.md): full screen, two displays, links, the presenter view
 - [Smart pages](smart-pages.md): pages that draw themselves from your notes
 - [MCP tools](mcp-tools.md): everything agents can do
+
+## The first five minutes
+
+The first time, KastenFlow asks one thing: where your notes should be.
+
+- **Make a new folder for my notes** makes a vault, with a starter kit if you like.
+- **Open one I have** takes a KastenFlow vault, an Obsidian or Logseq folder, or
+  any folder of Markdown notes. It says what the folder holds before it opens it.
+- **Look around first** opens an example in memory. Nothing you do there is
+  kept. **Make my own**, in the line at the top, goes back to the choice.
+
+A new vault has **Start here** on Home: write a page, link two, catch a quick
+note, start a project, make a slide, ask the assistant. Each step ticks itself
+when you have done it, and **Show me** points at the place. Nothing is written
+into your pages. The ✕ closes the list for good; the Welcome page stays under
+**Help → Take the tour**, at the foot of the sidebar.
 
 ## Back up to GitHub
 
@@ -101,7 +118,7 @@ again on the new computer. More ways to back up are under
 - A page's tags and properties sit under its title, and Add property starts one.
 - Ctrl+F finds in the page you are on, and Ctrl+Alt+F replaces too; Replace all is one step Ctrl+Z takes back. **Aa** (Alt+C) matches case and **ab** (Alt+W) whole words. **+ sub-pages** looks through the page and every page inside it, lists them with the lines around each match, and replaces in all of them at once as one change you can undo from its notice; a title that holds the text gets **Rename…** instead.
 - `@` links a day, a person, a page, a whiteboard, a deck or a tag. For a day, type it your way: `@friday`, `@next fri 3pm`, `@oct 12`, `@in 3 days` or `@14:00` write the day as a link and the time after it (`[[2026-10-16]] 15:00`), and the Calendar shows the time on that day. `@` in a page's title sets the page's date, shown beside the title.
-- Paste a web address over selected text to link it. A long text or a whole article goes in a part at a time while you go on working, and one Ctrl+Z takes it back; its pictures are kept with the vault. Pasted into the title of a new page, its first line is the title and the rest goes into the page.
+- Paste a web address over selected text to link it. A long text or a whole article goes in a part at a time while you go on working, and one Ctrl+Z takes it back; its pictures are kept with the vault, and for those that are only links to the web one line offers to keep them too (see [Pictures from the web](pages.md#pictures-from-the-web)). Pasted into the title of a new page, its first line is the title and the rest goes into the page.
 - **Copy link to this location** is in a heading's menu, on a PDF highlight and in a whiteboard section's menu. It copies a `kasten:` link that still opens the right place after the page is renamed or moved; following one only opens it, and one whose target is gone says so.
 - `---` on a line of its own splits a page into **sections**. Point at a divider, or tab to it, for two small icons, fold and present, whose tooltips carry the section's name; folding changes only how the page looks, never the file. **Present this page** shows one section at a time, full screen. Go to another tab or follow a link in the middle of it, and the talk goes on at the same section when you come back within ten minutes. **Sections layout** (in the page's ••• menu, under View) draws each section as a card with an outline strip to jump to a section or move it, and **Turn sections into a deck** makes slides from them (see [Slides](#slides)).
 - **Comments** are notes about a page that stay out of its text. **Comments on this page** (the palette, or the Comments tab, the third tab of the right panel) lists them; on a page in the sections layout they also sit in a column beside the section they are about, when the pane is wide enough. Select some words if you want the comment to remember them, then type in the **Add a comment…** box of a section, or of the whole page. **Resolve** puts a comment away (**Show resolved** brings it back); there is no delete. A comment whose words were rewritten moves to a **Detached** stack, where **Attach here** pins it to the words you have selected (or to the section the cursor is in). Comments are kept in a small file beside the page (`name.comments.json`) and go with it when it is renamed, moved, duplicated, trashed or restored; Undo takes them along.
@@ -153,10 +170,10 @@ again on the new computer. More ways to back up are under
 - Click a page in the sidebar to open it, and the arrow that takes its icon's place under the pointer to unfold it. A project unfolds to its saved tables and its pages, pinned ones first. **+** on a row adds a page inside it, **•••** has the rest, and a double-click or `F2` renames it (Enter or a click elsewhere keeps the new name, Escape the old one). `/` in the list, or the small filter button beside the first heading, narrows it to what you type.
 - Drag a page onto another to put it inside, or to a line between two sub-pages to put it there. A closed row opens when you rest on it, the list scrolls at its edges, and Escape lets go.
 - Hide the sidebar with `Ctrl+\` for more room. Rest the pointer at the left edge of the window and it comes out over the page until the pointer leaves it. Drag its right edge to set its width.
-- To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them inside a page, moves them to a project, gives them a tag, adds them to a whiteboard or moves them to the trash, all with one **Undo**. Escape stops picking.
+- To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them in a view (a list, a table, a gallery or a board in a page) or inside a page, moves them to a project (`M`), adds or takes off a tag (`T`), adds them to a whiteboard or moves them to the trash (`Del`), all with one **Undo**. Escape stops picking.
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options. A new name goes into every page that has the option, as one change with **Undo**. A page that holds a removed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
-- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
+- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
@@ -179,6 +196,8 @@ again on the new computer. More ways to back up are under
 
 **From the keyboard.**
 - Ctrl+K finds any page or command; it lists only what can be done where you are. Start with `>` to list commands alone. Start with `+` to keep a quick note without leaving where you are: `+ Call Ana tomorrow 14:00 #work` and Enter puts it in the Inbox, or in the project it names (`>project`); **Add a to-do** below it puts a to-do on that project's page, or else in today's journal. Each row shows the day, tags and project it understood. Ctrl+Enter keeps it and opens it; if it cannot be saved, the words stay in the field. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
+- Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` Card Library, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
+- When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
@@ -194,6 +213,29 @@ again on the new computer. More ways to back up are under
 - A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help; of several, the latest shows, and **Show** brings the others. The last twenty can be read again with **Show the last notices** in the palette, or from the small ⓘ in the status bar.
 - Settings → Privacy and safety has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes outside the app (second versions of a page: **Compare** shows both and keeps the one you choose), pages and folders that are in no list and why, proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, drawing a diagram's picture again, or bringing a damaged history back; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
+
+### Keys in lists
+
+The same keys work in every list, table, gallery and board of pages. They act once the list has the focus: click in it, or press Tab until you are there.
+
+| Key | What it does |
+| --- | --- |
+| `↑` `↓`, or `K` `J` | Move (also `←` `→` in a gallery or a board) |
+| `Enter` | Open; with `Ctrl` in a tab |
+| `Space` | Open beside the list, and the page follows as you move. Held down, it is only a glance. In a list of to-dos it ticks |
+| `→` `←` | Open beside and close; on a group's header, unfold and fold |
+| `X`, `Ctrl+Space` | Pick, or let go of, one |
+| `Shift+↑` `Shift+↓` | Pick a run |
+| `Ctrl+A` | Pick all in sight |
+| `Esc` | Let go of what is picked, then close the page beside |
+| `C` | Make a new one |
+| `/` | Filter |
+| `S` `D` `M` `T` `Del` | Status, date, move, tag, and move to trash: for what is picked, or for the row you are on |
+| `Ctrl+K` | Everything that can be done with it |
+
+A key does nothing where the list has no use for it, such as `S` where the pages have no status. In a table, the arrows move from cell to cell, and the letters and `Space` act on a row only in the title column: in any other cell, typing changes the value, and `Ctrl+Space` picks the row.
+
+To keep letters from doing things by accident, turn off **Single-letter keys in lists** in Settings, under the shortcuts. A letter then jumps to a name that starts with it. The arrows, `Enter`, `Space` and `Esc` always work.
 
 ### When something cannot be saved
 
@@ -428,7 +470,7 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 - The same menu renames a PDF (its file, its cards and the links to it follow), shows it in its folder, and moves it to the trash with its highlights. Undo brings both back.
 - If a PDF's highlights file cannot be read, for instance after two computers changed it at once, the reader says so, still opens the PDF and writes nothing to that file. **Vault health** in Settings → Privacy and safety names it too.
 
-**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a card with its description: **Keep this picture** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
+**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a quiet box with its description: **Show once** shows it until you close the page, **Keep in my notes** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
 
 ## References and papers
 
@@ -871,6 +913,10 @@ kasten-mcp --vault ~/Notes --check               # says how it is doing; exits 1
 
 **An agent in a terminal** needs no connection: it uses the same tools through the `kastenflow` command, under the same rules. See [MCP tools](mcp-tools.md#from-a-terminal).
 
+### Claude Code and Codex in KastenFlow
+
+Claude Code and Codex can also run inside KastenFlow, in a terminal on your vault. The first time, KastenFlow shows what an agent can do and which files it adds, and starts nothing until you say so. A bar over the terminal counts what the agent changed: **Show changes** lists it, with **Restore** and **Keep** for each change made past KastenFlow's tools, and **Undo all** takes the session back. See [Claude Code and Codex in KastenFlow](agents.md#claude-code-and-codex-in-kastenflow) for the details, and for what KastenFlow cannot protect.
+
 ### Working with an outside AI
 
 An AI in Claude Desktop, Claude Code or Codex works in your vault only through KastenFlow's tools, under the agent mode you chose, and one visit is one session that **Undo** takes back. It can write a whole LaTeX paper (files, figures, citations from your References), make a diagram into a figure, put a picture on a slide, and, when you have switched smart pages on, make those too. It runs no program: a chart is a PNG it makes itself and sends. A few things need the KastenFlow app open: building a paper and keeping its PDF, drawing a diagram as a picture, and reading what you have selected. With the app closed the AI is told so in a sentence and nothing is changed. The selection is shared only after a client asks, for two minutes at a time, with "Shared with a connected client" shown in the chat panel, and never leaves your computer except to that client. [MCP tools](mcp-tools.md#working-with-an-outside-ai) has the details and a worked visit.
@@ -911,14 +957,16 @@ kastenflow undo-session ID     # revert a session as new commits
 
 ## Backup and restore
 
-KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
-new computer. It isn't live sync. Everything below is in Settings →
-Backup and sync (restoring a point in time is in History), and the menu of the vault's name at the foot of the sidebar (or the status
-bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
+Your notes are files on your computer. Sync keeps a copy in a private
+repository of yours and keeps your computers and your phone the same; the
+[sync guide](backup.md) has the whole of it. Everything below is in Settings →
+Backup and sync (restoring a point in time is in History), and the menu of the
+vault's name at the foot of the sidebar (or the status bar, when it is on) says
+how it stands ("Up to date", "3 changes waiting").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
   and KastenFlow creates a private repository and pushes your vault to it.
-  After that it pushes a few minutes after changes and at least hourly,
+  After that it syncs about 30 seconds after you pause and every few minutes,
   never with force. Sign out removes the token from this computer.
 - **Any other git host.** Give a private repository's address (`https://`
   or SSH) with a token for it, or use SSH keys or git's credential helper.
@@ -933,11 +981,10 @@ bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
   you open a vault: sign in with GitHub and pick the repository, give a
   git address, or pick a backup file. The folder you restore into must be
   empty. The vault comes back with every page and its whole history.
-- **Get latest.** Moving between two computers? **Get latest** brings in
-  the changes made on the other one, from the remote or from a backup
-  file. It never overwrites: if both computers changed a page, their
-  version is kept beside yours as a copy, named after the other computer.
-  KastenFlow tells you when the backup is ahead of this computer.
+- **Get latest.** What another computer sent comes in by itself, or from a
+  backup file when you choose one. It never overwrites: if both computers
+  changed the same lines, the other version is kept beside yours until you
+  choose, side by side, what to keep.
 - **Restore a point in time.** History's **Restore everything to this
   point** puts the whole vault back as it was. Files made since then go
   to the trash, and Undo reverses it.

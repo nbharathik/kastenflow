@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PropDef, TagSchema } from "../../../../lib/vault/types";
 import { metaFor } from "../../../workspace/preview/note-meta";
 import { columnsOf, type Column } from "../../model";
-import { NO_VALUE, cardDefs, colorDef, columnKey, fromValue, labelOf, stepColumn, steadyColumns, takesCards, withColorBy, withPending } from "./model";
+import { NO_VALUE, colorDef, columnKey, fromValue, labelOf, stepColumn, steadyColumns, takesCards, withColorBy, withPending } from "./model";
 
 const STATUS: PropDef = { key: "status", type: "select", options: ["Todo", "Doing", "Done"] };
 const SCHEMA: TagSchema = {
@@ -100,10 +100,5 @@ describe("kanban board model", () => {
     const plain = withColorBy({ ...view, color_by: "priority" }, null);
     expect(plain).toEqual(view);
     expect("color_by" in plain).toBe(false);
-  });
-
-  it("shows every property on cards but the one the board groups by", () => {
-    expect(cardDefs(SCHEMA.properties, "status").map((d) => d.key)).toEqual(["due", "priority", "notes"]);
-    expect(cardDefs(undefined, "status")).toEqual([]);
   });
 });

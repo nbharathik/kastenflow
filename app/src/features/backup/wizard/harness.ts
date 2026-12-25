@@ -39,6 +39,7 @@ export const check = (extra: Partial<RepoCheck> = {}): RepoCheck => ({
   protection: { state: "protected", reason: null },
   empty: false,
   content: "thisVault",
+  writable: true,
   ...extra,
 });
 

@@ -114,7 +114,7 @@ describe("the References table", () => {
     vault = new MemoryVault({ "library/a.md": PAGE });
     useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
     render(<ReferencesView />);
-    expect(await screen.findByRole("heading", { name: "Keep the papers you cite" })).toBeTruthy();
+    expect(await screen.findByText("Keep the papers you cite here.")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Add a paper…" })[0]!);
     expect(usePaperDialog.getState().request).not.toBeNull();
   });

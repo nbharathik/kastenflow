@@ -95,29 +95,42 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
   // A table reads the project's own columns (type, tags, times), and what its pages have besides.
   const tag = of === "tasks" ? (task?.name ?? TASK_TAG) : folder;
   const table = view.type === "table";
+  // "Clear" says what it did, with an Undo.
+  const change = (next: TagView, notice?: string) => {
+    onChange(next);
+    if (notice) useWorkspace.getState().toast(notice, { label: "Undo", run: () => (onChange(saved), true) });
+  };
+  const lead = (
+    <>
+      {before}
+      {view.scope === "vault" ? (
+        <span className="text-12 text-muted">Every page in the vault</span>
+      ) : (
+        view.type !== "calendar" && (
+          <Segmented
+            label="Show"
+            value={of}
+            choices={[
+              { value: "tasks", label: "Tasks" },
+              { value: "pages", label: "Pages" },
+            ]}
+            onChange={(next) => onChange(showing(saved, next))}
+          />
+        )
+      )}
+    </>
+  );
 
   return (
     <NoteHomeContext.Provider value={home}>
       <div className={`kasten-tagdb kasten-project-view${inPage ? " is-in-page" : ""}`} data-view={view.type}>
         {!inPage && (
           <div className="kasten-project-view-bar">
-            {before}
-            {view.scope === "vault" ? (
-              <span className="text-12 text-muted">Every page in the vault</span>
+            {missing.length > 0 ? (
+              lead
             ) : (
-              view.type !== "calendar" && (
-                <Segmented
-                  label="Show"
-                  value={of}
-                  choices={[
-                    { value: "tasks", label: "Tasks" },
-                    { value: "pages", label: "Pages" },
-                  ]}
-                  onChange={(next) => onChange(showing(saved, next))}
-                />
-              )
+              <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={change} find={{ query, onQuery: setQuery }} tabs={lead} />
             )}
-            {missing.length === 0 && <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} find={{ query, onQuery: setQuery }} />}
             {after}
           </div>
         )}
@@ -136,7 +149,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 notes={listed}
                 onChange={onChange}
                 project={folder}
-                bare
+                bare={inPage}
                 add={add}
                 foot={foot}
                 label={`${view.name} in ${titleOf(project)}`}

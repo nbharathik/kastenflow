@@ -10,6 +10,7 @@ import { askToSwitchVault } from "../../features/vaults/switch";
 import { useWorkspace } from "../../features/workspace/store";
 import { openSettingsAt } from "../../features/workspace/views/settings/jump";
 import { keyTitle } from "../../features/shortcuts/store";
+import { exampleOpen } from "../../lib/example";
 import { appInfo, inTauri } from "../../lib/api";
 import { laterPart } from "../../lib/later";
 import { said } from "../../lib/said";
@@ -30,7 +31,7 @@ function VaultMenu() {
   const client = useWorkspace((s) => s.client);
   const backup = useBackupSaid();
   const preview = client?.kind === "preview";
-  const name = preview ? "Preview" : (client?.label ?? "KastenFlow");
+  const name = exampleOpen() ? "Example" : preview ? "Preview" : (client?.label ?? "KastenFlow");
   const items: MenuEntry[] = [
     ...(backup ? [{ label: backup.label, title: backup.detail || backup.label, icon: icon(backup.tone === "ok" ? "circle-check" : backup.tone === "off" ? "upload" : "alert"), onSelect: showBackup }, "divider" as const] : []),
     ...(inTauri() ? [{ label: "Switch vault…", icon: icon("folder"), onSelect: askToSwitchVault }] : []),

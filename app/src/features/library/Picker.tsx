@@ -1,6 +1,6 @@
 import "../pages/editor/styles/tokens.css";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -52,6 +52,23 @@ export function useReturnFocus(): void {
   );
 }
 
+/** Rows drawn at once; typing narrows a longer list. */
+const MOST = 200;
+/** The least room between a panel and the edge of its pane. */
+const EDGE = 8;
+
+/** Keeps a panel over the bar inside its pane: one that would stand out at the right moves left. */
+export function useStaysInside(box: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const pane = el.closest(".kasten-pane")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+    const { left, right } = el.getBoundingClientRect();
+    const over = right + EDGE - pane.right;
+    if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+  }, [box]);
+}
+
 /** A small list above the bulk bar, filtered as you type; ↑ ↓ and Enter pick. */
 export function Picker({ label, placeholder, options, onPick, create, empty = "Nothing matches", within, onClose, below = false }: PickerProps) {
   const [text, setText] = useState("");
@@ -63,6 +80,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   useReturnFocus();
   // A browser tab's page beside the list steps aside while it is open.
   useOccludesElement(box);
+  useStaysInside(box);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -77,10 +95,17 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   }, [within]);
 
   const q = text.trim().toLowerCase();
-  const shown = (options ?? []).filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
+  const matching = (options ?? []).filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
+  const shown = matching.slice(0, MOST);
   const createLabel = create?.label(text.trim()) ?? null;
   const count = shown.length + (createLabel ? 1 : 0);
   const current = Math.min(active, Math.max(0, count - 1));
+
+  /** Goes to a row by key, and shows it where the list is longer than its box. */
+  function step(to: number) {
+    setActive(to);
+    document.getElementById(`${id}-${to}`)?.scrollIntoView({ block: "nearest" });
+  }
 
   function choose(index: number) {
     // The list is not there yet: what is typed may well be in it.
@@ -121,8 +146,8 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") onClose();
-            else if (event.key === "ArrowDown") setActive(Math.min(current + 1, count - 1));
-            else if (event.key === "ArrowUp") setActive(Math.max(current - 1, 0));
+            else if (event.key === "ArrowDown") step(Math.min(current + 1, count - 1));
+            else if (event.key === "ArrowUp") step(Math.max(current - 1, 0));
             else if (event.key === "Enter") choose(current);
             else return;
             // Esc closes the picker only, not the selection behind it.
@@ -144,6 +169,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
             {option.detail && <span className="shrink-0 text-12 text-muted">{option.detail}</span>}
           </Row>
         ))}
+        {matching.length > shown.length && <p className="px-2.5 py-2 text-12 text-muted">{(matching.length - shown.length).toLocaleString()} more. Type to find one.</p>}
         {createLabel && (
           <Row id={`${id}-${shown.length}`} active={current === shown.length} onHover={() => setActive(shown.length)} onClick={() => choose(shown.length)}>
             <span className="grid w-5 place-items-center text-muted" aria-hidden="true">

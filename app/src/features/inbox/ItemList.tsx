@@ -17,6 +17,7 @@ import { dragNotes } from "../workspace/drag";
 import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { Capture } from "../workspace/views/Capture";
+import { capturedWords, isFromPhone } from "./from-phone";
 import { deferredUntil } from "./queue";
 import { clockOf } from "./SourceLine";
 
@@ -32,13 +33,15 @@ interface Props {
   onLater(): void;
   /** Only what was caught this week is shown. */
   weekOnly: boolean;
+  /** How many came from the phone since the last look. */
+  fromPhone: number;
   /** The bar for what is picked. */
   children: ReactNode;
 }
 
 const pathOf = (note: NoteMeta) => note.path;
 
-export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekOnly, children }: Props) {
+export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekOnly, fromPhone, children }: Props) {
   const height = TALL[usePrefs((s) => s.contentDensity)] ?? TALL.comfortable;
   const today = dayFrom(0);
   const waiting = useMemo(() => queue.map(pathOf), [queue]);
@@ -60,6 +63,7 @@ export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekO
     <div className="inbox-left">
       <Capture quiet className="inbox-capture" onLeave={keys.focus} />
       <div className="inbox-list" data-scroll-list="" data-keep-scroll="inbox list">
+        {fromPhone > 0 && <p className="inbox-phone">{capturedWords(fromPhone)}</p>}
         <RowList label="Inbox" keys={keys} wash className="inbox-rows">
           <RowWindow ids={waiting} height={height}>
             {row}
@@ -97,5 +101,7 @@ function whenOf(note: NoteMeta, today: string): string {
 
 const Item = memo(function Item({ note, today, onDrag }: { note: NoteMeta; today: string; onDrag: (event: DragEvent<HTMLElement>) => void }) {
   const site = typeof note.props.site === "string" ? note.props.site : "";
-  return <Row id={note.path} title={titleOf(note)} detail={note.excerpt || site || "\u00a0"} facts={[<span key="when">{whenOf(note, today)}</span>]} draggable onDragStart={onDrag} />;
+  const when = <span key="when">{whenOf(note, today)}</span>;
+  const facts = isFromPhone(note) ? [<span key="phone">From your phone</span>, when] : [when];
+  return <Row id={note.path} title={titleOf(note)} detail={note.excerpt || site || "\u00a0"} facts={facts} draggable onDragStart={onDrag} />;
 });

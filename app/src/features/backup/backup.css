@@ -10,3 +10,67 @@
   text-align: center;
   user-select: all;
 }
+
+/* The sync card in Settings: the repository, how it stands, what to press. */
+.kasten-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 12px;
+  font-size: var(--text-13);
+}
+.kasten-sync-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.kasten-sync-lead {
+  flex: 1 1 16rem;
+}
+.kasten-sync-repo {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-14);
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kasten-sync-repo > svg {
+  color: var(--color-muted);
+}
+.kasten-sync-repo.is-link:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kasten-sync-facts,
+.kasten-sync-detail {
+  color: var(--color-muted);
+}
+.kasten-sync-facts {
+  font-size: var(--text-12);
+}
+.kasten-sync-state {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+/* The dot stands at the middle of the first line. */
+.kasten-sync-state > span {
+  margin-top: 6px;
+}
+.kasten-sync-state strong {
+  font-weight: 500;
+}
+.kasten-sync-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kasten-sync-tested:empty {
+  display: none;
+}

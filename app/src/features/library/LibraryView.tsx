@@ -3,7 +3,6 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { freeKey, inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { Button } from "../../ui/Button";
 import { FilterButton, FilterChips } from "../../ui/FilterChips";
-import { Icon } from "../../ui/Icon";
 import { SearchField } from "../../ui/SearchField";
 import { Segmented, type Choice } from "../../ui/Segmented";
 import { EmptyState } from "../../ui/States";
@@ -281,7 +280,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         )}
       </section>
 
-      {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
+      <BulkBar rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );
@@ -293,21 +292,8 @@ const MODES: Choice<Mode>[] = [
 ];
 
 function EmptyVault() {
-  const captureKey = useKeyLabel("new-card");
-  return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="library" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Your library is empty</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Every note you make shows up here. Start with a quick note: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
-      </p>
-      <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
-        New quick note
-      </button>
-    </div>
-  );
+  const keys = useKeyLabel("new-card");
+  return <EmptyState icon="library" title="Every note you make shows here as a card." action={{ label: "New quick note", run: () => captureCard(), keys: keys || undefined }} />;
 }
 
 /** Nothing to show says what hides the cards: a filter may still be on from another day. */

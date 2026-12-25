@@ -1,7 +1,6 @@
 // What the hub says when there is nothing to list: one sentence and one way on.
 
 import { Button } from "../../../ui/Button";
-import { Icon } from "../../../ui/Icon";
 import { EmptyState } from "../../../ui/States";
 
 export type EmptyKind = "none" | "archived" | "matches" | "error";
@@ -20,18 +19,7 @@ interface Props {
 
 export function HubEmpty({ kind, error, filters = 0, searched = "", onNew, onClear, onRetry }: Props) {
   if (kind === "none") {
-    return (
-      <div className="kasten-hub-empty" role="status">
-        <span className="kasten-hub-empty-mark" aria-hidden="true">
-          <Icon name="project" className="size-7" />
-        </span>
-        <h2>No projects yet</h2>
-        <p>A project keeps the pages, whiteboards and decks of one piece of work together, with a status you can see at a glance.</p>
-        <Button tone="primary" icon="plus" onClick={onNew}>
-          Create your first project
-        </Button>
-      </div>
-    );
+    return <EmptyState icon="project" title="No projects yet. A project keeps the pages, whiteboards and decks of one piece of work together." action={{ label: "Create your first project", run: onNew }} />;
   }
   if (kind === "error") {
     return (

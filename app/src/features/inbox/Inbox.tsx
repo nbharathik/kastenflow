@@ -26,7 +26,9 @@ import { useBoards } from "../boards/store";
 import { titleOf } from "../workspace/names";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
+import { inboxCards } from "../workspace/tree";
 import { asksBeforeTrash, bringBack, goThere, intoJournal, keepCard, makePage, makeTask, throwAway } from "./finishing";
+import { useNewFromPhone } from "./from-phone";
 import { isGoing, isSaving, undoAfter, undoNewestAfter, useGoing } from "./going";
 import { setReading, tagCard } from "./item-actions";
 import { ItemList } from "./ItemList";
@@ -66,6 +68,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
     return weekOnly ? caughtThisWeek(all, today) : all;
   }, [notes, today, going, weekOnly]);
   const later = useMemo(() => deferredFrom(notes, today).filter((n) => !isGoing(going, n)), [notes, today, going]);
+  const fromPhone = useNewFromPhone(useMemo(() => inboxCards(notes), [notes]));
   const shown = useMemo(() => (laterOpen ? [...queue, ...later] : queue), [queue, later, laterOpen]);
   const rows = useMemo(() => shown.map((n) => n.path), [shown]);
   const byPath = useMemo(() => new Map(shown.map((n) => [n.path, n])), [shown]);
@@ -251,7 +254,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
       more={[{ label: "Only this week", checked: weekOnly, onSelect: () => setWeekOnly((on) => !on) }]}
     >
       <div ref={root} className="inbox" data-narrow={narrow || undefined} data-open={(alone && item !== undefined) || undefined} data-empty={shown.length === 0 || undefined}>
-        <ItemList keys={keys} byPath={byPath} queue={queue} later={later} laterOpen={laterOpen} onLater={() => setLaterOpen((on) => !on)} weekOnly={weekOnly}>
+        <ItemList keys={keys} byPath={byPath} queue={queue} later={later} laterOpen={laterOpen} onLater={() => setLaterOpen((on) => !on)} weekOnly={weekOnly} fromPhone={fromPhone}>
           <PickedItems keys={keys} total={rows.length} asked={asked?.many ? asked : null} onAsked={() => setAsked(null)} onAct={(what) => act(what, keys.subjects())} onAll={() => menuAtRow(keys.subjects())} />
         </ItemList>
         {item ? (
