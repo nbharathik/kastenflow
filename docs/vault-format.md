@@ -67,6 +67,7 @@ ai:
     get_latest: auto          # auto (default), ask or manual
     fetch_interval: 15        # minutes between looks at the backup; 0 turns looking off
     keep_files: 7             # backup files kept in a folder, 3 to 60
+    plain_zip: false          # also a ZIP of the plain files beside each backup file
   ```
 - Missing keys take their defaults. Unknown keys are ignored when read and are kept, with comments and their order, when KastenFlow saves the file. Settings of the chat panel (how many chats the list keeps, how many may work at once) are not in this file: they belong to each computer.
 

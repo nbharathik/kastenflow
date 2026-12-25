@@ -106,6 +106,11 @@ const RULES: &[Rule] = &[
                 "the scratch repository a check made, and a half-built restore Kasten made, both in folders of its own",
             ),
             (
+                "crates/kasten-core/src/engine/backup_trial.rs",
+                1,
+                "the folder the backup was restored to for a moment to be compared, made by Kasten in the app's cache",
+            ),
+            (
                 "crates/kasten-core/src/history/fetch.rs",
                 2,
                 "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",

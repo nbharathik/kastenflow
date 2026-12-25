@@ -81,6 +81,8 @@ const RULES = {
   nameVersion: "pass",
   namedVersions: "pass",
   restoreVault: "pass",
+  projectBack: "pass",
+  restoreProjectTo: "pass",
   commitEdits: "pass",
   status: "pass",
   startHistory: "pass",

@@ -34,6 +34,15 @@ pub struct VaultRestore {
     pub commit: Option<String>,
 }
 
+/// What a restore does, file by file.
+#[derive(Debug, Default)]
+pub(super) struct PutBack {
+    /// Files that get the text they had then.
+    pub back: Vec<String>,
+    /// Files made since, which go to the trash.
+    pub away: Vec<String>,
+}
+
 /// What is said of a change that history does not hold.
 pub(super) fn no_change(rev: &str) -> Error {
     Error::Invalid(format!("No change {rev} in this vault's history"))
@@ -129,26 +138,42 @@ impl Kasten {
         self.commit_external()?;
         let then = history.files_at(rev)?;
         let current = history.files_at("HEAD")?;
-        let label = when(history, rev);
+        let kept = |path: &&String| path.starts_with(".trash/") || keep.contains(&path.as_str());
+        let away = current.iter().filter(|path| !then.contains(path));
+        let plan = PutBack {
+            back: then.iter().filter(|path| !kept(path)).cloned().collect(),
+            away: away.filter(|path| !kept(path)).cloned().collect(),
+        };
+        let message = format!("restore: vault to {}", when(history, rev));
+        self.write_back(actor, "restore_vault", message, rev, &plan, now)
+    }
+
+    /// Writes the files of a plan as they were at `rev`, and moves those made
+    /// since to the trash, as one commit.
+    pub(super) fn write_back(
+        &self,
+        actor: &Actor,
+        op: &str,
+        message: String,
+        rev: &str,
+        plan: &PutBack,
+        now: Instant,
+    ) -> Result<VaultRestore> {
+        let history = self.history_or_err()?;
         let (mut report, commit) =
-            self.apply_committing(actor, "restore_vault", false, now.millis, &[], |vault| {
+            self.apply_committing(actor, op, false, now.millis, &[], |vault| {
                 let mut report = VaultRestore::default();
                 // A folder of its own: what went to the trash a moment ago is
                 // not written over.
                 let stamp = free_stamp(vault, now);
                 // Every path is checked before anything is written.
-                for path in then.iter().chain(&current) {
-                    if !path.starts_with(".trash/") {
-                        vault.tracked_file(path)?;
-                    }
+                for path in plan.back.iter().chain(&plan.away) {
+                    vault.tracked_file(path)?;
                 }
                 // A restore that fails part way is put back, whole.
                 let mut done = Rollback::default();
                 let restored = (|| -> Result<()> {
-                    for path in &then {
-                        if path.starts_with(".trash/") || keep.contains(&path.as_str()) {
-                            continue;
-                        }
+                    for path in &plan.back {
                         let Some(bytes) = history.blob_at(rev, path)? else {
                             continue;
                         };
@@ -160,11 +185,7 @@ impl Kasten {
                         done.write(&file, &bytes, before)?;
                         report.written.push(path.clone());
                     }
-                    for path in current.iter().filter(|p| {
-                        !then.contains(p)
-                            && !p.starts_with(".trash/")
-                            && !keep.contains(&p.as_str())
-                    }) {
+                    for path in &plan.away {
                         let from = vault.tracked_file(path)?;
                         if !from.is_file() {
                             continue;
@@ -183,7 +204,7 @@ impl Kasten {
                 let mut paths = report.written.clone();
                 paths.extend(report.trashed.iter().cloned());
                 Ok(Change {
-                    message: format!("restore: vault to {label}"),
+                    message,
                     paths,
                     value: report,
                 })
