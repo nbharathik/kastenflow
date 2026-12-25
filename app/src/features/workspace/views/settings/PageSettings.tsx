@@ -16,7 +16,7 @@ const PEEKS: { id: PeekMode; label: string }[] = [
 const PROPS: { id: PropsFold; label: string }[] = [
   { id: "shown", label: "Shown" },
   { id: "folded", label: "Folded" },
-  { id: "auto", label: "Folded when more than 5" },
+  { id: "auto", label: "Folded when more than 3" },
 ];
 
 const FONTS: { id: PageFont; label: string }[] = [
@@ -48,13 +48,13 @@ export function PageSettings() {
           <WidthControl value={prefs.pageWidth} onChange={(pageWidth) => prefs.set({ pageWidth })} />
         </Row>
         <Switch id="pages.spellcheck" usual checked={prefs.spellcheck} onChange={(v) => prefs.set({ spellcheck: v })} />
-        <Row id="pages.propsFold" {...resetOf(prefs.propsFold, "auto", (propsFold) => prefs.set({ propsFold }))}>
+        <Row id="pages.propsFold" {...resetOf(prefs.propsFold, "folded", (propsFold) => prefs.set({ propsFold }))}>
           <Segmented label="Properties on pages" value={prefs.propsFold} options={PROPS} onChange={(propsFold) => prefs.set({ propsFold })} />
         </Row>
       </Group>
       <Group title="Opening pages" sub>
         <Switch id="pages.newTabs" usual={false} checked={prefs.newTabs} onChange={(v) => prefs.set({ newTabs: v })} />
-        <Row id="pages.peek" {...resetOf(prefs.peekMode, "center", (peekMode) => prefs.set({ peekMode }))}>
+        <Row id="pages.peek" {...resetOf(prefs.peekMode, "full", (peekMode) => prefs.set({ peekMode }))}>
           <Segmented label="Open pages from views in" value={prefs.peekMode} options={PEEKS} onChange={(peekMode) => prefs.set({ peekMode })} />
         </Row>
         <OpeningRows />

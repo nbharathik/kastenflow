@@ -59,6 +59,13 @@ describe("the layout of the presenter's view", () => {
     expect(item("Notes")?.getAttribute("aria-checked")).toBe("true");
     await act(async () => void item("Notes")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(has('[role="menu"]')).toBe(false);
+    // Closed, it leaves the keys to the talk, though its button has the focus.
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => void heard.push(event.key);
+    window.addEventListener("keydown", listen);
+    await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true })));
+    window.removeEventListener("keydown", listen);
+    expect([document.activeElement?.textContent, heard]).toEqual(["Layout", ["PageDown"]]);
   });
 
   it("hides a panel, and the others take its room, down to one splitter and then none", async () => {

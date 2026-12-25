@@ -3,13 +3,14 @@
 //! rewritten, as it is now. Nothing here forces a push or rewrites history.
 
 use super::Kasten;
+use super::push::words;
 use crate::backup::recovered::LOST;
-use crate::backup::{BackUpNow, BackupNotice, CarryOn, NotBackedUp};
+use crate::backup::{BackUpNow, BackupNotice, CarryOn, NOT_CONFIRMED, NotBackedUp};
 use crate::error::{Error, Result};
 use crate::history::{BEHIND, redacted};
 
 fn reason_for(err: &Error) -> NotBackedUp {
-    let text = err.to_string();
+    let text = words(err);
     if text.contains(BEHIND) {
         NotBackedUp::Behind
     } else if text.contains(LOST) {
@@ -68,9 +69,7 @@ impl Kasten {
     pub fn carry_on_with_backup(&self) -> Result<CarryOn> {
         let history = self.history_or_err()?;
         let Some(url) = self.confirmed_remote() else {
-            return Err(Error::Invalid(
-                "The backup is not confirmed on this computer yet".into(),
-            ));
+            return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         if !self.state().backup.lost_for(&url) {
             return Err(Error::Invalid(

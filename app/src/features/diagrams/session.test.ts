@@ -116,7 +116,7 @@ describe("a diagram's conversation with the editor", () => {
     expect((await t.vault.diagram(path)).preview).toBe("missing");
     expect(t.posted.filter((a) => a.action === "export")).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1200);
-    expect(t.posted.filter((a) => a.action === "export")).toEqual([{ action: "export", format: "xmlsvg", embedImages: true, border: 10, background: "#ffffff", theme: "light" }]);
+    expect(t.posted.filter((a) => a.action === "export")).toEqual([{ action: "export", format: "xmlsvg", embedImages: true, border: 10, background: "#ffffff", theme: "light", asked: 1 }]);
     const file = await t.vault.diagram(path);
     expect(file.preview).toBe("fresh");
     expect(textOfDataUri(dataUri(svgOf("x")))).toContain("<svg");
@@ -200,7 +200,7 @@ describe("a diagram's conversation with the editor", () => {
     expect(t.posted.at(-1)).toEqual({ action: "load", xml: XML, autosave: 0, dark: 0 });
     t.session.handle({ event: "load" });
     await vi.advanceTimersByTimeAsync(10);
-    expect(t.posted.at(-1)).toEqual({ action: "export", format: "png", scale: 1.5, border: 10, background: "#ffffff" });
+    expect(t.posted.at(-1)).toEqual({ action: "export", format: "png", scale: 1.5, border: 10, background: "#ffffff", asked: 1 });
     expect(t.pngs).toHaveLength(1);
     expect(new TextDecoder().decode(t.pngs[0]!)).toBe("PNG!");
     expect(t.done).toEqual([true]);
@@ -277,12 +277,35 @@ describe("a diagram's conversation with the editor", () => {
     expect(t.statuses.at(-1)).toEqual({ kind: "copy", path: copy });
     expect((await t.vault.diagram(path)).xml).toContain("theirs");
     expect((await t.vault.diagram(copy)).xml).toContain("mine");
+    // All of it is in the copy: nothing is left to save.
+    expect(t.session.unsaved).toBe(false);
     // The next change goes to the copy, on top of what it holds, with no second conflict.
     t.edit(oneLine("mine again"));
     await vi.advanceTimersByTimeAsync(900);
     expect(t.moved).toHaveLength(1);
     expect((await t.vault.diagram(copy)).xml).toContain("mine again");
     expect((await t.vault.diagram(path)).xml).toContain("theirs");
+  });
+
+  it("does not take a change for saved when only its picture was asked for and that failed", async () => {
+    const t = setup();
+    const { path } = await t.ready;
+    t.session.handle({ event: "load" });
+    const real = t.vault.saveDiagram.bind(t.vault);
+    let fail = true;
+    t.vault.saveDiagram = async (...args) => {
+      if (fail) throw new Error("The disk is full");
+      return real(...args);
+    };
+    t.edit(oneLine("drawn"));
+    // The source and then the picture with the source in it: neither lands.
+    await t.session.flush();
+    expect(t.session.unsaved).toBe(true);
+    fail = false;
+    t.session.closing();
+    await t.session.flush();
+    expect(t.session.unsaved).toBe(false);
+    expect((await t.vault.diagram(path)).xml).toContain("drawn");
   });
 
   it("tells a failed save and tries again with the next change", async () => {
@@ -322,9 +345,12 @@ describe("a diagram's conversation with the editor", () => {
     t.session.handle({ event: "load" });
     t.edit(oneLine("late"));
     t.session.dispose();
-    await vi.advanceTimersByTimeAsync(5000);
     t.session.handle({ event: "autosave", xml: oneLine("later") });
+    await vi.advanceTimersByTimeAsync(4900);
     expect((await t.vault.diagram(path)).xml).toBe(XML);
+    // What had not been written yet is kept, and written a little later without the editor.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await t.vault.diagram(path)).xml).toContain('value="late"');
   });
 });
 

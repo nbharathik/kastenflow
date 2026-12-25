@@ -26,7 +26,7 @@ import { SourceStrip } from "../../sources/SourceStrip";
 import { titleOf } from "../names";
 import { usePrefs, type PageFont } from "../prefs";
 import { useWorkspace } from "../store";
-import { usePaneId } from "../pane-context";
+import { usePaneId, useTabId } from "../pane-context";
 import { isArchived } from "../project-order";
 import { movable, noteAt } from "../tree";
 import { ArchivedBanner } from "./ArchivedBanner";
@@ -90,7 +90,10 @@ export function NotePage({
   peek?: boolean;
   linksOpen?: LinkHow;
 }) {
-  const { loaded, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path);
+  const own = useTabId();
+  /** The tab whose page this is; a page in a peek, a card or a feed is not a place of its own. */
+  const tab = compact || headless || peek ? null : own;
+  const { loaded, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
   if (error) return <p className="kasten-note-message">This page could not be opened: {error}</p>;
   if (!loaded || !session.current) return <Wait view label="Opening the page" />;
   return (
@@ -106,6 +109,7 @@ export function NotePage({
       headless={headless}
       peek={peek}
       linksOpen={linksOpen}
+      tab={tab}
     />
   );
 }
@@ -121,10 +125,11 @@ interface LoadedPageProps {
   headless: boolean;
   peek: boolean;
   linksOpen: LinkHow;
+  tab: string | null;
 }
 type LoadedNoteReload = ReturnType<typeof useNoteSession>["reload"];
 
-function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen }: LoadedPageProps) {
+function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen, tab }: LoadedPageProps) {
   const { note } = loaded;
   const journal = note.meta.kind === "journal";
   const editor = useRef<PageEditorHandle | null>(null);
@@ -186,8 +191,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text);
 
-  const { body: typed, onBody, onSaveFailed, editorReady, onReady } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot });
-  const { header, freshPage, onHeader, onTitleDone } = usePageHeader(loaded, session, journal, editor);
+  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
   // Only what reads the text draws again as it is typed: the section strip,
@@ -231,7 +236,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   return (
     <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
-      <div className="kasten-page-main">
+      <div className="kasten-page-main" onScroll={onScroll}>
         {smartOn && (
           <div className="kasten-smart-notes-bar">
             {smartOff ? <SmartOffLine page={session.path} /> : <SmartTabs side="notes" onSide={setSide} />}
@@ -245,8 +250,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onChange={onHeader}
             onEnterBody={() => editor.current?.focusStart()}
             onTitleDone={journal ? undefined : onTitleDone}
+            onTitlePaste={onTitlePaste}
             titleReadOnly={journal || session.path.startsWith("templates/")}
-            autoFocusTitle={freshPage && !journal && !compact}
+            autoFocusTitle={freshPage && !journal && !compact && loaded.keep?.caret == null}
             place={placeName !== null ? { label: placeName, onMove: () => useShell.getState().setMoving(session.path) } : undefined}
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}
@@ -268,7 +274,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           <PageEditor body={loaded.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
-          {!compact && <PageFooter note={live} client={client} />}
+          {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}

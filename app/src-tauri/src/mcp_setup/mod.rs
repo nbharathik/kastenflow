@@ -166,7 +166,8 @@ fn write_whole(file: &Path, text: &str) -> std::io::Result<()> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let fresh = file.with_file_name(format!("{name}.kastenflow-new"));
-    let done = std::fs::write(&fresh, text).and_then(|()| std::fs::rename(&fresh, file));
+    let done =
+        std::fs::write(&fresh, text).and_then(|()| kasten_core::in_use::rename(&fresh, file));
     if done.is_err() {
         let _ = std::fs::remove_file(&fresh);
     }

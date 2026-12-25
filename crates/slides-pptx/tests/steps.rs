@@ -1,5 +1,5 @@
 //! A slide with steps in the file: a slide for each state, drawn as the editor draws that
-//! step, with its title and notes saying which, and the flags, sections and links that go
+//! step, with its title and its tag saying which, and the flags, sections and links that go
 //! with its slide.
 
 mod common;
@@ -62,6 +62,16 @@ fn notes_xml(package: &Package, number: usize) -> Option<String> {
         .parts
         .get(&format!("ppt/notesSlides/notesSlide{number}.xml"))
         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// What the tag of a page says: the slide it is, and which page of it.
+fn tag_of(package: &Package, number: usize) -> String {
+    let name = format!("ppt/tags/tag{number}.xml");
+    inspect::elements(&name, &package.parts[&name])
+        .into_iter()
+        .find(|(element, _)| element == "p:tag")
+        .map(|(_, attributes)| attributes["val"].clone())
+        .unwrap_or_default()
 }
 
 fn shows(xml: &str, words: &str) -> bool {
@@ -130,7 +140,7 @@ fn a_title_says_which_page_it_is_in_the_file_only() {
 }
 
 #[test]
-fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
+fn each_page_has_the_slides_notes_as_they_are_and_a_tag_naming_the_page() {
     let Fixture {
         deck,
         stepped,
@@ -140,24 +150,20 @@ fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
     for step in 0..=3 {
         let notes = notes_xml(&package, 3 + step).unwrap_or_default();
         assert!(shows(&notes, "Say hello."), "{notes}");
-        assert!(
-            shows(&notes, &format!("[kasten {stepped} step {}/4]", step + 1)),
-            "{notes}"
+        assert!(!notes.contains("kasten"), "nothing else to read: {notes}");
+        assert_eq!(
+            tag_of(&package, 3 + step),
+            format!("{stepped} step {}/4", step + 1)
         );
-        assert!(
-            notes.find("Say hello.") < notes.find("[kasten"),
-            "the marker comes last"
-        );
+        assert!(slide_xml(&package, 3 + step).contains("<p:custDataLst><p:tags r:id="));
     }
-    // A slide with no notes of its own has a page that holds only the marker naming it.
-    let bare = notes_xml(&package, 2).unwrap_or_default();
-    assert!(
-        shows(&bare, &format!("[kasten {plain}]")) && !bare.contains("step"),
-        "{bare}"
-    );
+    assert_eq!(tag_of(&package, 2), plain);
     for other in [1, 2, 7] {
-        let notes = notes_xml(&package, other).unwrap_or_default();
-        assert!(!shows(&notes, "Say hello."), "slide {other}: {notes}");
+        assert_eq!(
+            notes_xml(&package, other),
+            None,
+            "slide {other} has no notes"
+        );
     }
     let without = export(
         &deck,
@@ -167,20 +173,8 @@ fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
         },
     );
     assert!(without.parts.keys().all(|name| !name.contains("notes")));
+    assert_eq!(tag_of(&without, 3), format!("{stepped} step 1/4"));
     assert_eq!(problems(&without), Vec::<String>::new());
-}
-
-#[test]
-fn a_slide_with_steps_and_no_notes_still_has_the_marker() {
-    let mut b = Builder::new("Light", "Bare", 5);
-    let slide = b.slide("title-only", json!({ "title": "Bare" }));
-    b.apply("set_slide_steps", json!({ "slide": slide.id, "steps": 1 }));
-    let package = export(&b.deck(), &Options::default());
-    let notes = notes_xml(&package, 3).unwrap_or_default();
-    assert!(
-        shows(&notes, &format!("[kasten {} step 2/2]", slide.id)),
-        "{notes}"
-    );
 }
 
 #[test]
@@ -290,12 +284,8 @@ fn final_writes_one_slide_for_each_slide_in_the_state_after_the_last_click() {
         "no suffix on the one slide"
     );
     let notes = notes_xml(&package, 3).unwrap_or_default();
-    assert!(
-        shows(&notes, "Say hello.")
-            && shows(&notes, &format!("[kasten {id}]"))
-            && !notes.contains("step "),
-        "the one slide is named, and no page of it: {notes}"
-    );
+    assert!(shows(&notes, "Say hello."), "{notes}");
+    assert_eq!(tag_of(&package, 3), id, "the slide, and no page of it");
     assert_eq!(problems(&package), Vec::<String>::new());
 }
 

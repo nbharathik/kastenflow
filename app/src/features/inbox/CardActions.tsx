@@ -10,6 +10,7 @@ import { useWorkspace } from "../workspace/store";
 import { tagCounts } from "../workspace/tree";
 import { lineIcon } from "../../ui/glyph";
 import { Icon } from "../../ui/Icon";
+import { still } from "../workspace/undo";
 
 const button = "ui-btn";
 
@@ -48,12 +49,16 @@ function Opener({ label, icon, open, hint, compact, onClick }: { label: string; 
 export async function tagCard(path: string, tag: string): Promise<void> {
   const { client, noteChanged, toast } = useWorkspace.getState();
   if (!client) return;
-  const change = async (add: string[], remove: string[]) => noteChanged((await client.setTags(path, add, remove)).meta);
+  const change = async (add: string[], remove: string[]) => {
+    const { meta } = await client.setTags(path, add, remove);
+    noteChanged(meta);
+    return meta;
+  };
   try {
-    await change([tag], []);
-    toast(`Tagged #${tag}`, { label: "Undo", run: () => void change([], [tag]).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err))) });
+    const saved = await change([tag], []);
+    toast(`Tagged #${tag}`, { label: "Undo", run: () => change([], [tag]), fits: () => still(saved, (n) => n.tags), again: () => change([tag], []) });
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }
 
@@ -112,10 +117,14 @@ export function BoardAction({ path, open, onOpen, onClose, hint, compact }: Acti
       // Undo takes the new card off the board again; the note stays.
       toast(`Added to “${title}”`, {
         label: "Undo",
-        run: () => void client.boardApply(board, [{ kind: "remove", ids: added.created }]).then(() => toast(`Took it off “${title}”`), (err: unknown) => toast(err instanceof Error ? err.message : String(err))),
+        run: async (say) => {
+          await client.boardApply(board, [{ kind: "remove", ids: added.created }]);
+          say(`Took it off “${title}”`);
+          return true;
+        },
       });
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 
@@ -137,7 +146,7 @@ export function BoardAction({ path, open, onOpen, onClose, hint, compact }: Acti
               if (!title || !client) return;
               void client.createBoard(title, null).then(
                 (board) => put(board, title),
-                (err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err)),
+                (err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed"),
               );
             },
           }}

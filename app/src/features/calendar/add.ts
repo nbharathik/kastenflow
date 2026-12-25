@@ -58,7 +58,7 @@ export async function addOnDay(kind: AddKind, day: string, title: string, { scop
       const journal = await client.append(path, `- [ ] ${title.replace(/\s+/g, " ")} @${day}`);
       useWorkspace.getState().noteChanged(journal.meta);
     } catch (err) {
-      ws.toast(message(err));
+      ws.toast(message(err), "failed");
       return false;
     }
     ws.toast(`Added a to-do on ${when}`, { label: "Open", run: () => ws.openPath(path, "peek") });

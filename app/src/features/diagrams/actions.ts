@@ -8,19 +8,20 @@ import { pluginOff, turnPluginOn } from "../../plugins/off";
 import { usePrefs } from "../workspace/prefs";
 import { flushOpenPage, reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace, type OpenHow } from "../workspace/store";
+import type { Say } from "../workspace/undo";
 import { stemOfTitle, titleOfPath, validTitle } from "./names";
 import { diagramChanged, useDiagrams } from "./store";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Runs a vault call, showing its error as a notice instead of throwing. */
-async function attempt<T>(run: (client: VaultClient) => Promise<T>): Promise<T | null> {
+async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = useWorkspace.getState().toast, again?: () => unknown): Promise<T | null> {
   const client = useWorkspace.getState().client;
   if (!client) return null;
   try {
     return await run(client);
   } catch (err) {
-    useWorkspace.getState().toast(message(err));
+    say(message(err), { failed: true, again });
     return null;
   }
 }
@@ -50,7 +51,7 @@ function follow(moves: readonly (readonly [string, string])[], relinked: readonl
 }
 
 /** A new title: both files take the name, and every embed, link and card that named the file follows. */
-export async function renameDiagram(path: string, title: string): Promise<string | null> {
+export async function renameDiagram(path: string, title: string, say: Say = useWorkspace.getState().toast): Promise<string | null> {
   if (!validTitle(title)) {
     useWorkspace.getState().toast("A title needs some text and no [ ] or | characters");
     return null;
@@ -58,12 +59,12 @@ export async function renameDiagram(path: string, title: string): Promise<string
   if (stemOfTitle(title.trim()) === stemOfTitleOfPath(path)) return path;
   const was = titleOfPath(path);
   await flushOpenPage();
-  const moved = await attempt((c) => c.renameDiagram(path, title));
+  const moved = await attempt((c) => c.renameDiagram(path, title), say, () => renameDiagram(path, title));
   if (!moved) return null;
   follow(moved.moves, moved.relinked);
   diagramChanged(path);
   diagramChanged(moved.path);
-  useWorkspace.getState().toast(`Renamed “${was}” to “${titleOfPath(moved.path)}”`, { label: "Undo", run: () => void renameDiagram(moved.path, was) });
+  say(`Renamed “${was}” to “${titleOfPath(moved.path)}”`, { label: "Undo", run: (say) => renameDiagram(moved.path, was, say), fits: () => useDiagrams.getState().list.some((d) => d.path === moved.path) });
   return moved.path;
 }
 
@@ -72,7 +73,7 @@ const stemOfTitleOfPath = (path: string) => stemOfTitle(titleOfPath(path));
 /** Moves a diagram to a project folder, or with null to the library. */
 export async function moveDiagram(path: string, project: string | null, where: string): Promise<string | null> {
   await flushOpenPage();
-  const moved = await attempt((c) => c.moveDiagram(path, project));
+  const moved = await attempt((c) => c.moveDiagram(path, project), undefined, () => moveDiagram(path, project, where));
   if (!moved) return null;
   follow(moved.moves, moved.relinked);
   diagramChanged(path);

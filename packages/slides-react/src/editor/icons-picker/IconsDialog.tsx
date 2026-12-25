@@ -32,7 +32,7 @@ export function IconsDialog({ session, onClose }: DialogProps): JSX.Element {
       const made = await insertIcon(session, icon.name, { color }, units);
       if (made !== undefined) onClose();
     } catch {
-      session.host.notify?.("The icon could not be kept.");
+      session.host.notify?.("The icon could not be kept.", "failed");
     } finally {
       setBusy(false);
     }

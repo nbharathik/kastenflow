@@ -1,10 +1,12 @@
-import { type Deck, type Element, type Slide, citationOrder, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
+import { type Deck, type Element, type Slide, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalStore } from "react";
 
 import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
+import { citedOrder, holdsCitation } from "./citations.ts";
 import type { HiddenCell, ImageUrl, RenderCx, SlideMode } from "./context.ts";
 import { ElementView } from "./ElementView.tsx";
+import { EXPANDED, needsEngine, useEngine } from "./engine.ts";
 import { footerElements } from "./footer.ts";
 import { withoutHiddenAudio } from "./hidden-audio.ts";
 import { classes } from "./format.ts";
@@ -51,17 +53,18 @@ function sectionOf(deck: Deck, slide: Slide): string {
   return "";
 }
 
-/** The composites that are drawn as the primitives they expand to. A formula is not one of them: KaTeX draws it (see `MathView`). */
-const EXPANDED = new Set(["code", "chat", "token-probs", "card-grid", "citation", "step-label", "embed", "video", "chart", "timer", "qr", "audio"]);
-
-/** The elements with each composite (code, a chat ...) replaced by the group of the primitives it is drawn with, in groups too. */
-function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined): Element[] {
-  return elements.map((element) => {
+/**
+ * The elements with each composite (code, a chat ...) replaced by the group of the primitives it is drawn with, in groups too. While the
+ * engine that writes them out is on its way (`waiting`) they are left out: they come in with it, a moment later.
+ */
+function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, waiting: boolean): Element[] {
+  return elements.flatMap((element) => {
     if (element.type === "group") {
-      const children = drawn(element.children, slide, theme, order);
-      return children.some((child, i) => child !== element.children[i]) ? { ...element, children } : element;
+      const children = drawn(element.children, slide, theme, order, waiting);
+      return children.length !== element.children.length || children.some((child, i) => child !== element.children[i]) ? { ...element, children } : element;
     }
     if (!EXPANDED.has(element.type)) return element;
+    if (waiting) return [];
     try {
       return expandComposite(theme, slide.layout, element, order) ?? element;
     } catch {
@@ -70,11 +73,6 @@ function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"],
     }
   });
 }
-
-const drawnElements = (slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, mode: SlideMode): Element[] => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order);
-
-/** Whether a citation is among these elements, in groups too. */
-const holdsCitation = (elements: readonly Element[]): boolean => elements.some((element) => element.type === "citation" || (element.type === "group" && holdsCitation(element.children)));
 
 /** Whether an element shows the number of its slide. */
 const showsSlideNumber = (element: Element): boolean =>
@@ -115,8 +113,9 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   const masterCx = useMemo<RenderCx>(() => ({ ...cx, master: true }), [cx]);
   // A citation is written from the page's bibliography and numbered as the whole deck numbers its works: it is drawn again when either changes.
   const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
-  const order = holdsCitation(slide.elements) ? citationOrder(deck) : undefined;
-  const elements = useMemo(() => drawnElements(slide, theme, order, mode), [slide, theme, order, references, mode]);
+  const engine = useEngine(needsEngine(slide.elements));
+  const order = holdsCitation(slide.elements) ? citedOrder(deck) : undefined;
+  const elements = useMemo(() => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order, engine === "loading"), [slide, theme, order, references, mode, engine]);
 
   const backgroundImage = background?.image ? (imageUrl ? imageUrl(background.image) : background.image) : undefined;
   // The slide number the theme draws is the deck's choice (Slide > Slide numbers), in the editor as much as for the audience.

@@ -8,7 +8,10 @@ import { useState } from "react";
 import { relativeTime } from "../../lib/dates";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
+import { restoreFrom } from "../workspace/restore-from";
 import { useWorkspace } from "../workspace/store";
+import { inTrash } from "../workspace/undo";
+import { undoMany } from "../workspace/undo-many";
 import { useMapStatus } from "./map-live";
 import { useBoards } from "./store";
 
@@ -22,7 +25,7 @@ export function MapChip({ path }: { path: string }) {
 
   const trashCopies = async () => {
     setBusy(true);
-    const { trash, restore, toast } = useWorkspace.getState();
+    const { client, trash, toast } = useWorkspace.getState();
     const trashed: string[] = [];
     for (const copy of copies) {
       const gone = await trash(copy.path, true);
@@ -31,7 +34,16 @@ export function MapChip({ path }: { path: string }) {
     setBusy(false);
     setAsking(false);
     void useBoards.getState().load();
-    if (trashed.length > 0) toast(`Moved ${trashed.length} extra ${trashed.length === 1 ? "copy" : "copies"} to the trash`, { label: "Undo", run: () => trashed.forEach((t) => void restore(t)) });
+    if (trashed.length > 0) toast(`Moved ${trashed.length} extra ${trashed.length === 1 ? "copy" : "copies"} to the trash`, {
+        label: "Undo",
+        run: undoMany(trashed, {
+          name: () => title,
+          back: async (to) => (await inTrash(to)) && Boolean(await restoreFrom(client!, to)),
+          did: "restored",
+          gone: "was already back",
+          then: () => useBoards.getState().load(),
+        }),
+      });
   };
 
   return (

@@ -29,7 +29,7 @@ export function OpeningRows() {
           ))}
         </select>
       </Row>
-      <Row id="pages.right" {...resetOf(prefs.rightReplaces, true, (rightReplaces) => prefs.set({ rightReplaces }))}>
+      <Row id="pages.right" {...resetOf(prefs.rightReplaces, false, (rightReplaces) => prefs.set({ rightReplaces }))}>
         <Segmented label="Open to the right" value={prefs.rightReplaces ? "replace" : "add"} options={[...RIGHT]} onChange={(value) => prefs.set({ rightReplaces: value === "replace" })} />
       </Row>
       <Row id="pages.keepTabs" {...resetOf(prefs.keepTabs, KEEP_DEFAULT, (keepTabs) => prefs.set({ keepTabs }))}>

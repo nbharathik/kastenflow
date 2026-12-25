@@ -23,14 +23,17 @@ const EVENT: &str = "kasten://present";
 const WIDTH: f64 = 1180.0;
 const HEIGHT: f64 = 780.0;
 
-/// The kinds of message the two windows exchange: the presenter asking for the deck, the deck, a position, the talk being a rehearsal,
-/// the show's heartbeat, the presenter asking for the show to end, the presenter asking for the show to change screens, and a window closing.
-/// Also an edit of the deck while the show runs (what changed, not the whole deck), a video that played, paused or sought, the laser's
-/// place on the slide, ink drawn, taken back or cleared, and the presenter's toolbar changing how the show looks (white screen,
-/// hidden cursor, slide numbers, loop, auto-advance).
-const KINDS: [&str; 13] = [
+/// The kinds of message the two windows exchange, the same as `PresentMessage` in packages/slides-react/src/present/sync.ts lists (a
+/// kind missing here would be dropped without a word, so a test below holds the two lists together): the presenter asking for the
+/// deck, the deck, a position, the talk being a rehearsal, the show's heartbeat, the presenter asking for the show to end or to
+/// change screens, and a window closing. Also an edit of the deck while the show runs (what changed, not the whole deck), a video
+/// that played, paused or sought, the laser's place on the slide, ink drawn, taken back or cleared, the presenter's mouse over the
+/// slide and a click there, a picture shown large or put away, and the presenter's toolbar changing how the show looks (white
+/// screen, hidden cursor, slide numbers, loop, auto-advance), and a note for the person presenting. The last is this file's own word
+/// that a message was too large.
+const KINDS: [&str; 18] = [
     "hello", "deck", "state", "rehearse", "beat", "end", "screen", "bye", "edit", "media",
-    "pointer", "ink", "look",
+    "pointer", "ink", "cursor", "click", "zoom", "look", "note", "toolarge",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.
@@ -95,13 +98,23 @@ pub fn in_address(path: &str) -> String {
     out
 }
 
-/// Whether a message is one the two windows exchange: an object of a known kind that is not too large.
+/// Whether a message is one the two windows exchange: an object of a known kind.
 pub fn is_message(message: &Value) -> bool {
-    let known = message
+    message
         .get("type")
         .and_then(Value::as_str)
-        .is_some_and(|kind| KINDS.contains(&kind));
-    known && message.to_string().len() <= MAX_BYTES
+        .is_some_and(|kind| KINDS.contains(&kind))
+}
+
+/// Whether a message is small enough to be passed on.
+fn fits(message: &Value) -> bool {
+    message.to_string().len() <= MAX_BYTES
+}
+
+/// What a window hears in place of a message for it that was too large to pass on. Without it the presenter's window would go on
+/// waiting for a deck that never comes.
+fn too_large() -> Value {
+    json!({ "type": "toolarge" })
 }
 
 fn rect_of(window: &WebviewWindow) -> Option<Rect> {
@@ -190,6 +203,7 @@ fn gone_word(window: u64) -> Value {
 #[tauri::command(async)]
 pub fn open_presenter(app: AppHandle, deck_path: String) -> Result<u64, String> {
     if let Some(open) = app.get_webview_window(PRESENTER) {
+        let _ = open.unminimize();
         let _ = open.show();
         let _ = open.set_focus();
         return Ok(CURRENT.load(Ordering::SeqCst));
@@ -212,13 +226,21 @@ pub fn open_presenter(app: AppHandle, deck_path: String) -> Result<u64, String> 
     Ok(number)
 }
 
-/// Passes a message from one of the two windows to the other.
+/// Passes a message from one of the two windows to the other. One that is too large is not passed on, and the other window is told so.
 #[tauri::command]
 pub fn presenter_post(app: AppHandle, window: Window, message: Value) -> Result<(), String> {
     if !is_message(&message) {
         return Err("That is not a message between the presenting windows".into());
     }
-    app.emit_to(peer_of(window.label()), EVENT, message)
+    let peer = peer_of(window.label());
+    if !fits(&message) {
+        let _ = app.emit_to(peer, EVENT, too_large());
+        return Err(format!(
+            "The message is larger than the {} MB the presenting windows can pass",
+            MAX_BYTES >> 20
+        ));
+    }
+    app.emit_to(peer, EVENT, message)
         .map_err(|err| err.to_string())
 }
 
@@ -324,6 +346,37 @@ mod tests {
             address_of("projects/talk/decks/My deck.deck"),
             "presenter.html?presenter=projects/talk/decks/My%20deck.deck"
         );
+    }
+
+    /// The kinds the windows' own list names: the `type` of every message in `PresentMessage`.
+    fn kinds_the_windows_name() -> Vec<&'static str> {
+        let source = include_str!("../../../packages/slides-react/src/present/sync.ts");
+        let list = source
+            .split("export type PresentMessage =")
+            .nth(1)
+            .and_then(|rest| rest.split("export interface").next())
+            .expect("sync.ts lists the messages");
+        list.split("{ type: \"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect()
+    }
+
+    #[test]
+    fn every_kind_the_windows_have_is_passed_on_and_no_other() {
+        let mut theirs = kinds_the_windows_name();
+        theirs.sort_unstable();
+        let mut ours = KINDS.to_vec();
+        ours.sort_unstable();
+        assert_eq!(ours, theirs);
+    }
+
+    #[test]
+    fn a_message_that_is_too_large_stays_and_the_word_for_it_passes() {
+        let deck = json!({ "type": "deck", "deck": { "title": "x".repeat(MAX_BYTES) } });
+        assert!(is_message(&deck));
+        assert!(!fits(&deck));
+        assert!(is_message(&too_large()) && fits(&too_large()));
     }
 
     #[test]

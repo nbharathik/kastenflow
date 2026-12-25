@@ -6,6 +6,7 @@
 
 import type { Deck, Issue } from "@kasten-slides/wasm";
 
+import { type ExportJob, eachOf } from "../../export/job.ts";
 import { lintOf } from "../lint/service.ts";
 import type { SlidesHost } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -16,7 +17,7 @@ import type { PreflightFormat, PreflightIssue, PreflightOptions, PreflightReport
 /** The lint rules a check before leaving is about. What is merely untidy (overlaps, small type, contrast) is the Lint dialog's. */
 const LINT_RULES = ["text-overflow", "off-slide", "font-missing", "unresolved-citation", "broken-link"];
 
-/** How many pictures are asked of the host at once. */
+/** How many web addresses are asked at once. */
 const AT_ONCE = 8;
 
 /** The name of a path in the host's store, for a sentence. */
@@ -61,13 +62,16 @@ function fromLint(issue: Issue, n: number): PreflightIssue | null {
 }
 
 /** Pictures and stills the host no longer holds. */
-async function missingPictures(host: SlidesHost, uses: readonly PictureUse[]): Promise<PreflightIssue[]> {
+async function missingPictures(host: SlidesHost, uses: readonly PictureUse[], { format, job }: { format: PreflightFormat; job?: ExportJob | undefined }): Promise<PreflightIssue[]> {
+  const result = format === "present" ? "the slide" : "the file";
   const local = uses.filter((use) => !isRemote(use.path));
-  const paths = [...new Set(local.map((use) => use.path))];
-  const answers = new Map(await inBatches(paths, async (path) => [path, await holds(host, path)] as const));
+  const gone = new Set<string>();
+  await eachOf([...new Set(local.map((use) => use.path))], "Checking the pictures", async (path) => {
+    if ((await holds(host, path)) === false) gone.add(path);
+  }, job);
   const issues: PreflightIssue[] = [];
   for (const use of local) {
-    if (answers.get(use.path) !== false) continue;
+    if (!gone.has(use.path)) continue;
     const where = use.slide === null ? "The theme's picture" : use.poster ? "The still" : "The picture";
     issues.push({
       id: `missing-image|${use.slide ?? ""}|${use.element ?? ""}|${use.path}`,
@@ -75,8 +79,9 @@ async function missingPictures(host: SlidesHost, uses: readonly PictureUse[]): P
       rule: "missing-image",
       slide: use.slide,
       element: use.element,
-      message: `${where} “${nameOf(use.path)}” is not in the host's pictures any more.`,
-      hint: use.poster ? "Choose another still, or take the poster off: the file would show a panel with the address instead." : "Put the picture back, choose another, or delete the box: the file would show a grey box.",
+      message: `${where} “${nameOf(use.path)}” is not there any more.`,
+      hint: use.poster ? `Choose another still, or take the poster off: ${result} would show a panel with the address instead.` : `Put the picture back, choose another, or delete the box: ${result} would show a grey box.`,
+      ...(use.poster ? { about: "still" as const } : {}),
     });
   }
   return issues;
@@ -112,6 +117,7 @@ async function missingPages(host: SlidesHost, deck: Deck, unchecked: string[]): 
       element: use.element,
       message: use.how === "link" ? `This link goes to “${nameOf(use.path)}”, which is not in your notes any more.` : `This was made from “${nameOf(use.path)}”, which is not in your notes any more; it keeps what the page said.`,
       hint: use.how === "link" ? "Choose another page, or take the link off." : "It cannot be updated from the page. Break the link to stop being asked.",
+      ...(use.how === "link" ? { about: "link" as const } : {}),
     });
   }
   return issues;
@@ -185,7 +191,7 @@ export async function runPreflight(session: EditorSession, host: SlidesHost, for
     for (const skipped of snapshot.skipped) if (rules.has(skipped.rule)) unchecked.push(`${skipped.rule}: ${skipped.reason}`);
   }
 
-  found.push(...(await missingPictures(host, picturesOf(deck))));
+  found.push(...(await missingPictures(host, picturesOf(deck), { format, job: options.job })));
   found.push(...(await missingPages(host, deck, unchecked)));
   found.push(...needPosters(deck, format));
   found.push(...(await unreachable(deck, options, unchecked)));

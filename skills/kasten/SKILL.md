@@ -255,7 +255,9 @@ and `trash_diagram` also exist.
   and leaves nothing behind.
 - Nothing is deleted: `trash_note` moves a note, with every sub-page
   inside it, to the trash with your `reason`, and the user can restore it.
-  Each sub-page counts toward the trash limit.
+  Each sub-page counts toward the trash limit. A project's page
+  (`_project.md`) takes everything in the project's folder along, so
+  trashing one always waits for the user, in every mode.
 - Every write result carries your `session` id. If the user wants your work
   gone, they can run `kastenflow undo-session <id>` or use History in the app.
 

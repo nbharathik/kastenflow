@@ -14,12 +14,13 @@ import { useDecks } from "../../features/slides/store";
 import { useSources } from "../../features/sources/store";
 import { LazyNotePage } from "../../features/workspace/page/LazyNotePage";
 import { openKind, isStandaloneView } from "../../features/workspace/open-kind";
+import { isStepButton } from "../../features/workspace/step";
 import { useWorkspace } from "../../features/workspace/store";
 import type { Place } from "../../features/workspace/tabs";
 import { IconButton } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { PdfReader } from "../lazy-views";
-import { tabFace } from "../TabStrip";
+import { tabFace } from "../tab-face";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 import { noteAt } from "../../features/workspace/tree";
@@ -72,9 +73,12 @@ function SidePeek({ peek, state }: { peek: Peek; state: "open" | "closing" }) {
   });
   useEffect(() => {
     // A press in the views behind closes it; menus and pickers the page
-    // opens float outside them, so using those keeps it open.
+    // opens float outside them, so using those keeps it open. A press that
+    // is itself a step (the toolbar's, the mouse's) closes it as its step.
     const onDown = (event: PointerEvent) => {
-      if ((event.target as Element | null)?.closest?.("[data-peek-closes]")) usePeek.getState().close();
+      const target = event.target as Element | null;
+      if (isStepButton(event.button) || target?.closest?.("[data-steps]")) return;
+      if (target?.closest?.("[data-peek-closes]")) usePeek.getState().close();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) usePeek.getState().close();

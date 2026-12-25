@@ -161,7 +161,7 @@ pub fn apply_template(
         .map(|(_, block)| block)
         .collect();
     let mut prefix = append_blocks(parts.prefix, &blocks, eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,

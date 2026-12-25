@@ -36,12 +36,12 @@ export function TriageCard({ card }: { card: NoteMeta }) {
   );
 }
 
-/** The whole capture, drawn from its Markdown; the excerpt stands in until it has loaded. */
+/** The whole capture, drawn from its Markdown; the excerpt stands in until it has loaded. Made anew for each card. */
 function FullText({ card }: { card: NoteMeta }) {
   const [body, setBody] = useState<string | null>(null);
   useEffect(() => {
+    // What is shown stays while the card is read again: it was changed, or its tab is shown again.
     let current = true;
-    setBody(null);
     useWorkspace
       .getState()
       .client?.read(card.path)

@@ -10,7 +10,7 @@ use git2::build::CheckoutBuilder;
 use git2::{AutotagOption, Direction, FetchOptions, Oid, RemoteCallbacks, Repository};
 
 use super::auth::{GitToken, credentials};
-use super::{BundleHeader, History, check_remote, keep_line_endings};
+use super::{BundleHeader, History, check_remote, keep_line_endings, plain};
 use crate::error::{Error, Result};
 use crate::id::ulid_at;
 use crate::time::Instant;
@@ -61,9 +61,11 @@ impl History {
         let repo = self.own_repo()?;
         let config = super::auth::machine_config()?;
         let mut remote = repo.remote_anonymous(url)?;
-        let connection =
-            remote.connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)?;
-        Ok(listed(connection.list()?, &branch).map(|id| id.to_string()))
+        let said = |err: git2::Error| plain::said(&err, url);
+        let connection = remote
+            .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
+            .map_err(said)?;
+        Ok(listed(connection.list().map_err(said)?, &branch).map(|id| id.to_string()))
     }
 
     /// Fetches the backup's copy of this vault's branch into Kasten's own
@@ -75,10 +77,12 @@ impl History {
         let repo = self.own_repo()?;
         let config = super::auth::machine_config()?;
         let mut remote = repo.remote_anonymous(url)?;
+        let said = |err: git2::Error| plain::said(&err, url);
         let there = {
-            let connection =
-                remote.connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)?;
-            listed(connection.list()?, &branch)
+            let connection = remote
+                .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
+                .map_err(said)?;
+            listed(connection.list().map_err(said)?, &branch)
         };
         let Some(there) = there else {
             return Ok(None);
@@ -89,10 +93,12 @@ impl History {
         // Kasten's own ref, which only Get latest reads: a fetch may move
         // it any way, as git moves a remote-tracking branch.
         let refspec = format!("+{branch}:{LATEST_REF}");
-        remote.fetch(&[refspec.as_str()], Some(&mut options), None)?;
+        remote
+            .fetch(&[refspec.as_str()], Some(&mut options), None)
+            .map_err(said)?;
         let fetched = repo.refname_to_id(LATEST_REF)?;
         if fetched != there {
-            return Err(Error::Git(
+            return Err(Error::Backup(
                 "The backup changed while it was read; try again".into(),
             ));
         }
@@ -138,14 +144,16 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
         repo.config()?.set_bool("core.symlinks", false)?;
         let config = super::auth::machine_config()?;
         let mut remote = repo.remote_anonymous(url)?;
+        let said = |err: git2::Error| plain::said(&err, url);
         let branch = {
-            let connection =
-                remote.connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)?;
+            let connection = remote
+                .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
+                .map_err(said)?;
             let default = connection
                 .default_branch()
                 .ok()
                 .and_then(|name| name.as_str().ok().map(str::to_owned));
-            branch_to_take(connection.list()?, default)
+            branch_to_take(connection.list().map_err(said)?, default)
                 .ok_or_else(|| Error::Invalid("This backup holds no notes yet".into()))?
         };
         let short = branch
@@ -160,7 +168,9 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
         options.download_tags(AutotagOption::None);
         // Into a branch that does not exist yet: nothing to overwrite.
         let refspec = format!("{branch}:{branch}");
-        remote.fetch(&[refspec.as_str()], Some(&mut options), None)?;
+        remote
+            .fetch(&[refspec.as_str()], Some(&mut options), None)
+            .map_err(said)?;
         let head = repo.refname_to_id(&branch)?;
         repo.set_head(&branch)?;
         // The folder is new and empty: nothing there to keep.
@@ -170,18 +180,13 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
             branch: short,
         })
     })();
-    let header = match built {
-        Ok(header) => header,
-        Err(err) => {
-            // Only the hidden folder this restore made.
-            let _ = fs::remove_dir_all(&work);
-            return Err(err);
-        }
-    };
-    if target.exists() {
-        // Checked empty above; remove_dir removes only an empty folder.
-        fs::remove_dir(target)?;
+    let placed = built.and_then(|header| {
+        super::bundle::into_place(&work, target)?;
+        Ok(header)
+    });
+    if placed.is_err() {
+        // Only the hidden folder this restore made.
+        let _ = fs::remove_dir_all(&work);
     }
-    fs::rename(&work, target)?;
-    Ok(header)
+    placed
 }

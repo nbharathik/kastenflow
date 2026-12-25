@@ -30,6 +30,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Heptabase".into()),
+        ..ImportOptions::default()
     }
 }
 

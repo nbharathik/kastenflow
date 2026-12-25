@@ -37,6 +37,7 @@ async function setup(path = BOARD) {
     },
     trash: async (p) => void (await vault.trash(p)),
     enter: vi.fn(),
+    title: () => "Plan",
   };
   let notes = await vault.list();
   const board = new BoardController(path, await vault.board(path), deps);
@@ -95,9 +96,13 @@ describe("board gestures", () => {
     const { board, toast, vault } = await setup();
     await vault.boardApply(BOARD, [{ kind: "remove", ids: ["t"] }]);
     await board.commit([{ kind: "text", id: "t", text: "Gone meanwhile" }]);
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/), "failed");
     expect(board.doc.nodes.some((n) => n.id === "t")).toBe(false);
     expect(board.history.canUndo).toBe(false);
+    // The thing written on is gone, the words are not: they are on a sticky where it was.
+    await board.flush();
+    expect(board.unsaved).toBe(false);
+    expect((await vault.board(BOARD)).nodes.find((n) => n.text === "Gone meanwhile")).toMatchObject({ kind: "text", x: 400, y: 0 });
   });
 
   it("says when a layout has nothing to work on", async () => {

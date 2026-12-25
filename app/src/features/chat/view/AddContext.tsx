@@ -64,6 +64,8 @@ export function AddContext({ thread, page }: { thread: ComposerThread; page: Not
   const diagrams = useDiagrams((s) => s.list);
   const schemas = useTags((s) => s.schemas);
   const close = () => {
+    // The keyboard goes back to "+ Context" rather than nowhere.
+    if (within.current?.contains(document.activeElement)) within.current.querySelector("button")?.focus();
     setStep(null);
     setTag(null);
   };

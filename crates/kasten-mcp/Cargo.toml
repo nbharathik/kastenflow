@@ -33,6 +33,8 @@ hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 tower-service = "0.3"
 getrandom = "0.4.3"
+# This computer's time zone, told to the core at the start.
+jiff = "0.2.37"
 
 [target.'cfg(windows)'.dependencies]
 windows-permissions = "0.2.4"

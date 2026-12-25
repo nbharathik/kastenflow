@@ -18,7 +18,7 @@ mod export;
 mod import;
 mod manifest;
 mod places;
-mod rewrite;
+pub(crate) mod rewrite;
 mod works;
 
 use std::path::PathBuf;

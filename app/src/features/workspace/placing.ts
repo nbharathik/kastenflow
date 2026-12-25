@@ -7,6 +7,7 @@ import { titleOf } from "./names";
 import { flushOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
 import { isWithin, noteAt, treeOf } from "./tree";
+import { still, type Say } from "./undo";
 
 export interface Spot {
   project: string | null;
@@ -37,7 +38,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 /** Puts the page at `path` inside the page at `parent`, or with null makes
  * it a page of its own; the notice offers Undo unless `undo` is false. */
-export async function nestNote(path: string, parent: string | null, undo = true): Promise<NoteFile | null> {
+export async function nestNote(path: string, parent: string | null, undo = true, say: Say = useWorkspace.getState().toast): Promise<NoteFile | null> {
   const ws = useWorkspace.getState();
   if (!ws.client) return null;
   const spot = spotOf(ws.notes, path);
@@ -46,37 +47,43 @@ export async function nestNote(path: string, parent: string | null, undo = true)
   try {
     note = await ws.client.nest(path, parent);
   } catch (err) {
-    ws.toast(message(err));
+    say(message(err), { failed: true, again: () => nestNote(path, parent, undo) });
     return null;
   }
   await useWorkspace.getState().renamed(path, { note, relinked: note.relinked }, note.moves);
   if (undo) {
     const into = parent ? noteAt(useWorkspace.getState().notes, parent) : undefined;
     const text = into ? `Put “${titleOf(note.meta)}” in “${titleOf(into)}”` : `“${titleOf(note.meta)}” is a page of its own`;
-    ws.toast(text, spot ? { label: "Undo", run: () => void putBack(note.meta.path, spot) } : undefined);
+    say(text, spot ? {
+      label: "Undo",
+      run: (say) => putBack(note.meta.path, spot, say),
+      fits: () => still(note.meta, (n) => [n.project, n.parent]),
+      again: (say) => nestNote(path, parent, true, say),
+      fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === JSON.stringify(spot),
+    } : undefined);
   }
   return note;
 }
 
-/** Puts the note now at `path` back at `spot`, without a notice of its own. */
-export async function putBack(path: string, spot: Spot): Promise<void> {
+/** Puts the note now at `path` back at `spot`, without a notice of its own but for what went wrong. False when it is not there after. */
+export async function putBack(path: string, spot: Spot, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const ws = useWorkspace.getState();
   if (spot.inbox) {
-    if (path.startsWith("inbox/")) return;
-    const ws = useWorkspace.getState();
+    if (path.startsWith("inbox/")) return true;
+    if (!ws.client) return false;
     try {
-      const note = await ws.client!.moveToInbox(path);
+      const note = await ws.client.moveToInbox(path);
       await useWorkspace.getState().renamed(path, { note, relinked: note.relinked }, note.moves);
+      return true;
     } catch (err) {
-      ws.toast(message(err));
+      say(message(err), "failed");
+      return false;
     }
-    return;
   }
-  if (spot.parent) {
-    await nestNote(path, spot.parent, false);
-    return;
-  }
-  let at = path;
-  const now = noteAt(useWorkspace.getState().notes, path);
-  if ((now?.project ?? null) !== spot.project) at = (await useWorkspace.getState().move(path, spot.project, true)) ?? path;
-  if (noteAt(useWorkspace.getState().notes, at)?.parent) await nestNote(at, null, false);
+  const here = spotOf(ws.notes, path);
+  if (spot.parent) return here?.parent === spot.parent || (await nestNote(path, spot.parent, false, say)) !== null;
+  let at: string | null = path;
+  if (here && here.project !== spot.project) at = await ws.move(path, spot.project, true, say);
+  if (at === null) return false;
+  return !noteAt(useWorkspace.getState().notes, at)?.parent || (await nestNote(at, null, false, say)) !== null;
 }

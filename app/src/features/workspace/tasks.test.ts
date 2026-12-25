@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { setTask, tasksIn } from "./tasks";
+import { setTaskText, tasksIn } from "./tasks";
 
 const BODY = "## Plan\r\n- [ ] Draft intro\r\n  - [x] Outline\r\n1. [ ] Numbered\r\n```\r\n- [ ] not a task\r\n```\r\n* [X] Done one\r\n";
 
@@ -14,10 +14,15 @@ describe("tasks", () => {
     ]);
   });
 
-  it("ticks one line and keeps every other byte", () => {
-    const [first, second] = tasksIn(BODY);
-    expect(setTask(BODY, first!, true)).toBe(BODY.replace("- [ ] Draft intro", "- [x] Draft intro"));
-    expect(setTask(BODY, second!, false)).toBe(BODY.replace("- [x] Outline", "- [ ] Outline"));
-    expect(setTask(BODY.replace("Draft intro", "Changed"), first!, true)).toBeNull();
+  it("leaves out a to-do that is still empty", () => {
+    expect(tasksIn("- [ ] \n- [ ]\n- [ ] <br />\n- [ ] `code`\n").map((task) => task.line)).toEqual([3]);
+  });
+
+  it("changes the words of one line and keeps every other byte", () => {
+    const [first, second, third] = tasksIn(BODY);
+    expect(setTaskText(BODY, first!, "Draft @2026-10-02")).toBe(BODY.replace("Draft intro", "Draft @2026-10-02"));
+    expect(setTaskText(BODY, second!, "[x] Out")).toBe(BODY.replace("Outline", "[x] Out"));
+    expect(setTaskText(BODY, third!, "1. $&")).toBe(BODY.replace("Numbered", () => "1. $&"));
+    expect(setTaskText(BODY.replace("Draft intro", "Changed"), first!, "x")).toBeNull();
   });
 });

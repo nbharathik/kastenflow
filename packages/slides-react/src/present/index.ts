@@ -1,6 +1,7 @@
 export { PresentMode, imagesOf } from "./PresentMode.tsx";
 export type { PresentModeProps } from "./PresentMode.tsx";
-export { openPresentation, presenting } from "./open.tsx";
+export { claimShow, openPresentation, presenting } from "./open.tsx";
+export { nothingToShow } from "./plan.ts";
 export { readControls, readKeepInk, readToolbar, writeControls, writeKeepInk } from "./options.ts";
 export { readMatte } from "./matte.ts";
 export { showScreens } from "./start.ts";
@@ -20,7 +21,7 @@ export { WebPreviewPanel } from "./WebPreviewPanel.tsx";
 export type { WebPreviewPanelProps } from "./WebPreviewPanel.tsx";
 export { ScrollView } from "./ScrollView.tsx";
 export type { ScrollViewProps } from "./ScrollView.tsx";
-export { broadcastSync, memorySyncPair, readMessage } from "./sync.ts";
+export { memorySyncPair, readMessage } from "./sync.ts";
 export type { PresentMessage, PresentSync } from "./sync.ts";
-export { echoBus, echoingPair, linkOver } from "./wire.ts";
+export { broadcastSync, echoBus, echoingPair, linkOver } from "./wire.ts";
 export type { Wire } from "./wire.ts";

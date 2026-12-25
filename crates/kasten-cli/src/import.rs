@@ -1,6 +1,6 @@
-//! `kasten import` and `kasten undo`: notes from Obsidian, a Markdown
-//! folder, a Notion export, a Heptabase backup or a KastenFlow project bundle
-//! moved in as one commit, and one commit (such as an import) taken back.
+//! `kasten import` and `kasten undo`: notes from another app, a Markdown
+//! folder or a KastenFlow project bundle moved in as one commit, and one
+//! commit (such as an import) taken back.
 
 use std::path::PathBuf;
 
@@ -10,17 +10,23 @@ use kasten_core::import::{ImportKind, ImportOptions, ImportSummary};
 
 use crate::args::Args;
 use crate::commands::{Outcome, json_text, open};
-use crate::show::say;
+use crate::show::{say, say_err};
+
+const KINDS: &str = "obsidian|markdown|notion|logseq|roam|evernote|heptabase|bundle";
 
 fn kind(name: &str) -> Result<ImportKind, String> {
     match name.to_lowercase().as_str() {
         "obsidian" => Ok(ImportKind::Obsidian),
         "markdown" | "md" => Ok(ImportKind::Markdown),
         "notion" => Ok(ImportKind::Notion),
+        "logseq" => Ok(ImportKind::Logseq),
+        "roam" => Ok(ImportKind::Roam),
+        "evernote" => Ok(ImportKind::Evernote),
         "heptabase" => Ok(ImportKind::Heptabase),
         "bundle" => Ok(ImportKind::Bundle),
         other => Err(format!(
-            "Not a kind of import: {other} (obsidian, markdown, notion, heptabase or bundle)"
+            "Not a kind of import: {other} ({})",
+            KINDS.replace('|', ", ")
         )),
     }
 }
@@ -39,34 +45,49 @@ fn counts(s: &ImportSummary) -> String {
     .map(|(n, one, many)| format!("{n} {}", if n == 1 { one } else { many }))
     .collect();
     if parts.is_empty() {
-        "nothing".to_owned()
+        "nothing new".to_owned()
     } else {
         parts.join(", ")
     }
 }
 
-fn article(kind: ImportKind) -> String {
-    let label = kind.label();
-    let a = if label.starts_with(['A', 'E', 'I', 'O', 'U']) {
-        "an"
-    } else {
-        "a"
-    };
-    format!("{a} {label}")
+/// What changes on the way, what cannot come over, and what a bundle's
+/// import settles because this vault has the same thing already.
+fn details(s: &ImportSummary) {
+    if let Some(before) = &s.before {
+        say!(
+            "  It came in before, on {}: {} already here, {} written anew.",
+            before.day,
+            before.same,
+            before.updated
+        );
+    }
+    for line in s.changes.iter().chain(&s.warnings) {
+        say!("  {line}");
+    }
+    for conflict in &s.conflicts {
+        say!("  {}: {}", conflict.what, conflict.resolution);
+    }
 }
 
 /// `kasten import FOLDER [--kind K] [--project TITLE] [--dry-run]`
 pub fn import(args: &Args) -> Outcome {
-    let source = args
-        .positional
-        .get(1)
-        .map(PathBuf::from)
-        .ok_or_else(|| format!("Which folder? {} import FOLDER [--kind obsidian|markdown|notion|heptabase|bundle] [--project TITLE] [--dry-run]", crate::program()))?;
+    let source = args.positional.get(1).map(PathBuf::from).ok_or_else(|| {
+        format!(
+            "Which folder? {} import FOLDER [--kind {KINDS}] [--project TITLE] [--dry-run]",
+            crate::program()
+        )
+    })?;
     let options = ImportOptions {
         kind: args.value("--kind").map(kind).transpose()?,
         project: args.value("--project").map(str::to_owned),
+        ..ImportOptions::default()
     };
     let kasten = open(args)?;
+    // Such as an import that was cut short and taken back.
+    for notice in kasten.notices() {
+        say_err!("{notice}");
+    }
     let now = Instant::now();
     if args.has("--dry-run") {
         let plan = kasten
@@ -78,17 +99,11 @@ pub fn import(args: &Args) -> Outcome {
         }
         say!(
             "Would import {} into “{}”: {}.",
-            article(plan.kind),
+            plan.kind.with_article(),
             plan.project,
             counts(&plan)
         );
-        for warning in &plan.warnings {
-            say!("  {warning}");
-        }
-        // What a bundle's import settles because this vault has the same thing already.
-        for conflict in &plan.conflicts {
-            say!("  {}: {}", conflict.what, conflict.resolution);
-        }
+        details(&plan);
         return Ok(0);
     }
     let done = kasten
@@ -101,16 +116,14 @@ pub fn import(args: &Args) -> Outcome {
     let s = &done.summary;
     say!(
         "Imported {} into “{}” ({}): {}.",
-        article(s.kind),
+        s.kind.with_article(),
         s.project,
         s.project_path,
         counts(s)
     );
-    for warning in &s.warnings {
-        say!("  {warning}");
-    }
-    for conflict in &s.conflicts {
-        say!("  {}: {}", conflict.what, conflict.resolution);
+    details(s);
+    if let Some(report) = &s.report_path {
+        say!("The full list is in {report}");
     }
     if let Some(commit) = &done.commit {
         say!("Undo it with: {} undo {commit}", crate::program());

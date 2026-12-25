@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Where eight billion people live</title>
+<desc>The continents as tiles of a map. Beside each, the number of people in 2024 counts up: Asia 4.81 billion, Africa 1.52, Europe 0.75, Latin America 0.66, Northern America 0.39 and Oceania 0.05.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Where eight billion people live",
+  "description": "The continents as tiles of a map. Beside each, the number of people in 2024 counts up: Asia 4.81 billion, Africa 1.52, Europe 0.75, Latin America 0.66, Northern America 0.39 and Oceania 0.05.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Northern America",
+      "at": 0,
+      "seconds": 2.06
+    },
+    {
+      "name": "Latin America",
+      "at": 2.06,
+      "seconds": 2.1
+    },
+    {
+      "name": "Europe",
+      "at": 4.16,
+      "seconds": 2.02
+    },
+    {
+      "name": "Africa",
+      "at": 6.18,
+      "seconds": 2.1
+    },
+    {
+      "name": "Asia",
+      "at": 8.28,
+      "seconds": 2.26
+    },
+    {
+      "name": "Oceania",
+      "at": 10.54,
+      "seconds": 2.02
+    }
+  ],
+  "still": {
+    "of": "a1ba47ecc512f216",
+    "step": 5,
+    "time": 2.02
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Where 8.16 billion people live");
+caption("Billions of people in 2024, United Nations");
+// Each place is a few tiles: [name, billions, tiles across and down, colour, where its words stand: above it or in the sea beside it]
+const places = [
+  ["Northern America", 0.39, [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1]], "accent", [242, 104]],
+  ["Latin America", 0.66, [[2, 2], [3, 3], [4, 3], [3, 4], [4, 4], [3, 5]], "accent2", [168, 366]],
+  ["Europe", 0.75, [[7, 0], [8, 0], [7, 1], [8, 1]], "accent4", [550, 104]],
+  ["Africa", 1.52, [[6, 2], [7, 2], [8, 2], [7, 3], [8, 3], [7, 4]], "accent6", [438, 366]],
+  ["Asia", 4.81, [[9, 0], [10, 0], [11, 0], [12, 0], [9, 1], [10, 1], [11, 1], [12, 1], [10, 2], [11, 2]], "accent3", [718, 104]],
+  ["Oceania", 0.05, [[12, 4], [13, 4], [12, 5], [13, 5]], "accent5", [706, 422]],
+];
+const size = 52, spot = ([c, r]) => ({ x: 130 + c * (size + 4), y: 170 + r * (size + 4) });
+places.forEach(([name, billions, tiles, color, [x, y]]) => {
+  const land = tiles.map((t) => rect({ w: size, h: size, ...spot(t), fill: `${color}/22`, round: 5 }));
+  const number = text("0.00", { x, y: y - 10, size: 34, weight: 700 });
+  const label = text(name, { x, y: y + 19, size: 18 });
+  step(name);
+  play(stagger(land.map((t) => grow(t)), 0.04), fadeIn(number), fadeIn(label));
+  play(countTo(number, billions));
+});
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="478.24" x="-239.12" y="12.07">Where 8.16 billion people live</tspan></text></g><g transform="translate(480 506)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="431.02" x="-215.51" y="7.81">Billions of people in 2024, United Nations</tspan></text></g><g transform="translate(186 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#0075de" fill-opacity="0.22" stroke="none"/></g><g transform="translate(242 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#0075de" fill-opacity="0.22" stroke="none"/></g><g transform="translate(298 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#0075de" fill-opacity="0.22" stroke="none"/></g><g transform="translate(186 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#0075de" fill-opacity="0.22" stroke="none"/></g><g transform="translate(242 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#0075de" fill-opacity="0.22" stroke="none"/></g><g transform="translate(242 94)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="76.54" x="-38.27" y="12.07">0.39</tspan></text></g><g transform="translate(242 123)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="152.8" x="-76.4" y="6.39">Northern America</tspan></text></g><g transform="translate(242 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(298 338)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(354 338)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(298 394)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(354 394)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(298 450)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#c2500a" fill-opacity="0.22" stroke="none"/></g><g transform="translate(168 356)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="76.46" x="-38.23" y="12.07">0.66</tspan></text></g><g transform="translate(168 385)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="117.59" x="-58.8" y="6.39">Latin America</tspan></text></g><g transform="translate(522 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#7a4fd0" fill-opacity="0.22" stroke="none"/></g><g transform="translate(578 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#7a4fd0" fill-opacity="0.22" stroke="none"/></g><g transform="translate(522 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#7a4fd0" fill-opacity="0.22" stroke="none"/></g><g transform="translate(578 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#7a4fd0" fill-opacity="0.22" stroke="none"/></g><g transform="translate(550 94)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="73.02" x="-36.51" y="12.07">0.75</tspan></text></g><g transform="translate(550 123)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="60.57" x="-30.28" y="6.39">Europe</tspan></text></g><g transform="translate(466 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(522 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(578 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(522 338)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(578 338)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(522 394)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#8a6508" fill-opacity="0.22" stroke="none"/></g><g transform="translate(438 356)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="68.36" x="-34.18" y="12.07">1.52</tspan></text></g><g transform="translate(438 385)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="51.46" x="-25.73" y="6.39">Africa</tspan></text></g><g transform="translate(634 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(690 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(746 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(802 170)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(634 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(690 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(746 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(802 226)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(690 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(746 282)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#1a7f52" fill-opacity="0.22" stroke="none"/></g><g transform="translate(718 94)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="69.02" x="-34.51" y="12.07">4.81</tspan></text></g><g transform="translate(718 123)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="36.76" x="-18.38" y="6.39">Asia</tspan></text></g><g transform="translate(802 394)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#b83a74" fill-opacity="0.22" stroke="none"/></g><g transform="translate(858 394)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#b83a74" fill-opacity="0.22" stroke="none"/></g><g transform="translate(802 450)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#b83a74" fill-opacity="0.22" stroke="none"/></g><g transform="translate(858 450)"><path d="M-21 -26H21A5 5 0 0 1 26 -21V21A5 5 0 0 1 21 26H-21A5 5 0 0 1 -26 21V-21A5 5 0 0 1 -21 -26Z" fill="#b83a74" fill-opacity="0.22" stroke="none"/></g><g transform="translate(706 412)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="700"><tspan lengthAdjust="spacingAndGlyphs" textLength="76.38" x="-38.19" y="12.07">0.05</tspan></text></g><g transform="translate(706 441)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="70.32" x="-35.16" y="6.39">Oceania</tspan></text></g>
+</svg>

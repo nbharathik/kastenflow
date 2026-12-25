@@ -14,6 +14,7 @@ mod persist;
 mod queue;
 mod saved;
 mod send;
+mod stopped;
 mod wait;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -41,7 +42,7 @@ pub use cli::{Setup as CliSetup, send_cli};
 #[cfg(test)]
 pub use persist::Gap;
 pub use persist::Loaded;
-pub use queue::{Queued, Settled};
+pub use queue::{Kept, Queued, Settled};
 pub use saved::{ChatUsage, StateOf};
 #[cfg(test)]
 pub use send::send;
@@ -83,6 +84,8 @@ struct Thread {
 struct Running {
     turn: String,
     cancel: Arc<AtomicBool>,
+    /// How many times Stop was pressed on it.
+    stops: u32,
 }
 
 #[derive(Default)]
@@ -274,6 +277,7 @@ impl Chats {
         let running = Running {
             turn: begun.turn.clone(),
             cancel: Arc::clone(&begun.cancel),
+            stops: 0,
         };
         inner.running.insert(chat.to_owned(), running);
         Ok(begun)
@@ -281,9 +285,10 @@ impl Chats {
 
     /// Stops the running turn, if there is one.
     pub fn stop(&self, chat: &str) -> bool {
-        match self.lock().running.get(chat) {
+        match self.lock().running.get_mut(chat) {
             Some(running) => {
                 running.cancel.store(true, Ordering::SeqCst);
+                running.stops = running.stops.saturating_add(1);
                 true
             }
             None => false,
@@ -366,7 +371,7 @@ fn is_question(message: &Message) -> bool {
     super::compact::asked_by_person(message)
 }
 
-/// The person's day as YYYY-MM-DD, when given well; else today in UTC.
+/// The person's day as YYYY-MM-DD, when given well; else today here.
 pub fn day(given: Option<&str>) -> String {
     let wanted = given.unwrap_or_default().trim();
     let shaped = wanted.len() == 10
@@ -377,6 +382,6 @@ pub fn day(given: Option<&str>) -> String {
     if shaped {
         wanted.to_owned()
     } else {
-        Instant::now().rfc3339()[..10].to_owned()
+        kasten_core::today()
     }
 }

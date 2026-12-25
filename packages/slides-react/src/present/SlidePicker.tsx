@@ -6,12 +6,14 @@
 // Thumbnails are drawn only when they come into view, so a long deck costs no more than a short one.
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, type RefObject, useEffect, useRef, useState } from "react";
 
-import { SlideView } from "../render/index.ts";
+import { ScaledSlide, SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { SlideBoundary } from "../render/Boundary.tsx";
 import type { pictureHandlers } from "./mirror.ts";
 import { type Plan, type Position, positionOf } from "./plan.ts";
+import { type MoveAction, actionOf, isMove } from "./runtime/keys.js";
 import "./slide-picker.css";
 
 interface PickerProps {
@@ -28,7 +30,7 @@ function slidesOf(plan: Plan): Slide[] {
   return plan.columns.flatMap((column) => column.slides);
 }
 
-/** A slide's picture, drawn once it is near the view. */
+/** A slide's picture at the width of its place, drawn once it is near the view. */
 function Thumb({ deck, plan, slide, imageUrl }: { deck: Deck; plan: Plan; slide: Slide; imageUrl: ImageUrl }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
@@ -46,7 +48,13 @@ function Thumb({ deck, plan, slide, imageUrl }: { deck: Deck; plan: Plan; slide:
   }, [seen]);
   return (
     <div ref={box} className="ks-pv-thumb" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }}>
-      {seen ? <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} mode="thumbnail" imageUrl={imageUrl} /> : null}
+      {seen ? (
+        <ScaledSlide size={deck.size}>
+          <SlideBoundary size={deck.size} on={[slide]}>
+            <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} mode="thumbnail" imageUrl={imageUrl} />
+          </SlideBoundary>
+        </ScaledSlide>
+      ) : null}
     </div>
   );
 }
@@ -85,6 +93,44 @@ export function Gallery(props: PickerProps): JSX.Element {
   );
 }
 
+/** Which of the slides in a grid a key goes to from the one at `at`: the ends, the ones beside it, or the nearest in the row below or above. */
+function reached(picks: readonly HTMLElement[], at: number, action: MoveAction): number {
+  const last = picks.length - 1;
+  if (action === "first" || at < 0) return 0;
+  if (action === "last") return last;
+  if (action === "next") return Math.min(at + 1, last);
+  if (action === "back") return Math.max(at - 1, 0);
+  const rows = [...new Set(picks.map((pick) => pick.offsetTop))];
+  const across = picks.filter((pick) => pick.offsetTop === rows[0]).length;
+  if (action === "up") return at >= across ? at - across : at;
+  // The last row may be shorter than the one above it.
+  return Math.floor(at / across) < rows.length - 1 ? Math.min(at + across, last) : at;
+}
+
+/**
+ * The keys of the open grid. They move the choice in it and never the talk, so the audience sees nothing of the search: the arrows (and
+ * what a clicker types) go from slide to slide, and Space, like Enter, picks the one that has the focus. Heard before the talk's own keys.
+ */
+function useGridKeys(grid: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const keys = (event: KeyboardEvent): void => {
+      const action = event.ctrlKey || event.metaKey ? null : actionOf(event);
+      if (!isMove(action)) return;
+      event.stopPropagation();
+      const picks = [...(grid.current?.querySelectorAll<HTMLElement>(".ks-pv-pick") ?? [])];
+      const at = picks.indexOf(document.activeElement as HTMLElement);
+      // The space bar presses the button that has the focus, as the browser does it.
+      if (event.key === " " && document.activeElement instanceof HTMLButtonElement) return;
+      event.preventDefault();
+      const next = picks[reached(picks, at, action)];
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView?.({ block: "nearest" });
+    };
+    window.addEventListener("keydown", keys, true);
+    return () => window.removeEventListener("keydown", keys, true);
+  }, [grid]);
+}
+
 export function Overview(props: PickerProps & { onClose(): void }): JSX.Element {
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -92,6 +138,7 @@ export function Overview(props: PickerProps & { onClose(): void }): JSX.Element 
     here?.scrollIntoView?.({ block: "center" });
     here?.focus({ preventScroll: true });
   }, []);
+  useGridKeys(grid);
   const go = (position: Position) => {
     props.onGo(position);
     props.onClose();

@@ -12,6 +12,9 @@ export interface FileProvider {
   /** The URL the window loads the picture at `src`, a link as the page has
    * it, from. */
   url(src: string): string;
+  /** Takes the links to files that were kept after their page had been left
+   * or loaded again (each a line of Markdown), to put them in the page. */
+  late?(links: string[]): void;
 }
 
 export const fileProviderCtx = $ctx<FileProvider | null, "kastenFiles">(null, "kastenFiles");

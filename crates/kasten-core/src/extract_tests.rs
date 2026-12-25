@@ -56,6 +56,13 @@ fn finds_headings_and_tasks_with_dates() {
 }
 
 #[test]
+fn an_empty_to_do_is_no_task() {
+    let e = extract("- [ ]\n- [ ] \n- [ ] <br />\n- [x]\n- [ ] `code`\n- [ ] one\n");
+    let lines: Vec<usize> = e.tasks.iter().map(|t| t.line).collect();
+    assert_eq!(lines, [4, 5]);
+}
+
+#[test]
 fn writes_a_readable_excerpt_and_counts_words() {
     let e = extract(BODY);
     assert!(

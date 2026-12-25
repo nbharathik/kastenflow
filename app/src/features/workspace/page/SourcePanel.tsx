@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { passTyping } from "./open-page";
 import type { PageSession } from "./page-session";
 
 /** The Markdown file as it is on disk, for the curious. */
@@ -11,6 +12,7 @@ export function SourcePanel({ session, client, body }: { session: PageSession; c
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
+      passTyping(session);
       void session.flush().then(() => client.read(session.path)).then((note) => !cancelled && setText(note.text));
     }, 300);
     return () => {

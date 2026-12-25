@@ -4,7 +4,10 @@
 // The protocol: the frame says `ready`; the window answers with one `run` message (the code, the inputs' text, the colours); the
 // frame answers once with `result` or `error`. The window reads only messages of exactly those shapes, from the frame it made,
 // whose `id` is the run's; everything else is ignored. A frame is used for one run and then ended: a program that never ends is
-// cut off from outside when its time is up, and what one run left behind never reaches the next.
+// cut off from outside when its time is up, and what one run left behind never reaches the next. Where the frame shares the window's
+// process nothing outside can act while a program works, so every loop and function also ends itself when that time is up.
+
+import type { guardCode } from "@kasten-slides/animation/guard";
 
 import { type FrameMessage, LINE_CHARS, MAX_SVG_CHARS, MOST_LINES, type RunOutcome, type RunRequest } from "./types";
 
@@ -70,13 +73,20 @@ function oversized(data: unknown, id: string): string | null {
   return big ? "What the code made is larger than 1 MB, so the run was stopped." : null;
 }
 
+/** What the page around the code's own says when the code led its frame somewhere else: it knows of no run. */
+function leftFrame(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const m = data as Record<string, unknown>;
+  return m["type"] === "error" && m["id"] === undefined && isText(m["message"], 500) ? m["message"] : null;
+}
+
 let counter = 0;
 const newId = (): string => `run-${++counter}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** The run waiting its turn: runs go one after another in a window. */
 let tail: Promise<unknown> = Promise.resolve();
 
-function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<RunOutcome> {
+function runOne(request: RunRequest, guard: typeof guardCode, host: FrameHost, timers: Timers): Promise<RunOutcome> {
   const id = newId();
   return new Promise<RunOutcome>((resolve) => {
     let frame: SandboxFrame | null = null;
@@ -84,10 +94,12 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
     let sent = false;
     let settled = false;
 
+    // A line the parser cannot read would come without the guard, so the frame is only asked what is wrong with it.
+    const { code, unread, column } = guard(request.code);
     const send = () => {
       if (!frame || !ready || sent || settled) return;
       sent = true;
-      frame.post({ type: "run", id, code: request.code, inputs: request.inputs, theme: request.theme, ...(request.mode ? { mode: request.mode } : {}) });
+      frame.post({ type: "run", id, code, unread, limitMs: request.timeoutMs, inputs: request.inputs, theme: request.theme, ...(request.mode ? { mode: request.mode } : {}) });
     };
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
@@ -105,7 +117,7 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
         if (settled) return;
         const message = parseFrameMessage(data);
         if (!message) {
-          const told = oversized(data, id);
+          const told = oversized(data, id) ?? leftFrame(data);
           if (told) finish({ ok: false, error: { message: told } });
           return;
         }
@@ -117,7 +129,7 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
         } else if (message.type === "result") {
           finish({ ok: true, svg: message.svg, ...(message.steps !== undefined ? { steps: message.steps } : {}), logs: message.logs, warnings: message.warnings });
         } else {
-          finish({ ok: false, error: { message: message.message, ...(message.line ? { line: message.line } : {}), ...(message.column ? { column: message.column } : {}) } });
+          finish({ ok: false, error: { message: message.message, ...(message.line ? { line: message.line } : {}), ...(message.line && message.column ? { column: column(message.line, message.column) } : {}) } });
         }
       })
       .then(
@@ -126,9 +138,18 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
           frame = opened;
           send();
         },
-        (err: unknown) => finish({ ok: false, error: { message: err instanceof Error ? err.message : "The place the code runs in could not be started." } }),
+        (err: unknown) => finish({ ok: false, error: { message: err instanceof Error ? err.message : NO_START } }),
       );
   });
+}
+
+const NO_START = "The place the code runs in could not be started.";
+
+/** One run in its turn. The guard brings a whole parser of JavaScript with it, so it is loaded with the first run. */
+async function runGuarded(request: RunRequest, host: FrameHost, timers: Timers): Promise<RunOutcome> {
+  const found = await import("@kasten-slides/animation/guard").catch(() => null);
+  if (!found) return { ok: false, error: { message: NO_START } };
+  return runOne(request, found.guardCode, host, timers);
 }
 
 /**
@@ -136,7 +157,7 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
  * of ten code pictures does not start ten programs at once.
  */
 export function runCode(request: RunRequest, host: FrameHost, timers: Timers = realTimers): Promise<RunOutcome> {
-  const next = tail.then(() => runOne(request, host, timers));
+  const next = tail.then(() => runGuarded(request, host, timers));
   tail = next.catch(() => undefined);
   return next;
 }

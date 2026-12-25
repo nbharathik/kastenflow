@@ -2,7 +2,8 @@
 //! release's manifest (`latest.json`, beside the installers), downloads
 //! the installer for this computer and checks it was signed with Kasten's
 //! key. Once the page's typing is written and committed, it installs it
-//! and the app restarts on the new version.
+//! and the app restarts on the new version. While something is not written,
+//! nothing is installed and the download waits.
 //!
 //! Only builds made with the key's public half have an updater: others,
 //! such as development and CI builds, offer the download instead.
@@ -16,6 +17,7 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
 use crate::closing::MAIN;
+use crate::closing::ask::{Wrote, write_first};
 use crate::commands::notes::OpenVault;
 
 /// The event that carries the download's progress.
@@ -23,6 +25,9 @@ const PROGRESS: &str = "kasten://update-progress";
 
 /// How long asking for the manifest may take.
 const ASK_WAIT: Duration = Duration::from_secs(30);
+
+/// How long the page has to write everything before the new version goes in.
+const WRITE_WAIT: Duration = Duration::from_secs(20);
 
 /// How long the whole download may take, even on a slow line.
 const DOWNLOAD_WAIT: Duration = Duration::from_secs(15 * 60);
@@ -87,6 +92,27 @@ fn explain(err: Error) -> String {
     }
 }
 
+/// Why nothing is installed yet, when the page has not written everything.
+fn not_written(wrote: &Wrote) -> Option<String> {
+    let what = match wrote {
+        Wrote::All => return None,
+        Wrote::NoAnswer => "Something is still being saved".to_owned(),
+        Wrote::NotAll(files) => {
+            let named: Vec<String> = files.iter().take(3).map(|f| format!("“{f}”")).collect();
+            let more = files.len() - named.len();
+            let more = if more > 0 {
+                format!(" and {more} more")
+            } else {
+                String::new()
+            };
+            format!("Could not save {}{more}", named.join(", "))
+        }
+    };
+    Some(format!(
+        "{what}, so the new version was not installed. Try again once it is saved"
+    ))
+}
+
 /// Commits the typing the page has written, so it is in history before the
 /// app goes.
 fn commit(app: &AppHandle) {
@@ -108,9 +134,9 @@ pub async fn update_prepare(
     let manifest = crate::updates::manifest_url(env!("CARGO_PKG_REPOSITORY"))
         .ok_or("This build does not say where its releases are.")?;
     let manifest = manifest.parse().map_err(|e| format!("{e}"))?;
-    // On Windows the installer ends this process itself, so that path
-    // commits, keeps the window's place and lets go of the one-window lock
-    // first.
+    // On Windows the installer ends this process itself, so that path has
+    // the page write what was typed since, commits, keeps the window's place
+    // and lets go of the one-window lock first.
     let exiting = app.clone();
     let updater = app
         .updater_builder()
@@ -118,6 +144,7 @@ pub async fn update_prepare(
         .map_err(explain)?
         .timeout(ASK_WAIT)
         .on_before_exit(move || {
+            let _ = write_first(&exiting, WRITE_WAIT);
             commit(&exiting);
             let _ = exiting.save_window_state(crate::main_window::remembered());
             tauri_plugin_single_instance::destroy(&exiting);
@@ -158,17 +185,21 @@ pub async fn update_prepare(
 }
 
 /// Installs the downloaded version, then restarts on it once the page has
-/// written what was typed since.
+/// written what was typed since. Nothing is installed while something is not
+/// saved, and a download that could not be installed is kept to try again.
 #[tauri::command(async)]
 pub fn update_install(app: AppHandle, installer: State<'_, Installer>) -> Result<(), String> {
-    let (update, bytes) = installer
-        .ready
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()
-        .ok_or("Download the new version first.")?;
+    if let Some(why) = not_written(&write_first(&app, WRITE_WAIT)) {
+        return Err(why);
+    }
+    let ready = || installer.ready.lock().unwrap_or_else(|e| e.into_inner());
+    let taken = ready().take();
+    let (update, bytes) = taken.ok_or("Download the new version first.")?;
     commit(&app);
-    update.install(bytes).map_err(explain)?;
+    if let Err(err) = update.install(&bytes) {
+        *ready() = Some((update, bytes));
+        return Err(explain(err));
+    }
     crate::closing::restart_when_written(&app);
     Ok(())
 }
@@ -205,6 +236,20 @@ mod tests {
         assert_eq!(updater["windows"]["installMode"], "passive");
         // The manifest's address comes from the build, not the config.
         assert!(updater.get("endpoints").is_none());
+    }
+
+    #[test]
+    fn nothing_is_installed_while_something_is_not_saved() {
+        assert_eq!(not_written(&Wrote::All), None);
+        let files = |n: usize| Wrote::NotAll((1..=n).map(|i| format!("Page {i}")).collect());
+        let one = not_written(&files(1)).unwrap();
+        assert!(one.starts_with("Could not save “Page 1”, so"), "{one}");
+        let many = not_written(&files(5)).unwrap();
+        assert!(
+            many.contains("“Page 1”, “Page 2”, “Page 3” and 2 more"),
+            "{many}"
+        );
+        assert!(not_written(&Wrote::NoAnswer).is_some());
     }
 
     #[test]

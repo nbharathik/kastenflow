@@ -103,8 +103,8 @@ impl Tail {
     }
 }
 
-/// Runs a helper to its end for at most `HELPER`.
-fn run_quiet(mut command: Command) {
+/// Runs a helper to its end for at most `HELPER`; whether it went well.
+fn run_quiet(mut command: Command) -> bool {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -115,17 +115,17 @@ fn run_quiet(mut command: Command) {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let Ok(mut helper) = command.spawn() else {
-        return;
+        return false;
     };
     let started = Instant::now();
     loop {
         match helper.try_wait() {
-            Ok(Some(_)) => return,
+            Ok(Some(status)) => return status.success(),
             Ok(None) if started.elapsed() < HELPER => std::thread::sleep(POLL),
             _ => {
                 let _ = helper.kill();
                 let _ = helper.wait();
-                return;
+                return false;
             }
         }
     }
@@ -149,12 +149,30 @@ pub fn taskkill_args(pid: u32) -> Vec<String> {
 /// number is the engine's own process number.
 #[cfg(any(unix, test))]
 pub fn group_kill_args(pid: u32) -> Vec<String> {
+    group_signal_args(pid, "KILL")
+}
+
+#[cfg(any(unix, test))]
+fn group_signal_args(pid: u32, signal: &str) -> Vec<String> {
     vec![
         "-s".to_owned(),
-        "KILL".to_owned(),
+        signal.to_owned(),
         "--".to_owned(),
         format!("-{pid}"),
     ]
+}
+
+/// Runs the system's `kill`; false when it says there was nothing to send to.
+#[cfg(unix)]
+fn run_kill(args: Vec<String>) -> bool {
+    let program = ["/bin/kill", "/usr/bin/kill"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).is_file());
+    program.is_some_and(|program| {
+        let mut command = Command::new(program);
+        command.args(args);
+        run_quiet(command)
+    })
 }
 
 /// The engines running now, by process number, so that quitting the app can
@@ -237,14 +255,28 @@ fn kill_pid(pid: u32) {
         run_quiet(command);
     }
     #[cfg(unix)]
+    run_kill(group_kill_args(pid));
+}
+
+/// Ends what the program `pid` left running when it ended by itself (a server
+/// it put in the background, say), once that has had `grace` to end too. To be
+/// called as the program is collected: its number is not given to another one
+/// while anything of its group runs. A helper that made a group of its own is
+/// not found. Windows keeps no group: once the program is gone nothing tells
+/// what it started, so there only `kill_tree`, on a running program, ends it.
+pub fn end_left_running(pid: u32, grace: Duration) {
+    #[cfg(windows)]
+    let _ = (pid, grace);
+    #[cfg(unix)]
     {
-        let program = ["/bin/kill", "/usr/bin/kill"]
-            .into_iter()
-            .find(|p| std::path::Path::new(p).is_file());
-        if let Some(program) = program {
-            let mut command = Command::new(program);
-            command.args(group_kill_args(pid));
-            run_quiet(command);
+        let started = Instant::now();
+        // Signal 0 reaches no one: it only says whether anyone is there.
+        while run_kill(group_signal_args(pid, "0")) {
+            if started.elapsed() >= grace {
+                kill_pid(pid);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
 }

@@ -2,9 +2,12 @@
 // notes carrying a tag, its views as the app shows them, and what a view's
 // filters, sorts and columns do. Pure functions, unit tested.
 
-import { isoDay } from "../../lib/dates";
+import { dayFrom, dayOf, isDay, momentOf } from "../../lib/dates";
+import { daySpan, dayWordOf, inSpan } from "../../lib/day-words";
+import { isDoneIn } from "../../lib/done";
 import type { NoteMeta, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
+import { usePrefs } from "../workspace/prefs";
 
 export const VIEW_KINDS: readonly TagViewKind[] = ["table", "kanban", "list", "gallery", "calendar", "timeline"];
 
@@ -186,9 +189,6 @@ export const projectFolderOf = (path: string | null | undefined): string | null 
 
 const isEmpty = (value: unknown) => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 const textOf = (value: unknown): string => (Array.isArray(value) ? value.map(textOf).join(" ") : value === null || value === undefined ? "" : lower(String(value)));
-/** The day a value names: a date's, or an edit time's (milliseconds) here. */
-const dayOf = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) ? isoDay(new Date(value)) : typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
 const truthy = (value: unknown) => value === true || value === "true";
 
 function same(value: unknown, wanted: unknown, def: PropDef | undefined): boolean {
@@ -224,8 +224,48 @@ function atNumber(value: unknown, filter: ViewFilter): boolean {
   }
 }
 
+/** The day a view is looked at on, and the day the person's weeks start on
+ * (1 Monday, 0 Sunday, 6 Saturday), for filters such as "this week". */
+export interface ViewNow {
+  today: string;
+  weekStart: number;
+}
+
+const viewNow = (): ViewNow => ({ today: dayFrom(0), weekStart: usePrefs.getState().weekStart });
+
+/** Whether `key` holds days, by its type or because a note has it anyway. A
+ * property the database does not describe counts when its value is a day. */
+function holdsDays(value: unknown, def: PropDef | undefined, key: string): boolean {
+  if (def?.type === "date") return true;
+  if (def && def.type !== "formula") return false;
+  return key === "created" || key === "updated" || key === "modified" || (typeof value === "string" && dayOf(value) !== null);
+}
+
+/** `is`, `before` and `after` for a value that is a day, counting whole days;
+ * the filter's own value is a day or a word that moves with today. Null when
+ * the filter is not about days. The core tests the same (`tag_query.rs`). */
+function dayTest(note: NoteMeta, op: "is" | "before" | "after", value: unknown, wanted: unknown, now: () => ViewNow): boolean | null {
+  const text = typeof wanted === "string" ? wanted.trim() : "";
+  const word = dayWordOf(text);
+  if (!word && !isDay(text)) return null;
+  const day = dayOf(value);
+  if (day === null) return false;
+  const at = word ? now() : null;
+  const span = word ? daySpan(word, at!.today, at!.weekStart) : { from: text, to: text };
+  if (op === "before") return span.from !== null && day < span.from;
+  if (op === "after") return span.to !== null && day > span.to;
+  return inSpan(day, span) && !(word === "overdue" && isDoneIn(note.props));
+}
+
+/** `before` and `after` with a value that is more than a day alone. */
+function besideDay(value: unknown, wanted: unknown, op: "before" | "after"): boolean {
+  const [have, want] = [dayOf(value), dayOf(wanted)];
+  if (have === null || want === null) return false;
+  return op === "before" ? have < want : have > want;
+}
+
 /** Whether a note passes one filter. */
-export function passes(note: NoteMeta, filter: ViewFilter, def: PropDef | undefined): boolean {
+export function passes(note: NoteMeta, filter: ViewFilter, def: PropDef | undefined, now: () => ViewNow = viewNow): boolean {
   const value = valueOf(note, filter.key);
   switch (filter.op) {
     case "empty":
@@ -233,15 +273,15 @@ export function passes(note: NoteMeta, filter: ViewFilter, def: PropDef | undefi
     case "not_empty":
       return !(isEmpty(value) || (def?.type === "checkbox" && !truthy(value)));
     case "is":
-      return same(value, filter.value, def);
-    case "is_not":
-      return !same(value, filter.value, def);
+    case "is_not": {
+      const onDays = holdsDays(value, def, filter.key) ? dayTest(note, "is", value, filter.value, now) : null;
+      return (onDays ?? same(value, filter.value, def)) === (filter.op === "is");
+    }
     case "contains":
       return textOf(value).includes(textOf(filter.value));
     case "before":
-      return dayOf(value) !== "" && dayOf(value) < dayOf(filter.value);
     case "after":
-      return dayOf(value) !== "" && dayOf(value) > dayOf(filter.value);
+      return dayTest(note, filter.op, value, filter.value, now) ?? besideDay(value, filter.value, filter.op);
     case "gt":
     case "gte":
     case "lt":
@@ -256,6 +296,8 @@ export function passes(note: NoteMeta, filter: ViewFilter, def: PropDef | undefi
  * by day, selects by their options' order, the rest as text. */
 function compareValues(a: unknown, b: unknown, def: PropDef | undefined, key: string): number {
   const type = def?.type ?? (key === "modified" ? "number" : key === "created" || key === "updated" ? "date" : "text");
+  // Stamps written in different places are in order as moments.
+  if (key === "created" || key === "updated") return (momentOf(String(a)) ?? 0) - (momentOf(String(b)) ?? 0);
   switch (type) {
     case "number":
       return Number(a) - Number(b);
@@ -300,11 +342,11 @@ function manualRank(order: unknown): Map<string, number> | null {
   return rank;
 }
 
-export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null): NoteMeta[] {
+export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow()): NoteMeta[] {
   const defs = new Map((schema?.properties ?? []).map((p) => [p.key, p]));
   const filters = view.filter ?? [];
   const some = view.filter_mode === "any" && filters.length > 0;
-  const ok = (note: NoteMeta, f: ViewFilter) => passes(note, f, defs.get(f.key));
+  const ok = (note: NoteMeta, f: ViewFilter) => passes(note, f, defs.get(f.key), () => at);
   const shown = notes.filter((note) => (some ? filters.some((f) => ok(note, f)) : filters.every((f) => ok(note, f))));
   const sorts = view.sort ?? [];
   const titles = new Map(shown.map((n) => [n.path, titleOf(n)]));

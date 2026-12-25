@@ -12,13 +12,13 @@ const BODY = "<details>\n<summary>Title</summary>\n\nInside.\n\n</details>\n\nAf
 
 const retitle = (summary: string) => {
   const { view } = editor;
-  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.child(0).attrs, summary }));
+  view.dispatch(view.state.tr.insertText(summary, 2, 2 + view.state.doc.child(0).firstChild!.content.size));
 };
 
 describe("a toggle's title with tags in it", () => {
   it("never writes a closing tag that ends the title or the toggle", () => {
     for (const bad of ["a</summary>b", "x</details>y", "p</SUMMARY ><b>q", "<details open>r", "<script>alert(1)</script>"]) {
-      const opener = toggleOpener({ open: false, summary: bad });
+      const opener = toggleOpener(false, bad);
       expect(opener.match(/<\/summary>/gi)?.length, bad).toBe(1);
       expect(opener.split("\n")).toHaveLength(2);
       expect(opener.slice("<details>\n<summary>".length, -"</summary>".length)).not.toMatch(/<\/?(summary|details|script)/i);
@@ -26,7 +26,7 @@ describe("a toggle's title with tags in it", () => {
   });
 
   it("leaves a title with ordinary markup alone, byte for byte", () => {
-    expect(toggleOpener({ open: true, summary: "A <b>bold</b> &amp; plain title" })).toBe("<details open>\n<summary>A <b>bold</b> &amp; plain title</summary>");
+    expect(toggleOpener(true, "A <b>bold</b> &amp; plain title")).toBe("<details open>\n<summary>A <b>bold</b> &amp; plain title</summary>");
   });
 
   it("reopens as the same toggle with the same body after a title with a closing tag was typed", () => {

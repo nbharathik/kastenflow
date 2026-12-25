@@ -153,6 +153,7 @@ pub async fn chat_send(
     request: ChatRequest,
 ) -> Result<ChatTurn, String> {
     let kasten = vault.require()?;
+    state.chats.stopped_turn_over(request.chat.trim()).await?;
     // A thread answered by a coding agent's own program (Claude Code, OpenCode).
     if let Some(agent) = super::cli::Agent::of_provider(&request.provider) {
         let setup = super::cli::commands::setup(&app, &state, agent)?;
@@ -266,7 +267,7 @@ pub fn chat_rewind(
 }
 
 /// Saves a chat's transcript to `chats/` as the person. `date` (an addition
-/// to the contract) is their day, YYYY-MM-DD; UTC's day when not given.
+/// to the contract) is their day, YYYY-MM-DD; today when not given.
 #[tauri::command]
 pub async fn save_chat(
     vault: State<'_, OpenVault>,

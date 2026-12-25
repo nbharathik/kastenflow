@@ -36,8 +36,8 @@ export function closeLinkPreview(): void {
   preview = null;
 }
 
-function toast(message: string): void {
-  useWorkspace.getState().toast(message);
+function toast(message: string, how?: "failed"): void {
+  useWorkspace.getState().toast(message, how);
 }
 
 /** Shows the page in the Slides preview, in the way asked. */
@@ -56,7 +56,7 @@ export async function previewLink(url: string, way: Way): Promise<void> {
       surface="show"
       initialMode={way}
       onClose={closeLinkPreview}
-      openExternally={(address) => void openUrl(address).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err)))}
+      openExternally={(address) => void openUrl(address).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "failed"))}
       openInTab={openInKastenTab}
     />,
   );
@@ -71,9 +71,9 @@ export function webLinkItems(url: string): MenuEntry[] {
     { label: "Full screen", onSelect: ask("full") },
     "divider",
     { label: "Open in a KastenFlow tab", onSelect: () => openInKastenTab(url) },
-    { label: "Open in my browser", onSelect: () => void openUrl(url).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err))) },
+    { label: "Open in my browser", onSelect: () => void openUrl(url).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "failed")) },
     "divider",
-    { label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(url)?.catch(() => toast("Could not copy the link.")) },
+    { label: "Copy link", onSelect: () => void navigator.clipboard?.writeText(url)?.catch(() => toast("Could not copy the link.", "failed")) },
   ];
 }
 

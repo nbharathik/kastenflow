@@ -1,0 +1,19 @@
+<html xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A ball</title>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A ball",
+  "description": "A ball goes from left to right."
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+const ball = circle({ x: 100, r: 30 });
+play(ball.to({ x: 800 }));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<circle cx="800" cy="270" r="30" fill="#0075de"/>
+</html>

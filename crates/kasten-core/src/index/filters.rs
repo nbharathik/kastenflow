@@ -1,12 +1,14 @@
 //! What a search query narrows by besides its words: `tag:` or `#tag`,
 //! `project:`, `type:`, the days `before:` and `after:`, the days a note was
 //! made or changed (`on:`, `created:`, `updated:`) and the pages below one
-//! page (`under:`). Each is read out of the query here and turned into SQL.
+//! page (`under:`). A day may be a word that moves with today, such as
+//! `updated:this-week` (days.rs). Each is read out of the query here and turned into SQL.
 
 use rusqlite::{ToSql, params};
 
 use super::Index;
 use crate::dates::{days_in_month, is_real_day};
+use crate::days::{day_word, read_range};
 use crate::error::Result;
 
 /// A span of days, `YYYY-MM-DD`, both ends included; an end left out is open.
@@ -108,7 +110,7 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
                 .filter(|v| !v.is_empty())
                 .map(str::to_owned)
         };
-        let range = |prefix: &str| token.strip_prefix(prefix).and_then(DateRange::parse);
+        let range = |prefix: &str| token.strip_prefix(prefix).and_then(read_range);
         if let Some(tag) = value("tag:") {
             filters
                 .tags
@@ -118,9 +120,14 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
         } else if let Some(kind) = value("type:") {
             filters.kind = Some(kind.to_lowercase());
         } else if let Some(day) = value("before:") {
-            filters.before = Some(day);
+            // A word stands for its days: before the first, after the last.
+            filters.before = Some(match day_word(&day).and_then(read_range) {
+                Some(word) => word.from.unwrap_or_default(),
+                None => day,
+            });
         } else if let Some(day) = value("after:") {
-            filters.after = Some(day);
+            let word = day_word(&day).and_then(read_range).and_then(|r| r.to);
+            filters.after = Some(word.unwrap_or(day));
         } else if let Some(days) = range("on:") {
             filters.on = Some(days);
         } else if let Some(days) = range("created:") {
@@ -142,10 +149,6 @@ fn push(params: &mut Vec<Box<dyn ToSql>>, value: String) -> usize {
     params.push(Box::new(value));
     params.len()
 }
-
-/// A note's `created` that starts with a day, so comparing its first ten
-/// characters compares days (a hand-written date may be anything).
-const CREATED_DAY: &str = "n.created GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'";
 
 /// `column` inside `range`, with its parameters.
 fn within(column: &str, range: &DateRange, params: &mut Vec<Box<dyn ToSql>>) -> String {
@@ -201,13 +204,14 @@ pub(super) fn filter_sql(filters: &Filters, params: &mut Vec<Box<dyn ToSql>>) ->
         sql.push_str(&format!(" AND n.day > ?{}", params.len()));
     }
     if let Some(days) = &filters.on {
-        let made = within("substr(n.created, 1, 10)", days, params);
+        // A note without a day it was made on has none here, and passes no test.
+        let made = within("n.made", days, params);
         let own = within("n.day", days, params);
-        sql.push_str(&format!(" AND (({CREATED_DAY} AND {made}) OR {own})"));
+        sql.push_str(&format!(" AND (({made}) OR ({own}))"));
     }
     if let Some(days) = &filters.created {
-        let made = within("substr(n.created, 1, 10)", days, params);
-        sql.push_str(&format!(" AND ({CREATED_DAY} AND {made})"));
+        let made = within("n.made", days, params);
+        sql.push_str(&format!(" AND {made}"));
     }
     if let Some(days) = &filters.updated {
         let own = within("n.day", days, params);

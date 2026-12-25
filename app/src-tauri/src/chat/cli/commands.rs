@@ -11,7 +11,6 @@ use super::resolve::resolve_with_command;
 use crate::chat::providers::ChatProvider;
 use crate::chat::state::{ChatState, blocking};
 use crate::chat::threads::CliSetup;
-use crate::commands::notes::OpenVault;
 
 /// The agents as pseudo-providers, for the model picker: a thread uses one by
 /// this name. `has_key` says whether the program was found: at the path the
@@ -94,18 +93,13 @@ pub fn saved(state: &ChatState) -> AllPrefs {
         .unwrap_or_default()
 }
 
-/// "Test": starts the program, in the open vault's folder as a chat would, for
-/// its version and asks whether it is signed in.
+/// "Test": starts the program, in an empty folder of its own, for its version
+/// and asks whether it is signed in.
 #[tauri::command]
-pub async fn agents_test(
-    vault: State<'_, OpenVault>,
-    state: State<'_, ChatState>,
-    id: String,
-) -> Result<AgentCheck, String> {
+pub async fn agents_test(state: State<'_, ChatState>, id: String) -> Result<AgentCheck, String> {
     let agent = Agent::of_id(&id).ok_or_else(|| format!("There is no agent called “{id}”"))?;
     let prefs = saved(&state).of(agent).clone();
-    let folder = vault.require().ok().map(|k| k.root().to_path_buf());
-    blocking(move || Ok(detect::test(agent, &prefs, folder.as_deref()))).await
+    blocking(move || Ok(detect::test(agent, &prefs))).await
 }
 
 /// What the person set for each agent.
@@ -127,7 +121,7 @@ pub async fn agents_prefs_set(
         .ok_or("The app's settings folder could not be found")?;
     blocking(move || {
         let checked = prefs.checked(&|p: &std::path::Path| p.is_file())?;
-        let mut all = AllPrefs::load(&dir);
+        let mut all = AllPrefs::to_change(&dir)?;
         all.set(agent, checked);
         all.save(&dir)?;
         Ok(all)

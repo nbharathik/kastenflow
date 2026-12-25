@@ -11,6 +11,7 @@ import { howFromName, useWorkspace } from "../store";
 import { writeEverything } from "./before-exit";
 import { openAt } from "./jump";
 import { flushOpenPage, reloadOpenPage } from "./open-page";
+import { undoCommitted } from "../undo";
 
 const noun = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -35,27 +36,8 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       const done = await client.replaceUnder({ root: path(), ...request });
       const changed = done.notes.map(([notePath]) => notePath);
       await reloaded(changed);
-      const { toast } = useWorkspace.getState();
       const text = `Replaced ${noun(done.total, "match", "matches")} in ${noun(done.notes.length, "page", "pages")}`;
-      const commit = done.commit;
-      toast(
-        text,
-        commit
-          ? {
-              label: "Undo",
-              run: () => {
-                void client.undoCommit(commit).then(
-                  async (undone) => {
-                    if (undone.conflict) return toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-                    await reloaded(changed);
-                    toast("Undid the replace");
-                  },
-                  (err: unknown) => toast(err instanceof Error ? err.message : String(err)),
-                );
-              },
-            }
-          : undefined,
-      );
+      useWorkspace.getState().toast(text, undoCommitted(done.commit, { said: "Undid the replace", then: () => reloaded(changed) }));
       return done;
     },
 

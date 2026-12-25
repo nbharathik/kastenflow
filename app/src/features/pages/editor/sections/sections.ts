@@ -11,7 +11,7 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { foldAll, presentingAt, showSlide, startPresenting, stopPresenting } from "./api";
 import { writeFolds } from "./folds";
-import { refreshHeads } from "./heads";
+import { refreshHeads, refreshRetitled } from "./heads";
 import { opened, touched, visibleSelection } from "./guards";
 import { foldKeyCtx, sectionsKey, smartCtx, type SectionsMeta, type SectionsState } from "./key";
 import { keyOf, sectionNames, sectionsOf } from "./model";
@@ -95,6 +95,7 @@ export const sectionsPlugin = $prose((ctx) => {
           }
           // Typing in a section's heading changes the title its bar shows.
           if (now.smart.typed !== was?.smart.typed) refreshHeads(editor, now.smart.typedAt);
+          else if (now.smart.decorations !== was?.smart.decorations) refreshRetitled(editor);
           if (now.rev === was?.rev) return;
           // What is folded changed: keep it for the page.
           const { doc } = editor.state;

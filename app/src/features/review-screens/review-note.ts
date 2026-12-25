@@ -10,6 +10,7 @@ import { useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { CAPTURES_SHOWN, periodWords, type DueItem, type Review, type ReviewPeriod } from "./assemble";
 import { markDone } from "./review-prefs";
+import { untouched } from "../workspace/undo";
 
 const KIND_WORD = { daily: "Daily", weekly: "Weekly" } as const;
 
@@ -65,9 +66,11 @@ export async function saveReviewAsNote(review: Review, period: ReviewPeriod, hig
   const before = markDone(period.kind, period.today);
   useWorkspace.getState().toast(`Saved the ${period.kind} review as a note`, {
     label: "Undo",
-    run: () => {
-      void useWorkspace.getState().trash(note.meta.path, true);
+    fits: () => untouched(note),
+    run: async (say) => {
+      if (!(await useWorkspace.getState().trash(note.meta.path, true, say))) return false;
       markDone(period.kind, before);
+      return true;
     },
   });
   return note;

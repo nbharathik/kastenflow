@@ -310,9 +310,13 @@ pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers
         .and_then(|n| imp.pkg.dom(&n).ok())
         .map(|d| notes::read(&d.root))
         .unwrap_or_default();
-    let (text, marker) = crate::markers::strip(&notes_text);
+    let (text, in_notes) = crate::markers::strip(&notes_text);
     slide.notes = text;
-    if let Some(m) = marker {
+    let tagged = pcx.rels.of_kind("tags").find_map(|r| {
+        let tags = imp.pkg.target(part, r)?;
+        crate::markers::read(&imp.pkg.dom(&tags).ok()?.root)
+    });
+    if let Some(m) = tagged.or(in_notes) {
         if m.backup {
             slide.backup = true;
             slide.hidden = false;

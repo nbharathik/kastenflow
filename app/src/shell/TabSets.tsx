@@ -10,12 +10,16 @@ import { Popup } from "../features/pages/page/Popup";
 import { usePrefs } from "../features/workspace/prefs";
 import { titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
-import { setOf, setOfWindow, withSet, withoutSet, type TabSet } from "../features/workspace/tab-sets";
+import { setOf, setOfWindow, type TabSet } from "../features/workspace/tab-sets";
 import type { Pane } from "../features/workspace/tabs";
 import { projects } from "../features/workspace/tree";
-import { currentArrangement, resumeSet } from "../features/workspace/workspaces";
+import { currentArrangement, forgetSet, resumeSet, saveSet } from "../features/workspace/workspaces";
+import { earlierTabs } from "../features/workspace/earlier";
+import { relativeTime } from "../lib/dates";
 import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { useTabFace } from "./tab-face";
+import { useTabSetsOpen } from "./tab-actions";
 
 const WIDTH = 300;
 
@@ -23,7 +27,8 @@ const WIDTH = 300;
 const ARRANGEMENTS = ["Reading", "Writing", "Presentation prep"] as const;
 
 export function TabSets({ pane }: { pane: Pane }) {
-  const [open, setOpen] = useState(false);
+  const open = useTabSetsOpen((s) => s.pane === pane.id);
+  const setOpen = (on: boolean) => useTabSetsOpen.setState({ pane: on ? pane.id : null });
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<CSSProperties>({});
   useLayoutEffect(() => {
@@ -33,7 +38,7 @@ export function TabSets({ pane }: { pane: Pane }) {
   }, [open]);
   return (
     <>
-      <IconButton ref={button} icon="layers" label="Tab sets" size="sm" active={open} className="my-auto" onClick={() => setOpen((o) => !o)} />
+      <IconButton ref={button} icon="layers" label="Tab sets" size="sm" active={open} aria-expanded={open} data-quiet="" className="my-auto" onClick={() => setOpen(!open)} />
       {open && (
         <div className="fixed z-50" style={{ ...at, width: WIDTH }}>
           <Popup label="Tab sets" anchor={button} onClose={() => setOpen(false)} className="kasten-shell-menu relative w-full p-1.5">
@@ -52,6 +57,8 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
   const [name, setName] = useState("");
   const [withLayout, setWithLayout] = useState(false);
   const [project, setProject] = useState("");
+  const [earlier] = useState(() => earlierTabs());
+  const faceOf = useTabFace();
   const places = projects(notes);
   const titleOfFolder = (folder: string | undefined) => {
     const found = folder ? places.find((p) => p.project === folder) : undefined;
@@ -62,7 +69,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
   const save = () => {
     const set = make(name);
     if (!set) return;
-    usePrefs.getState().set({ tabSets: withSet(usePrefs.getState().tabSets, set) });
+    saveSet(set);
     setName("");
   };
   const openSet = (set: TabSet) => {
@@ -147,11 +154,30 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
                 label={`Forget the set ${set.name}`}
                 size="sm"
                 className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                onClick={() => usePrefs.getState().set({ tabSets: withoutSet(usePrefs.getState().tabSets, set.name) })}
+                onClick={() => forgetSet(set)}
               />
             </li>
           ))}
         </ul>
+      )}
+      {earlier.length > 0 && (
+        <section aria-label="Earlier" className="mt-1 border-t border-line pt-1">
+          <h3 className="px-2 pb-0.5 pt-1 text-12 font-semibold text-muted">Earlier</h3>
+          <ul>
+            {earlier.map(({ when, set }) => {
+              const names = set.tabs.map((tab) => faceOf(tab.place).title);
+              return (
+                <li key={when} className="rounded-[5px] hover:bg-hover">
+                  <button type="button" className="flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left" title={names.join("\n")} onClick={() => openSet(set)}>
+                    <Icon name="history" className="size-[15px] text-muted" />
+                    <span className="min-w-0 flex-1 truncate">{names.join(", ")}</span>
+                    <span className="shrink-0 text-12 text-muted">{relativeTime(when)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );

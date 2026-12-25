@@ -4,6 +4,8 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 
+import { isTitle } from "../blocks/titles";
+
 export interface BlockAt {
   pos: number;
   node: Node;
@@ -31,7 +33,8 @@ export function blockUnit(doc: Node, inside: number): BlockAt | null {
     const at = chain[i]!;
     if (at.node.type.name === "list_item") return at;
     const parent = i === 0 ? doc : chain[i - 1]!.node;
-    if (at.node.isBlock && HOLDERS.has(parent.type.name)) return at;
+    // A title belongs to the block it names.
+    if (at.node.isBlock && !isTitle(at.node) && HOLDERS.has(parent.type.name)) return at;
   }
   return null;
 }

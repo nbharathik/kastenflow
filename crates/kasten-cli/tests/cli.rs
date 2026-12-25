@@ -325,7 +325,7 @@ fn import_names_bundle_among_its_kinds() {
         "import",
         s(&plain),
         "--kind",
-        "evernote",
+        "onenote",
         "--vault",
         s(&vault),
     ]);

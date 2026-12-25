@@ -88,6 +88,8 @@ export interface TextEditorHandle {
   changeCase(mode: CaseMode): void;
   /** Types text where the selection is. */
   insertText(text: string): void;
+  /** Whether an input method is in the middle of a word. */
+  composing(): boolean;
 }
 
 /** What nothing selected looks like: no overrides, left aligned. */
@@ -262,6 +264,7 @@ export function createHandle(current: () => MountedEditor | null, fallback: () =
       view.dispatch(view.state.tr.insertText(text));
       view.focus();
     },
+    composing: () => current()?.view.composing ?? false,
   };
   views.set(handle, () => current()?.view ?? null);
   return handle;

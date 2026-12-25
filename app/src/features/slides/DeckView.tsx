@@ -1,51 +1,58 @@
-import { SlidesEditor, type EditorSession, type EditorUi } from "@kasten-slides/react";
-import { useEffect, useRef, useState } from "react";
+import { SlidesEditor, type EditorSession } from "@kasten-slides/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
-import { registerFlusher } from "../workspace/page/open-page";
+import { usePaneId } from "../workspace/pane-context";
+import { registerWriter } from "../workspace/page/open-page";
+import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
-import { deckUi, keepDeckUi, setLiveDeck } from "./deck-ui";
+import { showDeckSaving } from "./deck-saving";
+import { addLiveDeck, deckUi, keepDeckUi } from "./deck-ui";
 import { onDeckFiles } from "./events";
+import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
 import "./slides.css";
 
-type Loaded = { status: "loading" } | { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
+type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
 
 /** A deck open in a tab: the editor on the file, saving through the vault. */
 export function DeckView({ path }: { path: string }) {
   const client = useWorkspace((s) => s.client)!;
   const toast = useWorkspace((s) => s.toast);
-  const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   // Bumped by "Try again" to read the file once more.
   const [attempt, setTry] = useState(0);
-  const editing = useRef<{ session: EditorSession; ui: EditorUi } | null>(null);
-  // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them.
-  const forgetFlusher = useRef<(() => void) | null>(null);
-  useEffect(
-    () => () => {
-      forgetFlusher.current?.();
-      forgetFlusher.current = null;
-    },
-    [],
-  );
+  // What is open: this file, at this try. What was read for another is not shown for it.
+  const wanted = useMemo(() => ({ client, path, attempt }), [client, path, attempt]);
+  const [read, setRead] = useState<{ of: object; loaded: Loaded } | null>(null);
+  const loaded = read?.of === wanted ? read.loaded : null;
+  const editing = useRef<{ session: EditorSession; of: object } | null>(null);
+  // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them, also while its tab is hidden.
+  // For as long, it can be asked for its assistant, and its tab says how the saving goes.
+  const forget = useRef<(() => void)[]>([]);
+  const forgetEditor = () => forget.current.splice(0).forEach((each) => each());
+  useGone(forgetEditor);
+  const pane = usePaneId();
   // The deck has the keys when it is shown and whenever its pane comes back into use, so Delete, Undo, Copy and Paste work without a click.
   const { autoFocus, focusKey, routeOrphanKeys } = useDeckFocus(path);
 
+  // Read once: a tab shown again still has the deck in its editor, with its undo and what is not saved yet.
+  const ready = loaded?.status === "ready";
   useEffect(() => {
+    if (ready) return;
     let live = true;
-    setLoaded({ status: "loading" });
     client.deck(path).then(
-      (file) => live && setLoaded({ status: "ready", text: file.text, host: kastenHost(client, path, file.hash, (message) => toast(message)) }),
-      (err: unknown) => live && setLoaded({ status: "failed", message: err instanceof Error ? err.message : String(err) }),
+      (file) => live && setRead({ of: wanted, loaded: { status: "ready", text: file.text, host: kastenHost(client, path, file.hash, (message, how) => toast(message, how)) } }),
+      (err: unknown) => live && setRead({ of: wanted, loaded: { status: "failed", message: err instanceof Error ? err.message : String(err) } }),
     );
     return () => {
       live = false;
     };
-  }, [client, path, toast, attempt]);
+  }, [client, path, toast, wanted, ready]);
 
   // The file changed outside the editor: an agent, another window, a sync.
   // A read that comes back after the tab moved to another deck, or after a newer read, is dropped: it would put one deck's text in
@@ -53,8 +60,7 @@ export function DeckView({ path }: { path: string }) {
   useEffect(() => {
     let live = true;
     let seq = 0;
-    const stop = onDeckFiles((paths) => {
-      if (!paths.includes(path)) return;
+    const check = () => {
       const ticket = ++seq;
       void client.deck(path).then(
         (file) => {
@@ -62,14 +68,20 @@ export function DeckView({ path }: { path: string }) {
         },
         () => {},
       );
-    });
+    };
+    // Shown again: nobody listened while the tab was hidden. What the editor still has to write goes first, so that the file as it was before
+    // is not taken for a change. An editor that has lost its session starts over from the file.
+    const kept = editing.current?.of === wanted ? editing.current.session : null;
+    if (kept?.ended) setTry((n) => n + 1);
+    else if (kept) void kept.flush().then(check);
+    const stop = onDeckFiles((paths) => void (paths.includes(path) && check()));
     return () => {
       live = false;
       stop();
     };
-  }, [client, path]);
+  }, [client, path, wanted]);
 
-  if (loaded.status === "loading") return <Wait view label="Opening the deck" />;
+  if (!loaded) return <Wait view label="Opening the deck" />;
   if (loaded.status === "failed") {
     return (
       <ErrorState title="This deck could not be opened." message={loaded.message} onRetry={() => setTry((n) => n + 1)} />
@@ -88,12 +100,19 @@ export function DeckView({ path }: { path: string }) {
         // The window as it was left (panel, slide, picks, filmstrip), so a tab whose view was put away opens as it was.
         initialUi={deckUi(path)}
         onUiChange={(snapshot) => keepDeckUi(path, snapshot)}
-        onError={(message) => toast(message)}
+        onError={(message) => toast(message, "failed")}
         onSession={(session, ui) => {
-          editing.current = session && ui ? { session, ui } : null;
-          forgetFlusher.current?.();
-          forgetFlusher.current = session ? registerFlusher(() => session.flush()) : null;
-          setLiveDeck(path, ui);
+          editing.current = session ? { session, of: wanted } : null;
+          forgetEditor();
+          if (session) {
+            forget.current.push(
+              // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
+              registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" }),
+              showDeckSaving(path, session),
+            );
+            keepUnsaved(path, null);
+          }
+          if (ui) forget.current.push(addLiveDeck(path, pane, ui));
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });
         }}

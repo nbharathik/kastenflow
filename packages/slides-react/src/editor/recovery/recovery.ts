@@ -34,7 +34,8 @@ export function keyOf(session: EditorSession): string {
 export async function detect(session: EditorSession, journal: RecoveryJournal): Promise<Offer | null> {
   const key = keyOf(session);
   const entry = await journal.read(key).catch(() => null);
-  if (!entry) return null;
+  // The deck may have been closed while the journal was read: there is nothing left to compare with, and the entry waits for the next opening.
+  if (!entry || session.ended) return null;
   const current = session.core.save();
   if (entry.text === current) {
     await journal.clear(key).catch(() => undefined);
@@ -49,41 +50,66 @@ export async function detect(session: EditorSession, journal: RecoveryJournal): 
   return { entry, fileChanged: entry.base !== hashText(current) };
 }
 
-/** Writes the deck to the journal while it has unsaved edits, and empties the journal when it is saved. Answers how to stop. */
+/** Writes the deck to the journal while it has unsaved edits, and empties the journal when it is saved. Answers how to stop: what is still waiting to be written is written then. */
 export function follow(session: EditorSession, journal: RecoveryJournal, delay: number = JOURNAL_DELAY): () => void {
   const key = keyOf(session);
   let base = hashText(session.core.save());
+  /** The deck that `base` names: another one that counts as saved is what the file holds now (an edit that was saved, a change taken in from outside). */
+  let saved = session.state.deck;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
   let last = "";
-  let stopped = false;
 
+  const write = (): void => {
+    timer = undefined;
+    const text = session.core.save();
+    if (text === last) return;
+    last = text;
+    void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
+  };
   const check = (): void => {
-    if (stopped) return;
     clearTimeout(timer);
+    timer = undefined;
     if (session.state.saving.status === "saved") {
+      if (saved !== session.state.deck) {
+        saved = session.state.deck;
+        base = hashText(session.core.save());
+      }
       if (!dirty) return;
       dirty = false;
       last = "";
-      base = hashText(session.core.save());
       void journal.clear(key).catch(() => undefined);
       return;
     }
     dirty = true;
-    timer = setTimeout(() => {
-      if (stopped) return;
-      const text = session.core.save();
-      if (text === last) return;
-      last = text;
-      void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
-    }, delay);
+    timer = setTimeout(write, delay);
   };
   const stop = session.subscribe(check);
   return () => {
-    stopped = true;
-    clearTimeout(timer);
     stop();
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    write();
   };
+}
+
+const followed = new WeakSet<EditorSession>();
+
+/**
+ * Follows the session until it ends, once however often it is asked. It goes on while the editor's tab is hidden, and until the last save as the
+ * deck is closed is done: a journal left behind by either would be offered later as edits that were never saved, though the file has newer ones.
+ * What that last save could not write stays in the journal, for the next time the deck is opened, and the person is told.
+ */
+export function followToTheEnd(session: EditorSession, journal: RecoveryJournal): void {
+  if (followed.has(session)) return;
+  followed.add(session);
+  const stop = follow(session, journal);
+  session.onDispose(() => {
+    stop();
+    // Also when a changed file made the save go to a copy: all of it is there.
+    if (!session.unsaved) return void journal.clear(keyOf(session)).catch(() => undefined);
+    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`, "failed");
+  });
 }
 
 /** Brings the journal's edits back as the deck, as one step of undo that is saved like any change. Answers whether it worked. */

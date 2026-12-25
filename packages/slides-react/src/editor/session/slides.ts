@@ -48,6 +48,8 @@ export class SlideCommands {
    * of the slide shown instead (a title and body after an opening layout).
    */
   add(options: { layout?: string; after?: string; backup?: boolean; content?: Record<string, string>; likeCurrent?: boolean } = {}): string | undefined {
+    // The words of a box still open are the step before this one, so the first undo takes the slide back and not them.
+    this.s.commitOpen();
     const { deck, slideId } = this.s.state;
     const here = deck.slides.find((slide) => slide.id === slideId);
     const same = here && !OPENING.has(here.layout) ? here.layout : "title-body";

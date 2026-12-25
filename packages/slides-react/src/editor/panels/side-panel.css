@@ -52,11 +52,41 @@
   padding: 0 6px 0 6px;
   border-bottom: 1px solid var(--ks-line);
 }
+/* The tabs scroll when the panel is narrower than all of them; the button that closes the panel does not go with them. */
+.ks-sp-tablist {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.ks-sp-tablist::-webkit-scrollbar {
+  display: none;
+}
+/* In a narrow editor the panel lies over the slide instead of squeezing it. */
+.ks-body.is-panel-over > .ks-panel-host {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  max-width: calc(100% - 48px);
+  box-shadow: var(--ks-shadow-pop);
+}
+/* The slide is then at the left of its room, not in the middle of what the panel covers, and there is room at its right to scroll the rest of it clear of the panel. */
+.ks-body.is-panel-over .ks-page-wrap {
+  margin-left: 0;
+  padding-right: calc(24px + var(--ks-panel-width, 0px));
+}
 /* Each tab is its icon; the one that is open says its name too. The name of the others stays for a screen reader. */
 .ks-sp-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: none;
   height: 40px;
   padding: 0 8px;
   border-radius: 0;
@@ -85,7 +115,7 @@
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--ks-ink);
@@ -95,7 +125,7 @@
   outline-offset: -3px;
 }
 .ks-sp-close {
-  margin-left: auto;
+  flex: none;
 }
 .ks-sp-body {
   flex: 1;

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>The normal distribution</title>
+<desc>A bell curve. About 68 of 100 values lie within one standard deviation of the middle, 95 within two, and 99.7 within three.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "The normal distribution",
+  "description": "A bell curve. About 68 of 100 values lie within one standard deviation of the middle, 95 within two, and 99.7 within three.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A bell curve",
+      "at": 0,
+      "seconds": 1.8
+    },
+    {
+      "name": "Within 1",
+      "at": 1.8,
+      "seconds": 1.2
+    },
+    {
+      "name": "Within 2",
+      "at": 3,
+      "seconds": 1.2
+    },
+    {
+      "name": "Within 3",
+      "at": 4.2,
+      "seconds": 1.2
+    }
+  ],
+  "still": {
+    "of": "223eeac28a441a09",
+    "step": 3,
+    "time": 1.2
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("How far from the middle?");
+const bell = (x) => Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI);
+const graph = axes({ x: [-4, 4], y: [0, 0.45], w: 760, h: 300, at: [480, 290], ticks: [[-3, -2, -1, 0, 1, 2, 3], 0] });
+const curve = graph.plot(bell, { thickness: 4 });
+const reach = value(0);
+const area = graph.area(bell, { from: () => -reach.value, to: () => reach.value, color: "accent" });
+area.toBack();
+// How much lies in the band: its area, added up from a thousand thin strips.
+const share = (r) => Array.from({ length: 1000 }, (_, i) => bell(((i + 0.5) * r) / 1000)).reduce((sum, h) => sum + h) * (r / 500);
+const says = text(() => `${(100 * share(reach.value)).toFixed(1)}%`, { x: 760, y: 130, size: 40, weight: 650, color: "accent" });
+const what = text("", { x: 760, y: 172, size: 20, color: "muted" });
+
+step("A bell curve");
+play(create(graph));
+play(create(curve));
+for (const [n, words] of [[1, "one standard deviation"], [2, "two standard deviations"], [3, "three standard deviations"]]) {
+  step(`Within ${n}`);
+  what.text = `within ${words}`;
+  play(reach.to(n), fadeIn(what), ...(n === 1 ? [fadeIn(says)] : []), { seconds: 1.2 });
+}
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="415.51" x="-207.75" y="12.07">How far from the middle?</tspan></text></g><path d="M195 440L195 437.05L199.75 436.57L204.5 436.03L209.25 435.42L214 434.72L218.75 433.94L223.5 433.05L228.25 432.06L233 430.94L237.75 429.7L242.5 428.31L247.25 426.78L252 425.07L256.75 423.19L261.5 421.12L266.25 418.84L271 416.35L275.75 413.63L280.5 410.68L285.25 407.47L290 404.01L294.75 400.27L299.5 396.26L304.25 391.96L309 387.37L313.75 382.48L318.5 377.3L323.25 371.82L328 366.05L332.75 359.99L337.5 353.65L342.25 347.05L347 340.18L351.75 333.08L356.5 325.75L361.25 318.23L366 310.54L370.75 302.71L375.5 294.77L380.25 286.75L385 278.69L389.75 270.63L394.5 262.61L399.25 254.68L404 246.87L408.75 239.24L413.5 231.83L418.25 224.69L423 217.85L427.75 211.37L432.5 205.29L437.25 199.65L442 194.49L446.75 189.84L451.5 185.74L456.25 182.22L461 179.3L465.75 177.01L470.5 175.36L475.25 174.37L480 174.04L484.75 174.37L489.5 175.36L494.25 177.01L499 179.3L503.75 182.22L508.5 185.74L513.25 189.84L518 194.49L522.75 199.65L527.5 205.29L532.25 211.37L537 217.85L541.75 224.69L546.5 231.83L551.25 239.24L556 246.87L560.75 254.68L565.5 262.61L570.25 270.63L575 278.69L579.75 286.75L584.5 294.77L589.25 302.71L594 310.54L598.75 318.23L603.5 325.75L608.25 333.08L613 340.18L617.75 347.05L622.5 353.65L627.25 359.99L632 366.05L636.75 371.82L641.5 377.3L646.25 382.48L651 387.37L655.75 391.96L660.5 396.26L665.25 400.27L670 404.01L674.75 407.47L679.5 410.68L684.25 413.63L689 416.35L693.75 418.84L698.5 421.12L703.25 423.19L708 425.07L712.75 426.78L717.5 428.31L722.25 429.7L727 430.94L731.75 432.06L736.5 433.05L741.25 433.94L746 434.72L750.75 435.42L755.5 436.03L760.25 436.57L765 437.05L765 440Z" fill="#0075de" fill-opacity="0.25" stroke="none"/><path d="M100 440L872 440" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M861.73 435.04L872 440L861.73 444.96" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M480 440L480 128" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M475.04 138.27L480 128L484.96 138.27" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><g transform="translate(195 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="20.42" x="-10.21" y="5.68">−3</tspan></text></g><g transform="translate(290 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="19.94" x="-9.97" y="5.68">−2</tspan></text></g><g transform="translate(385 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="17.2" x="-8.6" y="5.68">−1</tspan></text></g><g transform="translate(575 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan x="-3.29" y="5.68">1</tspan></text></g><g transform="translate(670 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="9.81" x="-4.91" y="5.68">2</tspan></text></g><g transform="translate(765 456)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="9.95" x="-4.98" y="5.68">3</tspan></text></g><path d="M100 439.91L106.33 439.88L112.67 439.85L119 439.81L125.33 439.75L131.67 439.68L138 439.59L144.33 439.48L150.67 439.35L157 439.18L163.33 438.97L169.67 438.72L176 438.41L182.33 438.04L188.67 437.59L195 437.05L201.33 436.4L207.67 435.63L214 434.72L220.33 433.65L226.67 432.4L233 430.94L239.33 429.25L245.67 427.31L252 425.07L258.33 422.52L264.67 419.62L271 416.35L277.33 412.68L283.67 408.57L290 404.01L296.33 398.96L302.67 393.42L309 387.37L315.33 380.79L321.67 373.68L328 366.05L334.33 357.91L340.67 349.28L347 340.18L353.33 330.66L359.67 320.76L366 310.54L372.33 300.07L378.67 289.42L385 278.69L391.33 267.95L397.67 257.31L404 246.87L410.33 236.74L416.67 227.03L423 217.85L429.33 209.3L435.67 201.48L442 194.49L448.33 188.41L454.67 183.33L461 179.3L467.33 176.39L473.67 174.63L480 174.04L486.33 174.63L492.67 176.39L499 179.3L505.33 183.33L511.67 188.41L518 194.49L524.33 201.48L530.67 209.3L537 217.85L543.33 227.03L549.67 236.74L556 246.87L562.33 257.31L568.67 267.95L575 278.69L581.33 289.42L587.67 300.07L594 310.54L600.33 320.76L606.67 330.66L613 340.18L619.33 349.28L625.67 357.91L632 366.05L638.33 373.68L644.67 380.79L651 387.37L657.33 393.42L663.67 398.96L670 404.01L676.33 408.57L682.67 412.68L689 416.35L695.33 419.62L701.67 422.52L708 425.07L714.33 427.31L720.67 429.25L727 430.94L733.33 432.4L739.67 433.65L746 434.72L752.33 435.63L758.67 436.4L765 437.05L771.33 437.59L777.67 438.04L784 438.41L790.33 438.72L796.67 438.97L803 439.18L809.33 439.35L815.67 439.48L822 439.59L828.33 439.68L834.67 439.75L841 439.81L847.33 439.85L853.67 439.88L860 439.91" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><g transform="translate(760 130)"><text fill="#0075de" font-family="Inter, Helvetica, Arial, sans-serif" font-size="40" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="126.08" x="-63.04" y="14.2">99.7%</tspan></text></g><g transform="translate(760 172)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="303.9" x="-151.95" y="7.1">within three standard deviations</tspan></text></g>
+</svg>

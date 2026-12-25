@@ -24,12 +24,12 @@
   --crepe-font-code: var(--notion-font-code);
   --crepe-shadow-1: var(--notion-shadow);
   --crepe-shadow-2: var(--notion-shadow);
-  --crepe-base-font-size: var(--page-font-size, 1rem);
+  --crepe-base-font-size: var(--page-font-size, 0.9375rem);
 }
 
 .kasten-page-editor .milkdown .ProseMirror {
   padding: 0 0 8px;
-  line-height: 1.5;
+  line-height: 1.55;
   caret-color: var(--notion-text);
 
   & *::selection {
@@ -48,9 +48,9 @@
   }
 
   & p {
-    padding: 3px 2px;
-    line-height: 1.5;
-    min-height: 1.5em;
+    padding: var(--block-y, 3px) 2px;
+    line-height: 1.55;
+    min-height: 1.55em;
   }
 
   & h1,
@@ -66,20 +66,23 @@
   }
 
   & h1 {
-    font-size: 1.875em;
+    /* 24, 20 and 17px at 15px text. */
+    font-size: 1.6em;
     line-height: 1.3;
+    letter-spacing: -0.01em;
     margin-top: 1.4em;
   }
 
   & h2 {
-    font-size: 1.5em;
+    font-size: 1.3333em;
     line-height: 1.3;
+    letter-spacing: -0.01em;
     margin-top: 1.1em;
   }
 
   & h3 {
-    font-size: 1.25em;
-    line-height: 1.3;
+    font-size: 1.1333em;
+    line-height: 1.35;
     margin-top: 1em;
   }
 
@@ -158,47 +161,6 @@
   }
 }
 
-/* Lists: Notion's bullets change with depth, to-dos strike through when done. */
-.kasten-page-editor .milkdown .milkdown-list-item-block {
-  & > .list-item {
-    gap: 2px;
-  }
-
-  & li .label-wrapper {
-    width: 24px;
-    height: calc(1.5em + 6px);
-    color: var(--notion-text);
-
-    & svg {
-      fill: currentColor;
-    }
-
-    & .label {
-      height: auto;
-      width: auto;
-      padding: 0;
-      text-align: center;
-    }
-
-    & .label.ordered {
-      min-width: 24px;
-      text-align: center;
-    }
-  }
-
-  & .label.checked,
-  & .label.unchecked {
-    width: 16px;
-    height: 16px;
-  }
-
-  &:has(> .list-item > .label-wrapper .checked) > .list-item > .children > p {
-    text-decoration: line-through;
-    text-decoration-color: var(--notion-line);
-    color: var(--notion-text-2);
-  }
-}
-
 /* Code blocks and block math: Notion's warm grey card. */
 .kasten-page-editor .milkdown .milkdown-code-block {
   margin: 4px 0;
@@ -206,7 +168,9 @@
   border-radius: var(--radius);
   background: var(--notion-code-bg);
 
+  /* The card is the only box: the code lies right on it. */
   & .cm-editor,
+  & .cm-scroller,
   & .cm-gutters {
     background: transparent;
   }
@@ -241,6 +205,9 @@
     table-layout: auto;
     width: auto;
     min-width: 100%;
+    /* 14px at 15px text, and numbers that stand under each other. */
+    font-size: 0.9333em;
+    font-variant-numeric: tabular-nums;
   }
 
   & .column-resize-handle {
@@ -255,7 +222,7 @@
   & th,
   & td {
     border-color: var(--notion-line-soft);
-    padding: 7px 9px;
+    padding: var(--cell-y, 7px) 9px;
     line-height: 1.5;
   }
 

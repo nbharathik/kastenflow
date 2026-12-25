@@ -6,6 +6,7 @@
 import { drawAgainLater, useDiagramHost } from "../diagrams/host-store";
 import { useWorkspace } from "../workspace/store";
 import type { Repair } from "./health-sections";
+import { untouched } from "../workspace/undo";
 
 export interface RepairContext {
   /** Whether the diagram editor is installed; null while that is not known. */
@@ -49,7 +50,7 @@ function createPage(title: string, project: string | null): RepairPlan {
       const made = await useWorkspace.getState().create({ kind: "page", title, project }, false);
       if (!made) throw new Error(`The page “${title}” could not be made.`);
       const { toast, trash } = useWorkspace.getState();
-      toast(`Made “${title}”`, { label: "Undo", run: () => void trash(made.meta.path, true) });
+      toast(`Made “${title}”`, { label: "Undo", run: (say) => trash(made.meta.path, true, say), fits: () => untouched(made) });
       return `Made the page “${title}”.`;
     },
   };

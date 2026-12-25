@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity, lazy, Suspense, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addDays, dayFrom } from "../../../lib/dates";
@@ -7,7 +8,6 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
-import { ProjectJournalButton } from "./JournalButton";
 import { TodayStrip } from "./TodayStrip";
 
 // The peek is a chunk of its own: this notes when something first loads it.
@@ -16,6 +16,20 @@ vi.mock("./ProjectJournalPeek", async (original) => {
   chunk.loaded = true;
   return await original();
 });
+
+const Peek = lazy(() => import("./ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
+
+/** The button in the page's row (shell/bar-parts.tsx), on its own. */
+function ProjectJournalButton({ project }: { project: NoteMeta }) {
+  const [open, setOpen] = useState(false);
+  const client = useWorkspace((s) => s.client);
+  return (
+    <>
+      <button type="button" aria-label="Project journal" onClick={() => setOpen((was) => !was)} />
+      <Suspense fallback={null}>{open && client && <Peek client={client} project={project} onClose={() => setOpen(false)} />}</Suspense>
+    </>
+  );
+}
 
 const PROJECT = "projects/trip/_project.md";
 const TODAY = dayFrom();
@@ -156,6 +170,26 @@ describe("the project journal button and peek", () => {
     expect(within(peek).queryByRole("textbox", { name: "Add an entry" })).toBeNull();
     fireEvent.click(within(peek).getByRole("button", { name: "Back to today" }));
     expect(await within(peek).findByRole("textbox", { name: "Add an entry" })).toBeTruthy();
+  });
+
+  it("stays on the day it was on when its tab is hidden and shown again, with the text that day has by then", async () => {
+    const tab = (shown: boolean) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <ProjectJournalButton project={project} />
+      </Activity>
+    );
+    const view = render(tab(true));
+    const peek = await openPeek();
+    const days = await within(peek).findByRole("region", { name: "Earlier days" });
+    fireEvent.click(await within(days).findByRole("button", { name: /2026-10-01/ }));
+    await within(peek).findByText(/Booked the ferry/);
+    view.rerender(tab(false));
+    await vault.journalAppend("2026-10-01", "- 12:00 Changed elsewhere", null, "trip");
+    view.rerender(tab(true));
+    await screen.findByRole("dialog", { name: "Project journal" });
+    const day = () => document.querySelector(".kasten-journal-peek-entry")!.textContent;
+    await waitFor(() => expect(day()).toContain("Changed elsewhere"));
+    expect(day()).toContain("Booked the ferry");
   });
 
   it("opens the viewed day as a page, and copies a path link to it", async () => {

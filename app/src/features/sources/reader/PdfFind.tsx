@@ -21,6 +21,8 @@ export function PdfFind({ doc, onQuery, onGo, onClose }: Props) {
   const [pages, setPages] = useState<{ page: number; count: number }[] | null>(null);
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  // What the pages listed were found for, so showing the tab again does not go back to the first of them.
+  const found = useRef<{ doc: PDFDocumentProxy; query: string } | null>(null);
 
   useEffect(() => {
     input.current?.focus();
@@ -29,14 +31,17 @@ export function PdfFind({ doc, onQuery, onGo, onClose }: Props) {
   // A short pause after typing, then every page is searched.
   useEffect(() => {
     onQuery(query.trim());
+    if (found.current?.doc === doc && found.current.query === query) return;
+    found.current = null;
     if (!query.trim()) return setPages(null);
     let live = true;
     const timer = setTimeout(() => {
-      void findPages(doc, query).then((found) => {
+      void findPages(doc, query).then((hits) => {
         if (!live) return;
-        setPages(found);
+        found.current = { doc, query };
+        setPages(hits);
         setAt(0);
-        if (found[0]) onGo(found[0].page);
+        if (hits[0]) onGo(hits[0].page);
       });
     }, 150);
     return () => {

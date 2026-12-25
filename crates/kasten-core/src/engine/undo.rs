@@ -8,6 +8,7 @@ use std::fs;
 
 use serde::Serialize;
 
+use super::undo_projects::{project_moved, rest_goes_along};
 use super::{Change, Kasten};
 use crate::deck;
 use crate::error::{Error, Result};
@@ -62,6 +63,10 @@ pub struct ChangedFile {
 fn text(bytes: &[u8]) -> Option<&str> {
     std::str::from_utf8(bytes).ok()
 }
+
+/// One write of an undo: the path, the bytes to put there (None: the file
+/// goes) and the bytes it holds now.
+pub(super) type Write = (String, Option<Vec<u8>>, Option<Vec<u8>>);
 
 impl Kasten {
     /// The files a commit changed, before and after (binary files as None).
@@ -206,6 +211,8 @@ impl Kasten {
         let changes = history.changes(&commit.id)?;
         let mut trailers = vec![("Kasten-Undo", commit.id.clone())];
         trailers.extend(by.iter().cloned());
+        // Files that went along with a project and that History does not hold.
+        let mut unnamed = Vec::new();
         let conflict = self.apply_with(
             &Actor::Human,
             "undo",
@@ -219,9 +226,18 @@ impl Kasten {
                     .iter()
                     .map(|c| vault.tracked_file(&c.path))
                     .collect::<Result<Vec<_>>>()?;
-                // Each write: the path, the bytes to put there (None: the
-                // file goes) and the bytes it holds now.
-                type Write = (String, Option<Vec<u8>>, Option<Vec<u8>>);
+                let stops = |path: &str, detail: &str| -> Result<Change<Option<UndoConflict>>> {
+                    Ok(Change {
+                        value: Some(UndoConflict {
+                            commit: commit.id.clone(),
+                            summary: commit.summary.clone(),
+                            path: path.to_owned(),
+                            detail: detail.to_owned(),
+                        }),
+                        paths: Vec::new(),
+                        message: String::new(),
+                    })
+                };
                 let mut writes: Vec<Write> = Vec::new();
                 for (change, file) in changes.iter().zip(&files) {
                     let current = crate::atomic::read_if_there(file)?;
@@ -240,18 +256,6 @@ impl Kasten {
                         },
                         _ => None,
                     };
-                    let stops = |detail: &str| -> Result<Change<Option<UndoConflict>>> {
-                        Ok(Change {
-                            value: Some(UndoConflict {
-                                commit: commit.id.clone(),
-                                summary: commit.summary.clone(),
-                                path: change.path.clone(),
-                                detail: detail.to_owned(),
-                            }),
-                            paths: Vec::new(),
-                            message: String::new(),
-                        })
-                    };
                     match merged {
                         Some(m) => {
                             // Lines that merge cleanly can still make a deck the
@@ -259,20 +263,30 @@ impl Kasten {
                             if change.path.ends_with(".deck")
                                 && let Some(why) = deck::structure_problem(&m)
                             {
-                                return stops(&format!(
+                                return stops(&change.path, &format!(
                                     "It was edited after this change, and taking the change out would leave a deck that is not usable: {why}"
                                 ));
                             }
                             writes.push((change.path.clone(), Some(m.into_bytes()), current));
                         }
                         None => {
-                            return stops(match current {
-                                None => "It was moved or trashed after this change",
-                                Some(_) => "It was edited on the same lines after this change",
+                            return stops(&change.path, match (&change.after, current) {
+                                (_, None) => "It was moved or trashed after this change",
+                                (None, Some(_)) => {
+                                    "Another file has taken its place after this change"
+                                }
+                                _ => "It was edited on the same lines after this change",
                             });
                         }
                     }
                 }
+                if let Some(path) = self.left_alone(vault, &writes)? {
+                    return stops(
+                        &path,
+                        "It was added to the project after this change, and would be left without it. Move the project to the trash instead",
+                    );
+                }
+                let project = project_moved(&writes);
                 // All or nothing: a file that cannot be written puts back the
                 // ones already written, so nothing is half undone and no
                 // commit is made.
@@ -286,7 +300,7 @@ impl Kasten {
                             // since; its text stays in that commit. Folders it
                             // leaves empty go too.
                             None => {
-                                fs::remove_file(&full)?;
+                                crate::in_use::remove_file(&full)?;
                                 if let Some(was) = current {
                                     done.replaced(&full, was.clone());
                                 }
@@ -300,11 +314,21 @@ impl Kasten {
                             }
                         }
                     }
+                    if let Some((from, to)) = &project {
+                        unnamed = rest_goes_along(vault, (from, to), &mut done)?;
+                    }
                     Ok(())
                 })();
                 if let Err(err) = written {
                     done.put_back();
                     return Err(err);
+                }
+                if let Some((from, _)) = &project {
+                    if from.starts_with(".trash/") {
+                        crate::trash::tidy(vault, from);
+                    } else if let Ok(folder) = vault.tracked_file(from) {
+                        crate::trash::remove_empty(&folder);
+                    }
                 }
                 Ok(Change {
                     value: None,
@@ -313,6 +337,7 @@ impl Kasten {
                 })
             },
         )?;
+        self.moved_unnamed(&unnamed);
         if conflict.is_some() {
             return Ok(conflict);
         }

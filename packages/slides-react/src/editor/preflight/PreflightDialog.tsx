@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 
 import type { DialogProps } from "../dialogs/types.ts";
 import { TextButton } from "../ui/Button.tsx";
@@ -10,23 +10,37 @@ import { runPreflight } from "./preflight.ts";
 import type { PreflightIssue, PreflightReport } from "./types.ts";
 
 /**
- * What the check found before an export or a presentation, with the way to go on anyway. It opens only when the check found something
- * (`checkThen`); Show goes to the slide and selects the element, which also leaves the export for later.
+ * What the check found before an export or a presentation, with the way to go on anyway. Before an export it opens only when the check
+ * found something (`asksFirst`), before a talk when the person asked for it (`checkShow`), even while the check still goes on. Show goes to
+ * the slide and selects the element, which also leaves the export or the talk for later.
  */
 export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Element {
   // The question is kept by this dialog while it is open, and forgotten by the window when it closes.
   const [ask] = useState(() => askOf(ui));
   const deck = useEditorValue(session, (state) => state.deck);
-  const [report, setReport] = useState<PreflightReport | null>(ask?.report ?? null);
+  const [report, setReport] = useState<PreflightReport | null>(!ask || ask.report instanceof Promise ? null : ask.report);
   const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const live = useRef(true);
+  /** Shows that a check goes on, and then what it found, or why it could not be made. */
+  const follow = useCallback((check: Promise<PreflightReport>): void => {
+    setChecking(true);
+    setFailed(null);
+    void check
+      .then(
+        (found) => live.current && setReport(found),
+        (error: unknown) => live.current && setFailed(error instanceof Error ? error.message : String(error)),
+      )
+      .finally(() => live.current && setChecking(false));
+  }, []);
   useEffect(() => {
     live.current = true;
+    if (ask?.report instanceof Promise) follow(ask.report);
     return () => {
       live.current = false;
       dropAsk(ui);
     };
-  }, [ui]);
+  }, [ui, ask, follow]);
 
   if (!ask) {
     return (
@@ -41,23 +55,13 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
     if (issue.slide && issue.element) session.select([issue.element]);
     onClose();
   };
-  const checkWeb = (): void => {
-    setChecking(true);
-    void runPreflight(session, session.host, ask.format, { network: true }).then(
-      (found) => {
-        if (!live.current) return;
-        setReport(found);
-        setChecking(false);
-      },
-      () => live.current && setChecking(false),
-    );
-  };
   const go = (): void => {
     const proceed = ask.proceed;
     onClose();
     proceed();
   };
   const title = ask.verb === "Present" ? "Before you present" : "Before you export";
+  const found = report !== null && report.errors.length + report.warnings.length > 0;
   return (
     <Dialog
       title={title}
@@ -67,12 +71,12 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
         <>
           <TextButton onClick={onClose}>Cancel</TextButton>
           <TextButton primary onClick={go} data-autofocus="">
-            {ask.verb} anyway
+            {found ? `${ask.verb} anyway` : ask.verb}
           </TextButton>
         </>
       }
     >
-      <PreflightPanel deck={deck} report={report} checking={checking} onShow={show} onCheckWeb={checkWeb} />
+      <PreflightPanel deck={deck} report={report} checking={checking} failed={failed} onShow={show} onCheckWeb={() => follow(runPreflight(session, session.host, ask.format, { network: true }))} />
     </Dialog>
   );
 }

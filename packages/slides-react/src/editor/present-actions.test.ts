@@ -15,7 +15,7 @@ const slide = (id: string, extra: Partial<Slide> = {}): Slide => ({ id, layout: 
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
 
 function session(current = "b", extra: Record<string, unknown> = {}): EditorSession {
-  return { deck, state: { slideId: current }, exports: {}, ...extra } as unknown as EditorSession;
+  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, ...extra } as unknown as EditorSession;
 }
 
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
@@ -159,7 +159,7 @@ describe("the editor's own way of presenting", () => {
     const notify = vi.fn();
     defaultActions(session(), host({ openPresenter: async () => null, notify })).present?.("start", { presenter: true });
     await until(ready);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining("presenter view could not be opened"));
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("presenter view could not be opened"), "failed");
     expect(presenting()).toBe(true);
   });
 

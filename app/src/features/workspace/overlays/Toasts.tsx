@@ -1,19 +1,46 @@
-// Short messages at the top right, below the tabs and the page's actions,
-// with Undo where it makes sense. Each one goes after a few seconds (more
-// when it offers an action) unless the pointer or the keyboard is on it.
+// Notices at the bottom right: what was done, with Undo where it makes sense,
+// and what went wrong. Something done goes after a while, unless the pointer
+// or the keyboard is on the notices or the window is hidden; something that
+// went wrong stays until it is closed. What a screen reader hears is said
+// once as it comes (lib/say.ts). The last twenty stay in the status bar's list
+// (NoticeList.tsx).
 
 import "./overlays.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 
 import { boxOf } from "../../browser/bounds";
 import { useOccludes, useOcclusion } from "../../browser/occlusion";
 import { useShowing } from "../../browser/show";
+import { useNoticeLog } from "../notices";
 import { useWorkspace, type Toast } from "../store";
+import { useNoticeSpot } from "./use-notice-spot";
+import { say } from "../../../lib/say";
+import { placeOf, returnTo, type Place } from "../../../ui/place";
 import { Icon } from "../../../ui/Icon";
 
 /** How long a toast stays, and how long it takes to go. */
-export const TOAST_MS = { plain: 4000, action: 8000, leave: 140 };
+export const TOAST_MS = { plain: 5000, action: 12_000, leave: 140 };
+/** Longer for a long text: about the time it takes to read, up to this. */
+const PER_LETTER_MS = 65;
+const LONGEST_MS = 14_000;
+
+/** How long a notice stays by itself; null for one that waits to be closed. */
+export function staysFor(toast: Toast): number | null {
+  if (toast.failed) return null;
+  return Math.max(toast.action ? TOAST_MS.action : TOAST_MS.plain, Math.min(LONGEST_MS, toast.text.length * PER_LETTER_MS));
+}
+
+/** Whether the window is out of sight: nobody reads a notice then. */
+function useHidden(): boolean {
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const look = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+  return hidden;
+}
 
 export function Toasts() {
   const toasts = useWorkspace((s) => s.toasts);
@@ -23,26 +50,90 @@ export function Toasts() {
   const browsing = useOcclusion((s) => Object.keys(s.areas).length > 0);
   // While a slide show fills the window nothing of the app's own shows over it: what arrives waits and is shown once the show ends.
   const presenting = useShowing((s) => s.count > 0);
+  // The list in the status bar has all of them, in the same corner.
+  const reading = useNoticeLog((s) => s.open);
   const stack = useRef<HTMLDivElement>(null);
-  useOccludes(toasts.length > 0 && !presenting, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
-  // Always there, so screen readers hear what arrives in it.
+  const hidden = useHidden();
+  const [held, setHeld] = useState(false);
+  useOccludes(toasts.length > 0 && !presenting && !reading, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
+
+  // Each is said once, as it is shown.
+  const heard = useRef(0);
+  useEffect(() => {
+    if (presenting) return;
+    for (const toast of toasts) if (toast.id > heard.current) say(toast.text, { now: toast.failed });
+    heard.current = Math.max(heard.current, ...toasts.map((t) => t.id));
+  }, [toasts, presenting]);
+
+  // Nothing is held by a pointer or a focus that went with the last one.
+  const empty = toasts.length === 0 || presenting || reading;
+  useEffect(() => {
+    if (empty) setHeld(false);
+  }, [empty]);
+
+  const spot = useNoticeSpot(stack, !empty, browsing);
+
+  // Several that went wrong would fill the corner for good: the latest shows, and a line says how many wait behind it.
+  const [all, setAll] = useState(false);
+  const wrong = toasts.filter((t) => t.failed);
+  const behind = all ? [] : wrong.slice(0, -1);
+  useEffect(() => {
+    if (wrong.length < 2) setAll(false);
+  }, [wrong.length]);
+  const showAll = () => {
+    setAll(true);
+    // The button goes, and the keyboard with it: on to the first of them.
+    requestAnimationFrame(() => stack.current?.querySelector("button")?.focus());
+  };
+
+  // Where the keyboard was before it came here, to go back to as a notice with the focus closes.
+  const before = useRef<Place>([]);
+  const onFocus = (event: FocusEvent) => {
+    setHeld(true);
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) before.current = placeOf(event.relatedTarget as Element);
+  };
+  const giveBack = () => stack.current?.contains(document.activeElement) && returnTo(before.current);
+
   return (
-    <div ref={stack} className={`kasten-toasts${browsing ? " is-left" : ""}`} role="status" aria-live="polite">
-      {presenting ? null : toasts.map((toast) => <ToastCard key={toast.id} toast={toast} />)}
+    <div
+      ref={stack}
+      role="region"
+      aria-label="Notices"
+      className={`kasten-toasts${browsing ? " is-left" : ""}`}
+      style={spot}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={(e) => setHeld(e.currentTarget.contains(document.activeElement))}
+      onFocus={onFocus}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
+    >
+      {empty ? null : (
+        <>
+          {behind.length > 0 && (
+            <div className="kasten-toast is-failed">
+              <div className="kasten-toast-text">{behind.length === 1 ? "1 more thing went wrong" : `${behind.length} more things went wrong`}</div>
+              <button type="button" className="kasten-toast-action" onClick={showAll}>
+                Show
+              </button>
+            </div>
+          )}
+          {toasts.map((toast) => (behind.includes(toast) ? null : <ToastCard key={toast.id} toast={toast} held={held || hidden} giveBack={giveBack} />))}
+        </>
+      )}
     </div>
   );
 }
 
-function ToastCard({ toast }: { toast: Toast }) {
+function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giveBack: () => void }) {
   const dismiss = useWorkspace((s) => s.dismiss);
-  const [held, setHeld] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [open, setOpen] = useState(false);
+  const stays = staysFor(toast);
 
   useEffect(() => {
-    if (held || leaving) return;
-    const timer = setTimeout(() => setLeaving(true), toast.action ? TOAST_MS.action : TOAST_MS.plain);
+    if (held || leaving || stays === null) return;
+    const timer = setTimeout(() => setLeaving(true), stays);
     return () => clearTimeout(timer);
-  }, [held, leaving, toast.action]);
+  }, [held, leaving, stays]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -50,28 +141,43 @@ function ToastCard({ toast }: { toast: Toast }) {
     return () => clearTimeout(timer);
   }, [leaving, dismiss, toast.id]);
 
+  const close = () => {
+    giveBack();
+    setLeaving(true);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+
   return (
-    <div
-      className={`kasten-toast${leaving ? " is-leaving" : ""}`}
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
-    >
-      <span className="kasten-toast-text">{toast.text}</span>
+    <div className={`kasten-toast${leaving ? " is-leaving" : ""}${toast.failed ? " is-failed" : ""}`} onKeyDown={onKeyDown}>
+      {toast.failed && <Icon name="alert" className="kasten-toast-mark size-4" />}
+      <div className="kasten-toast-text">
+        {toast.text}
+        {open && <pre className="kasten-toast-details">{toast.details}</pre>}
+      </div>
+      {toast.details && (
+        <button type="button" aria-expanded={open} className="kasten-toast-action" onClick={() => setOpen((o) => !o)}>
+          Details
+        </button>
+      )}
       {toast.action && (
         <button
           type="button"
           className="kasten-toast-action"
           onClick={() => {
+            giveBack();
             dismiss(toast.id);
-            toast.action!.run();
+            void toast.action!.run();
           }}
         >
           {toast.action.label}
         </button>
       )}
-      <button type="button" aria-label="Dismiss" className="kasten-toast-close" onClick={() => setLeaving(true)}>
+      <button type="button" aria-label="Dismiss" className="kasten-toast-close" onClick={close}>
         <Icon name="close" className="size-3" />
       </button>
     </div>

@@ -99,12 +99,19 @@ export function splitOfHandle(layout: Layout, handle: number): number {
 /** The width of a splitter's track, in pixels; the style sheet gives the bar the same. */
 export const BAR = 12;
 
-/** A grid's tracks: one, or two with a bar between them where the first has `first` of the room (0 to 1). */
-export function tracks(first: number | null): string {
+/** The least height, in pixels, that the next slide and the notes keep under the slide in a narrow window: a few lines of the notes. */
+export const SIDE_LEAST = 132;
+
+/**
+ * A grid's tracks: one, or two with a bar between them where the first has `first` of the room (0 to 1). `least` is what each of the two
+ * keeps, in pixels, when there is too little room for its share.
+ */
+export function tracks(first: number | null, least: readonly [number, number] = [0, 0]): string {
   if (first === null) return "minmax(0, 1fr)";
   const a = (first * 100).toFixed(2);
   const b = ((1 - first) * 100).toFixed(2);
-  return `minmax(0, ${a}fr) ${BAR}px minmax(0, ${b}fr)`;
+  const px = (n: number): string => (n === 0 ? "0" : `${n}px`);
+  return `minmax(${px(least[0])}, ${a}fr) ${BAR}px minmax(${px(least[1])}, ${b}fr)`;
 }
 
 /** The handle's limits, for the splitter's own range. */

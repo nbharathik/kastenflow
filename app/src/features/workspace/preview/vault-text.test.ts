@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyFacts, newId, newestFirst, readableLine } from "./vault-text";
+import { bodyFacts, newId, newestFirst, readableLine, stamps } from "./vault-text";
 
 describe("preview excerpts", () => {
   it("match the core's: no tables or equations, no emphasis marks", () => {
@@ -43,5 +43,17 @@ describe("preview ids", () => {
   it("reads a code fence as closed only by a plain line of at least its length", () => {
     const body = "Before.\n````\ncode\n```\nstill code\n```` \nAfter the code.\n";
     expect(bodyFacts(body).excerpt).toBe("Before. After the code.");
+  });
+});
+
+describe("the stamps of a note", () => {
+  it("name the day it was here, and the same moment", () => {
+    // Half past eleven at night, on both sides of a change of the clocks.
+    for (const [month, day] of [[2, 7], [2, 8], [11, 24]] as const) {
+      const at = new Date(2026, month, day, 23, 30);
+      const { stamp } = stamps(at.getTime());
+      expect(stamp.slice(0, 16)).toBe(`2026-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}T23:30`);
+      expect(Date.parse(stamp)).toBe(at.getTime());
+    }
   });
 });

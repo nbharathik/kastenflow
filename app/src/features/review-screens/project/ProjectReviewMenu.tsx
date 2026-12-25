@@ -41,7 +41,6 @@ export function ProjectReviewMenu({ project }: { project: Pick<NoteMeta, "path" 
       <Menu
         label={`Review of ${ref.title}`}
         align="left"
-        float
         buttonClass="kasten-state-button"
         items={reviewItems(ref, () => setChoosing(true))}
         header={

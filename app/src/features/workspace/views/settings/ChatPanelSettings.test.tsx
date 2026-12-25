@@ -131,7 +131,7 @@ describe("Chat panel", () => {
       throw new Error("Agents working at once must be from 1 to 8");
     };
     typeInto(box, "6");
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Agents working at once must be from 1 to 8"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Agents working at once must be from 1 to 8", "failed"));
     expect(chat.limitValues.maxConcurrent).toBe(3);
   });
 

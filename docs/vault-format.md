@@ -33,17 +33,18 @@ ai:
 
 - `name` is the vault's name, shown in the app and in backup file names.
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
+- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
-- `guardrails` are the limits on AI agents, the same in the app, the chat and MCP:
+- `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
   - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal;
-  - `max_notes_per_session_10min`: notes (and slide decks) one session may change in ten minutes before its writes wait for review;
-  - `max_trash_per_session`: notes one session may move to the trash before the rest wait for review;
-  - `max_board_nodes_removed`: board nodes one edit may remove before it waits for review;
-  - `max_slides_removed`: slides one session may take out of decks in ten minutes before its change waits for review. A slide is taken out when it is removed and when it is left with nothing on it (no elements, or only empty text boxes); a change that replaces the whole deck counts every slide it does not leave as it was. What you accept in the review is not counted against the session. A trusted session is held to this too, and moving a whole deck to the trash always waits;
+  - `max_notes_per_session_10min`: notes (and slide decks) an agent may change in ten minutes before its writes wait for review;
+  - `max_trash_per_session`: notes one session may move to the trash, and an agent in all its sessions within an hour, before the rest wait for review;
+  - `max_board_nodes_removed`: cards and arrows an agent may take off boards in ten minutes before its change waits for review;
+  - `max_slides_removed`: slides an agent may take out of decks in ten minutes before its change waits for review. A slide is taken out when it is removed and when it is left with nothing on it (no elements, or only empty text boxes); a change that replaces the whole deck counts every slide it does not leave as it was. A trusted session is held to this too, and moving a whole deck to the trash always waits;
   - `max_write_bytes`: the largest single write; a larger one is refused. For a deck it is what the agent sent, not the size of the deck;
   - `max_asset_bytes`: the largest picture or file (a PowerPoint export, say) one agent write may add to `assets/`; a larger one is refused;
-  - `max_assets_per_session_10min`: pictures and files one session may add to `assets/` in ten minutes; past this they are refused. The same bytes as a file already there are that file, and are not counted;
-  - `max_asset_bytes_per_session_10min`: bytes of pictures and files one session may add in ten minutes; past this they are refused. A PowerPoint file comes in as one change with its pictures, and one that meets a limit comes in not at all.
+  - `max_assets_per_session_10min`: pictures and files an agent may add to `assets/` in ten minutes; past this they are refused. The same bytes as a file already there are that file, and are not counted;
+  - `max_asset_bytes_per_session_10min`: bytes of pictures and files an agent may add in ten minutes; past this they are refused. A PowerPoint file comes in as one change with its pictures, and one that meets a limit comes in not at all.
 - `ai.providers` are the chat's AI providers, each with a `name`, a `kind` (`anthropic`, `openai` for any OpenAI-compatible server, or `chatgpt` for the person's ChatGPT plan), a `base_url` and a `model`. The key for each is in the OS keychain under its name, tied to that address. A `chatgpt` provider has no `base_url` and no key: its requests always go to OpenAI, whatever a vault's settings say, and the sign-in (only a refresh token, never the vault) is kept in the OS keychain for that computer.
 - `ai.embeddings` (optional) is the `provider` and `model` that search by meaning uses, once chosen.
 - `journal_template` (optional) names the template in `templates/` new journal days start from, such as `daily-planner`; without it, or when that template is gone, days start from `templates/journal.md`.
@@ -95,13 +96,14 @@ My notes/
     smart/                       smart page templates you saved
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
-  assets/                        pasted and dropped images and files
+  assets/                        pasted and dropped images and files, and animations (name.animation.svg)
   .trash/                        deleted notes, under their old paths
   .git/                          history of every change
   .kasten/
     config.yaml                  as above
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
+    imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -109,7 +111,7 @@ My notes/
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
 
-A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without the person's time, as from the command line, gets the time in UTC, written `14:05 UTC`. `templates/journal.md` starts each journal day.
+A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without a time given, as from the command line, gets the time on this computer's clock. `templates/journal.md` starts each journal day.
 
 A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
@@ -165,9 +167,12 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
-| `> [!tip] Title` | A callout, as GitHub and Obsidian write them |
+| `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
+| `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `==words==` | Highlighted words, as Obsidian writes them |
+| `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
 | `$x^2$`, `$$ … $$` | Maths, read as Pandoc reads it |
 | `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
@@ -271,9 +276,29 @@ sort: [{key: updated, dir: desc}]
 display: {type: list, limit: 200}
 ```
 
-- `query` is what the search box reads (words, `#tag`, `project:`, `under:`, `type:`). `when` names a day field (`updated`, `created` or `on`) and a span (`today`, `yesterday`, `this-week`, `last-7-days`, `last-30-days`, `this-month`, `last-month`, `this-year` or `next-7-days`), so it stays relative. `filter` and `sort` are a tag view's. `display` is a view `type` (a collection is drawn as a table, a list or a gallery), `columns` and a `limit`.
+- `query` is what the search box reads (words, `#tag`, `project:`, `under:`, `type:`). `when` names a day field (`updated`, `created` or `on`) and a span (`today`, `yesterday`, `tomorrow`, `this-week`, `last-week`, `last-7-days`, `last-30-days`, `next-7-days`, `this-month`, `last-month` or `this-year`), so it stays relative. A filter of a day takes the same words and `overdue`: `{key: deadline, op: is, value: next-7-days}`. See [Days](#days) below. `filter` and `sort` are a tag view's. `display` is a view `type` (a collection is drawn as a table, a list or a gallery), `columns` and a `limit`.
 - A change rewrites only the lines of the key it changes; comments and keys KastenFlow does not know stay. A file made by a newer version, or one that cannot be read, is listed with the reason and left as it is.
 - A person saves collections; an agent can read them. A collection moves to the trash and comes back like a page does.
+
+## Days
+
+A time stamp carries the writer's distance from UTC (`2026-12-24T23:30:00+13:00`), and the day it stands for is the day it was there: that note is on 24 December everywhere, also when it is read in another time zone. A stamp in UTC (ending in `Z`, as older versions wrote some) is read as the day it was on this computer. Files are never rewritten for this.
+
+The words for days mean the same in filters, collections, the search box (`updated:this-week`) and for agents:
+
+| Word | Days |
+|---|---|
+| `today`, `yesterday`, `tomorrow` | That day |
+| `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
+| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `this-month`, `last-month`, `this-year` | The whole month or year |
+| `overdue` | Every day before today, for what is not done |
+
+### To-dos that repeat
+
+A to-do repeats when its line ends in plain words for it: `every day`, `every 3 days`, `every weekday`, `every monday`, `every monday and thursday`, `every 2 weeks`, `every month`, `every month on the 1st`. Only its day, a time and `#tags` may stand after them. Any other sentence with "every" in it is left alone.
+
+Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. This is the same on a page, in Tasks, for agents and on the command line. Nothing else is written, so another editor shows ordinary to-dos.
 
 ## Projects
 
@@ -371,6 +396,47 @@ The file name is the title with its case kept (`OAuth-flow.drawio` reads "OAuth 
 - A save never replaces a diagram that changed since it was read: the save goes to a copy beside it (`flow (conflict 2026-10-06 14-05).drawio`), and nothing is lost.
 - The source must be a well-formed `mxfile` (or `mxGraphModel`) with no entity declarations, at most 5 MB; the picture must be a well-formed SVG with no scripts, event handlers, external references or embedded pages (the editor's own HTML labels are allowed). KastenFlow refuses what is not, and the check is run again when two computers' histories are merged. An SVG exported by an agent has what is not allowed taken out first.
 - An agent changes the source with typed steps (see the diagram tools in the user guide), which keep every cell the steps did not touch byte for byte; KastenFlow draws the draft picture. An agent never writes the picture itself.
+
+## Animations
+
+An animation is one file in `assets/`, `name.animation.svg`: a valid SVG that shows a still picture, with the program that draws it in its `<metadata>`. Any program that shows an SVG shows the still. There is no `<script>` and no event handler in it, so shown as a picture nothing in it runs.
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A ball that grows</title>
+<desc>A blue ball that grows to twice its size.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A ball that grows",
+  "description": "A blue ball that grows to twice its size.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [{ "name": "Start", "at": 0, "seconds": 1.6 }],
+  "still": { "of": "3f9a51c07d2be846", "step": 0, "time": 1.6 }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+const ball = circle({ r: 60 });
+play(create(ball));
+play(ball.to({ r: 120 }));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+...the still picture, ordinary SVG...
+</svg>
+```
+
+- **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
+- **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
+- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
+- The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
+- An animation has a companion file in `assets/.meta/` like every picture, goes to the trash and comes back with it. The check of the vault names a file that cannot be read and an input whose file is missing.
+- Which programs may start without a click is kept on each computer, outside the vault.
 
 ## LaTeX documents
 
@@ -501,10 +567,11 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 
 - Every change is saved in the vault's own history (a git repository inside the vault), with who made it: you, the app, or an agent session. Recorded versions can be inspected and restored. A remote in `config.yaml` enables backup once you confirm it on each computer; keep an independent backup against disk failure or corruption.
 - Deleting a note moves it to `.trash/<time>/`, under its old path, until the trash is emptied. A page's sub-pages go with it into the same folder, and restoring the page brings them back.
+- A project goes whole. Trashing `projects/<name>/_project.md` moves the folder `projects/<name>/` to `.trash/<time>/projects/<name>/`, with every file in it, and the pages below its own that are filed elsewhere go into the same `.trash/<time>/`. Restoring the page puts all of it back: as it was when the folder is free; into a folder that is there without a `_project.md`, each file in its place or beside what has it, under a free name; and when another project has the folder, into a free one (`projects/<name>-2/`), with the paths in its own notes, boards and decks following. Nothing that is there is replaced.
 
 ## Editing outside KastenFlow
 
-The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing or out of date.
+The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
 
 ## Other folders
 
@@ -518,6 +585,19 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 
 To bring such notes into KastenFlow's own layout instead, use Import in a KastenFlow vault. The notes become a project, and the original folder is not changed.
+
+## Imports
+
+Notes from another app come in as a project, in one change:
+
+- pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
+- pictures and files in `assets/<name>/`, PDFs in `sources/`;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
+
+`.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
+
+While an import writes, `.kasten/cache/import.json` lists the files it is about to write. If the app or the computer stops before it is done, the next start takes back those that are still as the import wrote them.
 
 ## Versions
 

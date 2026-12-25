@@ -116,9 +116,19 @@ const RULES: &[Rule] = &[
                 "copies of files an earlier drop staged in the app's own cache for Import, never the files they came from",
             ),
             (
+                "app/src-tauri/src/import_zip.rs",
+                2,
+                "what an earlier zip, or one that failed or was stopped half way, was unpacked to in the app's own cache for Import, never the zip itself",
+            ),
+            (
                 "app/src-tauri/src/plugins/clean.rs",
                 1,
                 "a plugin's own payload folder in the app's data (a half-unpacked copy, the copy an upgrade replaces, or the whole payload when a person removes the plugin's download): a copy of a pinned download, never anything in the vault",
+            ),
+            (
+                "app/src-tauri/src/chat/cli/empty_folder.rs",
+                1,
+                "the empty folder with a name nobody can guess that the app made in the system's temporary folder for a program that is only asked its version or whether it is signed in",
             ),
             (
                 "app/src-tauri/src/plugins/latex/cache.rs",
@@ -132,9 +142,29 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "app/src-tauri/src/downloads.rs",
+                3,
+                "the file a download is written to until it is whole, under a name of its own in the Downloads folder, and the empty file that kept the real name free for it (made there with create_new a moment before); never a file that was there",
+            ),
+            (
+                "crates/slides-cli/src/drawn.rs",
+                1,
+                "the temporary file `slides` was writing when it could not finish",
+            ),
+            (
+                "app/src-tauri/src/import_zip.rs",
+                1,
+                "a zip found inside a zip of notes, once unpacked, in the app's own cache; never the zip a person picked",
+            ),
+            (
                 "crates/kasten-core/src/atomic.rs",
                 5,
                 "the temporary file of an atomic write, and ones interrupted writes left an hour or more ago",
+            ),
+            (
+                "crates/kasten-core/src/import/unfinished.rs",
+                2,
+                "a file an import wrote before the app or the computer stopped in it, only while it is still as the import wrote it and only where nothing was before, and the note of what that import was writing (.kasten/cache/import.json, never committed)",
             ),
             (
                 "crates/kasten-core/src/bridge/files.rs",
@@ -162,11 +192,6 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/mod.rs",
-                1,
-                "the search index, rebuilt from the files",
-            ),
-            (
                 "crates/kasten-core/src/engine/undo.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
@@ -182,14 +207,14 @@ const RULES: &[Rule] = &[
                 "lock files Kasten made",
             ),
             (
+                "crates/kasten-core/src/in_use.rs",
+                4,
+                "the retry for a file another program has open: it deletes nothing by itself, and each of its callers is in this list",
+            ),
+            (
                 "crates/kasten-core/src/rollback.rs",
                 1,
                 "a file the failed op itself made",
-            ),
-            (
-                "crates/kasten-core/src/vectors/store.rs",
-                1,
-                "the search-by-meaning cache, rebuilt from the notes",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A square wave out of circles</title>
+<desc>Circles turn on top of each other, each smaller and faster than the last. The height of the outermost point draws a wave that comes closer to a square the more circles there are.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A square wave out of circles",
+  "description": "Circles turn on top of each other, each smaller and faster than the last. The height of the outermost point draws a wave that comes closer to a square the more circles there are.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "seconds": 7.854,
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 7.854
+    }
+  ],
+  "still": {
+    "of": "4dccabb6f7be8bdd",
+    "step": 0,
+    "time": 0
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Add circles, and the wave turns square");
+const count = slider("Circles", { from: 1, to: 12, value: 4, step: 1 });
+const unit = 85, from = 420;
+// The k-th circle turns 2k + 1 times as fast as the first and is as many times smaller.
+const circles = (t) => Array.from({ length: count.value }, (_, k) => ({ r: (4 / Math.PI / (2 * k + 1)) * unit, angle: (2 * k + 1) * t }));
+const height = (t) => circles(t).reduce((sum, c) => sum + c.r * Math.sin(c.angle), 0);
+line([from, 270], [900, 270], { color: "line" });
+
+redraw((time) => {
+  const t = time * 1.6, things = [], arm = [[220, 270]];
+  for (const { r, angle } of circles(t)) {
+    const [x, y] = arm.at(-1);
+    things.push(circle({ r, x, y, stroke: "muted", fill: "none", thickness: 1.5 }));
+    arm.push([x + r * Math.cos(angle), y - r * Math.sin(angle)]);
+  }
+  const wave = Array.from({ length: 241 }, (_, i) => [from + i * 2, 270 - height(t - i / 27)]);
+  return [...things, path(arm, { color: "text" }), line(arm.at(-1), wave[0], { color: "accent2", dash: true }), path(wave, { color: "accent", thickness: 4 })];
+});
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="641.68" x="-320.84" y="12.07">Add circles, and the wave turns square</tspan></text></g><g transform="translate(480 504)"><g transform="translate(-137.95 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="59.08" x="0" y="6.39">Circles</tspan></text></g><g transform="translate(20.13 0)"><path d="M-82.5 -2.5H82.5A2.5 2.5 0 0 1 85 0V0A2.5 2.5 0 0 1 82.5 2.5H-82.5A2.5 2.5 0 0 1 -85 0V0A2.5 2.5 0 0 1 -82.5 -2.5Z" fill="#d6d4d0" stroke="none"/></g><g transform="translate(-41.69 0)"><path d="M-20.68 -2.5H20.68A2.5 2.5 0 0 1 23.18 0V0A2.5 2.5 0 0 1 20.68 2.5H-20.68A2.5 2.5 0 0 1 -23.18 0V0A2.5 2.5 0 0 1 -20.68 -2.5Z" fill="#0075de" stroke="none"/></g><g transform="translate(-18.51 0)"><path d="M-10 0A10 10 0 1 1 10 0A10 10 0 1 1 -10 0Z" fill="#ffffff" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/></g><g transform="translate(119.13 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="11.99" x="0" y="6.39">4</tspan></text></g></g><path d="M420 270L900 270" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(220 270)"><path d="M-108.23 0A108.23 108.23 0 1 1 108.23 0A108.23 108.23 0 1 1 -108.23 0Z" fill="none" stroke="#64615c" stroke-linejoin="round" stroke-width="1.5"/></g><g transform="translate(328.23 270)"><path d="M-36.08 0A36.08 36.08 0 1 1 36.08 0A36.08 36.08 0 1 1 -36.08 0Z" fill="none" stroke="#64615c" stroke-linejoin="round" stroke-width="1.5"/></g><g transform="translate(364.3 270)"><path d="M-21.65 0A21.65 21.65 0 1 1 21.65 0A21.65 21.65 0 1 1 -21.65 0Z" fill="none" stroke="#64615c" stroke-linejoin="round" stroke-width="1.5"/></g><g transform="translate(385.95 270)"><path d="M-15.46 0A15.46 15.46 0 1 1 15.46 0A15.46 15.46 0 1 1 -15.46 0Z" fill="none" stroke="#64615c" stroke-linejoin="round" stroke-width="1.5"/></g><path d="M220 270L328.23 270L364.3 270L385.95 270L401.41 270" fill="none" stroke="#31302e" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M401.41 270L420 270" fill="none" stroke="#c2500a" stroke-dasharray="6 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M420 270L422 285.96L424 301.46L426 316.07L428 329.4L430 341.13L432 351.02L434 358.9L436 364.71L438 368.49L440 370.37L442 370.54L444 369.28L446 366.9L448 363.75L450 360.18L452 356.53L454 353.1L456 350.16L458 347.89L460 346.42L462 345.82L464 346.06L466 347.06L468 348.7L470 350.8L472 353.16L474 355.56L476 357.81L478 359.71L480 361.14L482 361.97L484 362.17L486 361.74L488 360.72L490 359.23L492 357.4L494 355.38L496 353.37L498 351.52L500 349.99L502 348.92L504 348.38L506 348.44L508 349.07L510 350.23L512 351.83L514 353.72L516 355.75L518 357.74L520 359.52L522 360.94L524 361.86L526 362.18L528 361.87L530 360.92L532 359.41L534 357.43L536 355.14L538 352.73L540 350.41L542 348.38L544 346.84L546 345.96L548 345.86L550 346.62L552 348.23L554 350.63L556 353.68L558 357.17L560 360.83L562 364.35L564 367.39L566 369.59L568 370.62L570 370.17L572 367.97L574 363.83L576 357.65L578 349.41L580 339.19L582 327.15L584 313.57L586 298.77L588 283.15L590 267.16L592 251.25L594 235.88L596 221.47L598 208.4L600 196.98L602 187.44L604 179.92L606 174.48L608 171.04L610 169.49L612 169.59L614 171.07L616 173.61L618 176.86L620 180.47L622 184.1L624 187.46L626 190.3L628 192.43L630 193.75L632 194.2L634 193.82L636 192.69L638 190.95L640 188.79L642 186.41L644 184.02L646 181.83L648 180L650 178.67L652 177.95L654 177.86L656 178.4L658 179.51L660 181.07L662 182.95L664 184.98L666 186.98L668 188.78L670 190.23L672 191.22L674 191.65L676 191.49L678 190.76L680 189.51L682 187.86L684 185.93L686 183.89L688 181.92L690 180.19L692 178.86L694 178.04L696 177.83L698 178.25L700 179.3L702 180.91L704 182.96L706 185.28L708 187.69L710 189.98L712 191.94L714 193.37L716 194.12L718 194.07L720 193.16L722 191.4L724 188.87L726 185.73L728 182.19L730 178.53L732 175.07L734 172.15L736 170.13L738 169.34L740 170.09L742 172.62L744 177.11L746 183.66L748 192.26L750 202.82L752 215.15L754 228.98L756 243.95L758 259.66L760 275.67L762 291.52L764 306.75L766 320.95L768 333.75L770 344.85L772 354.04L774 361.19L776 366.28L778 369.36L780 370.61L782 370.24L784 368.55L786 365.86L788 362.52L790 358.88L792 355.28L794 351.99L796 349.27L798 347.27L800 346.11L802 345.81L804 346.33L806 347.58L808 349.41L810 351.62L812 354.01L814 356.38L816 358.53L818 360.28L820 361.5L822 362.12L824 362.09L826 361.44L828 360.24L830 358.61L832 356.7L834 354.66L836 352.69L838 350.93L840 349.55L842 348.66L844 348.34L846 348.6L848 349.43L850 350.75L852 352.47L854 354.43L856 356.46L858 358.4L860 360.07L862 361.33L864 362.04L866 362.15L868 361.61L870 360.45L872 358.75L874 356.65L876 354.29L878 351.89L880 349.64L882 347.76L884 346.44L886 345.83L888 346.03L890 347.09L892 349L894 351.65L896 354.88L898 358.46L900 362.11" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>

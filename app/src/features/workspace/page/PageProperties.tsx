@@ -7,14 +7,18 @@ import "../../panel/properties/chips.css";
 import "../../panel/properties/properties.css";
 import "./page-properties.css";
 
+import { useEffect, useRef, useState } from "react";
+
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost } from "../../../ui/place";
 import type { PanelPage } from "../../panel/page-edit";
 import { PropField } from "../../panel/properties/fields";
 import { NewProperty, OtherRows } from "../../panel/properties/OtherProperties";
 import { TagEditor } from "../../panel/properties/TagEditor";
 import { usePropertyEdits } from "../../panel/properties/use-property-edits";
 import { propOf } from "../../panel/properties/values";
+import { useFoldedHome } from "../../projects/home-fold";
 import { FoldBar, useFolded } from "./PropertiesFold";
 
 interface PagePropertiesProps {
@@ -28,17 +32,30 @@ interface PagePropertiesProps {
 export function PageProperties({ note, page, adding, onAdding }: PagePropertiesProps) {
   const { schemas, tags, props, groups, otherKeys, saveProp, changeTags } = usePropertyEdits(note, page);
   const folded = useFolded(note, adding);
-  if (!adding && tags.length === 0 && Object.keys(props).length === 0) return null;
+  // A property just added is ready for its value: the form that had the focus is gone.
+  const list = useRef<HTMLDListElement>(null);
+  // Cancelled, the form gives the keyboard back to the button it took the place of.
+  const [back, setBack] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const here = added !== null && added in props;
+  useEffect(() => {
+    if (!here) return;
+    if (focusIsLost()) list.current?.querySelector<HTMLElement>(`[aria-label="${added}"]`)?.focus();
+    setAdded(null);
+  }, [here, added]);
+  const home = useFoldedHome(note);
+  const none = !adding && tags.length === 0 && Object.keys(props).length === 0;
+  if (none && !home) return null;
   // One row per key, though two tags' schemas may both name it.
   const seen = new Set<string>();
   const typed = groups.flatMap(({ tag, schema }) => schema.properties.filter((def) => !seen.has(def.key) && seen.add(def.key)).map((def) => ({ tag, def })));
 
   return (
-    <section className="kasten-page-props kasten-page-column" aria-label="Properties">
-      <FoldBar note={note} folded={folded} />
-      {!folded && (
+    <section className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
+      <FoldBar note={note} defs={typed.map((t) => t.def)} folded={folded} none={none} />
+      {!folded && !none && (
       <>
-      <dl className="kasten-props">
+      <dl ref={list} className="kasten-props">
         <div className="kasten-prop">
           <dt>
             <Icon name="tag" className="size-4" /> Tags
@@ -49,7 +66,7 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
         </div>
         {typed.map(({ tag, def }) => (
           <div key={def.key} className="kasten-prop">
-            <dt title={`#${tag} · ${def.type.replace("_", " ")}`}>
+            <dt title={`#${tag}, ${def.type.replace("_", " ")}`}>
               <Icon name="list" className="size-4" /> {def.key}
             </dt>
             <dd>
@@ -62,14 +79,18 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
       {adding ? (
         <NewProperty
           taken={Object.keys(props)}
-          onCancel={() => onAdding(false)}
+          onCancel={() => {
+            setBack(true);
+            onAdding(false);
+          }}
           onAdd={(key, value) => {
             onAdding(false);
+            setAdded(key);
             void saveProp(key, value);
           }}
         />
       ) : (
-        <button type="button" className="kasten-page-props-add" onClick={() => onAdding(true)}>
+        <button type="button" className="kasten-page-props-add" autoFocus={back} onClick={() => onAdding(true)}>
           <Icon name="plus" className="size-4" /> Add property
         </button>
       )}

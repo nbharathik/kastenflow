@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
 
 import { projectTitle } from "../boards/store";
+import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { ContinueRow } from "./ContinueRow";
 import { DeckGrid } from "./DeckGrid";
@@ -24,10 +25,10 @@ export function SlidesHome() {
   const creating = useDecks((s) => s.creating);
   const draftProject = useDecks((s) => s.draftProject);
   const notes = useWorkspace((s) => s.notes);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState("query", "");
   const [sort, setSort] = useState<DeckSort>(readHomeSort);
   const [view, setView] = useState<DeckView>(readView);
-  const [project, setProject] = useState<string | null>(null);
+  const [project, setProject] = usePlaceState<string | null>("project", null);
   useEffect(() => void useDecks.getState().load(), []);
 
   const projects = useMemo(() => projectKeys(list).map((key) => ({ key, title: projectTitle(notes, key) })).sort((a, b) => a.title.localeCompare(b.title)), [list, notes]);

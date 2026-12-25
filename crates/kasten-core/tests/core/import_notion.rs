@@ -31,6 +31,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Notion workspace".into()),
+        ..ImportOptions::default()
     }
 }
 
@@ -49,7 +50,12 @@ fn finds_a_notion_export_and_plans_it() {
         (plan.notes, plan.days, plan.boards, plan.files, plan.tags),
         (9, 0, 0, 1, 1)
     );
-    assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+    // One row was finished at half past ten; a date property holds the day.
+    let told = plan.warnings.join("\n");
+    assert!(
+        plan.warnings.len() == 1 && told.contains("August 2, 2026 10:30 AM"),
+        "{told}"
+    );
 }
 
 #[test]

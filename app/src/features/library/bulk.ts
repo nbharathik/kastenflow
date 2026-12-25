@@ -6,13 +6,18 @@
 
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
+import type { NoticeHow } from "../workspace/notices";
+import { restoreFrom } from "../workspace/restore-from";
 import { putBack, spotOf, type Spot } from "../workspace/placing";
-import { ancestors, movable } from "../workspace/tree";
+import { reloadLists } from "../workspace/reload";
+import { ancestors, movable, noteAt, projectFolder } from "../workspace/tree";
+import type { UndoAction } from "../workspace/undo";
+import { insist, undoMany } from "../workspace/undo-many";
 
 /** What a bulk action did: the notice, and how to take it all back. */
 export interface Done {
   text: string;
-  undo?: () => Promise<void>;
+  undo?: UndoAction["run"];
 }
 
 export interface BulkDeps {
@@ -71,19 +76,54 @@ async function retag(deps: BulkDeps, paths: readonly string[], edit: (note: Note
     }
     deps.progress?.(i + 1, paths.length);
   }
-  if (changed.length > ONE_BY_ONE) await deps.refresh();
-  else changed.forEach(deps.noteChanged);
+  await takeIn(deps, changed);
   return { changed: changed.map((n) => n.path), failed, skipped };
 }
 
 const has = (note: NoteMeta | undefined, tag: string) => note?.tags.find((t) => t.toLowerCase() === tag.toLowerCase());
+
+/** What each of `paths` is called now, to say later which could not be taken back. */
+const namesOf = (notes: readonly NoteMeta[], paths: readonly string[]) =>
+  new Map(
+    paths.map((path) => {
+      const note = noteAt(notes, path);
+      return [path, note ? titleOf(note) : path];
+    }),
+  );
+
+/** The undo of `retag`: `edit` for each note it changed, as long as the note is still there and `edit` has something to change. */
+function untag(deps: BulkDeps, paths: readonly string[], edit: (note: NoteMeta) => [string[], string[]] | null): UndoAction["run"] | undefined {
+  if (paths.length === 0) return undefined;
+  const found = (path: string) => noteAt(deps.notes(), path);
+  const names = namesOf(deps.notes(), paths);
+  const changed: NoteMeta[] = [];
+  return undoMany(paths, {
+    name: (path) => names.get(path)!,
+    back: async (path) => {
+      const note = found(path);
+      const change = note && edit(note);
+      if (!change) return false;
+      changed.push((await deps.client.setTags(path, ...change)).meta);
+      return true;
+    },
+    did: "put back",
+    gone: "had changed since",
+    then: () => takeIn(deps, changed.splice(0)),
+  });
+}
+
+/** Takes changed notes into the store. */
+async function takeIn(deps: BulkDeps, changed: readonly NoteMeta[]): Promise<void> {
+  if (changed.length > ONE_BY_ONE) await deps.refresh();
+  else changed.forEach(deps.noteChanged);
+}
 
 /** Adds `tag` to each note that lacks it; Undo takes it off those again. */
 export async function addTag(deps: BulkDeps, paths: string[], tag: string): Promise<Done> {
   const { changed, failed, skipped } = await retag(deps, paths, (note) => (has(note, tag) ? null : [[tag], []]));
   return {
     text: `Tagged ${plural(changed.length, deps.noun ?? "card")} #${tag}${tail([skipped > 0 && `${skipped} already had it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
-    undo: changed.length ? async () => void (await retag(deps, changed, () => [[], [tag]])) : undefined,
+    undo: untag(deps, changed, (note) => (has(note, tag) ? [[], [tag]] : null)),
   };
 }
 
@@ -98,7 +138,7 @@ export async function removeTag(deps: BulkDeps, paths: string[], tag: string): P
   });
   return {
     text: `Took #${tag} off ${plural(changed.length, deps.noun ?? "card")}${tail([skipped > 0 && `${skipped} didn't have it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
-    undo: changed.length ? async () => void (await Promise.all(changed.map((path) => retag(deps, [path], () => [[spelled.get(path) ?? tag], []])))) : undefined,
+    undo: untag(deps, changed, (note) => (has(note, tag) ? null : [[spelled.get(note.path) ?? tag], []])),
   };
 }
 
@@ -132,8 +172,19 @@ export async function moveTo(deps: BulkDeps, paths: string[], project: string | 
   const what = moved.length === 1 && !extra ? `“${titleOf(moved[0]!)}”` : plural(moved.length, deps.noun ?? "card");
   return {
     text: `Moved ${what} to ${where}${extra}`,
-    undo: back.length ? async () => void (await Promise.all(back.map(([path, spot]) => putBack(path, spot)))) : undefined,
+    undo: back.length ? putAllBack(back, deps.notes, (path) => (spotOf(deps.notes(), path)?.project ?? null) === project) : undefined,
   };
+}
+
+/** The undo of a move of several: each back at its spot. One that `here` says was moved on since stays where it is. */
+export function putAllBack(moved: readonly [string, Spot][], notes: () => readonly NoteMeta[], here: (path: string) => boolean): UndoAction["run"] {
+  const names = namesOf(notes(), moved.map(([path]) => path));
+  return undoMany(moved, {
+    name: ([path]) => names.get(path)!,
+    back: async ([path, spot]) => noteAt(notes(), path) !== undefined && here(path) && insist((say) => putBack(path, spot, say)),
+    did: "put back",
+    gone: "was moved on since",
+  });
 }
 
 /** Puts the notes on a board, in the order given, laid out in a grid. */
@@ -143,38 +194,63 @@ export async function addToBoard(deps: BulkDeps, paths: string[], board: { path:
   return { text: `Added ${plural(added.created.length, deps.noun ?? "card")} to “${board.title}”${tail([already > 0 && `${already} ${already === 1 ? "was" : "were"} on it already`])}` };
 }
 
+/** Trashing more notes than this at once asks first. */
+const ASK_OVER = 5;
+
+const isProject = (path: string) => projectFolder(path) !== null;
+
+/** Whether a question comes before `paths` go to the trash: for many, and for a project, which takes everything in it along. */
+export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some(isProject);
+
 /** Moves each note to the trash; Undo brings them all back. */
 export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
   const titles = new Map(deps.notes().map((n) => [n.path, titleOf(n)]));
   const trashed: string[] = [];
+  const called = new Map<string, string>();
   let failed = 0;
-  for (const [i, path] of paths.entries()) {
-    // A sub-page may have gone already, with its page.
+  // Projects first, so that what was picked inside one goes with it and comes back with it.
+  const order = [...paths.filter(isProject), ...paths.filter((p) => !isProject(p))];
+  for (const [i, path] of order.entries()) {
+    // One may have gone already, with its page or its project.
     if (!deps.notes().some((n) => n.path === path)) {
       if (!titles.has(path)) failed++;
     } else {
       const to = await deps.trash(path);
-      if (to) trashed.push(to);
-      else failed++;
+      if (to) {
+        trashed.push(to);
+        called.set(to, titles.get(path) ?? path);
+      } else failed++;
     }
     deps.progress?.(i + 1, paths.length);
   }
+  let there: ReadonlySet<string> | null = null;
   const what = trashed.length === 1 && failed === 0 && paths.length === 1 ? `“${titles.get(paths[0]!) ?? paths[0]}”` : plural(trashed.length, deps.noun ?? "card");
+  // A project takes everything in it along.
+  const whole = trashed.filter((t) => t.endsWith("/_project.md")).length;
+  const along = whole === 0 ? "" : `, with everything in ${whole < trashed.length ? plural(whole, "project") : whole === 1 ? "it" : "them"},`;
   return {
-    text: `Moved ${what} to the trash${tail([failed > 0 && `${failed} failed`])}`,
+    text: `Moved ${what}${along} to the trash${tail([failed > 0 && `${failed} failed`])}`,
     undo: trashed.length
-      ? async () => {
-          for (const t of trashed) await (t.endsWith(".canvas") ? deps.client.restoreBoard(t) : t.endsWith(".deck") ? deps.client.restoreDeck(t) : deps.client.restore(t));
-          await deps.refresh();
-        }
+      ? undoMany(trashed, {
+          name: (to) => called.get(to)!,
+          first: async () => {
+            const list = await deps.client.listTrash().catch(() => null);
+            there = list && new Set(list.map((item) => item.trashed));
+          },
+          back: async (to) => (!there || there.has(to)) && Boolean(await restoreFrom(deps.client, to)),
+          did: "restored",
+          gone: "was already back",
+          // A project brings its boards, decks and diagrams back too.
+          then: () => (whole > 0 ? reloadLists() : deps.refresh()),
+        })
       : undefined,
   };
 }
 
 /** Shows what a bulk action did, with its Undo. */
-export function announce(done: Done, toast: (text: string, action?: { label: string; run: () => void }) => void): void {
+export function announce(done: Done, toast: (text: string, how?: NoticeHow) => void): void {
   const { undo } = done;
-  toast(done.text, undo ? { label: "Undo", run: () => void undo().catch((err: unknown) => toast(errorText(err))) } : undefined);
+  toast(done.text, undo ? { label: "Undo", run: undo } : undefined);
 }
 
 /** The project a new board belongs in: the one every note shares, if any. */

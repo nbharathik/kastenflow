@@ -77,7 +77,7 @@ pub struct QueryTagArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct JournalArgs {
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
     /// A project's folder name or title: its own journal, not the vault's.
     pub project: Option<String>,
@@ -238,7 +238,7 @@ pub struct MoveArgs {
 #[serde(deny_unknown_fields)]
 pub struct JournalAppendArgs {
     pub markdown: String,
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
     /// Add under this heading of the day, such as `Notes`.
     pub under_heading: Option<String>,

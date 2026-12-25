@@ -86,6 +86,11 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
         write_all(&mut x, cx, &footer, &Env::default());
     }
     x.close();
+    if let Some(tags) = &cx.tags {
+        x.open("p:custDataLst");
+        x.leaf("p:tags", &[("r:id", tags)]);
+        x.close();
+    }
     x.close();
     x.open("p:clrMapOvr");
     x.open("a:masterClrMapping").close();

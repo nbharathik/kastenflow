@@ -11,6 +11,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { movedValue, propOf } from "../panel/properties/values";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
+import type { Say } from "../workspace/undo";
 import { asDay, type DateItem } from "./dates";
 import { dayLabel, itemId, rangeLabel, type Pending } from "./layout";
 import { rangeId, type DateRange } from "./ranges";
@@ -81,6 +82,12 @@ const afterPaint = () =>
       );
   });
 
+/** Whether the note still has these values: nothing else set them since. */
+function holdsNow(target: MoveTarget, values: readonly unknown[]): boolean {
+  const now = useWorkspace.getState().notes.find((note) => note.path === target.path)?.props;
+  return now !== undefined && target.keys.every((key, i) => (now[key] ?? null) === (values[i] ?? null));
+}
+
 export function useMoves(): Moves {
   const [pending, setPending] = useState<Pending>(NONE);
   const waiting = useRef(new Map<string, Waiting>());
@@ -103,11 +110,11 @@ export function useMoves(): Moves {
    * dragging a range's end leaves its start as written, while a move back
    * after one still on its way writes everything the first one changed. */
   const write = useCallback(
-    (target: MoveTarget, values: readonly unknown[], days: readonly string[]): Promise<boolean> => {
+    (target: MoveTarget, values: readonly unknown[], days: readonly string[], say: Say = useWorkspace.getState().toast): Promise<boolean> => {
       const { id } = target;
       const queue = queues.current.get(id) ?? { last: Promise.resolve(), count: 0 };
       const run = async () => {
-        const { client, noteChanged, toast, notes } = useWorkspace.getState();
+        const { client, noteChanged, notes } = useWorkspace.getState();
         try {
           if (!client) return false;
           const now = notes.find((note) => note.path === target.path)?.props;
@@ -120,7 +127,7 @@ export function useMoves(): Moves {
           noteChanged(saved.meta);
           return true;
         } catch (err) {
-          toast(message(err));
+          say(message(err), "failed");
           return false;
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
@@ -139,16 +146,25 @@ export function useMoves(): Moves {
 
   const commit = useCallback(
     async ({ target, from, fromDays, to }: Waiting) => {
-      if (!(await write(target, target.keys.map((_, i) => movedValue(from[i], to[i]!)), to))) return;
+      const moved = target.keys.map((_, i) => movedValue(from[i], to[i]!));
+      if (!(await write(target, moved, to))) return;
       // A note that had no date gets one (the timeline's "Set dates"): Undo takes it off again.
       const given = from.some((value) => value === null);
       const title = titleOf(target.note);
       const words = given ? { done: `Set the dates of “${title}”`, undone: `Took the dates off “${title}”` } : said(target, fromDays, to);
       useWorkspace.getState().toast(words.done, {
         label: "Undo",
-        run: () => {
+        fits: () => holdsNow(target, moved),
+        run: async (say) => {
           show(target.id, fromDays);
-          void write(target, from, fromDays).then((ok) => ok && useWorkspace.getState().toast(words.undone));
+          const ok = await write(target, from, fromDays, say);
+          if (ok) say(words.undone);
+          return ok;
+        },
+        fitsAgain: () => holdsNow(target, from),
+        again: (say) => {
+          show(target.id, to);
+          return write(target, moved, to, say);
         },
       });
     },

@@ -24,6 +24,8 @@ export interface UpdatesState {
   open: boolean;
   /** A release the person chose to skip. */
   skipped: string | undefined;
+  /** The app was updated to this version, and what is new in it has not been opened yet. */
+  news: string | undefined;
   /** This build installs new versions in place. */
   canInstall: boolean;
   phase: InstallPhase;
@@ -46,6 +48,7 @@ export const useUpdates = create<UpdatesState>()((set, get) => ({
   checkedAt: null,
   open: false,
   skipped: loadUpdates().skipped,
+  news: loadUpdates().news,
   canInstall: false,
   phase: "idle",
   progress: null,

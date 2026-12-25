@@ -1,9 +1,10 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import { Presenter, elapsedText, moveOfKey, stepText } from "./Presenter.tsx";
 import { PresenterWindow, presenterOf } from "./PresenterWindow.tsx";
 import { type Position } from "./plan.ts";
@@ -16,6 +17,8 @@ const deckOf = (...slides: Slide[]): Deck => ({ ...plainDeck([]).deck, title: "T
 
 let host: HTMLDivElement;
 let root: Root;
+
+beforeAll(loadEngine);
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -106,6 +109,122 @@ describe("the presenter's view", () => {
     expect(text(".ks-pv-controls button[aria-pressed]")).toBe("Show the slide");
     host.querySelector<HTMLButtonElement>(".ks-pv-controls button[aria-pressed]")?.click();
     expect(onGo).toHaveBeenLastCalledWith({ h: 0, v: 0, f: -1 }, false);
+  });
+
+  it("brings the slide back with every key that would move the talk while the screen is black or white, and does nothing else that time", async () => {
+    const here = { h: 1, v: 0, f: -1 };
+    for (const blank of [{ paused: true }, { white: true }]) {
+      const onGo = vi.fn();
+      const onEnd = vi.fn();
+      await render(view(here, { onGo, onEnd, ...blank }));
+      for (const key of ["ArrowRight", "ArrowLeft", "ArrowDown", "PageDown", "PageUp", " ", "Enter", "Escape", "Home", "End", "n"]) {
+        onGo.mockClear();
+        await press(key);
+        expect(onGo.mock.calls, key).toEqual([[here, false]]);
+        // Held down, the key does not go on to move the talk.
+        await render(view(here, { onGo, onEnd }));
+        await press(key, { repeat: true });
+        expect(onGo, key).toHaveBeenCalledTimes(1);
+        await render(view(here, { onGo, onEnd, ...blank }));
+      }
+      expect(onEnd).not.toHaveBeenCalled();
+      expect(text('.ks-pv-head [role="status"]')).toBe(`The audience sees a ${"white" in blank ? "white" : "black"} screen`);
+      // The buttons do as the keys do.
+      onGo.mockClear();
+      for (const button of host.querySelectorAll<HTMLButtonElement>(".ks-pv-controls button")) button.click();
+      expect(onGo.mock.calls).toEqual([[here, false], [here, false], [here, false]]);
+    }
+  });
+
+  it("shows the slide that was asked for by its number, and lets one be picked in the grid, while the screen is black", async () => {
+    const onGo = vi.fn();
+    const at = { h: 0, v: 0, f: -1 };
+    await render(view(at, { onGo, paused: true }));
+    await press("3");
+    await press("Enter");
+    expect(onGo.mock.calls).toEqual([[{ h: 2, v: 0, f: -1 }, false]]);
+    onGo.mockClear();
+    await press("g");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(host.querySelector(".ks-pv-overview-grid .ks-pv-pick")).not.toBeNull();
+    });
+    // Escape puts the grid away and leaves the screen as it is; Enter is the button's that has the focus.
+    await press("Enter");
+    expect(onGo).not.toHaveBeenCalled();
+    host.querySelectorAll<HTMLButtonElement>(".ks-pv-overview-grid .ks-pv-pick")[1]?.click();
+    expect(onGo.mock.calls).toEqual([[{ h: 1, v: 0, f: -1 }, false]]);
+  });
+
+  it("moves the choice in the grid and never the talk with the arrows, Space and a clicker's keys, and in the list of keys nothing", async () => {
+    const onGo = vi.fn();
+    const at = { h: 0, v: 0, f: -1 };
+    const there = async (selector: string) =>
+      vi.waitFor(async () => {
+        await act(async () => {});
+        expect(host.querySelector(selector)).not.toBeNull();
+      });
+    const chosen = () => document.activeElement?.getAttribute("aria-label");
+    await render(view(at, { onGo }));
+    await press("g");
+    await there(".ks-pv-overview-grid .ks-pv-pick");
+    expect(chosen()).toBe("Slide 1, on the screen");
+    await press("ArrowRight");
+    await press("PageDown");
+    expect(chosen()).toBe("Slide 3");
+    await press("ArrowLeft");
+    expect(chosen()).toBe("Slide 2");
+    // Space is left to the browser, which presses the button that has the focus.
+    const space = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+    expect(onGo).not.toHaveBeenCalled();
+    // A number typed here goes there, and the grid has done its work.
+    await press("3");
+    await press("Enter");
+    expect(onGo.mock.calls).toEqual([[{ h: 2, v: 0, f: -1 }, false]]);
+    expect(host.querySelector(".ks-pv-overview-grid")).toBeNull();
+    onGo.mockClear();
+    await press("?");
+    await there(".ks-pv-keys");
+    for (const key of ["ArrowRight", " ", "PageDown"]) await press(key);
+    expect(onGo).not.toHaveBeenCalled();
+  });
+
+  it("knows the show's keys: a clicker's full stop, W and the comma, F, O and the list of the keys", async () => {
+    const onGo = vi.fn();
+    const onLook = vi.fn();
+    const at = { h: 0, v: 0, f: -1 };
+    await render(view(at, { onGo, onLook }));
+    for (const key of [".", "/", ";", "B"]) await press(key);
+    expect(onGo.mock.calls).toEqual(Array(4).fill([at, true]));
+    for (const key of ["w", ","]) await press(key);
+    await press("f");
+    expect(onLook.mock.calls).toEqual([[{ white: true }], [{ white: true }], [{ fullscreen: true }]]);
+    await press("?");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(host.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')).not.toBeNull();
+    });
+    const list = text(".ks-pv-keys");
+    for (const what of ["Next step, then the next slide", "White screen", "Pause or start the timer", "Larger and smaller notes"]) expect(list).toContain(what);
+    await press("Escape");
+    expect(host.querySelector(".ks-pv-keys")).toBeNull();
+    // A key that loads the page again is taken: it would lose the place in the talk for a moment.
+    const reload = new KeyboardEvent("keydown", { key: "r", ctrlKey: true, cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+  });
+
+  it("does not offer the show's white screen and full screen where the show cannot be asked for them", async () => {
+    await render(view({ h: 0, v: 0, f: -1 }));
+    await press("?");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(host.querySelector(".ks-pv-keys")).not.toBeNull();
+    });
+    expect(text(".ks-pv-keys")).not.toContain("White screen");
+    expect(text(".ks-pv-keys")).not.toContain("Full screen");
   });
 
   it("has buttons for next and back, off where there is nowhere to go", async () => {
@@ -230,7 +349,7 @@ describe("the presenter's window", () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 5))));
     expect(fact("step")).toBe("Step 1 / 2");
     const last = [...heard].reverse().find((m) => m.type === "state");
-    expect(last).toEqual({ type: "state", state: { indexh: 1, indexv: 0, indexf: 0, paused: false, overview: false } });
+    expect(last).toEqual({ type: "state", state: { indexh: 1, indexv: 0, indexf: 0, paused: false, white: false, overview: false } });
     await press("b");
     await act(async () => void (await new Promise((done) => setTimeout(done, 5))));
     expect([...heard].reverse().find((m) => m.type === "state")).toMatchObject({ state: { paused: true } });

@@ -44,7 +44,7 @@ export function PaneDivider({ left, right }: { left: Pane; right: Pane }) {
   const share = (left.size ?? 1) + (right.size ?? 1);
 
   return (
-    <div className="relative z-30 w-0 shrink-0">
+    <div className="relative z-30 w-px shrink-0 bg-line">
       <div
         role="separator"
         aria-orientation="vertical"

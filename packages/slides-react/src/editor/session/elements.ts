@@ -188,7 +188,8 @@ export class ElementCommands {
    * `join` makes it part of the step before it (a box just made and the first words typed in it are one step of undo).
    */
   setText(id: string, text: Text, slideId: string = this.slideId, join = false): void {
-    const element = this.s.deck.slides.find((slide) => slide.id === slideId)?.elements.find((e) => e.id === id);
+    const slide = this.s.deck.slides.find((candidate) => candidate.id === slideId);
+    const element = slide && findElement(slide.elements, id);
     if (!element) return;
     const held = element.type === "text" ? element.text : element.type === "shape" ? element.text : element.type === "connector" ? element.label : null;
     if (held && JSON.stringify(held) === JSON.stringify(text)) return;

@@ -3,7 +3,7 @@
 // them, the person's own among them. No model is asked, and the same slide always gives the same ideas. An idea is a list of operations
 // that one undo takes back, and the slide as it would look.
 
-import type { Deck, DeckEngine, Layout, PlaceholderDef, Slide } from "@kasten-slides/wasm";
+import { type Deck, DeckEngine, type Layout, type PlaceholderDef, type Slide } from "@kasten-slides/wasm";
 
 import { hasContent, usedRoles } from "./content.ts";
 
@@ -49,10 +49,34 @@ export function describeLayout(layout: Layout, size: { w: number; h: number }): 
   return layout.label;
 }
 
+/**
+ * The slide as it would look on a layout. Words go with their slot by themselves. A chart, a table or a picture in a slot has a box of its
+ * own, which the engine works out: it is asked, on a deck of this one slide.
+ */
+function onLayout(deck: Deck, slide: Slide): (layout: string) => Slide {
+  const simple = (layout: string): Slide => ({ ...slide, layout });
+  if (!slide.elements.some((element) => element.placeholder && element.type !== "text" && element.x != null)) return simple;
+  const alone = JSON.stringify({ ...deck, slides: [slide], sections: [] });
+  return (layout) => {
+    try {
+      const scratch = DeckEngine.open(alone);
+      try {
+        scratch.apply("set_layout", { slide: slide.id, layout });
+        return scratch.deck.slides[0] ?? simple(layout);
+      } finally {
+        scratch.dispose();
+      }
+    } catch {
+      return simple(layout);
+    }
+  };
+}
+
 /** The layouts the slide could move to, best first: every role that holds something must have a slot there. */
 function layoutIdeas(deck: Deck, slide: Slide): Idea[] {
   const used = usedRoles(slide);
   if (used.length === 0) return [];
+  const previewOn = onLayout(deck, slide);
   return deck.theme.layouts
     .filter((layout) => layout.name !== slide.layout && !FOR_ONE_PLACE.has(layout.name) && used.every((role) => layout.placeholders.some((slot) => slot.role === role)))
     .map((layout) => {
@@ -67,7 +91,7 @@ function layoutIdeas(deck: Deck, slide: Slide): Idea[] {
       id: `layout:${layout.name}`,
       label: describeLayout(layout, deck.size),
       hint: `Use the "${layout.label}" layout`,
-      preview: { ...slide, layout: layout.name },
+      preview: previewOn(layout.name),
       gaps,
       operations: [step(["set_layout", { slide: slide.id, layout: layout.name }])],
     }));

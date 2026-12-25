@@ -3,6 +3,8 @@
 
 use std::process::Command;
 
+use crate::programs::system_command;
+
 /// Longer addresses are not links a person follows.
 const MAX_URL: usize = 4096;
 
@@ -45,19 +47,19 @@ fn mail_url(url: &str) -> String {
 fn opener(url: &str) -> Command {
     #[cfg(target_os = "macos")]
     let command = {
-        let mut command = Command::new("open");
+        let mut command = system_command("open");
         command.arg(url);
         command
     };
     #[cfg(windows)]
     let command = {
-        let mut command = Command::new("rundll32");
+        let mut command = system_command("System32\\rundll32.exe");
         command.args(["url.dll,FileProtocolHandler", url]);
         command
     };
     #[cfg(all(unix, not(target_os = "macos")))]
     let command = {
-        let mut command = Command::new("xdg-open");
+        let mut command = system_command("xdg-open");
         command.arg(url);
         command
     };
@@ -107,6 +109,18 @@ mod tests {
             assert!(web_url(bad).is_err(), "{bad}");
         }
         assert!(web_url(&format!("https://{}", "a".repeat(MAX_URL))).is_err());
+    }
+
+    #[test]
+    fn an_address_is_handed_over_as_it_is_to_the_system_s_own_program() {
+        let command = opener("https://example.com/?a=1&b=$(x)");
+        let program = std::path::Path::new(command.get_program());
+        assert!(program.is_absolute(), "{program:?} may be any file");
+        assert!(command.get_current_dir().is_some(), "not the app's folder");
+        assert_eq!(
+            command.get_args().last().unwrap(),
+            "https://example.com/?a=1&b=$(x)"
+        );
     }
 
     #[test]

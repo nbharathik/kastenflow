@@ -115,7 +115,7 @@ pub(crate) fn plan_note(
     );
     let parts = split(&text);
     let eol = eol_of(&text);
-    let stamp = now.rfc3339();
+    let stamp = now.stamp();
     let mut prefix = parts.prefix.to_owned();
     // The parent's id, and its file when it has to be given one.
     let (parent_id, parent_file) = match new.parent.as_deref() {

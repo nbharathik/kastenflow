@@ -1,9 +1,10 @@
 // The menu on a project's card or row: how to open it, its status and health,
-// its place in the list, a new update, and archive. The same menu shows from
-// the card's "…", a right-click and the menu key.
+// its place in the list, a new update, archive, and the trash, which stays in
+// view at the foot. The same menu shows from the card's "…", a right-click and
+// the menu key.
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
-import type { MenuItem } from "../../../shell/Menu";
+import type { MenuEntry } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { askToExport } from "../export/request";
 import { saveSetupItem } from "../home-menu";
@@ -12,6 +13,7 @@ import { stateItems } from "../state/StateChips";
 import { healthOfProps, statusOfProps } from "../state/status";
 import { reviewItems } from "../../review-screens/project/ProjectReviewMenu";
 import { refOfSummary } from "../../review-screens/project/refs";
+import { askToTrash } from "../trash/request";
 import { archiveProject, openOverviewOf, openPageOf, pageOf, resumeFor, togglePin } from "./hub-actions";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -27,7 +29,7 @@ export interface CardMenuContext {
   onNextAction(s: ProjectSummary): void;
 }
 
-export function cardMenu({ s, pinned, earlier, later, onShift, onNextAction }: CardMenuContext): (MenuItem | "divider")[] {
+export function cardMenu({ s, pinned, earlier, later, onShift, onNextAction }: CardMenuContext): MenuEntry[] {
   const resume = resumeFor(s.folder);
   const page = pageOf(s);
   const current = { status: statusOfProps(page.props), health: healthOfProps(page.props) };
@@ -53,5 +55,7 @@ export function cardMenu({ s, pinned, earlier, later, onShift, onNextAction }: C
     s.archived
       ? { label: "Unarchive project", icon: icon("restore"), onSelect: () => void archiveProject(s, false) }
       : { label: "Archive project", icon: icon("archive"), onSelect: () => void archiveProject(s, true) },
+    // Everything in the project goes: the window says what before it does.
+    { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => askToTrash(s.path) }] },
   ];
 }

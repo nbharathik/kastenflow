@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import type { Highlight, HighlightColor, NoteMeta } from "../../lib/vault/types";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { Icon } from "../../ui/Icon";
 import { EmptyState } from "../../ui/States";
 import { howFrom, useWorkspace } from "../workspace/store";
@@ -98,34 +99,16 @@ export function HighlightsHome() {
   const open = (path: string, e: MouseEvent) => useWorkspace.getState().go({ view: "highlights", path }, howFrom(e));
 
   return (
-    <div className="kasten-hls" ref={root}>
-      <header className="kasten-hls-head">
-        <div>
-          <h1>Highlights</h1>
-          <div className="kasten-hls-stats" role="group" aria-label="Summary">
-            {list ? (
-              <>
-                <span>{count(total, "highlight")}</span>
-                <span>{count(list.length, "PDF")}</span>
-                {carded > 0 && <span>{count(carded, "card")}</span>}
-              </>
-            ) : (
-              <span className="kasten-hls-reading">Reading your sources…</span>
-            )}
-          </div>
-        </div>
-        <div className="kasten-hls-head-actions">
-          {list && list.length > 1 && (
-            <button type="button" className="ui-btn" onClick={() => openCompare({ sources: list.map((s) => s.path) })} title="Put papers side by side in a page, with the highlights as evidence">
-              Compare papers…
-            </button>
-          )}
-          <button type="button" className="ui-btn is-primary" onClick={pickPdfs} title="Import a PDF (Ctrl+O), or drop one anywhere">
-            Import PDF…
-          </button>
-        </div>
-      </header>
-
+    <ViewFrame
+      title="Highlights"
+      count={list?.length ? total : undefined}
+      aside={list?.length === 0 ? undefined : list ? [count(list.length, "PDF"), ...(carded > 0 ? [count(carded, "card")] : [])].join(", ") : "Reading your sources…"}
+      actions={[
+        ...(list && list.length > 1 ? [{ id: "compare", label: "Compare papers…", icon: "compose" as const, onSelect: () => openCompare({ sources: list.map((s) => s.path) }) }] : []),
+        ...(list && list.length === 0 ? [] : [{ id: "import", label: "Import PDF…", icon: "upload" as const, text: true, onSelect: pickPdfs }]),
+      ]}
+    >
+      <div className="kasten-hls" ref={root}>
       {list && list.length > 0 && <Library sources={list} highlights={highlights} kept={kept} onOpen={open} />}
 
       {list && list.length > 0 && (
@@ -179,6 +162,7 @@ export function HighlightsHome() {
       ) : (
         visible.map(({ source, all: every, shown }) => <SourceGroup key={source.path} source={source} all={every} shown={shown} filtering={filtering} cardOf={cardOf} />)
       )}
-    </div>
+      </div>
+    </ViewFrame>
   );
 }

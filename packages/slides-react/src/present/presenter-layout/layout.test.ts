@@ -129,6 +129,8 @@ describe("the grid tracks", () => {
   it("is one track for one panel, else two with the bar between", () => {
     expect(tracks(null)).toBe("minmax(0, 1fr)");
     expect(tracks(0.6)).toBe("minmax(0, 60.00fr) 12px minmax(0, 40.00fr)");
+    // The panels under the slide keep a height to be read at.
+    expect(tracks(0.6, [0, 132])).toBe("minmax(0, 60.00fr) 12px minmax(132px, 40.00fr)");
   });
 });
 

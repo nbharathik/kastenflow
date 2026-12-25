@@ -1,4 +1,4 @@
-// Settings → Pages (where links open) and Settings → Sidebar (quick notes, pinned views).
+// Settings → Pages (where links open) and Settings → Sidebar (quick notes, views and sections).
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { SidebarSettings } from "./SidebarSettings";
 
 beforeEach(() => {
   localStorage.clear();
-  usePrefs.setState({ pageLinksOpen: "here", rightReplaces: true, sidebarShowCards: false, navPinned: null });
+  usePrefs.setState({ pageLinksOpen: "here", rightReplaces: false, sidebarShowCards: false, navPinned: null, sidebarSections: null, sidebarOff: null });
 });
 afterEach(cleanup);
 
@@ -25,14 +25,14 @@ describe("where links open", () => {
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).pageLinksOpen).toBe("right");
   });
 
-  it("says whether opening to the right replaces the tab or adds one", () => {
+  it("says whether opening to the right adds a tab or replaces the one there", () => {
     render(<PageSettings />);
     const group = screen.getByRole("radiogroup", { name: "Open to the right" });
-    expect(within(group).getByRole("radio", { name: "Replaces the tab" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(group).getByRole("radio", { name: "Adds a tab" }));
-    expect(usePrefs.getState().rightReplaces).toBe(false);
+    expect(within(group).getByRole("radio", { name: "Adds a tab" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(within(group).getByRole("radio", { name: "Replaces the tab" }));
     expect(usePrefs.getState().rightReplaces).toBe(true);
+    fireEvent.click(within(group).getByRole("radio", { name: "Adds a tab" }));
+    expect(usePrefs.getState().rightReplaces).toBe(false);
   });
 
   it("ignores a value it does not know when the select is changed to one", () => {
@@ -52,36 +52,30 @@ describe("the sidebar's settings", () => {
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).sidebarShowCards).toBe(true);
   });
 
-  it("shows the same list of views as the sidebar, to pin, unpin and move", () => {
+  it("shows the same lists as the sidebar, to turn on and off and to move", () => {
     render(<SidebarSettings />);
-    const list = screen.getByRole("group", { name: "All views" });
-    expect(within(list).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Capture", "Think", "Organise", "Tools"]);
-    // Pinned views move; the first cannot go up and the last cannot go down.
-    expect((within(list).getByRole("button", { name: "Move Inbox up" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(list).getByRole("button", { name: "Move Calendar down" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(list).getByRole("button", { name: "Move Inbox down" }));
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar"]);
-    fireEvent.click(within(list).getByRole("button", { name: "Pin Trash to the sidebar" }));
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "trash"]);
-    fireEvent.click(within(list).getByRole("button", { name: "Unpin Tasks from the sidebar" }));
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "calendar", "trash"]);
-  });
-
-  it("goes back to the usual views", () => {
-    usePrefs.setState({ navPinned: ["trash"] });
-    render(<SidebarSettings />);
-    const reset = screen.getByRole("button", { name: "Reset to the usual" }) as HTMLButtonElement;
-    expect(reset.disabled).toBe(false);
-    act(() => reset.click());
+    const views = screen.getByRole("list", { name: "Views in the sidebar" });
+    const inbox = within(views).getByRole("switch", { name: "Inbox" });
+    // Views on show move; the first cannot go up.
+    fireEvent.keyDown(inbox, { key: "ArrowUp", altKey: true });
     expect(usePrefs.getState().navPinned).toBeNull();
-    expect((screen.getByRole("button", { name: "Reset to the usual" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(inbox, { key: "ArrowDown", altKey: true });
+    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "slides"]);
+    fireEvent.click(within(views).getByRole("switch", { name: "Trash" }));
+    fireEvent.click(within(views).getByRole("switch", { name: "Tasks" }));
+    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "calendar", "slides", "trash"]);
+    fireEvent.click(within(screen.getByRole("list", { name: "Sections in the sidebar" })).getByRole("switch", { name: "Folders" }));
+    expect(usePrefs.getState().sidebarOff).toEqual(["Recent", "Folders"]);
   });
 
-  it("filters the list there too, by what is typed", () => {
+  it("goes back to the usual arrangement", () => {
+    usePrefs.setState({ navPinned: ["trash"], sidebarSections: ["Pages"], sidebarOff: ["Projects"] });
     render(<SidebarSettings />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Filter views" }), { target: { value: "cal" } });
-    const list = screen.getByRole("group", { name: "All views" });
-    expect(within(list).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Organise"]);
-    expect(within(list).getByRole("button", { name: "Unpin Calendar from the sidebar" })).toBeTruthy();
+    const reset = () => screen.getByRole("button", { name: "Reset to the usual" }) as HTMLButtonElement;
+    expect(reset().disabled).toBe(false);
+    act(() => reset().click());
+    const { navPinned, sidebarSections, sidebarOff } = usePrefs.getState();
+    expect([navPinned, sidebarSections, sidebarOff]).toEqual([null, null, null]);
+    expect(reset().disabled).toBe(true);
   });
 });

@@ -82,6 +82,27 @@ export function linkOver(wire: Wire, name: string = newName()): PresentSync {
   };
 }
 
+/** Two windows of the same address in a browser, joined by a named channel. */
+export function broadcastSync(name: string): PresentSync {
+  const channel = new BroadcastChannel(`kasten-slides-present:${name}`);
+  let open = true;
+  return linkOver({
+    // A window says goodbye as it goes, which can be after its link was closed: nobody hears it then, and a closed channel would throw.
+    send: (payload) => {
+      if (open) channel.postMessage(payload);
+    },
+    listen(handler) {
+      const receive = (event: MessageEvent): void => handler(event.data);
+      channel.addEventListener("message", receive);
+      return () => channel.removeEventListener("message", receive);
+    },
+    close: () => {
+      open = false;
+      channel.close();
+    },
+  });
+}
+
 /**
  * A wire inside one page, for tests, that does what the core's global listener does: what one end sends reaches both (after the
  * current task, in the order sent), the sender's own included. `end` makes a window's end; `inject` is a word from the core.

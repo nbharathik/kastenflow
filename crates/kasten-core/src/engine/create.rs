@@ -115,7 +115,7 @@ fn make_noted(vault: &Vault, new: &NewNote, now: Instant, done: &mut Rollback) -
 
 impl Kasten {
     pub fn create(&self, actor: &Actor, new: &NewNote, now: Instant) -> Result<NoteFile> {
-        self.apply(actor, "create_note", false, now.millis, |vault| {
+        let note = self.apply(actor, "create_note", false, now.millis, |vault| {
             let mut done = Rollback::default();
             let finished = (|| -> Result<Change<NoteFile>> {
                 let note = make_noted(vault, new, now, &mut done)?;
@@ -137,7 +137,8 @@ impl Kasten {
                 done.put_back();
             }
             finished
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Creates a note with a body and extra tags in one commit; `verb`
@@ -255,7 +256,7 @@ impl Kasten {
         let new = NewNote {
             kind: crate::ops::Kind::Card,
             title: crate::sources::one_line(&title).replace(['[', ']', '|'], ""),
-            date: now.rfc3339()[..10].to_owned(),
+            date: now.day(),
             project: project.map(str::to_owned),
             parent: None,
             template: None,

@@ -6,6 +6,7 @@ import "./tags.css";
 import { useEffect, useMemo, useState } from "react";
 
 import { chipStyle, swatch } from "../panel/properties/schemas";
+import { usePlaceState } from "../workspace/place-state";
 import { tagCounts } from "../workspace/tree";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { vaultTags, viewsOf } from "./model";
@@ -16,7 +17,7 @@ import { Icon } from "../../ui/Icon";
 export function TagsHome() {
   const notes = useWorkspace((s) => s.notes);
   const schemas = useTags((s) => s.schemas);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState("query", "");
   const [making, setMaking] = useState(false);
   useEffect(() => {
     void useTags.getState().load();

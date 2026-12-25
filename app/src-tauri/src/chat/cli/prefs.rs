@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::Agent;
-use crate::chat::store::disk;
+use crate::own_files;
 
 /// The file in the app's config folder.
 pub const FILE: &str = "agent-cli.json";
@@ -55,15 +55,18 @@ impl AllPrefs {
 
     /// What is kept in `dir`; nothing set when there is no file or it does not read.
     pub fn load(dir: &Path) -> AllPrefs {
-        std::fs::read_to_string(dir.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        own_files::load(&dir.join(FILE))
+    }
+
+    /// What is kept in `dir`, to change and `save`; an error when it cannot be
+    /// read now, so it is not written over.
+    pub fn to_change(dir: &Path) -> Result<AllPrefs, String> {
+        own_files::to_change(&dir.join(FILE))
+            .map_err(|e| format!("The agent settings could not be kept: {e}"))
     }
 
     pub fn save(&self, dir: &Path) -> Result<(), String> {
-        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        disk::write_atomic(&dir.join(FILE), text.as_bytes())
+        own_files::save(&dir.join(FILE), self)
             .map_err(|e| format!("The agent settings could not be kept: {e}"))
     }
 }

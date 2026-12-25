@@ -3,9 +3,10 @@
 use super::Kasten;
 use crate::agent::AgentOp;
 use crate::frontmatter::split;
+use crate::repeat::repeat_of;
 
 /// A quoted name, shortened to one line.
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     let line = text.lines().next().unwrap_or("").trim();
     if line.chars().count() > 60 {
         let cut: String = line.chars().take(57).collect();
@@ -62,14 +63,7 @@ impl Kasten {
         let diagram = |path: &str| quoted(&crate::diagrams::title_of(path));
         match op {
             AgentOp::DuplicateNote { .. } => format!("Make a copy of {}", quoted(title)),
-            AgentOp::RestoreNote { path } => {
-                let name = self
-                    .list_trash()
-                    .ok()
-                    .and_then(|all| all.into_iter().find(|t| t.trashed == *path))
-                    .map_or_else(|| path.clone(), |t| t.title);
-                format!("Put {} back from the trash", quoted(&name))
-            }
+            AgentOp::RestoreNote { path } => self.restore_words(path),
             AgentOp::SetNoteMeta { key, value, .. } => match value {
                 Some(value) => format!("Set the {key} of {} to {value}", quoted(title)),
                 None => format!("Take the {key} off {}", quoted(title)),
@@ -103,7 +97,16 @@ impl Kasten {
                     })
                     .unwrap_or_else(|| format!("line {line}"));
                 let verb = if *done { "Tick" } else { "Untick" };
-                format!("{verb} the to-do {} on {}", quoted(&text), quoted(title))
+                let again = if *done && repeat_of(&text).is_some() {
+                    " and write its next one"
+                } else {
+                    ""
+                };
+                format!(
+                    "{verb} the to-do {} on {}{again}",
+                    quoted(&text),
+                    quoted(title)
+                )
             }
             AgentOp::AddComment { text, .. } => {
                 format!("Comment on {}: {}", quoted(title), quoted(text))

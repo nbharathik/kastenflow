@@ -9,8 +9,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useSources } from "../sources/store";
 import { openCompare } from "../sources/compare/compare-state";
+import { usePlaceState } from "../workspace/place-state";
 import { openAddPaper } from "./add-state";
 import { ReferencePanel } from "./ReferencePanel";
 import { RefTable, type Order } from "./RefTable";
@@ -30,17 +32,15 @@ const FILTERS: { value: RowFilter; label: string }[] = [
   { value: "duplicate", label: "Repeated" },
 ];
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 export function ReferencesView() {
   const { bib, error, reload } = useBibliography();
   const pdfList = useSources((s) => s.list);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<RowFilter>("all");
-  const [order, setOrder] = useState<Order>({ by: "key", direction: "asc" });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = usePlaceState("query", "");
+  const [filter, setFilter] = usePlaceState<RowFilter>("filter", "all");
+  const [order, setOrder] = usePlaceState<Order>("order", { by: "key", direction: "asc" });
+  const [selectedId, setSelectedId] = usePlaceState<string | null>("picked", null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = usePlaceState("limit", PAGE);
   const wanted = useReferenceRequests((s) => s.key);
 
   useEffect(() => {
@@ -79,36 +79,28 @@ export function ReferencesView() {
   const externalCount = rows.length - managedCount;
   const problems = bib ? [bib.managed, ...bib.external].filter((f) => f.problem) : [];
   const pickedRows = rows.filter((r) => ticked.has(r.id));
+  const add = () =>
+    openAddPaper({
+      then: (key) => {
+        reload();
+        selectKey(key);
+      },
+    });
 
   return (
-    <div className="flex h-full min-h-0">
+    <ViewFrame
+      title="References"
+      width="full"
+      count={bib ? rows.length : undefined}
+      aside={bib ? (externalCount > 0 ? `${managedCount} managed, ${externalCount} from other files` : undefined) : error ? undefined : "Reading your bibliography…"}
+      actions={[
+        { id: "compare", label: `Compare${pickedRows.length >= 2 ? ` ${pickedRows.length}` : ""}…`, icon: "compose", disabled: pickedRows.length < 2, onSelect: () => openCompare({ keys: pickedRows.map((r) => r.key) }) },
+        // An empty list says it in the middle.
+        ...(bib && rows.length === 0 ? [] : [{ id: "add", label: "Add a paper…", icon: "plus" as const, text: true, onSelect: add }]),
+      ]}
+    >
+      <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
-        <header className="flex flex-wrap items-center gap-3 px-6 pt-5">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-20 font-semibold">References</h1>
-            <p className="mt-0.5 text-13 text-muted" role="status">
-              {bib ? `${plural(rows.length, "reference")}: ${managedCount} managed${externalCount > 0 ? `, ${externalCount} from other files` : ""}` : error ? "" : "Reading your bibliography…"}
-            </p>
-          </div>
-          <Button icon="compose" disabled={pickedRows.length < 2} title={pickedRows.length < 2 ? "Tick two or more references to compare them" : undefined} onClick={() => openCompare({ keys: pickedRows.map((r) => r.key) })}>
-            Compare{pickedRows.length >= 2 ? ` ${pickedRows.length}` : ""}…
-          </Button>
-          <Button
-            tone="primary"
-            icon="plus"
-            onClick={() =>
-              openAddPaper({
-                then: (key) => {
-                  reload();
-                  selectKey(key);
-                },
-              })
-            }
-          >
-            Add a paper…
-          </Button>
-        </header>
-
         {error && (
           <p role="alert" className="mx-6 mt-3 text-13 text-danger">
             {error}
@@ -129,12 +121,12 @@ export function ReferencesView() {
             <Segmented<RowFilter> label="Filter references" value={filter} choices={FILTERS} onChange={setFilter} />
             <span className="text-12 text-muted" role="status">
               {shown.length === rows.length ? "" : `${shown.length} shown`}
-              {ticked.size > 0 ? `${shown.length === rows.length ? "" : " · "}${ticked.size} ticked` : ""}
+              {ticked.size > 0 ? `${shown.length === rows.length ? "" : ", "}${ticked.size} ticked` : ""}
             </span>
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
+        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
           {bib && rows.length === 0 ? (
             <Empty />
           ) : bib && shown.length === 0 ? (
@@ -166,7 +158,8 @@ export function ReferencesView() {
       </div>
 
       {bib && selected && <ReferencePanel key={selected.id} row={selected} bib={bib} uses={uses.get(selected.key)} onChanged={reload} onSelectKey={selectKey} onClose={() => setSelectedId(null)} />}
-    </div>
+      </div>
+    </ViewFrame>
   );
 }
 

@@ -9,6 +9,7 @@ or when it is safe.
 - [Set it up](#set-it-up)
 - [Sign in](#sign-in)
 - [See how the backup is doing](#see-how-the-backup-is-doing)
+- [When a backup does not go through](#when-a-backup-does-not-go-through)
 - [Use your notes on another computer](#use-your-notes-on-another-computer)
 - [What is not in the backup](#what-is-not-in-the-backup)
 - [Files over 100 MB](#files-over-100-mb)
@@ -20,7 +21,8 @@ or when it is safe.
 
 You can start from any of these:
 
-- the **Set up backup** button in the status bar, when backup is off;
+- the vault's name at the foot of the sidebar, then **Backup off** and **Set up
+  backup** (with the status bar on, **Backup off** stands there too);
 - the **Keep your notes safe** notice that appears after you create a vault, the
   card on Home while backup is off (**Not now** hides it for a week), or the
   line "History is on this computer only" in History (**Back it up**);
@@ -39,8 +41,9 @@ The setup is one panel, in three steps:
 
 Then the first backup runs, with a bar that shows how many changes are left
 and how many megabytes. When it finishes, the panel says so and you are done.
-You can close the panel at any time with Escape: your place is kept and the
-setup starts again where you left it.
+If it does not go through, the panel says why and **Try again** sends it again;
+the repository it made is kept and used. You can close the panel at any time
+with Escape: your place is kept and the setup starts again where you left it.
 
 A repository you pick is looked at first. An empty one is used at once. One
 that already holds this vault's history is joined, and **Get latest** runs
@@ -69,7 +72,7 @@ gives you the link to revoke it on GitHub.
 
 ## See how the backup is doing
 
-The status bar shows one line, for example **Backed up 2 minutes ago** or
+The foot of the sidebar (or the status bar, when it is on) shows one line, for example **Backed up 2 minutes ago** or
 **Backed up · 3 waiting**. Click it for the details:
 
 - how many changes are waiting, and whether the copy on GitHub was checked;
@@ -80,7 +83,27 @@ The status bar shows one line, for example **Backed up 2 minutes ago** or
 
 **Back up now** always answers with a notice: it is done, there was nothing to
 do, or why it could not. The same commands are in the palette: *Back up now*,
-*Get latest* and *Open backup on GitHub*.
+*Get latest* and *Open backup on GitHub*. The tray menu has the first two; how a
+backup from there went is said in the window, and in a notification while the
+window is closed.
+
+## When a backup does not go through
+
+The notice, and the panel behind that line, say what
+happened and what to do. Nothing is ever forced, and your notes stay safe on
+this computer meanwhile.
+
+| What happened | What to do |
+| --- | --- |
+| GitHub could not be reached | Nothing: KastenFlow tries again by itself. **Try again** does it at once. |
+| GitHub no longer takes the sign-in (the token is wrong, was revoked or ran out) | Sign in again, or paste a new token, in Settings → Backup. |
+| GitHub shows no such repository (it was renamed or deleted, or the token does not cover it) | Choose it again, or sign in again, in Settings → Backup. |
+| The backup has changes from another computer | **Get latest**, then back up. Both computers' changes are kept. |
+| A file in the vault's history is over 100 MB | See [Files over 100 MB](#files-over-100-mb). |
+| The repository is public | See [If the repository becomes public](#if-the-repository-becomes-public). |
+
+A page that could not be saved in the vault is named, because its last changes
+cannot be in the backup either. **Get latest** waits until it is saved.
 
 ## Use your notes on another computer
 
@@ -121,12 +144,19 @@ the vault. The list is a small file in the vault, `.kasten/backup-skip.yaml`
 ([the format](vault-format.md)). A file between 50 and 100 MB is backed up, with
 a warning that it is large.
 
+A file that size which is in the vault's history already (another program put it
+there) keeps the whole history out of GitHub, and the notice names it. Use
+another Git host then, or backup files in a folder: both are in Settings →
+Backup.
+
 ## If the repository becomes public
 
 Your notes are private, so the backup must be too. KastenFlow checks the
-repository when you link it, shortly after you open the vault, and once a day. If
-it finds it public, **backup pauses**: nothing is sent anywhere until you decide.
-The status line is red and offers:
+repository when you link it, shortly after you open the vault, once a day, and
+before each **Back up now** and **Get latest**, from the tray too. If it finds it
+public, **backup pauses**: nothing is sent anywhere until you decide, also after a
+restart without a connection. The line says **Backup paused**, and the panel
+behind it and Settings → Backup offer:
 
 - **Make it private** (one click), or
 - **I want a public backup** (it is remembered on this computer).

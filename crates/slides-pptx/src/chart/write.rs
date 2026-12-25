@@ -354,6 +354,13 @@ mod tests {
             line.contains("<c:lineChart>") && line.contains(r#"<c:symbol val="circle"/>"#),
             "{line}"
         );
+        // From point to point, as on the slide: a series that says nothing is drawn as a curve.
+        assert_eq!(
+            line.matches(r#"</c:val><c:smooth val="0"/></c:ser>"#)
+                .count(),
+            2,
+            "{line}"
+        );
         let pie = xml("pie");
         assert!(
             pie.contains("<c:pieChart>") && pie.contains(r#"<c:showPercent val="1"/>"#),

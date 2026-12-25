@@ -41,6 +41,16 @@ export const ENTRIES: SettingEntry[] = [
   ),
   ...make("appearance", [["motion", "Motion", "Menus, dialogs and views ease in as they open. System follows your computer's reduce-motion setting. Typing never moves.", "animation animate reduce transitions"]], "Animation"),
   ...make(
+    "appearance",
+    [
+      ["statusBar", "Status bar", "A line at the foot of the window with the number of notes, what changed outside the app, and the backup. Without it a problem still shows, above the page.", "bottom foot bar notes count backup saved hide show"],
+      ["oneTab", "Hide the tabs while there is only one", "The row of tabs comes with the second tab, or the second pane.", "tab bar strip calm minimal hide single"],
+      ["sidebarDensity", "Sidebar rows", "Compact puts more of them on the screen.", "density spacing tight dense height comfortable compact"],
+      ["contentDensity", "Lists, tables and pages", "Compact puts rows and blocks closer together.", "density spacing tight dense height comfortable compact"],
+    ],
+    "Around the page",
+  ),
+  ...make(
     "pages",
     [
       ["font", "Font", PAGE_OWN, "typeface serif mono sans reading"],
@@ -58,7 +68,7 @@ export const ENTRIES: SettingEntry[] = [
       ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
       ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
-      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and whiteboard undo. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off"],
+      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off"],
     ],
     "Opening pages",
   ),
@@ -77,7 +87,7 @@ export const ENTRIES: SettingEntry[] = [
   ),
   ...make("sidebar", [
     ["cards", "Show quick notes under projects", "Quick notes and captures stay on their project's home and in the Inbox; turn this on to list them under the project as well.", "cards captures inbox"],
-    ["views", "Views in the sidebar", "Pin the ones you use every day; the rest stay under More views, and a view that is open or has a count shows anyway.", "pin unpin order arrange navigation more views", { jump: true }],
+    ["views", "Views and sections", "Turn on what you use every day and drag it into your order. The other views are in All views at the foot of the sidebar, and one that is open or in which something waits shows anyway.", "pin unpin order arrange navigation more all views sections customize favourites recent folders studios", { jump: true }],
   ]),
   ...make(
     "home",
@@ -212,7 +222,7 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("vault", [
     ["location", "Notes live in", "Every page is a Markdown file in this folder.", "folder path directory where"],
-    ["import", "Import notes", "From Obsidian, Notion, Heptabase, a folder of Markdown or a KastenFlow project bundle, as a project you can undo.", "obsidian notion heptabase markdown migrate bundle"],
+    ["import", "Import notes", "From Obsidian, Notion, Logseq, Roam, Evernote and other apps, or a folder of Markdown, as a project you can undo.", "obsidian notion logseq roam evernote bear apple notes heptabase markdown zip migrate bundle"],
     ["export", "Export a project", "A copy of one project as a folder outside the vault: its pages, whiteboards, decks, pictures, PDFs, tags and the works it cites. You see what goes in first. Credentials, history, chats and the trash never do. Import brings it back into any vault.", "bundle share send copy folder package give away", { only: "desktop" }],
     ["switch", "Switch vault", "Open another folder, or make a new vault; the window restarts on it.", "open another folder new vault change", { only: "desktop" }],
     ["copy", "Copy vault settings", "The vault's own settings (AI provider addresses, agent limits, the journal template) as text. Keys are never in it.", "config yaml export json", { only: "desktop" }],
@@ -263,6 +273,7 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("shortcuts", [
     ["sheet", "All shortcuts on one sheet", "Every key on one page, to read.", "list cheat sheet help"],
+    ["letters", "Single-letter keys in lists", "In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental"],
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [

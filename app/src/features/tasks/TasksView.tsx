@@ -8,14 +8,16 @@ import "./tasks.css";
 import { useMemo, useState } from "react";
 
 import { formatCount } from "../../lib/format-count";
+import { DAY_WORD_LABELS } from "../../lib/day-words";
 import { useToday } from "../../lib/use-today";
 import { Segmented } from "../../ui/Segmented";
 import { projectTitle } from "../boards/store";
 import { useTaskList } from "../dashboard/task-rows";
 import { titleOf } from "../workspace/names";
+import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
-import { ALL_TASKS, filterTasks, groupTasks, placesOf, type DueFilter, type Grouping, type TaskFilter } from "./filters";
+import { ALL_TASKS, DUE_WORDS, filterTasks, groupTasks, placesOf, readDue, type DueFilter, type Grouping, type TaskFilter } from "./filters";
 import { TaskBoard } from "./TaskBoard";
 import { TaskGroups } from "./TaskGroups";
 import { Icon } from "../../ui/Icon";
@@ -34,7 +36,7 @@ const KEY = "kasten.tasks.view";
 function load(): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>;
-    return { mode: saved.mode === "board" ? "board" : "list", by: saved.by ?? "page", filter: { ...ALL_TASKS, ...saved.filter, text: "" } };
+    return { mode: saved.mode === "board" ? "board" : "list", by: saved.by ?? "page", filter: { ...ALL_TASKS, ...saved.filter, due: readDue(saved.filter?.due), text: "" } };
   } catch {
     return { mode: "list", by: "page", filter: ALL_TASKS };
   }
@@ -42,9 +44,7 @@ function load(): Saved {
 
 const DUE: { value: DueFilter; label: string }[] = [
   { value: "any", label: "Any day" },
-  { value: "overdue", label: "Overdue" },
-  { value: "today", label: "Today" },
-  { value: "week", label: "Next 7 days" },
+  ...DUE_WORDS.map((value) => ({ value, label: DAY_WORD_LABELS[value] })),
   { value: "none", label: "No day" },
 ];
 
@@ -64,12 +64,13 @@ export function Tasks() {
   const rows = useTaskList();
   const notes = useWorkspace((s) => s.notes);
   const today = useToday();
+  const weekStart = usePrefs((s) => s.weekStart);
   const places = useMemo(() => placesOf(projects(notes).filter((p) => p.project).map((p) => ({ folder: p.project!, title: titleOf(p) }))), [notes]);
   // A place saved and since gone (a project deleted or renamed) shows
   // everything, as its menu does; the saved choice comes back with it.
   const known = places.some((p) => p.value === saved.filter.where);
   const filter = useMemo(() => (known ? saved.filter : { ...saved.filter, where: "all" }), [known, saved.filter]);
-  const shown = useMemo(() => filterTasks(rows ?? [], filter, today), [rows, filter, today]);
+  const shown = useMemo(() => filterTasks(rows ?? [], filter, today, weekStart), [rows, filter, today, weekStart]);
   const groups = useMemo(() => groupTasks(shown, by, today, (folder) => projectTitle(notes, folder)), [shown, by, today, notes]);
   // A to-do added here goes to the project chosen, else today's journal.
   const project = projects(notes).find((p) => p.project && `project:${p.project}` === filter.where);

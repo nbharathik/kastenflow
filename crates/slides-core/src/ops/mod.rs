@@ -48,6 +48,7 @@ mod present;
 mod rearrange;
 mod replace;
 mod script_marks;
+mod seated;
 mod sections;
 mod slides;
 mod split;

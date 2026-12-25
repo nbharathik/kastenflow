@@ -3,12 +3,16 @@
 
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, TryLockError};
 use std::thread::ThreadId;
 
 use crate::error::Result;
 
 pub const LOCK_PATH: &str = ".kasten/write.lock";
+/// Where agents' ops take their turn, whatever program they come through: an
+/// op is weighed against the limits and then made, and no other agent's may
+/// come between. Taken before the write lock, never while holding it.
+pub const AGENTS_LOCK_PATH: &str = ".kasten/cache/agents.lock";
 
 #[derive(Debug)]
 pub struct WriteLock {
@@ -32,8 +36,17 @@ impl Drop for Claim<'_> {
 
 impl WriteLock {
     pub fn new(root: &Path) -> WriteLock {
+        WriteLock::at(root.join(LOCK_PATH))
+    }
+
+    /// The same kind of lock for agents' ops (`AGENTS_LOCK_PATH`).
+    pub fn for_agents(root: &Path) -> WriteLock {
+        WriteLock::at(root.join(AGENTS_LOCK_PATH))
+    }
+
+    fn at(path: PathBuf) -> WriteLock {
         WriteLock {
-            path: root.join(LOCK_PATH),
+            path,
             local: Mutex::new(()),
             owner: Mutex::new(None),
         }
@@ -42,15 +55,31 @@ impl WriteLock {
     /// Runs `op` while holding the lock, waiting for any other holder. A
     /// thread that holds it already runs `op` at once.
     pub fn hold<T>(&self, op: impl FnOnce() -> Result<T>) -> Result<T> {
+        let held = self.take(true, op)?;
+        // Waiting always ends in having it.
+        held.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::WouldBlock).into())
+    }
+
+    /// `hold`, or none at once when somebody else has the lock.
+    pub(crate) fn hold_if_free<T>(&self, op: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
+        self.take(false, op)
+    }
+
+    fn take<T>(&self, wait: bool, op: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
         let me = std::thread::current().id();
         if *self.owner.lock().unwrap_or_else(|p| p.into_inner()) == Some(me) {
-            return op();
+            return op().map(Some);
         }
         crate::local_paths::check(&self.path)?;
-        let _local = self
-            .local
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _local = match self.local.try_lock() {
+            Ok(local) => local,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) if !wait => return Ok(None),
+            Err(TryLockError::WouldBlock) => self
+                .local
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        };
         if let Some(dir) = self.path.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -61,10 +90,18 @@ impl WriteLock {
             .write(true)
             .open(&self.path)?;
         let mut lock = fd_lock::RwLock::new(file);
-        let _held = lock.write()?;
+        let _held = if wait {
+            lock.write()?
+        } else {
+            match lock.try_write() {
+                Ok(held) => held,
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => return Ok(None),
+                Err(err) => return Err(err.into()),
+            }
+        };
         *self.owner.lock().unwrap_or_else(|p| p.into_inner()) = Some(me);
         let _claim = Claim(&self.owner);
-        op()
+        op().map(Some)
     }
 }
 
@@ -94,6 +131,7 @@ mod tests {
             .hold(|| {
                 // Again, by the same thread: no wait, no deadlock.
                 let inner = lock.hold(|| Ok(7))?;
+                let elsewhere = Arc::clone(&lock);
                 let (lock, ran) = (Arc::clone(&lock), Arc::clone(&other_ran));
                 waiting = Some(std::thread::spawn(move || {
                     lock.hold(|| {
@@ -101,6 +139,8 @@ mod tests {
                         Ok(())
                     })
                 }));
+                let free = std::thread::spawn(move || elsewhere.hold_if_free(|| Ok(())));
+                assert_eq!(free.join().unwrap()?, None, "somebody has it");
                 std::thread::sleep(Duration::from_millis(200));
                 assert!(
                     !other_ran.load(Ordering::SeqCst),
@@ -114,6 +154,7 @@ mod tests {
         waiting.unwrap().join().unwrap().unwrap();
         assert!(other_ran.load(Ordering::SeqCst));
         assert_eq!(lock.hold(|| Ok(1)).unwrap(), 1);
+        assert_eq!(lock.hold_if_free(|| Ok(2)).unwrap(), Some(2));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

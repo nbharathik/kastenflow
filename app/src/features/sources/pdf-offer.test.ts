@@ -65,7 +65,7 @@ describe("the offer after a PDF is imported", () => {
 
   it("says when the PDF could not be read, and where to add the paper instead", async () => {
     await paperFromPdf("sources/missing.pdf");
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^The PDF could not be read for its details: .*Add the paper by hand from References\.$/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^The PDF could not be read for its details: .*Add the paper by hand from References\.$/), "failed");
     expect(usePaperDialog.getState().request).toBeNull();
   });
 });

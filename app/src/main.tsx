@@ -4,6 +4,9 @@ import { createRoot } from "react-dom/client";
 // First: an earlier preview's samples go before anything reads storage.
 import "./features/workspace/preview/fresh-start";
 import { usePrefs } from "./features/workspace/prefs";
+import { keepWindow } from "./features/workspace/earlier";
+import { useWorkspace } from "./features/workspace/store";
+import { forgetTabs } from "./features/workspace/vault-window";
 import { applyMotion, watchHidden, watchSystemMotion } from "./lib/motion";
 import { startZoom } from "./lib/zoom";
 import { watchWake } from "./lib/wake";
@@ -42,11 +45,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_KASTEN_BENCH === "1") void impor
 /** Forgets the saved tabs and recent pages, never notes, and starts again:
  * the way out if a saved layout keeps the window from drawing. */
 function resetLayout(): void {
-  try {
-    for (const key of ["kasten.layout", "kasten.recent"]) localStorage.removeItem(key);
-  } catch {
-    // No storage: nothing was saved.
-  }
+  keepWindow(useWorkspace.getState().layout, useWorkspace.getState().notes);
+  forgetTabs();
   location.reload();
 }
 
@@ -57,7 +57,8 @@ const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
   // The design-system page (tokens and kit on one page): dev server only, so no production build holds it.
-  void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
+  if (new URLSearchParams(location.search).get("design") === "animations") void import("./dev/design/animations/AnimationsPage").then(({ AnimationsPage }) => createRoot(root).render(<AnimationsPage />));
+  else void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
 } else {
   createRoot(root).render(
     presenter ? (

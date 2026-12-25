@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useWorkspace } from "../../../workspace/store";
+import type { Say } from "../../../workspace/undo";
 import { propOf } from "../../../panel/properties/values";
 import { setValue } from "../../actions";
 import { columnKey, type Pending, type PendingMove } from "./model";
@@ -67,6 +68,12 @@ const afterPaint = () =>
       );
   });
 
+/** Whether the note still has this value: nothing else set it since. */
+function holdsNow(path: string, key: string, value: PendingMove["value"]): boolean {
+  const now = useWorkspace.getState().notes.find((note) => note.path === path);
+  return now !== undefined && holds(propOf(now.props, key), value);
+}
+
 export function useMoves(): Moves {
   const [pending, setPending] = useState<Pending>(NONE);
   const waiting = useRef(new Map<string, Waiting>());
@@ -88,13 +95,13 @@ export function useMoves(): Moves {
 
   /** Writes one value after any write to the note still on its way. */
   const write = useCallback(
-    (path: string, move: PendingMove): Promise<Written> => {
+    (path: string, move: PendingMove, say: Say = useWorkspace.getState().toast): Promise<Written> => {
       const queue = queues.current.get(path) ?? { last: Promise.resolve(), count: 0 };
       const run = async (): Promise<Written> => {
         try {
           const now = useWorkspace.getState().notes.find((note) => note.path === path);
           if (now && holds(propOf(now.props, move.key), move.value)) return "same";
-          return (await setValue(path, move.key, move.value)) ? "written" : "refused";
+          return (await setValue(path, move.key, move.value, say)) ? "written" : "refused";
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
           show(path, null, move);
@@ -116,10 +123,19 @@ export function useMoves(): Moves {
       if ((await write(path, { key, value: to.value })) !== "written") return;
       useWorkspace.getState().toast(`Moved “${title}” to ${to.label}`, {
         label: "Undo",
-        run: () => {
+        fits: () => holdsNow(path, key, to.value),
+        run: async (say) => {
           const back = { key, value: from };
           show(path, back);
-          void write(path, back).then((done) => done === "written" && useWorkspace.getState().toast(`Moved “${title}” back to ${fromLabel}`));
+          const done = await write(path, back, say);
+          if (done === "written") say(`Moved “${title}” back to ${fromLabel}`);
+          return done !== "refused";
+        },
+        fitsAgain: () => holdsNow(path, key, from),
+        again: async (say) => {
+          const move = { key, value: to.value };
+          show(path, move);
+          return (await write(path, move, say)) !== "refused";
         },
       });
     },

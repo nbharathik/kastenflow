@@ -111,7 +111,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds Markdown to a day's journal, today (UTC) by default, creating the day if needed. With `project`, that project's journal."
+        description = "Adds Markdown to a day's journal, today by default, creating the day if needed. With `project`, that project's journal."
     )]
     async fn journal_append(
         &self,
@@ -134,7 +134,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Moves a note, and every sub-page inside it, to the trash, where the user can restore them. Never deletes."
+        description = "Moves a note, and every sub-page inside it, to the trash, where the user can restore them. Never deletes. A project's page takes the whole project with it (pages, boards, decks, diagrams, files): that always waits for the user's review (pending_review)."
     )]
     async fn trash_note(
         &self,

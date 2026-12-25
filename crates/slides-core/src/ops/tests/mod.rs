@@ -29,6 +29,7 @@ mod pages;
 mod paragraphs;
 mod present;
 mod rich_marks;
+mod seated;
 mod sections;
 mod slide_tags;
 mod step_fx;

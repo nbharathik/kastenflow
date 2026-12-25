@@ -74,14 +74,8 @@ pub fn convert(cx: &mut Cx, cxn: &Node, next: Option<&Node>, out: &mut Vec<Eleme
     }
     let label = label_for(&nv.name, next).and_then(|sp| {
         let body = sp.child("p:txBody")?;
-        let mut words = super::text::text_of(
-            cx,
-            sp,
-            body,
-            None,
-            slides_core::VAlign::Middle,
-            Some("caption"),
-        );
+        let mut words =
+            super::text::text_of(cx, sp, body, None, slides_core::VAlign::Middle, "caption");
         // A label never wraps, and is as big as its words: that is how it is written, not a choice.
         words.wrap = None;
         words.fit = None;

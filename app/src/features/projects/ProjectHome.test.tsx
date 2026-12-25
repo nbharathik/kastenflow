@@ -149,7 +149,11 @@ describe("a project's home", () => {
   it("folds away and stays folded", async () => {
     const home = await openProject();
     fireEvent.click(within(home).getByRole("button", { name: /Project home/ }));
-    expect(within(home).queryByRole("region", { name: "Summary" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
     expect(localStorage.getItem("kasten.project-home.folded")).toBe('["trip"]');
+    // The way back stands in the line at the top of the page.
+    fireEvent.click(screen.getByRole("button", { name: "Project home" }));
+    expect(screen.getByRole("region", { name: "Project home" })).toBeTruthy();
+    expect(localStorage.getItem("kasten.project-home.folded")).toBe("[]");
   });
 });

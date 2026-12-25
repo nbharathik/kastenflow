@@ -65,9 +65,10 @@ export function columnAlignment(state: EditorState): Align {
   return at ? alignmentOf(at.node.firstChild?.maybeChild(at.col)) : null;
 }
 
-/** Puts the caret at the start of cell (`row`, `col`). */
-function caretIn(tr: Transaction, tablePos: number, row: number, col: number): void {
-  tr.setSelection(TextSelection.near(tr.doc.resolve(cellPos(tr.doc, tablePos, row, col) + 2)));
+/** Puts the caret after the words in cell (`row`, `col`). */
+export function caretIn(tr: Transaction, tablePos: number, row: number, col: number): Transaction {
+  const pos = cellPos(tr.doc, tablePos, row, col);
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(pos + tr.doc.nodeAt(pos)!.nodeSize - 2), -1));
 }
 
 /** A row below (or above) the caret's, the caret in its first cell; it aligns as the columns do. */

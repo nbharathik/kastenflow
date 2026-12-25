@@ -11,6 +11,7 @@ import type { Draft } from "../../workspace/store-types";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import type { ExternalEvent } from "./types";
+import { untouched } from "../../workspace/undo";
 
 /** The template's name and where a vault keeps it. */
 const TEMPLATE = "meeting";
@@ -54,6 +55,6 @@ export async function makeEventNote(event: ExternalEvent, day: string): Promise<
   if (!hasTemplate) draft.body = `**When:** [[${day}]]${event.allDay ? "" : ` ${event.start.slice(11, 16)}`}\n`;
   const note = await workspace.create(draft, false);
   if (!note) return null;
-  useWorkspace.getState().toast(`Made “${titleOf(note.meta)}” for ${shortDay(day)}`, { label: "Undo", run: () => void useWorkspace.getState().trash(note.meta.path, true) });
+  useWorkspace.getState().toast(`Made “${titleOf(note.meta)}” for ${shortDay(day)}`, { label: "Undo", run: (say) => useWorkspace.getState().trash(note.meta.path, true, say), fits: () => untouched(note) });
   return note;
 }

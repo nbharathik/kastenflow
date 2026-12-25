@@ -5,7 +5,9 @@ import type { Collection, CollectionWhen, WhenField, WhenToken } from "../../lib
 const SPANS: Record<WhenToken, string> = {
   today: "today",
   yesterday: "yesterday",
+  tomorrow: "tomorrow",
   "this-week": "this week",
+  "last-week": "last week",
   "last-7-days": "in the last 7 days",
   "last-30-days": "in the last 30 days",
   "this-month": "this month",

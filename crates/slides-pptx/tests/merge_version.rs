@@ -50,7 +50,7 @@ fn ids(list: &[Element], out: &mut Vec<String>) {
 fn back(deck: &Deck, files: Files) -> (Deck, Vec<String>) {
     let files = pictures_for(deck, files);
     let exported = export(deck, &files, &Options::default()).unwrap_or_else(|e| panic!("{e}"));
-    // The markers in the notes say which slide each page is.
+    // The markers say which slide each page is.
     let options = ImportOptions {
         markers: true,
         ..ImportOptions::default()

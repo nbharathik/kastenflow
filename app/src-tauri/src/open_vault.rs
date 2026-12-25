@@ -123,9 +123,7 @@ fn open(settings_dir: Option<&Path>) -> Opened {
                 // A GitHub backup that might be public waits for the first
                 // look at who can see it (the backup thread's first ticks),
                 // so not even one push goes out before that.
-                if !crate::git_host::visibility::hold_at_open(&settings, confirmed) {
-                    kasten.confirm_remote(confirmed);
-                }
+                crate::git_host::visibility::hand_over(&settings, &kasten, confirmed);
             }
             Opened {
                 kasten: Some(Arc::new(kasten)),

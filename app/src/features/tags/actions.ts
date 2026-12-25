@@ -6,7 +6,10 @@ import type { NoteFile } from "../../lib/vault/types";
 import { writeProps } from "../calendar/write";
 import { namedByPath } from "../panel/links/related";
 import { titleOf } from "../workspace/names";
+import { rememberValues } from "../workspace/page/value-steps";
 import { useWorkspace } from "../workspace/store";
+import { noteAt } from "../workspace/tree";
+import type { Say } from "../workspace/undo";
 import type { NoteHome } from "./home";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -17,8 +20,8 @@ const queues = new Map<string, Promise<NoteFile | null>>();
 
 /** Sets one property of a note (null clears it); the list follows at once.
  * Null when the core refused, which is toasted. */
-export function setValue(path: string, key: string, value: unknown): Promise<NoteFile | null> {
-  const next = (queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value));
+export function setValue(path: string, key: string, value: unknown, say: Say = useWorkspace.getState().toast): Promise<NoteFile | null> {
+  const next = (queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value, say));
   queues.set(path, next);
   void next.then(() => {
     if (queues.get(path) === next) queues.delete(path);
@@ -26,8 +29,8 @@ export function setValue(path: string, key: string, value: unknown): Promise<Not
   return next;
 }
 
-async function write(path: string, key: string, value: unknown): Promise<NoteFile | null> {
-  const { client, noteChanged, filesChanged, toast } = useWorkspace.getState();
+async function write(path: string, key: string, value: unknown, say: Say): Promise<NoteFile | null> {
+  const { client, noteChanged, filesChanged } = useWorkspace.getState();
   if (!client) return null;
   try {
     const saved = await writeProps(client, path, { [key]: value });
@@ -36,9 +39,19 @@ async function write(path: string, key: string, value: unknown): Promise<NoteFil
     if (named.length > 0) void filesChanged(named);
     return saved;
   } catch (err) {
-    toast(message(err));
+    say(message(err), "failed");
     return null;
   }
+}
+
+/** Sets one cell of a table: `setValue`, as a step that Ctrl+Z takes back. False when it was refused. */
+export async function setCell(path: string, key: string, value: unknown): Promise<boolean> {
+  // What waits to be written for this page is what a later change is made on.
+  await queues.get(path);
+  const before = noteAt(useWorkspace.getState().notes, path);
+  const saved = await setValue(path, key, value);
+  if (saved && before) rememberValues(before, saved.meta, [key]);
+  return saved !== null;
 }
 
 /** A new page carrying `tag` and these properties, made in one commit and

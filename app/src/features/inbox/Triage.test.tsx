@@ -1,11 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { derive } from "../workspace/store-layout";
 import { useWorkspace } from "../workspace/store";
 import { initialLayout } from "../workspace/tabs";
+import { Inbox } from "./Inbox";
 import { Triage } from "./Triage";
+import { TriageCard } from "./TriageCard";
 
 let vault: MemoryVault;
 
@@ -31,6 +34,26 @@ beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
   useWorkspace.setState({ trash: realTrash });
+});
+
+describe("the card in triage", () => {
+  it("stays drawn when its tab is shown again", async () => {
+    vault = new MemoryVault({ "inbox/test-kiln.md": "---\ntitle: Test the new kiln\ntype: card\n---\nFire a **stoneware** glaze test.\n" });
+    useWorkspace.setState({ client: vault, ready: true, notes: await vault.list() });
+    const [card] = await vault.list();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <TriageCard card={card!} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const drawn = await screen.findByText("stoneware", { selector: "strong" });
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(screen.getByText("stoneware", { selector: "strong" })).toBe(drawn);
+    await act(async () => {});
+    expect(screen.getByText("stoneware", { selector: "strong" })).toBe(drawn);
+  });
 });
 
 describe("triage's suggested home", () => {
@@ -111,5 +134,37 @@ describe("triage's keys", () => {
     await act(async () => fireEvent.keyDown(window, { key: "d" }));
     await waitFor(async () => expect((await vault.list()).some((n) => n.path === "inbox/test-kiln.md")).toBe(false));
     panes.remove();
+  });
+});
+
+describe("the Inbox's triage", () => {
+  it("goes on when its tab is hidden and shown again, and stays stopped once it was", async () => {
+    vault = new MemoryVault(SEED);
+    useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
+    const tab = (shown: boolean, triage: boolean) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <Inbox triage={triage} />
+      </Activity>
+    );
+    const view = render(tab(true, false));
+    const away = (triage: boolean) => {
+      view.rerender(tab(false, triage));
+      view.rerender(tab(true, triage));
+    };
+    const going = () => screen.queryByRole("region", { name: "Triage" }) !== null;
+    fireEvent.click(screen.getByRole("button", { name: "Triage 1" }));
+    expect(going()).toBe(true);
+    away(false);
+    expect(going()).toBe(true);
+
+    // Going to its triage from elsewhere starts it, whatever it was doing.
+    view.rerender(tab(true, true));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(going()).toBe(false);
+    away(true);
+    expect(going()).toBe(false);
+    view.rerender(tab(true, false));
+    view.rerender(tab(true, true));
+    expect(going()).toBe(true);
   });
 });

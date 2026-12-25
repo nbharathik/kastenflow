@@ -20,7 +20,7 @@ const INPUT = "ui-field";
 const COLORS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "brown", "gray"] as const;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const toast = (text: string) => useWorkspace.getState().toast(text);
+const toast = (...said: Parameters<ReturnType<typeof useWorkspace.getState>["toast"]>) => useWorkspace.getState().toast(...said);
 
 export function CalendarFeeds() {
   const calendars = useCalendars();
@@ -62,7 +62,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 function Feed({ calendar }: { calendar: CalendarInfo }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const fail = (err: unknown) => toast(message(err));
+  const fail = (err: unknown) => toast(message(err), "failed");
   const refresh = async () => {
     setBusy(true);
     await useFeeds.getState().refresh(null, calendar.id);

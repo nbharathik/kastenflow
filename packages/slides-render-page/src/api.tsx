@@ -1,8 +1,8 @@
 // `window.__render`: the calls the driver makes. A deck is loaded once, then slides, grids, printouts, measures and
 // exports are asked for as often as needed; each call leaves the page showing what was asked for, settled.
 
-import { DeckEngine, loadSlides, picturePaths, setReferences } from "@kasten-slides/wasm";
-import { SlideView, entryName, exportHtmlPage, pngPages, slidePictures } from "@kasten-slides/react/render-host";
+import { DeckEngine, loadSlides, setReferences } from "@kasten-slides/wasm";
+import { SlideView, entryName, exportHtmlPage, nothingToShow, pngPages, slidePictures } from "@kasten-slides/react/render-host";
 import type { PngScale } from "@kasten-slides/react/render-host";
 
 import { Grid, finalStep, gridLayout, numberOf } from "./grid.tsx";
@@ -103,7 +103,10 @@ export function createApi(element: HTMLElement): RenderApi {
       const current = options.current === undefined || options.current === null ? undefined : deck.slides[options.current]?.id;
       if (options.current !== undefined && options.current !== null && current === undefined) throw new Error(`There is no slide ${options.current + 1}: the deck has ${deck.slides.length}.`);
       const wanted = { scope: options.scope, steps: options.steps, scale: 1 as const };
-      return pngPages(deck, wanted, current).map((page) => ({
+      const pages = pngPages(deck, wanted, current);
+      const nothing = nothingToShow(deck, pages.length);
+      if (nothing) throw new Error(nothing);
+      return pages.map((page) => ({
         index: deck.slides.indexOf(page.slide),
         step: page.step ?? null,
         number: page.number,
@@ -133,13 +136,8 @@ export function createApi(element: HTMLElement): RenderApi {
       const slide = deck.slides[index];
       if (!slide) throw new Error(`There is no slide ${index + 1}: the deck has ${deck.slides.length}.`);
       putAwayPrintout();
-      const images = new Map<string, Uint8Array>();
-      for (const path of picturePaths(deck)) {
-        const bytes = await readMedia(path);
-        if (bytes) images.set(path, bytes);
-      }
       try {
-        const { pictures } = await slidePictures(deck, { scope: "current", scale: scale as PngScale, steps: "final" }, { images, current: slide.id });
+        const { pictures } = await slidePictures(deck, { scope: "current", scale: scale as PngScale, steps: "final" }, { read: readMedia, current: slide.id });
         const first = pictures[0];
         return first ? base64(first.bytes) : null;
       } catch {

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::geometry::{rect_of, set_rect};
+use super::seated::{follow, slot_rect};
 use super::util::ids_on;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
@@ -202,9 +203,9 @@ pub(crate) struct Moved {
 }
 
 /// Puts `slide` on the layout `new`, which is in `theme` or about to be. What fills a slot the
-/// layout has stays in it; what filled a slot it lacks stays where it was as a plain element, pinned
-/// to the box the slide's old layout gave it (`theme` still has that layout); slots the slide
-/// lacks are added empty. Nothing is deleted.
+/// layout has stays in it, wherever the slot is now; what filled a slot it lacks stays where it was
+/// as a plain element, pinned to the box the slide's old layout gave it (`theme` still has that
+/// layout); slots the slide lacks are added empty. Nothing is deleted but a sample nobody touched.
 pub(crate) fn put_on(ids: &mut IdGen, theme: &Theme, slide: &mut Slide, new: &Layout) -> Moved {
     // A sample table or chart nobody touched goes with the layout that brought it.
     slide.elements.retain(|e| {
@@ -214,22 +215,28 @@ pub(crate) fn put_on(ids: &mut IdGen, theme: &Theme, slide: &mut Slide, new: &La
                 .as_deref()
                 .is_some_and(|role| new.placeholder(role).is_some())
     });
-    let detached = detach_missing(theme, slide, new);
+    let detached = carry_over(theme, slide, new);
     slide.layout = new.name.clone();
     let added = add_missing_slots(ids, slide, new);
     Moved { added, detached }
 }
 
-/// Lets go of what fills a slot `new` lacks: it stays where it was as a plain element, pinned to the
-/// box the slide's layout (which `theme` still has) gave it. Gives the ids of those elements.
-pub(super) fn detach_missing(theme: &Theme, slide: &mut Slide, new: &Layout) -> Vec<String> {
+/// Goes through what fills the slots of a slide that is about to be on `new`. What fills a slot that
+/// `new` has goes where the slot is there. What fills one it lacks is let go of: it stays where it was
+/// as a plain element, pinned to the box the slide's layout (which `theme` still has) gave it. Gives
+/// the ids of the elements let go of.
+pub(super) fn carry_over(theme: &Theme, slide: &mut Slide, new: &Layout) -> Vec<String> {
     let old = slide.layout.clone();
     let mut detached = Vec::new();
     for e in &mut slide.elements {
         let Some(role) = e.base().placeholder.clone() else {
             continue;
         };
-        if new.placeholder(&role).is_none() {
+        if let Some(def) = new.placeholder(&role) {
+            if let Some(was) = theme.layout(&old).and_then(|l| l.placeholder(&role)) {
+                follow(e, slot_rect(was), slot_rect(def));
+            }
+        } else {
             if let Some(r) = rect_of(theme, &old, e) {
                 set_rect(e, r);
             }

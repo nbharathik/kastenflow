@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
+import { useNews } from "../../lib/use-kept";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
@@ -17,6 +18,7 @@ import { RawEdit } from "./RawEdit";
 import { fileTexts, rawEntry } from "./raw";
 import { RenameDialog } from "./RenameDialog";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 type Tab = "details" | "bibtex";
 
@@ -37,12 +39,14 @@ interface Props {
 function useEntryText(row: RefRow, bib: Bibliography, wanted: boolean): { raw: string | null; loading: boolean } {
   const [state, setState] = useState<{ raw: string | null; loading: boolean }>({ raw: null, loading: true });
   const hash = row.managed ? bib.managed.hash : (bib.external.find((f) => f.path === row.file)?.hash ?? "");
+  const otherEntry = useNews();
   useEffect(() => {
     if (!wanted) return;
     const { client } = useWorkspace.getState();
     if (!client) return;
     let cancelled = false;
-    setState({ raw: null, loading: true });
+    // The same entry again (its tab is shown again) stays as it is while it is read, with what is being typed in it.
+    if (otherEntry(row.file, row.key, hash)) setState({ raw: null, loading: true });
     client.references().then(
       (all) => {
         if (cancelled) return;
@@ -89,13 +93,15 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     setBusy(true);
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
-      const commit = done.commit;
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onChanged(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(
+        `Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`,
+        undoCommitted(done.commit, { said: `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, then: onChanged }),
+      );
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
     }

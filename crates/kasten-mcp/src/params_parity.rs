@@ -55,7 +55,7 @@ pub struct ApplyTemplateArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct JournalDayArgs {
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
     /// A project's folder name or title: its own journal, not the vault's.
     pub project: Option<String>,
@@ -67,7 +67,8 @@ pub struct JournalDayArgs {
 pub struct ListTasksArgs {
     /// `open` (default), `done` or `all`.
     pub status: Option<String>,
-    /// `any` (default), `overdue`, `today`, `week` (the next seven days) or `none` (no day).
+    /// `any` (default), `none` (no day), or a word such as `overdue`, `today`,
+    /// `tomorrow`, `this-week`, `next-7-days`, `this-month`.
     pub due: Option<String>,
     /// `all` (default), `journal`, `other` (pages in no project) or
     /// `project:<folder name>`.
@@ -75,7 +76,7 @@ pub struct ListTasksArgs {
     pub place: Option<String>,
     /// Words that must all be in the to-do or its page's title.
     pub text: Option<String>,
-    /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today (UTC).
+    /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today.
     pub today: Option<String>,
     /// At most this many (default 100, at most 500).
     pub limit: Option<usize>,
@@ -100,7 +101,7 @@ pub struct SetTaskArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ListProjectsArgs {
-    /// Today, YYYY-MM-DD, for what is overdue. Defaults to today (UTC).
+    /// Today, YYYY-MM-DD, for what is overdue. Defaults to today.
     pub today: Option<String>,
 }
 
@@ -253,8 +254,8 @@ pub enum BoardStep {
         #[serde(default)]
         ids: Vec<String>,
     },
-    /// Locks nodes so later steps leave them alone (or unlocks them). Unlock
-    /// only if the person asks.
+    /// Locks nodes so later steps leave them alone. Only the person unlocks
+    /// one.
     Lock { ids: Vec<String>, locked: bool },
     /// Takes nodes off the board with their arrows; their notes stay. Many at
     /// once waits for the user.
@@ -374,7 +375,7 @@ pub struct ListSessionsArgs {
 #[serde(deny_unknown_fields)]
 pub struct ActivityDigestArgs {
     /// How far back to look: a span like `24h` or `3d`, `today`, a day like
-    /// `2026-10-23`, or a time like `2026-10-23T08:00:00Z` (all UTC).
+    /// `2026-10-23`, or a time like `2026-10-23T08:00:00Z` (a day as on this computer).
     /// Left out, the last 24 hours.
     pub since: Option<String>,
 }

@@ -71,7 +71,7 @@
     padding: 0 10px;
     border-radius: var(--radius);
     background: var(--color-canvas);
-    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    box-shadow: var(--shadow-ring-strong);
     color: var(--color-ink);
     font-size: var(--text-13);
     font-weight: 500;
@@ -86,8 +86,12 @@
   .ui-btn:hover {
     background: color-mix(in srgb, var(--color-canvas), var(--color-ink) 5%);
   }
-  .ui-btn:active {
+  /* A press shows in the same frame; only the way back takes its time. */
+  .ui-btn:active,
+  .ui-btn.is-quiet:active {
+    background: color-mix(in srgb, var(--color-canvas), var(--color-ink) 9%);
     translate: 0 0.5px;
+    transition-duration: 0s;
   }
   .ui-btn:disabled {
     opacity: 0.5;
@@ -102,6 +106,9 @@
   }
   .ui-btn.is-primary:hover {
     background: color-mix(in srgb, var(--color-accent), #000 10%);
+  }
+  .ui-btn.is-primary:active {
+    background: color-mix(in srgb, var(--color-accent), #000 16%);
   }
   .ui-btn.is-quiet {
     background: transparent;
@@ -135,6 +142,9 @@
     place-items: center;
     border-radius: var(--radius-md);
     color: var(--color-muted);
+  }
+  /* What is pointed at, pressed or on looks so at once; only what is left fades. */
+  .ui-icon-btn:not(:hover, :active, [aria-pressed="true"], [aria-expanded="true"]) {
     transition:
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
@@ -144,6 +154,10 @@
   .ui-icon-btn[aria-expanded="true"] {
     background: var(--color-hover);
     color: var(--color-ink);
+  }
+  .ui-icon-btn:not(.is-primary):active {
+    background: var(--color-selected);
+    transition-duration: 0s;
   }
   .ui-icon-btn:disabled {
     opacity: 0.4;
@@ -187,7 +201,7 @@
     box-shadow: 0 0 0 2px var(--color-canvas);
   }
 
-  /* Keycaps, Raycast style: a hairline edge and a slightly deeper bottom. */
+  /* Keycaps: a hairline and small letters, quieter than the words beside them. */
   .ui-kbd {
     display: inline-flex;
     min-width: 18px;
@@ -195,16 +209,13 @@
     align-items: center;
     justify-content: center;
     padding: 0 4px;
+    border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-sm);
     background: var(--color-canvas);
-    box-shadow:
-      inset 0 0 0 1px var(--color-line-strong),
-      inset 0 -1px 0 var(--color-line-strong);
-    color: var(--color-muted);
+    color: var(--color-faint);
     font: 500 var(--text-11)/1 var(--font-sans);
     white-space: nowrap;
   }
-
 
   /* A text field, as tall as the large button beside it. */
   .ui-field {
@@ -213,7 +224,7 @@
     padding: 0 10px;
     border-radius: var(--radius);
     background: var(--color-canvas);
-    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    box-shadow: var(--shadow-ring-strong);
     color: var(--color-ink);
     font-size: var(--text-13);
     outline: none;
@@ -250,7 +261,7 @@
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
   }
-  .ui-seg > button:hover {
+  .ui-seg > button:is(:hover, :active) {
     color: var(--color-ink);
   }
   /* As tall as the fields and selects beside it. */
@@ -354,10 +365,25 @@
   .ui-overlay.is-high {
     padding-top: 12vh;
   }
+  /* Any dialog. The small one below comes after it, so that its width and padding hold. */
+  .ui-modal {
+    display: flex;
+    /* Lower than the top of the room by `--modal-drop`, and never past its end. */
+    margin-top: var(--modal-drop, 0px);
+    max-height: calc(100% - var(--modal-drop, 0px));
+    width: min(100%, 960px);
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-2xl);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-modal);
+    outline: none;
+    animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  }
   /* A small dialog: a question or a short form. */
   .ui-dialog {
+    --modal-drop: 10vh;
     width: min(100%, 440px);
-    margin-top: 10vh;
     padding: 20px 22px 16px;
     gap: 10px;
   }
@@ -378,17 +404,9 @@
     gap: 8px;
     margin-top: 6px;
   }
-  .ui-modal {
-    display: flex;
-    max-height: 100%;
-    width: min(100%, 960px);
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: var(--radius-2xl);
-    background: var(--color-canvas);
-    box-shadow: var(--shadow-modal);
-    outline: none;
-    animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  /* In a low window a small dialog scrolls, so its buttons are never cut off. */
+  .ui-modal.ui-dialog {
+    overflow-y: auto;
   }
 }
 

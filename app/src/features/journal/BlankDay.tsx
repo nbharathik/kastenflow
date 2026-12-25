@@ -4,7 +4,10 @@
 
 import "./blank-day.css";
 
+import { useRef } from "react";
+
 import { longDay } from "../../lib/dates";
+import { useTitleInSight } from "../../shell/pane-bar";
 import { Button } from "../../ui/Button";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
@@ -14,12 +17,14 @@ export const journalDayOf = (path: string) => /^journal\/\d{4}\/(\d{4}-\d{2}-\d{
 
 /** `onMade` hears where the page was made, once it is. */
 export function BlankDay({ day, onMade }: { day: string; onMade?: (path: string) => void }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useTitleInSight(title);
   // Laid out like the page it will become: the width preference decides the column.
   const width = usePrefs((s) => s.pageWidth);
   return (
     <div className={`kasten-journal-blank${width === "full" ? " is-full-width" : width === "wide" ? " is-wide" : ""}`}>
       <div className="kasten-page-column">
-        <h1>{longDay(day)}</h1>
+        <h1 ref={title}>{longDay(day)}</h1>
         <p>Nothing was written on this day.</p>
         <Button
           icon="compose"

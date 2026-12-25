@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppliedSetup, SetupGone, SetupInfo, SetupPlan, SetupTarget } from "../../../lib/vault/project-types";
-import type { VaultClient } from "../../../lib/vault/types";
+import type { Undone, VaultClient } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
@@ -37,8 +37,9 @@ function fake(extra: Record<string, unknown> = {}) {
       list = list.filter((s) => s.id !== id);
       return { id, trashed: ".trash/x/templates/setups/trip-kit.yaml", commit: "g1" };
     }),
-    undoCommit: vi.fn(async () => {
+    undoCommit: vi.fn(async (commit: string): Promise<Undone> => {
       list = [...BUILT_IN, MINE];
+      return { reverted: [commit], conflict: null };
     }),
     create: vi.fn(),
     list: vi.fn(async () => []),

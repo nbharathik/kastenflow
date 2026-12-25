@@ -10,7 +10,7 @@ use serde_json::{Map, json};
 use super::address::{address, extra_tags, site_of};
 use super::capture_schema::schema;
 use super::escape::{plain, target as link_target};
-use super::{MAX_MARKDOWN, clip};
+use super::{MAX_MARKDOWN, clip, shown_title};
 use crate::engine::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, set_key_raw, split, still_readable, yaml_list};
@@ -150,12 +150,12 @@ impl WebCapture {
                 "A capture says how it came in letters, digits and dashes".to_owned(),
             ));
         }
-        let title: String = self.title.chars().take(1000).collect();
-        let title = crate::import::clean_title(&crate::sources::shortened(&title, 100, 90));
-        let title = if self.title.trim().is_empty() {
+        let given: String = self.title.chars().take(1000).collect();
+        let given = shown_title(&given);
+        let title = if given.is_empty() {
             site.clone()
         } else {
-            title
+            crate::import::clean_title(&crate::sources::shortened(&given, 100, 90))
         };
         Ok(Checked {
             tags: extra_tags(&self.tags)?,
@@ -269,7 +269,7 @@ impl Kasten {
         now: Instant,
     ) -> Result<NoteFile> {
         let checked = capture.check()?;
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let project = match target {
             Target::Page { path, heading } => {
                 let heading = heading.as_deref().filter(|h| !h.trim().is_empty());

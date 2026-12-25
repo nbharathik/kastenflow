@@ -30,6 +30,7 @@ function props(extra: Partial<PresenterToolbarProps> = {}): PresenterToolbarProp
     plan: planOf(deck),
     position: { h: 0, v: 0, f: -1 },
     paused: false,
+    white: false,
     watch: stopwatchFrom(0),
     initial: { loop: false, auto: 0 },
     onGo: vi.fn(),
@@ -95,6 +96,11 @@ describe("the presenter's toolbar", () => {
     expect(seen).not.toHaveBeenCalled();
     expect(host.querySelector(".ks-pt-popup")).toBeNull();
     expect(document.activeElement).toBe(opener);
+    // The list is closed and its button has the focus: the keys, and a clicker's, are the talk's again.
+    window.addEventListener("keydown", seen);
+    for (const name of ["PageDown", "ArrowRight", "b"]) await key(opener, name);
+    window.removeEventListener("keydown", seen);
+    expect(seen).toHaveBeenCalledTimes(3);
   });
 
   it("asks the show for full screen, and the black and the white screen, for this showing", async () => {
@@ -112,16 +118,15 @@ describe("the presenter's toolbar", () => {
     expect(onLook).toHaveBeenCalledWith({ white: true });
   });
 
-  it("drops the tick of the white screen when the black screen takes its place, and asks for the white one again", async () => {
+  it("ticks the white screen while the show has it up, whoever asked for it, and drops the tick when the black screen takes its place", async () => {
     const onLook = vi.fn();
-    await render(props({ onLook }));
-    await click(button("Display"));
-    await click(button("White screen"));
+    await render(props({ onLook, white: true }));
     // A ticked item reads "✓White screen".
     const row = (name: string) => [...host.querySelectorAll<HTMLElement>(".ks-pt-popup [role^='menuitem']")].find((b) => b.textContent?.includes(name));
     await click(button("Display"));
     expect(row("White screen")?.getAttribute("aria-checked")).toBe("true");
-    await click(button("Display"));
+    await click(row("White screen"));
+    expect(onLook).toHaveBeenLastCalledWith({ white: false });
     // The show puts the black screen up, and with it the white one goes.
     await render(props({ onLook, paused: true }));
     await click(button("Display"));
@@ -177,7 +182,8 @@ describe("the presenter's toolbar", () => {
     expect(input?.getAttribute("aria-label")).toBe("Slide number");
     expect([...host.querySelectorAll(".ks-pt-picker button")].map((b) => b.textContent)).toEqual(["1", "2", "3"]);
     await click(host.querySelectorAll(".ks-pt-picker button")[2]);
-    expect(onGo).toHaveBeenLastCalledWith({ h: 2, v: 0, f: -1 });
+    // A slide that is picked is shown, also from under a black or a white screen.
+    expect(onGo).toHaveBeenLastCalledWith({ h: 2, v: 0, f: -1 }, false);
     await click(button("Go to"));
     const field = host.querySelector<HTMLInputElement>(".ks-pt-popup input")!;
     await act(async () => {

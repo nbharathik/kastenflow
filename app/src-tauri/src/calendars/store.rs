@@ -97,7 +97,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
-    fs::rename(&temp, path)
+    kasten_core::in_use::rename(&temp, path)
 }
 
 impl Store {

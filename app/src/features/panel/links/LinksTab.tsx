@@ -12,7 +12,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { dragNotes } from "../../workspace/drag";
 import { directoryOf, placeOf } from "../../workspace/links";
 import { iconOf, readable } from "../../workspace/names";
-import { filesChanged } from "../../workspace/page/open-page";
+import { flushPath, takeIn } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { whereIfShared } from "../../workspace/where";
@@ -43,13 +43,15 @@ function othersStamp(notes: NoteMeta[], path: string): string {
 /** Links the first plain mention of `note` in the note at `path`, by path
  * when its title from there would find another page; false when none is left. */
 export async function linkIn(client: VaultClient, path: string, note: NoteMeta): Promise<boolean> {
+  // That page may be open too, and be typed in.
+  await flushPath(path);
   const file = await client.read(path);
   const named = directoryOf(useWorkspace.getState().notes).targetFor(note, placeOf(file.meta));
   const next = linkMention(splitFrontmatter(file.text).body, note.title, named.alias ? named.target : undefined);
   if (next === null) return false;
   const saved = await client.saveBody(path, next, file.hash);
   useWorkspace.getState().noteChanged(saved.note.meta);
-  filesChanged([path]);
+  takeIn(saved.note);
   if (saved.status === "conflict") throw new Error(`“${file.meta.title}” changed meanwhile, so the link went into a copy`);
   return true;
 }
@@ -127,7 +129,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
       const done = await linkIn(client, mention.path, note);
       toast(done ? `Linked “${note.title}” in “${mention.title}”` : `“${mention.title}” has no plain mention of “${note.title}” to link`);
     } catch (err) {
-      toast(errorText(err));
+      toast(errorText(err), "failed");
     } finally {
       setBusy(null);
       setRound((r) => r + 1);
@@ -140,7 +142,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
       try {
         if (await linkIn(client, mention.path, note)) linked++;
       } catch (err) {
-        toast(errorText(err));
+        toast(errorText(err), "failed");
       }
     }
     setBusy(null);

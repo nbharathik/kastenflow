@@ -1,6 +1,7 @@
 import { type JSX, useMemo, useRef } from "react";
 
 import { keysOf, runCommand } from "../commands/index.ts";
+import { ExportStatus } from "../exporting/ExportStatus.tsx";
 import { useKeptLibrary } from "../layouts/library-cache.ts";
 import { CollapsedMenu } from "../menus/CollapsedMenu.tsx";
 import { MenuBar } from "../menus/MenuBar.tsx";
@@ -32,7 +33,8 @@ const MORE_BELOW = 560;
  * The slim bar at the top, one row: a way back to the library when the host gives one, a Home button when it has a home for decks (a
  * house with "Slides" beside it, the mark alone in a narrow bar), the deck's name (click to rename) with its star
  * and where saving stands, the menus File to Help (one Menu button in a narrow window) and the search over them, and at the right the
- * assistant, full screen and Slideshow. While saving is paused the banner that says so takes a row of its own under these.
+ * file that is being made (while there is one), the assistant, full screen and Slideshow. While saving is paused the banner that says
+ * so takes a row of its own under these.
  */
 export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const status = useEditorValue(session, (state) => state.saving.status);
@@ -76,7 +78,8 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
       </div>
       {folded ? <CollapsedMenu session={session} ui={ui} /> : <MenuBar session={session} ui={ui} />}
       <MenuSearch session={session} ui={ui} />
-      <span className="ks-title-spacer" />
+      {/* The bar's spare room, with the file that is being made at its end. */}
+      <ExportStatus ui={ui} />
       {tight ? (
         // Too narrow for the two buttons: they move into one More menu rather than being clipped.
         <MoreMenu session={session} ui={ui} {...(aiStatus === "idle" ? {} : { dot: aiStatus })} />

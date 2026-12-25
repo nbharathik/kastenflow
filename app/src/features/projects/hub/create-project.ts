@@ -4,18 +4,12 @@
 // project goes to the trash.
 
 import type { SetupInfo } from "../../../lib/vault/project-types";
-import { useDecks } from "../../slides/store";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { undoCommitted, untouched } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** Reads every list that a setup may have added to. */
-async function reloadAll(): Promise<void> {
-  await reloadLists();
-  await useDecks.getState().load();
-}
 
 /** Makes the project and opens it; false when the core refused (the notice says why). */
 export async function createProject(choice: "blank" | SetupInfo, title: string): Promise<boolean> {
@@ -29,32 +23,24 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
       // A project starts blank; "/" then "Template…" in its empty page fills it from one.
       const made = await useWorkspace.getState().create({ kind: "project", title: name, template: null });
       if (!made) return false;
-      toast(`Created “${name}”`, { label: "Undo", run: () => void useWorkspace.getState().trash(made.meta.path) });
+      toast(`Created “${name}”`, {
+        label: "Undo",
+        run: (say) => useWorkspace.getState().trash(made.meta.path, false, say),
+        // Its folder goes with it: only while nothing was made in it.
+        fits: () => useWorkspace.getState().notes.every((n) => n.path === made.meta.path || n.project !== made.meta.project) && untouched(made),
+      });
       return true;
     }
     const applied = await client.applySetup(choice.id, { kind: "new", title: name });
-    await reloadAll();
+    await reloadLists();
     useWorkspace.getState().openPath(applied.home);
-    const commit = applied.commit;
     toast(
       `Created “${name}” from ${choice.name}`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client
-                .undoCommit(commit)
-                .then(reloadAll)
-                .then(
-                  () => useWorkspace.getState().toast(`Took “${name}” back out`),
-                  (err: unknown) => useWorkspace.getState().toast(message(err)),
-                ),
-          }
-        : undefined,
+      undoCommitted(applied.commit, { said: `Took “${name}” back out`, then: reloadLists }),
     );
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

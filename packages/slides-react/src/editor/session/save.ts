@@ -22,6 +22,8 @@ export class SaveQueue {
   private written: string | null = null;
   /** The text being written right now: the host can tell of the file changing before the write has answered. */
   private writing: string | null = null;
+  /** The text the host put in a copy when the file had changed: kept, though not in the file. */
+  private copied: string | null = null;
   private held = false;
   /** How many outside edits have been held, to tell one newer than a save in flight. */
   private holds = 0;
@@ -36,6 +38,12 @@ export class SaveQueue {
    */
   get conflicted(): boolean {
     return this.held;
+  }
+
+  /** Whether the deck says something that is nowhere in the host yet: not in the file, and not in the copy a conflict made. */
+  get unsaved(): boolean {
+    const text = this.deps.text();
+    return text !== this.written && text !== this.copied;
   }
 
   /** The file changed outside while there are unsaved changes: pause saving and show both. */
@@ -104,6 +112,7 @@ export class SaveQueue {
       const outcome = await this.deps.host.save(text, overwrite ? { overwrite } : undefined);
       if (outcome.status === "conflict") {
         this.held = true;
+        this.copied = outcome.copy ? text : null;
         this.deps.report({ status: "conflict", theirs: outcome.theirs, copy: outcome.copy });
         return;
       }

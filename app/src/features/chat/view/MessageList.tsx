@@ -11,7 +11,9 @@ import { Icon } from "../../../ui/Icon";
 import { ChatProposals } from "../review/ChatProposals";
 import { useChat } from "../store";
 import { chipKey, lastQuestion, type Message, type Thread } from "../thread";
+import { useHeardAnswer } from "./hear-answer";
 import { MessageRow } from "./Message";
+import { PartBoundary } from "./PartBoundary";
 import { PlanList } from "./PlanList";
 import { SessionBar } from "./SessionBar";
 
@@ -25,13 +27,6 @@ function turnOf(thread: Thread): string {
   return `${lastQuestion(thread)?.id ?? ""}|${thread.queued?.length ?? 0}|${thread.offline?.length ?? 0}`;
 }
 
-/** What a polite reader is told when a turn ends. */
-function endingOf(thread: Thread): string {
-  const last = thread.messages[thread.messages.length - 1];
-  if (last?.role !== "assistant") return "";
-  return last.status === "done" ? "Answer finished" : last.status === "error" ? "Answer failed" : last.status === "paused" ? "Answer paused" : "";
-}
-
 export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -40,10 +35,10 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   /** The list's height when it last told; a bar coming or going beside it changes that, and is not the person scrolling. */
   const seen = useRef(0);
   const turn = useRef(turnOf(thread));
-  const streamed = useRef(thread.streaming);
+  /** The thread as the list last had it: a list shown again with its tab is not a new one, and stays where it was left. */
+  const had = useRef(thread);
   const [away, setAway] = useState(false);
   const [unseen, setUnseen] = useState(false);
-  const [said, setSaid] = useState("");
   // Messages that were there when the thread opened do not enter; those that come after do.
   const opened = useRef({ id: thread.id, count: thread.messages.length });
   if (opened.current.id !== thread.id) opened.current = { id: thread.id, count: thread.messages.length };
@@ -66,13 +61,12 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   };
 
   useLayoutEffect(() => {
+    if (had.current.id === thread.id) return;
     stick.current = true;
     gliding.current = false;
     turn.current = turnOf(thread);
-    streamed.current = thread.streaming;
     setAway(false);
     setUnseen(false);
-    setSaid("");
     // A new thread starts at the bottom; `thread` is read once, for the turn it is at.
   }, [thread.id]);
 
@@ -85,13 +79,15 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   }, [sent]);
 
   useLayoutEffect(() => {
+    const before = had.current;
+    had.current = thread;
     const el = scroller.current;
     if (!el) return;
     if (stick.current) {
       // Landed (or never moved): growth is followed at once again.
       if (gliding.current && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR) gliding.current = false;
       if (!gliding.current) el.scrollTop = el.scrollHeight;
-    } else {
+    } else if (before.messages !== thread.messages || before.changed !== thread.changed) {
       // Something arrived below what is in view.
       setUnseen(true);
     }
@@ -118,15 +114,13 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
     return () => {
       el.removeEventListener("scrollend", landed);
       watch?.disconnect();
+      // A tab that is hidden ends a smooth scroll, and says nothing of it.
+      gliding.current = false;
     };
   }, []);
 
-  // A turn that ends is said once, through a region of its own; the log itself is held back while it streams.
-  useLayoutEffect(() => {
-    if (thread.streaming && !streamed.current) setSaid("");
-    if (!thread.streaming && streamed.current) setSaid(endingOf(thread));
-    streamed.current = thread.streaming;
-  }, [thread.streaming]);
+  // The answer is said by whole paragraphs; the log itself, which changes with every word, is not.
+  useHeardAnswer(thread);
 
   // A question shows its context where it starts or changes.
   let before: string | null = "";
@@ -155,7 +149,7 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
           {thread.messages.length === 0 && !thread.offline?.length ? (
             empty
           ) : (
-            <div role="log" aria-label="Messages" aria-busy={thread.streaming} className="kasten-chat-log">
+            <div role="log" aria-label="Messages" aria-live="off" aria-busy={thread.streaming} className="kasten-chat-log">
               {thread.messages.map((message, index) => {
                 const context = contextOf(message);
                 const shown = context !== null && context !== before;
@@ -163,7 +157,11 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
                 return (
                   <Fragment key={message.id}>
                     {/* The plan sits above the answer it belongs to: the newest. */}
-                    {message === last && message.role === "assistant" && thread.plan && thread.plan.length > 0 && <PlanList plan={thread.plan} />}
+                    {message === last && message.role === "assistant" && thread.plan && thread.plan.length > 0 && (
+                      <PartBoundary of={thread.plan} name="plan">
+                        <PlanList plan={thread.plan} />
+                      </PartBoundary>
+                    )}
                     <MessageRow message={message} thread={thread.id} contextShown={shown} enters={index >= opened.current.count} />
                   </Fragment>
                 );
@@ -193,8 +191,12 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
               ))}
             </div>
           )}
-          <ChatProposals thread={thread} />
-          <SessionBar thread={thread} />
+          <PartBoundary of={thread} name="list of changes">
+            <ChatProposals thread={thread} />
+          </PartBoundary>
+          <PartBoundary of={thread} name="undo bar">
+            <SessionBar thread={thread} />
+          </PartBoundary>
         </div>
       </div>
       {away && (thread.streaming || unseen) && (
@@ -204,10 +206,6 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
           <Icon name="chevron-down" className="size-3.5" />
         </button>
       )}
-      {/* A live region of its own (not role="status": the views have their own statuses). */}
-      <div className="sr-only" aria-live="polite" aria-atomic="true" data-announcer="">
-        {said}
-      </div>
     </div>
   );
 }

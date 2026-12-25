@@ -7,12 +7,13 @@
 import type { Insets, ListKind, Text, Theme, VAlign } from "@kasten-slides/wasm";
 import { type JSX, type Ref, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 
+import { useGone } from "../use-kept.ts";
 import { boxOf } from "./box-style.ts";
 import type { MountedEditor } from "./editor.ts";
 import { measureBox, onFontsLoaded, shrinkSteps } from "./fit.ts";
 import { type FormatState, linkAtSelection } from "./format-state.ts";
 import { type TextEditorHandle, createHandle } from "./handle.ts";
-import type { CellKeys } from "./keys.ts";
+import type { BoxKeys, CellKeys } from "./keys.ts";
 import type { TextPrefs } from "./prefs.ts";
 import { type CaretAt, type Session, restore, snapshotOf, startSession } from "./session.ts";
 import { textStyleOf } from "./text-style.ts";
@@ -21,11 +22,14 @@ import "./text.css";
 export type { FormatState, Tri } from "./format-state.ts";
 export type { TextEditorHandle } from "./handle.ts";
 export type { CaretAt } from "./session.ts";
-export type { CellKeys } from "./keys.ts";
+export type { BoxKeys, CellKeys } from "./keys.ts";
 
 export interface TextEditorProps {
   theme: Theme;
+  /** The words. Others from outside are taken up while nobody is typing. */
   text: Text;
+  /** The words given were just undone or redone: they are shown also while the person is in the box, who asked for them. */
+  replayed?: boolean;
   /** The theme text style the box is set in, as for `TextBlock`. */
   baseStyle: string;
   /** The box size in slide units. */
@@ -54,6 +58,8 @@ export interface TextEditorProps {
    * breaks the paragraph. Whether there are cell keys is decided when the editor is made; the functions called are always the newest.
    */
   cellKeys?: CellKeys;
+  /** For a box on a slide: Tab outside a list and Enter may go on to the next box (see `KeyHooks`). Decided when the editor is made, like `cellKeys`. */
+  boxKeys?: BoxKeys;
   handleRef?: Ref<TextEditorHandle>;
   className?: string;
 }
@@ -149,16 +155,21 @@ export function TextEditor(props: TextEditorProps): JSX.Element {
   };
 
   useLayoutEffect(() => {
-    built.current = look;
-    start(latest.current.autoFocus);
+    // Shown again with its tab: the same editor goes on, with its caret, its selection and its undo.
+    if (session.current) session.current.setHidden(false);
+    else {
+      built.current = look;
+      start(latest.current.autoFocus);
+    }
     refit();
     const forget = onFontsLoaded(refit);
     return () => {
       forget();
-      stop();
+      session.current?.setHidden(true);
     };
     // The editor is made once; a change of theme is handled below, when nobody is composing.
   }, []);
+  useGone(stop);
 
   // Another theme or text style: the editor is made again, with the selection and focus put back.
   useLayoutEffect(() => {
@@ -192,10 +203,12 @@ export function TextEditor(props: TextEditorProps): JSX.Element {
   // Other words from outside are taken up only while nobody is typing.
   useLayoutEffect(() => {
     const current = editor.current;
-    if (!current || current.view.hasFocus() || current.view.composing) return;
+    if (!current || (!props.replayed && (current.view.hasFocus() || current.view.composing))) return;
     if (sameText(props.text, current.getText())) return;
+    const saved = snapshotOf(current);
     words.current = props.text;
     current.setText(props.text);
+    restore(current, saved);
     refit();
   }, [props.text]);
 

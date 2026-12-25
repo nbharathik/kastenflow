@@ -36,7 +36,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
     try {
       await job();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
       void useVaultStatus.getState().refresh();

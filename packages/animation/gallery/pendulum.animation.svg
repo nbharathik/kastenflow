@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A pendulum you can swing</title>
+<desc>A pendulum swings from a point at the top. It can be dragged to any height and let go, and a slider changes its length.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A pendulum you can swing",
+  "description": "A pendulum swings from a point at the top. It can be dragged to any height and let go, and a slider changes its length.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 8
+    }
+  ],
+  "still": {
+    "of": "2e38a86e9d3009cf",
+    "step": 0,
+    "time": 2.8
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Drag the pendulum and let it go");
+const top = [480, 100];
+const metres = slider("Length", { from: 0.5, to: 2, value: 1.4, unit: "m" });
+const hand = value(0.9);
+
+// The angle follows the law of the pendulum; the last part is a little air.
+const swing = simulate({
+  start: () => ({ angle: hand.value, speed: 0 }),
+  step: (s, dt) => {
+    s.speed += (-9.81 / metres.value * Math.sin(s.angle) - 0.08 * s.speed) * dt;
+    s.angle += s.speed * dt;
+  },
+});
+
+line([400, 100], [560, 100], { color: "muted", thickness: 5 });
+const bob = circle({ r: 28 });
+line(top, bob, { color: "muted" });
+// A high swing takes longer than a small one: the small one's time, divided by a mean of 1 and the cosine of half the angle.
+const seconds = (angle) => {
+  let a = 1, b = Math.cos(angle / 2);
+  for (let i = 0; i < 6; i++) [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
+  return (2 * Math.PI * Math.sqrt(metres.value / 9.81)) / a;
+};
+const time = text("", { x: 800, y: 470, size: 24, color: "muted" });
+
+always(() => {
+  const long = metres.value * 160;
+  bob.x = top[0] + long * Math.sin(swing.angle);
+  bob.y = top[1] + long * Math.cos(swing.angle);
+  time.text = `First swing: ${seconds(hand.value).toFixed(1)} s`;
+});
+drag(bob, (x, y) => { hand.value = Math.atan2(x - top[0], y - top[1]); }, { name: "Pendulum" });
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="514.75" x="-257.37" y="12.07">Drag the pendulum and let it go</tspan></text></g><g transform="translate(480 504)"><g transform="translate(-159.11 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="59.28" x="0" y="6.39">Length</tspan></text></g><g transform="translate(-0.83 0)"><path d="M-82.5 -2.5H82.5A2.5 2.5 0 0 1 85 0V0A2.5 2.5 0 0 1 82.5 2.5H-82.5A2.5 2.5 0 0 1 -85 0V0A2.5 2.5 0 0 1 -82.5 -2.5Z" fill="#d6d4d0" stroke="none"/></g><g transform="translate(-34.83 0)"><path d="M-48.5 -2.5H48.5A2.5 2.5 0 0 1 51 0V0A2.5 2.5 0 0 1 48.5 2.5H-48.5A2.5 2.5 0 0 1 -51 0V0A2.5 2.5 0 0 1 -48.5 -2.5Z" fill="#0075de" stroke="none"/></g><g transform="translate(16.17 0)"><path d="M-10 0A10 10 0 1 1 10 0A10 10 0 1 1 -10 0Z" fill="#ffffff" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/></g><g transform="translate(98.17 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="57.96" x="0" y="6.39">1.40 m</tspan></text></g></g><path d="M400 100L560 100" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/><g transform="translate(600.59 288.77)"><path d="M-28 0A28 28 0 1 1 28 0A28 28 0 1 1 -28 0Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/></g><path d="M480 100L585.51 265.17" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(800 470)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="24" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="193.13" x="-96.57" y="8.52">First swing: 2.5 s</tspan></text></g>
+</svg>
