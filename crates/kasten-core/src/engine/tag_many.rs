@@ -34,7 +34,7 @@ pub struct TagAdded {
 }
 
 /// `tag` as the tag a note takes: no `#`, letters, digits, `-`, `_` and `/`.
-fn clean(tag: &str) -> Result<String> {
+pub(super) fn clean(tag: &str) -> Result<String> {
     let tag = tag.trim().trim_start_matches('#').trim();
     let fine = !tag.is_empty()
         && tag.chars().count() <= MAX_TAG

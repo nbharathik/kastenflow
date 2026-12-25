@@ -186,3 +186,51 @@ fn sorts_numbers_that_are_not_numbers_without_a_panic() {
     );
     assert_eq!(sorted.len(), 40);
 }
+
+/// The table of cases the app is held to as well.
+#[test]
+fn every_view_shows_the_rows_the_app_shows_in_the_same_order() {
+    let table: Value =
+        serde_json::from_str(include_str!("../../../fixtures/tables/view-cases.json")).unwrap();
+    let schema = parse_schema("tags/task.yaml", table["schema"].as_str().unwrap()).unwrap();
+    let text = |v: &Value| v.as_str().map(str::to_owned);
+    let notes: Vec<NoteMeta> = table["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| {
+            let mut made = note(
+                n["path"].as_str().unwrap(),
+                n["title"].as_str().unwrap(),
+                n["props"].clone(),
+            );
+            made.id = text(&n["id"]);
+            made.created = text(&n["created"]);
+            made.project = text(&n["project"]);
+            made.kind = text(&n["kind"]).unwrap_or(made.kind);
+            if let Some(tags) = n["tags"].as_array() {
+                made.tags = tags.iter().filter_map(text).collect();
+            }
+            made
+        })
+        .collect();
+    for case in table["cases"].as_array().unwrap() {
+        let rows = apply_view_among(
+            notes.clone(),
+            &case["view"],
+            Some(&schema),
+            &Titles::of(&notes),
+        );
+        let got: Vec<&str> = rows
+            .iter()
+            .map(|n| n.path.trim_end_matches(".md"))
+            .collect();
+        let want: Vec<&str> = case["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(got, want, "{}", case["name"]);
+    }
+}

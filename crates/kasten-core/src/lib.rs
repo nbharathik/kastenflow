@@ -57,6 +57,7 @@ mod loose;
 mod marks;
 pub mod merge;
 mod moving;
+mod natural;
 mod note;
 pub mod note_name;
 pub mod note_text;
@@ -103,6 +104,7 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
@@ -128,7 +130,7 @@ pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,
 };
-pub use engine::{MAX_TAGGED, TagAdded};
+pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};

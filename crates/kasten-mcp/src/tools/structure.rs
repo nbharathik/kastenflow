@@ -136,6 +136,13 @@ pub(crate) fn set_view_order(k: &dyn Lookup, a: SetViewOrderArgs) -> Result<Agen
     })
 }
 
+pub(crate) fn rename_tag(_: &dyn Lookup, a: RenameTagArgs) -> Result<AgentOp> {
+    Ok(AgentOp::RenameTag {
+        tag: a.tag,
+        to: a.to,
+    })
+}
+
 pub(crate) fn set_tag_views(_: &dyn Lookup, a: SetTagViewsArgs) -> Result<AgentOp> {
     Ok(AgentOp::SetTagViews {
         tag: a.tag,

@@ -167,6 +167,7 @@ have selected in the app right now.
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
+| `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |
 | `set_tag_views` | yes | Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline). |
 | `set_view_order` | yes | Puts the rows of one view in the order you give. |
 | `create_template` | yes | Proposes a new template for pages or cards; always waits for review. |

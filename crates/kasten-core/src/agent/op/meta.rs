@@ -53,6 +53,7 @@ impl AgentOp {
             AgentOp::CreateProject { .. } => "create_project",
             AgentOp::SetProjectState { .. } => "set_project_state",
             AgentOp::SetTagViews { .. } => "set_tag_views",
+            AgentOp::RenameTag { .. } => "rename_tag",
             AgentOp::SetViewOrder { .. } => "set_view_order",
             AgentOp::DuplicateNote { .. } => "duplicate_note",
             AgentOp::RestoreNote { .. } => "restore_note",
@@ -224,6 +225,7 @@ impl AgentOp {
             AgentOp::SetTagViews { tag, views } => {
                 tag.len() + serde_json::to_string(views).map_or(0, |v| v.len())
             }
+            AgentOp::RenameTag { tag, to } => tag.len() + to.len(),
             AgentOp::SetViewOrder { tag, view, ids } => tag.len() + view.len() + sum(ids),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }

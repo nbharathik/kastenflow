@@ -483,6 +483,11 @@ pub enum AgentOp {
         tag: String,
         views: Vec<Value>,
     },
+    /// A tag given another name everywhere, or merged into one there is.
+    RenameTag {
+        tag: String,
+        to: String,
+    },
     /// The order a tag's database shows the rows of one of its views in, by
     /// note id, first to last. Stored as `order` in the view; used only when
     /// the view has no sort. No ids takes the order away.

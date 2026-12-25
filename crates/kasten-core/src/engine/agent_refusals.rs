@@ -237,6 +237,7 @@ impl Kasten {
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
             | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. }
             | AgentOp::UpdateProps { .. } => self.structure_refusals(op, staged_new)?,
             AgentOp::SetViewOrder { .. } => self.view_order_refusals(op)?,
             AgentOp::DuplicateNote { .. }

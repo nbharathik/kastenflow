@@ -86,6 +86,17 @@ pub struct SetViewOrderArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub struct RenameTagArgs {
+    /// The tag as it is now, with or without the #.
+    pub tag: String,
+    /// The name it gets: letters, digits, dashes, underscores and slashes. A
+    /// tag there is already makes the two one.
+    pub to: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SetTagViewsArgs {
     /// The tag, with or without the #. It must have a schema already.
     pub tag: String,

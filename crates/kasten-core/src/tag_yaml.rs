@@ -159,23 +159,70 @@ pub fn replace_list_item(yaml: &str, key: &str, index: usize, item: &Value) -> O
     ))
 }
 
+/// `yaml` with `items` added after the last item of the top-level list
+/// `key`, every other byte as it was. `None` when it is not a list with
+/// items on lines of their own.
+pub fn add_list_items(yaml: &str, key: &str, items: &[Value]) -> Option<String> {
+    let lines: Vec<&str> = yaml.split_inclusive('\n').collect();
+    let (start, end) = find(&lines, key)?;
+    let body = &lines[start + 1..end];
+    let base = body
+        .iter()
+        .filter(|l| starts_item(l))
+        .min_by_key(|l| indent_of(l))?;
+    let indent = &base[..indent_of(base)];
+    // Comments after the last item stay below the new ones.
+    let last = body.iter().rposition(|l| !is_gap(l))?;
+    let at = start + 1 + last + 1;
+    let eol = eol_of(yaml);
+    let ended = if lines[at - 1].ends_with('\n') {
+        ""
+    } else {
+        eol
+    };
+    let new: String = items
+        .iter()
+        .map(|item| format!("{indent}- {}{eol}", yaml_value(item)))
+        .collect();
+    Some(format!(
+        "{}{ended}{new}{}",
+        lines[..at].concat(),
+        lines[at..].concat()
+    ))
+}
+
 /// A ` # comment` after a one-line value, with the spacing before it, so it
 /// can stay when the value changes.
-fn trailing_comment(line: &str, key: &str) -> String {
+pub(crate) fn trailing_comment(line: &str, key: &str) -> String {
     let line = line.strip_prefix('\u{feff}').unwrap_or(line);
     let value = line[key.len()..].trim_end_matches(['\n', '\r']);
     let body = value
         .trim_start_matches([' ', '\t'])
         .trim_start_matches(':')
         .trim_start();
-    let from = match body.chars().next() {
-        Some(q @ ('"' | '\'')) => body[1..].find(q).map_or(body.len(), |i| i + 2),
-        _ => 0,
-    };
-    let Some(at) = body[from..].find(" #").or_else(|| body[from..].find("\t#")) else {
+    // Inside quotes a `#` is text; only a quoted value or a flow list or
+    // mapping has quotes that mean that.
+    let quoted = body.starts_with(['"', '\'', '[', '{']);
+    let mut inside: Option<char> = None;
+    let mut before = ' ';
+    let mut hash = None;
+    for (at, c) in body.char_indices() {
+        match (inside, c) {
+            (Some('"'), '"') if before == '\\' => {}
+            (Some(q), c) if c == q => inside = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') if quoted => inside = Some(c),
+            (None, '#') if at > 0 && matches!(before, ' ' | '\t') => {
+                hash = Some(at);
+                break;
+            }
+            _ => {}
+        }
+        before = if before == '\\' && c == '\\' { ' ' } else { c };
+    }
+    let Some(hash) = hash else {
         return String::new();
     };
-    let hash = from + at + 1;
     let start = body[..hash].trim_end_matches([' ', '\t']).len();
     body[start..].to_owned()
 }

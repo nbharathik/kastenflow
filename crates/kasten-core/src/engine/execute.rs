@@ -187,7 +187,8 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => self.structure_execute(actor, op, now)?,
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => self.structure_execute(actor, op, now)?,
             AgentOp::SetViewOrder { .. } => self.view_order_execute(actor, op, now)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }

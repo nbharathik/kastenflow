@@ -93,7 +93,7 @@ assistant in someone else's notebook.
 - Pages by blocks: `read_page_blocks`, `edit_page`
 - Sub-pages: `set_parent`, `reorder_children`
 - Projects: `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
-- Tags and templates: `update_tag_schema`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
+- Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
 - Comments, saved searches and references: `add_comment`, `resolve_comment`, `create_collection`, `update_collection`, `add_reference`
 - Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`
 - Diagrams: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `trash_diagram`, `diagram_describe`, `diagram_find_shapes`, `diagram_lint`, `diagram_preview`, `diagram_new`, `diagram_edit`, `diagram_export`, `rename_diagram`, `move_diagram`, `duplicate_diagram`
