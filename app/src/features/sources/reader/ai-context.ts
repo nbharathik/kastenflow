@@ -114,7 +114,7 @@ export async function excerptsOf(chips: readonly Chip[]): Promise<Excerpt[]> {
       if (!client) throw new Error("No vault is open to read the PDF from");
       let doc = open.get(source);
       if (!doc) {
-        doc = await openPdf(await client.readSource(source));
+        doc = await openPdf(await client.readSource(source), { path: source });
         open.set(source, doc);
       }
       out.push(...(await readPages(doc, source, pages)));

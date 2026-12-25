@@ -5,6 +5,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { CATALOG } from "../../../../plugins/catalog";
+import { usePlugins } from "../../../../plugins/registry";
 import { resetChat, scriptedChat } from "../../../chat/test-kit";
 import { MemoryVault } from "../../preview/memory-vault";
 import { useWorkspace } from "../../store";
@@ -15,6 +17,8 @@ import { GroupPage, Results } from "./SettingsPage";
 beforeEach(async () => {
   localStorage.clear();
   resetChat(scriptedChat([]));
+  // Off until turned on: its rows are there once it is on.
+  await usePlugins.getState().enable("latex");
   await useWorkspace.getState().connect({ client: new MemoryVault({}) });
 });
 afterEach(cleanup);
@@ -52,6 +56,17 @@ describe("the index and the pages", () => {
         missing.map((e) => e.id),
         `${group.title}: found but not drawn (a card named differently on the page and in the index?)`,
       ).toEqual([]);
+    });
+  }
+
+  for (const plugin of CATALOG) {
+    it(`${plugin.manifest.name}: every row the plugin adds to Settings can be found`, async () => {
+      const Section = (await plugin.load()).settingsSection?.render;
+      if (!Section) return;
+      const { container } = render(<Section />);
+      const rows = [...container.querySelectorAll<HTMLElement>(".kasten-set-row")];
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect(entryById(row.dataset.setting ?? ""), row.textContent ?? "").toBeDefined();
     });
   }
 

@@ -75,7 +75,7 @@ function pairingView(env: PopupEnv, root: HTMLElement, port: number, notice: Not
     root,
     noticeLine(notice),
     h("p", {}, "This browser is not paired with KastenFlow yet."),
-    h("ol", { class: "steps" }, h("li", {}, "In KastenFlow, open Settings → Browser extension and turn the extension on."), h("li", {}, "Press Pair. A code appears for two minutes."), h("li", {}, "Type it here.")),
+    h("ol", { class: "steps" }, h("li", {}, "In KastenFlow, open Settings → Browser and turn the extension on."), h("li", {}, "Press Pair. A code appears for two minutes."), h("li", {}, "Type it here.")),
     form,
   );
   code.focus();

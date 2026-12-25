@@ -15,7 +15,7 @@ use crate::tools;
 #[tool_router(router = skills_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Skills, styles and memory the user keeps for you: pages tagged #skill in the Skills project. One tool, with a kind. list gives them; read gives one's text; save adds one or changes the one with that title (a new skill or a change waits for the user, unless Autonomous). Before writing pages, slides or boards, list and follow the active ones."
+        description = "Skills, styles and memory the user keeps for you: pages tagged #skill in the Skills project. One tool, with a kind. list gives them; read gives one's text; save adds one or changes the one with that title (it waits for the user). Before writing pages, slides or boards, list and follow them."
     )]
     async fn skills(
         &self,

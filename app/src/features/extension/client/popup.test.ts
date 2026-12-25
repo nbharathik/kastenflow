@@ -24,15 +24,17 @@ afterEach(() => {
   root.remove();
 });
 
-function open(stored: Record<string, unknown> = { token: TOKEN, vault: "Notes" }, answer?: (call: Call) => Answer | undefined, options: { tab?: Tab; page?: PageRead | null } = {}) {
+function open(stored: Record<string, unknown> = { token: TOKEN, vault: "Notes" }, answer?: (call: Call) => Answer | undefined, options: { tab?: Tab; page?: PageRead | null; area?: boolean } = {}) {
   const storage = memory(stored);
   const fake = kasten(answer);
   const close = vi.fn();
   const clearBadge = vi.fn();
+  const pickArea = vi.fn(() => Promise.resolve(options.area ?? true));
   const env: PopupEnv = {
     storage,
     activeTab: () => Promise.resolve("tab" in options ? options.tab : TAB),
     read: () => Promise.resolve("page" in options ? (options.page ?? null) : READ),
+    pickArea,
     send: fake.send,
     sendWaiting: () => sendNow(browser(storage, fake.send).env),
     clearBadge,
@@ -40,7 +42,7 @@ function open(stored: Record<string, unknown> = { token: TOKEN, vault: "Notes" }
     browser: "Edge",
   };
   const started = startPopup(env, root);
-  return { storage, fake, close, clearBadge, started };
+  return { storage, fake, close, clearBadge, pickArea, started };
 }
 
 const within_ = () => within(root);
@@ -59,7 +61,7 @@ describe("a browser that is not paired", () => {
     await started;
     expect(clearBadge).toHaveBeenCalled();
     expect(within_().getByRole("heading", { name: "Send to KastenFlow" })).toBeTruthy();
-    expect(within_().getByText(/Settings → Browser extension/)).toBeTruthy();
+    expect(within_().getByText(/Settings → Browser/)).toBeTruthy();
     expect(within_().getByLabelText("Pairing code")).toBe(document.activeElement);
     expect(text("Port KastenFlow listens on")).toBe("7434");
   });
@@ -455,5 +457,60 @@ describe("a paired browser", () => {
     const again = open(first.storage.data);
     await again.started;
     expect(within_().queryByText(/Sent to/)).toBeNull();
+  });
+});
+
+describe("a tab that shows a PDF", () => {
+  const PDF: Tab = { id: 9, url: "https://example.com/papers/a.pdf?download=1", title: "A paper" };
+  const keep = async () => fireEvent.click(await within_().findByRole("button", { name: "Keep this PDF" }));
+
+  it("offers to keep it, and Kasten is asked to fetch it: no place, no tags, nothing of the page", async () => {
+    const { fake, storage } = open(undefined, undefined, { tab: PDF, page: null });
+    await keep();
+    await waitFor(() => expect(root.textContent).toContain("Kept in Sources: A paper"));
+    const call = fake.calls.at(-1)!;
+    expect([call.path, call.body]).toEqual(["/v1/pdf", { url: PDF.url, title: "A paper" }]);
+    expect(storage.data["lastTarget"]).toBeUndefined();
+    expect(within_().queryByRole("button", { name: "Picture of an area" })).toBeNull();
+  });
+
+  it("asks again while it is fetched, with the same id, and says when it was there already", async () => {
+    let asked = 0;
+    const { fake } = open(undefined, ({ path }) => (path !== "/v1/pdf" ? undefined : ++asked < 3 ? { status: 202, body: { ok: false, fetching: true } } : { body: { ok: true, path: "sources/a.pdf", title: "A paper", place: "Sources", already: true } }), { tab: PDF, page: { ...READ, contentType: "application/pdf" } });
+    await keep();
+    await waitFor(() => expect(root.textContent).toContain("Already in KastenFlow: A paper"));
+    const ids = fake.calls.filter(({ path }) => path === "/v1/pdf").map(({ headers }) => headers["X-Kasten-Clip"]);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it("says plainly when the site keeps it to itself, and keeps nothing waiting", async () => {
+    const why = "The site did not hand over the PDF. Download it and drop it into KastenFlow.";
+    const { storage } = open(undefined, ({ path }) => (path === "/v1/pdf" ? { status: 422, body: { error: why } } : undefined), { tab: PDF, page: null });
+    await keep();
+    await waitFor(() => expect(root.textContent).toContain(why));
+    expect(kept<Clip>(storage, "clip:")).toEqual([]);
+  });
+
+  it("is not taken for one when the browser says it is a page about one", async () => {
+    open(undefined, undefined, { tab: PDF, page: { ...READ, contentType: "text/html" } });
+    await within_().findByRole("button", { name: "Send to KastenFlow" });
+  });
+});
+
+describe("a picture of an area", () => {
+  it("is drawn in the page: the popup lays the overlay and makes way", async () => {
+    const { pickArea, close, fake } = open();
+    fireEvent.click(await within_().findByRole("button", { name: "Picture of an area" }));
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(pickArea).toHaveBeenCalledWith(TAB.id);
+    expect(fake.calls.map(({ path }) => path)).toEqual(["/v1/targets"]);
+  });
+
+  it("is said when the page lets none be taken", async () => {
+    const { close } = open(undefined, undefined, { area: false });
+    fireEvent.click(await within_().findByRole("button", { name: "Picture of an area" }));
+    await waitFor(() => expect(root.textContent).toContain("does not let an extension take a picture"));
+    expect(close).not.toHaveBeenCalled();
   });
 });

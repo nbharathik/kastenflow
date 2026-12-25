@@ -19,16 +19,54 @@ export function pdfjs(): Promise<PdfJs> {
   return loading;
 }
 
+/** Asks for a PDF's password; `wrong` when the one just given was not right. */
+export type AskPassword = (wrong: boolean) => Promise<string>;
+
+export interface OpenOptions {
+  /** What the PDF is known by, so that a password given once opens it again. */
+  path?: string;
+  /** Without it, a PDF that needs a password does not open. */
+  ask?: AskPassword;
+  /** Gives up opening it, as when its tab is closed while the password is asked for. */
+  signal?: AbortSignal;
+}
+
+/** Passwords given since the app started, by path. They are never written down. */
+const passwords = new Map<string, string>();
+
 /** Opens a PDF from its bytes. pdf.js hands the buffer to its worker, so it
  * gets a copy and the caller's bytes stay usable. */
-export async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
-  const lib = await pdfjs();
-  const task = lib.getDocument({ data: bytes.slice(), verbosity: 0 });
+export async function openPdf(bytes: Uint8Array, { path, ask, signal }: OpenOptions = {}): Promise<PDFDocumentProxy> {
+  const [lib, { AppDataFiles }] = await Promise.all([pdfjs(), import("./data-files")]);
+  const known = path === undefined ? undefined : passwords.get(path);
+  const task = lib.getDocument({
+    data: bytes.slice(),
+    verbosity: 0,
+    ...(known === undefined ? {} : { password: known }),
+    BinaryDataFactory: AppDataFiles,
+    useWorkerFetch: false,
+    // The factory finds them by name; pdf.js only asks when it has been given a place.
+    cMapUrl: "app:/",
+    standardFontDataUrl: "app:/",
+    wasmUrl: "app:/",
+  });
+  signal?.addEventListener("abort", () => void task.destroy(), { once: true });
+  let given: string | null = null;
+  if (ask)
+    task.onPassword = (answer: (password: string) => void, reason: number) => {
+      void ask(reason === lib.PasswordResponses.INCORRECT_PASSWORD).then((password) => {
+        given = password;
+        answer(password);
+      });
+    };
   try {
-    return await task.promise;
+    const doc = await task.promise;
+    if (path !== undefined && given !== null) passwords.set(path, given);
+    return doc;
   } catch (err) {
     // A file that does not open leaves nothing behind in the worker.
     void task.destroy();
+    if (err instanceof Error && err.name === "PasswordException") throw new Error("it needs a password. Open it to type the password first", { cause: err });
     throw err;
   }
 }

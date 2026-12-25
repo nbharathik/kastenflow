@@ -1,7 +1,7 @@
 // Turning what was read into a capture Kasten will take: under its size, with
 // tags that are tags, and the right-click choices (page, selection, link,
 // picture) as requests.
-import { isWebPage } from "./page.js";
+import { isPdf, isWebPage } from "./page.js";
 /** The most a request's JSON may be: under the 2 MB Kasten takes. */
 export const MAX_BYTES = 1_900_000;
 /** The most tags a capture carries, and the longest tag. */
@@ -54,6 +54,9 @@ export function minuteOf(now) {
 }
 /** The capture for `what`: the page's markup if it fits, else its text, else the start of that; a link when there is nothing to take. */
 export function build({ url, title, read, what, target, tags, note = "" }) {
+    // A PDF goes to the sources, which have no places or tags of their own.
+    if (what === "pdf")
+        return { request: { url, title: title.trim().slice(0, 300), pdf: true }, kept: "pdf", cut: false };
     const base = { url, title: title.trim().slice(0, 300), target };
     if (tags.length > 0)
         base.tags = tags;
@@ -115,6 +118,7 @@ export const MENU_ITEMS = [
     { id: "kasten-link", title: "Send link to KastenFlow", contexts: ["link"] },
     { id: "kasten-image", title: "Send picture to KastenFlow", contexts: ["image"] },
     { id: "kasten-page", title: "Send page to KastenFlow", contexts: ["page"] },
+    { id: "kasten-area", title: "Picture of an area", contexts: ["page", "image", "selection", "link"] },
 ];
 /** The capture a right-click asked for, going to `target`. Throws what went wrong, in words. */
 export async function requestFromMenu(click, tab, read, target) {
@@ -130,7 +134,7 @@ export async function requestFromMenu(click, tab, read, target) {
             if (!isWebPage(here))
                 throw new Error("Only pictures on web pages can be sent to KastenFlow.");
             if (!isWebPage(click.srcUrl))
-                throw new Error("That picture is not a web address, so KastenFlow cannot keep it. Send the page instead.");
+                throw new Error("That picture is not a web address, so KastenFlow cannot keep it. Take a picture of the area instead.");
             const picture = { title: tab?.title ?? "", selectionHtml: pictureHtml(click.srcUrl), selectionText: "", html: "", text: "" };
             return build({ url: here, title: tab?.title ?? "", read: picture, what: "selection", target, tags: [] });
         }
@@ -145,7 +149,7 @@ export async function requestFromMenu(click, tab, read, target) {
             if (!isWebPage(here))
                 throw new Error("Only web pages can be sent to KastenFlow.");
             const page = await tabRead();
-            return build({ url: here, title: tab?.title ?? page?.title ?? "", read: page, what: page ? "page" : "link", target, tags: [] });
+            return build({ url: here, title: tab?.title ?? page?.title ?? "", read: page, what: isPdf(here, page) ? "pdf" : page ? "page" : "link", target, tags: [] });
         }
         default:
             throw new Error("KastenFlow does not know that menu entry.");

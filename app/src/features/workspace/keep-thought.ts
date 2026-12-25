@@ -40,6 +40,8 @@ export async function keepRead(thought: Thought, { target = INBOX, open = false 
   };
   if (aim.kind === "inbox" && client.kind === "vault" && isAddress(thought.markdown)) {
     const clipped = await clipOrKeep(thought.markdown);
+    // A PDF went to the PDFs, and is open already.
+    if (clipped && !("meta" in clipped)) return { path: clipped.path, title: clipped.path.slice(clipped.path.lastIndexOf("/") + 1), place: "your PDFs" };
     if (clipped && open) openPath(clipped.meta.path);
     return clipped && { path: clipped.meta.path, title: clipped.meta.title, place };
   }

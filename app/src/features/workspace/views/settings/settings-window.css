@@ -1,0 +1,121 @@
+/* The Settings window itself, over the dimmed app: its size, the two panes and
+   the search. It is loaded with the app, so that the window is there at once;
+   what the panes hold is in settings.css and settings-rows.css. */
+
+/* One size, whatever group is open, so nothing jumps when it changes. */
+.ui-modal.kasten-set-window {
+  width: min(100%, 1040px);
+  height: min(100%, 720px);
+}
+
+.ui-overlay:has(> .kasten-set-window) {
+  align-items: center;
+  padding: 24px;
+}
+
+/* A theme or a colour is picked by looking at the app behind it. */
+.ui-overlay:has(> .kasten-set-window .kasten-settings[data-group="appearance"]) {
+  background: color-mix(in srgb, var(--color-scrim) 35%, transparent);
+}
+
+@media (max-width: 760px) {
+  .ui-overlay:has(> .kasten-set-window) {
+    padding: 0;
+  }
+
+  .ui-modal.kasten-set-window {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+}
+
+.kasten-settings {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-canvas);
+}
+
+/* ---- The navigation ---- */
+
+.kasten-set-nav {
+  display: flex;
+  width: 15rem;
+  min-height: 0;
+  flex-shrink: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-panel);
+}
+
+.kasten-set-search {
+  position: relative;
+  flex-shrink: 0;
+  margin: 12px 12px 8px;
+}
+
+.kasten-set-slash {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.kasten-set-search:focus-within .kasten-set-slash {
+  display: none;
+}
+
+.kasten-set-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+}
+
+/* ---- The page ---- */
+
+.kasten-set-main {
+  min-width: 0;
+  flex: 1;
+  overflow-y: auto;
+  container: setmain / inline-size;
+}
+
+.kasten-set-main[hidden] {
+  display: none;
+}
+
+/* Where the first group will stand. */
+.kasten-set-wait {
+  padding: 20px var(--gutter);
+}
+
+/* ---- A narrow window ---- */
+
+/* A narrow window shows the list, or one group with the way back to it. */
+.kasten-settings.is-narrow {
+  flex-direction: column;
+}
+
+.is-narrow .kasten-set-nav {
+  width: 100%;
+  border-right: 0;
+}
+
+.is-narrow .kasten-set-nav:has(.kasten-set-list) {
+  flex: 1;
+}
+
+.is-narrow .kasten-set-nav:not(:has(.kasten-set-list)) {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* The ✕ stands beside the search. */
+.is-narrow .kasten-set-search {
+  margin: 12px 52px 10px var(--space-4);
+}
