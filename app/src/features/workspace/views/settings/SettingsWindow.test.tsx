@@ -141,6 +141,32 @@ describe("the Settings window", () => {
     expect(within(dialog()!).getByRole("heading", { level: 2, name: "Pages" })).toBeTruthy();
   });
 
+  it("asks before another provider's form takes the place of a half-filled one, and gives the focus back after it", async () => {
+    render(<App />);
+    act(() => openSettingsAt("ai"));
+    const button = (name: string) => within(dialog()!).getByRole("button", { name });
+    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add an AI" }));
+    const key = () => within(dialog()!).getByLabelText("Key") as HTMLInputElement;
+    fireEvent.change(key(), { target: { value: "sk-half" } });
+    fireEvent.click(button(`Change ${CLAUDE.name}`));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Leave without saving?" })).getByRole("button", { name: "Cancel" }));
+    expect(key().value).toBe("sk-half");
+    fireEvent.click(button(`Change ${CLAUDE.name}`));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(within(dialog()!).getByRole("form", { name: `Change ${CLAUDE.name}` })).toBeTruthy();
+    expect(key().value).toBe("");
+
+    key().focus();
+    escape();
+    expect(document.activeElement).toBe(button(`Change ${CLAUDE.name}`));
+    fireEvent.click(button(`Remove ${CLAUDE.name}`));
+    escape();
+    expect(document.activeElement).toBe(button(`Remove ${CLAUDE.name}`));
+    fireEvent.click(button(`Remove ${CLAUDE.name}`));
+    await act(async () => fireEvent.click(button("Remove")));
+    expect(document.activeElement).toBe(button("Add an AI"));
+  });
+
   it("keeps the keys when what had the focus goes away", async () => {
     render(<App />);
     act(() => openSettingsAt("pages"));

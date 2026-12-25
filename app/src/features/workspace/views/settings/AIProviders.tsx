@@ -6,17 +6,20 @@
 import "../../../pages/editor/styles/tokens.css";
 import "../../../chat/view/found.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useChat } from "../../../chat/store";
 import { isKeyed, type ChatProvider, type ProviderCheck } from "../../../chat/types";
 import { FoundHere, useFoundHere } from "../../../chat/view/FoundHere";
 import { Button, IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
+import { focusIsLost, giveFocus } from "../../../../ui/place";
 import { AgentLimits } from "./AgentLimits";
 import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
 import { leavesOnEscape } from "./drafts";
+import { rowDomId } from "./index";
+import { leave } from "./leaving";
 import { Block, Group, Row } from "./parts";
 import { ProviderForm } from "./ProviderForm";
 import { CheckResult } from "./providers/CheckResult";
@@ -40,6 +43,27 @@ export function AIProviders() {
   useEffect(() => {
     void useChat.getState().loadProviders();
   }, []);
+
+  // A form and the question before a removal take the place of the button that opened them: the keyboard goes back to that
+  // button once they are gone, or to "Add an AI" when its provider is gone too.
+  const from = useRef<string | null>(null);
+  useEffect(() => {
+    if (from.current === null || !focusIsLost()) return;
+    const block = document.getElementById(rowDomId("ai.providers"));
+    const opener = [...(block?.querySelectorAll("button") ?? [])].find((b) => b.getAttribute("aria-label") === from.current);
+    giveFocus(opener ?? block?.querySelector<HTMLElement>(".kasten-set-foot button"));
+  });
+
+  /** One form at a time: what is typed in the one open now is asked about before another takes its place. */
+  const edit = (name: string) => {
+    const open = () => {
+      from.current = `Change ${name}`;
+      setRemoving(null);
+      setEditing(name);
+    };
+    if (editing === null) open();
+    else leave(open);
+  };
 
   // With nothing set up, a server that runs here already is offered. Asked when this opens, never behind the person's back.
   const none = providers?.length === 0;
@@ -79,11 +103,11 @@ export function AIProviders() {
                 key={provider.name}
                 provider={provider}
                 removing={removing === provider.name}
-                onEdit={() => {
-                  setRemoving(null);
-                  setEditing(provider.name);
+                onEdit={() => edit(provider.name)}
+                onRemove={(on) => {
+                  from.current = `Remove ${provider.name}`;
+                  setRemoving(on ? provider.name : null);
                 }}
-                onRemove={(on) => setRemoving(on ? provider.name : null)}
               />
             ),
           )}
@@ -91,7 +115,7 @@ export function AIProviders() {
             <ProviderForm provider={null} taken={names} onDone={() => setEditing(null)} />
           ) : (
             <div className="kasten-set-foot">
-              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" disabled={providers === null} onClick={() => setEditing(NEW)}>
+              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" disabled={providers === null} onClick={() => edit(NEW)}>
                 Add an AI
               </Button>
             </div>
