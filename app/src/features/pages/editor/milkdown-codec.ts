@@ -26,6 +26,8 @@ export function topLevel(doc: Node): Node[] {
 const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
 /** Blocks that an empty line ends. Quotes with a list in them, code and HTML can go on after it, and a list with another list. */
 const ENDED = new Set(["paragraph", "heading", "table"]);
+/** In the measure of the document, about a character each. */
+const LONG_NODE = 4_000;
 
 /** A block's place in the text, and which of the tree's children it is. */
 interface Span extends BlockRange {
@@ -103,6 +105,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     typeOf: (n) => n.type.name,
     isBlank: blank,
     ends: (n, next) => ENDED.has(n.type.name) || (isList(n) && next !== undefined && ENDED.has(next.type.name)),
+    long: (n) => n.nodeSize > LONG_NODE && ENDED.has(n.type.name),
     sure: (n) => n.type.name === "table" || (isList(n) && hasLinesOnly(n)),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // What stands in an item is written close together: should two blocks of it run together, all get an empty line between them.

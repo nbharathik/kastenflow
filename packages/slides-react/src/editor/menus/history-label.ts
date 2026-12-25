@@ -54,6 +54,7 @@ const NAMES: Readonly<Record<string, string>> = {
   replace_all: "Replace text",
   // Slides that were pasted, dragged in with Alt, or imported: they were all added.
   add_slides: "Add slides",
+  put_slide: "Put a slide back",
   replace_deck: "Import slides",
   collapse_slides: "Collapse slides",
   add_deck_comment: "Add comment",
