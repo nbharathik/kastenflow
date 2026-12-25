@@ -265,3 +265,39 @@ fn a_saved_thread_holds_no_key_or_token() {
         assert!(!text.contains(secret), "{secret}");
     }
 }
+
+#[test]
+fn a_chat_is_found_by_what_was_said_and_not_by_the_pages_sent_along() {
+    let (_dir, store) = store();
+    let mut asked = record("asked", 3, Status::Idle);
+    asked.ui = Some(json!({"messages": [
+        {"role": "user", "text": "Where do we stay\nin LISBON next week?", "context": [{"label": "Budget"}]},
+        {"role": "assistant", "parts": [{"kind": "tool", "call": {"name": "zebra"}}, {"kind": "text", "text": "In Alfama."}]},
+    ]}));
+    let mut unseen = record("unseen", 2, Status::Idle);
+    unseen.ui = None;
+    unseen.messages = vec![Message::User(
+        "<context>\nThe secret page\n</context>\n\nA question about Lisbon".to_owned(),
+    )];
+    store.save(&asked).unwrap();
+    store.save(&unseen).unwrap();
+    // One that does not read is passed over, and stays where it is.
+    fs::write(store.record_path("broken"), b"{ lisbon").unwrap();
+    fs::write(
+        store.head_path("broken"),
+        serde_json::to_vec(&record("broken", 9, Status::Idle).head(1)).unwrap(),
+    )
+    .unwrap();
+
+    let found = store.search(" lisbon ");
+    assert_eq!(
+        found.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+        ["asked", "unseen"]
+    );
+    assert_eq!(found[0].snippet, "Where do we stay in LISBON next week?");
+    assert_eq!(store.search("alfama").len(), 1);
+    assert!(store.search("secret").is_empty());
+    assert!(store.search("zebra").is_empty());
+    assert!(store.search("  ").is_empty());
+    assert!(store.record_path("broken").exists());
+}

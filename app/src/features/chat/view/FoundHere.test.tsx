@@ -84,7 +84,7 @@ describe("an empty chat with no AI", () => {
   it("has the one way on when nothing is found", async () => {
     await show([]);
     expect(screen.queryByRole("region", { name: "Found on this computer" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add an AI" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up AI" }));
     expect(openProviders).toHaveBeenCalled();
   });
 

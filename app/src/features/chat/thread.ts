@@ -170,9 +170,9 @@ export const following = (thread: Pick<Thread, "follow">): boolean => thread.fol
 
 /** What the message box and its bar read of a thread: nothing that changes
  * per streamed frame, so they draw only when one of these does. */
-export type ComposerThread = Pick<Thread, "id" | "provider" | "model" | "settings" | "context" | "follow" | "allowImages" | "streaming" | "stopping">;
+export type ComposerThread = Pick<Thread, "id" | "provider" | "model" | "settings" | "context" | "follow" | "allowImages" | "streaming" | "stopping" | "direct" | "auto" | "look">;
 
-const COMPOSER_KEYS = ["id", "provider", "model", "settings", "context", "follow", "allowImages", "streaming", "stopping"] as const;
+const COMPOSER_KEYS = ["id", "provider", "model", "settings", "context", "follow", "allowImages", "streaming", "stopping", "direct", "auto", "look"] as const;
 
 /** The thread's `ComposerThread`: a new object each time, to be compared field by field (`useShallow`). */
 export function composerOf(thread: Thread | undefined): ComposerThread | undefined {

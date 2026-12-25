@@ -71,10 +71,11 @@ const openPicker = async (label: string) => {
 };
 
 const openSettings = async () => {
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Model: / })));
   // Found outside `act`: waiting for it is what lets the capabilities arrive.
   const button = await screen.findByRole("button", { name: "Generation settings" });
   await act(async () => fireEvent.click(button));
-  return screen.getByRole("dialog", { name: "Generation settings" });
+  return screen.getByRole("group", { name: "Generation settings" });
 };
 
 beforeEach(() => {
@@ -143,7 +144,7 @@ describe("the model list", () => {
   });
 });
 
-describe("the Advanced popover", () => {
+describe("the generation settings", () => {
   it("shows the ChatGPT plan an effort to try and no temperature, and sends the choice", async () => {
     const { id, box } = await show([PLAN], plan);
     const popover = await openSettings();
@@ -275,13 +276,15 @@ describe("what the chat used, and how much a model reads", () => {
     act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
     // It comes after the answer ended, and still counts.
     act(() => chat.emit({ chat: id, turn: "turn-1", kind: "used", used }));
-    expect((await openSettings()).textContent).toContain("This chat used 12,400 tokens in and 1,200 out.");
+    await openPicker("Model: Local server, local-model");
+    expect(screen.queryByRole("button", { name: "Generation settings" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Provider and model" }).textContent).toContain("This chat used 12,400 tokens in and 1,200 out.");
   });
 
   it("sets how much a server reads at once, with the size it has now as a hint", async () => {
     const { box } = await show([LOCAL], { ...none, contextWindow: 8192, contextRange: { min: 2048, max: 1048576 }, tools: false });
     const popover = await openSettings();
-    expect(popover.textContent).toContain("This model can answer but cannot change your notes.");
+    expect(screen.getByRole("dialog", { name: "Provider and model" }).textContent).toContain("This model can answer but cannot change your notes.");
     const field = within(popover).getByRole("spinbutton", { name: "Reads at once (tokens)" }) as HTMLInputElement;
     expect(field.placeholder).toBe("8192");
     fireEvent.change(field, { target: { value: "32768" } });

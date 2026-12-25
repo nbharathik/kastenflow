@@ -19,8 +19,10 @@ import { usePanelPrefs } from "../chat/panel-prefs";
 import { useChat } from "../chat/store";
 import { threadStatus, threadTitle } from "../chat/thread";
 import { STATUS_WORDS, useViewing } from "../chat/unread";
-import { Composer } from "../chat/view/Composer";
+import { Composer, type ComposerHandle } from "../chat/view/Composer";
 import { useChatSetup } from "../chat/view/Conversation";
+import { PartBoundary } from "../chat/view/PartBoundary";
+import { SessionBar } from "../chat/view/SessionBar";
 import { NoProvider } from "../chat/view/Empty";
 import { LinksContext, linksFor } from "../chat/view/links";
 import { MessageList } from "../chat/view/MessageList";
@@ -66,7 +68,7 @@ export function AiTab(props: AiPanelProps) {
   const providers = useChat((s) => s.providers);
   const problem = useChat((s) => s.providersError);
   const active = useChat((s) => (thread ? s.threads[thread] : undefined));
-  const composer = useRef<{ fill(text: string): void }>(null);
+  const composer = useRef<ComposerHandle>(null);
   // A link in the assistant never takes the deck's own tab over unless Settings say so: it opens beside the deck, or in a tab of its own.
   const where = usePanelPrefs((s) => s.assistantLinks);
   const links = useMemo(
@@ -177,6 +179,9 @@ export function AiTab(props: AiPanelProps) {
         )}
         <div className="kasten-chat-foot">
           <WaitingNotice thread={active} />
+          <PartBoundary of={active} name="undo bar">
+            <SessionBar thread={active} />
+          </PartBoundary>
           <ChangeSetBar thread={active} />
           <Composer key={active.id} ref={composer} id={active.id} page={null} ask="Ask for a change to the deck…" showFollow={false} />
         </div>

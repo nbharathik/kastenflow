@@ -1,4 +1,4 @@
-// The Archived section of the Chat view's list. A chat the list's size pushed
+// The Archived section under the list of chats. A chat the list's size pushed
 // out is archived, not deleted: it is saved and opens when pressed, and a
 // message sent in it brings it back to the list. The section is searchable.
 // "Delete archived chats…" removes them for good, after saying how many, and
@@ -13,6 +13,8 @@ import { Icon } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
 import { DeleteChat } from "./DeleteChat";
+import { foundIn } from "./chat-rows";
+import { useSaid } from "./use-said";
 
 export interface ArchivedRow {
   id: string;
@@ -25,13 +27,14 @@ function skippedSentence(skipped: { id: string; reason: string }[]): string {
   return skipped.length === 1 ? `1 chat was kept: ${first}` : `${skipped.length} chats were kept. ${first}`;
 }
 
-export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; active: string; matches: (id: string, query: string) => boolean }) {
+export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; active: string; onOpen: (id: string) => void }) {
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ArchivedRow | null>(null);
+  const said = useSaid(query);
   if (rows.length === 0) return null;
-  const shown = query.trim() ? rows.filter((row) => matches(row.id, query)) : rows;
+  const shown = query.trim() ? rows.filter((row) => foundIn(row, query, said) !== null) : rows;
 
   const remove = async () => {
     setBusy(true);
@@ -78,7 +81,7 @@ export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; a
       <ul>
         {shown.map((row) => (
           <li key={row.id} onContextMenu={openRowMenu}>
-            <button type="button" aria-label={row.title} aria-current={row.id === active ? "true" : undefined} onClick={() => useChat.getState().open(row.id)}>
+            <button type="button" aria-label={row.title} aria-current={row.id === active ? "true" : undefined} onClick={() => onOpen(row.id)}>
               <span className="kasten-chat-thread-title">{row.title}</span>
             </button>
             <Menu label={`More for ${row.title}`} buttonClass="kasten-chat-thread-more" items={[

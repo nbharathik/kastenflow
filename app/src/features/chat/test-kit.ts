@@ -2,7 +2,7 @@
 // event, and a store emptied between tests.
 
 import type { NoteFile } from "../../lib/vault/types";
-import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type ThreadSummary } from "./agent-types";
+import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type Said, type ThreadSummary } from "./agent-types";
 import { forgetCapabilities, type ModelCapabilities } from "./capabilities";
 import type { ChatClient } from "./client";
 import { BUILT_IN_CATALOG } from "./preview/actions";
@@ -53,6 +53,8 @@ export interface Scripted extends ChatClient {
   dropped: string[];
   /** The saved threads the backend lists, what loading each gives, and what the window saved. */
   threadList: ThreadSummary[];
+  /** What a search in the kept chats answers, by the words searched for. */
+  said: Record<string, Said[]>;
   loads: Record<string, LoadedThread>;
   uis: { chat: string; ui: unknown }[];
   /** What `state` answers for a thread, and the `[chat, sinceSeq]` of each ask. */
@@ -142,6 +144,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     attached: [],
     dropped: [],
     threadList: [],
+    said: {},
     loads: {},
     uis: [],
     snapshots: {},
@@ -253,6 +256,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
       return { chat, session: `session-${chat}`, turn: `turn-${++turns}`, queued: false };
     },
     threads: async () => client.threadList,
+    searchChats: async (query) => client.said[query] ?? [],
     async load(chat) {
       if (chat in client.loadErrors) throw client.loadErrors[chat];
       const found = client.loads[chat];

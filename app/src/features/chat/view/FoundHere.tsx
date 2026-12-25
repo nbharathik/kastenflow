@@ -24,7 +24,7 @@ export function useFoundHere(on: boolean): { found: Found[] | null; again: () =>
       .getState()
       .ensure()
       .foundHere()
-      // Not being able to look is the same as finding nothing: the way on is "Add an AI".
+      // Not being able to look is the same as finding nothing: the way on is "Set up AI".
       .catch((): Found[] => [])
       .then((list) => live && setFound(list));
     return () => {

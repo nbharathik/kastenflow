@@ -164,7 +164,7 @@ again on the new computer. More ways to back up are under
 - Ctrl+K finds any page or command; it lists only what can be done where you are. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
-- Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
+- Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
 
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
@@ -360,7 +360,7 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 - **On a whiteboard.** Drag a diagram from the Diagrams view onto a board: a card shows its picture, and a double click edits it over the board. A `.drawio` file dropped from your desktop is brought in as a diagram; a `.drawio.svg` picture is an ordinary picture.
 - **In a slide.** **Insert → Image → Diagram…** chooses a diagram (or makes one) and puts its picture on the slide, as a PNG (drawn by the diagram editor, so it needs to be installed) kept with the deck's pictures so it works in PowerPoint and PDF. Select the picture and choose **Edit diagram** (the toolbar, or the right-click menu) to change the diagram over the slide; the slide's picture is replaced when you close the editor. The slide remembers which diagram the picture is of; a slide never holds the diagram itself.
 - **With AI agents.** Agents draw and change diagrams with typed steps rather than XML: `diagram_new` makes one from a description, a Mermaid flowchart (flowcharts only) or a template (three tiers, C4, event driven, CI/CD, network, sequence, ER and more) and lays it out; `diagram_describe` reads it; `diagram_edit` adds boxes and arrows, restyles, groups, moves and lays out; `diagram_lint` and `diagram_preview` check it; `diagram_find_shapes` looks up the editor's icons (AWS, Azure, Kubernetes, flowchart and more; Google Cloud's product icons are pictures in the editor, so that style draws plain boxes in a project and region); `diagram_export` keeps an SVG in `assets/` (it offers no PNG: the diagram editor makes those). Each style (architecture, C4, cloud, Kubernetes, flowchart, sequence, ER, mind map and network) comes with colours, sizes and an automatic layout that works to reduce crossings and keeps boxes on the grid. A step is applied to the diagram as it is when it runs, so what you drew meanwhile is kept, box for box. Agents can still read and write whole XML (`list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`). A change that takes a lot out of the drawing or moves most of its boxes, and any move to the trash, waits for your review. In a chat with changes held back for you, a diagram change is held back like any other and shows in the review before it is applied.
-- **With AI in the app.** The diagram editor's header has **Draw with AI**, which opens the chat about this diagram with "Change this diagram: " ready for you to finish (nothing is sent until you send it); **Check diagram**, which asks the chat at once to look for overlapping boxes, arrows that end nowhere or carry no label, things off the page, too many boxes, crossings, low contrast and unsafe links; and **Tidy**, a menu of the editor's own layouts (flow top to bottom or left to right, tree top to bottom or left to right, radial tree, organic; the tree layouts work only with nothing selected). **Draw with AI** is also in the Diagrams view and in **Insert → Image → Diagram…** on a slide. In the chat, **+ Context → A diagram…** attaches one, and `/` offers **Draw a diagram**, **Explain this diagram** (read only), **Tidy this diagram** and **Check this diagram**. The review of a held-back diagram change shows its picture before and after (**Show XML** shows the file); once you apply it, an open editor reloads, unless it holds work you have not saved, in which case it keeps your work and tells you once. Until the editor next draws it, a diagram an assistant changed shows KastenFlow's draft picture, in which a library icon is a labelled box.
+- **With AI in the app.** The diagram editor's header has **Draw with AI**, which opens the chat about this diagram with "Change this diagram: " ready for you to finish (nothing is sent until you send it); **Check diagram**, which asks the chat at once to look for overlapping boxes, arrows that end nowhere or carry no label, things off the page, too many boxes, crossings, low contrast and unsafe links; and **Tidy**, a menu of the editor's own layouts (flow top to bottom or left to right, tree top to bottom or left to right, radial tree, organic; the tree layouts work only with nothing selected). **Draw with AI** is also in the Diagrams view and in **Insert → Image → Diagram…** on a slide. In the chat, **+ → A diagram…** attaches one, and `/` offers **Draw a diagram**, **Explain this diagram** (read only), **Tidy this diagram** and **Check this diagram**. The review of a held-back diagram change shows its picture before and after (**Show XML** shows the file); once you apply it, an open editor reloads, unless it holds work you have not saved, in which case it keeps your work and tells you once. Until the editor next draws it, a diagram an assistant changed shows KastenFlow's draft picture, in which a library icon is a labelled box.
 
 ## References and papers
 
@@ -457,9 +457,9 @@ AI is optional, and you bring the model.
   browser says the sign-in could not be verified, check the computer's
   date and time first. When you ask someone for help, **Copy report**
   and paste it into your message.
-- **Pick a model, and what it can do.** The model picker lists the models
-  your provider or ChatGPT plan offers (typing a name still works). The
-  sliders button beside it shows only the settings that model takes:
+- **Pick a model, and what it can do.** The model's name in the message
+  box opens a panel with the models your provider or ChatGPT plan offers
+  (typing a name still works). **Generation settings** in it shows only the settings that model takes:
   reasoning effort, a thinking budget, temperature, the longest answer.
   A ChatGPT plan offers reasoning effort alone, marked as tried the first
   time you use it: if OpenAI refuses it, the answer says so, is sent
@@ -480,7 +480,7 @@ AI is optional, and you bring the model.
   for them. A model that cannot use tools at all still answers from what
   you attach, and says so: "This model can answer but cannot change your
   notes."
-- **What a chat used.** The sliders button also shows how many tokens the
+- **What a chat used.** The model's panel also shows how many tokens the
   chat has taken in and written, as the services reported them. The
   numbers stay on this computer.
 - **Poor connections.** A request that meets a busy or rate-limited
@@ -504,41 +504,42 @@ AI is optional, and you bring the model.
   answers, so **Copy report** can go straight into a message. **Refresh**
   reads it again and **Clear** empties it. It is kept on this computer,
   not in your vault.
-- **While you write.** Select text and choose **Ask AI** in the toolbar,
-  or type `/` for **Ask AI…**, **Continue writing** or **Summarize page**;
-  on an empty page, **Ask AI…** drafts it. The answer appears in a preview
-  beside the text: **Replace selection**, **Insert below** (or **Insert**
-  when nothing was selected), **Try again** or
-  **Discard**. Nothing enters the page until you take it, and Ctrl+Z
-  takes it back.
+- **While you write.** Select text and choose **Ask AI** in the toolbar or the
+  right-click menu: **Make it shorter**, **Make it clearer**, **Translate
+  to…**, **Explain**, **Find related notes**, one of your skills, or a question
+  of your own. The answer comes in the chat with **Replace**, **Insert below**
+  and **Copy**. Nothing enters the page until you take it, and Ctrl+Z takes it
+  back; if the text has changed since you asked, nothing is replaced and you
+  are told so. Type `/` in a page for **Ask AI…**, **Continue writing** or
+  **Summarize page**; on an empty page, **Ask AI…** drafts it. Those answer in
+  a preview beside the text, with **Insert**, **Try again** and **Discard**.
 - **Explain.** Select words and choose **Explain** in the toolbar (or
   right-click the selection: it offers Explain, Ask AI, Copy and Cut). The
   answer appears in a read-only panel, for the text nearby or, with a
   switch, the whole page, with **Copy**, **Continue in chat** and
   **Discard**. It explains; it never writes into the page.
-- **The chat** sits at the top right (Ctrl+Shift+A, which also puts the
-  cursor in its box). Drag its left edge to make it wider or narrower, from
-  320 to 720 pixels (the arrow keys work on the edge, and a double-click
-  gives the usual width); in a narrow window it takes the whole area,
-  the pages behind it step aside (a web page too), and **Show page**
-  brings the page back for a moment. A new chat reads only the page you are
-  on: its chip follows the page you are looking at while **Follow active
-  page** is on, **Pin** keeps one, and **+ Context** (or typing `@` or
-  `[[`) adds more, such as a board, a diagram, **Every open page**, or a
-  PDF's pages or highlights. The chips show exactly what will be sent
-  before you send it: they sit in one row above the text, scroll sideways
-  when there are many, and **+ Context** stays beside them. The message
-  box keeps one size: it does not grow as you type (long text scrolls
-  inside it) and it does not change when you make the chat wider or
-  narrower; the **Follow active page** switch sits in the bar under the
-  text. You can **Regenerate** an answer, **Edit and
-  resend** a question, rename a chat, and search the chats in the Chat
-  view. It can create and design pages, add cards and fill whiteboards,
+- **The chat** opens from the round AI button at the lower right, or with
+  Ctrl+Shift+A, which also puts the cursor in its box; the same key folds it
+  again. It opens as a small window over the page, which stays as it is and can
+  still be used, and it goes with you from page to page with the conversation,
+  the words you have not sent and the answer being written. Drag it to another
+  corner, drag its edges to change its size, or use the buttons at its top
+  to **Open at the side** or **Open in the Chat view**: it stays the same
+  conversation. See [The chat panel](chat.md). A new chat reads only the page
+  you are on: its chip follows the page you are looking at while **Follow the page in
+  front** (in the **+** menu) is on, **Pin** keeps one, and **+** (or typing
+  `@` or `[[`) adds more, such as a board, a diagram, a date, **Every open
+  page**, or a PDF's pages or highlights. Type `/` for what the chat can do and
+  for your skills. The chips show exactly what will be sent before you send it,
+  and each can be taken away. The message box grows with what you type, up to
+  eight lines, and then scrolls. You can ask for an answer again, **Edit and
+  resend** a question, and search your chats by name or by what was said in
+  them. It can create and design pages, add cards and fill whiteboards,
   rewrite a section and propose templates. **Ask AI about this page** in a
   page's ••• menu starts a chat about it. Brainstorm on a board, and every
   idea arrives as a card.
 - **Attach text, pictures and files.** Paste into the message box, drop
-  onto it, or choose **+ Context → Attach a file…**. A long paste (over
+  onto it, or choose **+ → Attach a file…**. A long paste (over
   about 2,000 characters or 40 lines) becomes a "Pasted text" chip
   instead of filling the box; open the chip to read it, and **Insert as
   text instead** puts it back. You can also attach a picture (PNG, JPEG,
@@ -598,8 +599,8 @@ AI is optional, and you bring the model.
   make room." For a model that Ollama, LM Studio or vLLM runs,
   KastenFlow asks the program how much the model reads, and tells Ollama
   how much to make room for (up to 32,768 tokens unless you say
-  otherwise). You can set the size yourself with **Reads at once** under
-  the sliders button. For any other server it assumes 100,000 tokens.
+  otherwise). You can set the size yourself with **Reads at once** in the
+  model's **Generation settings**. For any other server it assumes 100,000 tokens.
 - **Chats keep working in the background.** A chat that is working goes
   on when you close the chat, switch to another view or to a deck in
   Slides, or close the window to the tray (the usual **Keep running when
@@ -624,11 +625,12 @@ AI is optional, and you bring the model.
   is listed as **Interrupted**: open it and press **Continue**. It goes
   on from its last step and nothing that already ran runs again; what it
   did before is in History. KastenFlow never deletes a chat on its own,
-  however old or many: archive it first, then choose **Delete this chat…**
-  in the ••• menu beside it, which takes the saved copy off this computer
-  and cannot be undone (a chat with changes waiting asks you to apply or
-  discard them first). What a deleted chat changed in your notes stays in
-  History, and **Save chat** in the same menu first makes a note of the
+  however old or many: **Delete** in the ••• menu beside it moves it to
+  **Archived**, from where it can be brought back. Only there does **Delete
+  this chat…**, or **Delete archived chats…** for all of them, take the saved
+  copy off this computer for good (a chat with changes waiting is left
+  alone). What a chat changed in your notes stays in History, and **Save as a
+  note** in the same menu makes a note of the
   conversation in your vault if you want to keep its words there. The
   attachments of all the chats in a vault share 200 MB on this computer:
   when that is used up a new attachment is refused with a sentence, and
@@ -648,15 +650,14 @@ AI is optional, and you bring the model.
   the chat's steps on the files as they are now and lists any step it had
   to leave out. A rename, a move, the trash, a rewrite of a whole note, a
   tag schema or a template is never run in a preview: it goes to Review as
-  a proposal for you to accept or reject. Choose **Apply directly** in the
-  chat's ••• menu to have its changes saved as it makes them. Changes you
+  a proposal for you to accept or reject. Choose **Apply directly** under
+  *Changes to your notes* in the model's panel to have its changes saved as it makes them. Changes you
   have not applied are kept with the chat, so they are still waiting
   after you close and open KastenFlow (they live in the vault's cache
   folder, never in your notes), and the search and the chips see your
   notes as they are, not the waiting changes. Agents connected over MCP
   are not affected.
-- **Look only.** The chat's ••• menu also has **Look only**:
-  the chat reads your notes and has no tool that changes anything, a
+- **Look only.** The same list has **Look only**: the chat reads your notes and has no tool that changes anything, a
   coding agent such as Claude Code included. Changes that were waiting
   stay for you to apply or discard.
 - **Check an answer.** When an answer links to a page that is not in your

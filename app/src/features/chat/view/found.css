@@ -121,9 +121,9 @@
   }
 }
 
-/* The settings popover: what the chat used and what its model cannot do. */
-.kasten-chat-settings .kasten-chat-setting-fact {
-  margin: 0;
+/* The model's panel: what the chat used and what its model cannot do. */
+.kasten-chat-model-menu .kasten-chat-setting-fact {
+  margin: 4px 8px;
   color: var(--notion-text-3);
   font-size: var(--text-12);
   line-height: 1.45;

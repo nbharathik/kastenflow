@@ -33,6 +33,8 @@ import { LinksContext, linksFor } from "../view/links";
 import { MessageList } from "../view/MessageList";
 import { AdoptFailed } from "../view/AdoptFailed";
 import { WaitingNotice } from "../view/WaitingNotice";
+import { PartBoundary } from "../view/PartBoundary";
+import { SessionBar } from "../view/SessionBar";
 import { WriteMenu } from "../view/WriteMenu";
 import { addBlockContext, freshThreadOfPage, newThreadOfPage, noteOfPanel, retryPageThread, threadOfPage, type Resolved } from "./page-thread";
 import { closeAiPanel, usePanels, type PanelEntry } from "./state";
@@ -195,6 +197,9 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
               </LinksContext.Provider>
               <div className="kasten-chat-foot">
                 <WaitingNotice thread={thread} />
+                <PartBoundary of={thread} name="undo bar">
+                  <SessionBar thread={thread} />
+                </PartBoundary>
                 <ChangeSetBar thread={thread} />
                 <Composer key={thread.id} ref={composer} id={thread.id} page={note ?? null} autoFocus ask="Ask about this page…" showFollow={false} />
               </div>

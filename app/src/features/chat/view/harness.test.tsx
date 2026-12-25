@@ -191,13 +191,13 @@ describe("the list of threads", () => {
     act(() => chat.emit({ chat: c, turn: "turn-3", kind: "done" }));
     render(<ThreadList active={a} />);
     const list = screen.getByRole("complementary", { name: "Chats" });
-    const row = (name: string) => within(list).getByRole("button", { name }).closest("li") as HTMLElement;
+    const row = (name: string) => within(list).getByText(name, { selector: ".ui-row-title" }).closest("[data-row]") as HTMLElement;
     expect(row("Alpha").textContent).toContain("Working");
     expect(row("Beta").textContent).toContain("Paused");
     expect(row("Gamma").textContent).toContain("Done");
     expect(within(row("Gamma")).getByRole("img", { name: "Not seen yet" })).toBeTruthy();
-    // The state is in the name's description, not its name: the buttons keep their names.
-    expect(within(list).getByRole("button", { name: "Beta" }).getAttribute("aria-description")).toBe("Paused");
+    expect(row("Beta").getAttribute("aria-description")).toBe("Paused");
+    expect(row("Alpha").getAttribute("aria-description")).toBe("Open now, Working");
     // Opened, it is seen: nothing says Done any more.
     act(() => void useUnread.getState().view(c));
     expect(row("Gamma").textContent).not.toContain("Done");
@@ -221,8 +221,8 @@ describe("the list of threads", () => {
     await useChat.getState().loadSaved();
     render(<ThreadList active={id} />);
     const list = screen.getByRole("complementary", { name: "Chats" });
-    const kept = within(list).getByRole("button", { name: "Plan the trip" });
-    expect(kept.closest("li")!.textContent).toContain("Interrupted");
+    const kept = within(list).getByText("Plan the trip").closest("[data-row]") as HTMLElement;
+    expect(kept.textContent).toContain("Interrupted");
     await act(async () => fireEvent.click(kept));
     await act(async () => {});
     expect(useChat.getState().active).toBe("old");

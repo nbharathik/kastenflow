@@ -1,16 +1,15 @@
-// The thread's generation settings, in a popover beside the model: only the
-// controls the model takes (capabilities.ts), so a ChatGPT plan model shows
-// no temperature and a local server no reasoning. Each is optional; left
-// empty, the provider's own default applies. Under them, what the chat has
-// used so far, when its provider says.
+// The thread's generation settings, behind "Generation settings" in the model's
+// panel: only the controls the model takes (capabilities.ts), so a ChatGPT
+// plan model shows no temperature and a local server no reasoning. Each is
+// optional; left empty, the provider's own default applies. Under them, what
+// the chat has used so far, when its provider says.
 
 import "./found.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import { Segmented } from "../../../ui/Segmented";
-import { Popup } from "../../pages/page/Popup";
 import { allowed, anyControl, capabilitiesOf, NOTHING, type Allowed, type ModelCapabilities, type Range } from "../capabilities";
 import { learnedEffort, savedSettings, type ModelChoice } from "../prefs";
 import { describe, EFFORT_LABELS, inRange, isSet, setting } from "../settings";
@@ -136,7 +135,7 @@ export function AdvancedPopover({ thread, choice, agent = false }: { thread: Com
   useChat((s) => s.learned);
   const used = useChat((s) => s.threads[thread.id]?.used);
   const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const settings = settingsOf(thread, choice);
   const controls = agent ? NOTHING : allowed(caps, settings, learnedEffort(choice.provider, choice.model));
   const any = anyControl(controls);
@@ -146,34 +145,33 @@ export function AdvancedPopover({ thread, choice, agent = false }: { thread: Com
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        className="kasten-chat-model-button kasten-chat-settings-button"
-        aria-label="Generation settings"
-        aria-expanded={open}
-        title={summary ? `Generation settings: ${summary}` : "Generation settings"}
-        data-set={isSet(settings) ? "" : undefined}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Icon name="sliders" className="size-3.5" />
-      </button>
-      {open && (
-        <Popup label="Generation settings" anchor={button} onClose={() => setOpen(false)} className="kasten-chat-model-menu kasten-chat-settings">
-          <p className="kasten-chat-setting-head">
-            {agent ? choice.provider : choice.model}
-            {any && <small>Only what this model takes. Left empty, {choice.provider} decides.</small>}
-          </p>
-          {reads && <p className="kasten-chat-setting-fact">This model can answer but cannot change your notes.</p>}
+      {any && (
+        <button
+          type="button"
+          className="kasten-chat-model-manage kasten-chat-settings-button"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          title={summary ? `Generation settings: ${summary}` : undefined}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <Icon name={open ? "chevron-up" : "chevron-down"} className="size-3.5" />
+          <span>Generation settings</span>
+          {summary && !open && <small aria-hidden="true">{summary}</small>}
+        </button>
+      )}
+      {any && open && (
+        <div id={id} role="group" aria-label="Generation settings" className="kasten-chat-settings">
+          <small>Only what this model takes. Left empty, {choice.provider} decides.</small>
           <Controls caps={caps} controls={controls} settings={settings} change={(next) => useChat.getState().setSettings(thread.id, next)} />
-          {any && isSet(settings) && (
+          {isSet(settings) && (
             <button type="button" className="kasten-chat-model-manage" onClick={() => useChat.getState().setSettings(thread.id, {})}>
               Use the defaults
             </button>
           )}
-          {used && <p className="kasten-chat-setting-fact">{usedLine(used)}</p>}
-        </Popup>
+        </div>
       )}
+      {reads && <p className="kasten-chat-setting-fact">This model can answer but cannot change your notes.</p>}
+      {used && <p className="kasten-chat-setting-fact">{usedLine(used)}</p>}
     </>
   );
 }
