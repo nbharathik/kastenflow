@@ -27,6 +27,7 @@ pub(crate) enum Warn {
     LeftAlone,
     Edited,
     NotText,
+    Unreadable,
     TooBig,
     Elsewhere,
     Hidden,
@@ -246,7 +247,17 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
             "{} changed in the folder and here since the last import. What is here stays as it is; look in the folder for the rest: {list}.",
             plural(n, "note", "notes")
         ),
-        Warn::NotText => format!("{notes} {is} not UTF-8 text and {was} left out: {list}."),
+        Warn::NotText => format!(
+            "{} not UTF-8 text, so no page was made of {}. {} kept with the project's files as {}: {list}.",
+            plural(n, "file is", "files are"),
+            if many { "them" } else { "it" },
+            if many { "They are" } else { "It is" },
+            if many { "they are" } else { "it is" }
+        ),
+        Warn::Unreadable => format!(
+            "{} could not be read on this computer and {was} left out: {list}.",
+            plural(n, "file", "files")
+        ),
         Warn::TooBig => format!(
             "{} over {} MB {was} left out: {list}.",
             plural(n, "file", "files"),
@@ -269,7 +280,7 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
             plural(n, "web page holds", "web pages hold")
         ),
         Warn::LostRelations => format!(
-            "{} of a database to a page that is not here. The name stands as text on the row's page: {list}.",
+            "{} from a row to a page that is not here. The name stands as text on the row's page: {list}.",
             plural(n, "link leads", "links lead")
         ),
         Warn::PropertyLinks => format!(
@@ -286,8 +297,11 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
             plural(n, "tag", "tags")
         ),
         Warn::BadBoard => format!(
-            "{} {is} not valid JSON Canvas and {was} left out: {list}.",
-            plural(n, "canvas", "canvases")
+            "{} {is} damaged, so no whiteboard was made of {}. {} kept with the project's files as {}: {list}.",
+            plural(n, "canvas", "canvases"),
+            if many { "them" } else { "it" },
+            if many { "They are" } else { "It is" },
+            if many { "they are" } else { "it is" }
         ),
         Warn::LostBlocks => format!(
             "{} to a block that is not in the folder; the reference stays as it was written: {list}.",

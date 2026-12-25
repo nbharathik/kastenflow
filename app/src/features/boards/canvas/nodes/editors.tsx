@@ -44,7 +44,11 @@ function useTyped(initial: string, done: { current: boolean }, save: (text: stri
   }, [board, done]);
   /** What the field had when it was opened, when the board has something else by now: for giving up what was typed. */
   const before = () => (kept.current === opened.current ? null : opened.current);
-  return { typed, before };
+  const type = (text: string) => {
+    typed.current = text;
+    board?.words.typed();
+  };
+  return { type, before };
 }
 
 /** Leaves the field for the board, so the board's keys work again. */
@@ -59,7 +63,7 @@ export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onD
   const [opened] = useState(text);
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
-  const { typed, before } = useTyped(text, done, onDone, onPut);
+  const { type, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     const el = field.current;
     if (!el) return;
@@ -81,7 +85,7 @@ export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onD
       className="kasten-sticky-editor nodrag nowheel nopan"
       onChange={(e) => {
         setValue(e.target.value);
-        typed.current = e.target.value;
+        type(e.target.value);
       }}
       onBlur={finish}
       onKeyDown={(e) => {
@@ -117,7 +121,7 @@ export function LineEditor({ text, label, placeholder, className = "", onDone, o
   const [opened] = useState(text);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-  const { typed, before } = useTyped(text, done, onDone, onPut);
+  const { type, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
@@ -136,7 +140,7 @@ export function LineEditor({ text, label, placeholder, className = "", onDone, o
       className={`kasten-line-editor nodrag nopan ${className}`}
       onChange={(e) => {
         setValue(e.target.value);
-        typed.current = e.target.value;
+        type(e.target.value);
       }}
       onBlur={() => finish(value !== opened)}
       onKeyDown={(e) => {

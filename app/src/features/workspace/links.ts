@@ -5,6 +5,7 @@
 // rewrites a link that would go elsewhere so it goes where it went.
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { isPagePath, withoutPageEnding } from "../../lib/vault/note-name";
 
 export interface LinkParts {
   target: string;
@@ -24,10 +25,9 @@ export function linkParts(inner: string): LinkParts {
   };
 }
 
-/** A path as a link names it: lowercase, without `.md`. */
+/** A path as a link names it: lowercase, without the ending of a page. */
 export function pathKey(path: string): string {
-  const lower = path.trim().toLowerCase();
-  return lower.endsWith(".md") ? lower.slice(0, -3) : lower;
+  return withoutPageEnding(path.trim().toLowerCase());
 }
 
 export const titleKey = (title: string) => title.trim().toLowerCase();
@@ -57,7 +57,9 @@ export class Directory {
   constructor(notes: readonly NoteMeta[]) {
     for (const note of notes) {
       if (isTemplate(note)) continue;
-      this.paths.set(pathKey(note.path), note);
+      // Of `a.md` and `a.markdown` the first keeps the short name, as in the core.
+      const at = pathKey(note.path);
+      if (!this.paths.has(at) || note.path.endsWith(".md")) this.paths.set(at, note);
       const key = titleKey(note.title);
       const list = this.titles.get(key);
       if (list) list.push(note);
@@ -79,7 +81,7 @@ export class Directory {
   /** Where a link to `target`, written at `from`, goes. */
   resolve(target: string, from: Place): Resolution {
     const wanted = target.trim();
-    if (wanted.includes("/") || wanted.toLowerCase().endsWith(".md")) {
+    if (wanted.includes("/") || isPagePath(wanted)) {
       const note = this.note(wanted);
       if (note) return { note };
     }
@@ -101,7 +103,7 @@ export class Directory {
     const found = linkable(note.title) ? this.resolve(note.title, from) : null;
     if (found && "note" in found && found.note.path === note.path) return { target: note.title.trim(), alias: null };
     const shown = note.title.replace(/[[\]|]/g, "").trim();
-    return { target: note.path.replace(/\.md$/, ""), alias: shown || null };
+    return { target: withoutPageEnding(note.path), alias: shown || null };
   }
 
   /** A link's inner text for `note`, written at `from`: `Title` or `path|Title`. */

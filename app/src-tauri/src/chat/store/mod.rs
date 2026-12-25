@@ -15,6 +15,7 @@
 pub mod disk;
 mod record;
 pub(crate) mod remove;
+mod search;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -28,6 +29,7 @@ use disk::{Unread, read_json, write_atomic};
 pub use record::{
     Head, MAX_UI_BYTES, Record, Status, ThreadSummary, VERSION, title_from, valid_id,
 };
+pub use search::Said;
 
 const HEAD: &str = ".head.json";
 

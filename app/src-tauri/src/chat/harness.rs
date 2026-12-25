@@ -11,7 +11,7 @@ use super::AttachKind;
 use super::attach::AttachmentInfo;
 use super::budget::ChatBudgets;
 use super::state::ChatState;
-use super::store::ThreadSummary;
+use super::store::{Said, ThreadSummary};
 use super::threads::{AdoptFailed, ChatUsage, Loaded, StateOf};
 use crate::commands::assets::percent_decode;
 use crate::commands::notes::OpenVault;
@@ -21,6 +21,12 @@ use crate::commands::notes::OpenVault;
 #[tauri::command(async)]
 pub fn chat_threads(state: State<'_, ChatState>) -> Vec<ThreadSummary> {
     state.chats.list()
+}
+
+/// The saved chats in which these words were said, each with the line around them.
+#[tauri::command(async)]
+pub fn chat_search(state: State<'_, ChatState>, query: String) -> Vec<Said> {
+    state.chats.search(&query)
 }
 
 /// A saved thread, brought back so it can be read, sent to and continued.

@@ -14,7 +14,7 @@ pub enum Ref {
     Name(String),
 }
 
-fn has_scheme(link: &str) -> bool {
+pub(crate) fn has_scheme(link: &str) -> bool {
     let mut chars = link.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphabetic())
         && link
@@ -107,7 +107,7 @@ fn closing_bracket(text: &str) -> Option<usize> {
 /// The destination of a link whose text is `after` the `(`: in angle
 /// brackets, or up to a space or the closing parenthesis. A link that is
 /// never closed by a `)` names nothing.
-fn destination(after: &str) -> Option<&str> {
+pub(crate) fn destination(after: &str) -> Option<&str> {
     let after = after.trim_start();
     let (dest, rest) = if let Some(inner) = after.strip_prefix('<') {
         let end = inner.find('>')?;

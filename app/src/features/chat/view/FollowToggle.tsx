@@ -1,5 +1,5 @@
-// "Follow active page", as a compact switch in the message box's bar: whether
-// the thread's page chip changes with the page in front.
+// "Follow the page in front", at the foot of the "+" menu: whether the
+// thread's page chip changes with the page being looked at.
 
 import { Icon } from "../../../ui/Icon";
 import { useChat } from "../store";
@@ -10,14 +10,15 @@ export function FollowToggle({ thread }: { thread: ComposerThread }) {
   return (
     <button
       type="button"
-      role="switch"
+      role="menuitemcheckbox"
       aria-checked={follow}
-      aria-label="Follow active page"
       className="kasten-chat-follow"
-      title={follow ? "Following the page you are looking at: the first chip changes with it. Press to keep what it names." : "Not following: the first chip stays as it is. Press to follow the page you are looking at."}
+      title={follow ? "The first chip changes with the page you are looking at. Press to keep the one it names." : "The first chip stays as it is. Press to follow the page you are looking at."}
       onClick={() => useChat.getState().setFollow(thread.id, !follow)}
     >
-      <Icon name="link" className="size-3.5" />
+      <Icon name="link" className="size-4" />
+      <span className="kasten-chat-menu-label">Follow the page in front</span>
+      {follow && <Icon name="check" className="size-4" />}
     </button>
   );
 }

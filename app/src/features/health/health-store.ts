@@ -5,8 +5,10 @@
 
 import { create } from "zustand";
 
+import { keepSame } from "../../lib/keep-same";
 import type { ActivityFacts, Health } from "../../lib/vault/health-types";
 import type { VerifyReport } from "../../lib/vault/types";
+import { tellAway } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 
 interface HealthState {
@@ -54,7 +56,8 @@ export const useHealth = create<HealthState>()((set, get) => ({
       // What went wrong with a file of KastenFlow's own and was put right is said once.
       const told = get().activity?.notices ?? [];
       for (const notice of activity.notices ?? []) if (!told.includes(notice)) useWorkspace.getState().toast(notice);
-      set({ activity });
+      set({ activity: keepSame(get().activity, activity) });
+      tellAway(activity);
     } catch {
       // Keep the last reading; the next beat tries again.
     }

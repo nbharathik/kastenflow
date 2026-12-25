@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { focusComposer } from "../keys";
+import { focusComposer } from "../focus";
 
 function box(parent: HTMLElement): HTMLTextAreaElement {
   const area = document.createElement("textarea");

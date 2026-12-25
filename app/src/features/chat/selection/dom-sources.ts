@@ -13,51 +13,81 @@ import { registerSelectionSource, type SelectionSnapshot } from "./sources";
 
 const elementOf = (node: Node | null): Element | null => (node instanceof Element ? node : (node?.parentElement ?? null));
 
+/** Where a selection starts and what it says; no words for a caret. */
+export interface Spot {
+  node: Node | null;
+  text: string;
+}
+
+/** The document's selection now. */
+function spotNow(): Spot | null {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  return { node: selection.anchorNode, text: selection.isCollapsed ? "" : selection.toString() };
+}
+
 /** The element matching `selector` that holds the start of the selection, when it is shown. */
-function holder(selection: Selection, selector: string): HTMLElement | null {
-  const found = elementOf(selection.anchorNode)?.closest<HTMLElement>(selector) ?? null;
+function holder(spot: Spot, selector: string): HTMLElement | null {
+  const found = elementOf(spot.node)?.closest<HTMLElement>(selector) ?? null;
   return found && isShown(found) ? found : null;
 }
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "") || path;
 
-/** The heading above the selection in a page: the nearest earlier block that is one. */
-function headingAbove(from: Element, editor: Element): string | undefined {
+/** The top-level block of the page that holds `from`. */
+function blockAround(from: Element, editor: Element): Element | null {
   const root = editor.querySelector(".ProseMirror");
   let block: Element | null = from;
   while (block && block.parentElement !== root) block = block.parentElement;
-  for (let b = block; b; b = b.previousElementSibling) {
+  return block;
+}
+
+/** The heading above the selection in a page: the nearest earlier block that is one. */
+function headingAbove(from: Element, editor: Element): string | undefined {
+  for (let b = blockAround(from, editor); b; b = b.previousElementSibling) {
     if (/^H[1-6]$/.test(b.tagName)) return b.textContent?.trim() || undefined;
   }
   return undefined;
 }
 
-function pageSelection(): SelectionSnapshot | null {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const editor = holder(selection, ".kasten-page-editor");
+/** The page editor a spot is in, its file and its name. */
+function pageOf(spot: Spot): { editor: HTMLElement; path: string; title: string } | null {
+  const editor = holder(spot, ".kasten-page-editor");
   // Only the page in the focused pane, or the only pane: the path is the active tab's.
   if (!editor || !editor.closest(".kasten-pane") || !inFocusedPane(editor)) return null;
   const path = activePath();
   if (!path) return null;
   const note = noteAt(useWorkspace.getState().notes, path);
-  const heading = headingAbove(elementOf(selection.anchorNode) ?? editor, editor);
-  return { source: { kind: "page", path }, text: selection.toString(), ...(heading ? { heading } : {}), title: note ? titleOf(note) : baseName(path) };
+  return { editor, path, title: note ? titleOf(note) : baseName(path) };
 }
 
-function pdfSelection(): SelectionSnapshot | null {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const page = holder(selection, ".kasten-reader .kasten-pdf-page");
+/** The top-level block of the page with the cursor, and its words. */
+export function blockOf(spot: Spot | null = spotNow()): { element: Element; snapshot: SelectionSnapshot } | null {
+  const page = spot && pageOf(spot);
+  const element = page && blockAround(elementOf(spot.node) ?? page.editor, page.editor);
+  if (!element) return null;
+  const heading = headingAbove(element, page.editor);
+  return { element, snapshot: { source: { kind: "page", path: page.path }, text: element.textContent ?? "", ...(heading ? { heading } : {}), title: page.title } };
+}
+
+function pageSelection(spot = spotNow()): SelectionSnapshot | null {
+  const page = spot?.text ? pageOf(spot) : null;
+  if (!spot || !page) return null;
+  const heading = headingAbove(elementOf(spot.node) ?? page.editor, page.editor);
+  return { source: { kind: "page", path: page.path }, text: spot.text, ...(heading ? { heading } : {}), title: page.title };
+}
+
+function pdfSelection(spot = spotNow()): SelectionSnapshot | null {
+  if (!spot?.text) return null;
+  const page = holder(spot, ".kasten-reader .kasten-pdf-page");
   const place = activePlace();
   if (!page || place?.view !== "highlights" || !place.path) return null;
-  return { source: { kind: "pdf", path: place.path, id: page.dataset.page }, text: selection.toString(), title: baseName(place.path) };
+  return { source: { kind: "pdf", path: place.path, id: page.dataset.page }, text: spot.text, title: baseName(place.path) };
 }
 
-function slideSelection(): SelectionSnapshot | null {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const box = holder(selection, ".ks-text-layer[data-editing]");
+function slideSelection(spot = spotNow()): SelectionSnapshot | null {
+  if (!spot?.text) return null;
+  const box = holder(spot, ".ks-text-layer[data-editing]");
   const place = activePlace();
   if (!box || place?.view !== "slides" || !place.path) return null;
   // The stage the box is on says which slide it is (the Slides editor sets `data-slide-number`, counting from 1).
@@ -66,11 +96,14 @@ function slideSelection(): SelectionSnapshot | null {
   const deck = baseName(place.path);
   return {
     source: { kind: "slide", path: place.path, id: box.dataset.editing },
-    text: selection.toString(),
+    text: spot.text,
     ...(where ? { heading: `Slide ${where}` } : {}),
     title: where ? `${deck}, slide ${where}` : deck,
   };
 }
+
+/** What a selection that is over now said, by where it was: the cursor may have gone on to the chat's box before the chat was there. */
+export const selectionAt = (spot: Spot): SelectionSnapshot | null => slideSelection(spot) ?? pdfSelection(spot) ?? pageSelection(spot);
 
 let registered = false;
 
@@ -78,7 +111,7 @@ let registered = false;
 export function registerBuiltinSources(): void {
   if (registered) return;
   registered = true;
-  registerSelectionSource("page", pageSelection);
-  registerSelectionSource("pdf", pdfSelection);
-  registerSelectionSource("slide", slideSelection);
+  registerSelectionSource("page", () => pageSelection());
+  registerSelectionSource("pdf", () => pdfSelection());
+  registerSelectionSource("slide", () => slideSelection());
 }
