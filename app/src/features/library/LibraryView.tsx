@@ -1,22 +1,28 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import "./library.css";
+
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
+import { RowList } from "../../ui/RowList";
 import { Segmented, type Choice } from "../../ui/Segmented";
+import type { OpenEvent } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { savedSearch } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
 import { useAgentMarked } from "../review/agent-marked";
+import { PageRowMenu } from "../tags/views/list/PageRowMenu";
 import { titleOf } from "../workspace/names";
 import { captureCard } from "../workspace/capture-card";
+import { dragNotes } from "../workspace/drag";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { BulkBar } from "./BulkBar";
 import { searchedWords, usePageJump } from "../workspace/page/jump";
 import { usePlaceState } from "../workspace/place-state";
-import { CardGrid, type OpenEvent } from "./CardGrid";
+import { CardGrid } from "./CardGrid";
 import { CardTable } from "./CardTable";
 import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
@@ -27,9 +33,8 @@ import { isMac } from "../shortcuts/keymap";
 import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
-import { clickAction, selectRange, toggle } from "./selection";
-
-export type { OpenEvent };
+import { toggle } from "./selection";
+import { useCardList } from "./use-card-list";
 
 /** Cards drawn at once; "Show more" adds as many again. */
 const PAGE = 200;
@@ -48,11 +53,10 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const [prefs, setPrefs] = useLibraryPrefs();
   const [query, setQuery] = usePlaceState("query", "");
   const [selected, setSelected] = usePlaceState<ReadonlySet<string>>("selected", () => new Set());
-  const [anchor, setAnchor] = useState<string | null>(null);
   // "Save as collection" asks for a name over the Library.
   const [saving, setSaving] = useState(false);
   const search = useRef<HTMLInputElement>(null);
-  const content = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const { filters, sort, mode, group } = prefs;
   // "This week" and the week groups start on the day Settings → Calendar says.
   const weekStart = usePrefs((s) => s.weekStart);
@@ -96,38 +100,50 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // Only shown cards count as selected, so an action never touches a hidden one.
   const chosen = useMemo(() => shown.filter((r) => selected.has(r.path)), [shown, selected]);
   const chosenPaths = useMemo(() => new Set(chosen.map((r) => r.path)), [chosen]);
+  const shownPaths = useMemo(() => new Set(shown.map((r) => r.path)), [shown]);
 
-  const open = useCallback(
-    (path: string, event: OpenEvent) => {
-      // A page found by search opens at the first match, with the words marked.
+  /** A page found by search opens at the first match, with the words marked. */
+  const markWords = useCallback(
+    (path: string) => {
       const find = searchedWords(typed);
       if (find.length > 0) usePageJump.setState({ jump: { path, find, at: Date.now() } });
+    },
+    [typed],
+  );
+  const open = useCallback(
+    (path: string, event: OpenEvent) => {
+      markWords(path);
       if (onOpen) onOpen(path, event);
       else useWorkspace.getState().openPath(path);
     },
-    [onOpen, typed],
+    [onOpen, markWords],
   );
-  const pick = useCallback(
-    (path: string, range: boolean) => {
-      setSelected((current) => (range ? selectRange(current, shown.map((r) => r.path), anchor, path) : toggle(current, path)));
-      setAnchor(path);
-    },
-    [shown, anchor],
-  );
-  const onCardClick = useCallback(
-    (path: string, event: MouseEvent<HTMLElement>) => {
-      const action = clickAction(event, chosen.length > 0);
-      if (action === "open") open(path, event);
-      else pick(path, action === "range");
-    },
-    [chosen.length, open, pick],
-  );
-  const onCheck = useCallback((path: string, event: MouseEvent<HTMLElement>) => pick(path, event.shiftKey && anchor !== null), [pick, anchor]);
-  const selectAll = useCallback(() => setSelected(new Set(shown.map((r) => r.path))), [shown]);
-  const clear = useCallback(() => {
-    setSelected(new Set());
-    setAnchor(null);
-  }, []);
+  const selectAll = useCallback(() => setSelected(new Set(shown.map((r) => r.path))), [shown, setSelected]);
+  const clear = useCallback(() => setSelected(new Set()), [setSelected]);
+  const focusSearch = () => {
+    search.current?.focus();
+    search.current?.select();
+  };
+  const { keys, asked: acts, menuAt, closeMenu, onClick } = useCardList({
+    box: content,
+    mode,
+    groups: drawn,
+    grouped: group !== "none",
+    picked: chosenPaths,
+    shown: shownPaths,
+    setSelected,
+    onPickAll: selectAll,
+    onOpen: open,
+    onBeside: markWords,
+    onFold,
+    onFilter: focusSearch,
+    titleOf: (path) => visible.find((r) => r.path === path)?.title ?? "",
+  });
+  // A picked card drags all that are picked; another one drags itself.
+  const onDragStart = (event: DragEvent<HTMLElement>) => {
+    const path = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+    if (path) dragNotes(event, chosenPaths.has(path) ? [...chosenPaths] : [path]);
+  };
   const done = useCallback(() => {
     clear();
     reload();
@@ -189,13 +205,17 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape" && query) {
-                  // The first Esc empties the box; the next one reaches the selection.
+                if (event.key === "Escape" && (query || chosen.length > 0)) {
+                  // The first Esc empties the box; the next one lets go of what is picked.
+                  event.preventDefault();
                   event.stopPropagation();
-                  setQuery("");
+                  if (query) setQuery("");
+                  else clear();
                 } else if (event.key === "ArrowDown") {
                   event.preventDefault();
-                  content.current?.querySelector<HTMLElement>("[data-library-item]")?.focus();
+                  keys.press({ type: "go", to: "first" });
+                  keys.byKeys(true);
+                  keys.focus();
                 } else if (event.key === "Enter" && visible[0]) open(visible[0].path, event);
               }}
               placeholder="Find a card…"
@@ -218,7 +238,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         </div>
       </div>
 
-      <section ref={content} aria-label="Results" className="flex-1 pb-12 pt-1">
+      <section aria-label="Results" className="flex-1 pb-12 pt-1">
+        <div ref={content} aria-hidden="true" />
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
@@ -241,39 +262,25 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
           <p className="mt-16 text-center text-14 text-muted">Searching the full text…</p>
         ) : matched.length === 0 ? (
           <NoMatch onClear={clearAll} />
-        ) : mode === "grid" ? (
-          <CardGrid
-            groups={drawn}
-            grouped={group !== "none"}
-            onFold={onFold}
-            selected={chosenPaths}
-            stats={stats}
-            hits={hits}
-            words={parsed.words}
-            tagColors={tagColors}
-            marked={marked}
-            onCardClick={onCardClick}
-            onCheck={onCheck}
-            onPick={pick}
-            onOpen={open}
-            onSelectAll={selectAll}
-          />
         ) : (
-          <CardTable
-            groups={drawn}
-            grouped={group !== "none"}
-            onFold={onFold}
-            selected={chosenPaths}
-            stats={stats}
-            tagColors={tagColors}
-            marked={marked}
-            words={parsed.words}
-            sort={sort}
-            onSort={sortBy}
-            onRowClick={onCardClick}
-            onCheck={onCheck}
-            onCheckAll={() => (visible.every((r) => chosenPaths.has(r.path)) ? clear() : selectAll())}
-          />
+          <RowList key={mode} label="Cards" keys={keys} still onClick={onClick} onDragStart={onDragStart} onMouseDown={noTextMarks}>
+            {mode === "grid" ? (
+              <CardGrid groups={drawn} grouped={group !== "none"} stats={stats} hits={hits} words={parsed.words} tagColors={tagColors} marked={marked} />
+            ) : (
+              <CardTable
+                groups={drawn}
+                grouped={group !== "none"}
+                selected={chosenPaths}
+                stats={stats}
+                tagColors={tagColors}
+                marked={marked}
+                words={parsed.words}
+                sort={sort}
+                onSort={sortBy}
+                onCheckAll={() => (visible.every((r) => chosenPaths.has(r.path)) ? clear() : selectAll())}
+              />
+            )}
+          </RowList>
         )}
         {shown.length > visible.length && (
           <div className="mt-8 flex flex-col items-center gap-2">
@@ -291,11 +298,15 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         )}
       </section>
 
-      <BulkBar rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
+      {menuAt && <PageRowMenu at={menuAt} asked={acts} onClose={closeMenu} />}
+      <BulkBar keys={keys} asked={acts} rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );
 }
+
+/** Shift+click picks a run of cards; it does not mark their text. */
+const noTextMarks = (event: MouseEvent) => event.shiftKey && event.preventDefault();
 
 const MODES: Choice<Mode>[] = [
   { value: "grid", label: "Grid", icon: "gallery" },

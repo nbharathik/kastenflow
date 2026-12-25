@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
-import { openMenuHandlers } from "../../shell/open-menu";
-import { dragNotes } from "../workspace/drag";
+import { useRowState } from "../../ui/Row";
+import { useRowList } from "../../ui/RowList";
+import { useListState } from "../../ui/useListKeys";
 import { kindLabel, type Row, type Sort, type SortKey } from "./filters";
 import { GroupHeading } from "./GroupHeading";
 import { shownRows, type Group } from "./groups";
@@ -15,7 +16,6 @@ export interface CardTableProps {
   groups: readonly Group[];
   /** Whether the groups have headings, which fold them. */
   grouped: boolean;
-  onFold(key: string): void;
   selected: ReadonlySet<string>;
   stats: ReadonlyMap<string, NoteStats> | null;
   tagColors: Record<string, string>;
@@ -25,9 +25,6 @@ export interface CardTableProps {
   words: readonly string[];
   sort: Sort;
   onSort(key: SortKey): void;
-  /** A click on a row or its title, with its keys: open, toggle or extend. */
-  onRowClick(path: string, event: MouseEvent<HTMLElement>): void;
-  onCheck(path: string, event: MouseEvent<HTMLElement>): void;
   /** The header checkbox: everything shown, or nothing. */
   onCheckAll(): void;
 }
@@ -48,8 +45,9 @@ const COLUMNS: { key: SortKey; label: string; width: string; right?: boolean }[]
 ];
 
 /** Every note as a row, under foldable headings when grouped: click a header
- * to sort, tick rows to act on them together. */
-export function CardTable({ groups, grouped, onFold, selected, stats, tagColors, marked, words, sort, onSort, onRowClick, onCheck, onCheckAll }: CardTableProps) {
+ * to sort, tick rows to act on them together. It stands in a RowList, which has
+ * the keys and the clicks and is the grid that these are the rows of. */
+export function CardTable({ groups, grouped, selected, stats, tagColors, marked, words, sort, onSort, onCheckAll }: CardTableProps) {
   const rows = useMemo(() => shownRows(groups), [groups]);
   const all = rows.length > 0 && rows.every((r) => selected.has(r.path));
   const some = !all && rows.some((r) => selected.has(r.path));
@@ -60,14 +58,14 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
 
   return (
     <div className="@container overflow-x-auto rounded-xl border border-line bg-raised shadow-card">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-13" aria-label="Cards">
-        <thead>
-          <tr className="border-b border-line bg-panel/70 text-left text-12 text-muted">
-            <th className="w-11 py-2 pl-4 pr-2 font-medium">
+      <table className="w-full min-w-[640px] table-fixed border-collapse text-13" role="presentation">
+        <thead role="rowgroup">
+          <tr role="row" className="border-b border-line bg-panel/70 text-left text-12 text-muted">
+            <th role="columnheader" className="w-11 py-2 pl-4 pr-2 font-medium">
               <input
                 ref={header}
                 type="checkbox"
-                aria-label="Select all shown"
+                aria-label="Pick all shown"
                 checked={all}
                 onChange={onCheckAll}
                 className="size-3.5 cursor-pointer accent-accent"
@@ -78,6 +76,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
               return (
                 <th
                   key={column.key}
+                  role="columnheader"
                   aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
                   className={`${column.width} py-1.5 pr-3 font-medium ${column.right ? "text-right" : ""}`}
                 >
@@ -95,16 +94,16 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
           </tr>
         </thead>
         {groups.map((group) => (
-          <tbody key={group.key}>
+          <tbody key={group.key} role="rowgroup" aria-label={group.label || undefined}>
             {grouped && (
-              <tr>
-                <th colSpan={COLUMNS.length + 1} scope="colgroup" className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
-                  <GroupHeading group={group} tagColors={tagColors} onFold={onFold} />
+              <tr role="presentation">
+                <th role="presentation" colSpan={COLUMNS.length + 1} className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
+                  <GroupHeading group={group} tagColors={tagColors} />
                 </th>
               </tr>
             )}
             {group.rows.map((row) => (
-              <TableRow key={row.path} row={row} on={selected.has(row.path)} selected={selected} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} onRowClick={onRowClick} onCheck={onCheck} />
+              <TableRow key={row.path} row={row} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} />
             ))}
           </tbody>
         ))}
@@ -115,76 +114,67 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
 
 interface RowProps {
   row: Row;
-  on: boolean;
-  selected: ReadonlySet<string>;
   stats: NoteStats | undefined;
   tagColors: Record<string, string>;
   marked: boolean;
   words: readonly string[];
-  onRowClick(path: string, event: MouseEvent<HTMLElement>): void;
-  onCheck(path: string, event: MouseEvent<HTMLElement>): void;
 }
 
-function TableRow({ row, on, selected, stats, tagColors, marked, words, onRowClick, onCheck }: RowProps) {
+const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }: RowProps) {
+  const keys = useRowList()!.keys;
+  const { current, picked } = useRowState(row.path);
+  const open = useListState(keys, (s) => s.peek === row.path);
   return (
     <tr
-      onClick={(event) => onRowClick(row.path, event)}
-      // Right-click shows the Open menu, middle-click opens a tab.
-      {...openMenuHandlers(row.path)}
-      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+      id={keys.domId(row.path)}
+      data-row={row.path}
+      data-ahead={row.path}
+      role="row"
+      aria-selected={picked}
+      aria-current={open ? "true" : undefined}
+      data-current={current ? "" : undefined}
+      data-open={open ? "" : undefined}
       draggable
-      onDragStart={(event) => dragNotes(event, on ? [...selected] : [row.path])}
-      className={`group cursor-pointer border-b border-line/70 transition-colors last:border-b-0 ${on ? "bg-accent/5" : "hover:bg-panel"}`}
+      className={`ui-own-row kasten-library-item group cursor-pointer select-none border-b border-line/70 transition-colors last:border-b-0 ${picked ? "bg-soft" : "hover:bg-panel"}`}
     >
-      <td className="py-2 pl-4 pr-2">
-        <input
-          type="checkbox"
-          aria-label={`Select ${row.title}`}
-          checked={on}
-          onChange={() => {}}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCheck(row.path, event);
-          }}
-          className="size-3.5 cursor-pointer accent-accent"
-        />
-      </td>
-      <td className="py-2 pr-3">
-        <button
-          type="button"
-          data-library-item=""
-          onClick={(event) => {
-            event.stopPropagation();
-            onRowClick(row.path, event);
-          }}
-          className="flex max-w-full items-center gap-2 rounded text-left font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      <td role="gridcell" data-pick="" className="py-2 pl-4 pr-2">
+        <span
+          role="checkbox"
+          aria-checked={picked}
+          aria-label={`Pick ${row.title}`}
+          className={`kasten-library-check grid size-3.5 place-items-center rounded-[4px] border ${picked ? "border-accent bg-accent text-on-accent" : "border-muted/60 text-transparent"}`}
         >
+          <Glyph name="tick" className="size-2.5" />
+        </span>
+      </td>
+      <td role="gridcell" className="py-2 pr-3">
+        <span className="flex max-w-full items-center gap-2 font-medium text-ink">
           <KindTile kind={row.note.kind} icon={row.icon} small />
-          <span className="truncate group-hover:underline group-hover:decoration-line group-hover:underline-offset-4">
+          <span className="truncate" title={row.title}>
             <Marked text={row.title} words={words} />
           </span>
           {marked && <AgentStar />}
-        </button>
+        </span>
       </td>
-      <td className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>
-      <td className="truncate py-2 pr-3 text-muted" title={row.placeLabel}>
+      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>
+      <td role="gridcell" className="truncate py-2 pr-3 text-muted" title={row.placeLabel}>
         {row.placeLabel}
       </td>
-      <td className="py-2 pr-3">
+      <td role="gridcell" className="py-2 pr-3">
         <TagChips tags={row.note.tags} colors={tagColors} max={2} small />
       </td>
-      <td className={`truncate py-2 pr-3 text-muted ${WIDE}`} title={row.created === null ? undefined : fullDate(row.created)}>
+      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`} title={row.created === null ? undefined : fullDate(row.created)}>
         {row.created === null ? "—" : relativeTime(row.created)}
       </td>
-      <td className="truncate py-2 pr-3 text-muted" title={fullDate(row.updated)}>
+      <td role="gridcell" className="truncate py-2 pr-3 text-muted" title={fullDate(row.updated)}>
         {relativeTime(row.updated)}
       </td>
       <Count value={stats?.boards} className={MEDIUM} />
       <Count value={stats?.backlinks} />
     </tr>
   );
-}
+});
 
 function Count({ value, className = "" }: { value: number | undefined; className?: string }) {
-  return <td className={`py-2 pr-4 text-right tabular-nums ${value ? "text-ink" : "text-muted/60"} ${className}`}>{value ?? "–"}</td>;
+  return <td role="gridcell" className={`py-2 pr-4 text-right tabular-nums ${value ? "text-ink" : "text-muted/60"} ${className}`}>{value ?? "–"}</td>;
 }

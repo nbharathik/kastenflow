@@ -44,7 +44,7 @@ describe("searching everything", () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => showTag("idea"));
-    const cards = await screen.findByRole("listbox", { name: "Cards" }, { timeout: 40_000 });
+    const cards = await screen.findByRole("grid", { name: "Cards" }, { timeout: 40_000 });
     await expect.poll(() => within(cards).queryByText("Plain")).toBeNull();
     expect(within(cards).getByText("Spark")).toBeTruthy();
   }, 60_000);

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
+import { usePeek } from "../peek/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
@@ -46,10 +47,10 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
   return screen.getByRole("searchbox", { name: "Find a card" });
 }
 
-const grid = () => screen.getByRole("listbox", { name: "Cards" });
-const card = (title: string) => within(grid()).getByRole("option", { name: title });
+const grid = () => screen.getByRole("grid", { name: "Cards" });
+const card = (title: string) => within(grid()).getByRole("row", { name: title });
 // Plain DOM queries: role queries get slow on hundreds of cards in jsdom.
-const titles = () => [...grid().querySelectorAll('[role="option"]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
+const titles = () => [...grid().querySelectorAll("[data-row]")].map((row) => row.getAttribute("aria-label"));
 
 beforeEach(() => {
   localStorage.clear();
@@ -81,16 +82,16 @@ describe("Card Library", () => {
   it("finds cards as you type, and by their full text after a pause", async () => {
     const search = await openLibrary();
     fireEvent.change(search, { target: { value: "diff" } });
-    expect(await within(grid()).findByRole("option", { name: "Diff metric" })).toBeTruthy();
-    expect(within(grid()).queryByRole("option", { name: "Welcome" })).toBeNull();
+    expect(await within(grid()).findByRole("row", { name: "Diff metric" })).toBeTruthy();
+    expect(within(grid()).queryByRole("row", { name: "Welcome" })).toBeNull();
     // Only the body of Roadmap says this, beyond its excerpt.
     fireEvent.change(search, { target: { value: "thumbnail" } });
     expect(await screen.findByText("Searching the full text…")).toBeTruthy();
-    const found = await screen.findByRole("option", { name: "Roadmap" });
+    const found = await screen.findByRole("row", { name: "Roadmap" });
     expect(found.textContent).toContain("thumbnail cache");
     expect(titles()).toEqual(["Roadmap"]);
     // Ctrl+F comes back to the box; Esc empties it.
-    act(() => found.focus());
+    act(() => grid().focus());
     fireEvent.keyDown(window, { key: "f", ctrlKey: true });
     expect(document.activeElement).toBe(search);
     fireEvent.keyDown(search, { key: "Escape" });
@@ -100,12 +101,12 @@ describe("Card Library", () => {
   it("switches to the table, sorts by a header and remembers it", async () => {
     await openLibrary();
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const table = screen.getByRole("table", { name: "Cards" });
+    const table = grid();
     const header = within(table).getByRole("columnheader", { name: "Title" });
     fireEvent.click(within(header).getByRole("button"));
     expect(header.getAttribute("aria-sort")).toBe("ascending");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "👋Welcome"]);
+    expect(rows.map((r) => within(r).getAllByRole("gridcell")[1]!.textContent)).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "👋Welcome"]);
     // Notes without an icon of their own show a line icon for their kind.
     expect(rows[0]!.querySelector("svg.kasten-glyph-line")).toBeTruthy();
     expect(rows[0]!.querySelector("[data-kind-color]")!.getAttribute("data-kind-color")).toBe("yellow");
@@ -115,7 +116,7 @@ describe("Card Library", () => {
   it("selects two cards and tags them through the bulk bar", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
-    fireEvent.click(card("An idea").querySelector("[data-check]")!);
+    fireEvent.click(card("An idea").querySelector("[data-pick]")!);
     expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
     const bar = screen.getByRole("toolbar", { name: "Picked cards" });
     expect(bar.textContent).toContain("2 picked");
@@ -173,20 +174,32 @@ describe("Card Library", () => {
     expect(await screen.findByText("Opened 2 in the side stack")).toBeTruthy();
   });
 
-  it("moves the keyboard focus across the grid; Space selects, Esc clears", async () => {
+  it("moves across the grid by keys; Space opens beside, X picks, Esc lets go", async () => {
     const search = await openLibrary();
+    /** The card the keys are on. */
+    const at = () => document.getElementById(grid().getAttribute("aria-activedescendant") ?? "")?.getAttribute("aria-label");
     fireEvent.keyDown(search, { key: "ArrowDown" });
-    const first = document.activeElement as HTMLElement;
-    expect(first.getAttribute("role")).toBe("option");
-    fireEvent.keyDown(first, { key: "ArrowRight" });
-    const second = document.activeElement as HTMLElement;
-    expect(second).not.toBe(first);
-    expect(second.getAttribute("tabindex")).toBe("0");
-    fireEvent.keyDown(second, { key: " " });
-    expect(second.getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(second, { key: "a", ctrlKey: true });
+    expect(document.activeElement).toBe(grid());
+    const [first, second, third] = titles();
+    expect(at()).toBe(first);
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    expect(at()).toBe(second);
+    // Beside the list, as in every list; the page follows the arrows.
+    fireEvent.keyDown(grid(), { key: " " });
+    expect(usePeek.getState().peek).toMatchObject({ path: card(second!).dataset.row, mode: "side" });
+    expect(card(second!).getAttribute("aria-selected")).toBe("false");
+    fireEvent.keyUp(grid(), { key: " " });
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    await expect.poll(() => usePeek.getState().peek?.path).toBe(card(third!).dataset.row);
+    fireEvent.keyDown(grid(), { key: " " });
+    expect(usePeek.getState().peek).toBeNull();
+    fireEvent.keyDown(grid(), { key: "x" });
+    expect(card(third!).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(grid(), { key: "ArrowLeft", shiftKey: true });
+    expect(card(second!).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(grid(), { key: "a", ctrlKey: true });
     expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("5 picked");
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(grid(), { key: "Escape" });
     expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
   });
 
@@ -263,7 +276,7 @@ describe("Card Library", () => {
     expect(screen.queryByRole("button", { name: "Save as collection" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cards" }));
     fireEvent.change(search, { target: { value: "diff" } });
-    await within(grid()).findByRole("option", { name: "Diff metric" });
+    await within(grid()).findByRole("row", { name: "Diff metric" });
     fireEvent.click(screen.getByRole("button", { name: "Save as collection" }));
     const dialog = within(screen.getByRole("dialog"));
     expect((dialog.getByLabelText("Name") as HTMLInputElement).value).toBe("diff");
@@ -289,9 +302,13 @@ describe("Card Library", () => {
     expect(titles()).toHaveLength(200);
     fireEvent.click(screen.getByText("Show 200 more"));
     expect(titles()).toHaveLength(400);
+    // Ctrl+A picks what is behind "Show more" as well.
+    fireEvent.keyDown(grid(), { key: "a", ctrlKey: true });
+    expect((await screen.findByRole("toolbar", { name: "Picked cards" })).textContent).toContain("450 picked");
     fireEvent.click(screen.getByText("Show 50 more"));
     expect(titles()).toHaveLength(450);
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("450 picked");
   });
 
   it("leaves Ctrl+F alone behind an open dialog and in a pane that is not in front", async () => {
@@ -357,7 +374,7 @@ describe("Card Library", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("library/welcome.md");
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const row = screen.getByRole("button", { name: /An idea/ }).closest("tr")!;
+    const row = within(grid()).getByText("An idea").closest("tr")!;
     expect(within(row).getByRole("img", star)).toBeTruthy();
   });
 
