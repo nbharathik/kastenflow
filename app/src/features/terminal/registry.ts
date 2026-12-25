@@ -165,7 +165,7 @@ function wire(live: Live, term: Terminal): void {
 function onKey(live: Live, term: Terminal, event: KeyboardEvent): boolean {
   if (event.isComposing) return true;
   const state = terminalState(live.id);
-  const act = keyFor(event, { mac: isMac(), picked: term.hasSelection(), agent: state !== undefined && state.kind !== "shell" });
+  const act = keyFor(event, { mac: isMac(), picked: term.hasSelection(), agent: state !== undefined && state.kind !== "shell", ended: state !== undefined && !isLive(state) });
   if (act === "program") {
     // Nothing runs any more: Enter starts it again.
     if (event.type === "keydown" && event.key === "Enter" && !event.repeat && state && !isLive(state)) {

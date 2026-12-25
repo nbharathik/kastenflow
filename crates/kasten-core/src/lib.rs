@@ -113,6 +113,7 @@ pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
+pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;

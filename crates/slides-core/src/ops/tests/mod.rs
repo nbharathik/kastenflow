@@ -282,12 +282,58 @@ fn set_layout_moves_content_to_slots_and_keeps_what_has_none() {
         "it stays where it was, as a plain element"
     );
     assert_eq!(body.text().unwrap().plain_text(), "kept");
-    // Back again: the body slot returns, empty, and nothing was lost.
+    // Back again: the words are in the body slot once more, not over an empty one.
+    let id = body.id().to_owned();
     let out = e
         .apply("set_layout", json!({ "slide": s, "layout": "title-body" }))
         .unwrap();
-    assert_eq!(out.output["added"].as_array().unwrap().len(), 1);
-    assert_eq!(e.deck().slide(&s).unwrap().elements.len(), 3);
+    assert!(out.output["added"].as_array().unwrap().is_empty());
+    assert_eq!(e.deck().slide(&s).unwrap().elements.len(), 2);
+    let body = element(&e, &s, &id);
+    assert_eq!(body.base().placeholder.as_deref(), Some("body"));
+    assert!(body.base().rect().is_none(), "it follows the layout again");
+    assert_eq!(body.text().unwrap().plain_text(), "kept");
+}
+
+#[test]
+fn trying_layouts_leaves_no_empty_boxes_behind_and_no_words_out_of_their_slot() {
+    let mut e = engine();
+    let names: Vec<String> = e
+        .deck()
+        .theme
+        .layouts
+        .iter()
+        .map(|l| l.name.clone())
+        .collect();
+    let s = add(&mut e, "comparison", json!({ "title": "T", "label": "L" }));
+    for name in names.iter().map(String::as_str).chain(["comparison"]) {
+        e.apply("set_layout", json!({ "slide": s, "layout": name }))
+            .unwrap();
+        let slide = e.deck().slide(&s).unwrap();
+        for el in &slide.elements {
+            let lost = el.base().placeholder.is_none()
+                && el.text().is_some_and(|t| t.plain_text().is_empty());
+            assert!(!lost, "an empty box was left on {name}");
+        }
+        let words: Vec<String> = slide
+            .elements
+            .iter()
+            .filter_map(|x| x.text())
+            .map(|t| t.plain_text())
+            .collect();
+        assert!(
+            words.contains(&"T".to_owned()) && words.contains(&"L".to_owned()),
+            "{name}: {words:?}"
+        );
+    }
+    let slide = e.deck().slide(&s).unwrap();
+    assert_eq!(slide.elements.len(), 5, "the five slots and nothing else");
+    assert!(
+        slide
+            .elements
+            .iter()
+            .all(|x| x.base().placeholder.is_some())
+    );
 }
 
 #[test]

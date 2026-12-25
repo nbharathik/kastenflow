@@ -254,6 +254,7 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;

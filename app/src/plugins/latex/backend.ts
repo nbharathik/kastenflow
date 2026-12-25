@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import { inTauri } from "../../lib/api";
-import type { BuildError, BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved, SyncHit, SyncSpot } from "./types";
+import type { BuildError, BuildEvent, BuildRequest, DocFile, EnginesView, KeptReferences, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved, SyncHit, SyncSpot } from "./types";
 
 export interface LatexBackend {
   docs(): Promise<LatexDoc[]>;
@@ -21,6 +21,8 @@ export interface LatexBackend {
   build(request: BuildRequest): Promise<number>;
   cancel(folder: string): Promise<void>;
   readPdf(folder: string): Promise<Uint8Array>;
+  /** Copies the entries of cited References into the document's own bibliography, each once. */
+  keepReferences(folder: string, keys: string[]): Promise<KeptReferences>;
   /** Keeps the last built PDF in the vault; answers its path. */
   exportPdf(folder: string): Promise<string>;
   /** What a zip of the paper would hold, and what to look at first. */
@@ -45,6 +47,7 @@ const desktop: LatexBackend = {
   build: (request) => invoke<number>("latex_build", { request }),
   cancel: (folder) => invoke<void>("latex_cancel", { folder }),
   readPdf: async (folder) => new Uint8Array(await invoke<ArrayBuffer>("latex_read_pdf", { folder })),
+  keepReferences: (folder, keys) => invoke<KeptReferences>("latex_keep_references", { folder, keys }),
   exportPdf: (folder) => invoke<string>("latex_export_pdf", { folder }),
   packCheck: (folder) => invoke<PackReport>("latex_pack_check", { folder }),
   packSave: (folder, withoutComments) => invoke<string>("latex_pack_save", { folder, withoutComments }),
