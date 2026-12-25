@@ -11,6 +11,7 @@ import { useChat } from "../../chat/store";
 import { scriptedChat, type Scripted } from "../../chat/test-kit";
 import type { Brainstormed, BrainstormRequest } from "../../chat/types";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
+import { closeSettings, useSettingsJump } from "../../workspace/views/settings/jump";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
@@ -86,8 +87,9 @@ describe("brainstorm on a board", () => {
   it("says where to add a provider when there is none", async () => {
     useChat.getState().connect(scriptedChat([]));
     const { form } = await openForm();
-    fireEvent.click(await within(form).findByRole("button", { name: "Set up in Settings → AI providers" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "settings" });
+    fireEvent.click(await within(form).findByRole("button", { name: "Set up in Settings" }));
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai" } });
+    closeSettings();
   });
 
   it("shows it is thinking, and why it failed: in the form, or as a toast once closed", async () => {

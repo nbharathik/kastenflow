@@ -15,7 +15,7 @@ export function editorAi(path: string): { ai?: EditorAiHost } {
       async ask(request: AiRequest): Promise<AiOutcome> {
         try {
           const sent = await useChat.getState().send(threadOfDeck(path), request.prompt);
-          return sent ? { status: "sent" } : { status: "refused", message: "The assistant could not take that. Check that an AI provider is set up in Settings." };
+          return sent ? { status: "sent" } : { status: "refused", message: "The assistant could not take that. Check that an AI is set up in Settings." };
         } catch (error) {
           return { status: "refused", message: error instanceof Error ? error.message : "The assistant could not take that." };
         }

@@ -285,6 +285,18 @@ describe("offline", () => {
     expect(within(screen.getByRole("log")).getAllByText("Are you there?")).toHaveLength(1);
   });
 
+  it("asks a model on this computer at once, but not one it passes on to the cloud", async () => {
+    const { id, box } = await show();
+    online(false);
+    act(() => useChat.setState({ providers: [{ ...CLAUDE, name: "Ollama", kind: "openai", baseUrl: "http://localhost:11434/v1", model: "small" }] }));
+    act(() => store().choose(id, "Ollama", "big:cloud"));
+    await send(box, "Over there?");
+    expect(chat.requests).toEqual([]);
+    act(() => store().choose(id, "Ollama", "small"));
+    await send(box, "Are you here?");
+    expect(chat.requests.map((r) => r.text)).toEqual(["Are you here?"]);
+  });
+
   it("holds what came back from an earlier run until Send now, and Remove drops it", async () => {
     const { id } = await show();
     act(() => useChat.setState((s) => ({ threads: { ...s.threads, [id]: { ...s.threads[id]!, offline: [{ text: "Kept" }, { text: "Also" }], offlineHeld: true } } })));

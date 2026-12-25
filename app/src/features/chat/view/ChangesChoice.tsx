@@ -49,9 +49,10 @@ export function ChangesChoice({ thread, held, agent }: { thread: ComposerThread;
       {held && choice !== "look" && <p className="kasten-chat-agent-note">{agent ? AGENT[held] : HELD[held]}</p>}
       <div role="radiogroup" aria-label="Changes">
         {(agent ? AGENT_CHOICES : WRITE_CHOICES).map(({ choice: each, label, says }) => (
-          <button key={each} type="button" role="radio" aria-label={label} aria-checked={choice === each} disabled={locked && each !== "look"} onClick={() => useChat.getState().setWrites(thread.id, each)}>
+          <button key={each} type="button" role="radio" aria-label={label} aria-checked={choice === each} aria-description={says} title={says} disabled={locked && each !== "look"} onClick={() => useChat.getState().setWrites(thread.id, each)}>
             <span className="kasten-chat-model-provider">{label}</span>
-            <small>{says}</small>
+            {/* Said for the chosen one only, so all of them fit; the others say it to who points at them or listens. */}
+            {choice === each && <small>{says}</small>}
           </button>
         ))}
       </div>
