@@ -17,6 +17,7 @@ mod scripts;
 mod structure;
 mod templates;
 mod uses;
+mod words;
 
 pub use brand::{
     BRAND_EXT, BRAND_FOLDER, BRAND_FORMAT, BrandFile, BrandSaved, MAX_BRAND_BYTES, brand_head,
@@ -47,3 +48,4 @@ pub(crate) use scripts::{
 pub use structure::{check_structure, structure_problem};
 pub use templates::{TEMPLATE_FOLDER, create_template, is_template};
 pub use uses::{DeckImages, images_by_slide};
+pub use words::{SlideHas, SlideWords, slide_words};

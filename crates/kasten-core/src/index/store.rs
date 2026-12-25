@@ -208,6 +208,7 @@ impl Index {
     /// folders that appeared, went or were renamed). Other files, and
     /// private folders like `.trash`, are skipped.
     pub fn refresh(&mut self, vault: &Vault, paths: &[String]) -> Result<()> {
+        super::slides::forget(&self.conn, paths)?;
         let paths = self.notes_among(vault, paths)?;
         let tx = self.conn.transaction()?;
         // Counted for `tidy`, in the file, so saves by every process and

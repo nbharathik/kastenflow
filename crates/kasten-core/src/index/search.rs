@@ -21,9 +21,9 @@ use super::query::{META_COLUMNS, meta_of};
 use crate::error::Result;
 use crate::search::Hit;
 
-/// The words as an FTS5 query: each a quoted prefix match, all required.
-fn match_expression(words: &[String]) -> Option<String> {
-    let parts: Vec<String> = words
+/// Each word as FTS5 takes it: a quoted prefix match.
+pub(super) fn match_words(words: &[String]) -> Vec<String> {
+    words
         .iter()
         .map(|w| {
             w.split(|c: char| !c.is_alphanumeric())
@@ -33,7 +33,12 @@ fn match_expression(words: &[String]) -> Option<String> {
         })
         .filter(|w| !w.is_empty())
         .map(|w| format!("\"{w}\"*"))
-        .collect();
+        .collect()
+}
+
+/// The words as an FTS5 query: all of them required.
+fn match_expression(words: &[String]) -> Option<String> {
+    let parts = match_words(words);
     (!parts.is_empty()).then(|| parts.join(" "))
 }
 

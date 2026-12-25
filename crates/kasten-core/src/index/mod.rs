@@ -12,6 +12,7 @@ mod projects;
 mod query;
 mod related;
 mod search;
+mod slides;
 mod store;
 mod usable;
 
@@ -30,6 +31,7 @@ pub(crate) use marks::MarksRow;
 pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
+pub(crate) use slides::DeckWords;
 pub(crate) use usable::InUse;
 
 pub struct Index {
@@ -114,7 +116,7 @@ INSERT INTO fts (fts, rank) VALUES ('rank', 'bm25(10.0, 1.0)');
 CREATE TABLE agent_marks (path TEXT PRIMARY KEY, head TEXT NOT NULL, blob TEXT NOT NULL, marks TEXT NOT NULL);
 ";
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 10] = [
     "meta",
     "notes",
     "tags",
@@ -122,6 +124,9 @@ const TABLES: [&str; 7] = [
     "tasks",
     "fts",
     "agent_marks",
+    "slide_decks",
+    "slides",
+    "slides_fts",
 ];
 
 /// The version of the tables in the file, or None when it has none.
@@ -181,6 +186,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
         }
         tx.commit()?;
     }
+    slides::set_up(conn)?;
     store::settle_days(conn)
 }
 
