@@ -4,9 +4,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Kasten, KastenError, baseUrl } from "../../../../../browser-extension/src/client";
-import { kasten } from "./kit";
-
-const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
+import type { Fetch } from "../../../../../browser-extension/src/env";
+import { TOKEN, kasten } from "./kit";
 
 describe("the requests", () => {
   it("go to 127.0.0.1 on the port, and never carry cookies or a referrer", async () => {
@@ -28,7 +27,7 @@ describe("the requests", () => {
     const fake = kasten();
     const places = await new Kasten(7434, TOKEN, fake.send).targets();
     expect(places.projects.map((p) => p.id)).toEqual(["trip", "work"]);
-    expect(fake.calls[0]).toMatchObject({ method: "GET", path: "/v1/targets", body: undefined });
+    expect(fake.calls[0]).toMatchObject({ method: "POST", path: "/v1/targets", body: undefined });
     expect(fake.calls[0]!.headers).toEqual({ Authorization: `Bearer ${TOKEN}` });
   });
 
@@ -41,13 +40,17 @@ describe("the requests", () => {
   });
 
   it("ask the browser for no cookies, no cache and no referrer", async () => {
-    let seen: RequestInit | undefined;
-    await new Kasten(7434, TOKEN, (_url, init) => {
-      seen = init;
-      return Promise.resolve(new Response("{}"));
+    const seen: RequestInit[] = [];
+    const fake = kasten();
+    await new Kasten(7434, TOKEN, (url, init) => {
+      seen.push(init);
+      return fake.send(url, init);
     }).targets();
-    expect(seen).toMatchObject({ credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-    expect(seen?.signal).toBeInstanceOf(AbortSignal);
+    expect(seen).toHaveLength(2);
+    for (const init of seen) {
+      expect(init).toMatchObject({ credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    }
   });
 });
 
@@ -108,12 +111,15 @@ describe("what goes wrong", () => {
   it("is said plainly when Kasten gave no reason, or an answer that is not Kasten's", async () => {
     const none = await trouble(() => ({ status: 403, body: {} }));
     expect(none.message).toBe("KastenFlow refused that (403).");
-    const odd = await new Kasten(7434, TOKEN, () => Promise.resolve(new Response("<html>hello</html>", { status: 200 }))).targets().then(
+    const fake = kasten();
+    /** A Kasten that says hello and then answers with this. */
+    const then = (body: string, status: number): Fetch => (url, init) => (url.endsWith("/v1/hello") ? fake.send(url, init) : Promise.resolve(new Response(body, { status })));
+    const odd = await new Kasten(7434, TOKEN, then("<html>hello</html>", 200)).targets().then(
       () => null,
       (e: unknown) => e as KastenError,
     );
     expect(odd?.trouble).toBe("other");
-    const text = await new Kasten(7434, TOKEN, () => Promise.resolve(new Response("not json", { status: 502 }))).targets().then(
+    const text = await new Kasten(7434, TOKEN, then("not json", 502)).targets().then(
       () => null,
       (e: unknown) => e as KastenError,
     );
