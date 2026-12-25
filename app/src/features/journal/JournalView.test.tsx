@@ -91,8 +91,10 @@ describe("journal", () => {
   });
 
   it("says where the journal begins only under its first day", async () => {
+    // Nothing is written yet: today and yesterday are listed, and neither is a first day.
+    const { [journalPath(twoDaysAgo)]: _, ...empty } = SEED;
+    vault = new MemoryVault(empty);
     const days = await openJournal();
-    // The list goes back further than the first page, two days ago.
     expect(within(days).queryByText("The first day of this journal")).toBeNull();
     cleanup();
     const first = dayFrom(-25);

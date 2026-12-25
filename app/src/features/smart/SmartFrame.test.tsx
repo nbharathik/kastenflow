@@ -42,6 +42,8 @@ async function mount(extra: Partial<SmartFrameProps> = {}, backend = new FakeBac
     if (!found) throw new Error("the frame is not there yet");
     return found;
   });
+  // What the frame talks to is set up right after it is shown; a real one takes longer than that to load.
+  await act(async () => {});
   const sent: unknown[] = [];
   // jsdom gives the frame a new window when it gets round to loading the address, which a slow machine does in the middle of a test: here it keeps its first one.
   const held = frame.contentWindow!;
