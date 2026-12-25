@@ -401,6 +401,7 @@ impl Kasten {
             session: proposal.session.clone(),
             by: by.to_owned(),
         };
+        let _named = self.names(&proposal.op);
         let value = match (&proposal.op, &proposal.before, &proposal.after) {
             // What the reviewer saw, never what the section holds now.
             (AgentOp::ReplaceSection { path, heading, .. }, Some(before), Some(after)) => {

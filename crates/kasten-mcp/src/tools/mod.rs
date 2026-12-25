@@ -209,6 +209,8 @@ pub fn call_full(
 ) -> Result<Called, String> {
     let k = kasten;
     let s = session;
+    // An agent a person turned off gets nothing, whichever tool it asks.
+    k.agent_may_read(&s.client).map_err(|e| e.to_string())?;
     // A plugin's tools answer only while the plugin is on.
     if let Some(id) = crate::plugins::owner_of(name)
         && !crate::plugins::is_on(k, id)

@@ -47,6 +47,7 @@ mod params_structure;
 mod params_studio;
 pub mod parity_words;
 mod plugins;
+pub mod presence;
 mod schema;
 mod server;
 mod setup;
@@ -56,6 +57,7 @@ pub mod smart_kit;
 pub mod smart_words;
 pub mod studio_words;
 mod token;
+pub mod tool_words;
 pub mod tools;
 mod zone;
 
@@ -295,6 +297,7 @@ fn serve(args: &[String], app: bool) -> ExitCode {
 
 async fn stdio(kasten: Arc<Kasten>) -> Result<(), String> {
     let server = KastenServer::new(Arc::clone(&kasten));
+    let connected = server.connected();
     let running = server
         .serve(rmcp::transport::stdio())
         .await
@@ -303,9 +306,11 @@ async fn stdio(kasten: Arc<Kasten>) -> Result<(), String> {
     let watching = tokio::spawn(config_watch::watch(
         Arc::clone(&kasten),
         running.peer().clone(),
+        Arc::clone(&connected),
     ));
     let waited = running.waiting().await;
     watching.abort();
+    connected.leaves();
     waited.map_err(|e| e.to_string())?;
     // Agent ops commit at once; this catches anything else still waiting.
     let _ = kasten.commit_edits();

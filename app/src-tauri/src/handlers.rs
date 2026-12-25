@@ -212,6 +212,13 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::undo_session,
         commands::agents::trust_session,
         commands::agents::commit_changes,
+        // --- the agents at work
+        commands::agents_now::agents_now,
+        commands::agents_now::set_agent_access,
+        commands::agents_now::set_agent_own_mode,
+        commands::agents_now::untrust_session,
+        commands::agents_now::undo_session_page,
+        commands::agents_now::test_agent_server,
         // --- agent modes and checkpoints (1.2.2)
         commands::agent_modes::agent_policy,
         commands::agent_modes::set_agent_policy,

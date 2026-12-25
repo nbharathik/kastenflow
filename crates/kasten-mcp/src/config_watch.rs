@@ -9,6 +9,7 @@ use std::time::Duration;
 use kasten_core::{Config, Kasten};
 use rmcp::service::{Peer, RoleServer};
 
+use crate::presence::{BEAT, Connected};
 use crate::tools::plugins;
 
 /// How often the config is looked at. The engine reads the file at most
@@ -97,11 +98,17 @@ impl ToolsWatch {
 }
 
 /// Looks at the config for as long as the client is connected, and sends it
-/// `notifications/tools/list_changed` when the tools changed.
-pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>) {
+/// `notifications/tools/list_changed` when the tools changed. Now and then it
+/// also notes that the client is still here, for one that asks for nothing.
+pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>, connected: Arc<Connected>) {
     let mut tools = ToolsWatch::new(kasten);
+    let mut beaten = std::time::Instant::now();
     loop {
         tokio::time::sleep(EVERY).await;
+        if beaten.elapsed() >= BEAT {
+            beaten = std::time::Instant::now();
+            connected.beat();
+        }
         if tools.changed() && peer.notify_tool_list_changed().await.is_err() {
             // The client went away.
             return;
