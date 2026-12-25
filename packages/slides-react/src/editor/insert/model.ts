@@ -50,6 +50,7 @@ export const INSERT_ENTRIES: readonly InsertEntry[] = [
   { command: "insert.gallery", group: "media", description: "A picture you already have in the vault", keywords: ["picture", "photo", "images", "drawer"] },
   { command: "insert.diagram", group: "media", description: "A diagram you drew, as a picture you can edit again", keywords: ["flowchart", "drawio", "architecture"], hostOnly: true },
   { command: "insert.code-picture", group: "media", description: "A chart or drawing made by a small program, kept in the picture so you can edit and run it again", keywords: ["chart", "graph", "svg", "generate", "script", "javascript", "timeline", "funnel", "matrix", "org chart", "icons"], hostOnly: true },
+  { command: "insert.animation", group: "media", description: "A picture that moves and that you can touch while presenting", keywords: ["animate", "moving", "motion", "interactive", "simulation", "manim", "demo", "slider", "steps", "gif"], hostOnly: true },
   { command: "insert.audio", group: "media", description: "A sound that plays while presenting, by itself or on a click", keywords: ["music", "sound", "mp3", "narration", "voice"] },
   { command: "insert.video", group: "media", description: "A video file or a link to one", keywords: ["movie", "clip", "mp4"] },
   { command: "insert.icon", group: "media", description: "A small line icon, found by name, in the colour and size you pick", keywords: ["symbol", "glyph", "pictogram", "lucide", "svg", "arrow", "check"] },

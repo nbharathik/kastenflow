@@ -1,9 +1,11 @@
 // What a person can do to columns: make them, set their widths, and move a
 // block from one to the next (Alt+Shift+Left and Alt+Shift+Right, the keyboard way of
-// dragging a block across).
+// dragging a block across, or beside another).
 
 import type { Node } from "@milkdown/kit/prose/model";
-import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
+import { NodeSelection, TextSelection, type Command, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
+
+import { COLUMNS_MADE, placeBeside } from "./edit";
 
 const isBlankParagraph = (node: Node) => node.type.name === "paragraph" && node.content.size === 0;
 
@@ -30,6 +32,7 @@ export function insertColumns(count: number): Command {
       const at = emptyLine ? $from.before(1) : $from.after(1);
       if (emptyLine) tr.replaceWith(at, $from.after(1), block);
       else tr.insert(at, block);
+      tr.setMeta(COLUMNS_MADE, true);
       // Into the first line of the first column.
       tr.setSelection(TextSelection.near(tr.doc.resolve(at + 3)));
       dispatch(tr.scrollIntoView());
@@ -60,20 +63,49 @@ function blockInColumn(state: EditorState): { pos: number; node: Node } | null {
   return null;
 }
 
+/** Sends a block that was put beside another, with the caret at the word it was at. */
+function send(state: EditorState, tr: Transaction, was: number, dispatch?: (tr: Transaction) => void): boolean {
+  if (dispatch && !(state.selection instanceof NodeSelection)) {
+    const { from } = tr.selection;
+    const at = (pos: number) => tr.doc.resolve(Math.min(from + Math.max(pos - was, 0), tr.doc.content.size));
+    tr.setSelection(TextSelection.between(at(state.selection.from), at(state.selection.to)));
+  }
+  dispatch?.(tr.scrollIntoView());
+  return true;
+}
+
+/** Puts the page's block around the caret beside the one above it, or in a column after it when that one is columns. */
+function besideAbove(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const { $from, $to } = state.selection;
+  const index = $from.index(0);
+  const node = state.doc.maybeChild(index);
+  if (index === 0 || !node || node.type.name === "columns" || ($to.index(0) !== index && !(state.selection instanceof NodeSelection))) return false;
+  if (state.selection instanceof NodeSelection && $from.depth > 0) return false;
+  const pos = $from.posAtIndex(index, 0);
+  const tr = placeBeside(state, { from: pos, to: pos + node.nodeSize, count: 1 }, { pos: pos - state.doc.child(index - 1).nodeSize, column: null, side: "right" });
+  return tr !== null && send(state, tr, pos, dispatch);
+}
+
 /**
  * Moves the block around the caret (or the selected block) into the column
  * beside it, to the same place in the order, or the end of a shorter one.
- * False when it is not in a column or there is no column that way.
+ * Past the last column, or before the first, it gets a column of its own,
+ * unless it is alone in the one it is in. Outside columns, to the right
+ * (`dir` 1) puts it beside the block above it. False when it cannot go there.
  */
 export function moveAcross(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const block = blockInColumn(state);
-    if (!block) return false;
+    if (!block) return dir === 1 && besideAbove(state, dispatch);
     const { doc } = state;
     const $block = doc.resolve(block.pos);
     const columns = $block.node(-1);
     const target = $block.index(-1) + dir;
-    if (target < 0 || target >= columns.childCount) return false;
+    if (target < 0 || target >= columns.childCount) {
+      const range = { from: block.pos, to: block.pos + block.node.nodeSize, count: 1 };
+      const tr = placeBeside(state, range, { pos: $block.before(-1), column: $block.index(-1), side: dir === 1 ? "right" : "left" });
+      return tr !== null && send(state, tr, block.pos, dispatch);
+    }
     if (!dispatch) return true;
 
     // Where the target column's blocks start, and where in them the block goes.

@@ -93,6 +93,7 @@ export function actionOf(event, pen = true) {
   const action = ACTIONS.get(key) ?? null;
   // With Alt a move goes past the steps; the other keys with Alt are the system's.
   if (event.altKey && !MOVES.has(action)) return null;
+  if (event.shiftKey && key === "r") return "again";
   if (event.shiftKey && key === " ") return "back";
   if (event.shiftKey && key === "arrowleft") return "first";
   if (event.shiftKey && key === "arrowright") return "last";
@@ -133,6 +134,10 @@ export const INK_KEYS = [
   ["M", "Your notes on this screen"],
   ["Q", "Note a question"],
 ];
+
+/** What a deck with living animations adds: R in the show, and Shift R where R is the timer's. */
+export const AGAIN_KEY = ["R", "Play the slide's animations again"];
+export const AGAIN_KEY_PRESENTER = ["Shift R", "Play the slide's animations again"];
 
 /** The keys the show adds when the presenter's view can be opened, and when the show can be left. */
 export const PRESENTER_KEY = ["S", "Presenter view"];

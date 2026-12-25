@@ -51,7 +51,8 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   // A project's overview and a graph around a page name what they are of.
   if (place.view === "overview") {
     const project = place.path ? noteAt(notes, place.path) : undefined;
-    return { icon: lineIcon("dashboard"), title: project ? `${titleOf(project)} overview` : "Project overview" };
+    // Its page and its other views are one project: the tab stays as it is from one to the next.
+    return project ? { icon: iconOf(project), title: titleOf(project) } : { icon: lineIcon("dashboard"), title: "Project overview" };
   }
   if (place.view === "graph" && place.path) {
     const page = noteAt(notes, place.path);

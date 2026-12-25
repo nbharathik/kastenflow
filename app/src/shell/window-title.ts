@@ -37,7 +37,7 @@ export function titleFor(place: Place, notes: readonly NoteMeta[], boards: reado
     what = webTitle(place.url);
   } else if (place.view === "overview") {
     const project = place.path ? noteAt(notes, place.path) : undefined;
-    what = project ? `${titleOf(project)} overview` : "Project overview";
+    what = project ? titleOf(project) : "Project overview";
   } else if (place.view === "reviews" && place.path) {
     what = reviewName(place.path, notes);
   } else {

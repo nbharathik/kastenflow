@@ -15,6 +15,7 @@ import { foldHome, useHomeFolded } from "./home-fold";
 import { PROJECT_DEFAULT, PROJECT_SECTIONS, projectHome } from "./home";
 import { saveHome } from "./home-actions";
 import { openOverview } from "./overview/open";
+import { openProjectIn } from "./panel/open";
 import { ProjectSection } from "./ProjectSections";
 
 export function ProjectHome({ project }: { project: NoteMeta }) {
@@ -37,6 +38,7 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
           Project home
         </button>
         <span className="flex-1" />
+        <IconButton icon="panel" size="sm" label="Open in the panel" title="Open the project overview in the panel" onClick={() => openProjectIn(project, "panel")} />
         <IconButton icon="expand" size="sm" label="Open overview" title="Open the project overview full size" onClick={(event) => openOverview(project, howFrom(event))} />
         <Customize
           label="Project home"

@@ -147,6 +147,10 @@ function startShow() {
   reveal.on("autoanimate", morph.animateMorph);
   // reveal.js cuts from slide to slide, and the transition of the slide that arrives is played over the cut.
   reveal.on("slidechanged", transitions.transitionListener());
+  // The living animations, in a deck that has some (html-living-boot.js). R plays those of the slide again.
+  if (typeof living !== "undefined") {
+    living.followAnimations(reveal, data, function (event) { return ["restart", "again"].includes(keys.actionOf(event, false)) && !dom.typingIn(document.activeElement); });
+  }
   reveal.initialize().then(function () {
     fit.keepFit(reveal, function () { return data.size; });
     showLayers(false);
@@ -158,6 +162,7 @@ function startShow() {
         return found ? [found.h, found.v] : null;
       },
       fullscreenTarget: root,
+      extras: typeof living === "undefined" ? {} : { rows: [keys.AGAIN_KEY] },
     });
   });
   return reveal;

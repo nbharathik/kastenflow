@@ -6,25 +6,29 @@
 
 import "./panel.css";
 
-import { useId, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
+import { lazy, Suspense, useId, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
 
 import { useShell } from "../../lib/store";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import type { PageSession } from "../workspace/page/page-session";
 import { keyTitle } from "../shortcuts/store";
+import { useWorkspace } from "../workspace/store";
 import { usePaneId } from "../workspace/pane-context";
 import { HighlightsSection } from "../annotations/HighlightsSection";
 import type { HighlightsModel } from "../annotations/use-text-highlights";
 import { CommentsTab } from "../pages/comments/CommentsTab";
 import type { CommentsEditor } from "../pages/comments/use-comments";
+import { projectOf } from "../projects/panel/open";
 import { HistoryTab } from "./history/HistoryTab";
 import { LinksTab } from "./links/LinksTab";
 import { Outline, PageFacts, type OutlineEditor } from "./outline/Outline";
 import type { PanelPage, Reload } from "./page-edit";
-import { PANEL_SHARE, PANEL_TABS, usePanel, usePanelTab, usePanelWidth } from "./panel-store";
+import { PANEL_SHARE, tabsFor, usePanel, usePanelTab, usePanelWidth, type PanelTab } from "./panel-store";
 import { PropertiesTab } from "./properties/PropertiesTab";
 import { ResizeHandle } from "./ResizeHandle";
 import { Icon } from "../../ui/Icon";
+
+const ProjectPanel = lazy(() => import("../projects/panel/ProjectPanel"));
 
 export interface RightPanelProps {
   /** The note as the workspace lists it now. */
@@ -47,7 +51,11 @@ export interface RightPanelProps {
 
 export function RightPanel({ note, body, root, client, session, onReload, editor, ready = 0, highlights }: RightPanelProps) {
   const paneId = usePaneId();
-  const tab = usePanelTab(paneId);
+  const project = useWorkspace((s) => projectOf(s.notes, note));
+  const tabs = tabsFor(project !== undefined);
+  // The Project tab stays chosen on a page outside projects, which shows its details meanwhile.
+  const chosen = usePanelTab(paneId);
+  const tab = tabs.some((t) => t.id === chosen) ? chosen : "details";
   const width = usePanelWidth(paneId);
   const page = useMemo<PanelPage>(() => ({ client, session, onReload }), [client, session, onReload]);
   const id = useId();
@@ -56,7 +64,7 @@ export function RightPanel({ note, body, root, client, session, onReload, editor
     <aside className="kasten-side-panel" style={{ width, maxWidth: `${PANEL_SHARE * 100}%` }} aria-label="Page details">
       <ResizeHandle pane={paneId} />
       <div className="kasten-panel-top">
-        <PanelTabs id={id} pane={paneId} />
+        <PanelTabs id={id} pane={paneId} tab={tab} tabs={tabs} />
         <button type="button" className="kasten-panel-close" aria-label="Close panel" title={keyTitle("Close panel", "panel")} onClick={() => useShell.getState().togglePanel(paneId)}>
           <Icon name="close" className="size-4" />
         </button>
@@ -73,28 +81,32 @@ export function RightPanel({ note, body, root, client, session, onReload, editor
         )}
         {tab === "history" && <HistoryTab note={note} body={body} page={page} />}
         {tab === "comments" && editor && <CommentsTab client={client} path={session.path} editor={editor} ready={ready} body={body} />}
+        {tab === "project" && project && (
+          <Suspense fallback={null}>
+            <ProjectPanel project={project} page={note.path} />
+          </Suspense>
+        )}
       </div>
     </aside>
   );
 }
 
 /** A segmented control; arrow keys move between tabs. */
-function PanelTabs({ id, pane }: { id: string; pane: string }) {
-  const tab = usePanelTab(pane);
+function PanelTabs({ id, pane, tab, tabs }: { id: string; pane: string; tab: PanelTab; tabs: readonly { id: PanelTab; label: string }[] }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const at = PANEL_TABS.findIndex((t) => t.id === tab);
-    const n = PANEL_TABS.length;
+    const at = tabs.findIndex((t) => t.id === tab);
+    const n = tabs.length;
     const next = { ArrowRight: (at + 1) % n, ArrowLeft: (at - 1 + n) % n, Home: 0, End: n - 1 }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    usePanel.getState().setTab(pane, PANEL_TABS[next]!.id);
+    usePanel.getState().setTab(pane, tabs[next]!.id);
     buttons.current[next]?.focus();
   };
   return (
     <div className="kasten-panel-tabs" role="tablist" aria-label="Panel" onKeyDown={onKeyDown}>
-      {PANEL_TABS.map((t, i) => (
+      {tabs.map((t, i) => (
         <button
           key={t.id}
           ref={(el) => {

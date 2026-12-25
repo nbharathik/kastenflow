@@ -27,6 +27,7 @@ mod store;
 mod store_diagram;
 mod store_files;
 mod store_library;
+mod store_page;
 mod store_stage;
 mod versions;
 pub mod words;

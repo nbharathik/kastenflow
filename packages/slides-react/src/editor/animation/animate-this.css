@@ -1,0 +1,24 @@
+/* The ways a thing could move, under the line that asks (AnimateThisDialog.tsx). */
+.ks-at-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ks-at-way {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+  color: var(--ks-ink);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color var(--ks-fast) var(--ks-ease);
+}
+.ks-at-way:hover,
+.ks-at-way[aria-pressed="true"] {
+  background: var(--ks-hover);
+}
+.ks-at-way:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}

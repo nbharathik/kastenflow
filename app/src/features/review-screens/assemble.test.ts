@@ -51,6 +51,7 @@ const project = (folder: string, over: Partial<ProjectSummary> = {}): ProjectSum
   notes: 0,
   boards: 0,
   decks: 0,
+  diagrams: 0,
   ...over,
 });
 
