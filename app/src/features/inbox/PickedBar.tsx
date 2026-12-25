@@ -3,7 +3,7 @@
 // goes card by card through the core, as the Card Library's bulk actions
 // do (library/bulk.ts), with one summary at the end.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { useBoards } from "../boards/store";
 import { addTag, addToBoard, cleanTag, moveTo, trashAll, announce, type BulkDeps, type Done } from "../library/bulk";
@@ -18,12 +18,20 @@ import { Said } from "../../ui/Said";
 
 type Menu = "tag" | "project" | "board";
 
+/** What the list's keys ask of the bar while cards are picked. */
+export interface PickedKeys {
+  open(menu: Menu): void;
+  done(): void;
+}
+
 /** Past this many, Done asks first, as the Card Library does. */
 const ASK_OVER = 5;
 
 const cards = (n: number) => `${n} ${n === 1 ? "note" : "notes"}`;
 
-export function PickedBar({ picked, onClear }: { picked: readonly string[]; onClear(): void }) {
+/** `onDone` hears that an action ran, and whether the cards are still here:
+ * tagged or on a whiteboard they stay picked, for the next thing to do. */
+export function PickedBar({ picked, onClear, onDone, keys }: { picked: readonly string[]; onClear(): void; onDone(stay: boolean): void; keys: Ref<PickedKeys> }) {
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -46,7 +54,7 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
     if (menu === "board") void useBoards.getState().load();
   }, [menu]);
 
-  async function run(verb: string, action: (deps: BulkDeps) => Promise<Done>) {
+  async function run(verb: string, action: (deps: BulkDeps) => Promise<Done>, stay = false) {
     const ws = useWorkspace.getState();
     if (!ws.client) return;
     setMenu(null);
@@ -62,13 +70,15 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
       trash: (path) => ws.trash(path, true),
       progress: (done, total) => total > 1 && setBusy(`${verb} ${done} of ${total}…`),
     };
+    let worked = false;
     try {
       announce(await action(deps), useWorkspace.getState().toast);
-      onClear();
+      worked = true;
     } catch (err) {
       useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
+      onDone(stay || !worked);
     }
   }
 
@@ -81,6 +91,8 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
   ];
   const boardOptions: PickerOption[] = boards.map((b) => ({ key: b.path, label: b.title }));
   const done = () => run("Marking done", (deps) => trashAll(deps, chosen));
+  const askDone = () => (chosen.length > ASK_OVER ? setAsking(true) : void done());
+  useImperativeHandle(keys, () => ({ open: (what) => busy === null && setMenu(what), done: () => busy === null && askDone() }));
 
   return (
     <div ref={bar} role="toolbar" aria-label="Picked notes" className="sticky top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
@@ -90,7 +102,7 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
       <IconButton icon="tag" size="sm" label="Add a tag" active={menu === "tag"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "tag" ? null : "tag")} />
       <IconButton icon="move-to" size="sm" label="Move to a project" active={menu === "project"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "project" ? null : "project")} />
       <IconButton icon="board" size="sm" label="Add to a whiteboard" active={menu === "board"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "board" ? null : "board")} />
-      <IconButton icon="check" size="sm" label="Done: move to the trash" disabled={Boolean(busy)} onClick={() => (chosen.length > ASK_OVER ? setAsking(true) : void done())} />
+      <IconButton icon="check" size="sm" label="Done: move to the trash" disabled={Boolean(busy)} onClick={askDone} />
       <IconButton icon="close" size="sm" label="Done picking" onClick={onClear} />
       {menu === "tag" && (
         <Picker
@@ -99,13 +111,13 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
           options={tagOptions}
           within={bar}
           onClose={() => setMenu(null)}
-          onPick={(tag) => void run("Tagging", (deps) => addTag(deps, chosen, tag))}
+          onPick={(tag) => void run("Tagging", (deps) => addTag(deps, chosen, tag), true)}
           create={{
             label: (text) => (cleanTag(text) ? `New tag #${cleanTag(text)}` : null),
             prompt: "Type the new tag's name",
             run: (text) => {
               const tag = cleanTag(text);
-              if (tag) void run("Tagging", (deps) => addTag(deps, chosen, tag));
+              if (tag) void run("Tagging", (deps) => addTag(deps, chosen, tag), true);
             },
           }}
         />
@@ -128,7 +140,7 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
           empty="No whiteboards yet"
           within={bar}
           onClose={() => setMenu(null)}
-          onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }))}
+          onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }), true)}
         />
       )}
       {asking && (

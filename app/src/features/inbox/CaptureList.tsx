@@ -13,10 +13,11 @@ import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
 import { isFromPhone } from "./from-phone";
-import { PickedBar } from "./PickedBar";
+import { PickedBar, type PickedKeys } from "./PickedBar";
 import { deferredUntil } from "./queue";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
+import { focusIsLost } from "../../ui/place";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 
 type Open = { path: string; what: "tag" | "board" } | null;
@@ -41,7 +42,8 @@ function rowButton(list: HTMLElement | null, path: string): HTMLElement | null {
  * thought is one line; a longer one shows the start of its body. Each can be
  * tagged, put on a board, moved, made a page or marked done, one at a time
  * or several picked at once. On a row, arrow keys (or J and K) move, X
- * picks, and T, B, M, P and D act as they do in triage. */
+ * picks, and T, B, M, P and D act as they do in triage; T, B, M and D act
+ * on every picked card while the row is one of them. */
 export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const [limit, setLimit] = usePlaceState("captures limit", 60);
   const [open, setOpen] = useState<Open>(null);
@@ -52,6 +54,18 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const toggle = (path: string) => setPicked((was) => (was.includes(path) ? was.filter((p) => p !== path) : [...was, path]));
   // A capture that left the Inbox is no longer picked.
   const live = picked.filter((path) => cards.some((card) => card.path === path));
+
+  const bar = useRef<PickedKeys>(null);
+  // The place in the list of the row last used, for the focus once the picked cards are dealt with.
+  const row = useRef(0);
+  const dealtWith = (stay: boolean) => {
+    if (!stay) clear();
+    requestAnimationFrame(() => {
+      if (!focusIsLost()) return;
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-capture]") ?? [])];
+      rows[Math.min(row.current, rows.length - 1)]?.focus();
+    });
+  };
 
   // Set while a key's action runs, so a second press does not act on the same card again.
   const busy = useRef(false);
@@ -76,11 +90,17 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
     const thenNext = () => next && rowButton(list.current, next)?.focus();
     const { convert, trash } = useWorkspace.getState();
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    row.current = at;
+    const all = live.includes(path) ? bar.current : null;
     if (key === "ArrowDown" || key === "j") go(at + 1);
     else if (key === "ArrowUp" || key === "k") go(at - 1);
     else if (key === "Home") go(0);
     else if (key === "End") go(rows.length - 1);
     else if (key === "x") toggle(path);
+    else if (key === "t" && all) all.open("tag");
+    else if (key === "b" && all) all.open("board");
+    else if (key === "m" && all) all.open("project");
+    else if (key === "d" && all) all.done();
     else if (key === "t") setOpen({ path, what: "tag" });
     else if (key === "b") setOpen({ path, what: "board" });
     else if (key === "m") useShell.getState().setMoving(path);
@@ -96,7 +116,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const shown = cards.slice(0, limit);
   return (
     <div ref={list} className="group/list mt-8 flex flex-col gap-6" onKeyDown={onKeyDown}>
-      {live.length > 0 && <PickedBar picked={live} onClear={clear} />}
+      {live.length > 0 && <PickedBar picked={live} onClear={clear} onDone={dealtWith} keys={bar} />}
       {byDay(shown).map((day) => (
         <section key={day.label} aria-label={day.label}>
           <h2 data-flip={`day ${day.label}`} className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>

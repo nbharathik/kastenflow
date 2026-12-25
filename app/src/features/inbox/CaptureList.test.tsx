@@ -6,6 +6,7 @@ import { derive } from "../workspace/store-layout";
 import { useWorkspace } from "../workspace/store";
 import { initialLayout } from "../workspace/tabs";
 import { inboxCards } from "../workspace/tree";
+import { undoLast } from "../workspace/undo";
 import { Inbox } from "./Inbox";
 import { Triage } from "./Triage";
 
@@ -75,6 +76,33 @@ describe("the Inbox list from the keyboard", () => {
     await act(async () => fireEvent.keyDown(document.activeElement!, { key: "d" }));
     dialog.remove();
     expect(trash).not.toHaveBeenCalled();
+  });
+
+  it("T and M act on every picked card: tagged they stay picked, moved one undo brings all back", async () => {
+    await start();
+    const before = await Promise.all(["one", "two"].map(async (name) => ({ name, text: (await vault.read(`inbox/${name}.md`)).text })));
+    row("First thought").focus();
+    fireEvent.keyDown(document.activeElement!, { key: "x" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "x" });
+    const pick = async (key: string, list: string, text: string) => {
+      fireEvent.keyDown(document.activeElement!, { key });
+      const field = within(await screen.findByRole("dialog", { name: list })).getByRole("textbox");
+      fireEvent.change(field, { target: { value: text } });
+      await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+    };
+    await pick("t", "Add tag", "clay");
+    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Tagged 2 cards #clay"));
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("2 cards picked");
+    row("Second thought").focus();
+    await pick("m", "Move to", "Pottery");
+    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Moved 2 cards to Pottery"));
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+    expect((await vault.list()).filter((n) => n.project === "pottery" && n.kind === "card")).toHaveLength(2);
+    await act(async () => undoLast());
+    expect((await vault.list()).filter((n) => n.path.startsWith("inbox/"))).toHaveLength(3);
+    await act(async () => undoLast());
+    for (const { name, text } of before) expect((await vault.read(`inbox/${name}.md`)).text.replace(/\nupdated: .*/, "")).toBe(text.replace(/\nupdated: .*/, ""));
   });
 
   it("opens the tag picker with T", async () => {
