@@ -82,6 +82,7 @@ impl Page {
             texts: BTreeMap::new(),
             pictures: BTreeMap::new(),
         };
+        let veil = k.veil();
         // What does not count as a page's file is not served in the app, and not here.
         for file in listing
             .files
@@ -96,7 +97,9 @@ impl Page {
                 page.pictures
                     .insert(file.path.clone(), format!("data:{kind};base64,{data}"));
             } else if let Some(text) = bytes.text() {
-                page.texts.insert(file.path.clone(), text.to_owned());
+                // The names of hidden pages stay out of the picture (`answers.rs`).
+                page.texts
+                    .insert(file.path.clone(), veil.clean_text(text, false));
             }
         }
         if !page.texts.contains_key(&page.entry) {

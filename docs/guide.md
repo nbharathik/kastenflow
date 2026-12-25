@@ -114,6 +114,9 @@ have, the button at the lower right opens a chat about the page in front of you.
 Codex and other agents can work in your notes too. You say how much they may do alone, and
 you can take back what they did.
 
+**Hide from AI**, in the menu of a page, a project or a deck, keeps it from all of them
+([more](chat.md#hide-something-from-ai)).
+
 More: [The chat](chat.md), [Agents](agents.md), [Automations](automations.md).
 
 ## Back up to GitHub
@@ -175,7 +178,7 @@ KastenFlow says so and keeps what you wrote.
 | Start | [What is new](whats-new.md), [All keys](keys.md), [Coming from another app](import.md) |
 | Write | [Pages](pages.md), [Keys while you write](writing-keys.md), [Tables and databases](databases.md), [Widgets](widgets.md), [Smart pages](smart-pages.md) |
 | Plan and find | [Your day](day.md), [Projects](projects.md), [Whiteboards and diagrams](whiteboards.md), [Find things again](search.md) |
-| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md) |
+| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md), [What each export keeps](exports.md) |
 | Read | [Papers and references](papers.md), [Keep things from the web](captures.md), [LaTeX](latex.md) |
 | Safe and everywhere | [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-phone.md) |
 | AI and plugins | [The chat](chat.md), [Agents](agents.md), [Automations](automations.md), [MCP tools](mcp-tools.md), [Plugins](plugins.md) |

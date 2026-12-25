@@ -30,7 +30,7 @@ use super::responses;
 use super::threads::{Changes, Queued};
 use super::toolbox::ToolBox;
 use super::toolless;
-use super::{ChangesInfo, ChatEvent, EventKind, Events};
+use super::{ChangesInfo, ChatEvent, EventKind, Events, veil};
 
 /// How often a request that is open is asked for news worth telling.
 const NOTICE_LOOK: Duration = Duration::from_millis(200);
@@ -193,6 +193,24 @@ impl Turn<'_> {
         }
     }
 
+    /// Takes out of the thread what has been hidden from AI since it was sent,
+    /// and tells the person once.
+    async fn forget_hidden(
+        &self,
+        messages: &mut [Message],
+        plan: &[PlanItem],
+    ) -> Result<(), Box<Failure>> {
+        let now = veil::look(self.kasten).await.map_err(Box::new)?;
+        if veil::forget(&now, messages) {
+            self.checkpoint(messages, plan);
+            self.emit(EventKind::Notice, |e| {
+                e.text = Some("A page this chat had read is now hidden from AI, so it was taken out of what is sent.".to_owned());
+                e.code = Some("hidden".to_owned());
+            });
+        }
+        Ok(())
+    }
+
     /// One request to the model. While it is open, news (a connection that
     /// dropped and is tried again) is told as it comes.
     async fn ask(&self, model: &impl Model, messages: &[Message]) -> Result<Reply, Box<Failure>> {
@@ -212,7 +230,7 @@ impl Turn<'_> {
                 tools: &[],
             }
         };
-        let mut open = Box::pin(model.reply(&call, &text, self.cancel));
+        let mut open = Box::pin(veil::ask(model, self.kasten, &call, &text, self.cancel));
         let answer = loop {
             match tokio::time::timeout(NOTICE_LOOK, &mut open).await {
                 Ok(done) => break done,
@@ -266,6 +284,9 @@ impl Turn<'_> {
             }
             if self.steer(messages) {
                 self.checkpoint(messages, plan);
+            }
+            if let Err(failure) = self.forget_hidden(messages, plan).await {
+                return Ending::failed(failure.message, failure.kind);
             }
             self.make_room(model, messages, plan, &mut room).await;
             if self.window_exact && self.size(model, messages) > self.window {

@@ -8,7 +8,7 @@ import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile, TrashedAssets } from "./asset-types";
 import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
@@ -18,6 +18,7 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriHidden } from "./hidden-tauri";
 import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
@@ -199,6 +200,8 @@ export function tauriVault(label: string): VaultClient {
     },
     assetUsage: (path) => invoke<AssetUsage>("asset_usage", { path }),
     assetsUsage: () => invoke<Record<string, AssetUsage>>("assets_usage"),
+    trashAssets: (paths) => invoke<TrashedAssets>("trash_assets", { paths }),
+    restoreAssets: (trashed) => invoke<string[]>("restore_assets", { trashed }),
     importSource: (name, bytes) => invoke<string>("import_source", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
     readSource: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_source", { path })),
     sources: () => invoke<SourceInfo[]>("list_sources"),
@@ -282,6 +285,7 @@ export function tauriVault(label: string): VaultClient {
     replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
+    trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
@@ -299,6 +303,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriDesk,
     ...tauriSearch,
     ...tauriAgentModes,
+    ...tauriHidden,
     ...tauriAgentsNow,
     ...tauriBatch,
     ...tauriPlans,

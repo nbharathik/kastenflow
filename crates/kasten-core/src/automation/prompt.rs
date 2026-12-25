@@ -4,11 +4,24 @@
 //! prompt's own placeholders never bring it outside.
 
 use super::Draft;
+use crate::Kasten;
 use crate::note::NoteMeta;
 use crate::sources::one_line;
 
 /// The tags the block is made of.
 const FRAMES: [&str; 2] = ["notes", "note"];
+
+/// Those of `subjects` an AI may be told of. None when all of them are hidden
+/// from AI: then there is nothing to ask about.
+pub fn told_of(kasten: &Kasten, subjects: &[NoteMeta]) -> Option<Vec<NoteMeta>> {
+    let veil = kasten.veil();
+    let shown: Vec<NoteMeta> = subjects
+        .iter()
+        .filter(|note| !veil.hides(&note.path))
+        .cloned()
+        .collect();
+    (subjects.is_empty() || !shown.is_empty()).then_some(shown)
+}
 
 /// The prompt of `draft` for the notes in `subjects`.
 pub fn prompt_of(draft: &Draft, subjects: &[NoteMeta], today: &str) -> String {

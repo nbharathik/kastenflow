@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use slides_core::ops::MOST_STEPS;
-use slides_core::{Deck, Element, Run, Slide, Text};
+use slides_core::{Deck, Element, Run, Slide, StepState, Text};
 
 use crate::Options;
 
@@ -19,8 +19,8 @@ pub enum StepsMode {
     Expand,
     /// One slide, as it stands after the last click.
     Final,
-    /// One slide with the clicks as PowerPoint animations (fade, fly, zoom, wipe, pulse and colour map; the
-    /// rest are written as an appear). Dimmed and highlighted steps are not animated.
+    /// One slide with the clicks as PowerPoint animations. A slide with a step PowerPoint has no animation for (see
+    /// [`animates`]) is one slide for each state instead, so that no step is lost.
     Animate,
 }
 
@@ -39,49 +39,110 @@ pub fn clicks_of(slide: &Slide) -> u32 {
     slide.steps.min(MOST_STEPS)
 }
 
-/// The number of each slide of the deck, as the show and a PDF count them: a hidden slide is not counted, and has the number it would
-/// have if it were shown.
-pub fn numbers(deck: &Deck) -> Vec<u32> {
-    let mut shown = 0;
-    deck.slides
-        .iter()
-        .map(|slide| {
-            let number = shown + 1;
-            shown += u32::from(!slide.hidden);
-            number
-        })
-        .collect()
-}
-
 /// The pages of the file, in order.
 pub fn pages(deck: &Deck, options: &Options) -> Vec<Page> {
     let mut out = Vec::new();
     for (index, slide) in deck.slides.iter().enumerate() {
-        if !options.include_hidden && (slide.hidden || slide.backup) {
+        let asked = match &options.only {
+            Some(id) => slide.id == *id,
+            None => options.include_hidden || !(slide.hidden || slide.backup),
+        };
+        if !asked {
             continue;
         }
         let clicks = clicks_of(slide);
+        let states = (0..=clicks).map(|step| Page {
+            slide: index,
+            step: Some(step),
+        });
         match options.steps {
-            StepsMode::Expand => out.extend((0..=clicks).map(|step| Page {
-                slide: index,
-                step: Some(step),
-            })),
+            StepsMode::Expand => out.extend(states),
             StepsMode::Final => out.push(Page {
                 slide: index,
                 step: Some(clicks),
             }),
-            StepsMode::Animate => out.push(Page {
+            StepsMode::Animate if clicks > 0 && animates(slide) => out.push(Page {
                 slide: index,
                 step: None,
             }),
+            StepsMode::Animate => out.extend(states),
         }
     }
     out
 }
 
+/// The number each page shows: its slide's place among those that are shown, as in a talk and in a PDF. A hidden slide
+/// is counted where it stands.
+pub fn numbers(deck: &Deck, pages: &[Page]) -> Vec<u32> {
+    let mut before = 0;
+    let of_slides: Vec<u32> = deck
+        .slides
+        .iter()
+        .map(|slide| {
+            let number = before + 1;
+            before += u32::from(!slide.hidden);
+            number
+        })
+        .collect();
+    pages.iter().map(|page| of_slides[page.slide]).collect()
+}
+
+fn builds(text: Option<&Text>, clicks: u32) -> bool {
+    text.is_some_and(|text| {
+        text.paragraphs
+            .iter()
+            .any(|p| p.step.is_some_and(|step| (1..=clicks).contains(&step)))
+    })
+}
+
+/// Whether a step changes an element, or what it holds, in a way of its own.
+fn changes(el: &Element, clicks: u32) -> bool {
+    let stated = (0..=clicks).any(|step| el.base().state_at(step) != StepState::Normal);
+    let held = match el {
+        Element::Table(t) => t
+            .rows
+            .iter()
+            .flat_map(|row| &row.cells)
+            .any(|cell| builds(Some(&cell.text), clicks)),
+        Element::Connector(c) => builds(c.label.as_ref(), clicks),
+        Element::Code(c) => !c.focus.is_empty(),
+        Element::StepLabel(_) => true,
+        _ => builds(el.text(), clicks),
+    };
+    stated
+        || held
+        || slides_core::shows_field(el, "stepLabel")
+        || el.children().iter().any(|child| changes(child, clicks))
+}
+
+/// Whether PowerPoint can play all the steps of a slide: things that come and go, and the paragraphs of a text that
+/// come one after the other. It dims and outlines nothing, and moves nothing inside a group or a table.
+pub fn animates(slide: &Slide) -> bool {
+    let clicks = clicks_of(slide);
+    slide.elements.iter().all(|el| {
+        let states = || (0..=clicks).map(|step| el.base().state_at(step));
+        if states().any(|s| !matches!(s, StepState::Normal | StepState::Hidden)) {
+            return false;
+        }
+        match el {
+            Element::Text(_) | Element::Shape(_) => !slides_core::shows_field(el, "stepLabel"),
+            _ => {
+                let mut still = el.clone();
+                still.base_mut().step_states.clear();
+                !changes(&still, clicks)
+            }
+        }
+    })
+}
+
 /// Whether a slide is written as more than one page.
 fn is_expanded(slide: &Slide, mode: StepsMode) -> bool {
-    mode == StepsMode::Expand && clicks_of(slide) > 0
+    clicks_of(slide) > 0
+        && match mode {
+            StepsMode::Expand => true,
+            StepsMode::Final => false,
+            StepsMode::Animate => !animates(slide),
+        }
 }
 
 /// Puts `suffix` after the last words of a title, in the look they have.
@@ -115,8 +176,12 @@ pub fn page_of(slide: &Slide, page: &Page, mode: StepsMode) -> Option<(u32, u32)
 }
 
 /// The slide as one of its pages draws it. On a page of a slide that is written as several,
-/// the title says which: `Title (2/5)`. That is in the file only; the deck keeps its title.
+/// the title says which: `Title (2/5)`. That is in the file only; the deck keeps its title. Between
+/// slides that are animated the pages follow each other as the clicks do, and their titles stay.
 pub fn page_slide<'a>(slide: &'a Slide, page: &Page, mode: StepsMode) -> Cow<'a, Slide> {
+    if mode == StepsMode::Animate {
+        return without_unseen(slide, page);
+    }
     let Some((k, n)) = page_of(slide, page, mode) else {
         return Cow::Borrowed(slide);
     };
@@ -131,6 +196,19 @@ pub fn page_slide<'a>(slide: &'a Slide, page: &Page, mode: StepsMode) -> Cow<'a,
     if let Some(title) = title {
         add_suffix(title, &suffix);
     }
+    Cow::Owned(shown)
+}
+
+/// The slide without what no click ever shows, which a slide that is animated would show all the time.
+fn without_unseen<'a>(slide: &'a Slide, page: &Page) -> Cow<'a, Slide> {
+    let unseen = |el: &Element| {
+        (0..=clicks_of(slide)).all(|step| el.base().state_at(step) == StepState::Hidden)
+    };
+    if page.step.is_some() || !slide.elements.iter().any(unseen) {
+        return Cow::Borrowed(slide);
+    }
+    let mut shown = slide.clone();
+    shown.elements.retain(|el| !unseen(el));
     Cow::Owned(shown)
 }
 

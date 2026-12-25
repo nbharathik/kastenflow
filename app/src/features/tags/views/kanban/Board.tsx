@@ -24,6 +24,7 @@ import { useListPeek } from "../../../peek/order";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
 import { shownDefs } from "../shown";
+import { useSchemaTools } from "../table/schema-tools";
 import type { ViewProps } from "../types";
 import type { CardLook } from "./Card";
 import { BoardColumn } from "./Column";
@@ -31,6 +32,7 @@ import { BoardContext, type BoardShared } from "./context";
 import type { Spot } from "./gap";
 import { ghostOf, type Ghost } from "./ghost";
 import { columnMenu } from "./menu";
+import { NewColumn } from "./NewColumn";
 import { colorDef, columnKey, fromValue, labelOf, NO_VALUE, stepColumn, steadyColumns, takesCards, withPending, type Pending } from "./model";
 import { canPlace, inOrder, placeBySort, placed } from "./place";
 import { boardPreview, hidesEmpty, withHideEmpty } from "./settings";
@@ -61,7 +63,8 @@ function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] 
 }
 
 export function Board(props: ViewProps & { def: PropDef }) {
-  const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label, foot } = props;
+  const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label, foot, saveProperties } = props;
+  const tools = useSchemaTools(schema, add ? null : tag, saveProperties);
   const moves = useMoves();
   const { move } = moves;
   const targetOf = (note: NoteMeta): MoveTarget => {
@@ -260,6 +263,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
                 Show {out} empty {out === 1 ? "column" : "columns"}
               </button>
             )}
+            {schema && tools.save && !bare && <NewColumn schema={schema} def={def} values={columns.flatMap((c) => c.value ?? [])} tools={tools} onLeave={keys.focus} />}
           </RowList>
         ) : (
           <p className="kasten-tag-empty">“{def.key}” has no options yet. Each one you add becomes a column.</p>

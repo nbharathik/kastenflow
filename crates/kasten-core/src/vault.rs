@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::guard::files::is_guide;
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
 use crate::note_name::ends_in;
+use crate::veil::scope;
 
 /// The largest Markdown file the bulk scans (the list of notes, the search index) read: a file over it is left out of them,
 /// and is not touched. A note is text a person wrote; this is far past any, and the scans read every note into memory.
@@ -124,6 +125,10 @@ impl Vault {
     /// for another file or a device are refused.
     pub fn file_of(&self, rel: &str, exts: &[&str]) -> Result<PathBuf> {
         let path = self.named(rel, exts)?;
+        // For an AI, what is hidden from it is not there (`veil`).
+        if scope::hidden(rel) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         self.no_links(rel)?;
         if !crate::note_name::spelled_as_on_disk(rel, &path) {
             return Err(Error::NotFound(rel.to_owned()));
@@ -181,6 +186,9 @@ impl Vault {
             path.push(part);
         }
         self.no_links(rel)?;
+        if scope::hidden(rel) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(path)
     }
 
@@ -241,6 +249,7 @@ impl Vault {
     pub fn notes(&self) -> Result<Vec<NoteMeta>> {
         let mut out = Vec::new();
         self.walk(&self.root, "", &mut out)?;
+        scope::sift(&mut out, |note| &note.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -255,6 +264,7 @@ impl Vault {
     pub fn files_among(&self, exts: &[&str]) -> Result<Vec<FileStat>> {
         let mut out = Vec::new();
         self.walk_stats(&self.root, "", exts, &mut out)?;
+        scope::sift(&mut out, |file| &file.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -262,7 +272,9 @@ impl Vault {
     /// Whether any file ending in `ext` outside private folders is `wanted` (given its vault path). It stops at the
     /// first, and reads no file and no size: a look that is cheap when there is one, and a walk when there is none.
     pub fn any_file(&self, ext: &str, wanted: &dyn Fn(&str) -> bool) -> Result<bool> {
-        self.any_in(&self.root, "", ext, wanted)
+        self.any_in(&self.root, "", ext, &|path| {
+            !scope::hidden(path) && wanted(path)
+        })
     }
 
     /// What is in the folder `prefix`. One that cannot be read (another
@@ -372,6 +384,7 @@ impl Vault {
         if fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir()) {
             self.walk_stats(&path, dir, &[ext], &mut out)?;
         }
+        scope::sift(&mut out, |file| &file.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -455,6 +468,12 @@ impl Vault {
                 std::io::ErrorKind::NotFound => Error::NotFound(rel.to_owned()),
                 _ => Error::Io(err),
             })?;
+        // The file itself has the last word: the index may not have seen it yet.
+        if scope::veil().is_some()
+            && crate::veil::own_choice(crate::frontmatter::split(&text).prefix) == Some(true)
+        {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(NoteFile {
             meta: meta_for(rel, &text, modified(&path)),
             hash: content_hash(&text),

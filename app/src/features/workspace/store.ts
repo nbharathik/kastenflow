@@ -178,10 +178,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         const openAtStart = new Set(tabs.openPaths(get().layout));
         const stack = get().stack.filter((p) => known.has(p));
         if (stack.length !== get().stack.length) set({ stack, stackOpen: get().stackOpen && stack.length > 0 });
-        // Boards, decks and diagrams are listed together, and after the window is ready: their tabs close
+        // Boards, decks, diagrams and PDFs are listed together, and after the window is ready: their tabs close
         // when their file is gone, and while the lists are on their way they stay open. A list that cannot
         // be read leaves its tabs open.
-        void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams())]).then(([boards, decks, diagrams]) => {
+        void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams()), attempt((c) => c.sources())]).then(([boards, decks, diagrams, sources]) => {
           if (get().client !== client) return;
           // A tag's database (`#tag`) stays open too.
           // So does a journal day, written in or not, and a review, which is a place and not a file.
@@ -196,7 +196,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             JOURNAL_DAY.test(path) ||
             (path.endsWith(".canvas") && (!boards || boards.some((b) => b.path === path))) ||
             (path.endsWith(".deck") && (!decks || decks.some((d) => d.path === path))) ||
-            (path.endsWith(".drawio") && (!diagrams || diagrams.some((d) => d.path === path)));
+            (path.endsWith(".drawio") && (!diagrams || diagrams.some((d) => d.path === path))) ||
+            (/\.pdf$/i.test(path) && (!sources || sources.some((s) => s.path === path))) ||
+            // What names no file of these kinds is a place in a view (the Inbox one note at a time, a collection): it is no page that went.
+            !/\.(md|markdown|canvas|deck|drawio|pdf)$/i.test(path);
           let layout = get().layout;
           for (const path of tabs.openPaths(layout)) if (!kept(path)) layout = tabs.forgetPath(layout, path);
           if (layout !== get().layout) apply(layout);
@@ -307,7 +310,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       const asked = notice.action;
       // Its Undo is also what Ctrl+Z takes back (undo.ts).
       if (asked) Object.assign(notice, offered(text, asked));
-      keepNotice(notice);
+      // What is still going on says how it ended in a notice of its own.
+      if (!notice.busy) keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
       const { shown, pushedOut } = withNotice(get().toasts, notice);
       set({ toasts: shown });

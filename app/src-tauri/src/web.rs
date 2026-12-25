@@ -43,8 +43,8 @@ fn mail_url(url: &str) -> String {
     }
 }
 
-/// The system's own way to open an address, run without a shell.
-fn opener(url: &str) -> Command {
+/// The system's own way to open an address or a file, run without a shell.
+pub(crate) fn opener(url: &str) -> Command {
     #[cfg(target_os = "macos")]
     let command = {
         let mut command = system_command("open");

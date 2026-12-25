@@ -22,7 +22,7 @@ import { missing } from "./overlays/needs";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { focusedPane } from "./tabs";
-import { redoNewest, undoNewest } from "./undo";
+import { redoNewest, stepOnPage, undoNewest } from "./undo";
 import { openSettingsAt, useSettingsJump } from "./views/settings/jump";
 import { leaveSettings } from "./views/settings/leaving";
 
@@ -187,6 +187,17 @@ function stepAgain(event: KeyboardEvent): void {
   if (!event.repeat) runFor(id!)?.();
 }
 
+/** Ctrl+Z in a page's text after its title, a property or its picture was changed takes that back, unless the text was
+ * changed since. The text has the key first, so this looks before it does. */
+function undoBesideText(event: KeyboardEvent): void {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey) || !(event.target as Element | null)?.closest?.(".kasten-page .ProseMirror")) return;
+  const id = idFor(bindingOf(event, isMac()));
+  if ((id !== "undo" && id !== "redo") || !stepOnPage(id)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  runFor(id)?.();
+}
+
 /** The key for the letters is seen before anything else: they are for a dialog, an open menu and an editor as well. */
 function lettersFirst(event: KeyboardEvent): void {
   if (event.isComposing || idFor(bindingOf(event, isMac())) !== "letters") return;
@@ -225,6 +236,7 @@ export function useGlobalShortcuts(): void {
     });
     window.addEventListener("keydown", lettersFirst, true);
     window.addEventListener("keydown", stepAgain, true);
+    window.addEventListener("keydown", undoBesideText, true);
     window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
     document.addEventListener("input", hearTyping, true);
@@ -236,6 +248,7 @@ export function useGlobalShortcuts(): void {
     return () => {
       window.removeEventListener("keydown", lettersFirst, true);
       window.removeEventListener("keydown", stepAgain, true);
+      window.removeEventListener("keydown", undoBesideText, true);
       window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("input", hearTyping, true);

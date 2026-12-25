@@ -105,6 +105,8 @@ export async function make(request: AskRequest, asked: string, change: boolean):
     const made = await writeProgram({
       words,
       context: request.context,
+      // A page that is not named is one the window does not know: "" says so.
+      from: [...(request.context ? [request.page ?? ""] : []), ...(request.from ? [request.from] : [])],
       ...(current && { current }),
       signal: stop.signal,
       onRound: (doing) => mine() && put(key, { doing }),

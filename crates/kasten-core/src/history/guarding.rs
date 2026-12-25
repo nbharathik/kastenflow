@@ -5,9 +5,13 @@
 //! put where it was: that only adds back what was there. The files stay as
 //! they are, and what differs in them goes into history as any change from
 //! outside does. Commits made with git by hand are kept, and noted as such.
+//!
+//! The agent can reach those refs too, so the app also keeps the mark in its
+//! own memory. It holds when the refs are gone or say something else.
 
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::MutexGuard;
 
 use git2::{Delta, DiffFindOptions, Oid, Repository, Sort};
 
@@ -26,6 +30,49 @@ const BY_GIT: &str = "refs/kasten/by-git/";
 const STRAY: &str = "refs/kasten/stray/";
 /// The most commits made by git that are noted at once.
 const MOST_BY_GIT: usize = 500;
+
+/// The branch history is on, and the newest commit that is known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Mark {
+    branch: String,
+    known: Oid,
+}
+
+impl Mark {
+    /// What the refs in the vault say.
+    fn noted(repo: &Repository) -> Option<Mark> {
+        Some(Mark {
+            branch: points_to(repo, BRANCH)?,
+            known: oid(repo, KNOWN)?,
+        })
+    }
+
+    /// Where the history stands now, when it is on a branch.
+    pub(super) fn of(repo: &Repository) -> Option<Mark> {
+        let head = repo.head().ok()?;
+        let branch = head.name().ok()?.to_owned();
+        branch.starts_with("refs/heads/").then_some(Mark {
+            branch,
+            known: head.target()?,
+        })
+    }
+
+    fn note(&self, repo: &Repository, why: &str) -> Result<()> {
+        repo.reference_symbolic(BRANCH, &self.branch, true, why)?;
+        repo.reference(KNOWN, self.known, true, why)?;
+        Ok(())
+    }
+}
+
+/// The ref that the symbolic ref `name` names.
+fn points_to(repo: &Repository, name: &str) -> Option<String> {
+    let found = repo.find_reference(name).ok()?;
+    found.symbolic_target().ok().flatten().map(str::to_owned)
+}
+
+fn goes_on(repo: &Repository, to: Oid, from: Oid) -> bool {
+    to == from || repo.graph_descendant_of(to, from).unwrap_or(false)
+}
 
 /// A file a commit touched, renames found.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,22 +101,73 @@ impl History {
     /// Begins to watch: the branch and commit HEAD is at are the ones history goes on from.
     pub(crate) fn guard_begin(&self) -> Result<()> {
         let repo = self.repo();
-        if oid(&repo, KNOWN).is_some() {
-            // Another session is watched already: what it knows holds.
-            return Ok(());
-        }
-        let head = repo.head()?;
-        if let (Ok(branch), Some(at)) = (head.name(), head.target())
-            && branch.starts_with("refs/heads/")
+        if self.mark_now(&repo).is_none()
+            && let Some(mark) = Mark::of(&repo)
         {
-            repo.reference_symbolic(BRANCH, branch, true, "guard: begin")?;
-            repo.reference(KNOWN, at, true, "guard: begin")?;
+            mark.note(&repo, "guard: begin")?;
+        }
+        // Another session may be watched already: what it knows holds.
+        let mark = self.mark_now(&repo);
+        *self.mark() = mark;
+        Ok(())
+    }
+
+    fn mark(&self) -> MutexGuard<'_, Option<Mark>> {
+        self.mark.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The mark that holds: the refs' when it goes on from the one in memory
+    /// (another program made a change through KastenFlow), else memory's.
+    fn mark_now(&self, repo: &Repository) -> Option<Mark> {
+        let noted = Mark::noted(repo);
+        let mut own = self.mark();
+        let Some(mark) = own.as_mut() else {
+            return noted;
+        };
+        if let Some(noted) = noted
+            && goes_on(repo, noted.known, mark.known)
+        {
+            mark.known = noted.known;
+        }
+        Some(mark.clone())
+    }
+
+    /// Whether the vault's history no longer has the commit it goes on from:
+    /// another one stands in its place.
+    pub(crate) fn guard_lost(&self) -> bool {
+        let Some(mark) = self.mark().clone() else {
+            return false;
+        };
+        // Read anew: the one that is open remembers what it has seen.
+        !super::open_here(&self.root).is_ok_and(|now| now.find_commit(mark.known).is_ok())
+    }
+
+    /// Goes on from the history as it is now, which KastenFlow or the person
+    /// put there: when `lost_only`, only if what was known is not in it.
+    pub(crate) fn guard_anew(&self, lost_only: bool) -> Result<()> {
+        let repo = self.repo();
+        let mut own = self.mark();
+        if let Some(mark) = own.as_mut() {
+            if !(lost_only && repo.find_commit(mark.known).is_ok())
+                && let Some(now) = Mark::of(&repo)
+            {
+                *mark = now;
+            }
+            mark.note(&repo, "guard: begin")?;
         }
         Ok(())
     }
 
+    /// After a crash: goes on from `mark`, which the held history gave, when this history has it.
+    pub(super) fn guard_recall(&self, mark: Mark) {
+        if self.repo().find_commit(mark.known).is_ok() {
+            *self.mark() = Some(mark);
+        }
+    }
+
     /// Nothing is watched any more.
     pub(crate) fn guard_over(&self) {
+        *self.mark() = None;
         let repo = self.repo();
         for name in [KNOWN, BRANCH, LEFT] {
             drop_ref(&repo, name);
@@ -77,7 +175,12 @@ impl History {
     }
 
     /// The history goes on from `from` to `to` by KastenFlow's own hand.
-    pub(super) fn guard_follow(repo: &Repository, from: Option<Oid>, to: Oid) {
+    pub(super) fn guard_follow(&self, repo: &Repository, from: Option<Oid>, to: Oid) {
+        if let Some(mark) = self.mark().as_mut()
+            && Some(mark.known) == from
+        {
+            mark.known = to;
+        }
         if let Some(known) = oid(repo, KNOWN)
             && Some(known) == from
         {
@@ -91,30 +194,20 @@ impl History {
     /// anything is staged. True when the history had been rewritten.
     pub(crate) fn guard_mend(&self) -> Result<bool> {
         let repo = self.repo();
-        let Some(known) = oid(&repo, KNOWN) else {
+        let Some(mark) = self.mark_now(&repo) else {
             return Ok(false);
         };
-        let branch = repo
-            .find_reference(BRANCH)
-            .ok()
-            .and_then(|r| r.symbolic_target().ok().flatten().map(str::to_owned));
-        let Some(branch) = branch else {
-            return Ok(false);
-        };
+        if Mark::noted(&repo).as_ref() != Some(&mark) {
+            mark.note(&repo, "guard: noted again")?;
+        }
+        let Mark { branch, known } = mark;
         let head = head_of(&repo);
-        let on_branch = repo
-            .find_reference("HEAD")
-            .ok()
-            .and_then(|r| r.symbolic_target().ok().flatten().map(str::to_owned))
-            .as_deref()
-            == Some(branch.as_str());
+        let on_branch = points_to(&repo, "HEAD").as_deref() == Some(branch.as_str());
         if head == Some(known) && on_branch {
             return Ok(false);
         }
         let _writing = Writing::start(&self.root);
-        let goes_on =
-            head.is_some_and(|h| h == known || repo.graph_descendant_of(h, known).unwrap_or(false));
-        if let Some(head) = head.filter(|_| goes_on) {
+        if let Some(head) = head.filter(|head| goes_on(&repo, *head, known)) {
             for id in Self::commits_after(&repo, head, Some(known), MOST_BY_GIT)? {
                 repo.reference(&format!("{BY_GIT}{id}"), id, true, "guard: made with git")?;
             }
@@ -129,6 +222,9 @@ impl History {
                 repo.set_head(&branch)?;
             }
             repo.reference(KNOWN, head, true, "guard: made with git")?;
+            if let Some(mark) = self.mark().as_mut() {
+                mark.known = head;
+            }
             return Ok(false);
         }
         if let Some(head) = head {
@@ -177,7 +273,16 @@ impl History {
         let known = Oid::from_str(rev)
             .ok()
             .filter(|id| repo.find_commit(*id).is_ok());
-        Self::commits_after(&repo, head, known, most)?
+        // Along the vault's own line: a branch that was merged in counts with its merge.
+        let mut walk = repo.revwalk()?;
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        walk.simplify_first_parent()?;
+        walk.push(head)?;
+        if let Some(known) = known {
+            walk.hide(known)?;
+        }
+        walk.take(most)
+            .collect::<std::result::Result<Vec<_>, _>>()?
             .into_iter()
             .map(|id| Ok(info(&repo.find_commit(id)?)))
             .collect()

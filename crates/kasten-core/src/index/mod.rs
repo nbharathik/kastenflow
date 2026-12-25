@@ -87,7 +87,7 @@ impl std::fmt::Debug for Index {
 
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "10";
+const SCHEMA_VERSION: &str = "11";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -112,6 +112,7 @@ CREATE TABLE notes (
   excerpt TEXT NOT NULL,
   words INTEGER NOT NULL,
   locked INTEGER NOT NULL,
+  hidden INTEGER,
   url_key TEXT,
   children_order TEXT NOT NULL DEFAULT '[]',
   opens TEXT
