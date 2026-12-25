@@ -67,6 +67,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Side peek": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
+  "Merge into…": "tool exists: edit_page, trash_note; its text goes to the other page, then it goes to the trash",
   "Save as template": "tool exists: create_template; waits for review",
   "Lock for agents": "UI only: a page is locked and unlocked by a person only",
   "Unlock for agents": "UI only: a page is locked and unlocked by a person only",
@@ -129,6 +130,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "sections-deck": "tool exists: deck_from_note",
   "peek-page": "UI only: windows and tabs",
   "save-template": "tool exists: create_template; waits for review",
+  "merge-page": "tool exists: edit_page, trash_note; its text goes to the other page, then it goes to the trash",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
   "ask-page": "UI only: opens the assistant panel",
   "ai-panel": "UI only: opens a panel beside the page; the assistant there uses the same tools",
@@ -143,20 +145,27 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "fold-properties-all": "UI only: the way the page is shown",
   "agent-tint": "UI only: the way the page is shown",
   "page-comments": "tool exists: add_comment, list_comments, resolve_comment",
+  "comment-here": "tool exists: add_comment; its quote points at the words",
+  "next-comment": "UI only: goes to a place in the page",
+  "prev-comment": "UI only: goes to a place in the page",
   "highlight-selection": "UI only: a person's own reading mark on a page kept from the web; add_comment with a quote points at words",
 };
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
 export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
   "Turn into": EDIT,
+  Page: "tool exists: edit_page, create_note; the blocks go to a page of their own",
+  "Move to page…": "tool exists: edit_page; the text goes to the other page",
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
   "Group into toggle": "tool exists: edit_page; the toggle step",
   Duplicate: "tool exists: edit_page; insert a copy of the block's text after it",
   Delete: "tool exists: edit_page; the delete step (the page can be put back from its history)",
   "Copy link to this location": "UI only: the clipboard",
+  "Copy link to this block": "UI only: the clipboard; an agent writes `^name` after the block with edit_page",
   "Block menu": "UI only: the name of the menu",
   Underline: EDIT,
   "Ask AI": "UI only: opens the assistant panel",
+  Comment: "tool exists: add_comment; its quote points at the words",
   Explain: "UI only: opens the assistant panel",
   "Add to chat": "UI only: the assistant panel; get_selection tells an agent what is selected",
 };

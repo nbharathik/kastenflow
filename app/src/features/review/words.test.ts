@@ -30,6 +30,7 @@ describe("opWords for the structure and parity ops", () => {
       [op("set_task", { path: "a.md", line: 2, done: true }), "Tick a to-do"],
       [op("set_task", { path: "a.md", line: 2, done: false }), "Untick a to-do"],
       [op("add_comment", { path: "a.md", text: "Source?" }), "Comment: “Source?”"],
+      [op("add_comment", { path: "a.md", text: "Yes", reply_to: "c-1" }), "Answer a comment: “Yes”"],
       [op("resolve_comment", { path: "a.md", id: "c-1", resolved: true }), "Resolve a comment"],
       [op("create_collection", { name: "Reading", edits: {} }), "Save the search “Reading”"],
       [op("update_collection", { path: "views/r.yaml" }), "Change a saved search"],

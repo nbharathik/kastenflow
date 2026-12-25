@@ -164,6 +164,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
         url: (src) => filesRef.current?.url(src) ?? src,
         // The page's own from when the editor was made: another page may be here by now.
         late: filesRef.current.late,
+        web: filesRef.current.web,
       },
       agent: {
         accept: () => agentRef.current?.accept() ?? Promise.resolve(),

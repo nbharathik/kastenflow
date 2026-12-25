@@ -13,6 +13,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { annotationPaint } from "../../annotations/paint";
+import { commentMarks } from "../comments/comment-marks";
 import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
 import { findPlugin } from "./find/find";
@@ -32,6 +33,8 @@ import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
 import { codeKeys } from "./blocks/code-keys";
+import { blockNameLineSchema, blockNameSchema, remarkBlockName } from "./blocks/block-name";
+import { keepBlockNames } from "./blocks/block-name-keep";
 import { typeAfterPicked } from "./blocks/inline-picked";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
@@ -55,7 +58,9 @@ import { blockHandle } from "./menus/handle";
 import { notionKeymap } from "./menus/keymap";
 import { embedSpots } from "./menus/embed-spot";
 import { setBlockAsker } from "./menus/block-ask";
+import { setBlockLinkCopier } from "./menus/block-link";
 import { setLocationCopier } from "./menus/location-link";
+import { setBlockMover } from "./move-out/mover";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
@@ -185,6 +190,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(smartPageCtx)
     .use([agentActionsCtx, agentMarks])
     .use(annotationPaint)
+    .use(commentMarks)
     .use(findPlugin)
     .use(citePlugin)
     .use(aiPlugin)
@@ -198,6 +204,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(clipboardPlugin)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
+    // Its keys come before the Notion keymap's: a name is not seen, so no key stops at it.
+    .use([remarkBlockName, blockNameSchema, blockNameLineSchema, keepBlockNames].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, repeatTodo].flat())
@@ -236,8 +244,11 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   onPicturesKept(view, arrived);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(view, options.links?.copyLocation);
+  setBlockLinkCopier(view, options.links?.copyBlock);
   // So does "Ask AI": it opens the page's AI panel with the block as context.
   setBlockAsker(view, options.links?.askAbout);
   setTableLinks(view, options.links);
+  // And "Page" under Turn into and "Move to page…", which write two pages.
+  setBlockMover(view, crepe.editor.ctx, options.links?.moveBlocks);
   return crepe;
 }

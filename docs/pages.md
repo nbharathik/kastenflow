@@ -10,6 +10,8 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 - [Dates in the text](#dates-in-the-text)
 - [Order of sub-pages](#order-of-sub-pages)
 - [Pictures from the web](#pictures-from-the-web)
+- [Move blocks to another page](#move-blocks-to-another-page)
+- [Merge pages](#merge-pages)
 - [The page menu](#the-page-menu)
 
 ## Columns
@@ -127,6 +129,54 @@ a page that is not inside another page, you get one sentence saying why nothing
 moved. The order is stored in the parent page's header, and the page footer's
 sub-page list follows it.
 
+## Links to one block
+
+A link can go to one paragraph, list item, table or quote of a page, not only to the page
+or one of its headings.
+
+- **Copy a link:** *Copy link to this block* in the block's menu, or **Ctrl+Alt+K** with
+  the cursor in the block. Paste it anywhere as text.
+- **Write one:** type `[[`, the page's title and `#^`. The page's blocks are listed by
+  their words; keep typing to find one. `[[#^` lists the blocks of the page you are on.
+- **Show the block itself:** paste a copied link on an empty line and pick *Show the block
+  here*, or write `![[Page#^name]]` on a line of its own. A list item comes with the items
+  in it. It changes when its page does, and the arrow beside it opens that page.
+
+The link goes to a short name that is written after the block in the file, `^k3x9ab`, as
+Obsidian does it. You do not see it on the page, only a small mark beside the block while
+you point at it. The name stays with the block as you edit, split or move it, and a copy of
+the block does not take it along. When a block is gone, its links still open the page and
+say so.
+
+## Move blocks to another page
+
+When part of a page has grown into something of its own, pick its blocks (one, or several
+with Shift) and open their menu from the handle or with **Ctrl+/**:
+
+- **Turn into → Page** makes a sub-page of them, named after their first heading or
+  their first words. From a journal day or a card it is a page of its own.
+- **Move to page…** puts them at the end of a page you choose. Type to find it; the pages
+  you opened last come first, and the last row makes a new page of the words you typed.
+
+A link to that page stands where the blocks were, and links to a heading that moved follow
+it. The text is moved exactly as it is written in the file. **Undo** in the notice, or
+**Ctrl+Z** outside the text, puts everything back in one step.
+
+This works for blocks on the page, in a toggle and in a column, and for items of a list.
+Blocks inside a callout or a quote have no such entries: move the whole box, or take the
+blocks out first. A footnote or a reference link the text uses goes along, and stays on the
+page too if it is still needed there.
+
+## Merge pages
+
+**Merge into…** in a page's ••• menu puts its text at the end of another page, under a
+heading with its title. Links to the page follow, the page itself goes to the trash, and the
+other page opens. **Undo** takes it all back.
+
+To merge several pages at once, pick them in the sidebar and press *Merge into a page* in
+the bar. Journal days, projects and smart pages cannot be merged, nor can a page that has
+sub-pages: move those first.
+
 ## Pictures from the web
 
 A page never loads a picture from the web by itself, because that would tell the site
@@ -156,8 +206,8 @@ out), and never from this computer or the local network.
 
 The ••• menu groups the actions. First **Copy link** and **Open in** (a new tab, a split
 view, the side peek, and where the page's own links open), then the style (font, size and
-width), then what you do with the page (duplicate, move, save as a template, lock for
-agents), then submenus: **View** (fold sections, the sections layout, folding properties,
+width), then what you do with the page (duplicate, move, merge, save as a template, lock
+for agents), then submenus: **View** (fold sections, the sections layout, folding properties,
 turning a page into a smart page) and **Present & export** (present, turn sections into a
 deck, Send to LaTeX, export a smart page as HTML, and so on), and **Ask AI about this
 page**. **Move to Trash** stays in view at the foot of the menu while the rest scrolls.

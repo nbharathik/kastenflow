@@ -1,6 +1,7 @@
 // How notes are named and drawn in lists: titles, icons, template names.
 
 import { iconGlyph } from "../pages/page/emoji";
+import { withoutName } from "../pages/markdown/block-names";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
 import { isDay, linkWords, longDay } from "../../lib/dates";
@@ -49,7 +50,7 @@ export const templateLabel = (name: string) => (name.charAt(0).toUpperCase() + n
  * for what is kept. */
 export function readable(markdown: string, days = false): string {
   // Code spans keep their text as is; everything else loses its marks.
-  const parts = markdown.split(/(`[^`\n]*`)/);
+  const parts = withoutName(markdown).split(/(`[^`\n]*`)/);
   return parts
     .map((part, i) => (i % 2 === 1 ? part.slice(1, -1) : tableText(plainPart(part, i === 0, days))))
     .join("")

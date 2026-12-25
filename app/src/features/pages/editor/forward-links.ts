@@ -1,6 +1,6 @@
 // The editor is made once, while the page's link provider changes with every render: this is the provider the editor holds,
 // which passes each call on to the latest one. The calls a page may leave out (a heading's "Copy link to this location",
-// the block menu's "Ask AI", "Copy as CSV", "Turn into database") are offered by the editor only when the provider has
+// the block menu's "Ask AI", "Copy as CSV", "Turn into database", "Move to page…") are offered by the editor only when the provider has
 // them, so they are forwarded only when it has them when the editor is made.
 
 import { findLink, type LinkProvider } from "./links";
@@ -17,6 +17,9 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     linkText: (page) => current()?.linkText?.(page) ?? page.title,
     open: (title, how, heading) => (heading === undefined ? current()?.open(title, how) : current()?.open(title, how, heading)),
     headings: (page, then) => current()?.headings?.(page, then) ?? [],
+    blocks: (page, then) => current()?.blocks?.(page, then) ?? null,
+    nameBlock: (page, base, line) => current()?.nameBlock?.(page, base, line) ?? Promise.resolve(null),
+    blockWords: (target, name) => current()?.blockWords?.(target, name) ?? null,
     create: (title, open) => current()?.create?.(title, open),
     openFile: (href, how) => current()?.openFile?.(href, how) ?? false,
     embed: (title) => current()?.embed?.(title) ?? null,
@@ -44,8 +47,10 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),
     // Offered only when the page has them: without one the menu shows no such item.
     ...(now?.copyLocation ? { copyLocation: (heading: { text: string; nth: number }) => current()?.copyLocation?.(heading) } : {}),
+    ...(now?.copyBlock ? { copyBlock: (name: string) => current()?.copyBlock?.(name) } : {}),
     ...(now?.askAbout ? { askAbout: (block: { text: string; heading?: string }) => current()?.askAbout?.(block) } : {}),
     ...(now?.copyText ? { copyText: (text: string, done: string) => current()?.copyText?.(text, done) } : {}),
+    ...(now?.moveBlocks ? { moveBlocks: (...args: Parameters<NonNullable<LinkProvider["moveBlocks"]>>) => current()?.moveBlocks?.(...args) } : {}),
     ...(now?.turnTableIntoDatabase
       ? {
           turnTableIntoDatabase: (...args: Parameters<NonNullable<LinkProvider["turnTableIntoDatabase"]>>) =>

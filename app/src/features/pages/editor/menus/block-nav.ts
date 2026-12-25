@@ -6,6 +6,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
 
 import { carryFolds } from "../blocks/folds";
+import { isNameLine } from "../blocks/block-name";
 import { isTitle } from "../blocks/titles";
 import { isHidden } from "../sections/api";
 import { extendedBlocks, pickedBlocks } from "./block-range";
@@ -54,7 +55,7 @@ export function stepBlockSelection(dir: -1 | 1): Command {
     const parent = $pos.parent;
     // Past a range is the block after its last; a folded section's blocks are not stepped on.
     let target = dir > 0 ? index + picked.count : index - 1;
-    while (target >= 0 && target < parent.childCount && isHidden(state, $pos.posAtIndex(target) + 1)) target += dir;
+    while (target >= 0 && target < parent.childCount && (isNameLine(parent.child(target)) || isHidden(state, $pos.posAtIndex(target) + 1))) target += dir;
     if (target < 0 || target >= parent.childCount) return true;
     const pos = $pos.posAtIndex(target);
     if (NodeSelection.isSelectable(parent.child(target))) {
@@ -85,6 +86,20 @@ export const editSelectedBlock: Command = (state, dispatch) => {
   return true;
 };
 
+/** The block above (-1) or below (1) the one at `index`, and how far it is to its other side: the names of blocks,
+ * on lines of their own between them, are no blocks to stop at. */
+function blockBeside(parent: Node, index: number, dir: -1 | 1): { node: Node; size: number } | null {
+  let size = 0;
+  for (let i = index + dir; i >= 0 && i < parent.childCount; i += dir) {
+    const node = parent.child(i);
+    size += node.nodeSize;
+    if (isNameLine(node)) continue;
+    const under = dir > 0 ? parent.maybeChild(i + 1) : null;
+    return { node, size: size + (isNameLine(under) ? under!.nodeSize : 0) };
+  }
+  return null;
+}
+
 /** Moves the current block, or the several selected, above the sibling before (-1) or below the one after (1). */
 export function moveBlock(dir: -1 | 1): Command {
   return (state, dispatch, view) => {
@@ -102,13 +117,13 @@ export function moveBlock(dir: -1 | 1): Command {
     if (!block) return false;
     const $pos = state.doc.resolve(block.pos);
     const index = $pos.index();
-    const sibling = $pos.parent.maybeChild(index + dir);
-    if (!sibling || isTitle(sibling)) return true;
+    const sibling = blockBeside($pos.parent, index, dir);
+    if (!sibling || isTitle(sibling.node)) return true;
     const size = block.node.nodeSize;
     const { from, to } = state.selection;
     const wasNode = state.selection instanceof NodeSelection;
     const tr = state.tr.delete(block.pos, block.pos + size);
-    const at = dir < 0 ? block.pos - sibling.nodeSize : block.pos + sibling.nodeSize;
+    const at = dir < 0 ? block.pos - sibling.size : block.pos + sibling.size;
     tr.insert(at, block.node);
     // The block moved whole, so the caret keeps its place inside it; of a
     // selection reaching past it, the part inside it stays selected.

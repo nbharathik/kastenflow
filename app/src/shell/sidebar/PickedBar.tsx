@@ -145,6 +145,7 @@ function Bar({ keys, asking, ask, notes, chosen }: Props & { notes: NoteMeta[]; 
       <PickBar label="Picked pages" place="inline" bar={bar} count={chosen.length} says={busy ?? counted(chosen, "page")} busy={busy !== null} onClear={keys.clear} clearLabel="Done picking">
         <PickAction iconOnly icon="page-plus" label="Put inside a page" open={asking === "page"} disabled={busy !== null} onPress={() => toggle("page")} />
         <PickAction iconOnly icon="move-to" label="Move to a project (M)" open={asking === "project"} disabled={busy !== null} onPress={() => toggle("project")} />
+        <PickAction iconOnly icon="layers" label="Merge into a page" disabled={busy !== null} onPress={() => void import("../../features/workspace/page/merge-pages").then((m) => m.mergePages(chosen)).then((done) => done && keys.clear())} />
         <PickAction iconOnly icon="tag" label="Add a tag (T)" open={asking === "tag"} disabled={busy !== null} onPress={() => toggle("tag")} />
         <PickAction iconOnly icon="board" label="Add to a whiteboard" open={asking === "board"} disabled={busy !== null} onPress={() => toggle("board")} />
         <PickAction iconOnly icon="trash" label="Move to Trash (Del)" disabled={busy !== null} onPress={() => ask("trash")} />

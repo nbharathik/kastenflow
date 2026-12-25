@@ -73,6 +73,18 @@ export function checkCommentText(text: string): void {
   if ([...text].length > ANNOTATION_LIMITS.comment) throw tooLong("text", ANNOTATION_LIMITS.comment);
 }
 
+/** The comment that `id` belongs to among a file's entries: itself, or the one it answers. */
+export function threadOf(items: readonly Item[], id: string): string {
+  let at = id;
+  // As many steps as there are entries: a file written by hand could go in a circle.
+  for (let steps = 0; steps < items.length; steps++) {
+    const up = items.find((item) => item.id === at)?.replyTo;
+    if (typeof up !== "string" || !items.some((item) => item.id === up)) return at;
+    at = up;
+  }
+  return id;
+}
+
 /** The JSON of a comment's place, keeping the keys `old` has that this does not know. */
 export function anchorItem(anchor: CommentAnchor, old: Item = {}): Item {
   const out: Item = { ...old, section: anchor.section, nth: anchor.nth };
@@ -96,7 +108,11 @@ export function commentOf(item: Item): PageComment | null {
   let resolved: CommentResolved | null = null;
   if (isObject(item.resolved)) resolved = { at: str(item.resolved, "at") ?? "", by: str(item.resolved, "by") ?? "" };
   else if (item.resolved === true) resolved = { at: "", by: "" };
-  return { id: item.id, anchor, text: str(item, "text") ?? "", author: str(item, "author") ?? "", created: str(item, "created") ?? null, resolved };
+  const comment: PageComment = { id: item.id, anchor, text: str(item, "text") ?? "", author: str(item, "author") ?? "", created: str(item, "created") ?? null, resolved };
+  if (plainId(item.replyTo)) comment.replyTo = item.replyTo;
+  const edited = str(item, "edited");
+  if (edited !== undefined) comment.edited = edited;
+  return comment;
 }
 
 export function checkTextAnchor(anchor: TextAnchor): void {

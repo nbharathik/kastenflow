@@ -16,10 +16,12 @@ import { showSpot, spotOfLink } from "../../sources/highlight-request";
 import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { blockLinks } from "./block-links";
 import { boardLinks } from "./board-links";
 import { databaseLinks } from "./database-links";
 import { deckLinks } from "./deck-links";
 import { diagramLinks } from "./diagram-links";
+import { moveBlockLinks } from "./move-blocks";
 import { HOLDS_PAGES, newPageHome } from "./new-page-home";
 import { pageFiles } from "./page-files";
 import { readLayout } from "./page-layout";
@@ -83,6 +85,8 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       },
       ...databaseLinks(() => (HOLDS_PAGES.has(noteAt(useWorkspace.getState().notes, session.path)?.kind ?? "") ? session.path : null)),
       ...tableDatabaseLinks(client, session, () => noteAt(useWorkspace.getState().notes, session.path)),
+      ...moveBlockLinks(client, session),
+      ...blockLinks(client, session),
       embed: (target) => {
         const note = linkedNote(session.path, target);
         if (!note) return null;

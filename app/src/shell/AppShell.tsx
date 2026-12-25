@@ -7,6 +7,7 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
+import { usePageChoice } from "../features/workspace/overlays/page-choice";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
@@ -89,6 +90,7 @@ const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
+const PageChooser = lazy(() => import("../features/workspace/overlays/PageChooser"));
 // What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
 // so the first press is not slow), the vault chooser, the side stack and a page peek.
 const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
@@ -127,6 +129,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const settingsOpen = useSettingsJump((s) => s.open);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
+  const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
@@ -285,6 +288,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {moving && (
         <Suspense fallback={null}>
           <MovePicker path={moving} />
+        </Suspense>
+      )}
+      {choosingPage && (
+        <Suspense fallback={null}>
+          <PageChooser />
         </Suspense>
       )}
       {gallery && (

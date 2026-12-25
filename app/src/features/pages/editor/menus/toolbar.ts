@@ -8,7 +8,8 @@ import { editorViewCtx, schemaCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 
 import { selectionTools } from "../../../../plugins/contributions";
-import { addHighlightItems } from "../../../annotations/toolbar-items";
+import { addHighlightItems, COMMENT_ICON } from "../../../annotations/toolbar-items";
+import { commentAt } from "../../comments/comment-registry";
 import { openAi } from "../ai/ai";
 import { applyColor, type LastColor, type NotionColor } from "../blocks/color";
 import { closesWith } from "../ui/close-with-editor";
@@ -121,6 +122,7 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
     .addGroup("kasten", "Colour")
     .addItem("kasten-color", { icon: COLOR_ICON, label: "Colour", shortcut: shortcut("Ctrl+Shift+H"), active: hasColor, onRun: openColorMenu })
     .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), active: () => false, onRun: openTurnInto })
+    .addItem("kasten-comment", { icon: COMMENT_ICON, label: "Comment", shortcut: shortcut("Ctrl+Alt+M"), active: () => false, onRun: (ctx: Ctx) => commentAt(ctx.get(editorViewCtx).dom) })
     // Keeps the selection with the chat (loaded on demand: the chat is not part of the editor).
     .addItem("kasten-to-chat", { icon: CHAT_ICON, label: "Add to chat", shortcut: shortcut("Ctrl+Alt+L"), active: () => false, onRun: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) });
   // The highlight colours and a comment: shown on a page kept from the web only.

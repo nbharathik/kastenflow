@@ -38,6 +38,15 @@ describe("opening a page at a spot", () => {
     expect(usePageJump.getState().jump).toBeNull();
   });
 
+  it("goes to the block a link names, and says when it is gone", async () => {
+    vault = new MemoryVault({ [PATH]: `---\ntitle: Trip\n---\n${BODY.replace("lighthouse.", "lighthouse. ^coast")}` });
+    await open({ heading: "^coast" });
+    await expect.poll(() => window.getSelection()?.anchorNode?.parentElement?.closest("p")?.textContent).toMatch(/^Take the coast road/);
+    cleanup();
+    await open({ heading: "^gone" });
+    await expect.poll(() => useWorkspace.getState().toasts?.map((t) => t.text).join()).toContain("no longer on this page");
+  });
+
   it("marks the searched words with the find bar", async () => {
     await open({ find: ["coast lighthouse", "lighthouse", "coast"] });
     const field = await screen.findByRole("textbox", { name: "Find in page" });

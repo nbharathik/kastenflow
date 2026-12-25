@@ -5,7 +5,7 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
-import { mapPage } from "../../../shell/page-menu";
+import { mapPage, mergePage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
@@ -14,6 +14,7 @@ import { movePageToTrash } from "../../projects/trash/request";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection } from "../../annotations/highlight-registry";
+import { commentHere, goToComment } from "../../pages/comments/comment-registry";
 import { openComments } from "../../panel/panel-store";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
@@ -207,6 +208,16 @@ export const PAGE_COMMANDS: Command[] = [
     },
   },
   {
+    id: "merge-page",
+    label: "Merge this page into…",
+    words: "join combine append put together another page",
+    needs: "movable",
+    run: () => {
+      const note = openNote();
+      if (note) void mergePage(note);
+    },
+  },
+  {
     id: "page-mind-map",
     label: "Mind map from this page",
     words: "board outline branches open",
@@ -312,6 +323,9 @@ export const PAGE_COMMANDS: Command[] = [
       if (openNote()) openComments();
     },
   },
+  { id: "comment-here", label: "Comment on this", words: "comment selected words note remark annotate", needs: "page", run: commentHere },
+  { id: "next-comment", label: "Next comment", words: "comment go jump after open", needs: "page", run: () => goToComment(1) },
+  { id: "prev-comment", label: "Previous comment", words: "comment go jump before open", needs: "page", run: () => goToComment(-1) },
   {
     id: "highlight-selection",
     label: "Highlight the selected words",

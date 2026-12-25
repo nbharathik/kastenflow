@@ -41,6 +41,22 @@ describe("comments in the preview", () => {
     expect(text.split("\n").filter((line) => line.includes('"id"'))).toHaveLength(1);
   });
 
+  it("are answered, corrected by their author only, and settled and moved with their answers", async () => {
+    const v = vault();
+    const page = "library/trip-plan.md";
+    const asked = await v.addComment(page, { anchor, text: "Chek" });
+    const answer = await v.replyComment(page, asked.id, " Done ");
+    expect(answer).toMatchObject({ replyTo: asked.id, text: "Done", anchor });
+    expect((await v.replyComment(page, answer.id, "Thanks")).replyTo).toBe(asked.id);
+    expect(await v.editComment(page, asked.id, "Check")).toMatchObject({ text: "Check", edited: expect.any(String) });
+    expect((await v.resolveComment(page, answer.id, true)).id).toBe(asked.id);
+    await v.reanchorComment(page, asked.id, { section: "Results", nth: 2 });
+    expect((await v.comments(page)).map((c) => c.anchor.section)).toEqual(["Results", "Results", "Results"]);
+    sidecars(v)["library/trip-plan.comments.json"] = '{"comments": [{"id": "c-x", "text": "hand", "author": "agent:x"}]}';
+    await expect(v.editComment(page, "c-x", "mine")).rejects.toThrow(/Only who wrote/);
+    await expect(v.replyComment(page, "c-nope", "x")).rejects.toThrow(/No comment/);
+  });
+
   it("keeps keys it does not know and refuses what the core refuses", async () => {
     const v = vault();
     sidecars(v)["library/trip-plan.comments.json"] = '{"format": "kasten-comments", "zzz": 1, "comments": [{"id": "c-x", "anchor": {"section": "A", "nth": 1, "future": true}, "text": "hand", "extra": "kept"}]}';

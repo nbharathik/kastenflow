@@ -14,6 +14,7 @@ import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import { HEALTH_RULES } from "../../lib/vault/health-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
+import { MOVE_RULES } from "../../lib/vault/move-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
@@ -88,6 +89,7 @@ const RULES = {
   setTags: "make",
   replaceSection: "make",
   append: "make",
+  nameBlock: "make",
   saveAsset: "pass",
   boards: "pass",
   board: "pass",
@@ -182,6 +184,7 @@ const RULES = {
   ...AGENT_MODE_RULES,
   ...BATCH_RULES,
   ...JOURNAL_RULES,
+  ...MOVE_RULES,
   ...REVISION_RULES,
 } satisfies Record<MethodName, Rule>;
 
@@ -266,6 +269,8 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       }
       return client.trash(await real(path));
     },
+    moveBlocks: async (path, base, lines, to) => client.moveBlocks(await real(path), base, lines, "path" in to ? { path: await real(to.path) } : to),
+    mergeNotes: async (into, from) => client.mergeNotes(await real(into), await Promise.all(from.map(real))),
     mentions: async (title, path) => (untouched(path) ? [] : client.mentions(title, nowAt(path))),
     version: async (rev, path) => (untouched(path) ? null : client.version(rev, await real(path))),
     addToBoard: async (board, notes, ...rest) => client.addToBoard(board, await Promise.all(notes.map(real)), ...rest),

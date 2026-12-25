@@ -275,6 +275,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then ↑ / ↓", "Select blocks"],
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
+      ["Ctrl+Alt+K", "Copy link to the block"],
       ["Alt+Shift+← / →", "Move into the column on the left / right"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],

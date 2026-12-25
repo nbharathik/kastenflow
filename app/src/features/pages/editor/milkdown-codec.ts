@@ -7,6 +7,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { ParserState } from "@milkdown/kit/transformer";
 
 import type { BlockRange, MarkdownCodec } from "../markdown/lossless";
+import { holdsOnlyName } from "./blocks/block-name";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
@@ -21,9 +22,9 @@ export function topLevel(doc: Node): Node[] {
   return nodes;
 }
 
-const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
+const blank = (n: Node) => n.type.name === "paragraph" && (n.childCount === 0 || holdsOnlyName(n));
 /** Blocks that an empty line ends. Lists, quotes with one in them, code and HTML can go on after it. */
-const ENDED = new Set(["paragraph", "heading", "table"]);
+const ENDED = new Set(["paragraph", "heading", "table", "block_name_line"]);
 
 /** A block's place in the text, and which of the tree's children it is. */
 interface Span extends BlockRange {

@@ -32,6 +32,8 @@ interface PopupProps {
   style?: CSSProperties;
   /** Whether its first control has the focus as it opens (the default), or the popup itself. */
   firstFocused?: boolean;
+  /** False leaves the focus where it is: the popup came with a click in a text, which may be typed in next. */
+  takesFocus?: boolean;
   /** The button that toggles the popup; clicks on it are left to it. */
   anchor?: RefObject<HTMLElement | null>;
   onClose: () => void;
@@ -42,7 +44,7 @@ interface PopupProps {
  * The focus moves into it as it opens, stays inside a dialog while Tab is
  * pressed, and goes back to the button that opened it as it closes, or to
  * what is next to it when that is gone. Escape is for the top one alone. */
-export function Popup({ label, role = "dialog", className = "", style, firstFocused = true, anchor, onClose, children }: PopupProps) {
+export function Popup({ label, role = "dialog", className = "", style, firstFocused = true, takesFocus = true, anchor, onClose, children }: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   const layer = useRef<Layer | null>(null);
@@ -112,7 +114,7 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
     }
     const back = place.current;
     if (root) openedFrom(root, back);
-    if (root && !root.contains(document.activeElement)) {
+    if (takesFocus && root && !root.contains(document.activeElement)) {
       const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled], [aria-disabled='true']), [tabindex='0']") : null;
       (first ?? root).focus({ preventScroll: true });
     }

@@ -100,6 +100,13 @@ export function opWords(op: AgentOp): string {
       return op.parent ? "Put inside another page" : "Take out of its page";
     case "reorder_children":
       return strings(op.ids).length ? "Put the sub-pages in order" : "Put the sub-pages back in alphabetical order";
+    case "split_page": {
+      const n = Array.isArray(op.blocks) ? op.blocks.length : 0;
+      if (!n) return "Make sub-pages of its sections";
+      return op.into ? `Move ${count(n, "block")} to the end of another page` : `Move ${count(n, "block")} to a new page ${quote(op.title)}`;
+    }
+    case "merge_notes":
+      return `Merge ${count(strings(op.from).length, "page")} into this one`;
     case "create_project":
       return `Create the project ${quote(op.title)}${op.setup ? ` from the ${quote(op.setup)} setup` : ""}`;
     case "save_project_setup":
@@ -133,7 +140,7 @@ export function opWords(op: AgentOp): string {
     case "set_task":
       return op.done === false ? "Untick a to-do" : "Tick a to-do";
     case "add_comment":
-      return `Comment: ${quote(op.text)}`;
+      return `${op.reply_to ? "Answer a comment" : "Comment"}: ${quote(op.text)}`;
     case "resolve_comment":
       return op.resolved === false ? "Open a comment again" : "Resolve a comment";
     case "create_collection":

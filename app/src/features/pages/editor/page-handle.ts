@@ -10,6 +10,8 @@ import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import { findNamed } from "./blocks/block-names";
+import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
 import { findMatches } from "./find/find";
 import { focusAt, focusEnd } from "./menus/focus";
@@ -42,6 +44,8 @@ export interface PageEditorHandle {
    * the first by default) and puts the caret in it, unfolding the section it
    * is in; false when the page has none. */
   showHeading(text: string, nth?: number): boolean;
+  /** The same for the block called `name` (`^name` in the file). */
+  showBlock(name: string): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
@@ -79,6 +83,8 @@ export interface PageEditorHandle {
   showWords(range: Range, quote: string): boolean;
   /** Paints highlights over the page's words, all of them at once; none clears. */
   paint(list: readonly Painted[]): void;
+  /** The lines under the words that open comments are about. */
+  comments: CommentMarks;
 }
 
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
@@ -151,6 +157,15 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       view().focus();
       return true;
     },
+    showBlock: (name) => {
+      const at = findNamed(view().state.doc, name);
+      if (at === null) return false;
+      revealPos(view(), at);
+      select((now) => TextSelection.near(now.doc.resolve(Math.min(at + 1, now.doc.content.size))));
+      (view().nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
+      view().focus();
+      return true;
+    },
     outline: () => outlineOf(view().state.doc),
     pageWords: () => wordsOfPage(view().state.doc),
     find: (queries) => {
@@ -190,5 +205,6 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       return true;
     },
     paint: (list) => setPainted(view(), list),
+    comments: commentMarksOf(view),
   };
 }
