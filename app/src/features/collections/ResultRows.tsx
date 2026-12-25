@@ -85,8 +85,8 @@ export function ResultTable(props: RowsProps) {
             </td>
             {shown.map((key) =>
               key === "title" ? (
-                <td key={key} className="max-w-0 px-2 py-1.5">
-                  <button type="button" onClick={(event) => (event.ctrlKey || event.metaKey || event.shiftKey ? onOpen(note.path, event) : onActivate(note.path))} className="flex min-w-0 items-center gap-2 text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                <td key={key} className="w-1/2 max-w-0 px-2 py-1.5">
+                  <button type="button" onClick={(event) => (event.ctrlKey || event.metaKey || event.shiftKey ? onOpen(note.path, event) : onActivate(note.path))} className="flex max-w-full items-center gap-2 text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent">
                     <IconOrEmoji icon={iconOf(note)} />
                     <span className="truncate">{titleOf(note)}</span>
                   </button>
