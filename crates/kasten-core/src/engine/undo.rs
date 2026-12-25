@@ -254,7 +254,13 @@ impl Kasten {
                     if current == change.before {
                         continue;
                     }
-                    if current == change.after {
+                    // A proposal some of which was decided says less than it did, and
+                    // goes with the session that made it all the same. What it said
+                    // stays in the commits of those decisions.
+                    let proposed = change.before.is_none()
+                        && change.path.starts_with(crate::agent::PROPOSALS)
+                        && !change.path.contains("/archive/");
+                    if current == change.after || (proposed && current.is_some()) {
                         writes.push((change.path.clone(), change.before.clone(), current));
                         continue;
                     }

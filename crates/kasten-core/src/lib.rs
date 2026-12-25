@@ -135,6 +135,7 @@ pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, Sma
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
+pub use engine::{ProposalPart, SettledPart};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use error::{Error, Result};
 pub use history::{HistorySource, LeftOut, Packed};

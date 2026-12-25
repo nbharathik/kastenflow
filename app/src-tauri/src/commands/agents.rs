@@ -2,7 +2,7 @@
 //! rejecting them, agent sessions and undoing one.
 
 use kasten_core::agent::Proposal;
-use kasten_core::{ChangedFile, Digest, Instant, SessionInfo, Undone};
+use kasten_core::{ChangedFile, Digest, Instant, ProposalPart, SessionInfo, SettledPart, Undone};
 use serde_json::Value;
 use tauri::State;
 
@@ -40,6 +40,34 @@ pub fn accept_proposal_hunks(
     state.run(|k| {
         k.commit_edits()?;
         k.accept_proposal_hunks(&id, &owner(), &body, Instant::now())
+    })
+}
+
+/// What the window decided of a text change: the page's text it was decided
+/// on, that text with what was kept, and what still waits.
+#[derive(serde::Deserialize)]
+pub struct Part {
+    base: String,
+    body: Option<String>,
+    rest: Option<String>,
+}
+
+/// Decides some of a proposed change to a page's text: writes what was kept
+/// and leaves the rest waiting.
+#[tauri::command(async)]
+pub fn settle_proposal_part(
+    state: State<'_, OpenVault>,
+    id: String,
+    part: Part,
+) -> Result<SettledPart, String> {
+    let part = ProposalPart {
+        base: &part.base,
+        body: part.body.as_deref(),
+        rest: part.rest.as_deref(),
+    };
+    state.run(|k| {
+        k.commit_edits()?;
+        k.settle_proposal_part(&id, &owner(), &part, Instant::now())
     })
 }
 

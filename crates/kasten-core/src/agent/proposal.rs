@@ -54,6 +54,10 @@ pub struct Proposal {
     pub decided: Option<String>,
     #[serde(default)]
     pub decided_by: Option<String>,
+    /// Some of the change was kept already and the rest still waits: once the
+    /// last of it is decided, the proposal counts as accepted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
 }
 
 impl Proposal {
