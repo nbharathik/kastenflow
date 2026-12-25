@@ -43,7 +43,8 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
       current = false;
     };
   }, [screens, opened]);
-  const deck = useEditorValue(session, (state) => state.deck);
+  // The deck is followed only while the menu that tells of it is open: closed, the button is not drawn again with every key and drag step.
+  const deck = useEditorValue(session, (state) => (opened ? state.deck : null)) ?? session.state.deck;
   const lastRun = useLastRun(deck, rehearsalsOf(session.host), opened);
   return (
     <div className="ks-present">
