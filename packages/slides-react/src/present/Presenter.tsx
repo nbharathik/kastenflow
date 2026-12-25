@@ -17,7 +17,7 @@ import { type Mirror, mirrorHandlers, pictureHandlers } from "./mirror.ts";
 import { Notes } from "./notes.tsx";
 import { type Direction, type Position, type Spot, move, planOf, samePosition, spotAt } from "./plan.ts";
 import { Fit } from "./presenter-layout/Fit.tsx";
-import { SIDE_MAX, SIDE_MIN, handleOfSplit, handleRange, splitOfHandle, tracks } from "./presenter-layout/layout.ts";
+import { SIDE_LEAST, SIDE_MAX, SIDE_MIN, handleOfSplit, handleRange, splitOfHandle, tracks } from "./presenter-layout/layout.ts";
 import { Splitter } from "./presenter-layout/Splitter.tsx";
 import { useLayout } from "./presenter-layout/useLayout.ts";
 import { PresenterClock } from "./PresenterClock.tsx";
@@ -266,12 +266,13 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
     </section>
   ) : null;
 
+  // Three of them under each other would leave no room for a line of the notes, so in a narrow window the next slide is beside them.
   const sideBar =
     show.next && show.notes ? (
-      <Splitter key="side-bar" orientation="horizontal" label="Resize the next slide and the notes" value={layout.side} min={SIDE_MIN} max={SIDE_MAX} container={sideBox} onChange={controls.setSide} onReset={() => controls.resetSplitter("side")} />
+      <Splitter key="side-bar" orientation={narrow ? "vertical" : "horizontal"} label="Resize the next slide and the notes" value={layout.side} min={SIDE_MIN} max={SIDE_MAX} container={sideBox} onChange={controls.setSide} onReset={() => controls.resetSplitter("side")} />
     ) : null;
   const side = showSide ? (
-    <aside key="side" ref={sideBox} className="ks-pv-side" style={{ gridTemplateRows: tracks(sideBar ? layout.side : null) }}>
+    <aside key="side" ref={sideBox} className="ks-pv-side" style={narrow ? { gridTemplateColumns: tracks(sideBar ? layout.side : null) } : { gridTemplateRows: tracks(sideBar ? layout.side : null) }}>
       {nextPanel}
       {sideBar}
       {notesPanel}
@@ -292,7 +293,7 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
     />
   ) : null;
   const first = swap ? 1 - layout.split : layout.split;
-  const bodyTracks = narrow ? { gridTemplateRows: tracks(together ? first : null) } : { gridTemplateColumns: tracks(together ? first : null) };
+  const bodyTracks = narrow ? { gridTemplateRows: tracks(together ? first : null, swap ? [SIDE_LEAST, 0] : [0, SIDE_LEAST]) } : { gridTemplateColumns: tracks(together ? first : null) };
 
   return (
     <div ref={root} className="ks-presenter" tabIndex={-1}>
