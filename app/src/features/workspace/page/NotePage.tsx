@@ -60,6 +60,9 @@ import { useStudios } from "../../studio/studios";
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+/** The row of tabs over a project's page, and what an empty project can start from. */
+const ProjectTabs = lazy(() => import("../../projects/views/ProjectTabs").then((m) => ({ default: m.ProjectTabs })));
+const ProjectStart = lazy(() => import("../../projects/ProjectStart").then((m) => ({ default: m.ProjectStart })));
 /** A smart page's view loads when the first one is opened. */
 const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
 /** The slides beside a talk; the slide engine comes with them. */
@@ -250,6 +253,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
     <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
+        {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
+          <Suspense fallback={<div className="kasten-project-tabs-wait" />}>
+            <ProjectTabs project={live} current="page" />
+          </Suspense>
+        )}
         {smartOn && (
           <div className="kasten-smart-notes-bar">
             {smartOff ? <SmartOffLine page={session.path} /> : <SmartTabs side="notes" onSide={setSide} />}
@@ -277,6 +285,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && source && <SourceStrip spot={source} />}
         {!headless && !compact && live.kind === "project" && (
           <div className="kasten-page-column">
+            {blank && (
+              <Suspense fallback={null}>
+                <ProjectStart project={live} />
+              </Suspense>
+            )}
             <Suspense fallback={<HomeSkeleton />}>
               <ProjectHome project={live} />
             </Suspense>

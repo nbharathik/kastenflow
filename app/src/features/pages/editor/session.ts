@@ -11,6 +11,8 @@ import { Arrivals } from "../markdown/arrivals";
 import { rebaseSnapshot, saveMarkdown, type Loaded } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { loadFolds } from "./blocks/folds";
+import { rememberText } from "./columns/known-text";
+import { rememberColumns } from "./columns/write";
 import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { parsed } from "./parsed";
@@ -56,6 +58,12 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     arrivals.set(view, made);
     base = { text, shown };
     blocks = null;
+    // A block that goes into a column, or comes out of one, is written with the bytes it has now.
+    for (const { nodes, src } of made.snapshot.units) {
+      if (nodes.length !== 1) continue;
+      if (nodes[0]!.type.name === "columns") rememberColumns(ctx, nodes[0]!);
+      else rememberText(nodes[0]!, src);
+    }
   };
   const fill = (content: Fragment) => {
     const { state } = view;

@@ -6,6 +6,7 @@
 /** Commands that never change the deck: looking, moving about, the clipboard, files made from it. */
 export const UI_ONLY: readonly { pattern: RegExp; why: string }[] = [
   { pattern: /^view\./, why: "zoom, panels, density, the way the deck is shown, and starting the show" },
+  { pattern: /^animation\.animate-this$/, why: "asks the host's assistant, which places the animation with place_animation" },
   { pattern: /^help\./, why: "the list of keys" },
   { pattern: /^lint\./, why: "opens the checks and the badges that show them" },
   { pattern: /^edit\.(copy|select-all|find)$/, why: "reads the selection or the deck (replacing is replace_all)" },

@@ -5,6 +5,7 @@ import { usePlugins } from "../plugins/registry";
 import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
+import { useProjectSide } from "../features/projects/panel/open";
 import { usePanels } from "../features/chat/panels/state";
 import { forgetChats } from "../features/chat/other-vault";
 import { Toasts } from "../features/workspace/overlays/Toasts";
@@ -88,6 +89,8 @@ const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"
 const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
+/** A project's overview over the view at hand. */
+const ProjectSide = lazy(() => import("../features/projects/panel/ProjectSide"));
 const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
 const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
@@ -137,6 +140,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
+  const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
@@ -304,6 +308,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {peeking && (
         <Suspense fallback={null}>
           <PagePeek />
+        </Suspense>
+      )}
+      {projectAtSide && (
+        <Suspense fallback={null}>
+          <ProjectSide />
         </Suspense>
       )}
       <OpenMenuHost />
