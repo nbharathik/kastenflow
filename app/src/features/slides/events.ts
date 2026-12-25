@@ -3,6 +3,7 @@
 // compares what it reads with what it wrote before it replaces anything.
 
 import { useDecks } from "./store";
+import { isPagePath } from "../../lib/vault/note-name";
 
 type Listener = (paths: string[]) => void;
 
@@ -52,7 +53,7 @@ export function onPageFiles(listener: (paths: string[]) => void): () => void {
 
 /** Called with every batch of changed vault paths. */
 export function pageFilesChanged(paths: string[]): void {
-  const pages = paths.filter((p) => p.toLowerCase().endsWith(".md"));
+  const pages = paths.filter((p) => isPagePath(p));
   if (pages.length === 0) return;
   for (const listener of [...pageListeners]) listener(pages);
 }

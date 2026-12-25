@@ -172,11 +172,17 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           }
         }
       }
+      // A file from an old program is read as what it is; the first change to it writes it anew, which is said once.
+      let other = base.encoding ?? null;
       const next = new PageSession(client, note.meta.path, base, {
         onState: (state) => says.say(state),
         onNote: (saved) => {
           workspace.noteChanged(saved.meta);
           shareSaved(next, saved);
+          if (other && !saved.encoding) {
+            useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page. The file as it was is in the history`);
+            other = null;
+          }
         },
         onRenamed: (from, renamed) => {
           // Typing that still waits to be written follows the note to its new path (it is written next, and

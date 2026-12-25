@@ -35,6 +35,7 @@ export type { OpenHow } from "./store-layout";
 export { howFrom, howFromName, howFromView } from "./store-layout";
 
 import type { WorkspaceState } from "./store-types";
+import { isPagePath } from "../../lib/vault/note-name";
 export type { Draft, Toast, WorkspaceState } from "./store-types";
 
 /** A journal day's page: `journal/2026/2026-09-24.md`. */
@@ -191,7 +192,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // (reported without its files) reloads everything at once.
       const folder = paths.some((p) => !/\.[a-z0-9]+$/i.test(p.slice(p.lastIndexOf("/") + 1)));
       if (paths.length > 200 || folder) return get().refresh();
-      const wanted = paths.filter((p) => p.endsWith(".md"));
+      const wanted = paths.filter((p) => isPagePath(p));
       if (wanted.length === 0) return;
       const found = await attempt((c) => c.notesAt(wanted));
       if (!found) return;

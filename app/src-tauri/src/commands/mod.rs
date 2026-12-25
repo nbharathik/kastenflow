@@ -27,6 +27,7 @@ pub mod notes;
 pub mod projects;
 pub mod references;
 pub mod replace;
+pub mod rescue;
 pub mod sources;
 pub mod vault;
 pub mod vaults;

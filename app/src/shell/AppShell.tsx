@@ -12,6 +12,7 @@ import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
 import { useActivityWatch } from "../features/health/activity-now";
 import { useBackupWatch } from "../features/backup/use-backup-status";
+import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { startBackupLook } from "../features/backup/look";
@@ -96,6 +97,7 @@ const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
+const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -149,6 +151,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
+  const rescuing = useRescue((s) => s.asking !== null);
   useGlobalShortcuts();
   useActivityWatch();
   useBackupWatch();
@@ -189,6 +192,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
           stopLook = startBackupLook();
+          void askAboutMove(connection.client);
         }
         if (!cancelled) {
           preloadEditor();
@@ -346,6 +350,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {lookingAtKept && (
         <Suspense fallback={null}>
           <KeptWords />
+        </Suspense>
+      )}
+      {rescuing && (
+        <Suspense fallback={null}>
+          <RescueOverlays />
         </Suspense>
       )}
       {leaving && (
