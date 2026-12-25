@@ -16,6 +16,7 @@ import { showSpot, spotOfLink } from "../../sources/highlight-request";
 import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { animationLinks } from "./animation-links";
 import { boardLinks } from "./board-links";
 import { databaseLinks } from "./database-links";
 import { deckLinks } from "./deck-links";
@@ -74,6 +75,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       ...boardLinks(client, () => noteAt(useWorkspace.getState().notes, session.path)),
       ...deckLinks(client, () => noteAt(useWorkspace.getState().notes, session.path)),
       ...diagramLinks(client, () => noteAt(useWorkspace.getState().notes, session.path)),
+      ...animationLinks(),
       ...smartLinks(() => session.path),
       ...peopleLinks(),
       webTitle,
@@ -89,12 +91,14 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         return {
           stamp: `${note.path}:${note.modified}`,
           load: async () => {
+            const files = pageFiles(client, () => note.path);
             const { prefix, body } = splitFrontmatter((await client.read(note.path)).text);
             return {
               title: titleOf(note),
               icon: iconOf(note),
               markdown: body,
-              url: pageFiles(client, () => note.path).url,
+              url: files.url,
+              path: files.path,
               // A smart page shows as its live view; its Markdown is its notes.
               ...(note.id && readLayout(prefix).layout === "smart" ? { smart: { path: note.path, id: note.id } } : {}),
             };

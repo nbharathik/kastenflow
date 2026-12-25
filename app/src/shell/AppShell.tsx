@@ -29,9 +29,11 @@ import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
 import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
 import { useLeaving } from "../features/workspace/page/leaving";
+import { useAnimationDialog } from "../features/animations/open";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
+import { drawForAgents, useCheckAnimationsForAgents } from "../features/animations/listener";
 import { useRunGeneratorsForAgents } from "../features/slides/generator/listener";
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
@@ -73,6 +75,8 @@ const WhatsNew = lazy(() => import("../features/updates/WhatsNew"));
 const DiagramHost = lazy(() => import("../features/diagrams/DiagramHost"));
 // The storyboard of a page and "turn slide numbers off in every deck" bring the slide engine: they load when one is asked for.
 const SlidesOverlays = lazy(() => import("../features/slides/SlidesOverlays"));
+// The panel of an animation, the gallery and the box that asks for one load when one is opened.
+const AnimationDialogs = lazy(() => import("../features/animations/Dialogs"));
 const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDialog"));
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
@@ -125,6 +129,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const settingsOpen = useSettingsJump((s) => s.open);
+  const animationOpen = useAnimationDialog((s) => s.dialog !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
@@ -166,6 +171,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDrawSlidesForAgents();
   // The code of a code picture, run for an agent in a sandbox, and the question whether agent-written code may run.
   useRunGeneratorsForAgents();
+  // An animation an agent writes, run out of sight so that it hears what is wrong with it and sees what it made.
+  useCheckAnimationsForAgents();
   const askingToRun = useAsking();
   useSelectionShare();
   useShowWhenDrawn();
@@ -192,6 +199,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         }
         if (!cancelled) {
           preloadEditor();
+          if (connection.client) drawForAgents(connection.client);
           preloadViews();
           // Smart pages are on or off for each vault, so what was heard before this connection is forgotten.
           forgetRunSwitch();
@@ -306,6 +314,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {askingToRun && (
         <Suspense fallback={null}>
           <AllowGenerator />
+        </Suspense>
+      )}
+      {animationOpen && (
+        <Suspense fallback={null}>
+          <AnimationDialogs />
         </Suspense>
       )}
       {slidesDialog && (

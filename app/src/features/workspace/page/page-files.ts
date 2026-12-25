@@ -24,6 +24,8 @@ export function pageFiles(client: VaultClient, notePath: () => string, now: () =
       const path = resolveLink(notePath(), src);
       return (path && fileUrl(path)) || src;
     },
+    path: (src) => resolveLink(notePath(), src),
+    link: (path) => relativeLink(notePath(), path),
     late(links) {
       const path = notePath();
       const [what, are] = links.length === 1 ? ["The file you added", "is"] : [`The ${links.length} files you added`, "are"];

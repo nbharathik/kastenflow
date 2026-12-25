@@ -33,6 +33,8 @@ export interface PageEditorHandle {
   pasteAtStart(clip: Clip): void;
   /** Where the caret is, or was last; null when nobody has put it in the page yet. */
   caret(): number | null;
+  /** The heading the caret is under; null when there is none, or nobody has put the caret in the page yet. */
+  heading(): string | null;
   /** Whether the text has the focus now. */
   focused(): boolean;
   /** Puts the caret back near `pos` when the page comes back, without
@@ -132,6 +134,12 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     focusAt: (x, y) => focusAt(view(), x, y),
     pasteAtStart: (clip) => pasteAtStart(view(), clip),
     caret: () => (put ? view().state.selection.head : null),
+    heading: () => {
+      const { doc, selection } = view().state;
+      let over: string | null = null;
+      if (put) doc.forEach((node, at) => void (node.type.name === "heading" && at < selection.head && (over = node.textContent.trim() || null)));
+      return over;
+    },
     focused: () => view().hasFocus(),
     placeCaret: (pos, focus) => {
       const { state } = view();

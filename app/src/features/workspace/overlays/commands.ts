@@ -86,6 +86,7 @@ export const COMMANDS: Command[] = [
   { id: "inbox", label: "Go to Inbox", run: () => workspace().go({ view: "inbox" }) },
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
   { id: "library", label: "Go to Card Library", words: "all pages", run: () => workspace().go({ view: "library" }) },
+  { id: "animations", label: "Go to Animations", words: "library moving pictures interactive simulation svg gallery", run: () => searchLibrary("", "animation") },
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
   { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },

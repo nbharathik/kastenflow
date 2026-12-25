@@ -56,12 +56,12 @@ type Left = Names<
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
   | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
-  | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
+  | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
-  | "animations" | "animation" | "animationKnown" | "allowAnimation"
+  | "animations" | "animation" | "animationKnown" | "allowAnimation" | "animationsToDraw"
 >;
 
 type Listed = (typeof PAGE | typeof MOVES | typeof ANY | typeof WHOLE | typeof SAVES)[number] | Left;

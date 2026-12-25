@@ -4,6 +4,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import type { Trashed } from "../../../lib/vault/types";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { useBoards } from "../../boards/store";
+import { assetFilesChanged } from "../../slides/events";
 import { contentsWords } from "../../projects/trash/contents";
 import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
@@ -74,7 +75,7 @@ function EmptyTrash({ count }: { count: number }) {
   );
 }
 
-/** Trashed notes, newest first, each one click from coming back. Nothing
+/** What was trashed, newest first, each one click from coming back. Nothing
  * here deletes: the files stay in `.trash/` until the trash is emptied into
  * history. A find box narrows the list; several can come back at once;
  * a page can be read before it does. */
@@ -122,7 +123,8 @@ export function Trash() {
     let back = 0;
     for (const trashed of chosen) {
       try {
-        await restoreFrom(vault, trashed);
+        const path = await restoreFrom(vault, trashed);
+        if (trashed.endsWith(".animation.svg")) assetFilesChanged([path as string]);
         back += 1;
       } catch (err) {
         toast(err instanceof Error ? err.message : String(err), "failed");
@@ -159,12 +161,12 @@ export function Trash() {
           )}
         </div>
       )}
-      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />}
+      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations and collections you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />}
       {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
       {found.length > 0 && (
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {found.slice(0, shown).map((item) => (
-            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed)} />
+            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed).then((back) => back && trashChanged())} />
           ))}
         </ul>
       )}
@@ -179,6 +181,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const board = item.original.endsWith(".canvas");
   const deck = item.original.endsWith(".deck");
   const diagram = item.original.endsWith(".drawio");
+  const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
   const read = async () => {
     if (text !== null) return setText(null);
@@ -212,6 +215,11 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
                 <IconOrEmoji icon={lineIcon("diagram")} />
               </span>
             )}
+            {animation && (
+              <span aria-label="Animation" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
             {collection && (
               <span aria-label="Collection" className="mr-1.5">
                 <IconOrEmoji icon={lineIcon("filter")} />
@@ -229,7 +237,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {item.original} · {when(item.when)}
           </span>
         </span>
-        {!board && !deck && !diagram && (
+        {!board && !deck && !diagram && !animation && (
           <button type="button" aria-expanded={text !== null} className="rounded-md px-2.5 py-1 text-13 text-muted hover:bg-panel hover:text-ink" onClick={() => void read()}>
             {text === null ? "Read" : "Hide"}
           </button>

@@ -162,6 +162,8 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       files: filesRef.current && {
         save: (file) => filesRef.current?.save(file) ?? Promise.reject(new Error("This page keeps no files")),
         url: (src) => filesRef.current?.url(src) ?? src,
+        path: (src) => filesRef.current?.path?.(src) ?? null,
+        link: (path) => filesRef.current?.link?.(path) ?? path,
         // The page's own from when the editor was made: another page may be here by now.
         late: filesRef.current.late,
       },

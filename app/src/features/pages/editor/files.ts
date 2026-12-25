@@ -12,6 +12,10 @@ export interface FileProvider {
   /** The URL the window loads the picture at `src`, a link as the page has
    * it, from. */
   url(src: string): string;
+  /** The vault path of the file `src` names, as the page has it; null for the web and for what leaves the vault. */
+  path?(src: string): string | null;
+  /** How the page links to the vault file at `path`, relative to it. */
+  link?(path: string): string;
   /** Takes the links to files that were kept after their page had been left
    * or loaded again (each a line of Markdown), to put them in the page. */
   late?(links: string[]): void;

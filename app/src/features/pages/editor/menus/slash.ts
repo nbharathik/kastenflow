@@ -15,7 +15,9 @@ import { filesOf } from "../files";
 import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
 import { smartPage } from "../sections/smart-page";
+import { takesAnimations } from "../blocks/animation-block";
 import { onlySlash, templatePickerOf } from "../template-pick";
+import { startAnimation } from "./animate";
 import { colorBlocks, insertBlock } from "./block-ops";
 import { matchChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
@@ -117,6 +119,13 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
       return Boolean(view);
     };
   }
+  if (action.type === "animation") {
+    const { how } = action;
+    return (state, _dispatch, view) => {
+      if (view) startAnimation(view, how, state.selection.from);
+      return Boolean(view);
+    };
+  }
   if (action.type === "cite") {
     return (_state, _dispatch, view) => {
       if (view) startCitePick(view);
@@ -133,12 +142,19 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   return colorBlocks(action.mark, action.color);
 }
 
+/** What the page can take where the menu is open. */
+interface Offers {
+  templates: boolean;
+  nested: boolean;
+  animations: boolean;
+}
+
 /** Menu sections for a query: Notion's sections when empty, best matches
- * first otherwise. "Template…" only when the page can offer templates. */
-function sections(query: string, pick: (choice: Choice) => void, templates: boolean, nested = false): MenuSection[] {
+ * first otherwise. "Template…" and the animations only when the page can take them. */
+function sections(query: string, pick: (choice: Choice) => void, { templates, nested, animations }: Offers): MenuSection[] {
   // Columns do not nest, so the entries are not offered inside one.
   const found = matchChoices(slashChoices(), query).filter(
-    (choice) => (templates || choice.action.type !== "template") && !(nested && choice.action.type === "columns"),
+    (choice) => (templates || choice.action.type !== "template") && !(nested && choice.action.type === "columns") && (animations || choice.action.type !== "animation"),
   );
   const toItem = (choice: Choice) => ({ ...choice, boxed: true, onPick: () => pick(choice) });
   if (query.trim() !== "") return [{ items: found.map(toItem) }];
@@ -167,14 +183,15 @@ class SlashMenuView {
     // Filling from a template needs an empty page: nothing but the "/query".
     const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
     const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
+    const offers = { templates, nested, animations: takesAnimations(this.view) };
     if (!this.popover) {
-      this.popover = new Popover(sections(query, this.pick, templates, nested), {
+      this.popover = new Popover(sections(query, this.pick, offers), {
         anchor: () => this.caretRect(),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
     } else if (query !== this.query) {
-      this.popover.setSections(sections(query, this.pick, templates, nested));
+      this.popover.setSections(sections(query, this.pick, offers));
     } else {
       this.popover.position();
     }

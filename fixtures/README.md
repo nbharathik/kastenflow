@@ -10,7 +10,8 @@ Everything tests read lives here. Tests never touch a real vault.
   (scripts/test-launch.mjs), so test launches never edit it, and the browser
   preview loads it with `?samples=dev`. A new real vault starts blank.
 - `preview-vault/`: what the browser preview adds to a new vault's templates,
-  tags and Welcome page: one example project.
+  tags and Welcome page: one example project and a page with two
+  animations (their files come from `packages/animation/gallery/`).
 - `roundtrip/`: tricky Markdown that must survive open-and-save byte for byte,
   both in the Rust core and through the page editor. Each file targets
   one kind of trouble: alternative list markers and emphasis styles, setext

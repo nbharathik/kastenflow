@@ -29,17 +29,24 @@ const dataUrl = (bytes: Uint8Array, type: string): Promise<string> =>
     reader.readAsDataURL(new Blob([bytes as BlobPart], { type }));
   });
 
+/** The vault calls that read the files of inputs. */
+export type InputReader = Pick<VaultClient, "readAsset" | "assetTable">;
+
 /** What the program is given for each input that is a file: a table as its text, a picture as its bytes in an address. A file that
  * is gone is left out, and the program says which input it misses. */
-export async function assetInputs(client: Pick<VaultClient, "readAsset">, file: AnimationFile): Promise<Record<string, string>> {
+export async function assetInputs(client: InputReader, file: AnimationFile): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const { name, kind, value, asset } of file.settings.inputs ?? []) {
     if (value !== undefined || !asset) continue;
+    if (kind !== "picture") {
+      const text = await client.assetTable(asset).catch(() => null);
+      if (text !== null) out[name] = text;
+      continue;
+    }
     const bytes = await client.readAsset(asset).catch(() => null);
     if (!bytes || bytes.length > MOST_BYTES) continue;
     const type = TYPES[asset.slice(asset.lastIndexOf(".") + 1).toLowerCase()];
-    if (kind !== "picture") out[name] = new TextDecoder().decode(bytes);
-    else if (type) out[name] = await dataUrl(bytes, type);
+    if (type) out[name] = await dataUrl(bytes, type);
   }
   return out;
 }

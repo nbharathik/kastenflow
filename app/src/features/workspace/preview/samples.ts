@@ -24,6 +24,10 @@ const DEV = import.meta.glob<string>(
 /** The dev vault's sample PDFs, as URLs: read only when a reader opens one. */
 const DEV_PDFS = import.meta.glob<string>("../../../../../fixtures/dev-vault/sources/*.pdf", { query: "?url", import: "default", eager: true });
 
+/** The animations the sample page about them shows, as the gallery has them. */
+const ANIMATIONS = import.meta.glob<string>(["../../../../../packages/animation/gallery/{pendulum,sorting}.animation.svg"], { query: "?raw", import: "default" });
+const ANIMATION_PAGE = "library/living-pictures.md";
+
 /** Where a bundled file sits in the vault. */
 function inVault(key: string): string {
   for (const root of ["preview-vault/", "dev-vault/", "defaults/"]) {
@@ -42,6 +46,13 @@ async function read(files: Record<string, () => Promise<string>>): Promise<Recor
 export async function loadSamples(): Promise<Record<string, string>> {
   const [files, welcome] = await Promise.all([read(PREVIEW), import("../../../../../crates/kasten-core/defaults/welcome.md?raw").then((m) => m.default)]);
   return { ...files, "library/welcome-to-kasten.md": welcome };
+}
+
+/** The sample animations, by the name each has in assets/, and the page that shows them. */
+export async function loadAnimations(): Promise<{ page: Record<string, string>; files: [string, string][] }> {
+  const page = PREVIEW[`../../../../../fixtures/preview-vault/${ANIMATION_PAGE}`]!;
+  const files = Object.entries(ANIMATIONS).map(async ([key, load]): Promise<[string, string]> => [key.split("/").pop()!, await load()]);
+  return { page: { [ANIMATION_PAGE]: await page() }, files: await Promise.all(files) };
 }
 
 /** The dev vault's samples: pages, projects, a board, a PDF and its highlights. */

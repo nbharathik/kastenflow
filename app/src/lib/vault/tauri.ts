@@ -6,7 +6,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
 import { tauriBatch } from "./batch-tauri";
 import { tauriBundles } from "./bundles-tauri";
 import type { ClipOutcome } from "./collection-types";
@@ -159,6 +159,8 @@ export function tauriVault(label: string): VaultClient {
     readAsset: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_asset", { path })),
     addAsset: (name, bytes, meta) => invoke<AddedAsset>("add_asset", bytes, { headers: { "x-name": encodeURIComponent(name), ...(meta ? { "x-meta": encodeURIComponent(JSON.stringify(meta)) } : {}) } }),
     assets: () => invoke<AssetInfo[]>("list_assets"),
+    assetTables: () => invoke<TableFile[]>("asset_tables"),
+    assetTable: (path) => invoke<string>("asset_table", { path }),
     asset: (path) => invoke<AssetInfo>("asset_info", { path }),
     setAssetMeta: (path, edit) => invoke<AssetInfo>("set_asset_meta", { path, edit }),
     // An empty answer means the picture has no thumbnail (a vector picture): the caller shows the original.

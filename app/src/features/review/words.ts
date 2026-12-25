@@ -75,6 +75,12 @@ export function opWords(op: AgentOp): string {
       return sentence(String(op.summary ?? "")) || "Change the diagram";
     case "edit_deck":
       return sentence(String(op.summary ?? "")) || "Change the deck";
+    case "make_animation": {
+      const title = quote((op.settings as { title?: unknown } | undefined)?.title);
+      return op.place ? `Make the animation ${title} and place it` : `Make the animation ${title}`;
+    }
+    case "edit_animation":
+      return op.code ? "Change the program of the animation" : "Change the animation";
     case "create_deck":
       return `Create the deck ${quote(op.title)}`;
     case "edit":

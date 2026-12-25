@@ -12,13 +12,30 @@ import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
 import { embedTool } from "./embed-tools";
+import { isAnimationLink, LivingPicture } from "./animation-live";
 import { SmartEmbed } from "./smart-embed";
 
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
 
-/** The embedded page's content as DOM, or a line saying why there is none. */
-export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Node {
+/** Puts the living animation in the place of its picture on a line of its own; null when the window cannot show it. */
+function living(ctx: Ctx, page: EmbeddedPage, img: Element): LivingPicture | null {
+  const src = img.getAttribute("src") ?? "";
+  const path = img.getAttribute("data-type") === "image-block" && isAnimationLink(src) ? page.path?.(src) : null;
+  if (!path || !linksOf(ctx).mountAnimation) return null;
+  const picture = new LivingPicture(ctx);
+  const caption = img.getAttribute("caption");
+  const block = el("div", "kasten-animation-block");
+  block.append(picture.dom);
+  if (caption) block.append(el("p", "kasten-animation-caption", { textContent: caption }));
+  img.replaceWith(block);
+  picture.show(path, page.url(src), img.getAttribute("alt") ?? "", Number(img.getAttribute("ratio")) || 1);
+  return picture;
+}
+
+/** The embedded page's content as DOM, or a line saying why there is none. The animations that live in it are added to `alive`,
+ * and whoever draws the content lets go of them. */
+export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, alive: LivingPicture[] = []): Node {
   const markdown = heading ? sectionOf(page.markdown, heading) : page.markdown;
   if (markdown === null) return el("p", "kasten-embed-note", { textContent: `“${page.title}” has no section “${heading}”.` });
   if (!markdown.trim()) return el("p", "kasten-embed-note", { textContent: "An empty page." });
@@ -33,7 +50,11 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Nod
   }
   const dom = DOMSerializer.fromSchema(ctx.get(schemaCtx)).serializeFragment(blocks);
   // Pictures are linked relative to the embedded page, not this one.
-  for (const img of dom.querySelectorAll("img")) img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
+  for (const img of [...dom.querySelectorAll("img")]) {
+    const picture = living(ctx, page, img);
+    if (picture) alive.push(picture);
+    else img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
+  }
   // Links inside read as page names, not as `[[brackets]]`.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {
     const target = parseWikiTarget(link.dataset.wikiLink ?? "");
@@ -50,6 +71,7 @@ export class EmbedCard {
   private drawn: string | null = null;
   private ticket = 0;
   private smart: SmartEmbed | null = null;
+  private animations: LivingPicture[] = [];
 
   constructor(
     private readonly dom: HTMLElement,
@@ -88,11 +110,18 @@ export class EmbedCard {
     this.drawn = null;
     this.ticket++;
     this.smart?.unmount();
+    this.still();
   }
 
-  /** Whether an event belongs to a smart page's live view in this embed, so the page around it leaves it alone. */
+  /** Whether an event belongs to a smart page's live view or an animation in this embed, so the page around it leaves it alone. */
   owns(target: EventTarget | null): boolean {
-    return this.smart?.owns(target) ?? false;
+    return (this.smart?.owns(target) ?? false) || this.animations.some((picture) => picture.owns(target));
+  }
+
+  /** Lets go of the animations that lived in what was drawn. */
+  private still(): void {
+    for (const picture of this.animations) picture.unmount();
+    this.animations = [];
   }
 
   /** A page's content: a smart page as its live view (its `#view` named), any other as its Markdown. */
@@ -104,10 +133,14 @@ export class EmbedCard {
       this.smart ??= new SmartEmbed(this.ctx);
       if (this.smart.mount(body, page, heading)) return;
     }
-    this.draw(label, page.icon, embedContent(this.ctx, page, heading));
+    const alive: LivingPicture[] = [];
+    const content = embedContent(this.ctx, page, heading, alive);
+    this.draw(label, page.icon, content);
+    this.animations = alive;
   }
 
   private draw(label: string, icon: string | undefined, content: Node): void {
+    this.still();
     const head = el("span", "kasten-embed-head");
     head.append(
       withGlyph(el("span", "kasten-embed-icon"), icon ?? "icon:page", 16),

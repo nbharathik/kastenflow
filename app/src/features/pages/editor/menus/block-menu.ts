@@ -6,9 +6,11 @@ import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
+import { takesAnimations } from "../blocks/animation-block";
 import type { Rect } from "../ui/dom";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
 import { closesWith } from "../ui/close-with-editor";
+import { animateText } from "./animate";
 import { colorBlocks, deleteBlock, duplicateBlock, kindOfNode } from "./block-ops";
 import { blocksIn, type BlocksAt } from "./block-range";
 import { BLOCK_CHOICES, TURN_INTO, type BlockKind } from "./catalog";
@@ -141,6 +143,9 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
         if (spot) ask(spot);
       },
     });
+  }
+  if (takesAnimations(view) && node.textContent.trim() !== "") {
+    first.push({ key: "animate", label: "Animate this", icon: "icon:zap", onPick: () => animateText(view, pos, pos + node.nodeSize) });
   }
   return [
     { items: first },
