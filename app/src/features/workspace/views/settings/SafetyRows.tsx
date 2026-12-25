@@ -39,7 +39,7 @@ export function SafetyRows() {
   return (
     <>
       <Row id="backup.safety" stacked>
-        {remote === null && <p className="text-13">This vault is not copied to a repository yet.</p>}
+        {remote === null && <p className="w-full pb-1 text-13">This vault is not copied to a repository yet.</p>}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-13">
           {safetyLines(status)
             .filter((line) => remote !== null || !OF_A_REPOSITORY.has(line.label))
