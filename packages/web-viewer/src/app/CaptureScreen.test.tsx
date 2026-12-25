@@ -7,6 +7,7 @@ import { CaptureScreen } from "./CaptureScreen";
 import { AppContext, type App } from "./context";
 import { Prefs } from "./prefs";
 import { Session } from "./session";
+import { Shared } from "./shared";
 
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
@@ -14,7 +15,8 @@ it("saves a thought once, however often Save is tapped", async () => {
   const session = new Session({ own: new MemoryStore(), pictures: new MemoryStore(), engine: () => ({}) as never, github: () => ({}) as never });
   let kept: () => void = () => undefined;
   const capture = vi.spyOn(session, "capture").mockImplementation(() => new Promise((resolve) => (kept = () => resolve("inbox/web/x.md"))));
-  const app = { session, prefs: new Prefs(new MemoryStore(), () => undefined), nav: {}, open: "" } as unknown as App;
+  const prefs = new Prefs(new MemoryStore(), () => undefined);
+  const app = { session, prefs, shared: new Shared(new MemoryStore(), prefs), nav: {}, open: "" } as unknown as App;
   render(
     <AppContext.Provider value={app}>
       <CaptureScreen shown />
@@ -49,7 +51,7 @@ it("puts a line written past midnight on the new day", async () => {
     const prefs = new Prefs(new MemoryStore(), () => undefined);
     prefs.setDraft({ ...prefs.getDraft(), text: "Still up", journal: true });
     render(
-      <AppContext.Provider value={{ session, prefs, nav: {}, open: "" } as unknown as App}>
+      <AppContext.Provider value={{ session, prefs, shared: new Shared(new MemoryStore(), prefs), nav: {}, open: "" } as unknown as App}>
         <CaptureScreen shown />
       </AppContext.Provider>,
     );
