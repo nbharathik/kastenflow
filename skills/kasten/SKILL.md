@@ -164,7 +164,8 @@ different in a vault.
   or to a project when you pass `project` (its folder name, as `list_notes`
   shows it). A deck is never replaced.
 - **Start from what the user wrote.** `deck_from_note` makes a deck from a
-  note (and from the notes it links to, with `include_linked`): its headings
+  note (and from the notes it links to, with `include_linked`), or one deck
+  of several notes with `notes`, a section slide opening each: its headings
   become slides, its lists the slides and its prose the speaker notes, with
   its pictures and the citation keys the `.bib` files know. Refine it with
   the other tools afterwards.
