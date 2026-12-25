@@ -96,7 +96,7 @@ they go together, or with tools' names for their arguments. Then call them with
 - **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change it on the way (a rename that rewrites its links). Read it if you need to; tell the user it is locked and do not work around it.
 - **Edit a page by its blocks, byte for byte.** To make one paragraph shorter, change that one block. `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written and you are told what it holds now. Never rewrite a whole page to change a part of it.
 - **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
-- **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links go along in both, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
+- **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links and footnotes go along, `warnings` says what reads otherwise now, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
 - **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user; `get_journal`, asked what happened, says what the user did too.
 
@@ -169,6 +169,8 @@ A dashboard shows live views, not copies:
 2. Put a short summary first: an `insert` step with two or three sentences and links, then a `callout` step around it (kind `tip` or `note`, with a title).
 3. The answer gives the new blocks' ids. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
 4. Fold what the reader does not need first, such as long tables or notes, into a `toggle` step with a title.
+
+To show pages you choose as a list, table, gallery or board without a tag, `insert` a bullet list of `[[links]]` between the lines `<!-- view gallery -->` and `<!-- /view -->` (or `list`, `table`, `kanban`). Add or take out a page by its link; keep both comments.
 
 `deck_from_note` turns a finished page into slides. In a chat that previews changes, the page shows as one change for the user to accept or reject.
 
@@ -310,7 +312,7 @@ kasten tool batch --json '{"ops": [...]}'   # or --json - to read it from the in
 
 Say where the vault is with `--vault` or `KASTEN_VAULT`, and who you are with
 `KASTEN_AGENT` (coding agents such as Claude Code and Codex are known without
-it). Commands that decide for the user, such as `accept`, `trust` and `restore`,
+it, and keep that name). Commands that decide for the user, such as `accept`, `trust` and `restore`,
 are refused to an agent: ask the user.
 
 ## Setup (for the user)

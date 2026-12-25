@@ -2,16 +2,10 @@
 
 import { TEXT_CHOICES } from "../../page/text-size";
 import { WidthControl } from "../../page/WidthControl";
-import { usePrefs, type PageFont, type PeekMode, type PropsFold } from "../../prefs";
-import { OpeningRows } from "./OpeningSettings";
+import { usePrefs, type PageFont, type PropsFold } from "../../prefs";
+import { OpeningSettings } from "./OpeningSettings";
 import { SmartSettings } from "./SmartSettings";
 import { Group, Row, resetOf, Segmented, Switch } from "./parts";
-
-const PEEKS: { id: PeekMode; label: string }[] = [
-  { id: "center", label: "Center peek" },
-  { id: "side", label: "Side peek" },
-  { id: "full", label: "Full page" },
-];
 
 const PROPS: { id: PropsFold; label: string }[] = [
   { id: "shown", label: "Shown" },
@@ -53,13 +47,7 @@ export function PageSettings() {
         </Row>
         <Switch id="pages.comeBack" usual checked={prefs.comeBack} onChange={(v) => prefs.set({ comeBack: v })} />
       </Group>
-      <Group title="Opening pages" sub>
-        <Switch id="pages.newTabs" usual={false} checked={prefs.newTabs} onChange={(v) => prefs.set({ newTabs: v })} />
-        <Row id="pages.peek" {...resetOf(prefs.peekMode, "full", (peekMode) => prefs.set({ peekMode }))}>
-          <Segmented label="Open pages from views in" value={prefs.peekMode} options={PEEKS} onChange={(peekMode) => prefs.set({ peekMode })} />
-        </Row>
-        <OpeningRows />
-      </Group>
+      <OpeningSettings />
       <SmartSettings />
     </>
   );

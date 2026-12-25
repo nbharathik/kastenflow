@@ -1,77 +1,92 @@
-// A note on the board: icon and title, its first lines, and a chip for each
-// of its other properties. Click opens it (Ctrl or the middle button in a
-// tab, Shift on the side stack, Alt in a split); a press that travels drags
-// it; a focused card answers the keys in keys.ts. Memoised: it redraws only
-// when its note, the tag's properties or the card colour change.
+// A page on the board: its title, and under it a quiet line for each property
+// the view shows. Its cover or first words stand there only where the view
+// says so, and its colour is a thin edge. The card is one of the list's rows,
+// so the keys, the picks and the menu are the list's. Memoised: it redraws
+// only when its page, the properties or its own part of the list's state change.
 
-import { memo, type MouseEvent } from "react";
+import { memo } from "react";
 
+import { isDoneIn } from "../../../../lib/done";
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
-import { chipStyle } from "../../../panel/properties/schemas";
-import { CalculatedCue, RowProblems } from "../../formula/FormulaMark";
-import { isFormula } from "../../formula/rows";
+import { Icon } from "../../../../ui/Icon";
+import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
+import { tipIfCut, useRowState } from "../../../../ui/Row";
+import { useListState } from "../../../../ui/useListKeys";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { ParentChip } from "../../sub-items";
+import type { CardPreview, ShownDef } from "../shown";
+import { hasValue, ValueText } from "../value-text";
 import { useBoard } from "./context";
-import { cardChips, tintOf } from "./values";
-import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
+import { coverOf, isLate, toneOf } from "./values";
 
-interface CardProps {
-  note: NoteMeta;
-  /** The properties it shows chips for. */
-  defs: readonly PropDef[];
+export interface CardLook {
+  /** The properties it shows. */
+  defs: readonly ShownDef[];
+  preview: CardPreview;
   /** The select that colours it (the view's `color_by`), if any. */
   colorBy: PropDef | null;
-  /** Today, YYYY-MM-DD, for dates in words. */
+  /** Today, YYYY-MM-DD, for deadlines gone by. */
   today: string;
 }
 
-/** Keeps the middle button from starting to scroll, so it can open a tab. */
-const noAutoScroll = (event: MouseEvent) => event.button === 1 && event.preventDefault();
-
-export const Card = memo(function Card({ note, defs, colorBy, today }: CardProps) {
-  const board = useBoard();
+export const Card = memo(function Card({ note, look: { defs, preview, colorBy, today } }: { note: NoteMeta; look: CardLook }) {
+  const { keys } = useBoard();
+  const { path } = note;
+  const { current, picked } = useRowState(path);
+  const open = useListState(keys, (s) => s.peek === path);
   const title = titleOf(note);
-  const tint = tintOf(note, colorBy);
-  const chips = cardChips(note, defs, today);
-  const calculated = defs.filter(isFormula).map((d) => d.key);
-  const excerpt = note.excerpt && note.excerpt !== title ? note.excerpt : "";
+  const tone = toneOf(note, colorBy);
+  const cover = preview === "cover" ? coverOf(note) : null;
+  const words = preview === "text" && note.excerpt !== title ? note.excerpt : "";
+  const shown = defs.filter((def) => hasValue(note, def));
   return (
-    <li className="kasten-kanban-slot" data-flip={note.path}>
+    <div className="kasten-kanban-slot" data-flip={path}>
       <div
-        role="button"
-        tabIndex={0}
-        data-card={note.path}
+        id={keys.domId(path)}
+        data-row={path}
+        data-card={path}
+        role="row"
         aria-label={title}
-        aria-describedby={board.hint}
-        className={`kasten-kanban-card${tint ? " is-tinted" : ""}`}
-        style={chipStyle(tint)}
-        onPointerDown={(event) => board.press(event, note.path)}
-        onClick={(event) => board.open(note.path, event)}
-        onMouseDown={noAutoScroll}
-        onAuxClick={(event) => event.button === 1 && board.open(note.path, "tab")}
-        onKeyDown={(event) => board.key(event, note.path)}
+        aria-selected={picked}
+        aria-current={open ? "true" : undefined}
+        data-current={current ? "" : undefined}
+        data-picked={picked ? "" : undefined}
+        data-open={open ? "" : undefined}
+        data-done={isDoneIn(note.props) ? "" : undefined}
+        className="kasten-kanban-card"
+        onPointerEnter={tipIfCut}
       >
-        <span className="kasten-kanban-title">
-          <span className={`kasten-kanban-icon${note.icon ? "" : " is-plain"}`} aria-hidden="true">
-            <IconOrEmoji icon={iconOf(note)} />
-          </span>
-          <span className="kasten-kanban-name">{title}</span>
-        </span>
-        <ParentChip note={note} />
-        {excerpt && <span className="kasten-kanban-excerpt">{excerpt}</span>}
-        {(chips.length > 0 || calculated.length > 0) && (
-          <span className="kasten-kanban-chips">
-            {chips.map((chip) => (
-              <span key={chip.id} title={chip.title} className={`kasten-kanban-chip is-${chip.kind}${chip.late ? " is-late" : ""}`} style={chipStyle(chip.tone)}>
-                {chip.kind === "formula" && <CalculatedCue />}
-                {chip.text}
+        {tone && <span aria-hidden="true" className="kasten-kanban-edge" style={{ background: tone }} />}
+        {cover && <span aria-hidden="true" className="kasten-kanban-cover" style={{ background: cover }} />}
+        <span role="gridcell" className="kasten-kanban-body">
+          <span className="kasten-kanban-title">
+            {note.icon && (
+              <span className="kasten-kanban-icon" aria-hidden="true">
+                <IconOrEmoji icon={iconOf(note)} />
               </span>
-            ))}
-            <RowProblems path={note.path} keys={calculated} />
+            )}
+            <span className="kasten-kanban-name" data-cuts="">
+              {title}
+            </span>
           </span>
-        )}
+          <ParentChip note={note} />
+          {words && <span className="kasten-kanban-words">{words}</span>}
+          {shown.length > 0 && (
+            <span className="kasten-kanban-values">
+              {shown.map((def) => (
+                <span key={def.key} className="kasten-kanban-value" data-late={isLate(note, def, today) ? "" : undefined}>
+                  <ValueText note={note} def={def} />
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+        <span role="gridcell" className="kasten-kanban-pick" data-pick="">
+          <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">
+            <Icon name="check" className="size-3" strokeWidth={3} />
+          </span>
+        </span>
       </div>
-    </li>
+    </div>
   );
 });

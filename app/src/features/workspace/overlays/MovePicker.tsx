@@ -1,8 +1,10 @@
-import "./overlays.css";
+import "./palette/field.css";
+import "./palette/picker.css";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import { useShell } from "../../../lib/store";
+import { takeTyped } from "../../../shell/held-typing";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Modal } from "../../../ui/Modal";
 import { titleOf } from "../names";
@@ -18,6 +20,11 @@ export function MovePicker({ path }: { path: string }) {
   const note = noteAt(notes, path);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
+  // What was typed while this was still loading comes first.
+  useLayoutEffect(() => {
+    const early = takeTyped();
+    if (early) setQuery(early);
+  }, []);
   const close = () => useShell.getState().setMoving(null);
   const loose = Boolean(note && !note.project && !note.parent);
   const places = useMemo(() => placesFor(notes, note, query), [notes, note, query]);
@@ -43,11 +50,15 @@ export function MovePicker({ path }: { path: string }) {
           setSelected(0);
         }}
         onKeyDown={(e) => {
+          // Enter that ends a composed word is the keyboard's, not a choice.
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") close();
           else if (e.key === "ArrowDown") setSelected(Math.min(current + 1, places.length - 1));
           else if (e.key === "ArrowUp") setSelected(Math.max(current - 1, 0));
-          else if (e.key === "Enter" && places[current]) pick(places[current]!);
-          else return;
+          else if (e.key === "Enter") {
+            // Only from a list that is drawn for what the field says now.
+            if (places[current] && e.currentTarget.value === query) pick(places[current]!);
+          } else return;
           e.preventDefault();
         }}
       />

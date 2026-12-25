@@ -66,7 +66,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
   const listId = useId();
   const choice = chatModelFor(thread, providers);
   // While the providers are still being read the box takes words; only Send waits.
-  const off = choice ? null : providers === null ? null : "Add an AI provider in Settings to chat";
+  const off = choice ? null : providers === null ? null : "Set up an AI to chat";
   // Files still being read are waited for; while the model works a message is queued, not refused.
   const reading = useAttachments((s) => s.byThread[thread.id]?.some((a) => a.state === "busy") ?? false);
   const ready = Boolean(text.trim()) && !thread.stopping && choice !== null && !reading;

@@ -12,8 +12,15 @@ export const FOLD_ABOVE = 3;
 /** The key a page's choice is kept under: its id, which renames do not change. */
 export const foldKey = (note: Pick<NoteMeta, "id" | "path">): string => note.id || note.path;
 
+/**
+ * Properties Kasten keeps for a page's own views: a project's home sections and its saved overview tables.
+ * They are changed in those views (Customize, the overview's tables), so the property list does not offer
+ * them as text and does not count them; they stay in the file as they are.
+ */
+export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview", "panel_sections", "pinned_pages"]);
+
 /** How many properties a note shows (its tags are listed beside the count). */
-export const propertyCount = (note: Pick<NoteMeta, "props">): number => Object.keys(note.props).length;
+export const propertyCount = (note: Pick<NoteMeta, "props">): number => Object.keys(note.props).filter((key) => !VIEW_KEYS.has(key)).length;
 
 /** Whether the block is folded: the page's own choice, else the default for `count` properties. */
 export function isFolded(mode: PropsFold, choice: boolean | undefined, count: number): boolean {

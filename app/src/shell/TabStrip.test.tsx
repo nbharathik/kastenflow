@@ -36,7 +36,7 @@ describe("the tab strip", () => {
       tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: window.innerWidth - 2, clientY: window.innerHeight - 2 }));
     });
     const menu = screen.getByRole("menu", { name: "Tab options" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(expect.arrayContaining(["Pin tab", "Open in split view", "Move tab left", "Close other tabs", expect.stringMatching(/^Close tab/)]));
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(expect.arrayContaining(["Pin tab", expect.stringMatching(/^Open in split view/), "Move tab left", "Close other tabs", expect.stringMatching(/^Close tab/)]));
     act(() => within(menu).getByRole("menuitem", { name: "Pin tab" }).click());
     expect(pane().tabs.find((t) => t.place.view === "inbox")?.pinned).toBe(true);
     expect(screen.queryByRole("menu", { name: "Tab options" })).toBeNull();

@@ -19,6 +19,7 @@ import { AiTab } from "./AiTab";
 import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
 import { brandHost } from "./brand-host";
+import { chartSource } from "./chart-source";
 import { deckHistory } from "./deck-history";
 import { DeckNotesPanel } from "./DeckNotesPanel";
 import { editorAi } from "./editor-ai";
@@ -42,7 +43,7 @@ export interface KastenHost extends SlidesHost {
 }
 
 /** A host for the deck at `path`, whose text was read with `hash`. */
-export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string, how?: "failed") => void): KastenHost {
+export function kastenHost(client: VaultClient, path: string, hash: string, notify: NonNullable<SlidesHost["notify"]>): KastenHost {
   let base = hash;
   // The formulas of the deck take the person's own commands.
   void ensureMathCommands();
@@ -73,10 +74,12 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     },
     // Pages: Insert → Page… (choose, read, update), links to pages, the side panel of a presentation, and hearing that a page changed.
     ...pageHost(client),
-    // The other decks of the vault, for Slide → Import layouts…: their titles, and each as the text of its file.
+    // The pages with a tag as a table, for a chart that takes its numbers from them.
+    ...chartSource(client),
+    // The other decks of the vault, for Import layouts… and Slide from another deck…: their titles, and each as the text of its file.
     decks: {
       async list() {
-        return (await client.decks()).filter((deck) => !deck.problem).map((deck) => ({ id: deck.path, title: deck.title, slides: deck.slides }));
+        return (await client.decks()).filter((deck) => !deck.problem).map((deck) => ({ id: deck.path, title: deck.title, slides: deck.slides, modified: deck.modified }));
       },
       async read(id) {
         return (await client.deck(id)).text;

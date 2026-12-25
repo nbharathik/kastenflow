@@ -12,7 +12,10 @@ import type { Proposal, VaultClient } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { oldestFirst } from "./group";
 
+/** How often the list is read where nothing reports a proposal's file. */
 export const POLL_MS = 60_000;
+/** With a watcher, which reports each one, this is only for what it missed. */
+export const WATCHED_POLL_MS = 5 * 60_000;
 
 interface ReviewState {
   /** Pending proposals, oldest first. */
@@ -60,7 +63,6 @@ const PROPOSALS_DIR = ".kasten/proposals/";
  * Inside the app the vault watcher also reports proposal files as they
  * appear, so the badge need not wait for the clock. */
 function startPolling(client: VaultClient): () => void {
-  const stopEvery = startInterval(refresh, POLL_MS);
   window.addEventListener("focus", refresh);
   const unwatch = client.watch?.({
     changed(paths) {
@@ -69,6 +71,7 @@ function startPolling(client: VaultClient): () => void {
     committed() {},
     error() {},
   });
+  const stopEvery = startInterval(refresh, unwatch ? WATCHED_POLL_MS : POLL_MS);
   refresh();
   return () => {
     stopEvery();

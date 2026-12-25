@@ -1,5 +1,5 @@
-// Settings → Backup and sync: where the backup is, when it happens, what comes in from
-// other computers, the backup files, and how safe it is. The rows that sign in
+// Settings → Backup and sync: the sync with GitHub first, then the other places a
+// backup can go, when it happens, what comes in from other computers, the backup files, and how safe it is. The rows that sign in
 // and point at a place are the backup parts' own (VaultSafety); the rest write
 // the vault's settings through the same config the engine reads.
 
@@ -11,27 +11,27 @@ import type { RevokeLink } from "../../../../lib/vault/backup-types";
 import { Button } from "../../../../ui/Button";
 import { canBackUp } from "../../../backup/api";
 import { message } from "../../../backup/parts";
-import { openWizard } from "../../../backup/open-wizard";
 import { WHEN, WHEN_WORDS, whenOf, type When } from "../../../backup/schedule";
+import { SyncCard } from "../../../backup/SyncCard";
 import { SafetyRows } from "./SafetyRows";
 import { useVaultConfig } from "../../../backup/use-vault-config";
 import { useVaultStatus } from "../../status";
 import { useWorkspace } from "../../store";
 import { VaultSafety } from "../VaultSafety";
 import { NumberBox } from "./NumberBox";
-import { Group, resetOf, Row, Segmented } from "./parts";
+import { Block, Group, resetOf, Row, Segmented } from "./parts";
 import { SAFETY_ROW } from "./VaultSettings";
 
 type Mode = "auto" | "ask" | "manual";
 
 /** Minutes between looks at the backup, and how many backup files stay. */
-const USUAL_MINUTES = 15;
+const USUAL_MINUTES = 5;
 const USUAL_KEEP = 7;
 
 const LATEST_WORDS: Record<Mode, string> = {
-  auto: "Brought in by itself when it is safe: nothing here is waiting and no page has unsaved typing.",
-  ask: "KastenFlow tells you, and you choose when to bring them in.",
-  manual: "Only when you choose Get latest. KastenFlow does not even look.",
+  auto: "Both computers' changes are joined by themselves and nothing is overwritten. Where both changed the same lines, the other version is kept as a copy beside the page.",
+  ask: "KastenFlow tells you first, and you choose when to bring them in.",
+  manual: "Only when you choose Sync now or Get latest. KastenFlow does not even look.",
 };
 
 function Schedule() {
@@ -62,7 +62,7 @@ function Schedule() {
             label="Changes from other computers"
             value={mode}
             options={[
-              { id: "auto", label: "Automatically when safe" },
+              { id: "auto", label: "Automatically" },
               { id: "ask", label: "Ask me" },
               { id: "manual", label: "Only by hand" },
             ]}
@@ -100,7 +100,7 @@ function SignIn() {
     }
   };
   return (
-    <Row id="backup.signin" detail="Sign out is above. To take KastenFlow's access away from your GitHub account for good, GitHub has the page for it.">
+    <Row id="backup.signin" detail="To take KastenFlow's access away from your GitHub account for good, GitHub has the page for it.">
       <Button size="sm" onClick={() => void revoke()}>
         Revoke access on GitHub…
       </Button>
@@ -111,16 +111,18 @@ function SignIn() {
 export function BackupSettings() {
   const client = useWorkspace((s) => s.client);
   const preview = client?.kind === "preview" && !inDemo();
+  const remote = useVaultStatus((s) => s.status?.remote ?? null);
+  const otherHost = remote !== null && !/github\.com[:/]/i.test(remote);
   return (
     <>
-      <Group title="Backup" sub>
-        {!preview && (
-          <Row id="backup.setup">
-            <Button size="sm" tone="primary" icon="upload" onClick={() => void openWizard()}>
-              Set up backup…
-            </Button>
-          </Row>
-        )}
+      {!preview && (
+        <Group title="GitHub sync" heading={otherHost ? "Sync" : "GitHub sync"} sub>
+          <Block id="backup.setup">
+            <SyncCard />
+          </Block>
+        </Group>
+      )}
+      <Group title="Backup" heading={preview ? "Backup" : "Account and other places"} sub>
         <VaultSafety Row={SAFETY_ROW} part="backup" />
         {!preview && canBackUp() && <SignIn />}
       </Group>

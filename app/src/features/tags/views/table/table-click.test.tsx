@@ -1,5 +1,5 @@
-// The table's click model: one click picks a cell, a double-click (or Enter,
-// F2, or typing) edits it. Pickers and ticks keep their one click.
+// The table's click model: one click (or Enter, F2, or typing) edits a cell,
+// Ctrl+click only picks it, and a click on a title opens the page.
 
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,13 +24,17 @@ const open = () => openTable({ "tags/task.yaml": taskYaml(), ...WITH_LINK });
 const picked = (cell: HTMLElement) => cell.getAttribute("aria-selected") === "true";
 
 describe("text and number cells", () => {
-  it("a click picks the cell, a double-click edits it", async () => {
+  it("a click edits the cell, Ctrl+click only picks it, and Escape leaves it picked", async () => {
     const { grid } = await open();
     const cell = cellOf(grid, "Book flights", "summary");
-    fireEvent.click(cell);
+    fireEvent.click(cell, { ctrlKey: true });
     expect(picked(cell)).toBe(true);
     expect(screen.queryByRole("textbox", { name: "summary of Book flights" })).toBeNull();
-    fireEvent.doubleClick(cell);
+    fireEvent.click(cell);
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "summary of Book flights" }), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "summary of Book flights" })).toBeNull();
+    expect(picked(cell)).toBe(true);
+    fireEvent.click(cell);
     const input = screen.getByRole("textbox", { name: "summary of Book flights" }) as HTMLInputElement;
     expect(input.value).toBe("Window seats");
   });
@@ -38,9 +42,9 @@ describe("text and number cells", () => {
   it("a number cell behaves the same", async () => {
     const { vault, grid } = await open();
     const cell = cellOf(grid, "Write intro", "points");
-    fireEvent.click(cell);
+    fireEvent.click(cell, { ctrlKey: true });
     expect(screen.queryByRole("textbox", { name: "points of Write intro" })).toBeNull();
-    fireEvent.doubleClick(cell);
+    fireEvent.click(cell);
     const input = screen.getByRole("textbox", { name: "points of Write intro" });
     fireEvent.change(input, { target: { value: "8" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
@@ -50,11 +54,10 @@ describe("text and number cells", () => {
   it("Enter and F2 edit the picked cell, and a character replaces its value", async () => {
     const { grid } = await open();
     const cell = cellOf(grid, "Book flights", "summary");
-    fireEvent.click(cell);
+    fireEvent.click(cell, { ctrlKey: true });
     fireEvent.keyDown(grid, { key: "F2" });
     expect((screen.getByRole("textbox", { name: "summary of Book flights" }) as HTMLInputElement).value).toBe("Window seats");
     fireEvent.keyDown(screen.getByRole("textbox", { name: "summary of Book flights" }), { key: "Escape" });
-    fireEvent.click(cell);
     fireEvent.keyDown(grid, { key: "Enter" });
     expect(screen.getByRole("textbox", { name: "summary of Book flights" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "summary of Book flights" }), { key: "Escape" });
@@ -64,19 +67,10 @@ describe("text and number cells", () => {
 });
 
 describe("a link cell", () => {
-  it("a click picks it without opening or editing", async () => {
+  it("a click edits the address without opening it", async () => {
     const { grid } = await open();
     const cell = cellOf(grid, "Book flights", "link");
     fireEvent.click(within(cell).getByRole("link"));
-    expect(picked(cell)).toBe(true);
-    expect(api.openUrl).not.toHaveBeenCalled();
-    expect(within(cell).queryByRole("textbox")).toBeNull();
-  });
-
-  it("a double-click edits the address", async () => {
-    const { grid } = await open();
-    const cell = cellOf(grid, "Book flights", "link");
-    fireEvent.doubleClick(within(cell).getByRole("link"));
     expect((screen.getByRole("textbox", { name: "link of Book flights" }) as HTMLInputElement).value).toBe("https://example.com/seats");
     expect(api.openUrl).not.toHaveBeenCalled();
   });
@@ -92,8 +86,13 @@ describe("a link cell", () => {
   });
 });
 
+const renames = (grid: HTMLElement) => {
+  fireEvent.click(cellOf(grid, "Book flights", "Title"));
+  fireEvent.keyDown(grid, { key: "F2" });
+};
+
 describe("the title cell", () => {
-  it("a click picks the row's title without opening the note", async () => {
+  it("a click picks the row's title and opens the note", async () => {
     const { grid } = await open();
     const openPath = vi.fn();
     const real = useWorkspace.getState().openPath;
@@ -102,21 +101,22 @@ describe("the title cell", () => {
       const cell = cellOf(grid, "Book flights", "Title");
       fireEvent.click(cell);
       expect(picked(cell)).toBe(true);
-      expect(openPath).not.toHaveBeenCalled();
+      expect(openPath.mock.calls).toEqual([[FLIGHTS, "peek"]]);
+      openPath.mockClear();
       fireEvent.keyDown(grid, { key: "Enter" });
       fireEvent.keyDown(grid, { key: "Enter", shiftKey: true });
       expect(openPath.mock.calls).toEqual([
         [FLIGHTS, "peek"],
-        [FLIGHTS, "here"],
+        [FLIGHTS, "full"],
       ]);
     } finally {
       useWorkspace.setState({ openPath: real });
     }
   });
 
-  it("a double-click renames in place, through the workspace's rename", async () => {
+  it("F2 renames in place, through the workspace's rename", async () => {
     const { vault, grid } = await open();
-    fireEvent.doubleClick(cellOf(grid, "Book flights", "Title"));
+    renames(grid);
     const input = screen.getByRole("textbox", { name: "Title of Book flights" }) as HTMLInputElement;
     expect(input.value).toBe("Book flights");
     fireEvent.change(input, { target: { value: "Book trains" } });
@@ -128,22 +128,22 @@ describe("the title cell", () => {
 
   it("Escape and an empty title leave the name as it was", async () => {
     const { vault, grid } = await open();
-    fireEvent.doubleClick(cellOf(grid, "Book flights", "Title"));
+    renames(grid);
     let input = screen.getByRole("textbox", { name: "Title of Book flights" });
     fireEvent.change(input, { target: { value: "Nope" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("textbox", { name: "Title of Book flights" })).toBeNull();
-    fireEvent.doubleClick(cellOf(grid, "Book flights", "Title"));
+    renames(grid);
     input = screen.getByRole("textbox", { name: "Title of Book flights" });
     fireEvent.change(input, { target: { value: "  " } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect((await vault.read(FLIGHTS)).meta.title).toBe("Book flights");
   });
 
-  it("F2 renames the picked row", async () => {
+  it("the row's menu renames it too", async () => {
     const { grid } = await open();
-    fireEvent.click(cellOf(grid, "Book flights", "Title"));
-    fireEvent.keyDown(grid, { key: "F2" });
+    fireEvent.contextMenu(cellOf(grid, "Book flights", "Title"));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Rename/ })));
     expect(screen.getByRole("textbox", { name: "Title of Book flights" })).toBeTruthy();
   });
 

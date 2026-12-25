@@ -2,7 +2,7 @@
 // (read-only) or a property, shown and edited by its type. A property edit
 // shows at once and goes to the core; a refusal puts the old value back.
 
-import { useContext, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { useContext, useRef, type ComponentType, type KeyboardEvent } from "react";
 
 import { relativeTime } from "../../../../lib/dates";
 import type { NoteMeta } from "../../../../lib/vault/types";
@@ -46,6 +46,11 @@ export interface CellProps {
   dim: boolean;
   /** The row is picked. */
   selected?: boolean;
+  /** It is in the range of cells picked, or about to be filled. */
+  ranged?: boolean;
+  filling?: boolean;
+  /** It is the last cell of the range (or the active cell alone): it has the corner that fills down. */
+  corner?: boolean;
 }
 
 export function Cell(props: CellProps) {
@@ -59,27 +64,26 @@ export function Cell(props: CellProps) {
   }
 }
 
-const cellClass = (extra: string, active: boolean, editing = false) =>
-  `kasten-table-cell ${extra}${active ? " is-active" : ""}${editing ? " is-editing" : ""}`;
+/** A cell's classes, from its kind and what is going on with it. */
+export const cellClass = (kind: string, { active, editing = false, ranged = false, filling = false }: Pick<CellProps, "active" | "ranged" | "filling"> & { editing?: boolean }) =>
+  `kasten-table-cell ${kind}${active ? " is-active" : ""}${editing ? " is-editing" : ""}${ranged ? " is-ranged" : ""}${filling ? " is-filling" : ""}`;
 
-/** The title: a click picks it, a double-click or F2 renames it in place.
- * Enter opens the note and Shift+Enter opens it as a full page; Ctrl or the
- * middle button on a click open it in a tab, Shift in the side stack. Space
- * picks the row. */
-function TitleCell({ note, row, col, active, ctx, id, depth, fold, dim, selected = false }: CellProps) {
+/** The small corner that fills the cells below when it is dragged down (useCellDrag.ts). Ctrl+D does the same. */
+export const Corner = () => <span aria-hidden="true" className="kasten-table-corner" title="Drag down to fill" />;
+
+/** The title: a click opens the page (with Ctrl in a tab, with Shift in the side
+ * stack), Enter too, and Shift+Enter in full. F2 or the row's menu renames it
+ * in place. The letters pressed on it are the row's (useRowKeys.ts). */
+function TitleCell(props: CellProps) {
+  const { note, row, col, active, editing, ctx, id, depth, fold, dim, selected = false, ranged = false } = props;
   const tree = fold !== "none";
   const tools = useContext(RowToolsContext);
-  const [renaming, setRenaming] = useState(false);
   useCellHandle(
     ctx,
-    active && !renaming,
+    active && !editing,
     (e) => {
       if (e.key === "F2" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        setRenaming(true);
-        return true;
-      }
-      if (e.key === " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        tools.pick(note.path, e.shiftKey);
+        ctx.edit(note.path, "title");
         return true;
       }
       if (e.key !== "Enter") return false;
@@ -90,7 +94,7 @@ function TitleCell({ note, row, col, active, ctx, id, depth, fold, dim, selected
         return true;
       }
       // Shift+Enter on its own is the full page; with Ctrl, the usual ways to open.
-      ctx.open(note.path, e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey ? "here" : howFromView(e));
+      ctx.open(note.path, e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey ? "full" : howFromView(e));
       return true;
     },
     tree
@@ -110,29 +114,17 @@ function TitleCell({ note, row, col, active, ctx, id, depth, fold, dim, selected
     <div
       role="rowheader"
       id={id}
-      aria-selected={active}
-      className={cellClass("is-title", active)}
-      style={depth > 0 ? { paddingLeft: `calc(10px + ${depth} * var(--sub-step))` } : undefined}
-      draggable={(tree && !renaming) || undefined}
+      aria-selected={active || ranged}
+      className={cellClass("is-title", props)}
+      style={depth > 0 ? { paddingLeft: `calc(var(--lead) + ${depth} * var(--sub-step))` } : undefined}
+      draggable={(tree && !editing) || undefined}
       onDragStart={tree ? (e) => dragNotes(e, [note.path]) : undefined}
-      onContextMenu={
-        tree
-          ? (e) => {
-              e.preventDefault();
-              ctx.activate(row, col);
-              ctx.sub.current?.menu(note, e.clientX, e.clientY);
-            }
-          : undefined
-      }
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
       onClick={(e) => {
+        // The second click of a double-click has nothing more to open.
+        if (editing || e.detail > 1) return;
         ctx.activate(row, col);
-        // A plain click only picks; Ctrl, Cmd or Shift open the note.
-        if (e.ctrlKey || e.metaKey || e.shiftKey) ctx.open(note.path, howFromView(e));
-      }}
-      onDoubleClick={(e) => {
-        if (renaming || e.ctrlKey || e.metaKey || e.shiftKey || (e.target as HTMLElement).closest("button, input")) return;
-        setRenaming(true);
+        ctx.open(note.path, howFromView(e));
       }}
       onAuxClick={(e) => {
         if (e.button !== 1) return;
@@ -140,19 +132,6 @@ function TitleCell({ note, row, col, active, ctx, id, depth, fold, dim, selected
         ctx.open(note.path, "tab");
       }}
     >
-      <input
-        type="checkbox"
-        tabIndex={-1}
-        className="kasten-table-pick"
-        aria-label={`Select ${titleOf(note)}`}
-        checked={selected}
-        onChange={() => {}}
-        onClick={(e) => {
-          e.stopPropagation();
-          tools.pick(note.path, e.shiftKey);
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
-      />
       {tools.ordering && (
         <span
           role="button"
@@ -160,52 +139,73 @@ function TitleCell({ note, row, col, active, ctx, id, depth, fold, dim, selected
           draggable
           className="kasten-table-grip"
           aria-label={`Move ${titleOf(note)}`}
-          title="Drag to move this row. With the keyboard, Alt and the up or down arrow."
-          onClick={(e) => e.stopPropagation()}
+          title="Drag to move this row, click for its menu. With the keyboard, Alt and the up or down arrow."
+          onClick={(e) => {
+            e.stopPropagation();
+            tools.menu(note, e.clientX, e.clientY);
+          }}
           onDragStart={(e) => tools.startDrag(e, note)}
         >
           <Icon name="grip" className="size-3.5" />
         </span>
       )}
+      <input
+        type="checkbox"
+        tabIndex={-1}
+        className="kasten-table-pick"
+        aria-label={`Select ${titleOf(note)}`}
+        checked={selected}
+        onChange={() => {}}
+        // The keys stay with the row, not with its box.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation();
+          ctx.activate(row, col);
+          tools.pick(note.path, e.shiftKey);
+        }}
+      />
       {tree && <FoldToggle note={note} fold={fold} ctx={ctx} />}
       <span className="kasten-table-icon" aria-hidden="true">
         <IconOrEmoji icon={iconOf(note)} />
       </span>
-      {renaming ? (
-        <TitleRename path={note.path} title={titleOf(note)} done={() => setRenaming(false)} />
+      {editing ? (
+        <TitleRename path={note.path} title={titleOf(note)} done={(refocus) => ctx.done(note.path, "title", null, refocus)} />
       ) : (
         <span className="kasten-table-title" title={titleOf(note)}>
           {titleOf(note)}
         </span>
       )}
-      <button
-        type="button"
-        tabIndex={-1}
-        className="kasten-table-open"
-        aria-label={`Open ${titleOf(note)} beside the table`}
-        title="Open beside the table (Shift+Enter opens the full page)"
-        onClick={(e) => {
-          e.stopPropagation();
-          tools.openSide(note.path);
-        }}
-      >
-        Open
-      </button>
-      {tree && note.kind === "page" && (
+      <span className="kasten-table-row-tools">
         <button
           type="button"
           tabIndex={-1}
-          className="kasten-table-add-sub"
-          aria-label={`Add a sub-item to ${titleOf(note)}`}
-          title="Add a sub-item"
+          className="kasten-table-open"
+          aria-label={`Open ${titleOf(note)} beside the table`}
+          title="Open beside the table (Space)"
           onClick={(e) => {
             e.stopPropagation();
-            ctx.sub.current?.addUnder(note);
+            ctx.activate(row, col);
+            tools.openSide(note.path);
           }}
         >
-          <Glyph name="plus" />
+          Open
         </button>
-      )}
+        {tree && note.kind === "page" && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="kasten-table-add-sub"
+            aria-label={`Add a sub-item to ${titleOf(note)}`}
+            title="Add a sub-item"
+            onClick={(e) => {
+              e.stopPropagation();
+              ctx.sub.current?.addUnder(note);
+            }}
+          >
+            <Glyph name="plus" />
+          </button>
+        )}
+      </span>
     </div>
   );
 }
@@ -248,10 +248,11 @@ function fieldText(key: string, raw: unknown): string {
 }
 
 /** Created, updated or edited (and project, type and tags in a project's tables): shown, not edited. */
-function FieldCell({ note, column, row, col, active, ctx, id }: CellProps) {
+function FieldCell(props: CellProps) {
+  const { note, column, row, col, active, ctx, id, ranged = false } = props;
   const text = fieldText(column.key, valueOf(note, column.key));
   return (
-    <div role="gridcell" id={id} aria-selected={active} aria-readonly="true" className={cellClass("is-field", active)} onClick={() => ctx.activate(row, col)}>
+    <div role="gridcell" id={id} aria-selected={active || ranged} aria-readonly="true" className={cellClass("is-field", props)} onClick={(e) => ctx.press(row, col, e)}>
       <span className="kasten-table-text">{text}</span>
     </div>
   );
@@ -270,9 +271,6 @@ const BODIES: Record<string, ComponentType<TypeCellProps>> = {
 
 /** Types whose editor starts from the character typed: text, a day, or a search. */
 const TYPED = new Set(["text", "number", "url", "date", "select", "multi_select", "relation"]);
-
-/** Types that open a picker on one click; the rest select on a click and edit on a double-click. */
-const ONE_CLICK = new Set(["select", "multi_select", "date", "relation"]);
 
 /** What a key does to an active property cell that is not being edited. */
 function cellKey(e: KeyboardEvent, type: string, value: unknown, edit: (typed?: string | null) => void, save: (value: unknown) => void): boolean {
@@ -298,11 +296,12 @@ function cellKey(e: KeyboardEvent, type: string, value: unknown, edit: (typed?: 
 }
 
 /** A formula's value: shown, never edited. Keys that would edit another cell do nothing here; an empty cell says why. */
-function FormulaCell({ note, column, row, col, active, ctx, id }: CellProps) {
+function FormulaCell(props: CellProps) {
+  const { note, column, row, col, active, ctx, id, ranged = false } = props;
   const why = useCellProblem(note.path, column.key);
   const text = formulaText(valueOf(note, column.key));
   return (
-    <div role="gridcell" id={id} aria-selected={active} aria-readonly="true" className={cellClass("is-formula", active)} title={why ?? CALCULATED} onClick={() => ctx.activate(row, col)}>
+    <div role="gridcell" id={id} aria-selected={active || ranged} aria-readonly="true" className={cellClass("is-formula", props)} title={why ?? CALCULATED} onClick={(e) => ctx.press(row, col, e)}>
       {why ? (
         <ProblemChip sentence={why} />
       ) : (
@@ -315,7 +314,10 @@ function FormulaCell({ note, column, row, col, active, ctx, id }: CellProps) {
   );
 }
 
-function PropCell({ note, column, row, col, active, editing, seed, ctx, id }: CellProps) {
+/** A property. One click edits it; Ctrl+click, Shift+click and dragging only
+ * pick cells. A box is ticked by a click on the box, and picked beside it. */
+function PropCell(props: CellProps) {
+  const { note, column, row, col, active, editing, seed, ctx, id, ranged = false, corner = false } = props;
   const def = column.def!;
   const anchor = useRef<HTMLDivElement>(null);
   const [value, save] = usePending(propOf(note.props, column.key) ?? null, (next) => ctx.save(note.path, column.key, next));
@@ -328,20 +330,15 @@ function PropCell({ note, column, row, col, active, editing, seed, ctx, id }: Ce
       ref={anchor}
       role="gridcell"
       id={id}
-      aria-selected={active}
-      className={cellClass(`is-${def.type.replace("_", "-")}`, active, editing)}
-      onClick={() => {
+      aria-selected={active || ranged}
+      className={cellClass(`is-${def.type.replace("_", "-")}`, props)}
+      onClick={(e) => {
         // Clicks inside an open editor (its menu too) stay there.
-        if (editing) return;
-        ctx.activate(row, col);
-        // Pickers open on a click; text, numbers and links wait for a double-click.
-        if (ONE_CLICK.has(def.type)) edit();
-      }}
-      onDoubleClick={() => {
-        if (!editing && !ONE_CLICK.has(def.type) && def.type !== "checkbox") edit();
+        if (!editing && ctx.press(row, col, e) && def.type !== "checkbox") edit();
       }}
     >
       <Body value={value} def={def} editing={editing} seed={seed} label={`${column.label} of ${titleOf(note)}`} path={note.path} anchor={anchor} save={save} finish={finish} />
+      {corner && !editing && <Corner />}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function TriageCard({ card }: { card: NoteMeta }) {
       {card.tags.length > 0 && (
         <p className="mt-3 flex flex-wrap gap-1.5">
           {card.tags.map((tag) => (
-            <button key={tag} type="button" title={`Cards tagged #${tag}`} onClick={() => showTag(tag)} className="rounded bg-soft px-1.5 py-0.5 text-12 font-medium text-ink hover:underline">
+            <button key={tag} type="button" title={`Notes tagged #${tag}`} onClick={() => showTag(tag)} className="rounded bg-soft px-1.5 py-0.5 text-12 font-medium text-ink hover:underline">
               #{tag}
             </button>
           ))}
@@ -56,7 +56,7 @@ function FullText({ card }: { card: NoteMeta }) {
   const text = body ?? card.excerpt;
   if (!text) return <p className="mt-3 min-h-12 text-14 leading-relaxed text-muted">No text yet.</p>;
   return (
-    <div role="region" aria-label="The whole card" className="mt-3 max-h-[50vh] min-h-12 overflow-y-auto text-14 leading-relaxed">
+    <div role="region" aria-label="The whole note" className="mt-3 max-h-[50vh] min-h-12 overflow-y-auto text-14 leading-relaxed">
       {body === null ? <p className="text-muted">{text}</p> : <Markdown text={body} onOpenTitle={(title, how) => void useWorkspace.getState().openTitle(title, how)} />}
     </div>
   );

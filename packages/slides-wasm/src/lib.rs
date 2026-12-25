@@ -180,6 +180,12 @@ pub fn warm_up() {
     slides_core::composites::warm_up();
 }
 
+/// A part of `warmUp`, for a page that must be able to answer in between; says whether there is more.
+#[wasm_bindgen(js_name = warmUpStep)]
+pub fn warm_up_step() -> bool {
+    slides_core::composites::warm_up_step()
+}
+
 /// A deck being edited.
 #[wasm_bindgen]
 pub struct SlidesEngine {
@@ -238,6 +244,15 @@ impl SlidesEngine {
             .map_err(fail)
     }
 
+    /// Gives a deck just made the empty slides of a talk for a purpose (a name of `purposes`) in place of
+    /// the slides it has. The look, the page size and the title stay, and there is nothing to undo.
+    #[wasm_bindgen(js_name = startFor)]
+    pub fn start_for(&mut self, purpose: &str, seed: f64) -> Result<(), JsValue> {
+        let made = Engine::new(self.inner.deck().clone(), seed as u64);
+        self.inner = made.starting_for(purpose, seed as u64).map_err(fail)?;
+        Ok(())
+    }
+
     /// The text of a template made of this deck: its look, with its slides as examples when
     /// `keep_slides`, and a new id. `seed` starts its ids.
     #[wasm_bindgen(js_name = templateText)]
@@ -277,6 +292,17 @@ impl SlidesEngine {
     /// `[{"look": "steps", "label": "Steps", "hint": "...", "slide": {...}}]`, each with the slide as it would be.
     pub fn ideas(&self, slide: &str) -> Result<String, JsValue> {
         json(&slides_core::arrange::ideas(self.inner.deck(), slide))
+    }
+
+    /// The items of a ready-made part or a card grid, and where the next one would begin, as JSON;
+    /// `null` for anything else, and for a part whose items no longer stand evenly.
+    #[wasm_bindgen(js_name = partItems)]
+    pub fn part_items(&self, slide: &str, id: &str) -> Result<String, JsValue> {
+        json(&slides_core::parts::grow::items_on(
+            self.inner.deck(),
+            slide,
+            id,
+        ))
     }
 
     /// The deck as a Markdown outline: a heading for each slide, its text, and its notes.

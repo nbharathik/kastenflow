@@ -44,6 +44,7 @@ pub(super) fn saved(id: &str, updated: u64) -> Record {
         attachments: vec![],
         archived: false,
         bound: None,
+        used: Default::default(),
         rev: updated,
     }
 }

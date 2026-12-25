@@ -202,12 +202,3 @@
   margin: 32px 0;
   font-size: var(--text-13);
 }
-.kasten-hub-empty-mark {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border-radius: var(--radius-2xl);
-  background: var(--color-panel);
-  color: var(--color-muted);
-}

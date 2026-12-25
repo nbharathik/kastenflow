@@ -184,10 +184,10 @@ describe("the panel", () => {
 
   it("says why when there is no provider, and Esc closes the panel and undoes an answer not kept", async () => {
     mount([12, 34]);
-    vi.mocked(ask).mockRejectedValue(new Error("Add an AI provider in Settings to write with AI."));
+    vi.mocked(ask).mockRejectedValue(new Error("Set up an AI in Settings to write with AI."));
     openInline(view);
     button("Turn into align").click();
-    await vi.waitFor(() => expect(view.dom.querySelector(".cm-ai-status")?.textContent).toContain("Add an AI provider"));
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-ai-status")?.textContent).toContain("Set up an AI"));
     expect(view.state.doc.toString()).toBe(TEXT);
     view.destroy();
     mount([12, 34]);

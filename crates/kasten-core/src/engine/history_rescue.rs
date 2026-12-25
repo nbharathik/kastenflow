@@ -13,8 +13,11 @@ use crate::time::Instant;
 #[serde(rename_all = "camelCase")]
 pub struct HistoryTrouble {
     /// What is wrong, as the rest of a sentence that starts with "History is
-    /// off:", without a full stop.
+    /// off:" (or "Nothing is backed up:"), without a full stop.
     pub what: String,
+    /// Whether no version is kept until it is put right. Otherwise history
+    /// goes on, on this computer alone.
+    pub off: bool,
 }
 
 /// What was found out about the history when the vault opened.
@@ -39,7 +42,7 @@ pub(super) fn opened(found: Found) -> (Option<History>, HistoryNews) {
         Found::Broken(what) => (
             None,
             HistoryNews {
-                trouble: Some(HistoryTrouble { what }),
+                trouble: Some(HistoryTrouble { what, off: true }),
                 mended: None,
             },
         ),
@@ -51,20 +54,31 @@ impl Kasten {
         self.history_news.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Why this vault is open without the history it has, if it is.
+    /// Why this vault has no history to go on with, or none that a backup
+    /// can take, though there is one: found when it opened, or since.
     pub fn history_trouble(&self) -> Option<HistoryTrouble> {
-        self.news().trouble.clone()
+        let since = || {
+            let (what, off) = self.history.get()?.trouble()?;
+            Some(HistoryTrouble { what, off })
+        };
+        // On a line of its own, which lets go of the news.
+        let opened = self.news().trouble.clone();
+        opened.or_else(since)
     }
 
     /// What to tell the person about the history.
     pub(super) fn history_notice(&self) -> Option<String> {
-        let news = self.news();
-        match (&news.trouble, &news.mended) {
-            (Some(trouble), _) => Some(format!(
-                "History is off: {}. Your pages open and save as always, but no version of them is kept",
-                trouble.what
+        match self.history_trouble() {
+            Some(HistoryTrouble { what, off: true }) => Some(format!(
+                "History is off: {what}. Your pages open and save as always, but no version of them is kept"
             )),
-            (None, mended) => mended.clone(),
+            Some(HistoryTrouble { what, off: false }) => Some(format!(
+                "Nothing is backed up: {what}. New versions are kept on this computer only"
+            )),
+            None => {
+                let opened = self.news().mended.clone();
+                opened.or_else(|| self.history.get()?.was_mended())
+            }
         }
     }
 
@@ -73,7 +87,9 @@ impl Kasten {
     /// folder; None when there was nothing left to set aside.
     pub fn start_history_again(&self, now: Instant) -> Result<Option<String>> {
         let name = self.config().name;
-        self.renew(|root| history::start_again(root, &name, now))
+        let aside = self.renew(|root| history::start_again(root, &name, now))?;
+        self.backup_waits_to_be_joined();
+        Ok(aside)
     }
 
     /// Sets a damaged history aside and brings back the one `source` holds.
@@ -89,10 +105,16 @@ impl Kasten {
             HistorySource::Remote { token, .. } => token.as_ref(),
             HistorySource::File(_) => None,
         };
-        let fetched =
-            history::fetch_whole(self.vault.root(), source).map_err(|err| redacted(err, token))?;
+        let fetched = history::fetch_whole(self.vault.root(), source, &self.entries_known())
+            .map_err(|err| redacted(err, token))?;
         let aside = self.renew(|root| history::put_in_place(root, fetched, now))?;
-        self.state().outside = Some(now.millis);
+        let mut record = self.state().backup.clone();
+        record.restarted = None;
+        self.save_backup(&record);
+        let mut state = self.state();
+        state.backup = record;
+        state.outside = Some(now.millis);
+        drop(state);
         self.wake_workers();
         Ok(aside)
     }
@@ -113,7 +135,7 @@ impl Kasten {
 
     /// Only a history that cannot be used is ever moved.
     fn is_damaged(&self) -> Result<()> {
-        if self.has_history() || self.news().trouble.is_none() {
+        if self.history_trouble().is_none() {
             return Err(Error::Invalid(
                 "This vault's history is not damaged, so it stays as it is".into(),
             ));
@@ -125,11 +147,15 @@ impl Kasten {
         &self,
         make: impl FnOnce(&std::path::Path) -> Result<(History, Option<String>)>,
     ) -> Result<Option<String>> {
-        let (history, aside) = self.lock.hold(|| {
+        let aside = self.lock.hold(|| {
             self.is_damaged()?;
-            make(self.vault.root())
+            if let Some(held) = self.history.get() {
+                return held.replace(|| make(self.vault.root()));
+            }
+            let (history, aside) = make(self.vault.root())?;
+            let _ = self.history.set(history);
+            Ok(aside)
         })?;
-        let _ = self.history.set(history);
         *self.news() = HistoryNews::default();
         self.wake_workers();
         Ok(aside)

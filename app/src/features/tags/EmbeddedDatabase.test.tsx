@@ -1,14 +1,15 @@
 // A database inside a page: made from a name in the page, and
-// shown there with the Tag Database's own tabs, "+ View", Properties and New.
+// shown there with the bar a Tag Database has.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { databaseLinks } from "../workspace/page/database-links";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { EmbeddedDatabase } from "./EmbeddedDatabase";
 import { useTags } from "./store";
+import { isBeside } from "./views/beside";
 
 const PAPER = "name: paper\nproperties:\n  - {key: status, type: select, options: [Idea, Done]}\nviews:\n  - {name: All, type: table}\n";
 const SEED = {
@@ -41,7 +42,7 @@ describe("Databases inside pages", () => {
       ["status", "select"],
       ["date", "date"],
     ]);
-    expect(made.views).toEqual([{ name: "Gallery", type: "gallery" }]);
+    expect(made.views).toEqual([{ name: "Gallery", type: "gallery", columns: [] }]);
     expect(await links.createDatabase("!!!", "table")).toBeNull();
 
     // A view of a kind is the tag's own when it has one, else added.
@@ -49,7 +50,7 @@ describe("Databases inside pages", () => {
     expect(await links.viewOf("paper", "kanban")).toBe("Board");
     expect((await schemaOf("paper")).views).toEqual([
       { name: "All", type: "table" },
-      { name: "Board", type: "kanban", group_by: "status" },
+      { name: "Board", type: "kanban", group_by: "status", columns: [] },
     ]);
   });
 
@@ -58,30 +59,31 @@ describe("Databases inside pages", () => {
     expect(await screen.findByRole("tab", { name: /All/ })).toBeTruthy();
     expect(screen.getByText("Draft on sleep")).toBeTruthy();
 
-    // + View: a gallery, shown at once.
+    // "+": a gallery, shown at once.
     fireEvent.click(screen.getByRole("button", { name: "Add a view" }));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Gallery/ })));
     expect(screen.getByRole("tab", { name: /Gallery/ }).getAttribute("aria-selected")).toBe("true");
     await expect.poll(async () => (await schemaOf("paper")).views.map((v) => v.name)).toEqual(["All", "Gallery"]);
 
-    // Properties opens the tag's properties. It is an icon: the word and the count are its name.
-    const properties = screen.getByRole("button", { name: /^Properties/ });
-    expect(properties.getAttribute("aria-label")).toBe("Properties (1)");
-    expect(properties.textContent).toBe("1");
-    fireEvent.click(properties);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
+    // Properties: what this view shows, and the way to the tag's own.
+    fireEvent.click(screen.getByRole("button", { name: "Properties" }));
+    const properties = screen.getByRole("dialog", { name: "Properties" });
+    expect(within(properties).getByRole("switch", { name: "status" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(properties).getByRole("button", { name: "Edit properties…" }));
+    const editor = await screen.findByRole("dialog", { name: "Properties of #paper" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
 
-    // New is an icon too: a note carrying the tag.
-    expect(screen.getByRole("button", { name: "New note" }).textContent).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "New note" }));
-    const field = screen.getByRole("textbox", { name: "New note in #paper" });
-    fireEvent.change(field, { target: { value: "Notes on dreams" } });
-    await act(async () => fireEvent.submit(field.closest("form")!));
-    await expect.poll(async () => (await vault.list()).find((n) => n.title === "Notes on dreams")?.tags).toEqual(["paper"]);
-    // Made in the page, it is the page's sub-page, and lives under it.
-    expect((await vault.list()).find((n) => n.title === "Notes on dreams")?.parent).toBe("01K5Y2WE1C0MEPAGE000000009");
-    expect(within(document.body).getByText("Notes on dreams")).toBeTruthy();
+    // New: a page carrying the tag, the page's sub-page, opened beside.
+    const had = new Set((await vault.list()).map((n) => n.path));
+    await act(async () => fireEvent.click(within(screen.getByRole("toolbar", { name: "View settings" })).getByRole("button", { name: "New page" })));
+    const made = await vi.waitFor(async () => {
+      const found = (await vault.list()).find((n) => !had.has(n.path));
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    expect(made.tags).toEqual(["paper"]);
+    expect(made.parent).toBe("01K5Y2WE1C0MEPAGE000000009");
+    expect(isBeside(made.path)).toBe(true);
   });
 
   it("files new notes under the page where it sits now, after the page is renamed", async () => {
@@ -92,11 +94,9 @@ describe("Databases inside pages", () => {
     const renamed = await vault.rename(page, "Reading list");
     page = renamed.note.meta.path;
     await act(() => useWorkspace.getState().refresh());
-    fireEvent.click(screen.getByRole("button", { name: "New note" }));
-    const field = screen.getByRole("textbox", { name: "New note in #paper" });
-    fireEvent.change(field, { target: { value: "Notes on naps" } });
-    await act(async () => fireEvent.submit(field.closest("form")!));
-    await expect.poll(async () => (await vault.list()).find((n) => n.title === "Notes on naps")?.parent).toBe("01K5Y2WE1C0MEPAGE000000009");
+    const had = new Set((await vault.list()).map((n) => n.path));
+    await act(async () => fireEvent.click(within(screen.getByRole("toolbar", { name: "View settings" })).getByRole("button", { name: "New page" })));
+    await expect.poll(async () => (await vault.list()).find((n) => !had.has(n.path))?.parent).toBe("01K5Y2WE1C0MEPAGE000000009");
     expect(toasts()).toBe("");
   });
 });

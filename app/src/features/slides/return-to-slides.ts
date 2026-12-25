@@ -1,9 +1,8 @@
-// Coming back to Slides: the sidebar's Slides, "Go to Slides" and the Continue row on the Slides home go to the deck that is already open
+// Coming back to Slides: the sidebar's Slides, "Go to Slides" and a deck chosen on the Slides home go to the deck that is already open
 // in a tab, instead of putting the Slides home in the tab of the deck you were in (the deck's view and its assistant would be lost).
 
 import { type OpenHow, useWorkspace } from "../workspace/store";
 import { type Layout, activeTab, focusedPane } from "../workspace/tabs";
-import { useDecks } from "./store";
 
 export interface DeckTab {
   paneId: string;
@@ -51,16 +50,6 @@ export function goToSlides(how: OpenHow = "here"): void {
   const open = deckTabs(ws.layout)[0];
   if (open) return ws.selectTab(open.paneId, open.tabId);
   ws.go({ view: "slides" });
-}
-
-/** The deck the Slides home offers to continue: the one open in a tab, else the one opened last that is still in the vault. */
-export function deckToContinue(): { path: string; open: boolean } | null {
-  const { layout, recent } = useWorkspace.getState();
-  const open = deckTabs(layout)[0];
-  if (open) return { path: open.path, open: true };
-  const list = useDecks.getState().list;
-  const last = recent.find((path) => path.endsWith(".deck") && list.some((d) => d.path === path && !d.problem));
-  return last ? { path: last, open: false } : null;
 }
 
 /** Goes on with a deck: its open tab comes forward, or it opens where the click asked. */

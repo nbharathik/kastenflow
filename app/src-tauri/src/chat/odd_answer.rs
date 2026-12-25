@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::errors::{FailKind, StreamError, codes, said};
+use super::errors::{FailKind, StreamError, Told, codes, said};
 
 /// The most that is kept of an answer that brought no event: enough for any error.
 const KEPT: usize = 64 * 1024;
@@ -58,8 +58,7 @@ pub struct Opening {
 /// What is said of an answer that was no stream.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Odd {
-    pub message: String,
-    pub kind: FailKind,
+    pub told: Told,
     /// The server named an error that passes.
     pub passes: bool,
 }
@@ -86,13 +85,16 @@ impl Opening {
         let text = String::from_utf8_lossy(&self.bytes);
         if is_page(&text) {
             let title = page_title(&text)
-                .map(|t| format!(" (“{t}”)"))
-                .unwrap_or_default();
+                .map(|t| format!("A web page: “{t}”"))
+                .unwrap_or_else(|| "A web page".to_owned());
             return Some(Odd {
-                message: format!(
-                    "{provider} sent a web page{title} instead of an answer. Check its base URL in Settings, and that no sign-in page or proxy is in the way."
+                told: Told::new(
+                    FailKind::Other,
+                    format!(
+                        "{provider} sent a web page instead of an answer. Check its address in Settings, and that no sign-in page or proxy is in the way."
+                    ),
+                    title,
                 ),
-                kind: FailKind::Other,
                 passes: false,
             });
         }
@@ -108,17 +110,29 @@ impl Opening {
             let words = said(start);
             let [code, kind_type] = codes(start);
             let meant = StreamError::of(&code, &kind_type, &words);
+            let told = Told::of(meant.kind, provider, None, &words);
+            let told = match meant.kind {
+                FailKind::Other => Told {
+                    message: format!(
+                        "{provider} could not take this request. Check its address in Settings, or choose another model."
+                    ),
+                    ..told
+                },
+                _ => told,
+            };
             return Some(Odd {
-                message: format!("{provider} stopped with an error: {words}."),
-                kind: meant.kind,
+                told,
                 passes: meant.passes,
             });
         }
         Some(Odd {
-            message: format!(
-                "{provider} did not send its answer as a stream, which KastenFlow needs. Check its base URL in Settings."
+            told: Told::new(
+                FailKind::Other,
+                format!(
+                    "{provider} sent its answer in a way KastenFlow cannot read. Check its address in Settings."
+                ),
+                "One piece of JSON, not a stream",
             ),
-            kind: FailKind::Other,
             passes: false,
         })
     }
@@ -150,21 +164,33 @@ mod tests {
         );
         assert!(!is_page("Bad gateway"));
         let told = odd(&["<html><title>Welcome</ti", "tle>"]).unwrap();
-        assert!(told.message.starts_with("Home sent a web page (“Welcome”)"));
+        assert!(
+            told.told
+                .message
+                .starts_with("Home sent a web page instead")
+        );
+        assert_eq!(told.told.detail.as_deref(), Some("A web page: “Welcome”"));
     }
 
     #[test]
     fn json_is_an_error_when_it_says_so_and_else_an_answer_that_was_not_streamed() {
-        let told = odd(&[r#"{"error":"Unexpected endpoint or method. (POST /chat/completions)"}"#]);
+        let told = odd(&[r#"{"error":"Unexpected endpoint or method. (POST /chat/completions)"}"#])
+            .unwrap()
+            .told;
+        assert!(
+            told.message.starts_with("Home could not take this request"),
+            "{}",
+            told.message
+        );
         assert_eq!(
-            told.unwrap().message,
-            "Home stopped with an error: Unexpected endpoint or method. (POST /chat/completions)."
+            told.detail.as_deref(),
+            Some("Unexpected endpoint or method. (POST /chat/completions)")
         );
         let busy =
             odd(&[r#"{"error":{"type":"overloaded_error","message":"Overloaded"}}"#]).unwrap();
-        assert_eq!((busy.kind, busy.passes), (FailKind::Connection, true));
+        assert_eq!((busy.told.kind, busy.passes), (FailKind::Connection, true));
         let whole = odd(&[r#"{"choices":[{"message":{"content":"Hello"}}]}"#]).unwrap();
-        assert!(whole.message.contains("as a stream"), "{}", whole.message);
+        assert!(whole.told.detail.unwrap().contains("not a stream"));
         assert!(!whole.passes);
     }
 
