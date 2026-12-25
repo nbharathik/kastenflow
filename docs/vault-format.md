@@ -207,6 +207,21 @@ goal: 8
 
 The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
 
+A form is a widget too, so a page with a form is a page like any other:
+
+````markdown
+```widget
+form
+tag: reading-log
+help: One entry for each book you finish
+ask: author (required)
+ask: status
+body: yes
+```
+````
+
+It is not kept in the tag's YAML, because it is something to open, pin and embed, which only pages are, and a tag can have several. It is not a layout named in the frontmatter, because a version that does not know forms would show an empty page. As it is, KastenFlow 1.2.5 and older, and every other editor, show the lines above as a block of text and leave them alone. The pages it makes are ordinary pages with the tag and its properties; nothing in them says that they came from a form.
+
 ### Columns
 
 Columns are written as HTML comments on lines of their own, so any other Markdown program shows the text in order:

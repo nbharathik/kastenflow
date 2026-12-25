@@ -60,13 +60,17 @@ export interface DateFieldProps {
   onLeave?(how: DateLeave): void;
   /** Left with text that is no day: nothing was saved, and a notice says so unless this does. The text is still in the field. */
   onUnread?(text: string): void;
+  /** What stands beside the field in a form: the id of its help or error, whether it is wrong, whether it is needed. */
+  describedBy?: string;
+  invalid?: boolean;
+  required?: boolean;
 }
 
 const EXIT_MS = 90;
 
 const tellUnread = (text: string) => useWorkspace.getState().toast(`“${text}” is no day that can be read, so nothing was saved`, "failed");
 
-export function DateField({ value, onChange, label, id, words = false, time = false, past = false, after = null, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, seed = null, disabled, onLeave, onUnread = tellUnread }: DateFieldProps) {
+export function DateField({ value, onChange, label, id, words = false, time = false, past = false, after = null, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, seed = null, disabled, onLeave, onUnread = tellUnread, describedBy, invalid, required }: DateFieldProps) {
   const own = useId();
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -190,8 +194,9 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? `${own}-panel` : undefined}
-        aria-describedby={open ? `${own}-says` : undefined}
-        aria-invalid={unread || undefined}
+        aria-describedby={open ? `${own}-says` : describedBy}
+        aria-invalid={unread || invalid || undefined}
+        aria-required={required}
         title={unread && !open ? `“${draft.trim()}” is no day that can be read, so nothing was saved` : undefined}
         placeholder={placeholder}
         className={`${className}${unread && !open ? " is-unread" : ""}`}

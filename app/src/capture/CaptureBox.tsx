@@ -13,6 +13,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { editorKeys } from "../features/shortcuts/editor-keys";
 import type { Thought } from "../lib/read-thought";
 import type { NoteMeta, VaultClient } from "../lib/vault/types";
+import type { FoundForm } from "../features/forms/find";
 import type { Captured } from "./save";
 import { tagsByUse } from "./tags";
 import { aimOf, INBOX, MAX_RECENT, nextTarget, orderedTargets, placeName, readRecent, remember, wheelStep, type Places, type Target } from "./targets";
@@ -39,6 +40,8 @@ export interface CaptureHost {
   here?: readonly Target[];
   /** Calls `then` each time the box opens; returns how to stop. */
   onOpen(then: () => void): () => void;
+  /** Goes to a page with a form; without it the main window is told to. */
+  form?(path: string): void;
   /** Gives the window room for the picker (a height), and takes it back. */
   resize?(height: number): void;
 }
@@ -71,6 +74,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
   const [recent, setRecent] = useState<Target[]>(() => readRecent(load(RECENT)));
   const [target, setTarget] = useState<Target>(INBOX);
   const [picking, setPicking] = useState(false);
+  const [forms, setForms] = useState<readonly FoundForm[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -121,11 +125,37 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
     [host],
   );
 
+  // The forms are looked for when a place is asked for, not before.
+  useEffect(() => {
+    if (!picking) return;
+    let live = true;
+    import("../features/forms/find")
+      .then((m) => m.findForms(host.client))
+      .then(
+        (found) => live && setForms(found),
+        () => {
+          // Without them the picker still has every other place.
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [picking, host]);
+
   const closePicker = () => {
     setPicking(false);
     box.current?.focus();
   };
+  /** A form is filled in on its page: what is written here begins its entry, when it has none yet. */
+  const fill = async (form: FoundForm) => {
+    const { beginWith } = await import("../features/forms/drafts");
+    if (text.trim() && beginWith(form.page, form.tag, text)) write("");
+    if (host.form) host.form(form.path);
+    else host.done({ path: form.path, title: form.title, place: form.title, open: true });
+  };
   const choose = (next: Target) => {
+    const form = next.kind === "page" ? forms.find((one) => one.path === next.path) : undefined;
+    if (form) return void fill(form);
     setTarget(next);
     closePicker();
   };
@@ -217,7 +247,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
           spellCheck
           className="kasten-capture-text"
         />
-        {picking && TargetPicker && <TargetPicker places={places} current={target} onPick={choose} onClose={closePicker} />}
+        {picking && TargetPicker && <TargetPicker places={places} forms={forms} current={target} onPick={choose} onClose={closePicker} />}
       </div>
       {/* The picker covers what stands above the footer. */}
       {!picking && <ThoughtRow field={field} clips={aim.kind === "inbox"} className="kasten-capture-row" />}

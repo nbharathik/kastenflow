@@ -167,6 +167,11 @@ A page is Markdown, one block after another with a blank line between. Beside he
 
 Do not write the page's title as a heading: the page shows it already. Go down one heading level at a time.
 
+**A form for a tag** (a reading log, expenses, contacts) is a page with a `widget` of the kind `form`:
+first `form`, then `tag: reading-log`, an `ask: author` line for each property in order
+(`ask: author (required)`), `help:` with one line of help, and `body: yes` to ask for the text too. The
+person fills it in. To add entries yourself, create the pages with the tag and its properties.
+
 ## Building a dashboard page
 
 Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written, and you are told what it holds now. The answer lists the blocks that changed, with their new ids and hashes, so you need not read the page again.

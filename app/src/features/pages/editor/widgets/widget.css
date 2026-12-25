@@ -11,6 +11,12 @@
   white-space: normal;
 }
 
+/* Something in it has the keys (a form being filled in): the block is not what is picked then. */
+.kasten-page-editor .milkdown .ProseMirror .kasten-widget-block.ProseMirror-selectednode:focus-within {
+  --picked-share: 0%;
+  animation: none;
+}
+
 .kasten-page-editor .kasten-widget-text,
 .kasten-page-editor .kasten-widget-still pre {
   margin: 0;
