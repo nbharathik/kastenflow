@@ -16,7 +16,7 @@ export { WRITE_DELAY } from "./NotesEditor.tsx";
  * room while the notes are not wanted, and the person need not go to a menu to change that.
  */
 export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
-  const open = useUiValue(ui, (state) => state.notesOpen);
+  const open = useUiValue(ui, (state) => state.notesOpen && !state.room.foldNotes);
   const slideId = useEditorValue(session, (state) => state.slideId);
   const [height, setHeight] = useState(readHeight);
   const [resizing, setResizing] = useState(false);

@@ -2,6 +2,7 @@
 // renaming, moving and converting them. Each goes through the vault client
 // and then takes the result into the note list, the tabs and the notices.
 
+import { stillOnTheWeb } from "../publish/request";
 import { isoDay } from "../../lib/dates";
 import { localStamp } from "../templates/template-vars";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
@@ -142,7 +143,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       loadFiles({ board, deck, diagram, folder: folder !== null });
       const along = folder ? ", with everything in it," : going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
       if (!quiet)
-        say(`Moved “${title}”${along} to the trash`, {
+        say(`Moved “${title}”${along} to the trash${stillOnTheWeb(going)}`, {
           label: "Undo",
           run: (say) => get().restore(trashed, say),
           fits: () => inTrash(trashed),

@@ -22,8 +22,9 @@ The server is the `slides` program serving a folder of decks:
 ```
 
 With Claude Code: `claude mcp add slides -- slides mcp --folder ~/decks`. Inside
-KastenFlow the same tools are offered for the decks of the vault. If the tools are
-not there, say so and stop; do not write `.deck` files by hand.
+KastenFlow the same tools are offered for the decks of the vault: when you see only
+`find_tools` and `use_tool`, call `find_tools` with `slides` for them, and use them
+through `use_tool`. If there is neither, say so and stop; do not write `.deck` files by hand.
 
 When it connects, the server sends the deck conventions and the order of work, and
 `slides_help` gives each element's fields and the lint rules. They are the authority;

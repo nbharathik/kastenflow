@@ -1,0 +1,32 @@
+/* The words at the foot of the stage take no room of their own: they stand over its lower right corner, and only they take the pointer. */
+.ks-stage-foot {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+.ks-stage-foot-words {
+  position: absolute;
+  right: 14px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ks-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ks-editor .ks-stage-zoom {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--ks-radius);
+  color: inherit;
+  font-size: inherit;
+  font-variant-numeric: inherit;
+  pointer-events: auto;
+}
+.ks-editor .ks-stage-zoom:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--ks-hover);
+  color: var(--ks-ink);
+}

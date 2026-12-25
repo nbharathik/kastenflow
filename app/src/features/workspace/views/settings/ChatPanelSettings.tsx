@@ -1,18 +1,18 @@
 // Settings → AI → Chat: the AI button and where the chat opens, whether
 // selected text is added to the chat by itself, what happens to the chat when
-// you switch pages, how many chats the list keeps and how many may work at
-// once. The last two are the backend's; the others are this window's
+// you switch pages, whether answers may hold live blocks, how many chats the
+// list keeps and how many may work at once. All but the last two are this window's
 // (browser storage); the last two are the backend's (chat_limits), which
 // refuses a number out of range with a sentence.
 
 import { useEffect, useState } from "react";
 
 import { CHAT_LIMIT_RANGES, DEFAULT_CHAT_LIMITS, type ChatLimits } from "../../../chat/agent-types";
-import { PANEL_DEFAULTS, usePanelPrefs, type OnSwitch, type SelectedText } from "../../../chat/panel-prefs";
+import { PANEL_DEFAULTS, usePanelPrefs, type LiveBlocks, type OnSwitch, type SelectedText } from "../../../chat/panel-prefs";
 import type { ChatForm } from "../../../chat/frame";
 import { useChat } from "../../../chat/store";
 import { useWorkspace } from "../../store";
-import { Group, resetOf, Row, Switch } from "./parts";
+import { Group, resetOf, Row, Segmented, Switch } from "./parts";
 
 const FORMS: { id: ChatForm; label: string }[] = [
   { id: "popup", label: "Over the page" },
@@ -29,6 +29,12 @@ const SWITCH: { id: OnSwitch; label: string }[] = [
   { id: "keep", label: "Keep this chat and follow the page" },
   { id: "bound", label: "Use that page’s chat" },
   { id: "new", label: "Start a new chat" },
+];
+
+const BLOCKS: { id: LiveBlocks; label: string }[] = [
+  { id: "automatic", label: "Automatic" },
+  { id: "fewer", label: "Fewer" },
+  { id: "off", label: "Off" },
 ];
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -105,6 +111,9 @@ export function ChatPanelSettings() {
             </option>
           ))}
         </select>
+      </Row>
+      <Row id="ai.liveBlocks" {...resetOf(prefs.liveBlocks, PANEL_DEFAULTS.liveBlocks, (liveBlocks) => prefs.set({ liveBlocks }))}>
+        <Segmented label="Live blocks in answers" value={prefs.liveBlocks} options={BLOCKS} onChange={(liveBlocks) => prefs.set({ liveBlocks })} />
       </Row>
       {LIMIT_ROWS.map(({ key, id, unit, label }) => {
         const shown = limits?.[key] ?? DEFAULT_CHAT_LIMITS[key];

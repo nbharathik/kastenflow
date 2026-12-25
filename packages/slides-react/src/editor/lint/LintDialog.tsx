@@ -10,6 +10,7 @@ import { useEditorValue } from "../useEditor.ts";
 import { SEVERITY_LABEL } from "./LintBadge.tsx";
 import { lintOf } from "./service.ts";
 import { useLintSnapshot } from "./use-lint.ts";
+import { ruleWords } from "./rule-names.ts";
 import "./lint.css";
 
 const LEVELS: readonly Severity[] = ["error", "warning", "info"];
@@ -75,7 +76,7 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
   const checking = asked || snapshot.checking;
   // What limits this check, said in the footer: rules that could not run, and text sizes that are a guess.
   const notes = [
-    snapshot.skipped.length > 0 ? `Not checked: ${snapshot.skipped.map((s) => `${s.rule} (${s.reason.replace(/\.$/, "").toLowerCase()})`).join("; ")}.` : "",
+    snapshot.skipped.length > 0 ? `Not checked: ${snapshot.skipped.map((s) => `${ruleWords(s.rule)} (${s.reason.replace(/\.$/, "").toLowerCase()})`).join("; ")}.` : "",
     snapshot.estimated ? "Text sizes are estimated: this page could not load what measures them." : "",
   ].filter(Boolean);
 
@@ -111,7 +112,7 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
               {issues.map((issue, i) => (
                 <li key={`${issue.rule}-${issue.element ?? ""}-${i}`}>
                   {/* The words of a problem are text to select and copy, so the row is not a button; going to the problem is the button in it. */}
-                  <div className={`ks-lint-issue is-${issue.severity}`}>
+                  <div className={`ks-lint-issue is-${issue.severity}`} data-rule={issue.rule}>
                     <span className="ks-lint-sev" aria-label={SEVERITY_LABEL[issue.severity]}>
                       <Icon name={ICONS[issue.severity]} size={14} />
                     </span>
@@ -119,7 +120,6 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
                       <span className="ks-lint-message">{issue.message}</span>
                       {issue.hint ? <span className="ks-lint-hint">{issue.hint}</span> : null}
                     </span>
-                    <span className="ks-lint-rule">{issue.rule}</span>
                     {canSplit(slide, issue) ? (
                       <button
                         type="button"

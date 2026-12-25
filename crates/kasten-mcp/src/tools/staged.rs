@@ -9,13 +9,13 @@ use kasten_core::agent::ChangeSet;
 use kasten_core::{Kasten, Result};
 use serde_json::{Value, json};
 
-use super::as_json;
 use super::board::{board_as, board_help};
 use super::diagram::diagram_json;
 use super::diagram_ai::{describe_json, lint_report};
-use super::lookup::locked;
-use super::pages::{DEFAULT_BLOCKS, MOST_BLOCKS};
-use super::read::{list_notes, note_json, search};
+use super::lookup::{Staged, locked};
+use super::pages::listed as blocks_listed;
+use super::part::{Wanted, part};
+use super::read::{list_notes, search};
 use super::{parse, today};
 use crate::params::*;
 use crate::params_diagram::DiagramPageArgs;
@@ -54,7 +54,7 @@ pub(super) fn read(
 fn read_note(k: &Kasten, set: &ChangeSet, a: ReadNoteArgs) -> Result<Value> {
     let path = k.resolve_staged(set, &a.note)?;
     let note = k.read_in(set, &path)?;
-    let mut out = note_json(&note);
+    let mut out = part(&note, &a.wanted())?;
     // The index knows the saved links only, and only of a saved note.
     if a.with_backlinks && !set.is_new(&path) {
         out["backlinks"] = json!(k.backlinks(&path)?);
@@ -72,7 +72,7 @@ fn get_journal(k: &Kasten, set: &ChangeSet, a: JournalArgs) -> Result<Value> {
     if !set.is_new(&path) && !k.vault().exists(&path) {
         return Ok(json!({ "date": date, "exists": false }));
     }
-    let mut out = note_json(&k.read_in(set, &path)?);
+    let mut out = part(&k.read_in(set, &path)?, &Wanted::default())?;
     if set.text_of(&path).is_some() {
         out["staged"] = json!(true);
     }
@@ -83,8 +83,7 @@ fn get_journal(k: &Kasten, set: &ChangeSet, a: JournalArgs) -> Result<Value> {
 /// hashes the chat's next `edit_page` must name.
 fn read_page_blocks(k: &Kasten, set: &ChangeSet, a: ReadPageBlocksArgs) -> Result<Value> {
     let path = k.resolve_staged(set, &a.note)?;
-    let limit = a.limit.unwrap_or(DEFAULT_BLOCKS).clamp(1, MOST_BLOCKS);
-    let mut out = as_json(k.read_page_blocks_in(set, &path, a.from.unwrap_or(1).max(1), limit)?)?;
+    let mut out = blocks_listed(&a, &path, &Staged { kasten: k, set })?;
     if set.text_of(&path).is_some() {
         out["staged"] = json!(true);
     }

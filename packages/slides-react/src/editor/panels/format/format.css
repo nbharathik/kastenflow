@@ -289,3 +289,24 @@
   min-width: 28px;
   padding: 0 6px;
 }
+
+/* The look of the words, with the controls of the bars: the names of the style and the font fill their row. */
+.ks-sp-type {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ks-sp-type .ks-icon-btn:is(.ks-tb-style, .ks-tb-font) {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  border: 1px solid var(--ks-line);
+}
+.ks-sp-type .ks-icon-btn:is(.ks-tb-style, .ks-tb-font) .ks-btn-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -14,6 +14,7 @@ import { $prose } from "@milkdown/kit/utils";
 import { dayFrom } from "../../../lib/dates";
 import { dueAt } from "../../../lib/due";
 import { EVERY_MONTHS, goesOn, nextDay, ownDay, ownDayOf, ownDayWords, repeatOf } from "../../../lib/repeat";
+import { insideOneBlock } from "./changed-span";
 import { sourceText } from "./menus/source-text";
 import { fromFile } from "./sections/key";
 
@@ -118,6 +119,8 @@ export const repeatTodo = $prose(
       key: new PluginKey("KASTEN_REPEAT_TODO"),
       appendTransaction(trs, before, { doc, tr }) {
         if (trs.filter((t) => t.docChanged).length !== 1 || !trs.some(isTick)) return null;
+        // Words typed or taken out tick nothing: there is no need to look for what changed.
+        if (trs.every(insideOneBlock)) return null;
         const at = flipped(before.doc, doc);
         const item = at === null ? null : doc.nodeAt(at);
         if (at === null || !item) return null;

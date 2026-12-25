@@ -26,9 +26,11 @@ fn named(text: &str) -> BTreeSet<String> {
 fn it_names_only_tools_and_operations_there_are_and_the_ones_a_deck_is_made_with() {
     let text = skill().replace("```", "");
     let tools: BTreeSet<String> = tools().into_iter().map(|t| t.name).collect();
-    // `deck_from_note` is the vault's own.
+    // These are the vault's own.
     let known = |w: &String| {
-        tools.contains(w) || ops::names().contains(&w.as_str()) || w == "deck_from_note"
+        tools.contains(w)
+            || ops::names().contains(&w.as_str())
+            || ["deck_from_note", "find_tools", "use_tool"].contains(&w.as_str())
     };
     let unknown: Vec<String> = named(&text).into_iter().filter(|w| !known(w)).collect();
     assert!(unknown.is_empty(), "no such tool: {unknown:?}");

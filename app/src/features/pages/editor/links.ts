@@ -100,6 +100,12 @@ export interface LinkProvider {
   openDiagram?(path: string, how?: LinkHow): void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
+  /** Draws a widget of the page into `host`, live; without it the editor shows its text. */
+  mountWidget?(host: HTMLElement, spec: WidgetSpec): MountedWidget;
+  /** Whether a model can be asked for a block here ("/ask for a block"). */
+  canAskForBlock?(): boolean;
+  /** Draws the box that asks a model for a block into `host`; returns how to take it away. */
+  mountAskBlock?(host: HTMLElement, spec: AskBlockSpec): () => void;
   /** Shows the Open menu at a right-click on a link to the vault file at
    * `path`; true when it did (it has taken the click, so the browser's own
    * menu stays away). */
@@ -134,6 +140,45 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+}
+
+/** What a widget opens with: its settings, the box to change it by asking, or its lines as text. */
+export type WidgetOpen = "settings" | "ask" | "text";
+
+/** A widget of the page, as its block has it now, and how it is changed. */
+export interface WidgetSpec {
+  /** The block's lines. */
+  source: string;
+  editable: boolean;
+  /** The page whose widget it is, when that is another than the editor's (a page shown inside this one). */
+  path?: string;
+  /** Set once, when something is to open. */
+  open?: WidgetOpen;
+  /** The page's Markdown as it is now. */
+  body(): string;
+  /** Writes the block's new lines; `gather` joins quick changes into one step for Undo. */
+  write(source: string, gather?: boolean): void;
+  /** Takes the block out of the page. */
+  remove(): void;
+  /** Gives the keys back to the page, with the block picked. */
+  leave(): void;
+}
+
+/** The place a block is asked for in, and what becomes of it. */
+export interface AskBlockSpec {
+  /** The page's words before and after the caret. */
+  before: string;
+  after: string;
+  body(): string;
+  /** Puts the block's lines in the page, at the caret. */
+  take(source: string): void;
+  close(): void;
+}
+
+export interface MountedWidget {
+  /** Shows the widget as it is now. */
+  show(spec: WidgetSpec): void;
+  unmount(): void;
 }
 
 export interface DatabaseLink {
@@ -270,6 +315,8 @@ export interface SmartBlockSpec {
 }
 
 export interface EmbeddedPage {
+  /** Its vault path, for the widgets in it. */
+  path?: string;
   title: string;
   icon?: string;
   /** Set when the page is a smart page: it is drawn as its live view, not as its Markdown. */

@@ -36,7 +36,7 @@ ai:
 - A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty or gone, where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
 - `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
-  - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal;
+  - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal. What agents took out of the same note, LaTeX source or diagram in the ten minutes before is added to it, back to the last change a person made or accepted, as far as the vault's history tells;
   - `max_notes_per_session_10min`: notes (and slide decks) an agent may change in ten minutes before its writes wait for review;
   - `max_trash_per_session`: notes one session may move to the trash, and an agent in all its sessions within an hour, before the rest wait for review;
   - `max_board_nodes_removed`: cards and arrows an agent may take off boards in ten minutes before its change waits for review;
@@ -173,6 +173,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
@@ -181,6 +182,20 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[@vaswani2017attention]`, `[@key, p. 4]`, `[see @a; @b]`, `[-@key]` | A citation of a work in the bibliography, written as Pandoc writes it: inside square brackets, an `@` after the bracket, a space, a `;` or a `-`. An address (`a@b.com`), a link's text, a `[[wiki link]]`, code and the frontmatter hold none. See [The bibliography](#the-bibliography) |
 | `![](../assets/photo.png)` | An image or file in `assets/`, linked relatively |
 | `![1.50](../assets/photo.png)` | A picture with no alt text, shown at 1.5 times its size |
+
+### Widgets
+
+A fenced block with the word `widget` is a small block that the app draws from its lines: a counter, a clock, a list of tasks, a calculator.
+
+````markdown
+```widget
+counter: Glasses of water
+value: 3
+goal: 8
+```
+````
+
+The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
 
 ### Columns
 

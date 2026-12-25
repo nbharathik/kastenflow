@@ -4,6 +4,7 @@
 // cannot show. Then what the format will change in the deck, listed from the deck. Nothing is changed and nothing is fetched, unless the
 // person asks for the web addresses to be looked at.
 
+import { ruleWords } from "../lint/rule-names.ts";
 import type { Deck, Issue } from "@kasten-slides/wasm";
 
 import { type ExportJob, eachOf } from "../../export/job.ts";
@@ -188,7 +189,7 @@ export async function runPreflight(session: EditorSession, host: SlidesHost, for
         if (mine) found.push(mine);
       });
     }
-    for (const skipped of snapshot.skipped) if (rules.has(skipped.rule)) unchecked.push(`${skipped.rule}: ${skipped.reason}`);
+    for (const skipped of snapshot.skipped) if (rules.has(skipped.rule)) unchecked.push(`${ruleWords(skipped.rule).replace(/^./, (first) => first.toUpperCase())}: ${skipped.reason}`);
   }
 
   found.push(...(await missingPictures(host, picturesOf(deck), { format, job: options.job })));
