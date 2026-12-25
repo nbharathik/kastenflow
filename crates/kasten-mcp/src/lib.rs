@@ -386,6 +386,7 @@ fn serve(args: &[String], app: bool) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let _outside = watch_outside(&kasten);
     let result = runtime.block_on(async move {
         if let (Some(changes), Some(session)) = (&options.propose, &options.session) {
             unattended::serve(kasten, session, changes).await
@@ -407,6 +408,26 @@ fn serve(args: &[String], app: bool) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Takes in what other programs change in the vault while this runs, so a
+/// search finds it: the app may not be open to do so.
+fn watch_outside(kasten: &Arc<Kasten>) -> Option<kasten_core::watch::VaultWatcher> {
+    let vault = Arc::clone(kasten);
+    kasten_core::watch::watch(kasten.root(), move |changes| {
+        let now = kasten_core::Instant::now().millis;
+        if changes.rescan {
+            let _ = vault.rescan(now);
+        } else {
+            vault.outside_changes(&changes.paths, now);
+        }
+    })
+    .inspect_err(|err| {
+        say(&format!(
+            "kasten-mcp: what other programs change shows later: {err}\n"
+        ));
+    })
+    .ok()
 }
 
 async fn stdio(kasten: Arc<Kasten>, sent: Sent, session: Option<String>) -> Result<(), String> {
