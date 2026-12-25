@@ -45,6 +45,15 @@ export interface NextAction {
   done: boolean;
 }
 
+/** How a project stands, in one sentence: the newest line under "Updates" on its page. */
+export interface ProjectStanding {
+  /** Null for a line that says no state. */
+  state: "On track" | "At risk" | "Stuck" | null;
+  text: string;
+  /** `YYYY-MM-DD`; null for a line without a day. */
+  day: string | null;
+}
+
 /** One project, worked out from the index in a single pass. */
 export interface ProjectSummary {
   /** The project page, `projects/<folder>/_project.md`. */
@@ -71,6 +80,8 @@ export interface ProjectSummary {
   tasks: TaskCounts;
   /** To-do lines (`- [ ]`) in the project's notes, by their day. */
   checklist: TaskCounts;
+  /** The newest line under "Updates" on the project page. */
+  standing?: ProjectStanding | null;
   /** The newest thing in the project, notes, boards, decks and diagrams alike. */
   latest: { modified: number; path: string; title: string; kind: string } | null;
   /** The newest note tagged `project-update`; `date` is its `date` property. */
