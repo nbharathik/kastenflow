@@ -45,7 +45,6 @@ describe("the page menu's structure", () => {
       "Publish to the web…",
       "-",
       "[style]",
-      "Language",
       "Duplicate",
       "Move to…",
       "Save as template",

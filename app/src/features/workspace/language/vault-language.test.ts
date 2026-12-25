@@ -16,10 +16,10 @@ describe("the vault's language", () => {
     expect({ ...(await vault.getConfig()), language: undefined }).toEqual({ ...before, language: undefined });
   });
 
-  it("is read from a page's head, and only a tag is written there", async () => {
+  it("is read from a page's head, and only a code is written there", async () => {
     const vault = new MemoryVault({ "library/a.md": "---\ntitle: A\n---\nHej.\n" });
     expect((await vault.setMeta("library/a.md", "language", "da")).text).toContain("\nlanguage: da\n");
-    await expect(vault.setMeta("library/a.md", "language", "da_DK")).rejects.toThrow("tag");
+    await expect(vault.setMeta("library/a.md", "language", "da_DK")).rejects.toThrow("code");
     expect((await vault.setMeta("library/a.md", "language", null)).text).not.toContain("language");
   });
 });
