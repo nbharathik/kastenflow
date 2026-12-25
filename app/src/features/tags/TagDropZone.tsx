@@ -49,10 +49,10 @@ export function TagDropZone({ tag, label = `Add tag #${tag}`, place, onDrop, cla
   const depth = useRef(0);
   // A drag given up with Escape ends without leaving the element it is over.
   useEffect(() => {
-    if (!over) return;
+    if (over === null) return;
     const ended = () => {
       depth.current = 0;
-      setOver(false);
+      setOver(null);
     };
     window.addEventListener("dragend", ended, true);
     return () => window.removeEventListener("dragend", ended, true);
