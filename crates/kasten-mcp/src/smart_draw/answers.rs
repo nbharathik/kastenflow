@@ -1,5 +1,5 @@
 //! The answers to what a drawn smart page asked for: what the app would tell
-//! it, from the same reads an agent has. Nothing here changes the vault.
+//! it, all of it open to the agent's own tools. Nothing here changes the vault.
 
 use std::collections::BTreeMap;
 
@@ -108,9 +108,11 @@ fn value(k: &Kasten, page: &NoteFile, call: &BridgeCall) -> Option<Result<Value,
             },
         ),
         BridgeCall::Project => project(k, page),
-        BridgeCall::Read { id } => tool("read_note", json!({ "note": id })),
-        BridgeCall::Search { q, limit } => tool("search", json!({ "query": q, "limit": limit })),
-        BridgeCall::Journal { date } => tool("get_journal", json!({ "date": date })),
+        BridgeCall::Read { id } => k.smart_note(id).map_err(words),
+        BridgeCall::Search { q, limit } => {
+            k.smart_search(q, limit.map(|n| n as usize)).map_err(words)
+        }
+        BridgeCall::Journal { date } => k.smart_journal(date).map_err(words),
         BridgeCall::Board { path } => tool("read_board", json!({ "board": path })),
         _ => return None,
     })

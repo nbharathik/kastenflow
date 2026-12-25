@@ -15,7 +15,7 @@ Smart pages are a plugin the user turns on, for the vault or for one project, an
 
 ## Widget, smart page, Studio or normal page?
 
-- **Widget:** one small thing in a page, such as a counter, a small chart, a button or a short list. It has no code and needs no permission. The user adds it from the block menu; tell them which one instead of writing code for it.
+- **Widget:** one small thing in a page, such as a counter, a small chart, a button or a short list. It has no code and needs no permission. Add it with the `widget` tool instead of writing code for it.
 - **Smart page:** a dashboard, a tracker, a status board, a deadline countdown, a map, a timeline, a calendar, a gallery. Anything that is a view of many notes and should stay current, as a page of its own or as a block in another page.
 - **Studio:** a whole project that is an app, with several screens and data of its own (the `studio` tool). Too much for one block in a page.
 - **Normal page:** prose, meeting notes, an essay, a plan. Write those with `create_note` and `edit_page`.

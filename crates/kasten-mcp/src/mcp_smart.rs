@@ -38,7 +38,7 @@ impl KastenServer {
 #[tool_router(router = smart_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Makes a smart page: a page with its own code that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and the queries it reads by name; a smart.yaml is made for you. Give settings for what the user may want to change without code, and into (with after) to show it in a page they already have, in the same change. One change, one undo; in Review mode it waits as one proposal. Run smart_check afterwards."
+        description = "Makes a smart page: a page with its own code that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and the queries it reads by name; a smart.yaml is made for you. Give settings for what the user may want to change without code, and into to show it in a page they have, in the same change. One change, one undo; in Review mode it waits as one proposal. Run smart_check afterwards."
     )]
     async fn smart_create(
         &self,
@@ -106,7 +106,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Draws a smart page as it looks now: a picture, plus the text that stood on it and the errors it made. It runs the page in a sealed browser with no network, on what you may read; nothing can be changed from it, so buttons and saves are not tried. width shows a narrow window, theme dark the dark look. Where it cannot draw (no Chrome, Chromium or Edge here, or code that never stops) it answers drawn: false with the reason and a description, which is not an error.",
+        description = "Draws a smart page: a picture, its text and the errors it made. It runs in a sealed browser with no network and changes nothing; buttons are not tried. width 380 shows a narrow window. Where it cannot draw it answers drawn: false with the reason and a description, which is not an error.",
         annotations(read_only_hint = true)
     )]
     async fn smart_render(

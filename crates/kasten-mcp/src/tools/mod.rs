@@ -90,10 +90,10 @@ pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
     request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_write_file,
 };
+pub(crate) use smart_check::smart_check;
 #[cfg(feature = "render")]
 pub(crate) use smart_data::rows as query_rows;
 pub(crate) use smart_render::smart_render;
-pub(crate) use smart_check::smart_check;
 pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;

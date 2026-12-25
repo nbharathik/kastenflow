@@ -136,6 +136,7 @@ mod skill_review;
 mod skills_add;
 mod smart;
 mod smart_agent;
+mod smart_answers;
 mod smart_author;
 mod smart_create;
 mod smart_history;
