@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
 import { usePrefs } from "../features/workspace/prefs";
@@ -9,6 +9,10 @@ import { focusedPane, initialLayout } from "../features/workspace/tabs";
 import { redoLast, undoLast } from "../features/workspace/undo";
 import { openVaultWindow } from "../features/workspace/vault-window";
 import { TabSets } from "./TabSets";
+import { fetchPutOff } from "../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const page = (path: string) => ({ view: "page" as const, path });
 const pane = () => focusedPane(useWorkspace.getState().layout);
