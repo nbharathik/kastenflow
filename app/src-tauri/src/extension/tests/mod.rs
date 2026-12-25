@@ -5,6 +5,7 @@
 //! beyond 127.0.0.1.
 
 mod dedupe;
+mod hello;
 mod input;
 mod limits;
 mod pairing;
