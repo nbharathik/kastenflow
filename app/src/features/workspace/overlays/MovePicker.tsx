@@ -1,4 +1,5 @@
-import "./overlays.css";
+import "./palette/field.css";
+import "./palette/picker.css";
 
 import { useMemo, useState } from "react";
 

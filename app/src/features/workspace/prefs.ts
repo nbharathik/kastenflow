@@ -96,6 +96,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
+  palettePreview: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -198,6 +200,7 @@ const DEFAULTS: Stored = {
   hideSidebarInDecks: true,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  palettePreview: true,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -257,6 +260,7 @@ function load(): Stored {
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      palettePreview: saved.palettePreview !== false,
     };
   } catch {
     return DEFAULTS;

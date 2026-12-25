@@ -155,7 +155,8 @@ export function useGlobalShortcuts(): void {
       event.preventDefault();
       // One press is one step, however long the key is held.
       if (event.repeat && (action === stepBack || action === stepForward)) return;
-      if (useWorkspace.getState().ready) action();
+      // The box of Ctrl+K takes what is typed while the vault opens, and looks once it is open.
+      if (useWorkspace.getState().ready || action === KEY_ACTIONS.palette) action();
       else held = action;
     };
     const stop = useWorkspace.subscribe((state) => {

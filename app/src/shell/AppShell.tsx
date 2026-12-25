@@ -7,6 +7,7 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
+import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
@@ -89,25 +90,24 @@ const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
-// What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
-// so the first press is not slow), the vault chooser, the side stack and a page peek.
-const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
-const Palette = lazy(loadPalette);
+// What is not on the first frame loads when it is first shown: the shortcuts list, the vault chooser, the side stack and a page peek.
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
-/** Loads and warms the page editor while the window is idle, so the first
- * page opens at once instead of waiting for the editor's code. */
+/** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
+ * editor, so the first page opens at once instead of waiting for the editor's code. */
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    void loadNotePage()
+    void loadPalette()
+      // Not there now: Ctrl+K asks for it again, and says so if it cannot.
+      .catch(() => {})
+      .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
-      .then(() => loadPalette())
       // Warming ahead of need: the page loads the same code itself when it is opened.
       .catch(() => {});
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 2000 });
@@ -122,7 +122,6 @@ export interface AppShellProps {
 export function AppShell({ connect = connectVault }: AppShellProps) {
   const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
-  const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const settingsOpen = useSettingsJump((s) => s.open);
   const switching = useVaultSwitch((s) => s.open);
@@ -261,11 +260,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       </div>
       {!noStatusBar && <StatusBar />}
       <StatusLists />
-      {paletteOpen && (
-        <Suspense fallback={null}>
-          <Palette />
-        </Suspense>
-      )}
+      <PaletteHost />
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
         <Suspense fallback={null}>
