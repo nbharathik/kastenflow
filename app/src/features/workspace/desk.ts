@@ -11,7 +11,6 @@ import { usePrefs } from "./prefs";
 import type { Saved } from "./saved";
 import { keep, kept, readLists, type VaultLists } from "./vault-window";
 
-export const DESK_FILE = ".kasten/desk.json";
 /** Clicks are gathered this long before they are written. */
 const GATHER_MS = 800;
 

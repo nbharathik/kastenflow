@@ -165,7 +165,7 @@ impl History {
             options.download_tags(AutotagOption::None);
             repo.remote_anonymous(url)?
                 .fetch(
-                    &[format!("+{branch}:{LATEST_REF}")],
+                    &[format!("{branch}:{LATEST_REF}")],
                     Some(&mut options),
                     None,
                 )
