@@ -130,7 +130,7 @@ describe("an editor that goes from one page to the next", () => {
     const hold = (body: string, keepWeb: (address: string) => Promise<string>) => {
       const onChange = vi.fn();
       const files = { save: () => Promise.reject(new Error("none")), url: (src: string) => src, keepWeb };
-      return { onChange, page: holdPage(editor, body, { onChange, onSaveFailed: vi.fn(), openFind: vi.fn(), pageKey: undefined, options: { files } }) };
+      return { onChange, page: holdPage(editor, body, { onChange, onSaveFailed: vi.fn(), openFind: vi.fn(), onArriving: vi.fn(), pageKey: undefined, options: { files } }) };
     };
     let arrive = (_link: string) => {};
     const first = hold(ONE, () => new Promise((done) => (arrive = done)));
