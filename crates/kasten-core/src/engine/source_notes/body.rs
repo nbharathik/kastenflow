@@ -1,6 +1,8 @@
 //! The body of a PDF's notes page: where a quotation goes and how it is
 //! written. Text is only put in; what is on the page keeps its bytes.
 
+use std::collections::HashSet;
+
 use super::SourceChapter;
 use crate::import::link_path;
 use crate::pages::{Kind, Page};
@@ -184,12 +186,22 @@ impl Outline<'_> {
                     .position(|h| alone && h.path.last() == Some(&title))
             })
     }
+
+    /// The heading of the first chapter after `at`, in the same chapter as
+    /// it, that is on the page.
+    fn after(&self, at: usize, headings: &[Heading]) -> Option<usize> {
+        let there: HashSet<&String> = headings.iter().filter_map(|h| h.path.last()).collect();
+        let up = self.parent(at);
+        (at + 1..self.all.len())
+            .filter(|next| there.contains(&key(&self.all[*next].title)) && self.parent(*next) == up)
+            .find_map(|next| self.heading(next, headings))
+    }
 }
 
 /// `body` with `block` at the end of the text of chapter `at`. Where its
 /// heading is not on the page it is written, with those of the chapters it is
-/// in that are missing too: at the end of the nearest one that is there, else
-/// at the end of the page.
+/// in that are missing too: before the chapter that comes after it, or at the
+/// end of the nearest one it is in, else at the end of the page.
 fn under_chapter(body: &str, outline: &Outline, at: usize, block: &str, eol: &str) -> String {
     let all = headings(body);
     if let Some(found) = outline.heading(at, &all) {
@@ -207,7 +219,7 @@ fn under_chapter(body: &str, outline: &Outline, at: usize, block: &str, eol: &st
         missing.push(chapter);
         up = outline.parent(chapter);
     };
-    let (end, mut level) = match over {
+    let (mut end, mut level) = match over {
         Some(found) => {
             let level = all[found].level;
             let end = all[found + 1..].iter().find(|next| next.level <= level);
@@ -215,6 +227,13 @@ fn under_chapter(body: &str, outline: &Outline, at: usize, block: &str, eol: &st
         }
         None => (body.len(), 2),
     };
+    if let Some(next) = outline.after(*missing.last().unwrap_or(&at), &all)
+        && all[next].start < end
+        && over.is_none_or(|over| over < next)
+    {
+        end = all[next].start;
+        level = all[next].level;
+    }
     let mut text = String::new();
     for chapter in missing.into_iter().rev() {
         let marks = "#".repeat(usize::from(level.min(DEEPEST)));
