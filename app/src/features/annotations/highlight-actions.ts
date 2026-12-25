@@ -1,20 +1,29 @@
 // Makes a page kept from the web answer "Highlight the selected words" (the
-// palette's command, highlight-registry.ts) and the selection bar's colours
-// (toolbar-items.ts): the words selected in its editor are highlighted in the
-// colour asked for, or the one last used in the reader or here. The keys 1 to
-// 5, typed out of the text, pick a colour too.
+// palette's command, highlight-registry.ts), the selection bar's colours
+// (toolbar-items.ts) and the keys in its text (mark-events.ts): the words
+// selected in its editor are highlighted in the colour asked for, or the one
+// last used in the reader or here. The colour keys also work while the focus
+// is beside the text and words are still selected in it.
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
-import { freeKey } from "../../lib/keys";
-import { HIGHLIGHT_COLORS } from "../sources/colors";
-import { keepColor, lastColor } from "../sources/reader/SelectionBar";
+import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
+import { keepColor, lastColor } from "../sources/last-color";
+import { leaveCommentPop } from "./comment-pop";
+import { colorOfKey } from "./highlight-keys";
 import { registerHighlighter } from "./highlight-registry";
+import { undoMark } from "./page-marks";
 import type { SelectionEditor } from "./use-selected-words";
 import { MOST_HIGHLIGHT, type HighlightsModel } from "./use-text-highlights";
 
+/** Parts with keys of their own. */
+const OWN_KEYS = '[role="dialog"], [role="menu"], .kasten-popup, .ProseMirror';
+
 /** Makes the page highlightable by the palette and the selection bar while `enabled`. */
 export function useHighlighter(model: HighlightsModel, editor: RefObject<SelectionEditor | null>, page: RefObject<HTMLElement | null>, enabled: boolean): void {
+  // The page stays registered as its highlights change.
+  const latest = useRef(model);
+  latest.current = model;
   useEffect(() => {
     const dom = page.current;
     if (!enabled || !dom) return;
@@ -23,27 +32,35 @@ export function useHighlighter(model: HighlightsModel, editor: RefObject<Selecti
     dom.dataset.captured = "";
     const forget = registerHighlighter({
       dom,
+      get path() {
+        return latest.current.path;
+      },
       highlight: async () => {
         const found = words();
-        return found ? model.add(found, lastColor()) : false;
+        return found ? latest.current.add(found, lastColor()) : false;
       },
       words,
-      add: (found, color, comment) => model.add(found, color, comment),
+      add: (found, color, comment) => latest.current.add(found, color, comment),
+      open: (id, at) => latest.current.open(id, at),
+      atCaret: () => latest.current.atCaret(),
+      undo: undoMark,
     });
     const onKey = (event: KeyboardEvent) => {
-      const n = Number(event.key);
-      if (!Number.isInteger(n) || n < 1 || n > HIGHLIGHT_COLORS.length || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event)) return;
+      const color = freeKey(event) ? colorOfKey(event) : null;
+      if (!color || event.repeat || modalOpen() || !inFocusedPane(dom) || (event.target as Element | null)?.closest?.(OWN_KEYS)) return;
       const found = words();
       if (!found) return;
       event.preventDefault();
-      keepColor(HIGHLIGHT_COLORS[n - 1]!);
-      void model.add(found, HIGHLIGHT_COLORS[n - 1]!);
+      keepColor(color);
+      void latest.current.add(found, color);
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      // The page is hidden or closed: what is being written on it is saved.
+      leaveCommentPop();
       delete dom.dataset.captured;
       forget();
     };
-  }, [model, editor, page, enabled]);
+  }, [editor, page, enabled]);
 }

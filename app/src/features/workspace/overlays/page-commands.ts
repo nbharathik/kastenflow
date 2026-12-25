@@ -17,7 +17,7 @@ import { movePageToTrash } from "../../projects/trash/request";
 import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
-import { highlightSelection } from "../../annotations/highlight-registry";
+import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
@@ -375,6 +375,15 @@ export const PAGE_COMMANDS: Command[] = [
     needs: "page",
     run: () => {
       if (openNote()) void highlightSelection();
+    },
+  },
+  {
+    id: "open-highlight",
+    label: "Open the highlight at the caret",
+    words: "mark web clip comment colour color card link remove",
+    needs: "page",
+    run: () => {
+      if (openNote()) openHighlightHere();
     },
   },
 ];

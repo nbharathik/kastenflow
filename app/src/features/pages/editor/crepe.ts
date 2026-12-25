@@ -83,6 +83,7 @@ import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
+import { webPictures } from "./web-picture/view";
 import { talk } from "./talk";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
@@ -263,7 +264,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(findPlugin)
     .use(citePlugin)
     .use([aiPlugin, trackedPlugin])
-    .use(imageBlock)
+    .use([imageBlock, webPictures].flat())
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)

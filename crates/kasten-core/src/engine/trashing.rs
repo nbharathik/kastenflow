@@ -46,7 +46,7 @@ fn holding(contents: &ProjectContents) -> String {
 }
 
 /// The result of an op's steps, which are put back when they failed.
-fn or_put_back<T>(result: Result<T>, done: Rollback) -> Result<T> {
+pub(super) fn or_put_back<T>(result: Result<T>, done: Rollback) -> Result<T> {
     if result.is_err() {
         done.put_back();
     }

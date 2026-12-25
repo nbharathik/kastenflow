@@ -328,6 +328,23 @@ describe("what comes after", () => {
     expect(read).toBeLessThan(200);
   });
 
+  it("is quick to save under a long table that was not read from the file", async () => {
+    const parser = editor.ctx.get(parserCtx);
+    let read = 0;
+    editor.ctx.set(parserCtx, (text) => ((read += text.length), parser(text)));
+    editor.open("");
+    editor.ctx.set(parserCtx, parser);
+    const table = ["| a | b |", "| - | - |", ...Array.from({ length: 900 }, (_, r) => `| row ${r} | words |`)].join("\n");
+    editor.view.dispatch(editor.view.state.tr.insert(0, parser(`Over.\n\n${table}\n\nUnder.`)!.content));
+    editor.caret("Under.", true).type("!");
+    const saved = editor.save();
+    expect(saved.match(/^\| row \d+/gm)).toHaveLength(900);
+    editor.type("!");
+    read = 0;
+    expect(editor.save()).toBe(saved.replace("Under.!", "Under.!!"));
+    expect(read).toBeLessThan(200);
+  });
+
   it("is quick to save when a long list was put under another, and is written so that they stay two, once", async () => {
     const parser = editor.ctx.get(parserCtx);
     let read = 0;

@@ -126,7 +126,7 @@ fn find_same(vault: &Vault, ext: &str, bytes: &[u8]) -> Option<String> {
 }
 
 /// A picture whose name, size and notes are checked, ready to be kept.
-pub(super) struct Prepared<'a> {
+pub(crate) struct Prepared<'a> {
     /// The name it came with, for saying which picture.
     name: String,
     stem: String,
@@ -138,7 +138,7 @@ pub(super) struct Prepared<'a> {
 }
 
 /// Checks a new picture before the vault is touched.
-pub(super) fn prepare<'a>(
+pub(crate) fn prepare<'a>(
     actor: &Actor,
     name: &str,
     bytes: &'a [u8],
@@ -218,7 +218,7 @@ impl Prepared<'_> {
 }
 
 /// What keeping a picture did.
-pub(super) struct Kept {
+pub(crate) struct Kept {
     pub added: AddedAsset,
     /// The commit's message; empty when the same bytes were there already.
     pub message: String,
@@ -232,7 +232,7 @@ pub(super) struct Kept {
 /// name and size, just before a new file is written: an answer of an error
 /// stops it with nothing written. The same bytes anywhere in `assets/` are
 /// the same asset, and nothing is written for them.
-pub(super) fn keep(
+pub(crate) fn keep(
     vault: &Vault,
     picture: &Prepared,
     now: Instant,

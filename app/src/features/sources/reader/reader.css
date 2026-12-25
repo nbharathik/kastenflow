@@ -1,209 +1,89 @@
-/* The PDF reader: its bar, the pages in one scroll (paper stays white in
-   dark mode, as a printed page does), highlights as marker ink, the bars a
-   selection and a highlight open, and the side list. The text layer rules
+/* The PDF reader: its parts in the pane's row, the pages in one scroll (paper
+   stays white in dark mode, as a printed page does, unless another paper is
+   chosen), highlights as marker ink, and the contents beside them. The text layer rules
    follow pdf.js's own (web/pdf_viewer.css), which its TextLayer expects. */
 
 @import "./reader-marks.css";
 
+.kasten-reader-frame {
+  min-height: 0;
+}
+
 .kasten-reader {
+  /* On paper of any colour, so the same in both themes. */
+  --mark-blue: #0a84ff;
+  --mark-found: #ff9614;
+
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
   background: var(--color-panel);
 }
 
-/* The bar */
+/* The parts in the pane's row */
 
 .kasten-reader-bar {
-  display: flex;
-  flex: none;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  height: 46px;
-  padding: 0 14px 0 18px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-canvas);
-}
-
-.kasten-reader-icon {
-  font-size: var(--text-16);
-}
-
-.kasten-reader-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-14);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 2px;
 }
 
 .kasten-reader-where {
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
   color: var(--color-muted);
   font-size: var(--text-13);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-button.kasten-reader-where {
-  padding: 2px 6px;
-  border-radius: var(--radius-md);
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
-  }
+button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
+  background: var(--color-hover);
+  color: var(--color-ink);
 }
 
 .kasten-reader-page-input {
   width: 3.5em;
-  height: 24px;
+  height: 22px;
   padding: 0 4px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   outline: none;
   background: var(--color-canvas);
   color: var(--color-ink);
   text-align: center;
-}
 
-/* The PDF's outline: its chapters, each with its page. */
-.kasten-reader-outline {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  width: 300px;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: 4px;
-
-  & button {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    padding: 5px 10px;
-    border-radius: var(--radius-md);
-    font-size: var(--text-13);
-    text-align: left;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--color-hover);
-    }
-
-    & > span:first-child {
-      flex: 1;
-      min-width: 0;
-    }
-  }
-}
-
-.kasten-reader-outline-page {
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Find in the PDF, over the pages' top right. */
-.kasten-reader-find {
-  position: absolute;
-  top: 10px;
-  right: 18px;
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
-
-  & input {
-    width: 200px;
-    height: 26px;
-    padding: 0 8px;
-    border: 0;
-    outline: none;
-    background: transparent;
-    font-size: var(--text-13);
-  }
-}
-
-.kasten-reader-find-count {
-  color: var(--color-muted);
-  font-size: var(--text-12);
-  white-space: nowrap;
-}
-
-.kasten-reader-zoom {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: var(--radius-lg);
-  background: var(--color-hover);
-
-  & button {
-    min-width: 28px;
-    height: 26px;
-    padding: 0 6px;
-    border-radius: var(--radius-lg);
-    color: var(--color-muted);
-    font-size: var(--text-13);
-    font-variant-numeric: tabular-nums;
-
-    &:hover:not(:disabled) {
-      background: var(--color-canvas);
-      color: var(--color-ink);
-    }
-
-    &:disabled {
-      opacity: 0.4;
-    }
-  }
-
-  & .kasten-reader-scale {
-    min-width: 50px;
-    font-size: var(--text-12);
-    font-weight: 550;
-
-    &[aria-pressed="true"] {
-      color: var(--color-accent);
-    }
+  &:focus {
+    border-color: var(--color-accent);
   }
 }
 
 .kasten-reader-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 7px;
   border-radius: var(--radius-lg);
   color: var(--color-muted);
-  font-size: var(--text-13);
-  font-weight: 550;
 
-  & span {
-    min-width: 18px;
-    padding: 0 5px;
-    border-radius: 99px;
-    background: var(--color-hover);
-    font-size: var(--text-12);
-  }
-
-  &:hover,
-  &[aria-pressed="true"] {
+  &:is(:hover, [aria-expanded="true"]) {
     background: var(--color-hover);
     color: var(--color-ink);
   }
 }
 
-/* The pages */
+/* Around the pages */
+
+.kasten-reader-problem {
+  flex: none;
+  margin: 0;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  color: var(--color-warning);
+  font-size: var(--text-13);
+}
 
 .kasten-reader-body {
   position: relative;
@@ -212,22 +92,31 @@ button.kasten-reader-where {
   min-height: 0;
 }
 
+.kasten-reader-middle {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .kasten-reader-pages {
   position: relative;
   flex: 1;
   min-width: 0;
   overflow: auto;
   padding: 22px 28px 60px;
+  outline: none;
   overscroll-behavior: contain;
+  /* The reader keeps its place itself. */
+  overflow-anchor: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
 }
 
 .kasten-reader-sheet {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  width: max-content;
   min-width: 100%;
 }
 
@@ -239,16 +128,199 @@ button.kasten-reader-where {
   text-align: center;
 }
 
-.kasten-pdf-page {
-  position: relative;
+.kasten-reader-password {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 80px auto;
+  max-width: 340px;
+  font-size: var(--text-14);
+
+  & > div {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+
+  & input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & p {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--text-13);
+  }
+}
+
+/* Over the pages' foot: the way back after a jump, and what the keys do while selecting. */
+.kasten-reader-back,
+.kasten-reader-hint {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  z-index: 10;
+  margin: 0;
+  padding: 6px 13px;
+  translate: -50% 0;
+  border-radius: 99px;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+
+.kasten-reader-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-ink) 5%, var(--color-raised));
+  }
+}
+
+.kasten-reader-hint {
+  color: var(--color-muted);
+}
+
+/* The contents at the left: small pages, or the PDF's chapters. */
+
+.kasten-reader-contents {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 176px;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-canvas);
+
+  &:has(.kasten-reader-chapters) {
+    width: 284px;
+  }
+
+  & > .ui-seg {
+    flex: none;
+    margin: 10px 0 2px;
+  }
+}
+
+.kasten-reader-strip {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+  outline: none;
+
+  & > div {
+    position: relative;
+    margin: 12px 0;
+  }
+}
+
+.kasten-reader-thumb {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  cursor: pointer;
+}
+
+.kasten-reader-thumb-picture {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: white;
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+
+  & canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .kasten-reader-thumb:hover & {
+    box-shadow: 0 0 0 2px var(--color-line-strong);
+  }
+
+  .kasten-reader-thumb[aria-selected="true"] & {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+}
+
+.kasten-reader-strip:focus-visible .kasten-reader-thumb[aria-selected="true"] .kasten-reader-thumb-picture {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.kasten-reader-thumb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 20px;
+  color: var(--color-faint);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+
+  & i {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--hl-yellow);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+
+  & .is-green {
+    background: var(--hl-green);
+  }
+
+  & .is-blue {
+    background: var(--hl-blue);
+  }
+
+  & .is-pink {
+    background: var(--hl-pink);
+  }
+
+  & .is-purple {
+    background: var(--hl-purple);
+  }
+}
+
+.kasten-reader-chapters {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+
+  & .is-here {
+    font-weight: 600;
+  }
+}
+
+/* A page */
+
+.kasten-pdf-page {
+  position: absolute;
+  left: 50%;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--paper, white);
   box-shadow:
-    0 0 0 1px rgb(15 15 15 / 0.06),
-    0 2px 6px rgb(15 15 15 / 0.08),
-    0 12px 32px -12px rgb(15 15 15 / 0.18);
+    0 0 0 1px color-mix(in srgb, black 6%, transparent),
+    0 2px 6px color-mix(in srgb, black 8%, transparent),
+    0 12px 32px -12px color-mix(in srgb, black 18%, transparent);
+}
+
+.kasten-pdf-picture {
+  position: absolute;
+  inset: 0;
 }
 
 .kasten-pdf-canvas {
@@ -258,14 +330,56 @@ button.kasten-reader-where {
   height: 100%;
 }
 
+/* The paper: only how the pages look here. Dark turns light and dark round and keeps the hues. */
+.kasten-reader[data-paper="warm"] {
+  --paper: #f8f0dd;
+
+  & .kasten-pdf-picture {
+    mix-blend-mode: multiply;
+  }
+}
+
+.kasten-reader[data-paper="dark"] {
+  --paper: #1c1c1c;
+
+  & .kasten-pdf-picture {
+    filter: invert(0.89) hue-rotate(180deg);
+  }
+
+  & .kasten-pdf-page-number {
+    color: color-mix(in srgb, white 20%, transparent);
+  }
+
+  & .kasten-pdf-marks {
+    mix-blend-mode: screen;
+  }
+
+  & .kasten-pdf-mark {
+    opacity: 0.42;
+  }
+}
+
 .kasten-pdf-page-number {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgb(15 15 15 / 0.2);
+  color: color-mix(in srgb, black 20%, transparent);
   font-size: var(--text-28);
   font-weight: 600;
+}
+
+/* The PDF's own links, over the words. */
+.kasten-pdf-link {
+  position: absolute;
+  z-index: 3;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--mark-blue) 12%, transparent);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--mark-blue) 70%, transparent);
+  }
 }
 
 /* Highlights: ink under the text, clicks go to the text layer. */
@@ -299,15 +413,36 @@ button.kasten-reader-where {
     background: var(--hl-purple);
   }
 
+  &.is-current {
+    box-shadow: 0 1.5px 0 color-mix(in srgb, var(--mark-blue) 80%, transparent);
+  }
+
   &.is-flashing {
     animation: kasten-pdf-flash 1.6s ease-out;
   }
 }
 
+/* What find found, and the match it is at. */
+.kasten-pdf-found {
+  position: absolute;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--mark-found) 35%, transparent);
+
+  &.is-at {
+    background: color-mix(in srgb, var(--mark-found) 60%, transparent);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mark-found) 80%, black);
+  }
+}
+
+/* A highlight can be clicked. */
+.kasten-reader-sheet.is-over-mark .kasten-pdf-text :is(span, br) {
+  cursor: pointer;
+}
+
 @keyframes kasten-pdf-flash {
   0%,
   45% {
-    box-shadow: 0 0 0 3px rgb(10 132 255 / 0.55);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark-blue) 55%, transparent);
     filter: saturate(2);
   }
 }
@@ -359,7 +494,7 @@ button.kasten-reader-where {
   }
 
   & ::selection {
-    background: rgb(10 132 255 / 0.28);
+    background: color-mix(in srgb, var(--mark-blue) 28%, transparent);
     color: transparent;
   }
 
@@ -378,5 +513,16 @@ button.kasten-reader-where {
 
   &.selecting .endOfContent {
     top: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .kasten-pdf-page {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .kasten-reader-thumb[aria-selected="true"] .kasten-reader-thumb-picture {
+    outline: 2px solid Highlight;
   }
 }

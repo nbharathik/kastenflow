@@ -10,11 +10,11 @@ import { holderOf, isHidden, isNote, placesOf, type Pages } from "../../hidden-f
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
 import { eolOf } from "./memory-notes";
-import { MemoryProjectTrash } from "./memory-project-trash";
+import { MemoryMarks } from "./memory-marks";
 import { HIDDEN_KEY } from "./note-meta";
 import { stamps } from "./vault-text";
 
-export class MemoryHidden extends MemoryProjectTrash implements HiddenOps {
+export class MemoryHidden extends MemoryMarks implements HiddenOps {
   private hiddenPages(): Pages {
     const metas = Object.keys(this.data.files).map((path) => this.get(path).meta);
     const byPath = new Map(metas.map((meta) => [meta.path, meta]));

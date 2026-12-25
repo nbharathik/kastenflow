@@ -9,6 +9,11 @@ describe("source links", () => {
     expect(spotOfLink("../sources/primer.pdf", "inbox/idea.md")).toEqual({ source: "sources/primer.pdf" });
   });
 
+  it("still find the PDF after their note was moved to another depth", () => {
+    expect(spotOfLink("../sources/primer.pdf#page=2&highlight=01K5", "projects/p/pages/notes.md")).toEqual({ source: "sources/primer.pdf", page: 2, highlight: "01K5" });
+    expect(spotOfLink("../../../sources/primer.pdf#page=2", "library/notes.md")).toEqual({ source: "sources/primer.pdf", page: 2 });
+  });
+
   it("decode what the core encodes, and take a stray % as it is", () => {
     const odd = "../sources/My%20paper%20%28v2%29,%20draft%20%7Bfinal%7D%20%233.pdf#page=3&highlight=01K5";
     expect(spotOfLink(odd, "inbox/idea.md")).toEqual({ source: "sources/My paper (v2), draft {final} #3.pdf", page: 3, highlight: "01K5" });

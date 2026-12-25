@@ -78,7 +78,7 @@ struct Cached {
 /// Whether a changed path is a thing the person would call a note: Kasten's
 /// own folders are not, nor are the picture files in `assets/` (their pages
 /// are), nor the code files inside a smart page's folder one by one.
-fn is_a_note(path: &str) -> bool {
+pub(super) fn is_a_note(path: &str) -> bool {
     !path.starts_with(".kasten/")
         && !path.starts_with(".trash/")
         && !(path.starts_with("assets/") && !crate::note_name::is_note(path))
