@@ -551,6 +551,8 @@ impl Kasten {
                 // for a person's batch as for an agent's.
                 if actor.is_agent() || op == "batch" {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
             // A mode set for a project that is gone is not one for a new
