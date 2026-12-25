@@ -3,6 +3,7 @@ import { type JSX, useMemo } from "react";
 import { SlideThumb, useImageUrl, useThumbDeck } from "../filmstrip/SlideThumb.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import type { EditorSession } from "../session/session.ts";
+import { useTryLook } from "../try-look/useTryLook.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
@@ -16,7 +17,7 @@ const WIDTH = 124;
 
 /**
  * Design ideas for the slide on the canvas: other ways to lay out what it holds, each drawn small as it would look, and below them
- * the parts that are ready to put on it (an agenda, steps, a key number ...). A click does it, as one step of undo.
+ * the parts that are ready to put on it (an agenda, steps, a key number ...). One under the pointer or the arrows shows on the slide itself; a click does it, as one step of undo.
  */
 export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const state = useEditor(session);
@@ -24,6 +25,11 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
   const deck = useThumbDeck(state.deck);
   const slide = state.deck.slides.find((s) => s.id === state.slideId);
   const ideas = useMemo(() => (slide ? designIdeas(session.core, slide) : []), [session, state.deck, slide]);
+  // The slide as it would be is worked out already, for the small drawing.
+  const tries = useTryLook(session, (id) => {
+    const idea = ideas.find((i) => i.id === id);
+    return idea ? { name: idea.label, slide: idea.preview } : null;
+  });
   const scale = WIDTH / deck.size.w;
   const number = Math.max(1, state.deck.slides.findIndex((s) => s.id === state.slideId) + 1);
 
@@ -38,7 +44,7 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
               : "Nothing to rearrange yet. Add a title, some words or a picture, and ideas for how to lay them out appear here."}
           </p>
         ) : (
-          <div className="ks-ideas-grid" role="listbox" aria-label="Design ideas" onKeyDown={(event) => walkOptions(event, 2)}>
+          <div className="ks-ideas-grid" role="listbox" aria-label="Design ideas" {...tries.list((event) => walkOptions(event, 2))}>
             {ideas.map((idea, i) => (
               <button
                 key={idea.id}
@@ -50,6 +56,7 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
                 tabIndex={stopAt(i, 0)}
                 className="ks-btn ks-ideas-item"
                 onMouseDown={(event) => event.preventDefault()}
+                {...tries.option(idea.id)}
                 onClick={() => applyIdea(session, idea)}
               >
                 <span className="ks-ideas-thumb">
@@ -65,6 +72,7 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
             ))}
           </div>
         )}
+        {tries.said}
       </section>
       <section aria-label="Ready-made parts">
         <h3 className="ks-ideas-head">Ready-made parts</h3>

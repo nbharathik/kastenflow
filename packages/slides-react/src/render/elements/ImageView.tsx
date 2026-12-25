@@ -64,7 +64,7 @@ export function ImageView({ element, box, cx }: ViewProps<"image">): JSX.Element
   const Live = useContext(LivePicture);
 
   if (element.src.trim() === "") {
-    const prompt = placeholderOf(theme, cx.layout, element)?.prompt ?? element.alt ?? "";
+    const prompt = element.hint ?? placeholderOf(theme, cx.layout, element)?.prompt ?? element.alt ?? "";
     return <EmptyImage cx={cx} box={box} prompt={prompt} />;
   }
 
