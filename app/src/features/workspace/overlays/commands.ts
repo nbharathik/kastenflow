@@ -25,7 +25,7 @@ import { capturesPlace } from "../../extension/captures";
 import { openLibrary, searchLibrary } from "../../library/request";
 import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
-import { openMathsDialog } from "../../maths/commands";
+import { openMathsDialog } from "../../maths/dialog";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
