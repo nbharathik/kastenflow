@@ -15,13 +15,15 @@ export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, c
   }, [open, root, close, panel]);
 }
 
-/** Escape in an open panel closes it, and the board does not hear it. */
+/** Escape in an open panel closes it and goes back to the button it opened from; the board does not hear it. */
 export function closeOnEscape(open: boolean, close: () => void) {
-  return (event: ReactKeyboardEvent) => {
+  return (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!open || event.key !== "Escape") return;
     event.stopPropagation();
     event.preventDefault();
+    const button = event.currentTarget.querySelector<HTMLElement>("button[aria-expanded='true']");
     close();
+    button?.focus({ preventScroll: true });
   };
 }
 

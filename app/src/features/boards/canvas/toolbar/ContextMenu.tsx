@@ -202,8 +202,8 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
         <Item label="Paste here" hint="Ctrl+V" onSelect={run(() => pasteHere(board, target.at))} />
         <Divider />
         <Item label="Select all" hint="Ctrl+A" onSelect={run(() => select(board.store, board.store.getState().nodes.filter((n) => !n.hidden).map((n) => n.id)))} />
-        <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy"))} />
-        <Item label="Cluster cards by tag" onSelect={run(() => layout(board, "cluster"))} />
+        <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy", true))} />
+        <Item label="Cluster cards by tag" onSelect={run(() => layout(board, "cluster", true))} />
         <Divider />
         <Item label="Fit everything in view" hint="F" onSelect={run(() => flow.fitView({ ...FIT, duration: motionMs(240) }))} />
         <Item label="Back to 100%" hint="Shift+0" onSelect={run(() => flow.zoomTo(1, { duration: motionMs(200) }))} />

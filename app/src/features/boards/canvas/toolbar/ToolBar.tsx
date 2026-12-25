@@ -18,7 +18,7 @@ import { PEN_SIZES, setPen } from "../state/pen";
 import { setTool, shapeOfTool, type Tool } from "../state/tools";
 import { AddMenu } from "./AddMenu";
 import { ColorDot } from "./ColorDot";
-import { moveAlong } from "./dismiss";
+import { closeOnEscape, moveAlong } from "./dismiss";
 import { ERASER, Glyph, SELECT, ToolIcon } from "./icons";
 
 function ShapeGlyph({ kind }: { kind: ShapeKind }) {
@@ -76,7 +76,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
     if (tool !== "draw") pick("draw");
   };
   return (
-    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={(e) => e.key === "Escape" && setShapes(false)}>
+    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={closeOnEscape(shapes, () => setShapes(false))}>
       <ToolButton word="Select" label="Select" keys="V" pressed={tool === "select"} onClick={() => pick("select")}>
         <Glyph d={SELECT} />
       </ToolButton>
