@@ -14,6 +14,7 @@ import { chatMath } from "./chat-math";
 import { copiedText, copySerializer, inTheirList } from "./copy";
 import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
 import { pasteCells } from "./grid";
+import { nodesTooDeep } from "../too-deep";
 import { tabbedRows, tableOf } from "./tables";
 import { isOwnHtml, languageName, tidyHtml } from "./tidy-html";
 import { wordsAlone } from "./words-alone";
@@ -105,6 +106,7 @@ export const clipboardPlugin = $prose((ctx) => {
       clipboardTextParser: (text, _$context, plain) => new Slice(plain ? plainLines(schema, text) : read(ctx, text), 0, 0),
       // By now the editor has opened both ends as far as they go. A block dragged within the page keeps its own.
       transformPasted(slice, view, plain) {
+        if (nodesTooDeep(slice.content)) slice = new Slice(plainLines(schema, slice.content.textBetween(0, slice.content.size, "\n")), 0, 0);
         const list = slice.openStart === 0 && slice.openEnd === 0 && isList(slice.content.firstChild);
         const refit = foreign || plain || list;
         foreign = false;
