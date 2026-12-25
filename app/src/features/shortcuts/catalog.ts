@@ -29,6 +29,9 @@ export const KEY_SECTIONS: { title: string; ids: string[] }[] = [
   { title: "Agents", ids: ["agents-review", "agents-balanced", "agents-autonomous", "agents-today", "running-chats", "terminal", "new-terminal", "terminal-beside", "start-claude-code", "start-codex", "terminal-find", "terminal-clear", "terminal-copy"] },
 ];
 
+/** Whether there is such a command now: those of a plugin that is off are not there, and have no name to show. */
+export const isCommand = (id: string): boolean => id in KEY_ONLY || allCommands().some((c) => c.id === id);
+
 /** A command's name as the palette shows it. */
 export function commandLabel(id: string): string {
   return KEY_ONLY[id] ?? allCommands().find((c) => c.id === id)?.label ?? id;
