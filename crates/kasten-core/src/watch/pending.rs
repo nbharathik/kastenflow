@@ -13,6 +13,8 @@ pub struct Pending {
     /// Something happened the watcher could not name (an error, an overflow,
     /// a sleep): everything has to be looked at again.
     rescan: bool,
+    /// How many changes that will be reported were seen, repeated ones too.
+    seen: u64,
 }
 
 impl Pending {
@@ -20,15 +22,8 @@ impl Pending {
     /// does, and the file is what matters, so folders are skipped unless the
     /// event is of a folder that appeared or was renamed (`whole`): it comes
     /// without its files, so it is reported for the index to read what is in
-    /// it. `root` is the vault's folder as `canonicalize` gives it. Says
-    /// whether the event named anything to report, new or named before.
-    pub fn add(
-        &mut self,
-        root: &Path,
-        paths: impl IntoIterator<Item = PathBuf>,
-        whole: bool,
-    ) -> bool {
-        let mut any = false;
+    /// it. `root` is the vault's folder as `canonicalize` gives it.
+    pub fn add(&mut self, root: &Path, paths: impl IntoIterator<Item = PathBuf>, whole: bool) {
         for path in paths {
             if path.is_dir() && !whole {
                 continue;
@@ -36,13 +31,12 @@ impl Pending {
             // A file already gone cannot be resolved: its own name is kept.
             let path = path.canonicalize().unwrap_or(path);
             if let Some(rel) = relevant(root, &path) {
-                any = true;
+                self.seen += 1;
                 if !self.paths.contains(&rel) {
                     self.paths.push(rel);
                 }
             }
         }
-        any
     }
 
     /// The paths gathered so far, leaving none.
@@ -54,6 +48,12 @@ impl Pending {
     /// look at everything again.
     pub fn need_rescan(&mut self) {
         self.rescan = true;
+        self.seen += 1;
+    }
+
+    /// Moves with every change that will be reported.
+    pub(super) fn seen(&self) -> u64 {
+        self.seen
     }
 
     /// The paths gathered so far and whether a rescan is due, leaving none.

@@ -211,6 +211,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_guide_lists_every_command() {
+        let guide = include_str!("../../../docs/guide.md");
+        let part = guide.split("\n## The command line\n").nth(1).unwrap();
+        let part = part.split("\n## ").next().unwrap();
+        let told: Vec<&str> = part
+            .lines()
+            .filter_map(|line| line.strip_prefix("| `")?.split(['`', ' ']).next())
+            .collect();
+        let known: Vec<&str> = COMMANDS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(told, known);
+    }
+
+    #[test]
     fn help_names_the_command_as_typed() {
         for program in ["kastenflow", "kasten"] {
             let text = usage(program);
