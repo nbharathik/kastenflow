@@ -113,7 +113,7 @@ fn usage(program: &str) -> String {
         let about = about.replace("{cmd}", program);
         text.push_str(&format!("  {name:<13} {about}\n"));
     }
-    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (else KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
+    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (or KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
     text
 }
 
@@ -145,7 +145,10 @@ pub fn run(program: &'static str) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let command = command.unwrap_or_default();
-    let agent = agent::calling(&args);
+    let agent = match agent::calling(&args) {
+        Ok(agent) => agent,
+        Err(why) => return finished(Err(why)),
+    };
     if let Some(outcome) = agent
         .as_deref()
         .and_then(|name| agent::instead(name, command, &args))

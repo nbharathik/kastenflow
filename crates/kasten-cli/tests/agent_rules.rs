@@ -196,6 +196,18 @@ fn what_an_agent_did_in_many_commands_is_one_session_and_one_undo() {
     assert_eq!(ours.len(), 1);
     assert_eq!((ours[0].id.as_str(), ours[0].commits), (id, 2));
     drop(k);
+    // Nor by saying it is the other one, when its environment says who it is.
+    for (key, name) in [("CLAUDECODE", "1"), ("KASTEN_AGENT", "gemini-cli")] {
+        let mut lying = v.command(&["--agent", "codex", "undo-session"]);
+        let (ok, said) = ended(lying.env(key, name));
+        assert!(!ok && said.contains("--agent codex is refused"), "{said}");
+    }
+    let mut renamed = v.command(&["undo-session"]);
+    let (_, said) = ended(renamed.env("CLAUDECODE", "1").env("KASTEN_AGENT", "codex"));
+    assert!(!said.contains(id), "{said}");
+    let k = Kasten::open(&v.0).unwrap();
+    assert_eq!(k.search("Second", 9).unwrap().len(), 1);
+    drop(k);
     let (ok, undone) = v.agent("codex", &["undo-session"]);
     assert!(ok && undone.contains("done"), "{undone}");
     let k = Kasten::open(&v.0).unwrap();
@@ -223,4 +235,27 @@ fn an_agent_finds_its_tools_and_is_known_by_what_it_leaves_in_the_environment() 
     std::fs::create_dir_all(Path::new(bare.path()).join(".kasten")).unwrap();
     let (ok, said) = bare.agent("codex", &["capture", "Hi"]);
     assert!(!ok && said.contains("keeps no history"), "{said}");
+}
+
+#[test]
+fn an_agent_makes_no_vault_inside_a_vault() {
+    let v = Vault::new();
+    v.config("name: Test\nagents:\n  mode: review\n");
+    let inside = v.0.join("library/evil");
+    let inside = inside.to_str().unwrap();
+    for refused in [
+        vec!["dev-generate", inside, "--notes", "5", "--boards", "1"],
+        vec!["init", inside],
+    ] {
+        let (ok, said) = v.agent("codex", &refused);
+        assert!(
+            !ok && said.contains("for the person"),
+            "{refused:?}: {said}"
+        );
+        assert!(!Path::new(inside).exists());
+    }
+    // One of its own, outside, is no harm.
+    let apart = Vault(v.0.with_extension("apart"));
+    let (ok, said) = v.agent("codex", &["init", apart.path()]);
+    assert!(ok, "{said}");
 }
