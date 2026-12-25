@@ -90,7 +90,8 @@ describe("the health page's sections", () => {
     expect(noHistory.level).toBe("info");
     expect(noHistory.summary).toContain("History is off");
     // Each of them leads to the settings that fix it.
-    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "history" });
+    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "backup" });
+    expect(noHistory.issues[0]?.go).toEqual({ settings: "history", row: "history.history" });
   });
 
   it("lists each copy kept after a change outside, with the page it came from and a repair that trashes only the copy", () => {
@@ -150,7 +151,7 @@ describe("the health page's sections", () => {
     expect(byId("deck-image")[0]).toMatchObject({ go: { path: "decks/talk.deck" }, text: expect.stringContaining("Image is missing") });
     expect(byId("diagram-picture")[0]!.repair).toMatchObject({ kind: "redraw-picture", diagram: "library/flow.drawio" });
     expect(byId("frontmatter")).toHaveLength(1);
-    expect(byId("remote")[0]!.go).toEqual({ settings: "history" });
+    expect(byId("remote")[0]!.go).toEqual({ settings: "history", row: "history.check" });
   });
 
   it("lists the diagram pictures that are out of date or missing, and those that cannot be read", () => {

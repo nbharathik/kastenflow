@@ -35,6 +35,23 @@ describe("the keyboard's place", () => {
     expect(document.activeElement?.textContent).toBe("one");
   });
 
+  it("puts the caret back where it was in a text", () => {
+    render(<div data-testid="text" tabIndex={0} />);
+    const text = screen.getByTestId("text");
+    text.textContent = "Some words";
+    // jsdom has no contentEditable of its own.
+    Object.defineProperty(text, "isContentEditable", { value: true });
+    text.focus();
+    getSelection()!.collapse(text.firstChild, 5);
+    const place = placeOf(text);
+    // What a browser does as the text is left and given the focus again.
+    text.blur();
+    getSelection()!.collapse(text.firstChild, 0);
+    returnTo(place);
+    expect(document.activeElement).toBe(text);
+    expect(getSelection()!.anchorOffset).toBe(5);
+  });
+
   it("is kept as a list loses the row that has it", async () => {
     const stop = keepPlaceInLists();
     const { rerender } = render(<Rows rows={["one", "two", "three"]} />);
