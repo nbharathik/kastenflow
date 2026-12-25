@@ -2,6 +2,7 @@
 // a command or a button means from where the person is.
 
 import type { NoteMeta } from "../../../lib/vault/types";
+import { usePrefs, type OverviewOpens } from "../../workspace/prefs";
 import type { OpenHow } from "../../workspace/store";
 import { useWorkspace } from "../../workspace/store";
 import type { Place } from "../../workspace/tabs";
@@ -22,9 +23,13 @@ export function currentProject(place: Place, notes: readonly NoteMeta[]): NoteMe
   return projectPageOf(notes, noteAt(notes, place.path));
 }
 
-/** Opens a project's overview; in the tab asked for, else this one. */
+/** The way an overview opens: a plain click as Settings say, any other as it asks. In full is asked for by name, since
+ * a plain `here` would follow what the project says for the pages in it. */
+export const overviewHow = (how: OpenHow, chosen: OverviewOpens): OpenHow => (how !== "here" ? how : chosen === "here" ? "full" : chosen);
+
+/** Opens a project's overview, the way the click or the menu asks. */
 export function openOverview(project: Pick<NoteMeta, "path">, how: OpenHow = "here"): void {
-  useWorkspace.getState().go(overviewPlace(project.path), how);
+  useWorkspace.getState().go(overviewPlace(project.path), overviewHow(how, usePrefs.getState().overviewOpens));
 }
 
 /** The palette's "Open project overview": the project of where the person is, or a hint when there is none. */

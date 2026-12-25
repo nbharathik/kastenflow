@@ -40,9 +40,9 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Pages", "Text size"],
   ["Pages", "Page width"],
   ["Pages", "Check spelling"],
-  ["Pages", "Open pages in a new tab"],
-  ["Pages", "Open pages from views in"],
-  ["Pages", "Open links and sub-pages in"],
+  ["Pages", "Pages open in new tabs"],
+  ["Pages", "Pages in views"],
+  ["Pages", "Links and sub-pages"],
   ["Pages", "Open to the right"],
   ["Sidebar and Home", "Show quick notes under projects"],
   ["Sidebar and Home", "Views and sections"],
@@ -209,6 +209,14 @@ describe("searching Settings", () => {
     expect(zoom.byGroup.get("appearance")).toBe(1);
     expect(ids("magnify")).toEqual(["appearance.zoom"]);
     expect(ids("dark")).toContain("appearance.theme");
+  });
+
+  it("finds how pages open by the words for it, and in the card the page draws", () => {
+    const card = cardIds("pages", "How pages open");
+    expect(card).toEqual(["pages.links", "pages.peek", "pages.sidebar", "pages.overview", "pages.openButton", "pages.right", "pages.newTabs"]);
+    for (const words of ["open", "how pages open"]) expect(ids(words), words).toEqual(expect.arrayContaining(card));
+    for (const words of ["peek", "side peek", "side", "full page"]) expect(ids(words), words).toEqual(expect.arrayContaining(["pages.links", "pages.peek", "pages.sidebar"]));
+    expect(ids("hover")).toContain("pages.openButton");
   });
 
   it("needs every word, in any order", () => {

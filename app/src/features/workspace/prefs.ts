@@ -29,6 +29,10 @@ export const TEXT_SIZES: readonly TextSize[] = ["small", "normal", "large", "xl"
 export type Density = "comfortable" | "compact";
 export const DENSITIES: readonly Density[] = ["comfortable", "compact"];
 
+/** A project's overview is a view of its own: it has no peek. */
+export type OverviewOpens = "here" | "tab" | "right";
+export const OVERVIEW_OPENS: readonly OverviewOpens[] = ["here", "tab", "right"];
+
 interface Stored extends VaultLists, EasyRead {
   font: PageFont;
   /** The size of page text, for every page that does not set its own. */
@@ -61,6 +65,12 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where a plain click in the sidebar opens a page; null for as links do. */
+  sidebarOpens: Opens | null;
+  /** Where a project's overview opens from its page and the sidebar. */
+  overviewOpens: OverviewOpens;
+  /** A small button to open beside shows on pages and links under the pointer. */
+  openButton: boolean;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
   rightReplaces: boolean;
   /** The "+" on the tab strip makes new tabs in the pane to the right. */
@@ -180,6 +190,9 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  sidebarOpens: null,
+  overviewOpens: "here",
+  openButton: true,
   rightReplaces: false,
   plusOpensRight: false,
   sidebarShowCards: false,
@@ -239,6 +252,9 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
+      overviewOpens: OVERVIEW_OPENS.includes(saved.overviewOpens as OverviewOpens) ? (saved.overviewOpens as OverviewOpens) : "here",
+      openButton: saved.openButton !== false,
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
       sidebarShowCards: saved.sidebarShowCards === true,

@@ -59,3 +59,15 @@ describe("page text size", () => {
     expect((await open({ textSize: 18 })).getState().textSize).toBe("normal");
   });
 });
+
+describe("how pages open", () => {
+  it("starts with the usual for what settings saved by 1.2.5 do not have, and keeps what they do", async () => {
+    const prefs = await open({ pageLinksOpen: "stack", peekMode: "side", newTabs: true });
+    expect(prefs.getState()).toMatchObject({ pageLinksOpen: "stack", peekMode: "side", newTabs: true, sidebarOpens: null, overviewOpens: "here", openButton: true });
+  });
+
+  it("takes the usual for a value it does not know", async () => {
+    const prefs = await open({ sidebarOpens: "sideways", overviewOpens: "peek-side", openButton: "no" });
+    expect(prefs.getState()).toMatchObject({ sidebarOpens: null, overviewOpens: "here", openButton: true });
+  });
+});
