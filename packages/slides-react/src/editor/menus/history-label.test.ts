@@ -22,6 +22,7 @@ describe("naming a step of history", () => {
   it("says something for an operation it has no name for, and leaves words alone", () => {
     expect(stepName("flip_the_table")).toBe("Flip the table");
     expect(stepName("Move elements")).toBe("Move elements");
+    expect(stepName("flip_the_table, set_layout")).toBe("Flip the table");
   });
 
   it("is just the verb when there is no step", () => {

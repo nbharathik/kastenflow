@@ -56,23 +56,57 @@ const NAMES: Readonly<Record<string, string>> = {
   // Slides that were pasted, dragged in with Alt, or imported: they were all added.
   add_slides: "Add slides",
   put_slide: "Put a slide back",
-  replace_deck: "Import slides",
+  take_in: "Change made outside",
+  replace_deck: "Replace the deck",
+  "replace_deck, collapse_slides": "Import slides",
   collapse_slides: "Collapse slides",
   add_deck_comment: "Add comment",
   reply_deck_comment: "Answer comment",
   resolve_deck_comment: "Resolve comment",
   set_slide_access: "Change accessibility",
+  set_present: "Change how the deck is shown",
+  set_page_size: "Change slide size",
+  add_section: "Add section",
+  rename_section: "Rename section",
+  remove_section: "Remove section",
+  set_transition: "Change transition",
+  set_slide_steps: "Change steps",
+  set_step_states: "Change steps",
+  set_step_fx: "Change step effect",
+  build_steps: "Make steps",
+  add_layout: "Add layout",
+  save_layout: "Save layout",
+  edit_layout: "Edit layout",
+  set_layout_design: "Edit layout",
+  delete_layout: "Delete layout",
+  move_layout: "Move layout",
+  import_layouts: "Add layouts",
+  "import_layouts, set_layout": "Change layout",
+  reset_slides: "Reset to layout",
+  apply_template: "Apply template",
+  add_diagram: "Add diagram",
+  add_citation: "Add citation",
+  add_page_contents: "Add from a page",
+  update_page_contents: "Update from the page",
+  add_page_slides: "Add slides from a page",
+  add_storyboard_slides: "Add slides from a page",
+  acknowledge_source: "Keep slides as they are",
+  expand_composite: "Ungroup to shapes",
+  format_paragraphs: "Format text",
+  accept_marks: "Accept changes",
+  mark_script: "Run script",
 };
 
 /** A step of history in words: "Move elements"; undefined when there is no step. */
 export function stepName(operation: string | undefined): string | undefined {
   if (!operation) return undefined;
   // Steps made of several operations are named for the first (an import is `add_slides, collapse_slides`).
-  const known = NAMES[operation] ?? NAMES[operation.split(", ")[0] ?? ""];
+  const first = operation.split(", ")[0] ?? "";
+  const known = NAMES[operation] ?? NAMES[first];
   if (known) return known;
   // Not one of ours: a name that is already words stays as it is.
-  if (/[A-Z ]/.test(operation)) return operation;
-  const words = operation.replaceAll("_", " ");
+  if (/[A-Z ]/.test(first)) return operation;
+  const words = first.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
