@@ -41,7 +41,7 @@ pub(crate) struct Reader {
 }
 
 fn is_note(path: &str) -> bool {
-    !path.starts_with('.') && path.to_ascii_lowercase().ends_with(".md")
+    !path.starts_with('.') && crate::note_name::is_note(path)
 }
 
 fn path_of(file: &git2::DiffFile) -> Option<String> {
@@ -55,7 +55,10 @@ fn notes_between<'a>(
     alike: bool,
 ) -> Result<Diff<'a>> {
     let mut options = DiffOptions::new();
-    options.pathspec("*.md").ignore_case(true);
+    options
+        .pathspec("*.md")
+        .pathspec("*.markdown")
+        .ignore_case(true);
     let mut diff = repo.diff_tree_to_tree(old, Some(new), Some(&mut options))?;
     if !alike {
         return Ok(diff);

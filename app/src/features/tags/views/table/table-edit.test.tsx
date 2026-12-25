@@ -84,7 +84,7 @@ describe("editing table cells", () => {
     const input = screen.getByRole("textbox", { name: "points of Write intro" });
     fireEvent.change(input, { target: { value: "lots" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    await expect.poll(toasts).toMatch(/points.*must be a number/);
+    await expect.poll(toasts).toMatch(/“lots” is not a number, so points of/);
     expect(cellOf(grid, "Write intro", "points").textContent).toBe("3");
     expect((await propsOf(vault, INTRO)).points).toBe(3);
   });

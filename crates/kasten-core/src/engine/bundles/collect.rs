@@ -160,7 +160,7 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
         let Ok(text) = fs::read_to_string(file) else {
             continue;
         };
-        if lower.ends_with(".md") {
+        if crate::note_name::is_note(path) {
             note(path, &text, &lookup, &mut found);
         } else if lower.ends_with(".canvas") {
             board(&text, &lookup.own, &mut found);

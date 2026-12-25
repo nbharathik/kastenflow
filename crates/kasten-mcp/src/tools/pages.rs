@@ -23,7 +23,7 @@ pub(crate) fn read_page_blocks(k: &Kasten, a: ReadPageBlocksArgs) -> Result<Valu
 /// The blocks as an agent reads them: under one heading when it names one, with their whole text when it asks.
 /// The headings above a block are said once, by the first block under them.
 pub(super) fn listed(a: &ReadPageBlocksArgs, path: &str, l: &dyn Lookup) -> Result<Value> {
-    if !path.ends_with(".md") {
+    if !kasten_core::note_name::is_note(path) {
         return Err(Error::Invalid(format!(
             "{path} is not a page or card: read_page_blocks reads Markdown notes"
         )));

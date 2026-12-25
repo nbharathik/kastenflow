@@ -3,11 +3,10 @@
 // every other byte of the file stays.
 
 import { readFlow, writeFlow } from "../../../lib/flow-yaml";
-import type { PropDef } from "../../../lib/vault/types";
+import type { PropDef, TagViewKind } from "../../../lib/vault/types";
+import { VIEW_KINDS } from "../../../lib/vault/unshown-views";
 
 const KINDS = ["text", "number", "select", "multi_select", "date", "checkbox", "url", "relation", "formula"];
-// As kasten-core's VIEW_KINDS (engine/tag_lists.rs).
-const VIEW_KINDS = ["table", "kanban", "list", "calendar", "gallery", "timeline", "chart"];
 
 /** A byte-order mark, which may begin a file's first line. */
 const BOM = String.fromCharCode(0xfeff);
@@ -94,7 +93,7 @@ export function checkViews(tag: string, views: readonly unknown[], properties: r
     const name = textOf(view, "name");
     if (!name) throw bad("each view needs a name");
     const kind = typeof view.type === "string" ? view.type : "";
-    if (!VIEW_KINDS.includes(kind)) throw bad(`“${name}” has an unknown type “${kind}”`);
+    if (!VIEW_KINDS.includes(kind as TagViewKind)) throw bad(`“${name}” has an unknown type “${kind}”`);
     if (names.includes(name.toLowerCase())) throw bad(`two views are called “${name}”`);
     names.push(name.toLowerCase());
     if (kind === "timeline") {
