@@ -33,7 +33,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 
 Pages you have already join when they get the tag. Drag them onto the database from the sidebar or
 **All notes**, or choose **More** → **Add existing pages…**. They stay where they are, and one
-**Undo** takes the tag off again.
+**Undo** takes the tag off again. Dropped on a board's column or in a group, they get its value too.
 
 ![A table of papers with their status, venue and deadline, the view tabs above it and the Filter, Search, Properties, More and New buttons at the right](screenshots/database-table.webp)
 
@@ -239,13 +239,13 @@ board. The view is a list of links you chose, and the pages themselves are not c
   icon's place. Tick it, click the others, and the same bar shows. The view takes the place of the
   links.
 - **From nothing:** type `/` and choose **List of pages**, then pick the pages.
-- **Add pages** by dragging them onto the view, or with **New**, which makes a sub-page of the page
-  you are on.
+- **Add pages** by dragging them to their place in the view, or with **New**, which makes a sub-page
+  of the page you are on.
 - **Take out of this view**, in a page's menu, removes only the link. The page stays where it is.
 - **Change the kind or the name** with the control at the left of the bar.
 
-Sorting, filters and properties work as in a database, but formulas belong to a tag and are not
-shown. A board needs a choice to make its columns from; **Add a Status to these pages** writes one
+Sorting, filters and properties work as in a database. A formula belongs to a tag: its result shows
+here, and you change it in the tag's database. A board needs a choice to make its columns from; **Add a Status to these pages** writes one
 into each page that has none. A page in the trash is left out until it is restored. **Turn into a
 list of links**, in the block's menu, makes the view an ordinary list again.
 

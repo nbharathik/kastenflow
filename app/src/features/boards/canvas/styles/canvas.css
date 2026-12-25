@@ -10,7 +10,7 @@
   --board-card: var(--color-canvas);
   --board-dots: color-mix(in srgb, var(--color-ink) 22%, transparent);
   --board-edge: color-mix(in srgb, var(--color-ink) 45%, var(--board-bg));
-  --board-sticky: color-mix(in srgb, var(--color-ink) 4%, var(--board-card));
+  --board-sticky: color-mix(in srgb, var(--color-ink) 8%, var(--board-card));
   --board-minimap-node: color-mix(in srgb, var(--color-ink) 22%, transparent);
   --board-minimap-section: color-mix(in srgb, var(--color-ink) 8%, transparent);
   --board-minimap-mask: color-mix(in srgb, var(--board-bg) 72%, transparent);

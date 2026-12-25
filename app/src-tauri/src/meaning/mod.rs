@@ -95,7 +95,7 @@ impl Embedder {
         }
         Ok(Embedder {
             key: chat.key(&provider).await?,
-            http: chat.http()?,
+            http: chat.http_to(&provider.base_url)?,
             url: embeddings_url(&provider.base_url)?,
             model: chosen.model.trim().to_owned(),
             provider: provider.name,

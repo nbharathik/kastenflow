@@ -42,8 +42,6 @@ export function propertiesOf(notes: readonly NoteMeta[], schemas: readonly TagSc
   for (const schema of schemas) {
     if (!used.has(lower(schema.name))) continue;
     for (const def of schema.properties) {
-      // A calculated value belongs to the rows of its own database.
-      if (def.type === "formula") continue;
       const known = defs.get(def.key);
       if (!known) defs.set(def.key, def);
       else if (known.type === def.type && def.options.length > 0) defs.set(def.key, { ...known, options: options(known.options, def.options) });
@@ -79,6 +77,10 @@ function over(found: readonly PropDef[], own: readonly PropDef[]): PropDef[] {
 
 /** The schema a view of picked pages is drawn with. It is no tag's: nothing is ever saved under its name. */
 export const schemaFor = (found: readonly PropDef[], own: readonly PropDef[]): TagSchema => ({ name: "", color: null, properties: over(found, own), views: [], path: "" });
+
+/** Whether `next` adds or changes a formula: those belong to a tag, whose database works them out. */
+export const changesFormula = (before: readonly PropDef[], next: readonly PropDef[]): boolean =>
+  next.some((def) => def.type === "formula" && !sameJson(def, before.find((d) => d.key === def.key)));
 
 /** What the view keeps so that its schema has the properties `next`: those that differ from what is `found` anyway, in the order it had them. */
 export function ownAfter(found: readonly PropDef[], own: readonly PropDef[], next: readonly PropDef[]): PropDef[] {
