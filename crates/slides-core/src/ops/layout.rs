@@ -49,8 +49,8 @@ pub fn words_of(def: Option<&PlaceholderDef>, words: Option<&str>) -> Text {
 }
 
 /// The roles of the slots that take a table and a chart.
-pub(super) const TABLE_ROLE: &str = "table";
-pub(super) const CHART_ROLE: &str = "chart";
+pub(crate) const TABLE_ROLE: &str = "table";
+pub(crate) const CHART_ROLE: &str = "chart";
 
 /// What a table's or a chart's slot starts with: an empty table, or a chart of four sample columns to
 /// write over. None for a slot of words.

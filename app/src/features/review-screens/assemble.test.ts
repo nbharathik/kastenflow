@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
-import { assembleReview, periodOf, periodWords, todoText } from "./assemble";
+import { withoutDay } from "../../lib/repeat";
+import { assembleReview, periodOf, periodWords } from "./assemble";
 
 const TODAY = "2026-10-11";
 
@@ -71,10 +72,10 @@ describe("the period of a review", () => {
 
 describe("a to-do's words", () => {
   it("leave out the day it names, which the review shows beside it", () => {
-    expect(todoText("Call the mason @2026-10-02")).toBe("Call the mason");
-    expect(todoText("Meet @2026-10-02 09:30 at the studio")).toBe("Meet at the studio");
-    expect(todoText("Pay the rent 📅 2026-10-01")).toBe("Pay the rent");
-    expect(todoText("No day here")).toBe("No day here");
+    expect(withoutDay("Call the mason @2026-10-02")).toBe("Call the mason");
+    expect(withoutDay("Meet @2026-10-02 09:30 at the studio")).toBe("Meet at the studio");
+    expect(withoutDay("Pay the rent 📅 2026-10-01")).toBe("Pay the rent");
+    expect(withoutDay("No day here")).toBe("No day here");
   });
 });
 

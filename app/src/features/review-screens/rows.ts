@@ -4,12 +4,13 @@
 // Pure, so the screen and the note always say the same.
 
 import { isoDay } from "../../lib/dates";
+import { todoName } from "../../lib/repeat";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo, NoteMeta } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
 import { iconOf, titleOf } from "../workspace/names";
-import { dayWords, todoText, type DueItem, type Review, type ReviewPeriod } from "./assemble";
+import { dayWords, type DueItem, type Review, type ReviewPeriod } from "./assemble";
 import { projectReviewPlace } from "./place";
 import type { Place } from "../workspace/tabs";
 
@@ -67,7 +68,7 @@ export function handWords({ by, agents }: Pick<HappenedPage, "by" | "agents">): 
 export const countWords = (p: Pick<HappenedProject, "written" | "changed" | "done">): string[] =>
   [p.written && `${p.written} written`, p.changed && `${p.changed} changed`, p.done && `${p.done} done`].filter((words): words is string => Boolean(words));
 
-export const inboxWords = (count: number): string => `${plural(count, "card waits", "cards wait")} in the Inbox`;
+export const inboxWords = (count: number): string => `${plural(count, "note waits", "notes wait")} in the Inbox`;
 
 /** A task page finished in these days, for a vault that keeps no history to read it from. */
 const finished = (note: NoteMeta): HappenedTodo => ({
@@ -108,7 +109,7 @@ export function happenedGroups(happened: Happened | null, review: Review, period
     seen.set(same, n + 1);
     return {
       id: n ? `${same}:${n}` : same,
-      title: todoText(t.text) || t.text,
+      title: todoName(t.text),
       icon: lineIcon(t.task ? "tasks" : "todo"),
       facts: some(!t.task && t.title, t.agent && `by ${t.agent}`, when(t.day)),
       opens: t.path,

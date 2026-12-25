@@ -106,6 +106,8 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   }
 
   function choose(index: number) {
+    // Nothing to choose, and nothing to make new, until it is known what there is.
+    if (options === null) return;
     const option = shown[index];
     if (option) {
       if (!option.disabled) onPick(option.key);

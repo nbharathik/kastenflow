@@ -51,6 +51,7 @@ import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
+import { carryBlocks } from "./clipboard/carry";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, filesOf, type FileProvider } from "./files";
 import { keepFocus } from "./keep-focus";
@@ -273,6 +274,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use([keepFocus, typeAfterPicked])
     .use(clipboardPlugin)
+    .use(carryBlocks)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use(openLinkKeys)

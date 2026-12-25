@@ -1,0 +1,6 @@
+/* While a look that moves things is tried, the frames, handles and badges over the slide (and the live embeds on it) are for where things
+   stand in the deck: they step aside until it is kept or left. */
+.ks-page[data-trying="moved"] > :not(.ks-page-scale, .ks-aids),
+.ks-page[data-trying="moved"] > .ks-page-scale > :not(.ks-slide) {
+  visibility: hidden;
+}

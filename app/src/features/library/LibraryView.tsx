@@ -310,7 +310,7 @@ function EmptyVault() {
       </div>
       <h2 className="mt-3 text-16 font-semibold">Your library is empty</h2>
       <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Every note you make shows up here as a card. Catch a first thought with Quick capture: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
+        Every note you make shows up here. Start with a quick note: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
       </p>
       <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
         New quick note

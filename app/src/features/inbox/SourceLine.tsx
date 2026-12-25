@@ -31,7 +31,7 @@ export function SourceLine({ card }: { card: NoteMeta }) {
   const reading = readingOf(card);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 text-muted">
-      {day && <span>{site ? `Captured ${stampDay(day)} from ${site}` : `Caught ${stampDay(day)}`}</span>}
+      {day && <span>{site ? `Captured ${stampDay(day)} from ${site}` : `Written ${stampDay(day)}`}</span>}
       {web && (
         <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline" title={web} onClick={() => void openUrl(web)}>
           <Icon name="external" className="size-3.5" />
