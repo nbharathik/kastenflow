@@ -31,6 +31,7 @@ Longer guides, one for each bigger feature:
 - [LaTeX documents](latex.md)
 - [The chat panel](chat.md): selected text, chat history, switching pages
 - [Agent modes](agents.md): Review everything, Balanced, Autonomous
+- [Automations](automations.md): what KastenFlow does by itself, at a time or when a note comes in
 - [Pages](pages.md): columns, page width, folded properties, order of sub-pages
 - [Keys while you write](writing-keys.md): what Enter, Tab, Backspace and the arrows do in each block
 - [Tables and databases](databases.md): sub-items, grouping, bulk changes, paste, timeline, formulas

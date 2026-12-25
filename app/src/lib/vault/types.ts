@@ -3,6 +3,7 @@
 // the `*-types.ts` files beside this one and are re-exported from here.
 
 import type { AgentModeOps } from "./agent-mode-types";
+import type { AutomationOps } from "./automation-types";
 import type { BatchOps } from "./batch-types";
 import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
@@ -103,6 +104,7 @@ export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
 export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
 export { BUNDLE_MANIFEST } from "./bundle-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
+export type { AutomationOps } from "./automation-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
 /** What the core tells the window while it runs. */
@@ -142,6 +144,7 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    AutomationOps,
     RescueOps,
     AgentModeOps,
     BatchOps,

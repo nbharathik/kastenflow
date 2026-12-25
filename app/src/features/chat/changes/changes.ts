@@ -39,7 +39,7 @@ export async function loadChanges(chat: string): Promise<ChangesView> {
 }
 
 /** Lists, open boards, open decks and open diagrams (an editor open on one loads what was written) take in what was written. */
-function wrote(paths: string[]): void {
+export function wrote(paths: string[]): void {
   const notes = paths.filter((p) => isPagePath(p));
   if (notes.length > 0) void useWorkspace.getState().filesChanged(notes);
   boardFilesChanged(paths);

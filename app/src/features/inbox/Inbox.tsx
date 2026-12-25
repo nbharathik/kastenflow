@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { dayFrom } from "../../lib/dates";
+import { WaitingLater } from "../automations/WaitingLater";
 import { useWorkspace } from "../workspace/store";
 import { inboxCards } from "../workspace/tree";
 import { Capture } from "../workspace/views/Capture";
@@ -52,6 +53,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
         Catch thoughts here, then give each a home: a project, a board, a tag, or the trash when it is done.
         {later > 0 && !triage ? ` ${later} put off until later.` : ""}
       </p>
+      {!triage && <WaitingLater />}
       {triage ? (
         <Triage cards={queue} onExit={() => setTriage(false)} />
       ) : (
