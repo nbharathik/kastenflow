@@ -2,6 +2,7 @@ import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEf
 
 import { DOCK_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
 import { AiPanel } from "../panels/ai/AiPanel.tsx";
+import { EASE, moveMs, play } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { DockName, EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
@@ -12,15 +13,6 @@ import "./dock.css";
 
 const KEY_STEP = 16;
 const KEY_STEP_BIG = 64;
-
-/** An editor at least this wide keeps the side panel and the column open together; a narrower one shows the one opened last. */
-export const BOTH_FROM = 1280;
-
-/** Whether the editor around `node` is too narrow for the side panel and the column at once. */
-export const tooNarrowForBoth = (node: Element | null): boolean => {
-  const editor = node?.closest(".ks-editor");
-  return editor instanceof HTMLElement && editor.clientWidth > 0 && editor.clientWidth < BOTH_FROM;
-};
 
 const TABS: { name: DockName; label: string; icon: IconName }[] = [
   { name: "ai", label: "Assistant", icon: "sparkles" },
@@ -33,9 +25,8 @@ export function dockTabs(session: EditorSession): typeof TABS {
 }
 
 /**
- * The tall column at the right edge of the editor, from the top of the window to the bottom, the way a chat sits beside a page: the
- * assistant and the deck notes, which are read and written in and want the height. It stands beside the side panel (format options,
- * themes…), so both can be open on a wide screen. Its left edge is a handle: drag it, use the arrow keys, or double click for the usual width.
+ * The column for the assistant and the deck notes, which are read and written in and may be wider than a panel. It stands in the same place
+ * as the side panel (format options, themes…), and the two take turns. Its left edge is a handle: drag it, use the arrow keys, or double click for the usual width.
  */
 export function RightDock({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
   const dock = useUiValue(ui, (state) => state.dock);
@@ -53,13 +44,12 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
   // Notes asked for where the host keeps none: nothing to show.
   const shown = dock === "notes" && !Notes ? null : dock;
 
-  // Opened in a narrow editor: the side panel makes way, so the slide keeps its room.
-  const before = useRef(shown);
+  // It comes in as the panel does.
+  const was = useRef(shown);
   useLayoutEffect(() => {
-    const was = before.current;
-    before.current = shown;
-    if (shown !== null && was === null && ui.state.panel !== null && tooNarrowForBoth(aside.current)) ui.openPanel(null);
-  }, [shown, ui]);
+    if (shown !== null && was.current === null && aside.current) play(aside.current, [{ opacity: 0, transform: "translateX(8px)" }, {}], { duration: moveMs(aside.current), easing: EASE });
+    was.current = shown;
+  }, [shown]);
 
   if (shown === null) return null;
   const tabs = dockTabs(session);
@@ -129,6 +119,7 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
             type="button"
             role="tab"
             data-dock={tab.name}
+            data-side-head={shown === tab.name ? "" : undefined}
             className="ks-btn ks-dock-tab"
             aria-selected={shown === tab.name}
             onClick={() => ui.openDock(tab.name)}

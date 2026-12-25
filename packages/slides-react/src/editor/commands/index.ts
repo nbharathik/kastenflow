@@ -27,6 +27,7 @@ import { paintCommands } from "./paint.ts";
 import { presentCommands } from "./present.ts";
 import { regionCommands } from "./region-commands.ts";
 import { reviewCommands } from "./review.ts";
+import { seeAsCommands } from "../see-as/commands.ts";
 import { slideCommands } from "./slides.ts";
 import { stepsCommands } from "./steps.ts";
 import { tableCommands } from "./table.ts";
@@ -68,6 +69,7 @@ const ALL: Command[] = [
   ...layoutCommands,
   ...aidsCommands,
   ...lintCommands,
+  ...seeAsCommands,
   ...agentCommands,
   ...reviewCommands,
   ...extraCommands,
@@ -134,7 +136,7 @@ export function dispatchKey(event: KeyboardEvent, context: CommandContext, area:
     const scope: KeyScope = command.scope ?? "global";
     if (area === "field") return command.inFields === true && notTyping;
     if (area === "text") return scope === "global" && notTyping;
-    return scope === "global" || scope === area || (area === "stage" && scope === "canvas");
+    return scope === "global" || scope === area || (area === "stage" && scope === "canvas") || (scope === "slides" && (area === "stage" || area === "filmstrip"));
   });
   const command = usable.find((candidate) => isEnabled(candidate, context));
   if (!command) return false;

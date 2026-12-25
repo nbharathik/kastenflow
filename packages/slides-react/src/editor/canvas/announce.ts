@@ -24,3 +24,12 @@ export function selectionLine(element: Element, place: number, count: number): s
   if (room < 2) return head;
   return `${head}: ${words.length > room ? `${words.slice(0, room - 1).trimEnd()}…` : words}`;
 }
+
+/** What is said once arrow keys have moved things: "Text box moved to 120, 80", or for several the top left corner of them all. Nothing when none has a place. */
+export function movedLine(elements: readonly Element[], boxOf: (element: Element) => { x: number; y: number } | null): string {
+  const boxes = elements.flatMap((element) => boxOf(element) ?? []);
+  if (boxes.length === 0) return "";
+  const x = Math.round(Math.min(...boxes.map((box) => box.x)));
+  const y = Math.round(Math.min(...boxes.map((box) => box.y)));
+  return `${describe(elements)} moved to ${x}, ${y}`;
+}

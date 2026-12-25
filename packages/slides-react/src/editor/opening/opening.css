@@ -1,0 +1,30 @@
+/* The editor's window while a deck opens: the same areas in the same colours, empty, with the slide in its place. */
+.ks-opening-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ks-opening-top {
+  box-sizing: border-box;
+}
+.ks-opening-strip,
+.ks-opening-side {
+  flex: none;
+  box-sizing: border-box;
+  background: var(--ks-panel);
+}
+.ks-opening-strip {
+  border-right: 1px solid var(--ks-line);
+}
+.ks-opening-side {
+  border-left: 1px solid var(--ks-line);
+}
+.ks-opening-foot {
+  flex: none;
+  box-sizing: border-box;
+  border-top: 1px solid var(--ks-line);
+  background: var(--ks-canvas);
+}

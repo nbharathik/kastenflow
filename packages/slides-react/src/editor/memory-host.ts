@@ -4,7 +4,7 @@ import type { RehearsalStore } from "../present/rehearsal-store.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { DecksHost } from "./decks-host.ts";
-import type { AiPanelProps, AiStatusSource, DeliveredFile, HostImage, ImageEdit, ImageUse, SaveOutcome, SlidesHost } from "./host.ts";
+import type { AiPanelProps, AiStatusSource, DeliveredFile, HostImage, ImageEdit, ImageUse, NoticeUndo, SaveOutcome, SlidesHost } from "./host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
@@ -21,6 +21,8 @@ export class MemoryHost implements SlidesHost {
   readonly saves: string[] = [];
   readonly delivered: DeliveredFile[] = [];
   readonly notices: string[] = [];
+  /** The Undo of the last notice, when it had one. */
+  lastUndo: NoticeUndo | null = null;
   private readonly stored = new Map<string, { image: HostImage; url: string; bytes: Uint8Array }>();
   /** What the next save answers. */
   answer: SaveOutcome = { status: "saved" };
@@ -131,7 +133,8 @@ export class MemoryHost implements SlidesHost {
     this.download?.(file);
   }
 
-  notify(message: string): void {
+  notify(message: string, how?: "failed" | NoticeUndo): void {
     this.notices.push(message);
+    this.lastUndo = typeof how === "object" ? how : null;
   }
 }

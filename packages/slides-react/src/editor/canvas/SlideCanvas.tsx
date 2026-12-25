@@ -31,11 +31,13 @@ import { CommentMarkers } from "../comments/CommentMarkers.tsx";
 import { DiagramBadges } from "./DiagramBadges.tsx";
 import { DistanceLabels, useAltHeld } from "./DistanceLabels.tsx";
 import { useEdgeScroll } from "./edge-scroll.ts";
+import { slideFit } from "./fit.ts";
 import { GestureLayer } from "./GestureLayer.tsx";
 import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
 import { selectionLine } from "./announce.ts";
+import { SlideVoice, STAGE_WORDS } from "./SlideVoice.tsx";
 import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
 import { usePan } from "./pan.ts";
@@ -56,8 +58,6 @@ import { useNews } from "../../use-kept.ts";
 
 export { withOverrides };
 
-const PADDING = 48;
-
 /** The slide on its stage: drawn by the renderer, with the selection, handles and guides over it, and the text editor when a box is open. */
 export function SlideCanvas({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const state = useEditor(session);
@@ -67,7 +67,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const scaled = useRef<HTMLDivElement>(null);
   const size = useElementSize(stage);
   const { w: slideW, h: slideH } = state.deck.size;
-  const fit = Math.max(0.05, Math.min((size.w - PADDING) / slideW, (size.h - PADDING) / slideH));
+  const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -323,6 +323,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       tabIndex={0}
       role="application"
       aria-label="Slide"
+      {...STAGE_WORDS}
       onKeyDown={onKeyDown}
       // Two fingers zoom and carry the slide: the second takes back what the first began, and the slide's own handlers do not see them.
       onPointerDownCapture={(event) => pinch.down(event) && event.stopPropagation()}
@@ -396,6 +397,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       <div className="ks-canvas-live" role="status" aria-live="polite">
         {said}
       </div>
+      <SlideVoice session={session} />
     </div>
   );
 }

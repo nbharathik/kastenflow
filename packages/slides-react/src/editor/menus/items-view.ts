@@ -1,6 +1,7 @@
 // The View sub-menus, shared by the menu bar and the zoom button in the toolbar.
 
 import type { CommandContext } from "../commands/index.ts";
+import { LOOKS } from "../see-as/looks.ts";
 import { type Row, commandItem, plainItem } from "./build.ts";
 
 /** The zoom levels the menus offer besides "Fit" and 100%. */
@@ -28,3 +29,6 @@ export function zoomItems(ctx: CommandContext): Row[] {
 
 /** The slide editor, the outline and the grid. */
 export const viewModeItems = (ctx: CommandContext): Row[] => ["view.edit", "view.outline", "view.grid"].map((id) => commandItem(id, ctx));
+
+/** The slide as others may see it; choosing the one in use again goes back to the slide as it is. */
+export const seeAsItems = (ctx: CommandContext): Row[] => LOOKS.map(({ look }) => commandItem(`view.see-${look}`, ctx));

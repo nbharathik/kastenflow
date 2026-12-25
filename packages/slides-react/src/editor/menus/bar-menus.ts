@@ -13,7 +13,7 @@ import { layoutItems } from "./items-layout.ts";
 import { moveSlideItems, newSlidesItems, stepItems } from "./items-slide.ts";
 import { textFormatRows } from "../text-ui/items.ts";
 import { alignItems, indentItems, markItems } from "./items-text.ts";
-import { viewModeItems, zoomItems } from "./items-view.ts";
+import { seeAsItems, viewModeItems, zoomItems } from "./items-view.ts";
 
 export interface BarMenu {
   id: string;
@@ -71,7 +71,7 @@ function editItems(ctx: CommandContext): MenuItem[] {
 function viewItems(ctx: CommandContext): MenuItem[] {
   const { present } = ctx.ui.actions;
   return groups(
-    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
+    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("see-as", "See it as", seeAsItems(ctx), "eye"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
     [
       ...["view.notes", "view.filmstrip", "view.snap", "lint.badges"].map((id) => commandItem(id, ctx)),
       ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),

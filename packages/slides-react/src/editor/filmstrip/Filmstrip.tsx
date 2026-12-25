@@ -11,15 +11,17 @@ import { useNews } from "../../use-kept.ts";
 import { ArchivedSection } from "./ArchivedSection.tsx";
 import { DragBadge } from "./DragBadge.tsx";
 import { FilmstripFrame, useFilmstripWidth } from "./FilmstripGrip.tsx";
+import { keptLists } from "./kept-lists.ts";
 import { collapseSelection, jumpShown, selectEvery, stepShown } from "./keys.ts";
-import { FRAME, SECTION_H, backupWidth, entryOf, gapAt, gapShifts, hasTag, layoutFilmstrip, sectionOf, thumbHeight, thumbWidth, visibleIds } from "./model.ts";
+import { FRAME, SECTION_H, backupWidth, entryOf, foldedAt, gapAt, gapShifts, hasTag, layoutFilmstrip, sectionOf, thumbHeight, thumbWidth, visibleIds } from "./model.ts";
 import { NewSlideButton } from "./NewSlideButton.tsx";
 import { TagBar } from "./TagBar.tsx";
-import { type Drop, type Spot, useReorder } from "./reorder.ts";
+import { type Drop, type Spot, planMove, useReorder } from "./reorder.ts";
 import { openSlideMenu, pickSection, pickSlide, slidesOfSection } from "./picking.ts";
 import { useGapShifts, useLanding, useRowMotion } from "./row-motion.ts";
 import { type RowHandlers, SectionHeader, SlideRow } from "./SlideRow.tsx";
 import { useImageUrl, useThumbDeck } from "./SlideThumb.tsx";
+import { useSteadily } from "./steadily.ts";
 import { nearWindow, useScrollWindow } from "./useScrollWindow.ts";
 import "./filmstrip.css";
 
@@ -33,9 +35,10 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   const deck = useEditorValue(session, (state) => state.deck);
   const shown = useEditorValue(session, (state) => state.slideId);
   const selection = useEditorValue(session, (state) => state.slideSelection);
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = useState(() => keptLists(ui).folded);
   // A tag picked at the top lists only the slides that have it.
-  const [only, setOnly] = useState<string | null>(null);
+  const [only, setOnly] = useState(() => keptLists(ui).only);
+  useEffect(() => void Object.assign(keptLists(ui), { folded, only }), [ui, folded, only]);
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const viewport = useScrollWindow(scroller);
@@ -104,7 +107,11 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   const reorder = useReorder({ session, locate, scroller, frameOf, onDrop });
   const { drag } = reorder;
   // With slides in the hand over the list, the rows close up where they were taken from and open a gap where they would land.
-  const shifts = useMemo(() => (drag?.spot ? gapShifts(layout, new Set(drag.ids), drag.spot.gap) : null), [layout, drag]);
+  const into = useMemo(() => {
+    const folded = drag?.spot ? foldedAt(layout, drag.spot.gap) : null;
+    return folded && drag?.spot && (drag.copy || planMove(deck.slides.map((slide) => slide.id), drag.ids, drag.spot.gap).changed) ? folded : null;
+  }, [layout, deck.slides, drag]);
+  const shifts = useMemo(() => (drag?.spot ? gapShifts(layout, new Set(drag.ids), drag.spot.gap, into !== null ? "into" : drag.copy ? "copy" : "move") : null), [layout, drag, into]);
   useGapShifts(list, shifts);
   useLanding(list, landing, drag !== null);
 
@@ -140,7 +147,9 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
     const top = entry.top + bar;
     if (top < element.scrollTop + bar + margin) element.scrollTop = Math.max(0, top - bar - margin);
     else if (top + entry.height > element.scrollTop + room - margin) element.scrollTop = top + entry.height - room + margin;
-  }, [shown, layout]);
+    // Kept at once, not when the scroll is told of: an effect that runs again before that would put the list back where it was.
+    if (Math.round(element.scrollTop) !== ui.memory.filmstripScroll) ui.remember({ filmstripScroll: Math.round(element.scrollTop) });
+  }, [shown, layout, ui]);
   const unfolded = useNews();
   useEffect(() => {
     const section = sectionOf(session.state.deck, shown);
@@ -219,6 +228,10 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
 
   // ---- what is drawn
 
+  // The slides near the window have their pictures: those in it first, then the ones scrolling would meet.
+  const near = layout.entries.flatMap((entry) => (entry.kind === "slide" && nearWindow(viewport, entry.top, entry.height, AHEAD) ? [entry] : []));
+  const drawn = useSteadily([...near.filter((entry) => nearWindow(viewport, entry.top, entry.height, 0)), ...near].map((entry) => entry.id));
+
   // The sizes of a row and its thumbnail are set here once and used by the stylesheet, so they are the numbers the layout was worked out with.
   const sizes = {
     height: layout.height,
@@ -230,7 +243,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
     "--fs-bh": `${thumbHeight(deck.size, backupWidth(thumb)) + FRAME}px`,
   } as CSSProperties;
   const chosen = new Set(selection);
-  const moving = drag ? new Set(drag.ids) : null;
+  const moving = drag && !drag.copy ? new Set(drag.ids) : null;
   // A header says it is picked when the slides picked are exactly its own, two or more (one slide is only the slide shown).
   const pickedSections = new Set<string>();
   if (chosen.size > 1) {
@@ -265,7 +278,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
         ui.openContextMenu({ kind: "filmstrip", x: event.clientX, y: event.clientY });
       }}
     >
-      <TagBar session={session} deck={deck} picked={selection.length > 0 ? selection : [shown]} only={only} onOnly={setOnly} />
+      <TagBar session={session} ui={ui} deck={deck} picked={selection.length > 0 ? selection : [shown]} only={only} onOnly={setOnly} />
       <div
         ref={list}
         className={`ks-fs-list${drag ? " is-dragging" : ""}${drag?.spot ? " is-shifted" : ""}`}
@@ -291,6 +304,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
               menu={handlers.menu}
               pick={pickInSection}
               picked={pickedSections.has(entry.key)}
+              into={into === entry.key}
             />
           ) : (
             <SlideRow
@@ -303,7 +317,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
               shown={entry.id === shown}
               selected={chosen.has(entry.id)}
               dragging={moving?.has(entry.id) ?? false}
-              thumb={nearWindow(viewport, entry.top, entry.height, AHEAD)}
+              thumb={drawn.has(entry.id)}
               width={thumb}
               imageUrl={imageUrl}
               domId={`${prefix}${entry.id}`}

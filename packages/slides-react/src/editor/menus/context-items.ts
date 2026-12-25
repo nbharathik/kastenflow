@@ -110,7 +110,7 @@ const slideItems = (ctx: CommandContext): MenuItem[] =>
     ],
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
     [commandItem("edit.select-all", ctx, { label: "Select all slides" })],
-    [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx)],
+    [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), commandItem("slide.tag", ctx)],
     [submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up"), commandItem("slide.layout", ctx), commandItem("slide.background", ctx)],
     [commandItem("slide.save-as-layout", ctx), commandItem("slide.reset-layout", ctx)],
     [commandItem("slide.add-section", ctx), commandItem("slide.rename-section", ctx), commandItem("slide.remove-section", ctx)],

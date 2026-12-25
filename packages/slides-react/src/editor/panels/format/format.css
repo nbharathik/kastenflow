@@ -99,6 +99,13 @@
 .ks-sp-row.is-wide .ks-sp-control {
   display: block;
 }
+/* A choice with a number after it: the number goes to the next line before the choice is too narrow to read. */
+.ks-sp-control:has(> .ks-sp-select):has(> .ks-sp-short) {
+  flex-wrap: wrap;
+}
+.ks-sp-control:has(> .ks-sp-short) > .ks-sp-select {
+  flex-basis: 72px;
+}
 .ks-sp-cluster {
   display: flex;
   align-items: center;
@@ -107,8 +114,25 @@
 
 .ks-sp-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 10px;
+}
+/* Two numbers to a line fit a narrow panel: the box gives way, never the unit after it. */
+.ks-sp-grid .ks-sp-short,
+.ks-sp-grid .ks-field {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.ks-sp-grid .ks-field-label {
+  flex: none;
+}
+.ks-sp-grid .ks-field .ks-input {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 72px;
+  padding: 0 6px;
 }
 .ks-sp-grid .ks-field-label {
   min-width: 1.4em;
@@ -194,7 +218,7 @@
 .ks-sp-color {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   max-width: 100%;
   min-width: 0;
   height: 28px;
@@ -231,6 +255,15 @@
 }
 .ks-sp-color .ks-icon {
   color: var(--ks-faint);
+}
+
+/* With a button after it there is room for the name or the arrow, and the name says more. */
+.ks-sp-control:has(> .ks-text-btn) > .ks-sp-color .ks-icon {
+  display: none;
+}
+.ks-sp-control > .ks-sp-color ~ .ks-text-btn {
+  flex: none;
+  padding: 0 8px;
 }
 
 /* A slider with its value beside it. */
@@ -286,6 +319,6 @@
 
 /* The panel is narrow: a row of choices with words on them takes a little less room. */
 .ks-sp-body .ks-seg {
-  min-width: 28px;
-  padding: 0 6px;
+  min-width: 26px;
+  padding: 0 5px;
 }

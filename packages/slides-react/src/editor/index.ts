@@ -10,7 +10,7 @@ export type { BrandHost, BrandScope } from "./brand/brand-host.ts";
 export type { JournalEntry, RecoveryJournal } from "./recovery/journal.ts";
 export { useOrphanKeys } from "./focus/orphan-keys.ts";
 export type { PreviewMode, PreviewPlace, PreviewRect, WebPreviewEvent, WebPreviewHandle, WebPreviewHost, WebPreviewState } from "./web-preview-host.ts";
-export type { AiPanelProps, AiStatus, AiStatusSource, DeckFavourite, DeliveredFile, DiagramPicture, FrameVerdict, HostImage, HostPage, HostPageSection, HostPageText, ImageEdit, ImageUse, OpenPageWay, PagePanelProps, PresentScreens, SaveOutcome, ScreenInfo, SlidesHost } from "./host.ts";
+export type { AiPanelProps, AiStatus, AiStatusSource, DeckFavourite, DeliveredFile, DiagramPicture, FrameVerdict, HostImage, HostPage, HostPageSection, HostPageText, ImageEdit, ImageUse, NoticeUndo, OpenPageWay, PagePanelProps, PresentScreens, SaveOutcome, ScreenInfo, SlidesHost } from "./host.ts";
 export { LayoutPicker } from "./layouts/LayoutPicker.tsx";
 export type { LayoutPickerProps } from "./layouts/LayoutPicker.tsx";
 export { LayoutThumb } from "./layouts/LayoutThumb.tsx";
@@ -20,6 +20,9 @@ export type { ScriptApplied, ScriptError, ScriptFile, ScriptRun, ScriptsHost } f
 export type { CodeError, GeneratorLibraryEntry, GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust, InputText, Program as CodePictureProgram } from "./code-picture/types.ts";
 export { STARTERS as CODE_PICTURE_STARTERS } from "./code-picture/starters.ts";
 export type { TemplateInfo, TemplatesHost } from "./layouts/templates-host.ts";
+export { OpeningDeck } from "./opening/OpeningDeck.tsx";
+export type { OpeningDeckProps } from "./opening/OpeningDeck.tsx";
+export { warmUpWhenIdle } from "./warm-up.ts";
 export { MemoryHost } from "./memory-host.ts";
 export { followReferences } from "./session/references.ts";
 export { EditorSession } from "./session/session.ts";

@@ -10,9 +10,9 @@ import { isFlagMap, isNumber, readStored, writeStored } from "./storage.ts";
 export type Density = "comfortable" | "compact";
 
 /** The side panel's width: what it is at first, and the least and most it may be. */
-export const PANEL_WIDTH = { start: 320, min: 264, max: 640 } as const;
+export const PANEL_WIDTH = { start: 250, min: 240, max: 640 } as const;
 
-/** The column at the right (the assistant, the deck notes): wider, since it is read and written in. */
+/** The column in the panel's place (the assistant, the deck notes): wider, since it is read and written in. */
 export const DOCK_WIDTH = { start: 400, min: 300, max: 960 } as const;
 
 export interface ChromeState {

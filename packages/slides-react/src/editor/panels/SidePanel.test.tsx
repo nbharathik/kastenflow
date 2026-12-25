@@ -7,28 +7,23 @@ import { SidePanel } from "./SidePanel.tsx";
 
 afterEach(cleanup);
 
-const tab = (name: string) => screen.getByRole("tab", { name });
+/** The head of the panel, which says which one it is and opens the menu of the others. */
+const head = () => document.querySelector<HTMLElement>("[data-side-head]")!;
+const rows = () => screen.getAllByRole("menuitem");
 
 describe("SidePanel", () => {
-  it("has a tab for format options, themes, transitions, steps, comments, accessibility, design ideas and the undo history, and shows the one that is open", async () => {
+  it("says which panel it is, and has every other one in the menu of its name", async () => {
     const kit = await mount({ panel: "format" });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Format options", "Themes", "Transitions", "Steps", "Comments", "Accessibility", "Design ideas", "Undo history"]);
-    expect(tab("Format options").getAttribute("aria-selected")).toBe("true");
-    fireEvent.click(tab("Steps"));
+    expect(head().textContent).toBe("Format options");
+    expect(screen.getByRole("region", { name: "Format options" })).toBeTruthy();
+    expect([head().getAttribute("aria-haspopup"), head().getAttribute("aria-expanded")]).toEqual(["menu", "false"]);
+    fireEvent.click(head());
+    expect(head().getAttribute("aria-expanded")).toBe("true");
+    expect(rows().map((row) => row.textContent)).toEqual(["Themes", "Transitions", "Steps", "Comments", "Accessibility", "Design ideas", "Undo history", "Before you present"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Steps" }));
     expect(kit.ui.state.panel).toBe("steps");
-    expect(tab("Steps").getAttribute("aria-selected")).toBe("true");
-    expect(tab("Format options").getAttribute("aria-selected")).toBe("false");
-    fireEvent.click(tab("Format options"));
-    expect(kit.ui.state.panel).toBe("format");
-  });
-
-  it("stays open beside the assistant in the column at the right", async () => {
-    const kit = await mount({ panel: "format", dock: "ai" });
-    expect(screen.getByRole("complementary", { name: "Side panel" })).toBeTruthy();
-    expect(screen.getByRole("complementary", { name: "Assistant" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(kit.ui.state.dock).toBeNull();
-    expect(kit.ui.state.panel).toBe("format");
+    expect(head().textContent).toBe("Steps");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("closes with its button", async () => {
@@ -37,49 +32,50 @@ describe("SidePanel", () => {
     expect(kit.ui.state.panel).toBeNull();
   });
 
-  it("keeps its close button outside the row of tabs, which scrolls when it is too narrow for them all", async () => {
-    await mount({ panel: "history" });
-    const row = screen.getByRole("tablist");
-    expect(within(row).getAllByRole("tab")).toHaveLength(8);
-    expect(row.contains(screen.getByRole("button", { name: "Close panel" }))).toBe(false);
+  it("shuts the menu with a second press on the name", async () => {
+    await mount({ panel: "format" });
+    const press = () => {
+      fireEvent.pointerDown(head());
+      fireEvent.click(head(), { detail: 1 });
+    };
+    press();
+    expect(screen.getByRole("menu", { name: "Other panels" })).toBeTruthy();
+    press();
+    expect(screen.queryByRole("menu")).toBeNull();
+    press();
+    expect(screen.getByRole("menu", { name: "Other panels" })).toBeTruthy();
   });
 
-  it("moves between the tabs with the arrow keys", async () => {
+  it("is worked from the keyboard: Down opens the menu on its first row, a pick gives the keys to the head again, and so does Escape", async () => {
     const kit = await mount({ panel: "format" });
-    fireEvent.keyDown(tab("Format options"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("themes");
-    fireEvent.keyDown(tab("Themes"), { key: "ArrowRight" });
+    head().focus();
+    fireEvent.keyDown(head(), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(rows()[0]);
+    fireEvent.keyDown(rows()[0]!, { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toBe("Transitions");
+    fireEvent.click(document.activeElement!);
     expect(kit.ui.state.panel).toBe("transitions");
-    fireEvent.keyDown(tab("Transitions"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("steps");
-    fireEvent.keyDown(tab("Steps"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("comments");
-    fireEvent.keyDown(tab("Comments"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("access");
-    fireEvent.keyDown(tab("Accessibility"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("ideas");
-    fireEvent.keyDown(tab("Design ideas"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("history");
-    fireEvent.keyDown(tab("Undo history"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("format");
-    fireEvent.keyDown(tab("Format options"), { key: "ArrowLeft" });
-    expect(kit.ui.state.panel).toBe("history");
+    expect(document.activeElement).toBe(head());
+    fireEvent.keyDown(head(), { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(head());
+    expect(kit.ui.state.panel).toBe("transitions");
   });
 
-  it("shows the steps tab: the builds on top and the grid of the slide's elements under them", async () => {
+  it("shows the steps: the builds on top and the grid of the slide's elements under them", async () => {
     await mount({ panel: "steps", elements: [shape("rect", { x: 10, y: 10, w: 100, h: 50 })] });
-    const panel = screen.getByRole("tabpanel");
+    const panel = screen.getByRole("region", { name: "Steps" });
     for (const name of ["Reveal one by one", "Walk through", "Spotlight", "Clear steps"]) expect(within(panel).getByRole("button", { name })).toBeTruthy();
     expect(within(panel).getByRole("grid", { name: "Steps of this slide" })).toBeTruthy();
     expect(sections(), "the folding sections belong to Format options").toEqual([]);
   });
 
-  it("shows the comments tab: a place to write one, and a quiet word when the deck has none", async () => {
+  it("shows the comments: a place to write one, and a quiet word when the deck has none", async () => {
     await mount({ panel: "comments" });
-    const panel = screen.getByRole("tabpanel");
+    const panel = screen.getByRole("region", { name: "Comments" });
     expect(within(panel).getByRole("textbox", { name: "Comment" })).toBeTruthy();
     expect(panel.textContent).toContain("No comments yet");
-    expect(tab("Comments").getAttribute("aria-selected")).toBe("true");
   });
 
   it("follows the selection: the slide's options, then an element's, and back", async () => {
@@ -116,7 +112,7 @@ describe("folding sections", () => {
     expect(title("Fill").getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("keeps them while another tab is shown", async () => {
+  it("keeps them while another panel is shown", async () => {
     const kit = await mount({ elements: [shape("rect", { x: 10, y: 10, w: 100, h: 50 })] });
     fireEvent.click(title("Position"));
     edit(() => kit.ui.openPanel("steps"));

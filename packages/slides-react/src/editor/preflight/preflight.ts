@@ -24,7 +24,7 @@ const AT_ONCE = 8;
 const nameOf = (path: string): string => path.split(/[\\/]/).pop() || path;
 
 /** Whether the host holds a picture: true or false when it can tell, undefined when it cannot (it gives an address for any path). */
-async function holds(host: SlidesHost, path: string): Promise<boolean | undefined> {
+export async function holds(host: SlidesHost, path: string): Promise<boolean | undefined> {
   if (host.readImage) {
     try {
       return (await host.readImage(path)) !== undefined;

@@ -1,5 +1,5 @@
 import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
-import { type JSX, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { defaultActions } from "./actions.ts";
 import { readyWhenNew } from "./canvas/ready.ts";
@@ -13,17 +13,21 @@ import { useOrphanKeys } from "./focus/orphan-keys.ts";
 import { useTakeKeys } from "./focus/take-keys.ts";
 import { watchFullScreen } from "./full-screen.ts";
 import type { SlidesHost } from "./host.ts";
-import { useRoom } from "./chrome/room.ts";
+import { filmstripShown, useRoom } from "./chrome/room.ts";
+import { ShowFilmstrip } from "./chrome/ShowFilmstrip.tsx";
 import { useChromeValue } from "./chrome/chrome.ts";
 import { ContextMenus } from "./menus/ContextMenus.tsx";
 import { NotesPane } from "./notes/NotesPane.tsx";
 import { Filmstrip } from "./filmstrip/Filmstrip.tsx";
 import { Gallery, Grid, Outline, usePreloadParts } from "./lazy-parts.tsx";
+import { OpeningWords } from "./opening/OpeningDeck.tsx";
+import { noteFrame } from "./opening/place.ts";
 import { PanelHost } from "./panels/PanelHost.tsx";
 import { RightDock } from "./dock/RightDock.tsx";
 import { RecoveryHost } from "./recovery/RecoveryHost.tsx";
 import { DeckFonts } from "./fonts/DeckFonts.tsx";
 import { EditorWebPreview } from "./preview/EditorWebPreview.tsx";
+import { useSeeAs } from "./see-as/useSeeAs.tsx";
 import { EditorSession, type SessionOptions } from "./session/session.ts";
 import { followTitle } from "./titlebar/follow-title.ts";
 import { TitleBar } from "./titlebar/TitleBar.tsx";
@@ -68,6 +72,8 @@ export interface SlidesEditorProps {
   initialUi?: Partial<UiSnapshot> | undefined;
   /** Called with the window's state each time it changes (and only then), for the host to keep. */
   onUiChange?(snapshot: UiSnapshot): void;
+  /** What stands here while the engine loads, such as an `OpeningDeck` with the slide in its place. Left out, words that say so once the wait is long enough to notice. */
+  placeholder?: ReactNode;
 }
 
 /** An open deck: its session (the engine, the undo, what waits to be saved) and how its window stands; or why it would not open. */
@@ -76,7 +82,7 @@ type Opened = { session: EditorSession; ui: EditorUi; failed?: undefined } | { f
 const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** The whole deck editor: menus, toolbar, filmstrip, the slide, notes and panels. */
-export function SlidesEditor({ text, host, actions, onSession, onError, theme, className = "", autoFocus, focusKey, routeOrphanKeys, initialUi, onUiChange }: SlidesEditorProps): JSX.Element {
+export function SlidesEditor({ text, host, actions, onSession, onError, theme, className = "", autoFocus, focusKey, routeOrphanKeys, initialUi, onUiChange, placeholder }: SlidesEditorProps): JSX.Element {
   // Whether the engine's code is here; false while it loads.
   const [loaded, setLoaded] = useState(false);
   const [broken, setBroken] = useState<string | null>(null);
@@ -123,6 +129,9 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
   // A session that has ended is never drawn with: its engine is gone.
   const made = opened && opened.failed === undefined && !opened.session.ended ? opened : null;
 
+  // The window is drawn in small pieces, between which the page answers, and the placeholder stands until it is whole.
+  const drawn = useDeferredValue(made, null);
+
   // Put away or closing: what waits to be saved is written now, the words in an open box too.
   useEffect(() => {
     if (!made) return;
@@ -161,10 +170,11 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
       </div>
     );
   }
-  if (!made) {
+  if (!made || drawn !== made) {
+    if (placeholder) return <>{placeholder}</>;
     return (
       <div className={classNames} data-theme={theme}>
-        <p className="ks-loading">Opening the deck…</p>
+        <OpeningWords />
       </div>
     );
   }
@@ -186,6 +196,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
   const view = useUiState(ui);
   const density = useChromeValue(ui, (state) => state.density);
   const context = useMemo(() => ({ session, ui }), [session, ui]);
+  const seeAs = useSeeAs(ui);
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useRoom(body, ui);
@@ -198,6 +209,13 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
     noteEditor(element);
     return () => forgetEditor(element);
   }, []);
+  // Where the slide stands is noted once the window is at rest: the next deck shows its slide there while it opens.
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const timer = setTimeout(() => noteFrame(element), 1000);
+    return () => clearTimeout(timer);
+  }, [view.notesOpen, view.filmstripOpen, view.room]);
   const keys = useTakeKeys(root, ui, autoFocus, focusKey);
 
   // Full screen: the page's own follows the mode, and leaving the editor (unmounting it) leaves full screen.
@@ -234,7 +252,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         // The buttons of the bars leave the focus where it is, so that words stay open while they are pressed. When it was outside the
         // editor (nowhere, or in another part of the app) that would leave the editor's keys dead: Undo after a press on a colour, say.
         if (!root.current?.contains(document.activeElement)) focusHome(root.current);
-        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-tabs, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
+        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-head, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
       }}
       onFocus={(event) => {
         // The editor whose own place took the focus is the one in use (an editor inside this one, the layout designer, is its own).
@@ -247,27 +265,25 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         keys.onBlur(event);
       }}
     >
-      {/* The bars, the slide and the panel in one column; the assistant and the deck notes in a tall one beside it, top to bottom. */}
-      <div className="ks-frame">
-        <div className="ks-column">
-          <header className="ks-top">
-            <TitleBar session={session} ui={ui} />
-            <Toolbar session={session} ui={ui} />
-          </header>
-          <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
-            {view.filmstripOpen && !view.room.foldFilmstrip && view.view === "edit" ? <Filmstrip session={session} ui={ui} /> : null}
-            {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
-            <main className="ks-center">
-              {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
-              {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
-              {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
-              {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
-            </main>
-            <PanelHost session={session} ui={ui} />
-            <EditorWebPreview session={session} />
-          </div>
-        </div>
+      <header className="ks-top">
+        <TitleBar session={session} ui={ui} />
+        <Toolbar session={session} ui={ui} />
+      </header>
+      <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
+        {view.view === "edit" && filmstripShown(view) ? <Filmstrip session={session} ui={ui} /> : null}
+        {view.view === "edit" && view.filmstripOpen && !filmstripShown(view) ? <ShowFilmstrip ui={ui} /> : null}
+        {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
+        <main className="ks-center" {...seeAs.props}>
+          {seeAs.chip}
+          {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
+          {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
+          {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
+          {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
+        </main>
+        {/* One place at the right, taken in turns: a panel, or the assistant and the deck notes. */}
+        <PanelHost session={session} ui={ui} />
         <RightDock session={session} ui={ui} />
+        <EditorWebPreview session={session} />
       </div>
       <Dialogs session={session} ui={ui} />
       <ContextMenus session={session} ui={ui} />
