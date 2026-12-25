@@ -296,7 +296,7 @@
 .kasten-ways {
   overflow: hidden;
   border: 1px solid var(--color-line);
-  border-radius: 14px;
+  border-radius: var(--radius-2xl);
   background: var(--color-canvas);
   box-shadow: var(--shadow-card);
 }
