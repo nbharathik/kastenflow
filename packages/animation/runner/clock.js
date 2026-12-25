@@ -23,7 +23,7 @@
   // The frame's policy allows no request, but no engine holds a peer connection to it, so these are gone from the program's world. The
   // world of a frame made inside this one is a new one: there the policy lets no script run at all (see `runner.js`). What reports on
   // the policy is gone too, because a report quotes it.
-  const WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest", "Worker", "SharedWorker", "open", "alert", "confirm", "prompt", "print"];
+  const WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "fetchLater", "WebSocketStream", "PaymentRequest", "PresentationRequest", "XMLHttpRequest", "Worker", "SharedWorker", "open", "alert", "confirm", "prompt", "print"];
   const put = (target, name, value) => {
     try {
       Object.defineProperty(target, name, { value, writable: true, configurable: true });

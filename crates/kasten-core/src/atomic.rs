@@ -41,6 +41,12 @@ pub(crate) fn sweep_stale(root: &Path) {
     }
 }
 
+/// The same in one folder and those in it, however new they are: for a
+/// folder only an op that was cut short wrote in.
+pub(crate) fn sweep_now(dir: &Path) {
+    sweep(dir, SystemTime::now() + Duration::from_secs(1), false);
+}
+
 fn sweep(dir: &Path, before: SystemTime, top: bool) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;

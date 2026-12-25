@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tabFace } from "../../shell/TabStrip";
+import { tabFace } from "../../shell/tab-face";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { currentTab, initialLayout, opensOwnTab, openTab, samePlace, setWebUrl, split, type Layout, type Place } from "../workspace/tabs";

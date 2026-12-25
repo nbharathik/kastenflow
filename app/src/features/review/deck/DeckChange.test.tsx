@@ -1,5 +1,6 @@
 import type { Slide } from "@kasten-slides/wasm";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentOp, Proposal } from "../../../lib/vault/types";
@@ -73,6 +74,19 @@ describe("a deck change as slides", () => {
     expect(within(changed!).getByLabelText("After: slide 2, Method, reworded")).toBeTruthy();
     expect(within(added!).getByText("Not in the deck yet")).toBeTruthy();
     expect(within(added!).getByLabelText("After: slide 3, Extra")).toBeTruthy();
+  });
+
+  it("stays drawn when its tab is shown again", async () => {
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <DeckChange proposal={edit(text(SIX), text(SIX.slice(4)))} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const list = await screen.findByRole("list", { name: "Slides that change" });
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(screen.getByRole("list", { name: "Slides that change" })).toBe(list);
   });
 
   it("starts with six changed slides and shows the rest on request", async () => {

@@ -10,7 +10,7 @@ use super::files::project_page;
 use super::front::{Keys, with_keys};
 use super::markdown::{link_path, relative};
 use super::plan::{Context, Head, Names, Plan, Written, clean_title, in_words, last_part};
-use super::warnings::{Told, Warn, Warnings};
+use super::warnings::{Item, Warn, Warnings};
 use crate::id::ulid_at;
 
 pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
@@ -43,8 +43,7 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
         plan.known = before.entries().clone();
     }
     tell_loose_files(plan);
-    let told = plan.warnings.told();
-    if told.is_empty() || plan.nothing_new() {
+    if plan.warnings.told().is_empty() || plan.nothing_new() {
         return;
     }
     let title = clean_title(&match &ctx.before {
@@ -60,7 +59,7 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
     let id = ulid_at(ctx.now.millis);
     let path = names.free(ctx.vault, &dir, &title, ".md");
     let links = links(plan, &path);
-    let body = body(ctx, &day, &plan.counts(), &told, &links);
+    let body = body(ctx, &day, &plan.counts(), &plan.warnings, &links);
     let keys = Keys {
         id: &id,
         title: &title,
@@ -147,9 +146,10 @@ fn body(
     ctx: &Context,
     day: &str,
     counts: &[String],
-    told: &[Told],
+    warnings: &Warnings,
     links: &HashMap<&str, String>,
 ) -> String {
+    let told = warnings.told();
     let mut out = format!(
         "What came from {} “{}” on {day}: {}. The folder itself was not changed.\n",
         ctx.kind.with_article(),
@@ -168,15 +168,18 @@ fn body(
         for t in some {
             out.push_str(&format!("\n{}\n", t.sentence));
             // What the sentence names already is not listed again.
-            if t.items.len() <= 5 && t.items.iter().all(|i| !links.contains_key(i.as_str())) {
+            let linked = |item: &Item| links.contains_key(item.about.as_str());
+            if t.items.len() <= 5 && !t.items.iter().any(linked) {
                 continue;
             }
             out.push('\n');
             for item in &t.items {
-                match links.get(item.as_str()) {
-                    Some(link) => out.push_str(&format!("- {link}\n")),
-                    None => out.push_str(&format!("- `{}`\n", item.replace('`', "'"))),
-                }
+                let words = format!("`{}`", warnings.shown(item).replace('`', "'"));
+                out.push_str(&match (links.get(item.about.as_str()), &item.words) {
+                    (Some(link), None) => format!("- {link}\n"),
+                    (Some(link), Some(_)) => format!("- {link}: {words}\n"),
+                    (None, _) => format!("- {words}\n"),
+                });
             }
         }
     }

@@ -23,7 +23,11 @@ fn the_runner_and_the_kit_are_served_to_a_generator_frame_with_the_pages_policy(
     let s = smart();
     let frame = s.rt.open_frame(ID).unwrap();
     for (file, kind, inside) in [
-        ("runner.html", "text/html; charset=utf-8", "runner.js"),
+        (
+            "runner.html",
+            "text/html; charset=utf-8",
+            "frame-src 'none'",
+        ),
         ("runner.js", "text/javascript; charset=utf-8", "__generator"),
         ("kit.js", "text/javascript; charset=utf-8", "createKit"),
         (
@@ -41,6 +45,14 @@ fn the_runner_and_the_kit_are_served_to_a_generator_frame_with_the_pages_policy(
         );
         assert_safe_headers(&response, &csp(false), file);
         assert!(text(&response).contains(inside), "{file}");
+    }
+    // The page holds them in script elements, which none of them may end.
+    for file in ["runner.js", "kit.js", "deck-kit.js"] {
+        let code = text(&get_in(&s, &frame, &format!("/{ID}/{file}"))).to_ascii_lowercase();
+        assert!(
+            !code.contains("</script") && !code.contains("<!--"),
+            "{file}"
+        );
     }
     // No network, whatever the page's own leave: the policy is the strict one.
     let policy = csp(false);
@@ -63,6 +75,9 @@ fn every_script_of_a_runner_page_has_a_word_of_its_own_answer() {
             let (_, rest) = page.split_once("script-src 'nonce-").unwrap();
             let word = rest.split_once('\'').unwrap().0.to_owned();
             assert!(!page.contains(generator::NONCE), "{file}");
+            // Whole in one answer, the runner's page inside the one that lets it go nowhere.
+            assert!(!page.contains("src=\"") && !page.contains("src=\\\""));
+            assert!(page.contains("id=\"page\"") && page.contains("__seal"));
             assert!(
                 page.contains(&format!("<script nonce=\"{word}\"")),
                 "{file}"

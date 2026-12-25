@@ -29,6 +29,12 @@ pub(crate) fn clean_title(title: &str) -> String {
     }
 }
 
+/// Whether `clean_title` takes more than spaces off a title.
+pub(crate) fn loses_marks(title: &str) -> bool {
+    let words = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    !words.is_empty() && clean_title(title) != words
+}
+
 /// Titles unique within the import, ignoring case: a title several notes
 /// want gets each one's `label` (its folder), then a number.
 pub(crate) fn unique_titles(wanted: &[(String, String)]) -> Vec<String> {

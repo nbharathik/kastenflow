@@ -32,6 +32,14 @@ export function groupIssues(slides: readonly Slide[], issues: ReadonlyMap<string
   return groups;
 }
 
+/** Whether a problem is of words that do not fit, in a text or a table that can be shared between two slides. */
+export function canSplit(slide: Slide, issue: Issue): boolean {
+  if (issue.rule !== "text-overflow" || !issue.element) return false;
+  const element = slide.elements.find((one) => one.id === issue.element);
+  if (element?.type === "table") return element.rows.length - (element.headerRow ? 1 : 0) >= 2;
+  return element?.type === "text" && element.text.paragraphs.filter((paragraph, i) => i === 0 || !paragraph.level).length >= 2;
+}
+
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** Every problem lint found in the deck, by slide. Pressing one goes to the slide and selects the element. */
@@ -110,6 +118,18 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
                       {issue.hint ? <span className="ks-lint-hint">{issue.hint}</span> : null}
                     </span>
                     <span className="ks-lint-rule">{issue.rule}</span>
+                    {canSplit(slide, issue) ? (
+                      <button
+                        type="button"
+                        className="ks-btn ks-lint-go"
+                        aria-label={`Split slide ${number} in two`}
+                        onClick={() => {
+                          if (issue.element && session.slides.split(slide.id, issue.element)) onClose();
+                        }}
+                      >
+                        Split in two
+                      </button>
+                    ) : null}
                     <button type="button" className="ks-btn ks-lint-go" aria-label={`Show on slide ${number}: ${issue.message}`} onClick={() => jump(slide, issue)}>
                       Show
                     </button>

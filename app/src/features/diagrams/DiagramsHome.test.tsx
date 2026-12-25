@@ -176,7 +176,7 @@ describe("Diagrams", () => {
     await screen.findByText("No diagrams yet");
     const file = new File([XML], "Sketch.drawio", { type: "application/octet-stream" });
     await act(async () => {
-      fireEvent.drop(screen.getByRole("heading", { name: "Diagrams" }), { dataTransfer: { files: [file], types: ["Files"] } });
+      fireEvent.drop(screen.getByText("No diagrams yet"), { dataTransfer: { files: [file], types: ["Files"] } });
     });
     await waitFor(async () => expect((await vault.diagrams()).map((d) => d.title)).toEqual(["Sketch"]));
   });

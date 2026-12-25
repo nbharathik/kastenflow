@@ -33,7 +33,9 @@ export function GlobalActions() {
         label="Quick glance"
         title={keyTitle("Quick glance: find pages and keep them beside this one", "stack")}
         size="sm"
+        data-quiet=""
         active={stackOpen}
+        aria-pressed={stackOpen}
         onClick={() => useWorkspace.getState().toggleStack()}
       />
       {busy > 0 && (

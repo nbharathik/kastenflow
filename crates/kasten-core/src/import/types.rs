@@ -68,6 +68,10 @@ pub struct ImportOptions {
     /// The new project's title; the folder's name when not given.
     #[serde(default)]
     pub project: Option<String>,
+    /// What unpacking a zip left out, as it led to another place: named with
+    /// what the folder itself leaves out.
+    #[serde(skip)]
+    pub left_out: Vec<String>,
 }
 
 /// What a bundle's import settled because the vault has the same thing already.

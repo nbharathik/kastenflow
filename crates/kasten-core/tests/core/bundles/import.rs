@@ -344,6 +344,7 @@ fn naming_a_project_does_not_change_what_a_bundle_is() {
     let options = ImportOptions {
         kind: None,
         project: Some("Elsewhere".to_owned()),
+        ..ImportOptions::default()
     };
     let planned = into.k.plan_import(&bundle.dir, &options, NOW).unwrap();
     assert_eq!(

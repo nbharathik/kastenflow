@@ -86,6 +86,22 @@ export function cornerBox(size: { w: number; h: number }, corner: Corner, slide:
   return { x: Math.round(x), y: Math.round(slide.h - CORNER.bottom - size.h), w: size.w, h: size.h };
 }
 
+/**
+ * The corner itself or, when something small stands at the foot of the slide there (its number, the name of the talk),
+ * the place beside or over that; undefined when neither is free.
+ */
+function inCorner(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner: Corner): Box | undefined {
+  const inTheWay = (box: Box): Box | undefined => obstacles.find((o) => crosses(inflate(o, 4), box));
+  const there = cornerBox(size, corner, slide);
+  const taken = inTheWay(there);
+  if (!taken) return there;
+  if (taken.y < slide.h * 0.8) return undefined;
+  const beside = { ...there, x: Math.round(corner === "bottom-right" ? taken.x - GAP / 2 - size.w : taken.x + taken.w + GAP / 2) };
+  const over = { ...there, y: Math.round(taken.y - GAP / 2 - size.h) };
+  const near = corner === "bottom-right" ? [beside, over] : [over, beside];
+  return near.find((box) => box.x >= 0 && box.x + box.w <= slide.w && box.y >= 0 && !inTheWay(box));
+}
+
 /** How far each element put over the others is moved from the one before it, so that it does not hide exactly behind it. */
 const CASCADE = 24;
 
@@ -106,11 +122,14 @@ function frameOf(slide: Size, title?: Box | null): Box {
   return { x: side, y: MARGIN.y, w: slide.w - 2 * side, h: slide.h - 2 * MARGIN.y };
 }
 
+/** The left edge of a place: exactly the frame's where it begins there, since a design's title need not stand on a whole number, else a whole number. */
+const inLine = (x: number, frame: Box): number => (x === frame.x ? x : Math.round(x));
+
 /** `boxFor` where there is room for it; null where there is not. */
 function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner, title?: Box | null): Box | null {
   if (corner) {
-    const there = cornerBox(size, corner, slide);
-    if (!obstacles.some((o) => crosses(inflate(o, 4), there))) return there;
+    const there = inCorner(size, obstacles, slide, corner);
+    if (there) return there;
   }
   const frame = frameOf(slide, title);
   const around = obstacles.map((o) => inflate(o, GAP));
@@ -120,7 +139,7 @@ function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], s
   if (!free || fits(free) < LEAST) return null;
   const w = Math.max(1, Math.round(size.w * fits(free)));
   const h = Math.max(1, Math.round(size.h * fits(free)));
-  if (title) return { x: Math.round(free.x), y: Math.round(free.y), w, h };
+  if (title) return { x: inLine(free.x, frame), y: Math.round(free.y), w, h };
   return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
 }
 
@@ -130,11 +149,12 @@ function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], s
  */
 function wideBoxFor(size: Size, least: Size, obstacles: readonly Box[], slide: Size, title: Box | null): Box | null {
   const low = { w: Math.min(size.w, least.w), h: Math.min(size.h, least.h) };
-  const free = largestFree(frameOf(slide, title), obstacles.map((o) => inflate(o, GAP)), (room) => (room.w < low.w || room.h < low.h ? 0 : Math.min(1, room.w / size.w) * Math.min(1, room.h / size.h)));
+  const frame = frameOf(slide, title);
+  const free = largestFree(frame, obstacles.map((o) => inflate(o, GAP)), (room) => (room.w < low.w || room.h < low.h ? 0 : Math.min(1, room.w / size.w) * Math.min(1, room.h / size.h)));
   if (!free || free.w < low.w || free.h < low.h) return null;
   const w = Math.round(Math.min(size.w, free.w));
   const h = Math.round(Math.min(size.h, free.h));
-  if (title) return { x: Math.round(free.x), y: Math.round(free.y), w, h };
+  if (title) return { x: inLine(free.x, frame), y: Math.round(free.y), w, h };
   return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
 }
 

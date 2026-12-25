@@ -123,6 +123,13 @@
             "string",
             "null"
           ]
+        },
+        "parts": {
+          "description": "How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one\naccent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from\nbefore there was a choice, whose parts keep the look they had.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -273,6 +280,57 @@
             "null"
           ],
           "format": "double"
+        },
+        "weight": {
+          "description": "How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It\nsays something only of a style that is `bold`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "tracking": {
+          "description": "Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "levels": {
+          "description": "The sizes, in points, of the levels below the first; a level past the end takes the last. Every\nlevel is as large as the first when there are none.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "minSize": {
+          "description": "The smallest size, in points, that \"shrink text on overflow\" sets words of this style to. It\ngoes there a step at a time. Half the size when absent.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "bulletSize": {
+          "description": "The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "bulletColor": {
+          "description": "The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tabular": {
+          "description": "Figures of one width, so numbers under each other line up.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -2011,6 +2069,14 @@
           "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
           "type": "string"
         },
+        "adjust": {
+          "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
         "text": {
           "anyOf": [
             {
@@ -2843,6 +2909,24 @@
         "lastRow": {
           "description": "The last row is set apart, as a total row is.",
           "type": "boolean"
+        },
+        "highlightColumn": {
+          "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "highlightRow": {
+          "description": "The one row, counted from 0 with the header, that is set in the accent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
@@ -4923,6 +5007,15 @@
               "type": "null"
             }
           ]
+        },
+        "highlight": {
+          "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
         }
       }
     },

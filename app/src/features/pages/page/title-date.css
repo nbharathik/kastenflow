@@ -18,20 +18,8 @@
   flex: none;
   align-items: center;
   margin-top: 3px;
-  font-size: 2.5em;
+  font-size: var(--page-title);
   line-height: 1.2;
-}
-
-@container pane (max-width: 760px) {
-  .kasten-page-date-slot {
-    font-size: var(--text-28);
-  }
-}
-
-@container pane (max-width: 480px) {
-  .kasten-page-date-slot {
-    font-size: var(--text-24);
-  }
 }
 
 .kasten-page-date {

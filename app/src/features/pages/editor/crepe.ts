@@ -3,7 +3,7 @@
 
 import type { Extension } from "@codemirror/state";
 import { Crepe } from "@milkdown/crepe";
-import { editorViewCtx } from "@milkdown/kit/core";
+import { editorViewCtx, editorViewOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
@@ -110,6 +110,10 @@ async function codeTheme(): Promise<Extension | null> {
 
 const noUploads = () => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
 
+/** What a screen reader says of the text. Tab does not leave it, so the way out is said; one only read is plain content. */
+const spoken = (editable: boolean): Record<string, string> =>
+  editable ? { role: "textbox", "aria-multiline": "true", "aria-label": "Text", "aria-description": "Escape, then Tab, leaves the text" } : {};
+
 /** Creates and mounts the editor under `root`. */
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}): Promise<Crepe> {
   const { files } = options;
@@ -161,6 +165,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page?.editable !== false) })))
     .config((ctx) => {
       if (options.links) ctx.set(linkProviderCtx.key, options.links);
       if (files) ctx.set(fileProviderCtx.key, files);

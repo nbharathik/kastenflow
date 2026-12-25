@@ -8,12 +8,13 @@
 import "../dashboard/dashboard.css";
 import "./review.css";
 
-import { useId } from "react";
+import { useId, useMemo } from "react";
 
 import { longDay } from "../../lib/dates";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { periodWords, type ReviewKind } from "./assemble";
 import { CapturesCard, DueCard, NotesCard, ProjectsCard } from "./ReviewCards";
@@ -42,25 +43,25 @@ export function ReviewScreens({ path }: { path?: string }) {
     useWorkspace.getState().toast(`Marked the ${kind} review done for today`, { label: "Undo", run: mark(before), again: mark(today) });
   };
 
+  const kinds = useMemo(
+    () => (
+      <Segmented
+        label="Kind of review"
+        value={kind}
+        onChange={(next) => useWorkspace.getState().go({ view: "reviews", path: next })}
+        choices={[
+          { value: "daily", label: "Daily" },
+          { value: "weekly", label: "Weekly" },
+        ]}
+      />
+    ),
+    [kind],
+  );
+
   return (
-    <div className="kasten-review">
-      <header className="kasten-review-head">
-        <h1>
-          <Icon name="calendar-check" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          {weekly ? "Weekly review" : "Daily review"}
-        </h1>
-        <Segmented
-          label="Kind of review"
-          value={kind}
-          onChange={(next) => useWorkspace.getState().go({ view: "reviews", path: next })}
-          choices={[
-            { value: "daily", label: "Daily" },
-            { value: "weekly", label: "Weekly" },
-          ]}
-        />
-      </header>
+    <ViewFrame title={weekly ? "Weekly review" : "Daily review"} width="page" className="kasten-review" middle={kinds}>
       <p className="kasten-review-sub">
-        {weekly ? periodWords(period) : longDay(today)}. Opening a review changes nothing: it only looks. <span className="kasten-review-last">{lastLine(kind, prefs.last[kind], today)}.</span>
+        {weekly ? periodWords(period) : longDay(today)}. <span className="kasten-review-last">{lastLine(kind, prefs.last[kind], today)}.</span>
       </p>
 
       {weekly && <Reminder />}
@@ -105,9 +106,9 @@ export function ReviewScreens({ path }: { path?: string }) {
           {done ? "Marked done today" : `Mark the ${kind} review done`}
         </Button>
         <Button onClick={() => void saveReviewAsNote(review, period, prefs.highlights)}>Save as note</Button>
-        <span className="kasten-review-foot-note">Saving writes a normal page. Marking only notes the day in this window.</span>
+        <span className="kasten-review-foot-note">Opening a review changes nothing. Saving writes a normal page, and marking only notes the day in this window.</span>
       </footer>
-    </div>
+    </ViewFrame>
   );
 }
 

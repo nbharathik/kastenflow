@@ -3,7 +3,7 @@ import type { JSX } from "react";
 
 import { colorOf } from "../../theme/index.ts";
 import { headShape, headSize, headTransform } from "../lines/heads.ts";
-import { endDirection, pathData, routePath, startDirection, trimEnd, trimStart } from "../lines/route.ts";
+import { type Ends, endDirection, pathData, routePath, startDirection, trimEnd, trimStart } from "../lines/route.ts";
 import { dashArray, shadowFilter, strokeWidthOf } from "../style.ts";
 
 /** What a line with no stroke of its own is drawn with, so that it is never invisible. */
@@ -15,6 +15,8 @@ export interface LineGraphicProps {
   route: Route | null | undefined;
   w: number;
   h: number;
+  /** The sides of the boxes a connector joins, which say how an elbow leaves and comes in. */
+  ends?: Ends;
 }
 
 /**
@@ -22,7 +24,7 @@ export interface LineGraphicProps {
  * with the arrowheads the style asks for. The element's flips are done by the
  * element around it, so a flipped line runs along the other diagonal.
  */
-export function LineGraphic({ theme, style, route, w, h }: LineGraphicProps): JSX.Element {
+export function LineGraphic({ theme, style, route, w, h, ends }: LineGraphicProps): JSX.Element {
   const stroke = style?.stroke ?? FALLBACK_STROKE;
   const width = strokeWidthOf(stroke);
   const color = colorOf(theme, stroke.color, stroke.alpha);
@@ -30,7 +32,7 @@ export function LineGraphic({ theme, style, route, w, h }: LineGraphicProps): JS
   const first = headShape(style?.startArrow, size);
   const last = headShape(style?.endArrow, size);
 
-  const whole = routePath(route, w, h);
+  const whole = routePath(route, w, h, ends);
   const [startX, startY] = startDirection(whole);
   const startFacing: [number, number] = [-startX, -startY];
   const endFacing = endDirection(whole);

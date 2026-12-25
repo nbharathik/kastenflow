@@ -39,16 +39,16 @@ async function store(holder: string, ids: string[], say: Say = useWorkspace.getS
 
 /** Stores `ids` as the order under `holder` and says so, with Undo back to the
  * order it had. */
-async function reorder(holder: NoteMeta, ids: string[], text: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+async function reorder(holder: NoteMeta, ids: string[], text: string, quiet = false, say: Say = useWorkspace.getState().toast): Promise<boolean> {
   const before = holder.childrenOrder ?? [];
   const saved = await store(holder.path, ids, say);
-  if (!saved) return false;
+  if (!saved || quiet) return saved !== null;
   const order = (n: NoteMeta) => n.childrenOrder ?? [];
   say(text, {
     label: "Undo",
     run: async (say) => (await store(holder.path, before, say)) !== null,
     fits: () => still(saved, order),
-    again: (say) => reorder({ ...holder, childrenOrder: before }, ids, text, say),
+    again: (say) => reorder({ ...holder, childrenOrder: before }, ids, text, false, say),
     fitsAgain: () => still({ ...saved, childrenOrder: before }, order),
   });
   return true;
@@ -73,8 +73,8 @@ export async function moveStep(path: string, step: -1 | 1): Promise<boolean> {
 }
 
 /** Moves the sub-page at `path` before (or with `after`, behind) the sibling
- * at `target`. */
-export async function moveBeside(path: string, target: string, after: boolean): Promise<boolean> {
+ * at `target`. `quiet` leaves the notice to what this is a part of. */
+export async function moveBeside(path: string, target: string, after: boolean, quiet = false): Promise<boolean> {
   const { notes } = useWorkspace.getState();
   const note = noteAt(notes, path);
   const beside = noteAt(notes, target);
@@ -82,5 +82,5 @@ export async function moveBeside(path: string, target: string, after: boolean): 
   if (!note?.id || !beside?.id || !found) return false;
   const ids = movedIds(found.list, note.id, beside.id, after);
   if (!ids) return false;
-  return reorder(found.holder, ids, `Moved “${titleOf(note)}” ${after ? "after" : "before"} “${titleOf(beside)}”`);
+  return reorder(found.holder, ids, `Moved “${titleOf(note)}” ${after ? "after" : "before"} “${titleOf(beside)}”`, quiet);
 }

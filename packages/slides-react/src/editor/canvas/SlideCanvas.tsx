@@ -52,6 +52,7 @@ import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
+import { useNews } from "../../use-kept.ts";
 
 export { withOverrides };
 
@@ -108,8 +109,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // The step the Steps panel or the step keys show, never past the last one the slide has.
   const previewed = view.previewStep === null ? undefined : Math.min(view.previewStep, slide.steps ?? 0);
   // A step shown belongs to the slide it was picked on.
+  const newSlide = useNews();
   useEffect(() => {
-    ui.setPreviewStep(null);
+    if (newSlide(state.slideId)) ui.setPreviewStep(null);
   }, [ui, state.slideId]);
   const shown = useMemo(() => (wide.size === 0 ? slide : withOverrides(slide, wide, state.deck.theme)), [slide, wide, state.deck.theme]);
   // A table is written in a cell at a time: the cell open is the focus of the cells picked, and the slide leaves out the words of that cell alone.

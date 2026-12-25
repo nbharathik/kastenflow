@@ -37,6 +37,14 @@ pub struct Props {
     pub all_caps: bool,
     /// Extra space between letters, in points.
     pub spacing: f64,
+    /// Whether no extra space is said as well: words in a slot of a master whose own style is
+    /// spaced would take that spacing over otherwise.
+    pub says_none: bool,
+}
+
+fn spaced(theme: &Theme) -> bool {
+    let set = |s: &slides_core::TextStyle| s.tracking.is_some_and(|t| t != 0.0);
+    theme.text_styles.values().any(set)
 }
 
 /// The size of a run in points: its own when that is a size, else its paragraph's.
@@ -142,7 +150,11 @@ pub fn props(cx: &mut Cx, style: &Style, run: &Run, opacity: f64) -> Props {
         script: run.script.clone(),
         small_caps: run.small_caps,
         all_caps: run.all_caps,
-        spacing: run.spacing.filter(|s| s.is_finite()).unwrap_or(0.0),
+        spacing: run
+            .spacing
+            .filter(|s| s.is_finite())
+            .unwrap_or(style.tracking * run_size(run, style)),
+        says_none: spaced(&cx.deck.theme),
     }
 }
 
@@ -173,7 +185,7 @@ impl Props {
         if self.all_caps || self.small_caps {
             x.attr("cap", if self.small_caps { "small" } else { "all" });
         }
-        if self.spacing != 0.0 {
+        if self.spacing != 0.0 || self.says_none {
             x.int("spc", hundredths(self.spacing).clamp(-40_000, 200_000));
         }
         if let Some(script) = &self.script {
@@ -272,6 +284,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     // The step label is the words of the page being written; without steps it keeps its own.
     let shown = match run.field.as_deref() {
         Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
+        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
         _ => run.t.clone(),
     };
     for (n, part) in breaks(&shown).into_iter().enumerate() {

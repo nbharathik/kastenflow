@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { fillScreen } from "../../../lib/fullscreen";
 import { presentAction } from "../../../lib/present-keys";
 import { Icon } from "../../../ui/Icon";
+import { presentingIn } from "../editor/sections/presenting";
 import { endPresenting, stepPresenting } from "../editor/sections/registry";
 import { usePresenting } from "./use-presenting";
 
@@ -29,13 +30,21 @@ export function PagePresenter({ root, scroller }: { root: RefObject<HTMLElement 
   // The editor presenting, which the keys and buttons ask to move on or to end.
   const editor = info?.dom ?? null;
   const [shown, setShown] = useState(false);
-  // Held for the cleanup, which must run once the page is drawn as it was.
+
+  // Where the reader is, from the scroll itself: by the time a talk is known of, the page is one slide long and has lost it.
   const place = useRef(0);
+  useEffect(() => {
+    const pane = scroller();
+    const onScroll = () => {
+      if (pane && !presentingIn(root.current)) place.current = pane.scrollTop;
+    };
+    pane?.addEventListener("scroll", onScroll, { passive: true });
+    return () => pane?.removeEventListener("scroll", onScroll);
+  }, [root, scroller]);
 
   // The screen while presenting, and the page's own place given back at the end.
   useEffect(() => {
     if (!editor) return;
-    place.current = scroller()?.scrollTop ?? 0;
     root.current?.focus({ preventScroll: true });
     let over = false;
     let giveBack: (() => void) | null = null;

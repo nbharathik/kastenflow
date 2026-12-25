@@ -7,6 +7,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, t
 import { focusIsFree } from "../../../lib/focus";
 import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
+import { presentingIn } from "../../pages/editor/sections/presenting";
 import { useWorkspace } from "../store";
 import { usePageJump, usePageJumps } from "./jump";
 import { leave } from "./left-at";
@@ -83,7 +84,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
   const spot = useRef<PageSpot>({ scroll: 0 });
   const onScroll = useCallback(
     (event: UIEvent<HTMLElement>) => {
-      if (event.target === event.currentTarget) spot.current = spotIn(event.currentTarget, bodyRoot.current);
+      // The slides of a page that is presented scroll it too: the reader's place is the one from before.
+      if (event.target === event.currentTarget && !presentingIn(bodyRoot.current)) spot.current = spotIn(event.currentTarget, bodyRoot.current);
     },
     [bodyRoot],
   );

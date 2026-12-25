@@ -15,7 +15,8 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
   const [header, setHeader] = useState<PageMeta>(() => readPageMeta(loaded.prefix));
   const committed = useRef(header.title);
   const typedTitle = useRef(header.title);
-  const [freshPage] = useState(() => !loaded.body.trim() && !header.title.trim());
+  // A page just made starts in its title. One that is read again (its tab is shown again) leaves the focus alone.
+  const [freshPage] = useState(() => loaded.keep === null && !loaded.body.trim() && !header.title.trim());
 
   const onHeader = (key: MetaKey, value: string | null) => {
     setHeader((h) => ({ ...h, [key]: value ?? "" }));

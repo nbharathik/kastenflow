@@ -49,3 +49,16 @@ export function splitOff(layout: Layout, fromId: string, tabId: string, besideId
   if (rest.panes.length < MAX_PANES) return paneBeside(rest, index, from.tab);
   return put(rest, (rest.panes[index + 1] ?? rest.panes[index - 1]!).id, from.tab, Infinity);
 }
+
+/** The pane a tab of `paneId` is sent to: the one on its right, or else on its left. */
+export function otherPane(layout: Layout, paneId: string): Pane | undefined {
+  const at = layout.panes.findIndex((p) => p.id === paneId);
+  return layout.panes[at + 1] ?? layout.panes[at - 1];
+}
+
+/** The index a tab moves to one step left (-1) or right (1), or null at the end of its row. Pinned tabs stay before the others. */
+export function stepOf(pane: Pane, tabId: string, step: -1 | 1): number | null {
+  const at = pane.tabs.findIndex((t) => t.id === tabId);
+  const beside = pane.tabs[at + step];
+  return at >= 0 && beside && beside.pinned === pane.tabs[at]!.pinned ? at + step : null;
+}

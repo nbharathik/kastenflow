@@ -1,7 +1,8 @@
 //! A bar, line or pie chart of a PowerPoint file as a chart of the deck, when its options are ones a deck's chart has: vertical
-//! clustered bars, lines, or one pie, with up to 12 series and 40 categories. Anything else stays the object it was (`raw`).
+//! bars side by side or stacked, lines, areas, or one pie or ring, with up to 12 series and 40 categories. Anything else stays the object it was (`raw`).
 
-use slides_core::{ChartEl, ChartKind, ChartSeries, Element, Extra, Style};
+use serde_json::json;
+use slides_core::{ChartEl, ChartKind, ChartSeries, ChartShape, Element, Extra, Style};
 
 use super::base::{Nv, base_of};
 use super::frame::Frame;
@@ -18,7 +19,9 @@ const PALETTE: [&str; 6] = [
 /// What a chart part says, in the terms of a deck's chart.
 #[derive(Debug, PartialEq)]
 pub struct Read {
-    pub kind: ChartKind,
+    pub shape: ChartShape,
+    /// How much of a ring is empty.
+    pub hole: Option<f64>,
     pub title: Option<String>,
     pub categories: Vec<String>,
     /// Name, colour (None for the one the deck would give it), and numbers.
@@ -82,26 +85,31 @@ pub fn parse(root: &Node, colors: &ColorCx<'_>) -> Option<Read> {
     let [node] = kinds.as_slice() else {
         return None;
     };
-    let kind = match node.name.as_str() {
-        "c:barChart" => {
-            if node.child("c:barDir")?.attr("val") != Some("col")
-                || !matches!(grouping(node), None | Some("clustered"))
-            {
-                return None;
-            }
-            ChartKind::Bar
-        }
-        "c:lineChart" if matches!(grouping(node), None | Some("standard")) => ChartKind::Line,
-        "c:pieChart" => ChartKind::Pie,
+    let shape = match (node.name.as_str(), grouping(node)) {
+        ("c:barChart", _) if node.child("c:barDir")?.attr("val") != Some("col") => return None,
+        ("c:barChart", None | Some("clustered")) => ChartShape::Columns,
+        ("c:barChart", Some("stacked")) => ChartShape::StackedColumns,
+        ("c:lineChart", None | Some("standard")) => ChartShape::Lines,
+        ("c:areaChart", None | Some("standard")) => ChartShape::Areas,
+        ("c:areaChart", Some("stacked")) => ChartShape::StackedAreas,
+        ("c:pieChart", _) => ChartShape::Pie,
+        ("c:doughnutChart", _) => ChartShape::Doughnut,
         _ => return None,
     };
+    let hole = (shape == ChartShape::Doughnut).then(|| {
+        let share = node.child("c:holeSize").and_then(|h| h.int("val"));
+        share.map_or(0.5, |v| (v as f64 / 100.0).clamp(0.1, 0.9))
+    });
+    let kind = shape.fields().0;
     let sers: Vec<&Node> = node.children_named("c:ser").collect();
     let wanted = if kind == ChartKind::Pie {
         1
     } else {
         sers.len()
     };
-    if sers.is_empty() || sers.len() > MOST_SERIES {
+    // A ring in a ring is one a deck's chart has no room for.
+    let rings = shape == ChartShape::Doughnut && sers.len() > 1;
+    if sers.is_empty() || sers.len() > MOST_SERIES || rings {
         return None;
     }
     let categories = points(cache(sers[0].child("c:cat")?)?, MOST_CATEGORIES + 1);
@@ -155,7 +163,8 @@ pub fn parse(root: &Node, colors: &ColorCx<'_>) -> Option<Read> {
         words(t, &mut title);
     }
     Some(Read {
-        kind,
+        shape,
+        hole,
         title: Some(title.trim().to_owned()).filter(|t| !t.is_empty()),
         categories,
         series,
@@ -196,13 +205,23 @@ pub fn element(
     let Some(read) = parse(&doc.root, &cx.colors()) else {
         return false;
     };
+    let (kind, mark, stacked, _) = read.shape.fields();
+    // Columns, lines and a pie are said by their kind alone.
+    let spec = mark.and_then(|mark| {
+        serde_json::from_value(json!({
+            "mark": mark,
+            "innerRadius": read.hole,
+            "encoding": stacked.then(|| json!({ "y": { "stack": true } })),
+        }))
+        .ok()
+    });
     let base = base_of(cx, nv, frame, None, Style::default());
     cx.warn_slide(
         "a PowerPoint chart was read as a chart of the deck: its numbers, names and series colours are kept, its other styling is not",
     );
     out.push(Element::Chart(ChartEl {
         base,
-        kind: read.kind,
+        kind,
         title: read.title,
         categories: read.categories,
         series: read
@@ -219,7 +238,7 @@ pub fn element(
             .collect(),
         labels: read.labels,
         legend: read.legend,
-        spec: None,
+        spec,
         extra: Extra::new(),
     }));
     true
@@ -258,7 +277,7 @@ mod tests {
     #[test]
     fn a_clustered_column_chart_is_read_with_its_names_numbers_and_labels() {
         let r = read(BAR).unwrap_or_else(|| panic!("a chart"));
-        assert_eq!(r.kind, ChartKind::Bar);
+        assert_eq!(r.shape, ChartShape::Columns);
         assert_eq!(r.title.as_deref(), Some("Sales"));
         assert_eq!(r.categories, ["Q1", "Q2"]);
         assert_eq!(r.series[0].0, "North");
@@ -275,7 +294,19 @@ mod tests {
             None,
             "horizontal bars"
         );
-        assert_eq!(read(&BAR.replace("clustered", "stacked")), None);
+        assert_eq!(read(&BAR.replace("clustered", "percentStacked")), None);
         assert_eq!(read(&BAR.replace("c:barChart", "c:areaChart")), None);
+    }
+
+    #[test]
+    fn stacked_columns_and_a_ring_are_read_as_what_they_are() {
+        let stacked = read(&BAR.replace("clustered", "stacked")).map(|r| r.shape);
+        assert_eq!(stacked, Some(ChartShape::StackedColumns));
+        let ring = BAR.replace("c:barChart", "c:doughnutChart").replace(
+            "</c:doughnutChart>",
+            r#"<c:holeSize val="62"/></c:doughnutChart>"#,
+        );
+        let ring = read(&ring).map(|r| (r.shape, r.hole));
+        assert_eq!(ring, Some((ChartShape::Doughnut, Some(0.62))));
     }
 }

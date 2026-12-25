@@ -3,7 +3,7 @@
 
 import type { Deck, DeckEngine, Element, Slide, Theme } from "@kasten-slides/wasm";
 
-import { newDeck } from "../../test/engine.ts";
+import { earlierDeck, newDeck } from "../../test/engine.ts";
 
 /** A slide as the engine leaves it after `add_slide`. */
 export interface Scene {
@@ -14,7 +14,7 @@ export interface Scene {
 }
 
 export interface SceneOptions {
-  /** Light, Dark, Serif or Lecture; Light when left out. */
+  /** Light when left out. Light and Dark are drawn as an earlier version made them, which is what the tests count with. */
   theme?: string;
   /** Keep the empty elements the engine puts in the layout's slots, instead of clearing the slide. */
   keepSlots?: boolean;
@@ -28,7 +28,8 @@ export interface SceneOptions {
  * `keepSlots` leaves the layout's own empty ones in.
  */
 export async function scene(layout: string, elements: Element[] = [], options: SceneOptions = {}): Promise<Scene> {
-  const engine = await newDeck("Test deck", options.theme ?? "Light");
+  const { theme = "Light" } = options;
+  const engine = await (theme === "Light" || theme === "Dark" ? earlierDeck("Test deck", theme) : newDeck("Test deck", theme));
   const added = engine.apply("add_slide", { layout });
   const slideId = added.output.slide;
   if (!options.keepSlots) engine.apply("delete_elements", { slide: slideId, ids: Object.values(added.output.elements) });

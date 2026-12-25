@@ -20,9 +20,11 @@ interface TabsProps<T extends string> {
   value: T;
   tabs: readonly TabItem<T>[];
   onChange: (value: T) => void;
+  /** Ties each tab to its panel: the tab is `<ids>-tab-<value>`, the panel `<ids>-panel-<value>`. */
+  ids?: string;
 }
 
-export function Tabs<T extends string>({ label, value, tabs, onChange }: TabsProps<T>) {
+export function Tabs<T extends string>({ label, value, tabs, onChange, ids }: TabsProps<T>) {
   const list = useRef<HTMLDivElement>(null);
   const press = usePress(onChange);
   const move = (event: KeyboardEvent, index: number) => {
@@ -36,7 +38,7 @@ export function Tabs<T extends string>({ label, value, tabs, onChange }: TabsPro
   return (
     <div ref={list} role="tablist" aria-label={label} className="ui-tabs">
       {tabs.map((tab, i) => (
-        <button key={tab.value} type="button" role="tab" aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} className="ui-tab" {...press(tab.value)} onKeyDown={(event) => move(event, i)}>
+        <button key={tab.value} type="button" role="tab" id={ids && `${ids}-tab-${tab.value}`} aria-controls={ids && `${ids}-panel-${tab.value}`} aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} className="ui-tab" {...press(tab.value)} onKeyDown={(event) => move(event, i)}>
           {tab.icon && <Icon name={tab.icon} className="size-[15px]" />}
           {tab.label}
           {tab.count !== undefined && <span className="ui-tab-count">{tab.count}</span>}

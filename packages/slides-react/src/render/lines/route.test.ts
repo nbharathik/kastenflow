@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { headShape, headSize, headTransform } from "./heads.ts";
-import { endDirection, pathData, routePath, startDirection, trimEnd, trimStart } from "./route.ts";
+import { endDirection, middleOf, pathData, routePath, startDirection, trimEnd, trimStart } from "./route.ts";
 
 describe("routePath", () => {
   it("runs a straight line from the top left to the bottom right", () => {
@@ -14,6 +14,18 @@ describe("routePath", () => {
 
   it("runs an elbow across to the middle, down, and across", () => {
     expect(pathData(routePath("elbow", 100, 40))).toBe("M0 0L50 0L50 40L100 40");
+  });
+
+  it("leaves the bottom of one box and comes in at the top of the next with an elbow that runs between them", () => {
+    expect(pathData(routePath("elbow", 100, 40, { from: "bottom", to: "top" }))).toBe("M0 0L0 20L100 20L100 40");
+    expect(endDirection(routePath("elbow", 100, 40, { from: "bottom", to: "top" }))).toEqual([0, 1]);
+  });
+
+  it("goes round one corner from a side to a top, with its label on the line", () => {
+    const path = routePath("elbow", 100, 40, { from: "right", to: "top" });
+    expect(pathData(path)).toBe("M0 0L100 0L100 40");
+    expect(middleOf(path)).toEqual([70, 0]);
+    expect(middleOf(routePath("elbow", 100, 40))).toEqual([50, 20]);
   });
 
   it("makes an elbow with no height, or no width, a straight line", () => {

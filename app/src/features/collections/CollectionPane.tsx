@@ -119,15 +119,15 @@ export function CollectionPane({ collection }: { collection: Collection }) {
   const days = describeWhen(collection.when);
   return (
     <section aria-label={collection.name} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
-        <span className="text-22">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-3">
+        <span className="text-16">
           <IconOrEmoji icon={collectionIcon(collection.icon)} />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-22 font-bold tracking-tight">{collection.name}</h1>
+          <h2 className="truncate text-16 font-semibold">{collection.name}</h2>
           <p className="truncate text-13 text-muted">
             {collection.query.trim() ? <code className="rounded bg-well px-1 py-0.5 text-12">{collection.query.trim()}</code> : "Every page"}
-            {days ? ` · ${days}` : ""} · shown as {describeDisplay(collection)}
+            {days ? `, ${days}` : ""}, shown as {describeDisplay(collection)}
           </p>
         </div>
         <Button size="sm" disabled={collection.readOnly} onClick={() => setDialog("edit")}>

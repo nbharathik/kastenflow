@@ -274,7 +274,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           <PageEditor body={loaded.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
-          {!compact && <PageFooter note={live} client={client} />}
+          {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}

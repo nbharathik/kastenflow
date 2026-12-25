@@ -34,6 +34,8 @@ pub struct Look<'a> {
     /// The width and height of the room the words have, in slide units, when known: a box
     /// that shrinks its words to fit says by how much.
     pub area: Option<(f64, f64)>,
+    /// How far its words shrink when that is known already: it is set as large as others on the slide.
+    pub scale: Option<f64>,
 }
 
 /// The space between a box and its text.
@@ -92,9 +94,17 @@ fn write_autofit(x: &mut Xml, cx: &Cx, text: &Text, look: &Look) {
     match text.fit {
         Some(TextFit::Shrink) => {
             let scale = look
-                .area
-                .map(|(w, h)| {
-                    slides_core::text_fit::estimated_scale(&cx.deck.theme, look.style, text, w, h)
+                .scale
+                .or_else(|| {
+                    look.area.map(|(w, h)| {
+                        slides_core::text_fit::estimated_scale(
+                            &cx.deck.theme,
+                            look.style,
+                            text,
+                            w,
+                            h,
+                        )
+                    })
                 })
                 .unwrap_or(1.0);
             let open = x.open("a:normAutofit");
@@ -171,6 +181,7 @@ mod tests {
             opacity: 1.0,
             flipped: false,
             area: None,
+            scale: None,
         }
     }
 

@@ -24,7 +24,7 @@
   // it cannot call out. The kit needs none of them. A page the code writes into a frame inside this one would be a new world with all of
   // them again: there no script runs, because the policy asks every script for a word (its nonce) that the code is never given.
   // What reports on the policy is gone too, because a report quotes it.
-  var WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest"];
+  var WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "fetchLater", "WebSocketStream", "PaymentRequest", "PresentationRequest", "XMLHttpRequest"];
 
   function takeAway(target, name) {
     try {
@@ -47,14 +47,17 @@
   window.addEventListener("securitypolicyviolation", function (event) {
     event.stopImmediatePropagation();
   }, true);
+  var seal = window.__seal;
+  delete window.__seal;
   var nonce = document.currentScript ? document.currentScript.nonce : "";
   Array.prototype.forEach.call(document.querySelectorAll("head meta, script"), function (node) {
     node.remove();
   });
   // The code's own script gets the word; after that nobody can ask an element for it, and no other script runs in this page or in
   // one inside it.
+  var make = document.createElement.bind(document);
   function lock() {
-    var policy = document.createElement("meta");
+    var policy = make("meta");
     policy.httpEquiv = "Content-Security-Policy";
     policy.content = "script-src 'none'";
     document.head.appendChild(policy);
@@ -190,7 +193,16 @@
       fail(job.id, "The deck builder did not load, so the script was not run.");
       return;
     }
-    var script = document.createElement("script");
+    // Without the seal nothing runs.
+    if (!seal) {
+      fail(job.id, "The frame could not be closed, so the code was not run.");
+      return;
+    }
+    seal(function (name) {
+      var said = "<" + name + "> cannot be used here: the code reaches nothing outside its frame.";
+      if (kit.warnings.length < 20 && kit.warnings.indexOf(said) < 0) kit.warnings.push(said);
+    });
+    var script = make("script");
     script.nonce = nonce;
     hideNonce();
     // Code the window could not read has no guard: it is only read here, to hear what is wrong with it, and never run.

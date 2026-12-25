@@ -1,5 +1,5 @@
-/* The page view in Notion's layout: a 708px column (or full width), a cover,
-   a large icon and title, and the Markdown panel on the right. */
+/* The page view: a 708px column (or full width), a cover,
+   an icon and title, and the Markdown panel on the right. */
 
 .kasten-page {
   /* 708px at the usual 16px root. In rem, so Small text does not narrow the column. */
@@ -11,7 +11,9 @@
   background: var(--notion-bg);
   color: var(--notion-text);
   font-family: var(--page-font, var(--notion-font));
-  font-size: var(--page-font-size, 1rem);
+  font-size: var(--page-font-size, 0.9375rem);
+  /* The title by the page's text: 30px at 15px. */
+  --page-title: 2em;
 
   &.is-wide {
     --page-width: 60rem;
@@ -106,7 +108,8 @@
 
 .kasten-page-heading {
   position: relative;
-  padding-top: 72px;
+  /* With the row of controls 40px above the title. */
+  padding-top: 4px;
   /* The icon reaches up into the cover; the heading's empty box around it
      must not catch the pointer, or the cover's buttons cannot be clicked. */
   pointer-events: none;
@@ -129,7 +132,7 @@
   width: max-content;
 }
 
-/* The icon is drawn at 4.5 times the page text (72px at 16px) and sits in a
+/* The icon is drawn at 4 times the page text (60px at 15px) and sits in a
    box a sixth larger, so it follows the page's text size. */
 .kasten-page-icon {
   display: grid;
@@ -137,7 +140,7 @@
   width: calc(7em / 6);
   height: calc(7em / 6);
   border-radius: var(--radius-lg);
-  font-size: 4.5em;
+  font-size: 4em;
   line-height: 1;
 
   &:hover {
@@ -203,9 +206,10 @@
   background: transparent;
   color: var(--notion-text);
   font-family: inherit;
-  /* 40px at 16px text: the title follows the page's text size. */
-  font-size: 2.5em;
+  /* It follows the page's text size, and is smaller in a narrow pane (shell/tabs.css). */
+  font-size: var(--page-title);
   font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 
   &::placeholder {

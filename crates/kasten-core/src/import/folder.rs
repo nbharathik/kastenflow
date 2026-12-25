@@ -9,7 +9,9 @@ use super::ImportKind;
 use super::days::DailyNotes;
 use super::enml::html_markdown;
 use super::held::pictures;
+use super::html_more::more_than_text;
 use super::load::Loaded;
+use super::markdown::link_path;
 use super::mend::mended;
 use super::plan::{Attachment, Board, Bytes, Gathered, Note, last_part, parent_folder};
 use super::walk::SourceFile;
@@ -116,7 +118,22 @@ pub(crate) fn gather(
         let (text, held) = pictures(&file, text);
         out.files.extend(held);
         let html = matches!(ext.as_str(), "html" | "htm");
-        let text = if html { html_markdown(&text) } else { text };
+        let text = if html {
+            let mut page = html_markdown(&text);
+            if more_than_text(&text) {
+                if page.trim().is_empty() {
+                    out.files.push(attachment(&file));
+                    continue;
+                }
+                let kept = original(&file, warnings);
+                let name = last_part(&kept.rel);
+                page.push_str(&format!("\n[{name}]({})\n", link_path(name)));
+                out.files.push(kept);
+            }
+            page
+        } else {
+            text
+        };
         let parts = split(&text);
         let body = mended(parts.body, &file.rel, warnings);
         let tags = if bundle.is_some() {
@@ -151,6 +168,16 @@ pub(crate) fn gather(
         });
     }
     out
+}
+
+/// A page of HTML as the file it is, beside the page made of it.
+fn original(file: &SourceFile, warnings: &mut Warnings) -> Attachment {
+    warnings.add(Warn::MoreThanText, &file.rel);
+    let at = file.rel.len() - file.ext().len() - 1;
+    Attachment {
+        rel: format!("{} (original){}", &file.rel[..at], &file.rel[at..]),
+        from: Bytes::File(file.abs.clone()),
+    }
 }
 
 pub(crate) fn attachment(file: &SourceFile) -> Attachment {

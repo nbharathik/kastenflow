@@ -23,14 +23,14 @@
   },
   {
     "name": "apply_theme",
-    "about": "Switch the deck to a built-in theme (Light, Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio, Warm Paper). Slides keep their layouts and content and take the new colours, fonts and slot positions, fitted to the deck's page size; a logo set on the old theme carries over, and so do the layouts someone made (they go after the theme's own).",
+    "about": "Switch the deck to a built-in theme (Light, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold, Report; most have a dark version: Dark, Classic Dark, Warm Paper Dark ...). Slides keep their layouts and content and take the new colours, fonts and slot positions, fitted to the deck's page size; a logo set on the old theme carries over, and so do the layouts someone made (they go after the theme's own).",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "ApplyTheme",
       "type": "object",
       "properties": {
         "name": {
-          "description": "A built-in theme: `Light`, `Dark`, `Serif`, `Lecture`, `Minimal`, `Bold`, `Modern`, `Academic`, `Pitch`, `Dark Studio` or `Warm Paper`.",
+          "description": "A built-in theme: `Light`, `Classic`, `Warm Paper`, `Academic`, `Lecture`, `Modern`, `Minimal`, `Bold` or `Report`, or the dark version of one (`Dark`, `Classic Dark` and so on).",
           "type": "string"
         }
       },
@@ -2281,6 +2281,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -3113,6 +3121,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -5193,6 +5219,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -6280,6 +6315,13 @@
                 "string",
                 "null"
               ]
+            },
+            "parts": {
+              "description": "How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one\naccent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from\nbefore there was a choice, whose parts keep the look they had.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -6430,6 +6472,57 @@
                 "null"
               ],
               "format": "double"
+            },
+            "weight": {
+              "description": "How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It\nsays something only of a style that is `bold`.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "tracking": {
+              "description": "Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "levels": {
+              "description": "The sizes, in points, of the levels below the first; a level past the end takes the last. Every\nlevel is as large as the first when there are none.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "minSize": {
+              "description": "The smallest size, in points, that \"shrink text on overflow\" sets words of this style to. It\ngoes there a step at a time. Half the size when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletSize": {
+              "description": "The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletColor": {
+              "description": "The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tabular": {
+              "description": "Figures of one width, so numbers under each other line up.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -8168,6 +8261,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -9000,6 +9101,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -11080,6 +11199,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -14391,6 +14519,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -15223,6 +15359,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -17303,6 +17457,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -21072,6 +21235,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -21904,6 +22075,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -23984,6 +24173,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -26740,6 +26938,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -27572,6 +27778,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -29652,6 +29876,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -30507,6 +30740,57 @@
                 "null"
               ],
               "format": "double"
+            },
+            "weight": {
+              "description": "How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It\nsays something only of a style that is `bold`.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "tracking": {
+              "description": "Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "levels": {
+              "description": "The sizes, in points, of the levels below the first; a level past the end takes the last. Every\nlevel is as large as the first when there are none.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "minSize": {
+              "description": "The smallest size, in points, that \"shrink text on overflow\" sets words of this style to. It\ngoes there a step at a time. Half the size when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletSize": {
+              "description": "The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletColor": {
+              "description": "The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tabular": {
+              "description": "Figures of one width, so numbers under each other line up.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -30670,6 +30954,13 @@
                 "string",
                 "null"
               ]
+            },
+            "parts": {
+              "description": "How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one\naccent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from\nbefore there was a choice, whose parts keep the look they had.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -30820,6 +31111,57 @@
                 "null"
               ],
               "format": "double"
+            },
+            "weight": {
+              "description": "How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It\nsays something only of a style that is `bold`.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "tracking": {
+              "description": "Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "levels": {
+              "description": "The sizes, in points, of the levels below the first; a level past the end takes the last. Every\nlevel is as large as the first when there are none.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "minSize": {
+              "description": "The smallest size, in points, that \"shrink text on overflow\" sets words of this style to. It\ngoes there a step at a time. Half the size when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletSize": {
+              "description": "The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "bulletColor": {
+              "description": "The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tabular": {
+              "description": "Figures of one width, so numbers under each other line up.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -32558,6 +32900,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -33390,6 +33740,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -35470,6 +35838,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -38038,6 +38415,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -38870,6 +39255,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -40950,6 +41353,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -41748,6 +42160,295 @@
       },
       "required": [
         "ids"
+      ]
+    }
+  },
+  {
+    "name": "add_part",
+    "about": "Put a ready-made part on a slide, in the theme's type and on its grid: `agenda`, `timeline`, `steps`, `comparison`, `two-by-two`, `team`, `quote` or `key-number`. Each of `items` has a `title` (the step, the date, the person, the figure, the quotation) and a `text` (what is said about it, a line for each point). It takes the room under the title, so use it on a slide with a title and nothing else; `title-only` is the layout for it. The result is a group of ordinary text boxes and lines.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "AddPart",
+      "description": "Puts a ready-made part on a slide.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "type": "string"
+        },
+        "part": {
+          "$ref": "#/$defs/PartKind"
+        },
+        "items": {
+          "description": "Its entries; words to write over when absent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartItem"
+          }
+        },
+        "area": {
+          "description": "Where it goes; the room under the slide's title when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageArea"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "slide",
+        "part"
+      ],
+      "$defs": {
+        "PartKind": {
+          "description": "Which ready-made part.",
+          "oneOf": [
+            {
+              "description": "The parts of the talk, numbered.",
+              "type": "string",
+              "const": "agenda"
+            },
+            {
+              "description": "Dates along a line, each with what happened.",
+              "type": "string",
+              "const": "timeline"
+            },
+            {
+              "description": "What is done first, second and third.",
+              "type": "string",
+              "const": "steps"
+            },
+            {
+              "description": "Two things side by side.",
+              "type": "string",
+              "const": "comparison"
+            },
+            {
+              "description": "Four fields around a cross.",
+              "type": "string",
+              "const": "two-by-two"
+            },
+            {
+              "description": "People, each with a picture, a name and a role.",
+              "type": "string",
+              "const": "team"
+            },
+            {
+              "description": "A quotation and who said it.",
+              "type": "string",
+              "const": "quote"
+            },
+            {
+              "description": "One figure and what it counts.",
+              "type": "string",
+              "const": "key-number"
+            }
+          ]
+        },
+        "PartItem": {
+          "description": "One entry of a part: a step, a date, a person, a field.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "Its name: the step, the date, the person, the figure, the words of a quotation.",
+              "type": "string"
+            },
+            "text": {
+              "description": "What is said about it; a line for each point.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "PageArea": {
+          "description": "A box on a slide, in slide units.",
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "format": "double"
+            },
+            "y": {
+              "type": "number",
+              "format": "double"
+            },
+            "w": {
+              "type": "number",
+              "format": "double"
+            },
+            "h": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ]
+        }
+      }
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "AddedPart",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The group's id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "rearrange_slide",
+    "about": "Give a slide another look, made of what is on it: its list as `steps`, a `timeline`, a `comparison`, a `two-by-two`, `columns` or a `table`; its figure as a `key-number`; its words as a `quote`; its picture as `picture-right`, `picture-left`, `picture-large` or `picture-full`. Every word and picture stays. It is refused when the look does not fit what the slide holds.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RearrangeSlide",
+      "description": "Gives a slide another look, made of what is on it.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "type": "string"
+        },
+        "look": {
+          "$ref": "#/$defs/Look"
+        }
+      },
+      "required": [
+        "slide",
+        "look"
+      ],
+      "$defs": {
+        "Look": {
+          "description": "Another way to show what a slide holds.",
+          "oneOf": [
+            {
+              "description": "Each point in a column of its own, in order.",
+              "type": "string",
+              "const": "steps"
+            },
+            {
+              "description": "The dates along a line.",
+              "type": "string",
+              "const": "timeline"
+            },
+            {
+              "description": "Two things side by side, each with its points.",
+              "type": "string",
+              "const": "comparison"
+            },
+            {
+              "description": "Four points around a cross.",
+              "type": "string",
+              "const": "two-by-two"
+            },
+            {
+              "description": "The words in two columns.",
+              "type": "string",
+              "const": "columns"
+            },
+            {
+              "description": "The points as a table: each name with what is said about it.",
+              "type": "string",
+              "const": "table"
+            },
+            {
+              "description": "The figure large, with what it counts under it.",
+              "type": "string",
+              "const": "key-number"
+            },
+            {
+              "description": "The words of somebody, set as a quotation.",
+              "type": "string",
+              "const": "quote"
+            },
+            {
+              "description": "The picture beside the words, at the right.",
+              "type": "string",
+              "const": "picture-right"
+            },
+            {
+              "description": "The picture beside the words, at the left.",
+              "type": "string",
+              "const": "picture-left"
+            },
+            {
+              "description": "The picture as large as the margins allow, with the words as its caption.",
+              "type": "string",
+              "const": "picture-large"
+            },
+            {
+              "description": "The picture across the slide, with one line under it.",
+              "type": "string",
+              "const": "picture-full"
+            }
+          ]
+        }
+      }
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RearrangedSlide",
+      "type": "object",
+      "properties": {
+        "layout": {
+          "description": "The layout the slide is on now.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layout"
+      ]
+    }
+  },
+  {
+    "name": "split_slide",
+    "about": "Split a slide that holds too much. The second half of the text or the table named in `element` moves to a new slide right after it, under the same title; a list is cut between two points and a table between two rows, with its header on both. Everything else, the notes too, stays on the first slide.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "SplitSlide",
+      "description": "Moves the second half of a text or a table to a new slide.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "type": "string"
+        },
+        "element": {
+          "description": "The id of the text or the table that holds too much.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slide",
+        "element"
+      ]
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "SplitOutput",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "description": "The new slide, right after the one that was split.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slide"
       ]
     }
   },
@@ -44858,6 +45559,14 @@
               "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
               "type": "string"
             },
+            "adjust": {
+              "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
             "text": {
               "anyOf": [
                 {
@@ -45690,6 +46399,24 @@
             "lastRow": {
               "description": "The last row is set apart, as a total row is.",
               "type": "boolean"
+            },
+            "highlightColumn": {
+              "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "highlightRow": {
+              "description": "The one row, counted from 0 with the header, that is set in the accent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           },
           "required": [
@@ -47770,6 +48497,15 @@
                   "type": "null"
                 }
               ]
+            },
+            "highlight": {
+              "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
             }
           }
         },
@@ -50394,7 +51130,7 @@
   },
   {
     "name": "set_table_style",
-    "about": "Give a table a style made from the theme's colours (preset: grid, accent, accent-light, dark, rules, minimal, soft, outline, accent2, accent3; `none` takes it away) and choose what it sets apart: `bandedRows`, `firstColumn`, `lastRow`, and whether the first row is a `headerRow`. A cell's own fill and its own borders win over the style. Choosing a style for a table that has none shades alternate rows.",
+    "about": "Give a table a style made from the theme's colours (preset: grid, accent, accent-light, dark, rules, minimal, soft, outline, accent2, accent3, lines; `none` takes it away) and choose what it sets apart: `bandedRows`, `firstColumn`, `lastRow`, whether the first row is a `headerRow`, and the one `highlightColumn` or `highlightRow` to point out (counted from 0; -1 for none). A cell's own fill and its own borders win over the style. Choosing a style for a table that has none shades alternate rows, except for `lines`.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SetTableStyle",
@@ -50440,6 +51176,22 @@
             "boolean",
             "null"
           ]
+        },
+        "highlightColumn": {
+          "description": "The column to point out, counted from 0, or -1 for none.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "highlightRow": {
+          "description": "The row to point out, counted from 0 with the header, or -1 for none.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
         }
       },
       "required": [

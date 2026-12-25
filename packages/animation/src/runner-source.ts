@@ -19,12 +19,13 @@ import paint from "../runner/paint.js?raw";
 import people from "../runner/people.js?raw";
 import place from "../runner/place.js?raw";
 import runner from "../runner/runner.js?raw";
+import seal from "../runner/seal.js?raw";
 import shapes from "../runner/shapes.js?raw";
 import story from "../runner/story.js?raw";
 import text from "../runner/text.js?raw";
 import things from "../runner/things.js?raw";
 
-const FILES: Record<string, string> = { base, charts, clock, controls, door, engine, faults, keys, look, moves, names, paint, people, place, runner, shapes, story, text, things };
+const FILES: Record<string, string> = { base, charts, clock, controls, door, engine, faults, keys, look, moves, names, paint, people, place, runner, seal, shapes, story, text, things };
 
 /** A script inside HTML must not hold the words that would end it. */
 const inScript = (code: string): string => code.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");

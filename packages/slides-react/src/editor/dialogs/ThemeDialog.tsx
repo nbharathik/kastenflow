@@ -3,13 +3,13 @@ import type { JSX } from "react";
 import type { ImageUrl } from "../../render/index.ts";
 import { SlideThumb } from "../filmstrip/SlideThumb.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
-import { themeChoices } from "../panels/format/themes.ts";
+import { isChosen, themeChoices } from "../panels/format/themes.ts";
 import { ThemeStrip } from "../panels/format/ThemeStrip.tsx";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditor } from "../useEditor.ts";
-import { ThemeColors } from "./ThemeColors.tsx";
+import { AccentColor, ThemeColors } from "./ThemeColors.tsx";
 import { ThemeFonts } from "./ThemeFonts.tsx";
 import { ThemeLogo } from "./ThemeLogo.tsx";
 import type { DialogProps } from "./types.ts";
@@ -30,14 +30,15 @@ export function ThemeDialog({ session, onClose }: DialogProps): JSX.Element {
         <h3 className="ks-dg-heading">Themes</h3>
         <div className="ks-dg-themes" role="listbox" aria-label="Built-in themes" onKeyDown={(event) => walkOptions(event, 4)}>
           {themeChoices().map((choice, i, all) => {
-            const on = choice.name === theme.name;
+            const on = isChosen(choice, theme);
             return (
               <button
                 key={choice.name}
                 type="button"
                 role="option"
                 aria-selected={on}
-                tabIndex={stopAt(i, all.findIndex((c) => c.name === theme.name))}
+                tabIndex={stopAt(i, all.findIndex((c) => isChosen(c, theme)))}
+                title={choice.about || undefined}
                 className={`ks-btn ks-dg-theme${on ? " is-on" : ""}`}
                 {...(on ? { "data-autofocus": "" } : {})}
                 onClick={() => !on && session.slides.applyTheme(choice.name)}
@@ -60,6 +61,7 @@ export function ThemeDialog({ session, onClose }: DialogProps): JSX.Element {
       </section>
       <section className="ks-dg-section" aria-label="Colours">
         <h3 className="ks-dg-heading">Colours</h3>
+        <AccentColor session={session} theme={theme} />
         <ThemeColors session={session} theme={theme} />
       </section>
       <section className="ks-dg-section" aria-label="Fonts">

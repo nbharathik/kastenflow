@@ -2,4 +2,4 @@
 // closed (undo, unsaved work, an open file). The hook lives with the slide
 // editor, which needs it too and never imports from here.
 
-export { useGone, useKept } from "@kasten-slides/react/use-kept";
+export { useGone, useKept, useNews } from "@kasten-slides/react/use-kept";

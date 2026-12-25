@@ -14,7 +14,7 @@ interface Part {
   first: string;
 }
 
-const SIDEBAR: Part = { root: 'nav[aria-label="Sidebar"]', first: '[aria-current="page"], [data-nav-main], a[href], button:not([disabled])' };
+const SIDEBAR: Part = { root: 'nav[aria-label="Sidebar"]', first: '[data-nav-main][aria-current="page"], [role="tree"], [data-nav-main]' };
 /** In each pane. */
 const TABS: Part = { root: ".kasten-tabs", first: '[role="tab"][aria-selected="true"], [role="tab"]' };
 const PAGE: Part = { root: "[data-scroll-root]", first: ".ks-stage, .kasten-board, [data-list-keys][tabindex='0']" };
@@ -56,7 +56,9 @@ const last = new WeakMap<Element, Place>();
 /** Gives the focus to a part, and shows what has it: a row may have been scrolled away since. */
 function goTo(shown: Shown, step?: 1 | -1): boolean {
   if (!land(shown, step)) return false;
-  const now = document.activeElement;
+  // A tree has the keys itself and points at its row.
+  const row = document.activeElement?.getAttribute("aria-activedescendant");
+  const now = (row && document.getElementById(row)) || document.activeElement;
   // Not the part itself, nor text, a board or a slide that fills it: those would jump to their start.
   const part = shown.el.getBoundingClientRect().height;
   if (now instanceof HTMLElement && now !== shown.el && !now.isContentEditable && now.getBoundingClientRect().height <= part) now.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -72,6 +74,9 @@ function land({ el, part }: Shown, step?: 1 | -1): boolean {
   if (returnTo(was)) return true;
   for (const first of part.first.split(", ")) if (returnTo([...el.querySelectorAll<HTMLElement>(first)].filter(isShown).slice(0, 1))) return true;
   if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+  // Only a part that was gone to has a ring round all of it, not one that has the focus because it was opened.
+  el.dataset.gone = "";
+  el.addEventListener("blur", () => delete el.dataset.gone, { once: true });
   el.focus({ preventScroll: true });
   return document.activeElement === el;
 }

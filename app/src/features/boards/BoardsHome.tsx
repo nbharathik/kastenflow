@@ -4,6 +4,9 @@ import { relativeTime } from "../../lib/dates";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../shell/Menu";
+import { SearchField } from "../../ui/SearchField";
+import { EmptyState } from "../../ui/States";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { dragNotes } from "../workspace/drag";
 import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
@@ -52,26 +55,8 @@ export function BoardsHome() {
   const start = () => useBoards.setState({ creating: true, draftProject: null });
 
   return (
-    <div className="mx-auto max-w-[1120px] px-6 pb-24 pt-10">
-      <header className="flex flex-wrap items-end gap-4">
-        <div className="min-w-[240px] flex-1">
-          <h1 className="text-28 font-bold tracking-tight">
-            <Icon name="board" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-            Whiteboards
-          </h1>
-          <p className="mt-1 text-14 text-muted">Lay out cards, connect them and think in space. One card can sit on many boards.</p>
-        </div>
-        {list.length > 0 && (
-          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
-            <Icon name="search" />
-            <input type="search" aria-label="Find a whiteboard" placeholder="Find a whiteboard" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
-          </label>
-        )}
-        <button type="button" onClick={start} className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110">
-          <Icon name="plus" className="size-4" />
-          New whiteboard
-        </button>
-      </header>
+    <ViewFrame title="Whiteboards" className="pb-24" count={list.length || undefined} actions={[{ id: "new", label: "New whiteboard", icon: "plus", text: true, onSelect: start }]}>
+      {list.length > 0 && <SearchField value={query} onChange={setQuery} placeholder="Find a whiteboard" className="w-60" />}
 
       {only && (
         <p className="mt-4 flex flex-wrap items-center gap-2 text-13 text-muted">
@@ -85,22 +70,13 @@ export function BoardsHome() {
       {creating && <NewBoard key={draftProject ?? ""} />}
 
       {loaded && list.length === 0 && !creating && (
-        <div className="mt-16 grid place-items-center text-center">
-<div className="mx-auto grid size-14 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-            <Icon name="board" className="size-7" />
-          </div>
-          <h2 className="mt-3 text-20 font-semibold">No whiteboards yet</h2>
-          <p className="mt-1 max-w-[420px] text-14 text-muted">A whiteboard is an open space for your cards: drag notes onto it, group them into sections and draw connections between ideas.</p>
-          <button type="button" onClick={start} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card hover:brightness-110">
-            Make your first whiteboard
-          </button>
-        </div>
+        <EmptyState icon="board" title="No whiteboards yet" text="A whiteboard is an open space for your cards: drag notes onto it, group them into sections and draw connections between ideas. One card can sit on many boards." action={{ label: "Make your first whiteboard", run: start }} />
       )}
 
       {words && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No whiteboard is called “{query.trim()}”.</p>}
 
       {sections.map((group) => (
-        <section key={group.key} aria-label={group.title} className="mt-9">
+        <section key={group.key} aria-label={group.title} className="mt-6">
           <h2 className="mb-3 flex items-center gap-2 text-12 font-medium text-muted">
             {group.title}
             <span className="rounded bg-well px-1.5 text-11 font-medium normal-case tracking-normal text-muted">{group.boards.length}</span>
@@ -112,7 +88,7 @@ export function BoardsHome() {
           </div>
         </section>
       ))}
-    </div>
+    </ViewFrame>
   );
 }
 

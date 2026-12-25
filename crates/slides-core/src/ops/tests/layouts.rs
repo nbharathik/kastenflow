@@ -745,8 +745,8 @@ fn a_built_in_theme_leaves_the_layouts_a_person_made_where_they_are() {
     assert!(
         names(&e)
             .iter()
-            .take(12)
+            .take(crate::themes::BUILT_IN_LAYOUTS.len())
             .eq(crate::themes::BUILT_IN_LAYOUTS.iter()),
-        "the theme's own twelve come first"
+        "the theme's own come first"
     );
 }

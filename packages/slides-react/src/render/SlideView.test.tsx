@@ -68,14 +68,13 @@ describe("SlideView", () => {
 
   it("draws the theme's master under the slide's elements, bottom to top", async () => {
     const { deck, slide } = await scene("title-only", [{ type: "shape", id: "low", shape: "rect", ...box(0, 0, 10, 10) }, { type: "shape", id: "high", shape: "rect", ...box(5, 5, 10, 10) }], {
-      theme: "Lecture",
+      theme: "Report",
       ...numbered,
     });
     const page = draw(<SlideView deck={deck} slide={slide} />);
-    // The theme's empty logo draws nothing; the bar and the number are there.
-    expect(ids(page)).toEqual(["master-bar", "master-number", "low", "high"]);
+    expect(ids(page)).toEqual(["master-rule", "master-talk", "master-number", "low", "high"]);
     const found = elementsOf(page);
-    expect(found.get("master-bar")?.getAttribute("data-master")).toBe("true");
+    expect(found.get("master-rule")?.getAttribute("data-master")).toBe("true");
     expect(found.get("low")?.hasAttribute("data-master")).toBe(false);
   });
 
@@ -89,18 +88,18 @@ describe("SlideView", () => {
     expect(ids(draw(<SlideView deck={deck} slide={slide} />))).toEqual(["master-number"]);
   });
 
-  it("gives the slide-number field its number, the count and the step label", async () => {
+  it("gives the fields the number, the count, the step label and the name of the talk", async () => {
     const { deck, slide: plain } = await scene("blank", [], numbered);
     const slide = { ...plain, steps: 7 };
     const at = (props: object) => blocks(draw(<SlideView deck={deck} slide={slide} {...props} />), true)[0];
-    expect(at({ number: 3, count: 12, step: 2 })?.fields).toEqual({ slideNumber: 3, slideCount: 12, stepLabel: "Step 2 / 7" });
-    expect(at({ number: 3, count: 12 })?.fields).toEqual({ slideNumber: 3, slideCount: 12 });
-    expect(at({})?.fields).toEqual({});
+    expect(at({ number: 3, count: 12, step: 2 })?.fields).toEqual({ deckTitle: "Test deck", sectionTitle: "", slideNumber: 3, slideCount: 12, stepLabel: "Step 2 / 7" });
+    expect(at({ number: 3, count: 12 })?.fields).toEqual({ deckTitle: "Test deck", sectionTitle: "", slideNumber: 3, slideCount: 12 });
+    expect(at({})?.fields).toEqual({ deckTitle: "Test deck", sectionTitle: "" });
   });
 
   it("has no step label on a slide without steps", async () => {
     const { deck, slide } = await scene("blank", [], numbered);
-    expect(blocks(draw(<SlideView deck={deck} slide={slide} step={1} />), true)[0]?.fields).toEqual({});
+    expect(blocks(draw(<SlideView deck={deck} slide={slide} step={1} />), true)[0]?.fields).toEqual({ deckTitle: "Test deck", sectionTitle: "" });
   });
 
   it("words the step label as the deck says", async () => {

@@ -31,6 +31,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Brought in".into()),
+        ..ImportOptions::default()
     }
 }
 
@@ -179,9 +180,18 @@ fn written(path: &str, text: &str) -> String {
     text.replace("%20", " ")
 }
 
+/// The words of a text, and its long numbers: a phone number that loses its
+/// first 0 is another one.
 fn words(text: &str) -> BTreeSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.chars().count() > 2 && w.chars().any(char::is_alphabetic))
+        .filter(|w| {
+            w.chars().count()
+                > if w.chars().any(char::is_alphabetic) {
+                    2
+                } else {
+                    4
+                }
+        })
         .map(str::to_lowercase)
         .collect()
 }
@@ -229,7 +239,7 @@ const SOURCES: [Source; 11] = [
         "logseq",
         ImportKind::Logseq,
         "begin end quote tip later now canceled logseq order type number scheduled deadline \
-         logbook clock height width annotation color hls embed 1st oct fri sat mon 66fb2c10",
+         logbook clock height width annotation color hls embed 1st oct fri sat mon 66fb2c10 444455556666",
     ),
     source(
         "roam",
@@ -308,8 +318,8 @@ fn nothing_is_lost(
     for (path, _) in theirs {
         // The folders files were in are not a person's words.
         let rel = path.strip_prefix(&*fixture(name).to_string_lossy());
-        let folders = rel.and_then(|r| r.rsplit_once('/')).map_or("", |r| r.0);
-        known.extend(words(folders));
+        let rel = rel.unwrap_or_default().replace('\\', "/");
+        known.extend(words(rel.rsplit_once('/').map_or("", |r| r.0)));
     }
     let mut missing = Vec::new();
     for (path, text) in theirs {

@@ -2,7 +2,7 @@
 // what waits, what was left out, and the few things to do about it.
 
 import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 
 import type { CarryOn } from "../../lib/vault/backup-types";
 import { Button } from "../../ui/Button";
@@ -71,7 +71,8 @@ function Problems({ view, busy, run }: { view: PopoverView; busy: boolean; run: 
   );
 }
 
-export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor: React.RefObject<HTMLElement | null> }) {
+/** `side`: the edge it keeps to, the status bar's button being at the right and the sidebar's foot at the left. */
+export function StatusPopover({ anchor, side = "right", onClose }: { anchor?: RefObject<HTMLElement | null>; side?: "left" | "right"; onClose: () => void }) {
   const vault = useVaultStatus((s) => s.status);
   const backup = useBackupStatus((s) => s.status);
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor
   const act = (job: () => Promise<void>) => void guard("fix", job);
 
   return (
-    <Popup label="Backup status" anchor={anchor} onClose={onClose} className="absolute bottom-full right-0 mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink">
+    <Popup label="Backup status" anchor={anchor} onClose={onClose} className={`absolute bottom-full ${side === "left" ? "left-0" : "right-0"} mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink`}>
       <p className="font-medium" role="status">
         {view.headline}
       </p>

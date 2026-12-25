@@ -423,9 +423,9 @@ fn a_paragraph_whose_indents_are_not_the_editors_says_where_its_lines_start() {
     let (t, _) = text_of(
         concat!(
             // 36 units in and hanging 36: not what the editor sets for a bullet at this size.
-            r#"<a:p><a:pPr marL="342900" indent="-342900"><a:buChar char="•"/></a:pPr><a:r><a:t>a</a:t></a:r></a:p>"#,
+            r#"<a:p><a:pPr marL="342900" indent="-342900"><a:buChar char="●"/></a:pPr><a:r><a:t>a</a:t></a:r></a:p>"#,
             // What the editor sets for a bullet at 22 pt: 30 units.
-            r#"<a:p><a:pPr marL="285750" indent="-285750"><a:buChar char="•"/></a:pPr><a:r><a:t>b</a:t></a:r></a:p>"#,
+            r#"<a:p><a:pPr marL="285750" indent="-285750"><a:buChar char="●"/></a:pPr><a:r><a:t>b</a:t></a:r></a:p>"#,
             r#"<a:p><a:pPr marL="0" indent="0"/><a:r><a:t>c</a:t></a:r></a:p>"#,
             r#"<a:p><a:pPr marL="457200" indent="0"/><a:r><a:t>d</a:t></a:r></a:p>"#
         ),

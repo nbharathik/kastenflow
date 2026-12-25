@@ -1,6 +1,6 @@
 // The browser preview's health report: the same fields kasten-core's `health`
-// returns, filled from what the preview holds. It keeps no history, backup or
-// index, so those read as off.
+// returns, filled from what the preview holds. It keeps versions for as long
+// as it is open, and no backup or index, so those read as off.
 
 import type { Health } from "../../../lib/vault/health-types";
 import type { Revision } from "../../../lib/vault/revision-types";
@@ -21,7 +21,7 @@ export function previewHealth({ revision, counts, trash, conflicts, indexed }: H
     revision,
     counts,
     index: { notes: indexed, unindexed: 0, schema: 0 },
-    history: { on: false, pending: 0, lastCommit: null, busy: false },
+    history: { on: true, pending: 0, lastCommit: null, busy: false },
     backup: { state: "off", lastPush: null, failures: 0, lastError: null },
     backupFile: null,
     proposals: 0,

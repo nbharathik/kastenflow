@@ -192,7 +192,7 @@
   .ui-panebar[data-measuring] .ui-panebar-crumb {
     flex-shrink: 0;
   }
-  .ui-panebar-crumb > :is(button, span:not([aria-hidden])) {
+  .ui-panebar-crumb > :is(button, span:not(.ui-panebar-slot, [aria-hidden])) {
     display: flex;
     min-width: 0;
     height: var(--control-sm);
@@ -202,13 +202,13 @@
     border-radius: var(--radius-sm);
   }
   /* Where you are is written out as long as there is room; what leads there is not. */
-  .ui-panebar-crumb > :not([aria-current], [aria-hidden]) {
+  .ui-panebar-crumb > :not([aria-current], .ui-panebar-slot, [aria-hidden]) {
     max-width: 260px;
   }
   .ui-panebar-crumb:last-child {
     flex-shrink: 9999;
   }
-  .ui-panebar-crumb > button:hover {
+  .ui-panebar-crumb > button:is(:hover, [aria-expanded="true"]) {
     background: var(--color-hover);
     color: var(--color-ink);
   }
@@ -219,8 +219,72 @@
     color: var(--color-ink);
     font-weight: 500;
   }
-  .ui-panebar-crumb > [aria-hidden] {
+  .ui-panebar-crumb > span > [aria-hidden] {
     color: var(--color-faint);
+  }
+  /* The name of the page waits until its title has scrolled away. It keeps its room, so the path never moves. */
+  .ui-panebar :is(.ui-panebar-crumb, .ui-panebar-slot > span) {
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      visibility var(--motion-base);
+  }
+  .ui-panebar [data-away] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  /* Between two parts a stroke, and under the pointer the way to what is beside the first. */
+  .ui-panebar-slot {
+    display: grid;
+    flex-shrink: 0;
+    width: 20px;
+    height: var(--control-sm);
+    place-items: center;
+    color: var(--color-faint);
+  }
+  .ui-panebar-slot > * {
+    grid-area: 1 / 1;
+  }
+  .ui-panebar-beside {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    opacity: 0;
+  }
+  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-beside,
+  .ui-panebar-beside[aria-expanded="true"] {
+    opacity: 1;
+  }
+  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot:has(.ui-panebar-beside) > span,
+  .ui-panebar-slot:has([aria-expanded="true"]) > span {
+    opacity: 0;
+    transition: none;
+  }
+  .ui-panebar-beside:is(:hover, [aria-expanded="true"]) {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+  .ui-panebar-count {
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+  .ui-panebar [data-quiet] {
+    opacity: 0;
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard);
+  }
+  .ui-panebar:is(:hover, :has(:focus-visible), :has([aria-expanded="true"])) [data-quiet] {
+    opacity: 1;
+    transition-duration: 0s;
+  }
+  @media (hover: none) {
+    .ui-panebar [data-quiet] {
+      opacity: 1;
+    }
   }
   .ui-panebar-name {
     min-width: 0;

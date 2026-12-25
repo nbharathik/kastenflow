@@ -12,17 +12,12 @@ use super::warnings::{Warn, Warnings};
 /// The text of a note with its highlights and odd to-dos as KastenFlow
 /// writes them. Comments (`%% … %%`) stay, and are told of.
 pub(crate) fn mended(body: &str, source: &str, warnings: &mut Warnings) -> String {
-    let mut marked = 0;
     let mut comments = false;
-    let body = map_prose(body, |text| {
+    map_prose(body, |text| {
         comments |= text.contains("%%");
-        if !text.contains("==") {
-            return text.to_owned();
-        }
-        let (text, count) = highlights(text, "==");
-        marked += count;
-        text
+        String::new()
     });
+    let (body, marked) = highlights(body, "==");
     warnings.add_many(Warn::Highlights, source, marked);
     if comments {
         warnings.add(Warn::Comments, source);

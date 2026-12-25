@@ -7,7 +7,7 @@
 // `scale` times as big (see `boxCss`), so its words wrap as they would at the
 // smaller size and its insets keep theirs, as PowerPoint sets them.
 
-import type { Insets } from "@kasten-slides/wasm";
+import type { Insets, TextStyle } from "@kasten-slides/wasm";
 
 import { px } from "./css.ts";
 import { MIN_FIT_SCALE } from "./metrics.ts";
@@ -35,6 +35,26 @@ export function fitScale(fits: (scale: number) => boolean, min: number = MIN_FIT
   return lo / STEPS;
 }
 
+/** The first of `steps` (largest first) at which `fits` holds, or the last when none does. */
+export const fitStep = (fits: (scale: number) => boolean, steps: readonly number[]): number => steps.find(fits) ?? steps[steps.length - 1] ?? 1;
+
+/** Type goes down by this many points at a time when its style names the smallest size it may have. */
+const SHRINK_STEP = 2;
+
+/**
+ * The scales words of a text style may be shrunk to, largest first, when the style names a smallest size: whole steps
+ * down to it, so the slides of a deck end up in a few sizes and not each in one of its own. The same rule as the
+ * engine's `shrink_steps`.
+ */
+export function shrinkSteps(style: Pick<TextStyle, "size" | "minSize">): number[] | undefined {
+  const least = style.minSize;
+  if (typeof least !== "number" || !(least > 0) || least > style.size) return undefined;
+  const steps: number[] = [];
+  for (let size = style.size; size > least + 1e-6; size -= SHRINK_STEP) steps.push(size / style.size);
+  steps.push(least / style.size);
+  return steps;
+}
+
 /** What a box's layout says about its words. */
 export interface FitInput {
   /** The box in slide units. */
@@ -42,12 +62,15 @@ export interface FitInput {
   height: number;
   /** The space between the box's edge and its words; they do not shrink. */
   insets: Insets;
+  /** The scales the words may be set at, largest first; any down to `MIN_FIT_SCALE` when left out. */
+  steps?: readonly number[] | undefined;
 }
 
 /** The scale at which `heightAt(scale)`, the height the words take laid out in a box `1 / scale` as big, drawn at that scale, is no more than the box's. */
 export function fitHeight(input: FitInput, heightAt: (scale: number) => number): number {
   // The height asked of the page includes the insets above and below, which were made `1 / scale` as big; drawn at `scale` they are what they were.
-  return fitScale((scale) => scale * heightAt(scale) <= input.height + 0.5);
+  const fits = (scale: number): boolean => scale * heightAt(scale) <= input.height + 0.5;
+  return input.steps ? fitStep(fits, input.steps) : fitScale(fits);
 }
 
 /** What measuring a box found. */

@@ -6,52 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 40px 32px 96px;
-}
-
-.kasten-hls-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 16px;
-
-  & h1 {
-    margin: 0;
-    font-size: var(--text-28);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-  }
-}
-
-.kasten-hls-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* The numbers: small chips under the title. */
-.kasten-hls-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-  color: var(--color-muted);
-  font-size: var(--text-12);
-
-  & > span {
-    padding: 1px 8px;
-    border-radius: var(--radius);
-    background: var(--color-well);
-    font-variant-numeric: tabular-nums;
-  }
-
-  & > .kasten-hls-reading {
-    padding: 0;
-    background: none;
-  }
+  padding-bottom: 96px;
 }
 
 /* Sources and their highlights */

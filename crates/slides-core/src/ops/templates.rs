@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::layout::placeholder_element;
-use super::theme::{LOGO, check_theme, keep_own_layouts, logo_of, set_logo};
+use super::theme::{LOGO, check_theme, keep_own_layouts, logo_of, set_logo, step_aside};
 use super::{Cx, Engine, Op, Scope, op_types};
 use crate::canonical::check_structure;
 use crate::error::{Error, Result};
@@ -165,7 +165,8 @@ impl Op for ApplyTemplate {
         {
             set_logo(&mut theme, &logo, &cx.deck.size);
         }
-        keep_own_layouts(old, &mut theme);
+        step_aside(cx.deck, &theme);
+        keep_own_layouts(cx.deck, &mut theme);
         cx.deck.theme = theme;
         Ok(())
     }

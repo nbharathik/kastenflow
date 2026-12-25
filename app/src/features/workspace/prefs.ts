@@ -20,9 +20,13 @@ export type PageFont = "default" | "serif" | "mono";
 export type PageWidth = "normal" | "wide" | "full";
 export const PAGE_WIDTHS: readonly PageWidth[] = ["normal", "wide", "full"];
 
-/** The size of page text: 14, 16, 18 or 20 pixels. */
+/** The size of page text: 13, 15, 17 or 19 pixels. */
 export type TextSize = "small" | "normal" | "large" | "xl";
 export const TEXT_SIZES: readonly TextSize[] = ["small", "normal", "large", "xl"];
+
+/** How close together rows and blocks stand. */
+export type Density = "comfortable" | "compact";
+export const DENSITIES: readonly Density[] = ["comfortable", "compact"];
 
 interface Stored extends VaultLists {
   font: PageFont;
@@ -64,9 +68,13 @@ interface Stored extends VaultLists {
   sidebarShowCards: boolean;
   /** The views pinned to the sidebar, in order, by their ids; null for the usual ones. */
   navPinned: string[] | null;
-  /** The sidebar's "More views" list is open. */
+  /** The sidebar's list of all the views stood open; kept for an earlier version, which shows it. */
   moreViews: boolean;
-  /** Whether a page's properties show under its title: always, folded, or folded when there are more than five. */
+  /** The sidebar's sections in the person's order, by title; null for the usual (shell/sidebar/sections.ts). */
+  sidebarSections: string[] | null;
+  /** The sidebar's sections that are turned off, by title; null for the usual. */
+  sidebarOff: string[] | null;
+  /** Whether a page's properties show under its title: always, folded, or folded when there are more than three. */
   propsFold: PropsFold;
   /** Pages whose properties were folded (true) or unfolded (false) by hand, by note id. */
   propsFolded: Record<string, boolean>;
@@ -78,6 +86,13 @@ interface Stored extends VaultLists {
   agentTint: boolean;
   /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
+  /** The bar at the foot of the window. Off, how things stand is at the foot of the sidebar. */
+  statusBar: boolean;
+  /** The row of tabs is left out while there is one tab in one pane. */
+  hideOneTab: boolean;
+  /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
+  sidebarDensity: Density;
+  contentDensity: Density;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -166,13 +181,27 @@ const DEFAULTS: Stored = {
   sidebarShowCards: false,
   navPinned: null,
   moreViews: false,
-  propsFold: "auto",
+  sidebarSections: null,
+  sidebarOff: null,
+  propsFold: "folded",
   propsFolded: {},
   keepTabs: KEEP_DEFAULT,
   subItemsOpen: {},
   agentTint: false,
   singleKeys: true,
+  statusBar: false,
+  hideOneTab: false,
+  sidebarDensity: "comfortable",
+  contentDensity: "comfortable",
 };
+
+/** Puts the densities on the page, where the row heights follow them (styles.css). */
+function applyDensity({ sidebarDensity, contentDensity }: Pick<Stored, "sidebarDensity" | "contentDensity">): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement.dataset;
+  root.sidebar = sidebarDensity;
+  root.density = contentDensity;
+}
 
 function load(): Stored {
   try {
@@ -209,12 +238,18 @@ function load(): Stored {
       sidebarShowCards: saved.sidebarShowCards === true,
       navPinned: Array.isArray(saved.navPinned) ? names(saved.navPinned) : null,
       moreViews: saved.moreViews === true,
+      sidebarSections: Array.isArray(saved.sidebarSections) ? names(saved.sidebarSections) : null,
+      sidebarOff: Array.isArray(saved.sidebarOff) ? names(saved.sidebarOff) : null,
       keepTabs: clampKeep(saved.keepTabs),
       propsFold: PROPS_FOLDS.includes(saved.propsFold as PropsFold) ? (saved.propsFold as PropsFold) : "auto",
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
       singleKeys: saved.singleKeys !== false,
+      statusBar: saved.statusBar === true,
+      hideOneTab: saved.hideOneTab === true,
+      sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
+      contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
     };
   } catch {
     return DEFAULTS;
@@ -240,12 +275,14 @@ export const usePrefs = create<PrefsState>()((set, get) => {
     if (patch.motion) applyMotion(patch.motion);
     if (patch.keepTabs !== undefined) set({ keepTabs: clampKeep(patch.keepTabs) });
     if (patch.agentTint !== undefined) applyAgentTint(patch.agentTint);
+    if (patch.sidebarDensity || patch.contentDensity) applyDensity(get());
     const lists = listsIn(patch);
     if (Object.keys(lists).length > 0) keep(lists);
     save(get());
   };
   const stored = load();
   applyAgentTint(stored.agentTint);
+  applyDensity(stored);
   return {
     ...stored,
     theme: loadTheme(),

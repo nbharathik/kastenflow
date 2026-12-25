@@ -35,7 +35,7 @@ describe("what a slide shows at its foot", () => {
 
 describe("the footer boxes", () => {
   const slide = { id: "s-1", layout: "title-body", elements: [] } as unknown as Slide;
-  const deck = (header: HeaderFooter | null) => ({ size: { w: 960, h: 540 }, present: { headerFooter: header } }) as unknown as Deck;
+  const deck = (header: HeaderFooter | null) => ({ size: { w: 960, h: 540 }, theme: { textStyles: {}, layouts: [] }, present: { headerFooter: header } }) as unknown as Deck;
 
   it("are none for a deck without a footer", () => {
     expect(footerElements(deck(null), slide, day)).toEqual([]);

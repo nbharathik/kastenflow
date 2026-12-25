@@ -91,21 +91,43 @@
   }
 }
 
-/* Below the page: quiet toggles (PageFooter), closed until asked. */
+/* Below the page (PageFooter): sub-pages, then one quiet line, closed until asked. */
 .kasten-page-footer {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 8px;
   padding: 14px 0 48px;
-  border-top: 1px solid var(--notion-line-soft);
   font-family: var(--notion-font);
+  font-size: var(--text-13);
 
   & .ui-disclosure-body {
     display: flex;
     flex-direction: column;
     padding: 2px 0 10px 14px;
   }
+}
+
+.kasten-footer-subpages {
+  margin: 0 -6px 10px;
+
+  & .kasten-footer-link {
+    min-height: 30px;
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  & .kasten-footer-link-title {
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+}
+
+.kasten-footer-head {
+  padding: 4px 8px 2px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  font-weight: 500;
 }
 
 .kasten-footer-link {
@@ -125,7 +147,7 @@
 .kasten-footer-link-title {
   overflow: hidden;
   color: var(--notion-text);
-  font-size: var(--text-14);
+  font-size: var(--text-13);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -189,7 +211,7 @@
   --page-width: 100%;
   --page-gutter: 18px;
   height: auto;
-  font-size: calc(var(--page-font-size, 1rem) - 1px);
+  font-size: calc(var(--page-font-size, 0.9375rem) - 1px);
 }
 
 .kasten-page.is-compact .kasten-page-main {
@@ -202,7 +224,7 @@
 }
 
 .kasten-page.is-compact .kasten-page-title {
-  font-size: var(--text-24);
+  font-size: 1.5em;
 }
 
 .kasten-page.is-compact .kasten-page-icon {

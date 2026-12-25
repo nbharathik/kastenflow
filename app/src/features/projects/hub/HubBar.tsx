@@ -1,21 +1,17 @@
-// The top of the Projects hub: its title, "Set up Skills" and "New project", then the search,
-// the status chips, Archived, the sort and the gallery or list switch.
+// The tools of the Projects hub: the status chips, Archived, the search, the
+// sort and the gallery or list switch.
 
-import { forwardRef, useState, type KeyboardEvent } from "react";
+import { forwardRef, type KeyboardEvent } from "react";
 
-import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Kbd } from "../../../ui/Kbd";
 import { Segmented } from "../../../ui/Segmented";
 import { Dropdown } from "../../library/Dropdown";
-import { setUpSkills } from "../skills/setup-skills";
 import { SORTS, STATUS_FILTERS, type Focus, type HubLayout, type SortId, type StatusFilter } from "./hub-model";
 
 const FOCUS_NAMES: Record<Focus, string> = { overdue: "Overdue to-dos", review: "Reviews due", stale: "Stale" };
 
 interface Props {
-  /** The projects in the view (archived ones apart), for the heading. */
-  total: number;
   status: StatusFilter;
   onStatus(status: StatusFilter): void;
   counts: Record<StatusFilter, number>;
@@ -30,14 +26,12 @@ interface Props {
   onSort(sort: SortId): void;
   layout: HubLayout;
   onLayout(layout: HubLayout): void;
-  onNew(): void;
   /** Arrow Down in the search field goes to the first card. */
   onDown(): void;
 }
 
 export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props, field) {
-  const { total, status, onStatus, counts, archived, archivedCount, onArchived, focus, onFocus, text, onText, sort, onSort, layout, onLayout, onNew, onDown } = props;
-  const [settingUp, setSettingUp] = useState(false);
+  const { status, onStatus, counts, archived, archivedCount, onArchived, focus, onFocus, text, onText, sort, onSort, layout, onLayout, onDown } = props;
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -50,25 +44,6 @@ export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props,
     }
   };
   return (
-    <>
-      <header className="kasten-hub-bar">
-        <h1>Projects</h1>
-        <span className="kasten-hub-total">{archived ? `${total} archived` : total === 1 ? "1 project" : `${total} projects`}</span>
-        <span className="flex-1" />
-        <Button
-          disabled={settingUp}
-          title="Make the Skills project: pages your AI reads before it writes"
-          onClick={() => {
-            setSettingUp(true);
-            void setUpSkills().finally(() => setSettingUp(false));
-          }}
-        >
-          {settingUp ? "Setting up…" : "Set up Skills"}
-        </Button>
-        <Button tone="primary" icon="plus" onClick={onNew}>
-          New project
-        </Button>
-      </header>
       <div className="kasten-hub-tools">
         <div role="group" aria-label="Status" className="kasten-hub-chipset">
           {STATUS_FILTERS.map((f) => (
@@ -111,6 +86,5 @@ export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props,
           iconsOnly
         />
       </div>
-    </>
   );
 });
