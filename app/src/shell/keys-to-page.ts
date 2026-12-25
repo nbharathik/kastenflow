@@ -1,9 +1,10 @@
-import { goToPage } from "../../../../shell/parts";
-import { usePeek } from "../../../peek/store";
-import { useWorkspace } from "../../store";
+import { usePeek } from "../features/peek/store";
+import { useWorkspace } from "../features/workspace/store";
+import { goToPage } from "./parts";
 
-/** Runs what was chosen in the box. As it closes, the box gives the keys back to where they were: when that is the sidebar and
- * something was opened in the pane, the page has them, as after a click. `opens`: it opens a page, also one that is in front already. */
+/** Runs what was chosen in a box that closes with it (Ctrl+K, All views). As it closes, the box gives the keys back to where they
+ * were: when that is the sidebar and something was opened in the pane, the page has them, as after a click. `opens`: it opens a
+ * page or a view, also one that is in front already. */
 export function withKeysToPage(run: () => void, opens: boolean): void {
   const before = useWorkspace.getState().layout;
   run();

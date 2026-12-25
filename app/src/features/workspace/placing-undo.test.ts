@@ -74,6 +74,23 @@ it("takes a move back by its commit, and places the page again only where that n
   expect((await files())["library/gamma.md"]).toContain(`parent: ${ID("B")}`);
 });
 
+it("takes a rename back by its commit, and names the page back only where that no longer fits", async () => {
+  const client = useWorkspace.getState().client!;
+  const rename = client.rename.bind(client);
+  const renamed = vi.spyOn(client, "rename").mockImplementation(async (path, title) => ({ ...(await rename(path, title)), commit: "c1" }));
+  const undone = vi.spyOn(client, "undoCommit").mockResolvedValue({ reverted: ["c1"], conflict: null });
+  await useWorkspace.getState().rename("library/gamma.md", "Delta");
+  await undoLast();
+  expect(undone).toHaveBeenCalledWith("c1");
+  expect(renamed).toHaveBeenCalledTimes(1);
+  expect(useWorkspace.getState().toasts.at(-1)).toMatchObject({ text: "Renamed “Delta” to “Gamma”", action: { label: "Redo" } });
+
+  undone.mockResolvedValue({ reverted: [], conflict: { commit: "c1", summary: "", path: "library/two.md", detail: "Changed" } });
+  await useWorkspace.getState().rename("library/two.md", "Second");
+  await undoLast();
+  expect((await files())["library/two.md"]).toContain("title: Two");
+});
+
 it("says so when a page cannot go back to a folder of the person's own", async () => {
   await useWorkspace.getState().move("Trips/rome.md", "garden");
   await undoLast();

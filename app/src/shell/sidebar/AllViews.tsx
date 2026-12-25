@@ -16,6 +16,7 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { SearchField } from "../../ui/SearchField";
 import { useListField, useListKeys } from "../../ui/useListKeys";
+import { withKeysToPage } from "../keys-to-page";
 import { availableNav, bestNav, groupedNav, type NavItem } from "../nav";
 import { useNavPins, type NavPins } from "../nav-pins";
 import { openView, useActive, useNavMenu } from "../NavRow";
@@ -73,7 +74,7 @@ export function AllViews({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
     textOf: (id) => items.find((item) => item.id === id)?.label ?? "",
     onOpen: (id, event) => {
       onClose();
-      openView(id, howFrom(event));
+      withKeysToPage(() => openView(id, howFrom(event)), true);
     },
     onMenu: (id, at) => {
       const item = items.find((one) => one.id === id);

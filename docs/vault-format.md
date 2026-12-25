@@ -148,7 +148,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | Key | Meaning |
 |---|---|
 | `id` | A ULID made once and never changed. Links to a note's id (sub-pages, relations) survive renames. |
-| `title` | The note's name. The file name is a slug of it; a rename moves the file and rewrites every link to it in one change. |
+| `title` | The note's name. The file name is a slug of it; a rename moves the file and rewrites every link to it in one change: `[[links]]`, and the address in Markdown links by path (`[text](../folder/page.md)`). A move keeps them right too, those in the moved page as well. |
 | `type` | `card`, `page`, `journal`, `project`, `highlight` or `chat`. Without it, the folder decides: `inbox/` and `projects/*/cards/` hold cards, `journal/` days, `_project.md` a project, the rest pages. A card and a page differ only here. |
 | `created`, `updated` | When the note was made and last changed. |
 | `tags` | Tag names; a tag with a schema in `tags/` gives the note properties. |

@@ -222,7 +222,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           // Typing that still waits to be written follows the note to its new path (it is written next, and
           // forgotten then), so a crash between the rename and that write loses nothing.
           keepTyping(next.keeps, next.currentHash);
-          rememberTitle(noteAt(useWorkspace.getState().notes, from), renamed.note.meta);
+          rememberTitle(noteAt(useWorkspace.getState().notes, from), renamed);
           void useWorkspace.getState().renamed(from, renamed);
         },
         onUnsaved: (body, hash) => keepTyping(body, hash),

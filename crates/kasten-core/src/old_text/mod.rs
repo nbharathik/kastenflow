@@ -63,9 +63,6 @@ impl OldTexts {
             };
         }
         crate::local_paths::check(&self.off)?;
-        if let Some(dir) = self.off.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
         crate::atomic::write_atomic(&self.off, b"off\n")?;
         *read_to = None;
         if !self.path.exists() {

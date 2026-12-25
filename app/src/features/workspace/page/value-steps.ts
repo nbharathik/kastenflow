@@ -2,13 +2,14 @@
 // picture), as steps of the window's undo. No notice says so, as the field
 // shows it; Ctrl+Z takes it back all the same.
 
-import type { NoteFile, NoteMeta } from "../../../lib/vault/types";
+import type { NoteFile, NoteMeta, Renamed } from "../../../lib/vault/types";
 import { writeProps } from "../../calendar/write";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { readPageMeta, type MetaKey } from "../../pages/page/page-meta";
 import { namedByPath } from "../../panel/links/related";
 import { titleOf } from "../names";
 import { useWorkspace } from "../store";
+import { takeBackRename } from "../placing";
 import { tagsBack } from "../tags-back";
 import { noteAt } from "../tree";
 import { remember, still, undoValues, type Say } from "../undo";
@@ -87,14 +88,15 @@ export function rememberHeader(key: Exclude<MetaKey, "title">, before: string, a
 }
 
 /** Remembers that the page was renamed in its own title. */
-export function rememberTitle(was: NoteMeta | undefined, now: NoteMeta): void {
+export function rememberTitle(was: NoteMeta | undefined, renamed: Renamed): void {
+  const now = renamed.note.meta;
   // The first title of a new page is part of writing it.
   if (!was || titleOf(was) === "Untitled" || was.title === now.title) return;
-  const rename = (from: NoteMeta, title: string) => async (say: Say) => {
-    if (!(await useWorkspace.getState().rename(from.path, title, say))) return false;
-    const moved = useWorkspace.getState().notes.find((n) => (from.id ? n.id === from.id : n.title === title));
+  const back = async (say: Say) => {
+    if (!(await takeBackRename(renamed, was.path, was.title, say))) return false;
+    const moved = useWorkspace.getState().notes.find((n) => (now.id ? n.id === now.id : n.title === was.title));
     if (moved) reloadOpenPage(moved.path);
     return true;
   };
-  remember(`Renamed “${was.title}” to “${now.title}”`, { run: rename(now, was.title), fits: () => still(now, (n) => n.title) });
+  remember(`Renamed “${was.title}” to “${now.title}”`, { run: back, fits: () => still(now, (n) => n.title) });
 }

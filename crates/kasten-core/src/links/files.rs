@@ -1,62 +1,9 @@
-//! Links to files, kept when their page moves to another folder. A picture is
-//! linked from where its page is (`![](../assets/a.png)`), so a page that goes
-//! from the library into a project would lose every picture it shows.
+//! The cover of a page, kept when the page moves to another folder: it is
+//! named from where its page is (`../assets/a.png`), as the pictures in the
+//! text are, which links/paths.rs keeps.
 
 use crate::assets::refs::resolve_link;
-use crate::cite::scan::code_spans;
-use crate::extract::fence_after;
 use crate::import::link_path;
-use crate::trash::naming::link_targets;
-
-/// `body`, written at the page `was`, with each relative link to a file going
-/// there still from the page `now`. `place` gives where the file a link led to
-/// is now, or None when there is no such file: that link stays as written, as
-/// do web links and code. None when nothing changed.
-pub(super) fn keep_file_links(
-    body: &str,
-    was: &str,
-    now: &str,
-    place: &dyn Fn(&str) -> Option<String>,
-) -> Option<String> {
-    if folder(was) == folder(now) {
-        return None;
-    }
-    let mut out = String::with_capacity(body.len() + 64);
-    let mut copied = 0;
-    let mut fence = None;
-    let mut start = 0;
-    for raw in body.split_inclusive('\n') {
-        let base = start;
-        start += raw.len();
-        let line = raw.trim_end_matches(['\n', '\r']);
-        let (after, marker) = fence_after(fence, line);
-        fence = after;
-        if marker || fence.is_some() {
-            continue;
-        }
-        let mut targets: Vec<(usize, &str)> = link_targets(line, &code_spans(line))
-            .into_iter()
-            .map(|target| (target.as_ptr() as usize - line.as_ptr() as usize, target))
-            .collect();
-        targets.sort_unstable();
-        for (at, target) in targets {
-            // One target can be found in two ways.
-            if base + at < copied {
-                continue;
-            }
-            if let Some(link) = file_link(target, was, now, place) {
-                out.push_str(&body[copied..base + at]);
-                out.push_str(&link);
-                copied = base + at + target.len();
-            }
-        }
-    }
-    if copied == 0 {
-        return None;
-    }
-    out.push_str(&body[copied..]);
-    Some(out)
-}
 
 /// The relative link `target`, written at the page `was`, as the page `now`
 /// writes it; None when it stays.
@@ -104,21 +51,45 @@ fn relative(from: &str, file: &str, written: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
+    use super::super::paths::{Files, Follow};
     use super::*;
 
+    const FILES: [&str; 4] = [
+        "assets/a.png",
+        "assets/b c.png",
+        "library/trip (1).md",
+        "sources/p.pdf",
+    ];
+
+    fn between(body: &str, was: &str, now: &str) -> Option<String> {
+        let there = |at: &str| FILES.contains(&at);
+        let files = Files::new([FILES[2]], &there);
+        let moved = HashMap::from([(was.to_owned(), now.to_owned())]);
+        Follow {
+            before: &files,
+            after: &files,
+            moved: &moved,
+        }
+        .body(body, was, now)
+    }
+
     fn moved(body: &str) -> Option<String> {
-        let files = [
-            "assets/a.png",
-            "assets/b c.png",
-            "library/trip (1).md",
-            "sources/p.pdf",
-        ];
-        keep_file_links(
-            body,
-            "library/plan.md",
-            "projects/trip/pages/plan.md",
-            &|at| files.contains(&at).then(|| at.to_owned()),
-        )
+        between(body, "library/plan.md", "projects/trip/pages/plan.md")
+    }
+
+    #[test]
+    fn a_cover_is_reached_from_the_new_folder() {
+        let place = |at: &str| FILES.contains(&at).then(|| at.to_owned());
+        let cover = |target, now| file_link(target, "library/plan.md", now, &place);
+        let away = "projects/trip/pages/plan.md";
+        assert_eq!(
+            cover("../assets/a.png", away).as_deref(),
+            Some("../../../assets/a.png")
+        );
+        assert_eq!(cover("../assets/x.png", away), None);
+        assert_eq!(cover("../assets/a.png", "library/other.md"), None);
     }
 
     #[test]
@@ -142,12 +113,7 @@ mod tests {
     fn what_is_no_file_stays_as_written() {
         let body = "[w](https://a.b/assets/a.png) [r](/assets/a.png) [h](#part) [gone](../assets/x.png) `![](../assets/a.png)`\n```\n![](../assets/a.png)\n```\n";
         assert_eq!(moved(body), None);
-        let same = keep_file_links(
-            "![](../assets/a.png)",
-            "library/a.md",
-            "library/b.md",
-            &|at| Some(at.to_owned()),
-        );
+        let same = between("![](../assets/a.png)", "library/a.md", "library/b.md");
         assert_eq!(same, None);
     }
 }

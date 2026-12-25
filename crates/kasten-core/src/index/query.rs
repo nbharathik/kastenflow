@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::Index;
 use crate::error::Result;
-use crate::links::{Directory, Place, Resolution, path_key, title_key};
+use crate::links::{Directory, Place, Resolution, path_key, paths, title_key};
 use crate::note::NoteMeta;
 use crate::search::{Backlink, DayMention};
 
@@ -262,6 +262,31 @@ impl Index {
         )?;
         let rows = stmt.query_map([title.trim().to_lowercase()], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Paths of notes with a link by path that may lead to one of `paths`.
+    /// The index keeps wiki links only, so this looks through the text it
+    /// holds for search, once however many paths are asked for.
+    pub fn linking_by_path(&self, paths: &[&str]) -> Result<Vec<String>> {
+        let marks: Vec<String> = paths.iter().map(|path| paths::mark_of(path)).collect();
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT n.path, fts.body FROM fts JOIN notes n ON n.num = fts.rowid
+             WHERE instr(fts.body, '](') OR instr(fts.body, ']:') OR instr(fts.body, 'href=')",
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            let body = row.get_ref(1)?.as_str().unwrap_or_default();
+            let lower = body.to_ascii_lowercase();
+            if !marks.iter().any(|mark| lower.contains(mark.as_str())) {
+                continue;
+            }
+            let path: String = row.get(0)?;
+            if paths::may_lead(body, &path, paths) {
+                out.push(path);
+            }
+        }
+        Ok(out)
     }
 
     /// Every to-do outside templates, by note and line.

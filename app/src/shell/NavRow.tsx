@@ -32,11 +32,15 @@ export function openView(id: string, how: OpenHow = "here"): void {
 
 type At = { x: number; y: number };
 
+/** What stands first in the sidebar, always. */
+export const HOME = { id: "home", label: "Home", icon: "home" } as const;
+export type ViewItem = Pick<NavItem, "id" | "label" | "icon"> | typeof HOME;
+
 /** The menu a view shows on right-click: the Open menu's ways to open it,
- * then pin or unpin and moving it among the pinned. `menu` is to be drawn
+ * then pin or unpin and moving it among the pinned; Home stays where it is and has the ways alone. `menu` is to be drawn
  * once, anywhere in the component that uses the hook. */
-export function useNavMenu(pins: NavPins): { onMenu(event: MouseEvent, item: NavItem): void; openMenu(at: At, item: NavItem): void; menu: ReactNode } {
-  const [at, setAt] = useState<(At & { item: NavItem }) | null>(null);
+export function useNavMenu(pins: NavPins): { onMenu(event: MouseEvent, item: ViewItem): void; openMenu(at: At, item: ViewItem): void; menu: ReactNode } {
+  const [at, setAt] = useState<(At & { item: ViewItem }) | null>(null);
   const close = () => setAt(null);
   let menu: ReactNode = null;
   if (at) {
@@ -51,10 +55,9 @@ export function useNavMenu(pins: NavPins): { onMenu(event: MouseEvent, item: Nav
         onClose={close}
         items={[
           ...openItems(placeOfNav(id)),
-          "divider",
-          pinned
+          ...(id === "home" ? [] : ["divider" as const, pinned
             ? { label: "Unpin from the sidebar", icon: <Icon name="pin-off" className="size-4" />, onSelect: () => pins.unpin(id) }
-            : { label: "Pin to the sidebar", icon: <Icon name="pin" className="size-4" />, onSelect: () => pins.pin(id) },
+            : { label: "Pin to the sidebar", icon: <Icon name="pin" className="size-4" />, onSelect: () => pins.pin(id) }]),
           ...(pinned && index > 0 ? [{ label: "Move up", icon: <Icon name="chevron-up" className="size-4" />, hint: editorKeys("Alt+↑"), onSelect: () => pins.move(id, -1) }] : []),
           ...(pinned && index < pins.pinned.length - 1 ? [{ label: "Move down", icon: <Icon name="chevron-down" className="size-4" />, hint: editorKeys("Alt+↓"), onSelect: () => pins.move(id, 1) }] : []),
         ]}
