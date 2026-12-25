@@ -1,10 +1,11 @@
 // A vault whose folder was moved or renamed keeps what this window has for
 // it: its tabs, side stack, favourites, pins and tab sets, how its reviews and
-// lists were set up, and typing that
+// lists were set up, a note or comment not sent yet, and typing that
 // could not be saved. All of that is kept under the folder, so the window
 // remembers which folder each vault was in last, by the vault's name on this
 // computer (the core gives it, and gives a copy of a vault another one).
 
+import { carryDrafts } from "../../lib/use-draft";
 import { readSaved } from "./saved";
 import { carryUnsaved } from "./page/unsaved";
 import { windowKey } from "./vault-window";
@@ -31,6 +32,7 @@ function carry(from: string, to: string, stays: boolean): void {
   if (had !== null) localStorage.setItem(windowKey(to), had);
   carryParts(from, to);
   carryUnsaved(from, to, stays);
+  carryDrafts(from, to);
 }
 
 /** Where the things of a vault wait whose folder another vault has now. No folder is called so. */

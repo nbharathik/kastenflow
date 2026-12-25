@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { setFileRoot } from "./vault/file-url";
-import { useDraft } from "./use-draft";
+import { carryDrafts, useDraft } from "./use-draft";
 
 vi.mock("./api", async (original) => ({ ...(await original<object>()), inTauri: () => true }));
 
@@ -47,4 +47,13 @@ it("counts what is set after the box is gone: the note was kept as its page open
   box.unmount();
   set((now) => (now === "A thought" ? "" : now));
   expect(renderHook(() => useDraft("quick-note")).result.current[0]).toBe("");
+});
+
+it("goes with a vault whose folder was moved, and leaves nothing where it was", () => {
+  const box = renderHook(() => useDraft("home"));
+  act(() => box.result.current[1]("Mine"));
+  carryDrafts("/notes", "/moved");
+  expect(renderHook(() => useDraft("home")).result.current[0]).toBe("");
+  setFileRoot("/moved");
+  expect(renderHook(() => useDraft("home")).result.current[0]).toBe("Mine");
 });

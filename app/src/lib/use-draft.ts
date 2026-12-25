@@ -31,6 +31,16 @@ function write(key: string, text: string): void {
   }
 }
 
+/** The words waiting for the vault in the folder `from` go with it to `to`; a box that has words there already keeps them. */
+export function carryDrafts(from: string, to: string): void {
+  const start = `${PREFIX}${from}\u0000`;
+  for (const was of Object.keys(localStorage).filter((key) => key.startsWith(start))) {
+    const there = `${PREFIX}${to}\u0000${was.slice(start.length)}`;
+    if (localStorage.getItem(there) === null) localStorage.setItem(there, localStorage.getItem(was)!);
+    localStorage.removeItem(was);
+  }
+}
+
 /** The state of a text box whose words wait under `key` until they are emptied. `keeps`: which words are worth it. What is set after
  * the box is gone still counts: a note is often kept only once its field has left the screen. */
 export function useDraft(key: string, keeps: (text: string) => boolean = () => true): [string, (next: SetStateAction<string>) => void] {
