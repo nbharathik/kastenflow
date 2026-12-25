@@ -87,6 +87,9 @@ export function stopSlide(el: HTMLElement): void {
   running.delete(el);
 }
 
+/** How far down an element is seen from where it stands, by the slide it is still in. */
+export const slideOf = (el: HTMLElement): number => (running.get(el)?.playState === "running" ? parseFloat(getComputedStyle(el).translate.split(" ")[1] ?? "") || 0 : 0);
+
 /** Runs `frames` on an element, in place of the slide it is still in. */
 export function slide(el: HTMLElement, frames: Keyframe[], how: "slide" | "fade"): void {
   if (typeof el.animate !== "function") return;
