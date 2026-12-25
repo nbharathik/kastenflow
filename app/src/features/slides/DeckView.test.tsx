@@ -63,6 +63,20 @@ describe("the deck's window state", () => {
     expect(last().initialUi).toEqual(snapshot);
   });
 
+  it("shows the slide nearest to the one it was left on when that is gone, and says so", async () => {
+    keepDeckUi(DECK, snapshot as never, 2);
+    render(shown());
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    const goTo = vi.fn();
+    const open = (ids: string[]) =>
+      act(() => (last().onSession as (s: unknown, u: unknown) => void)({ goTo, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, deck: { slides: ids.map((id) => ({ id })) }, subscribe: () => () => {} }, { state: { fullScreen: false }, subscribe: () => () => {} }));
+    open(["s1", "s3"]);
+    expect(goTo).not.toHaveBeenCalled();
+    open(["s1", "s2"]);
+    expect(goTo).toHaveBeenCalledWith("s2");
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toContain("nearest");
+  });
+
   it("keeps each deck's state apart", async () => {
     keepDeckUi("decks/other.deck", { ...snapshot, slideId: "s9" } as never);
     render(shown());
@@ -74,7 +88,7 @@ describe("the deck's window state", () => {
     render(shown());
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const openDock = vi.fn();
-    act(() => (last().onSession as (s: unknown, u: unknown) => void)({ state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} }, { openDock }));
+    act(() => (last().onSession as (s: unknown, u: unknown) => void)({ state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} }, { openDock, state: { fullScreen: false }, subscribe: () => () => {} }));
     wantAssistant(DECK);
     expect(openDock).toHaveBeenCalledWith("ai");
   });

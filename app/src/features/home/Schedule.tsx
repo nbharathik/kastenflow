@@ -8,7 +8,7 @@
 
 import "../calendar/external/external.css";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
@@ -19,6 +19,7 @@ import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
 import { useExternalFeed, useFeeds } from "../calendar/external/store";
 import { useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { Fold, FoldToggle } from "./Fold";
 import { roveKeys } from "./roving";
 import { AllDayChip, EventRow } from "./ScheduleRows";
@@ -35,9 +36,9 @@ export function Schedule() {
   const rows = useTaskList();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
-  const [earlierOpen, setEarlierOpen] = useState(false);
-  const [meetingsOpen, setMeetingsOpen] = useState(false);
-  const [dueOpen, setDueOpen] = useState(false);
+  const [earlierOpen, setEarlierOpen] = usePlaceState("earlier", false);
+  const [meetingsOpen, setMeetingsOpen] = usePlaceState("meetings", false);
+  const [dueOpen, setDueOpen] = usePlaceState("due", false);
   const calendar = () => useWorkspace.getState().go({ view: "calendar" });
 
   const meetingRows = (list: readonly Meeting[], past = false) =>
@@ -46,7 +47,7 @@ export function Schedule() {
       const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
-  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage={false} timed />;
+  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage where="project" timed />;
 
   const upcomingNow = day.upcoming.slice(0, GROUP_LIMIT);
   const upcomingRest = day.upcoming.slice(GROUP_LIMIT);
@@ -60,7 +61,7 @@ export function Schedule() {
     <DashCard title="Today" icon="calendar" actions={<SeeAll label="Open calendar" run={calendar} />}>
       {failed && (
         <DashEmpty>
-          Couldn't reach {names} —{" "}
+          Couldn't reach {names}.{" "}
           <button type="button" className="kasten-dash-link" onClick={retry}>
             Try again
           </button>

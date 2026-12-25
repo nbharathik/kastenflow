@@ -86,7 +86,10 @@ const finished = (note: NoteMeta): HappenedTodo => ({
 const some = (...facts: (string | null | false | undefined)[]): string[] => facts.filter((f): f is string => Boolean(f));
 const filled = (groups: ReviewGroup[]): ReviewGroup[] => groups.filter((g) => g.rows.length > 0);
 
-/** What happened, group by group. Without `happened` only the task pages finished are known. */
+/** How the project moved ("Status: Active to Paused") in a review of that project alone. */
+export const ownMoves = (happened: Happened | null): readonly string[] => (happened?.project ? (happened.projects.find((p) => p.folder === happened.project)?.moves ?? []) : []);
+
+/** What happened, group by group. Without `happened` only the task pages finished are known. A review of one project does not list it: its row would lead to where you are. */
 export function happenedGroups(happened: Happened | null, review: Review, period: ReviewPeriod): ReviewGroup[] {
   const { today } = period;
   // In a daily review every day is today: it says nothing.
@@ -130,7 +133,7 @@ export function happenedGroups(happened: Happened | null, review: Review, period
     {
       id: "projects",
       name: "Projects",
-      rows: happened.projects.map((p) => ({
+      rows: (happened.project ? [] : happened.projects).map((p) => ({
         id: `projects:${p.folder}`,
         title: p.title || p.folder,
         icon: iconOf({ icon: p.icon, kind: "project" }),

@@ -23,7 +23,7 @@ pub struct Related {
 }
 
 /// Words too common to tell notes apart, even where few notes use them.
-pub(super) const STOP: &[&str] = &[
+const STOP: &[&str] = &[
     "the", "and", "for", "are", "but", "not", "you", "all", "any", "can", "had", "her", "was",
     "one", "our", "out", "get", "has", "him", "his", "how", "new", "now", "see", "two", "way",
     "who", "did", "its", "let", "put", "say", "she", "too", "use", "that", "with", "have", "this",
@@ -47,7 +47,7 @@ const USUAL_WORDS: f64 = 300.0;
 const MIN_SHARED: usize = 2;
 
 /// A word as the index keeps it: accents off the common Latin letters.
-pub(super) fn fold(word: &str) -> String {
+fn fold(word: &str) -> String {
     word.chars()
         .map(|c| match c {
             'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => 'a',
@@ -176,7 +176,7 @@ impl Index {
             .collect::<std::result::Result<_, _>>()?;
         let mut note = self.conn.prepare_cached(
             "SELECT path, title, icon, title_key, words FROM notes
-             WHERE num = ?1 AND kind != 'template'",
+             WHERE num = ?1 AND kind NOT IN ('template', 'ai-action', 'automation')",
         )?;
         let mut found = Vec::new();
         for (other, score) in ranked {

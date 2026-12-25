@@ -5,7 +5,7 @@
 
 import type { DemoClock } from "../../../demo/clock";
 import type { LatexBackend } from "../backend";
-import type { BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved } from "../types";
+import type { BuildEvent, BuildRequest, DocFile, EnginesView, KeptReferences, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved } from "../types";
 import { blankSource, DEMO_FOLDER, DEMO_SOURCE, DEMO_TITLE } from "./source";
 import { build } from "./typeset";
 
@@ -129,6 +129,10 @@ export class LatexDemo implements LatexBackend {
     const pdf = this.pdfs.get(folder);
     if (!pdf) throw new Error("There is no PDF yet: build the document first");
     return pdf.slice();
+  }
+
+  async keepReferences(): Promise<KeptReferences> {
+    return { added: null, loads: true };
   }
 
   async exportPdf(folder: string): Promise<string> {

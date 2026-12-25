@@ -6,7 +6,9 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { say } from "../../../../lib/say";
 import { Button } from "../../../../ui/Button";
 import { Modal } from "../../../../ui/Modal";
-import { MINE, slideShapes } from "../../../slides/TemplateGallery";
+import { Words } from "../../../../ui/Words";
+import { MINE } from "../../../slides/make-deck";
+import { slideShapes } from "../../../slides/TemplateGallery";
 import { useDecks } from "../../../slides/store";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
@@ -225,7 +227,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
   const label = request.pages ? "Make a talk from pages" : "Turn sections into a deck";
   let number = 0;
   return (
-    <Modal label={label} onClose={close} className="flex h-[92vh] w-[min(1160px,96vw)] flex-col p-5">
+    <Modal label={label} onClose={close} className={made ? "w-[min(560px,96vw)] p-5" : "flex h-[92vh] w-[min(1160px,96vw)] flex-col p-5"}>
       <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
         <h2 className="text-16 font-semibold">{label}</h2>
         {made ? (
@@ -295,7 +297,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
               <div className="flex items-center gap-2">
                 <Button onClick={close}>Cancel</Button>
                 <Button tone="primary" disabled={slides === 0 || busy || title.trim() === ""} onClick={() => void make()}>
-                  {busy ? "Making…" : "Make the deck"}
+                  <Words room="Make the deck">{busy ? "Making…" : "Make the deck"}</Words>
                 </Button>
               </div>
             </div>

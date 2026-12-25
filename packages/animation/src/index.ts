@@ -3,6 +3,7 @@
 export { AnimationRow, AnimationView, type AnimationViewProps, stillUrl, stillWithFonts, useCalm } from "./AnimationView";
 export { type CheckResult, checkAnimation, type Remark, sayCheck } from "./check";
 export * from "./file";
+export { withLetters } from "./fonts";
 export { type FrameSource, setFrameSource } from "./frame-source";
 export {
   bestMoment,

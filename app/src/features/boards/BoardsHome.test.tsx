@@ -81,6 +81,18 @@ describe("Whiteboards", () => {
     expect(useBoards.getState().list.map((b) => b.title)).toContain("Food map");
   });
 
+  it("starts a board from a template, which names it when nobody else does", async () => {
+    const vault = await open();
+    const kept = await vault.saveBoardTemplate("library/reading.canvas", "My map");
+    expect((await vault.boards()).map((b) => b.path)).not.toContain(kept);
+    fireEvent.click(await screen.findByRole("button", { name: "New whiteboard" }));
+    expect(await screen.findByRole("radio", { name: "My map" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "SWOT" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Create" })));
+    expect(useWorkspace.getState().place).toEqual({ view: "boards", path: "library/swot.canvas" });
+    expect((await vault.board("library/swot.canvas")).nodes.filter((n) => n.kind === "group").map((n) => n.label)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
+  });
+
   it("invites you to make the first one", async () => {
     await open({ "library/welcome.md": "---\ntitle: Welcome\n---\nHi\n" });
     expect(await screen.findByText(/^No whiteboards yet/)).toBeTruthy();

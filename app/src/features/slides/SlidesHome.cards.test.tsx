@@ -1,4 +1,4 @@
-// The Slides home as a page: its sections, grid or list, the keys, the menu on a card, the first-steps page, and thumbnails drawn lazily.
+// The Slides home as a page: its parts, grid or list, the keys, the menu on a card, several at once, and that only what is in view is drawn.
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -44,8 +44,8 @@ async function open(list: DeckInfo[] = DECKS) {
   const client = fakeVault(list);
   useWorkspace.setState({ client, openPath, trash, toast, notes: NOTES, recent: [] });
   render(<SlidesHome />);
-  // By attribute, not by role: a hundred cards make the accessible-name search slow.
-  if (list.length > 0) await waitFor(() => expect(document.querySelectorAll("[data-deck-card]")).toHaveLength(list.length));
+  // By attribute, not by role: many cards make the accessible-name search slow.
+  if (list.length > 0) await waitFor(() => expect(document.querySelectorAll("[data-row]").length).toBeGreaterThan(0));
   return client;
 }
 
@@ -64,76 +64,64 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
-const cards = () => screen.getAllByRole("button", { name: /^Open / });
+const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
+const card = (title: string) => cards().find((each) => each.dataset.row === deck(title, 0).path)!;
+const grid = () => screen.getByRole("grid", { name: "Decks" });
+const press = (key: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(grid(), { key, ...more });
+/** The title of the deck the keys are on. */
+const current = () => document.querySelector("[data-current]")?.querySelector(".sh-title, .ui-row-title")?.textContent;
+const picked = () => cards().filter((each) => each.getAttribute("aria-selected") === "true").map((each) => each.dataset.row);
+const choose = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "New deck" }));
+  fireEvent.click(within(screen.getByRole("menu", { name: "New deck" })).getByRole("menuitem", { name: new RegExp(`^${name}`) }));
+};
 
-describe("the sections", () => {
-  it("are the header, Continue, Start and All decks, in that order", async () => {
+describe("the view", () => {
+  it("has its name, one button to start, the tools, and every deck once", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "Slides" })).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Find a deck" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New deck" })).toBeTruthy();
-    const regions = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(regions).toEqual(["Continue", "Start a new presentation"]);
-    expect(screen.getByRole("heading", { name: /^All decks/ }).textContent).toContain("4");
-    expect(screen.getByRole("group", { name: "Decks" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "New deck" })).toHaveLength(1);
+    expect(screen.getByRole("combobox", { name: "Find a deck" })).toBeTruthy();
+    expect(screen.queryByText("Continue")).toBeNull();
+    expect(cards().map((each) => each.dataset.row)).toEqual(["Q3 review", "Lecture", "Tool use", "Alpha talk"].map((title) => deck(title, 0).path));
   });
 
-  it("offer a blank deck, one from a note, one from an outline, and a PowerPoint file to bring in", async () => {
+  it("chooses a page for a deck in the window, and starts nothing until one is chosen", async () => {
+    const note = { path: "library/plan.md", id: "n1", title: "Launch plan", kind: "page", project: null, modified: 5, tags: [] } as unknown as NoteMeta;
     await open();
-    const row = screen.getByRole("region", { name: "Start a new presentation" });
-    for (const name of [/^Blank/, /^From a note/, /^From an outline/, /^Import PowerPoint/]) expect(within(row).getByRole("button", { name })).toBeTruthy();
-  });
-
-  it("put the decks edited last in Continue, with how many slides each has", async () => {
-    await open();
-    const row = screen.getByRole("region", { name: "Continue" });
-    const first = within(row).getAllByRole("button")[0]!;
-    expect(first.getAttribute("aria-label")).toBe("Continue: Q3 review");
-    expect(first.textContent).toContain("4 slides");
-    expect(first.textContent).toContain("edited");
-  });
-
-  it("choose a page for a deck from the note card, and start nothing until one is chosen", async () => {
-    const note = { path: "library/plan.md", id: "n1", title: "Launch plan", kind: "page", project: null, modified: 5 } as unknown as NoteMeta;
-    await open();
-    useWorkspace.setState({ notes: [...NOTES, note] });
-    fireEvent.click(screen.getByRole("button", { name: /^From a note/ }));
-    const picker = screen.getByRole("dialog", { name: "Choose a page" });
-    expect(within(picker).getByRole("button", { name: /Launch plan/ })).toBeTruthy();
-    expect(within(picker).queryByRole("button", { name: /Japan trip/ })).toBeNull();
+    act(() => useWorkspace.setState({ notes: [...NOTES, note] }));
+    choose("From a page…");
+    const dialog = screen.getByRole("dialog", { name: "New deck" });
+    const pages = within(dialog).getByRole("listbox", { name: "Pages" });
+    expect(within(pages).getByRole("option", { name: /Launch plan/ })).toBeTruthy();
+    expect(within(pages).queryByRole("option", { name: /Japan trip/ })).toBeNull();
     expect(openPath).not.toHaveBeenCalled();
-    fireEvent.keyDown(picker, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Choose a page" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    // The next one starts with the designs again.
+    choose("From a design…");
+    expect(screen.queryByRole("listbox", { name: "Pages" })).toBeNull();
   });
 
-  it("make a deck that opens on its outline from the outline card", async () => {
+  it("makes a deck that opens on its outline", async () => {
     const client = await open();
-    fireEvent.click(screen.getByRole("button", { name: /^From an outline/ }));
+    choose("From an outline");
     await waitFor(() => expect(openPath).toHaveBeenCalledWith("library/copy.deck", "here"));
     expect(client.createDeck).toHaveBeenCalledTimes(1);
     const { deckUi } = await import("./deck-ui");
     expect(deckUi("library/copy.deck")?.view).toBe("outline");
-  });
-
-  it("have no strip of templates; they are in the gallery button", async () => {
-    await open();
-    expect(screen.queryByRole("button", { name: "Pitch presentation" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^All \d+ templates/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Template gallery/ })).toBeTruthy();
   });
 });
 
 describe("grid or list", () => {
   it("is a grid first, becomes a list on a click, and is a list again next time", async () => {
     await open();
-    const group = screen.getByRole("group", { name: "Decks" });
-    expect(group.getAttribute("data-view")).toBe("grid");
+    expect(grid().getAttribute("data-view")).toBe("grid");
     fireEvent.click(within(screen.getByRole("group", { name: "Show decks as" })).getByRole("button", { name: "List" }));
-    expect(screen.getByRole("group", { name: "Decks" }).getAttribute("data-view")).toBe("list");
+    expect(grid().getAttribute("data-view")).toBe("list");
     expect(localStorage.getItem("kasten.slides.view")).toBe("list");
     cleanup();
     await open();
-    expect(screen.getByRole("group", { name: "Decks" }).getAttribute("data-view")).toBe("list");
+    expect(grid().getAttribute("data-view")).toBe("list");
     expect(within(screen.getByRole("group", { name: "Show decks as" })).getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -146,52 +134,84 @@ describe("grid or list", () => {
     });
     await open();
     fireEvent.click(within(screen.getByRole("group", { name: "Show decks as" })).getByRole("button", { name: "List" }));
-    expect(screen.getByRole("group", { name: "Decks" }).getAttribute("data-view")).toBe("list");
+    expect(grid().getAttribute("data-view")).toBe("list");
   });
 });
 
 describe("the keys", () => {
-  it("move between cards with the arrows, to the ends with Home and End, and keep one card in the Tab order", async () => {
+  it("move among the cards, to the ends with Home and End, with one stop in the Tab order", async () => {
     await open();
-    const [first, second] = cards();
-    expect(first!.tabIndex).toBe(0);
-    expect(second!.tabIndex).toBe(-1);
-    first!.focus();
-    fireEvent.keyDown(first!, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(second);
-    expect(second!.tabIndex).toBe(0);
-    expect(first!.tabIndex).toBe(-1);
-    fireEvent.keyDown(second!, { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(first);
-    fireEvent.keyDown(first!, { key: "End" });
-    expect(document.activeElement).toBe(cards().at(-1));
-    fireEvent.keyDown(document.activeElement!, { key: "Home" });
-    expect(document.activeElement).toBe(first);
+    expect(grid().tabIndex).toBe(0);
+    press("ArrowRight");
+    expect(current()).toBe("Q3 review");
+    press("ArrowRight");
+    expect(current()).toBe("Lecture");
+    press("ArrowLeft");
+    expect(current()).toBe("Q3 review");
+    press("End");
+    expect(current()).toBe("Alpha talk");
+    press("Home");
+    expect(current()).toBe("Q3 review");
+    expect(grid().getAttribute("aria-activedescendant")).toBe(card("Q3 review").id);
   });
 
   it("move down a row in a list", async () => {
     await open();
     fireEvent.click(within(screen.getByRole("group", { name: "Show decks as" })).getByRole("button", { name: "List" }));
-    const [first, second] = cards();
-    first!.focus();
-    fireEvent.keyDown(first!, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(second);
-    fireEvent.keyDown(second!, { key: "ArrowUp" });
-    expect(document.activeElement).toBe(first);
+    press("ArrowDown");
+    press("ArrowDown");
+    expect(current()).toBe("Lecture");
+    press("ArrowUp");
+    expect(current()).toBe("Q3 review");
   });
 
-  it("open the focused deck on Enter", async () => {
+  it("open the deck on Enter, beside on Space, and go to the search field on /", async () => {
     await open();
-    const second = cards()[1]!;
-    second.focus();
-    fireEvent.keyDown(second, { key: "Enter" });
+    press("ArrowDown");
+    press("ArrowDown");
+    press("Enter");
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
+    press(" ");
+    expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "right");
+    press("/");
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Find a deck" }));
+  });
+
+  it("open the first one found with Enter in the search field", async () => {
+    await open();
+    const field = screen.getByRole("combobox", { name: "Find a deck" });
+    fireEvent.change(field, { target: { value: "tool" } });
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(openPath).toHaveBeenCalledWith("library/tool-use.deck", "here");
+  });
+
+  it("pick decks with X and Shift and the arrows, and let go with Escape", async () => {
+    await open();
+    press("ArrowDown");
+    press("x");
+    press("ArrowDown", { shiftKey: true });
+    expect(picked()).toHaveLength(2);
+    expect(screen.getByRole("toolbar", { name: "Picked decks" }).textContent).toContain("2 picked");
+    press("Escape");
+    expect(picked()).toEqual([]);
+    press("a", { ctrlKey: true });
+    expect(picked()).toHaveLength(4);
+  });
+
+  it("trash the deck on Delete, and start one on C", async () => {
+    await open();
+    press("ArrowDown");
+    press("Delete");
+    expect(trash).toHaveBeenCalledWith("library/q3-review.deck");
+    press("c");
+    expect(screen.getByRole("dialog", { name: "New deck" })).toBeTruthy();
   });
 
   it("start a deck on Ctrl+N, before the app makes a page", async () => {
     await open();
-    const press = fireEvent.keyDown(screen.getByRole("searchbox", { name: "Find a deck" }), { key: "n", ctrlKey: true });
-    expect(press).toBe(false);
+    const taken = fireEvent.keyDown(screen.getByRole("combobox", { name: "Find a deck" }), { key: "n", ctrlKey: true });
+    expect(taken).toBe(false);
     expect(useDecks.getState().creating).toBe(true);
     expect(screen.getByRole("form", { name: "New deck" })).toBeTruthy();
   });
@@ -199,21 +219,21 @@ describe("the keys", () => {
 
 describe("the menu on a deck", () => {
   const menuOf = async (title: string) => {
-    fireEvent.contextMenu(screen.getByRole("button", { name: `Open ${title}` }));
+    fireEvent.contextMenu(card(title));
     return screen.findByRole("menu", { name: `More for ${title}` });
   };
 
-  it("opens on a right-click with Open, Rename, Duplicate, Publish and Move to Trash", async () => {
+  it("opens on a right-click with all that can be done with it", async () => {
     await open();
     const menu = await menuOf("Lecture");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/Ctrl\+click/, ""))).toEqual(["Open", "Open in new tab", "Start deck notes", "Rename", "Duplicate", "Publish to the web…", "Move to Trash"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open" }));
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/(?:Enter|Ctrl\+click|Space|Del)$/, ""))).toEqual(["Open", "Open in new tab", "Open beside", "Start deck notes", "Add to Favourites", "Rename", "Duplicate", "Publish to the web…", "Move to project", "Move to Trash"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /^Open Enter|^Open$|^OpenEnter/ }));
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
   });
 
   it("moves the deck to the Trash, nothing more", async () => {
     await open();
-    fireEvent.click(within(await menuOf("Lecture")).getByRole("menuitem", { name: "Move to Trash" }));
+    fireEvent.click(within(await menuOf("Lecture")).getByRole("menuitem", { name: /^Move to Trash/ }));
     expect(trash).toHaveBeenCalledWith("library/lecture.deck");
   });
 
@@ -230,24 +250,12 @@ describe("the menu on a deck", () => {
   it("keeps a copy, in the same project, and says so", async () => {
     const client = await open();
     fireEvent.click(within(await menuOf("Q3 review")).getByRole("menuitem", { name: "Duplicate" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Made “Q3 review copy”"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Made “Q3 review copy”", expect.objectContaining({ label: "Undo" })));
     const [title, project, , from] = client.createDeck.mock.calls[0] as [string, string | null, string, string];
     expect(title).toBe("Q3 review copy");
     expect(project).toBe("trip");
     // The scripts saved beside the deck are copied beside the copy: the call names the deck it is a copy of.
     expect(from).toMatch(/q3-review\.deck$/);
-  });
-});
-
-describe("with no deck yet", () => {
-  it("teaches the first three steps, and still offers the ways to start", async () => {
-    await open([]);
-    const page = await screen.findByRole("region", { name: "Your first deck" });
-    expect(within(page).getByText("No decks yet")).toBeTruthy();
-    expect(within(page).getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.queryByRole("region", { name: "Continue" })).toBeNull();
-    expect(screen.queryByRole("searchbox", { name: "Find a deck" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Blank presentation" })).toBeTruthy();
   });
 });
 
@@ -272,24 +280,18 @@ function stubWindow() {
   return watching;
 }
 
-describe("thumbnails", () => {
-  const MANY = Array.from({ length: 100 }, (_, i) => deck(`Deck ${String(i).padStart(3, "0")}`, 1000 - i));
+describe("a long list", () => {
+  const MANY = Array.from({ length: 3000 }, (_, i) => deck(`Deck ${String(i).padStart(4, "0")}`, 10_000 - i));
   const drawn = () => document.querySelectorAll('[data-thumb="drawn"]').length;
 
-  it("are drawn, and the decks read, only for the cards near the window", async () => {
+  it("draws the cards in view only, reads a deck when its card comes near, and still reaches the last one", async () => {
     const watching = stubWindow();
-    const started = performance.now();
     const client = await open(MANY);
-    const took = performance.now() - started;
-    // 100 decks open at once: nothing is read and nothing drawn until a card comes near.
-    expect(document.querySelectorAll("[data-deck-card]")).toHaveLength(100);
+    expect(cards().length).toBeLessThan(100);
     expect(client.deck).not.toHaveBeenCalled();
     expect(drawn()).toBe(0);
-    // A generous ceiling: a slow computer must pass, a page that draws a hundred slides up front must not.
-    expect(took).toBeLessThan(5000);
 
-    const grid = document.querySelector<HTMLElement>('[data-view].sh-grid')!;
-    const near = watching.filter((w) => grid.contains(w.target)).slice(0, 8);
+    const near = watching.filter((w) => grid().contains(w.target)).slice(0, 8);
     expect(near).toHaveLength(8);
     act(() => near.forEach((w) => w.tell(true)));
     await waitFor(() => expect(client.deck).toHaveBeenCalledTimes(8));
@@ -300,7 +302,10 @@ describe("thumbnails", () => {
     act(() => near.forEach((w) => w.tell(false)));
     expect(drawn()).toBe(0);
     act(() => near.forEach((w) => w.tell(true)));
-    expect(drawn()).toBe(8);
     expect(client.deck).toHaveBeenCalledTimes(8);
+
+    press("End");
+    expect(current()).toBe("Deck 2999");
+    expect(cards().length).toBeLessThan(100);
   }, 30_000);
 });

@@ -216,8 +216,8 @@ describe("opening from the sidebar", () => {
     mount();
     await press("Loose beta", "More for Loose beta");
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toEqual(expect.arrayContaining(["Open", "Open in new tab", "Open to the right", "Open in side peek", "Open in center peek", "Open in side stack", "Copy link", "Rename", "Move to Trash"]));
-    expect(labels.indexOf("Open to the right")).toBeLessThan(labels.indexOf("Rename"));
+    expect(labels).toEqual(expect.arrayContaining(["Full page", "Side peek", "Center peek", "To the right", "New tab", "Side stack", "Copy link", "Rename", "Move to Trash"]));
+    expect(labels.indexOf("To the right")).toBeLessThan(labels.indexOf("Rename"));
   });
 
   it("offers a new deck in a project's menu", async () => {
@@ -308,7 +308,7 @@ describe("the views list", () => {
     fireEvent.contextMenu(view("Journal"), { clientX: 20, clientY: 20 });
     const menu = screen.getByRole("menu", { name: "Journal options" });
     const labels = within(menu).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toEqual(["Open", "Open in new tab", "Open to the right", "Unpin from the sidebar", "Move up", "Move down"]);
+    expect(labels).toEqual(["Full page", "To the right", "New tab", "Unpin from the sidebar", "Move up", "Move down"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: /^Move up/ }));
     expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "slides"]);
     fireEvent.contextMenu(view("Journal"));

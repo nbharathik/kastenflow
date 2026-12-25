@@ -31,6 +31,14 @@ export function asKind(view: TagView, kind: TagViewKind, schema: TagSchema | nul
     if (!next.scale) next.scale = fresh.scale;
     if (!laneDef(next, schema)) delete next.group_by;
   }
+  if (kind === "chart") {
+    if (!next.group_by) next.group_by = fresh.group_by;
+    const numbers = schema?.properties.some((p) => p.key === view.value && (p.type === "number" || p.type === "formula"));
+    if (!numbers) {
+      delete next.value;
+      delete next.measure;
+    }
+  }
   if (kind === "table" && view.group_by && !groupChoices(next, schema).some((c) => c.key === view.group_by)) delete next.group_by;
   // A list that showed nothing beside its titles would be a table without columns.
   if ((kind === "table" || kind === "kanban") && view.columns?.length === 0) {

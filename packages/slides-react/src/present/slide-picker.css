@@ -163,6 +163,10 @@
   background: var(--ks-pv-raised);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
   transform: translateX(-50%);
+  transition: opacity 90ms;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .ks-pv-question .ks-pv-find {
@@ -175,13 +179,18 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 6;
+  /* Under the toolbar and the strip of the pens, which are what puts it away with the mouse. */
+  z-index: 4;
   display: flex;
   max-height: 38vh;
   /* Room for the toolbar, which comes with the pointer. */
-  padding: 16px clamp(20px, 8vw, 120px) 44px;
+  padding: 16px clamp(20px, 8vw, 120px) calc(56 * var(--ks-ui, 1px));
   border-top: 1px solid var(--ks-pv-line);
   background: rgb(15 16 17 / 0.94);
+  transition: opacity 90ms;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 /* The list of keys, in the grid's frame. */

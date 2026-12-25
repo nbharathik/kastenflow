@@ -180,6 +180,12 @@ pub fn warm_up() {
     slides_core::composites::warm_up();
 }
 
+/// A part of `warmUp`, for a page that must be able to answer in between; says whether there is more.
+#[wasm_bindgen(js_name = warmUpStep)]
+pub fn warm_up_step() -> bool {
+    slides_core::composites::warm_up_step()
+}
+
 /// A deck being edited.
 #[wasm_bindgen]
 pub struct SlidesEngine {
@@ -331,6 +337,15 @@ impl SlidesEngine {
             .apply_into_last(op, input)
             .map_err(fail)
             .and_then(|applied| json(&applied))
+    }
+
+    /// The deck becomes what `text`, its file as somebody else changed it, says: one step of undo. Returns the changes.
+    #[wasm_bindgen(js_name = takeIn)]
+    pub fn take_in(&mut self, text: &str) -> Result<String, JsValue> {
+        canonical::parse(text)
+            .and_then(|deck| self.inner.take_in(deck))
+            .map_err(fail)
+            .and_then(|changes| json(&changes))
     }
 
     /// Applies `[["op", {...}], ...]` as one step. Returns a JSON array of results.

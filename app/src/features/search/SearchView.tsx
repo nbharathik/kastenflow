@@ -6,6 +6,7 @@ import "./search.css";
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { useNow } from "../../lib/flip";
 import { inFocusedPane, modalOpen, modKey } from "../../lib/keys";
 import { formatCount } from "../../lib/format-count";
 import { useToday } from "../../lib/use-today";
@@ -29,7 +30,7 @@ import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { OldHits, ReplacePanel } from "./extras";
+import { OldHits, ReplaceDialog } from "./extras";
 import { Filters } from "./Filters";
 import { usePassages } from "./passages";
 import { hasFilter, onlyProject, wordsOf } from "./query-edit";
@@ -70,6 +71,8 @@ export function SearchView({ query: saved }: { query?: string }) {
   const passages = usePassages(client, used);
   // `version` says that more sentences were read.
   const rows = useMemo(() => rowsOf(hits ?? [], passages.of, open), [hits, passages.of, passages.version, open]);
+  // Only more sentences of a page, or fewer, asked for by hand: an answer to other words is simply there.
+  const still = useNow(open) === open;
   const recents = useMemo(() => (asked ? [] : recentSearches()), [asked]);
   const ids = useMemo(() => (asked ? [...rows.main, ...rows.near] : recents.map((q) => RECENT + q)), [asked, rows, recents]);
 
@@ -220,7 +223,7 @@ export function SearchView({ query: saved }: { query?: string }) {
         count={count}
         actions={[
           { id: "save", label: "Save as collection", icon: "bookmark", disabled: asked === "", onSelect: () => setDialog("save") },
-          ...(ReplacePanel ? [{ id: "replace", label: "Replace", icon: "edit" as const, disabled: words === "" || pages === 0, onSelect: () => setDialog("replace") }] : []),
+          ...(ReplaceDialog ? [{ id: "replace", label: "Replace", icon: "edit" as const, disabled: words === "" || pages === 0, onSelect: () => setDialog("replace") }] : []),
         ]}
       >
         <div className="kasten-search-top">
@@ -263,7 +266,7 @@ export function SearchView({ query: saved }: { query?: string }) {
             ) : (
               slow && answer === null && <p className="kasten-search-line">Searching…</p>
             )}
-            <RowList label={asked ? "Found" : "Searched lately"} keys={keys} still hidden={ids.length === 0 || error !== null}>
+            <RowList label={asked ? "Found" : "Searched lately"} keys={keys} still={still} hidden={ids.length === 0 || error !== null}>
               {!asked ? (
                 recents.map((q) => <Row key={q} id={RECENT + q} title={q} mark={<IconOrEmoji icon={lineIcon("clock")} />} />)
               ) : (
@@ -271,7 +274,7 @@ export function SearchView({ query: saved }: { query?: string }) {
                   <RowWindow ids={rows.main}>{(id) => <HitRow hit={rows.of.get(id)!} today={today} watch={passages.watch} />}</RowWindow>
                   {rows.near.length > 0 && (
                     <>
-                      <h2 className="kasten-search-line">Close matches</h2>
+                      <h2 data-flip="close matches" className="kasten-search-line">Close matches</h2>
                       <RowWindow ids={rows.near}>{(id) => <HitRow hit={rows.of.get(id)!} today={today} watch={passages.watch} />}</RowWindow>
                     </>
                   )}
@@ -293,9 +296,9 @@ export function SearchView({ query: saved }: { query?: string }) {
         </div>
       </ViewFrame>
       {dialog === "save" && <SaveCollectionDialog saved={savedQuery(query)} onClose={() => setDialog(null)} />}
-      {dialog === "replace" && ReplacePanel && (
+      {dialog === "replace" && ReplaceDialog && (
         <Suspense fallback={null}>
-          <ReplacePanel query={words} scope={scope} onClose={() => setDialog(null)} />
+          <ReplaceDialog query={words} scope={scope} onClose={() => setDialog(null)} />
         </Suspense>
       )}
     </div>

@@ -3,8 +3,9 @@
 // The last part is where you are; a page's own name waits there until its
 // title has scrolled out of sight.
 
-import { lazy, Suspense, type ReactNode, type RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
 
+import { lazyNow } from "../lib/lazy-now";
 import { boardTitle, useBoards } from "../features/boards/store";
 import { dayOfPath } from "../features/journal/feed";
 import { deckTitle, useDecks } from "../features/slides/store";
@@ -27,15 +28,13 @@ import { findNav } from "./nav";
 import { openMenuHandlers } from "./open-menu";
 import type { PaneBarParts } from "./pane-bar";
 
-const SiblingsMenu = lazy(() => import("./SiblingsMenu").then((m) => ({ default: m.SiblingsMenu })));
+const SiblingsMenu = lazyNow(() => import("./SiblingsMenu").then((m) => m.SiblingsMenu));
 
 /** The list a part opens. What is in it is read as it opens. */
 const siblings = (name: string, items: () => Beside[], current: string) =>
   function open(anchor: RefObject<HTMLElement | null>, onClose: () => void): ReactNode {
     return (
-      <Suspense fallback={null}>
-        <SiblingsMenu label={`Beside ${name}`} items={items()} current={current} anchor={anchor} onClose={onClose} />
-      </Suspense>
+      <SiblingsMenu label={`Beside ${name}`} items={items()} current={current} anchor={anchor} onClose={onClose} />
     );
   };
 

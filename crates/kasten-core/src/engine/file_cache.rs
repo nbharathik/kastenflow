@@ -57,6 +57,14 @@ pub(crate) struct DeckFacts {
     pub images: Option<DeckImages>,
 }
 
+/// What picture usage needs to know about an animation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AnimationFacts {
+    pub title: String,
+    /// The files of `assets/` its inputs name, sorted and without repeats.
+    pub files: Vec<String>,
+}
+
 pub(super) struct Entry<T> {
     pub(super) modified: u64,
     pub(super) size: u64,
@@ -76,6 +84,8 @@ pub(super) struct FileCache {
     decks: HashMap<String, Entry<DeckFacts>>,
     notes: HashMap<String, Entry<NoteRefs>>,
     latex: HashMap<String, Entry<LatexFacts>>,
+    /// The animations of `assets/` (engine/asset_usage.rs).
+    pub(super) animations: HashMap<String, Entry<AnimationFacts>>,
     /// The tags' files (engine/schema_cache.rs).
     pub(super) schemas: HashMap<String, Entry<TagSchema>>,
     /// Counts the changes that forgot paths, so a parse that raced one is not kept.
@@ -182,6 +192,7 @@ impl Kasten {
             cache.decks.remove(path);
             cache.notes.remove(path);
             cache.latex.remove(path);
+            cache.animations.remove(path);
             cache.schemas.remove(path);
         }
     }
@@ -195,6 +206,7 @@ impl Kasten {
         cache.decks.clear();
         cache.notes.clear();
         cache.latex.clear();
+        cache.animations.clear();
         cache.schemas.clear();
     }
 

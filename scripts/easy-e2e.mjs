@@ -81,6 +81,8 @@ async function walk({ theme, size }) {
           await page.waitForTimeout(1200);
         }
       }
+      // A view whose code or lists are still coming has its heading in a moment; one that never gets one is counted.
+      await page.waitForFunction(() => [...document.querySelectorAll("h1")].some((h) => h.checkVisibility()), undefined, { timeout: 8000 }).catch(() => {});
       for (const line of [...(await lookOver(page, theme === "forced")), ...(await nameless(page, cdp))]) note(line, seen);
       await page.screenshot({ path: join(shots, `${theme}-${size}-${screen.replace(/\W+/g, "-")}.png`) });
       // The rings are the same in every size.

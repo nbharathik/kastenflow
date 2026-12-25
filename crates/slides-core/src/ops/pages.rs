@@ -20,7 +20,7 @@ use crate::model::{
 };
 use crate::page::{self, Before, Form, Sizes};
 use crate::resolve::Rect;
-use crate::table_fit::suit_columns;
+use crate::table_fit::{shrink_words, suit_columns};
 
 /// How far in from the edges of the slide a page's contents start when no box is given, and the room kept at the bottom.
 const MARGIN: f64 = 64.0;
@@ -236,6 +236,7 @@ impl Op for AddPageContents {
         };
         let mut made = page::contents(&blocks, area, &self.sizes);
         suit_columns(theme, &mut made);
+        shrink_words(theme, &mut made);
         if made.is_empty() {
             return Err(Error::bad_input(
                 Self::NAME,
@@ -385,6 +386,7 @@ impl Op for UpdatePageContents {
             &self.sizes,
         );
         suit_columns(theme, &mut made);
+        shrink_words(theme, &mut made);
         if made.is_empty() {
             return Err(Error::bad_input(
                 Self::NAME,

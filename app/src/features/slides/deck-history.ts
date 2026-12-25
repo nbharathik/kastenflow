@@ -34,13 +34,17 @@ function versionOf(commit: CommitInfo): DeckVersion {
   return version;
 }
 
-export function deckHistory(client: Pick<VaultClient, "history" | "version"> & Partial<Pick<VaultClient, "nameVersion" | "kind">>, path: string): DeckHistoryHost {
+export function deckHistory(client: Pick<VaultClient, "history" | "version"> & Partial<Pick<VaultClient, "nameVersion" | "commitEdits" | "kind">>, path: string): DeckHistoryHost {
   // The browser preview keeps no named versions, so it does not offer to name one.
   const nameVersion = client.kind === "preview" ? undefined : client.nameVersion?.bind(client);
   return {
     async versions() {
       const log = await client.history(path, MOST);
       return log.filter((commit) => commit.merge !== true).map(versionOf);
+    },
+    // The vault gathers a person's saves into one version every few minutes: now is one, so that what a restore replaces is in the history.
+    async keep() {
+      await client.commitEdits?.();
     },
     async read(id) {
       return (await client.version(id, path)) ?? undefined;

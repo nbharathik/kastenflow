@@ -39,6 +39,25 @@ fn a_new_take_replaces_the_one_before_and_nothing_else() {
 }
 
 #[test]
+fn a_take_history_does_not_hold_stays_on_the_disk() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    let me = Actor::Human;
+    let say = |kind: &str, bytes: &[u8]| {
+        k.save_voice(&me, (DECK, "s-1"), kind, (1, &[]), bytes, NOW)
+            .unwrap()
+    };
+    let folder = t.vault.root().join("assets/voice").join(DECK);
+    // No history: nothing could bring a recording back.
+    say("webm", b"first");
+    say("m4a", b"second");
+    k.remove_voice(&me, DECK, "s-1", NOW).unwrap();
+    assert!(k.voice(DECK).unwrap().slides.is_empty());
+    assert_eq!(fs::read(folder.join("s-1.webm")).unwrap(), b"first");
+    assert_eq!(fs::read(folder.join("s-1.m4a")).unwrap(), b"second");
+}
+
+#[test]
 fn a_name_that_is_a_path_a_program_or_a_broken_list_writes_nothing() {
     let t = dev_vault();
     let k = Kasten::open(t.vault.root()).unwrap();

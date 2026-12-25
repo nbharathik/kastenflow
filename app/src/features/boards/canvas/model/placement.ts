@@ -1,9 +1,9 @@
-// Where new things go on a board: notes dropped at a point, and new cards,
-// stickies and sections near the middle of the view without landing
-// exactly on top of something already there.
+// Where new things go on a board: notes dropped at a point land there, and
+// what is made from a menu, a key or the strip of tools goes near the middle
+// of the view, where it covers nothing.
 
 import type { BoardNode } from "../../../../lib/vault/types";
-import { CARD, GAP, shownRect } from "./geometry";
+import { CARD, GAP, bottom, bounds, overlaps, rectOf, right, shownRect, type Rect } from "./geometry";
 
 export interface Point {
   x: number;
@@ -21,13 +21,49 @@ export function dropGrid(at: Point, count: number, size: { width: number; height
   }));
 }
 
-/** A top-left corner near `at` whose corner no node already sits on:
- * steps down and right by 24 px until the spot is clear. */
-export function freeSpot(nodes: readonly BoardNode[], at: Point): Point {
-  let spot = { x: Math.round(at.x), y: Math.round(at.y) };
-  const taken = (p: Point) => nodes.some((n) => n.kind !== "group" && Math.abs(shownRect(n).x - p.x) < 12 && Math.abs(shownRect(n).y - p.y) < 12);
-  for (let i = 0; i < 50 && taken(spot); i++) spot = { x: spot.x + 24, y: spot.y + 24 };
-  return spot;
+/** What a new thing may not cover: everything but open sections, which are
+ * ground. A folded one counts whole, as what lands in it would be hidden. */
+export function obstacles(nodes: readonly BoardNode[]): Rect[] {
+  return nodes.filter((n) => n.kind !== "group" || n.collapsed).map((n) => (n.kind === "group" ? rectOf(n) : shownRect(n)));
+}
+
+/** Room kept around a new thing. */
+const AIR = 12;
+/** How far the search goes out, in steps of GAP. */
+const RINGS = 60;
+
+/** The corner nearest to `box` where it covers none of `there`: the box's own
+ * place when that is free, else out from it on a grid, in `view` when there is
+ * room in it. A board full all around gets it under everything. */
+export function freeSpot(there: readonly Rect[], box: Rect, view?: Rect | null): Point {
+  const start = { x: Math.round(box.x), y: Math.round(box.y) };
+  const free = (at: Point) => {
+    const wanted = { x: at.x - AIR, y: at.y - AIR, width: box.width + 2 * AIR, height: box.height + 2 * AIR };
+    return !there.some((r) => overlaps(wanted, r));
+  };
+  if (free(start)) return start;
+  const inView = (at: Point) => Boolean(view) && at.x >= view!.x && at.y >= view!.y && at.x + box.width <= right(view!) && at.y + box.height <= bottom(view!);
+  const reach = view ? Math.max(view.width, view.height) : 0;
+  let seen: { at: Point; far: number } | null = null;
+  let any: { at: Point; far: number } | null = null;
+  for (let ring = 1; ring <= RINGS; ring++) {
+    const edge = ring * GAP;
+    // Nothing further out is nearer than what was found.
+    if (seen && seen.far <= edge) break;
+    if (!seen && any && any.far <= edge && edge > reach) break;
+    for (let i = -ring; i <= ring; i++) {
+      for (const [dx, dy] of [[ring, i], [i, ring], [-ring, i], [i, -ring]] as const) {
+        const at = { x: start.x + dx * GAP, y: start.y + dy * GAP };
+        const far = Math.hypot(dx, dy) * GAP;
+        const shown = inView(at);
+        if (far >= ((shown ? seen : any)?.far ?? Infinity) || !free(at)) continue;
+        if (shown) seen = { at, far };
+        if (!any || far < any.far) any = { at, far };
+      }
+    }
+  }
+  const all = bounds(there);
+  return seen?.at ?? any?.at ?? { x: start.x, y: Math.round(all ? bottom(all) : start.y) + GAP };
 }
 
 /** The corner that centres something of `size` on `at`. */

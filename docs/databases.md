@@ -16,6 +16,7 @@ the app](guide.md#a-tour-of-the-app).
 - [Turn a table in a page into a database](#turn-a-table-in-a-page-into-a-database)
 - [Several pages as a view](#several-pages-as-a-view)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
+- [Charts](#charts)
 - [Rename, retype and undo](#rename-retype-and-undo)
 - [A project's views in a page](#a-projects-views-in-a-page)
 - [Formula properties](#formula-properties)
@@ -252,6 +253,30 @@ to an end date.
   the end; the arrow keys move between bars and Enter opens the page. Each gesture is
   one change with **Undo**.
 - When the tag has no date property, **Add Start and Due** makes the two, with **Undo**.
+
+## Charts
+
+A chart (**+** beside the tabs → *Chart*) draws the pages of a view as columns, bars, a line, an
+area, a pie, a ring or one large number. The line over it says what it draws, and each part of
+that line is a menu:
+
+- **What is measured**: the number of pages, or the sum, average, smallest or largest of a
+  number property. Pages without a number are left out of an average and of a sum.
+- **By** any property, or by when a page was made or changed. A date is gathered by day, week,
+  month, quarter or year, with the empty ones between. A page with several choices counts in
+  each of them, and the chart says so.
+- **Colour** by a second property. Counts and sums then stand on one another; averages stand
+  side by side. A choice keeps its colour when filters take others away.
+
+The view's filters and Search count here as everywhere. Press a mark, or go to it with the arrow
+keys and press Enter, to list its pages; Esc closes the list. **More** has *Show the numbers* (a
+table under the chart), *Largest first* and *Hide empty groups*. A pie shows at most six parts and
+other charts thirty groups; what is more is one part, "Other". On paper the numbers go with the
+chart.
+
+KastenFlow 1.2.5 does not know this kind of view. It leaves the chart out of the tabs, shows the
+other views as before (a tag that has only charts shows its pages as a table), and keeps the
+chart in the file when you change another view there.
 
 ## A project's views in a page
 

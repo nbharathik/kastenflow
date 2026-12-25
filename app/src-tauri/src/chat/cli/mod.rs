@@ -19,7 +19,7 @@ pub mod claude;
 pub mod commands;
 pub mod detect;
 pub mod drive;
-mod empty_folder;
+pub(crate) mod empty_folder;
 pub mod env;
 pub mod explain;
 pub mod items;

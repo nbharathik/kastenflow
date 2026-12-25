@@ -137,7 +137,8 @@ pub const SOURCES: &str = "Agents that write papers need sources they can trust.
 /// the conclusion and the bibliography go.
 pub fn paper() -> String {
     format!(
-        "\\documentclass[11pt]{{article}}\n\\usepackage[utf8]{{inputenc}}\n\\usepackage{{graphicx}}\n\\title{{A short paper}}\n\\author{{A client of the vault}}\n\\date{{}}\n\n\\begin{{document}}\n\\maketitle\n\n\
+        "\\documentclass[11pt]{{article}}\n\\usepackage[utf8]{{inputenc}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{amsmath,amssymb}}\n\\usepackage{{graphicx}}\n\\usepackage[hidelinks]{{hyperref}}\n\n\
+% Your own maths commands, when the vault has some.\n\\InputIfFileExists{{kasten-macros}}{{}}{{}}\n\n\\title{{A short paper}}\n\\author{{A client of the vault}}\n\\date{{}}\n\n\\begin{{document}}\n\\maketitle\n\n\
 \\section{{Introduction}}\n{ATTENTION}\n\n{}\n\
 \\section{{Method}}\n{}\n% figure: flow\n\n\
 \\section{{Results}}\n{}\n% figure: chart\n\n\

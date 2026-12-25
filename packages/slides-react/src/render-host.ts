@@ -22,7 +22,7 @@ export { nothingToShow } from "./present/plan.ts";
 export type { HtmlExport, HtmlOptions } from "./export/html.ts";
 
 /** The deck as one web page that shows it offline (see `exportHtml`). It is loaded when first wanted: it carries reveal.js. */
-export async function exportHtmlPage(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}): Promise<HtmlExport> {
+export async function exportHtmlPage(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage" | "animations">, options: HtmlOptions = {}): Promise<HtmlExport> {
   const { exportHtml } = await import("./export/html.ts");
   return exportHtml(deck, host, options);
 }

@@ -19,13 +19,16 @@ export function nextRegion(shown: readonly RegionName[], from: RegionName | null
   return ordered[(at + (back ? -1 : 1) + ordered.length) % ordered.length] ?? null;
 }
 
-/** Where each region is, and the place in it that takes the focus: the slide list (its current slide), the slide, the notes' field, the open tab. */
-const PLACES: Record<RegionName, { region: string; focus: string }> = {
-  toolbar: { region: ".ks-toolbar", focus: "button:not([disabled]):not([tabindex='-1']), [tabindex='0']" },
-  filmstrip: { region: ".ks-filmstrip", focus: ".ks-fs-list" },
-  slide: { region: ".ks-stage", focus: ".ks-stage" },
-  notes: { region: ".ks-notes", focus: ".ks-notes-text" },
-  panel: { region: ".ks-side-panel", focus: "[role='tab'][aria-selected='true'], [role='tab']" },
+/**
+ * Where each region is, and the places in it that take the focus, the best first: the slide list (its current slide), the slide, the notes'
+ * field (or the line they are folded to), the name of the panel or the open tab of the column in its place.
+ */
+const PLACES: Record<RegionName, { region: string; focus: readonly string[] }> = {
+  toolbar: { region: ".ks-toolbar", focus: ["button:not([disabled]):not([tabindex='-1']), [tabindex='0']"] },
+  filmstrip: { region: ".ks-filmstrip", focus: [".ks-fs-list"] },
+  slide: { region: ".ks-stage", focus: [".ks-stage"] },
+  notes: { region: ".ks-notes, .ks-notes-line", focus: [".ks-notes-text", ".ks-notes-line"] },
+  panel: { region: ".ks-side-panel, .ks-dock", focus: [".ks-sp-name", "[role='tab'][aria-selected='true']"] },
 };
 
 /** The element of a region that takes the focus, when the region is shown and can take it. */
@@ -33,8 +36,11 @@ function targetOf(root: HTMLElement, name: RegionName): HTMLElement | null {
   const place = PLACES[name];
   const region = root.querySelector<HTMLElement>(place.region);
   if (!region || region.closest("[inert]")) return null;
-  const found = region.matches(place.focus) ? region : region.querySelector<HTMLElement>(place.focus);
-  return found && !found.closest("[hidden]") ? found : null;
+  for (const focus of place.focus) {
+    const found = region.matches(focus) ? region : region.querySelector<HTMLElement>(focus);
+    if (found && !found.closest("[hidden]")) return found;
+  }
+  return null;
 }
 
 /** The region the focus is in now, if it is in one. */
