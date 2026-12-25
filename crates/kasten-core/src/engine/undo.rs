@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use super::undo_projects::{project_moved, rest_goes_along};
 use super::{Change, Kasten};
+use crate::config::CONFIG_PATH;
 use crate::deck;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
@@ -337,6 +338,9 @@ impl Kasten {
                 })
             },
         )?;
+        if changes.iter().any(|c| c.path == CONFIG_PATH) {
+            self.config_from_file();
+        }
         self.moved_unnamed(&unnamed);
         if conflict.is_some() {
             return Ok(conflict);

@@ -314,10 +314,7 @@ impl Kasten {
         let unfinished = take_back_import(&vault, &lock, history.get());
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
-        let (config, watch) = match settings {
-            Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
-            Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
-        };
+        let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
             lock,

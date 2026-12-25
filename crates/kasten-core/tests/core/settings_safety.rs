@@ -101,6 +101,74 @@ fn every_way_to_change_a_setting_keeps_what_a_damaged_file_held() {
     }
 }
 
+/// A program that stopped while writing the file leaves it empty; a slip in a
+/// file manager leaves none.
+#[test]
+fn an_empty_or_missing_file_leaves_the_settings_from_before_too() {
+    let mine = ("Mine".to_owned(), AgentMode::Review, true);
+    for left in [Some(""), Some("\u{feff}\r\n"), None] {
+        let t = damaged_after_use();
+        match left {
+            Some(text) => fs::write(file(&t), text).unwrap(),
+            None => fs::remove_file(file(&t)).unwrap(),
+        }
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&k), mine, "{left:?}");
+        let told = k.notices().pop().unwrap();
+        assert!(told.contains("before"), "{told}");
+        // That empty file goes into history, and says nothing there either.
+        k.commit_external().unwrap();
+        drop(k);
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&k), mine, "{left:?}, opened again");
+
+        k.update_config(|config| {
+            config.journal_template = Some("daily".to_owned());
+            Ok(())
+        })
+        .unwrap();
+        let again = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&again), mine);
+        assert!(again.notices().is_empty());
+    }
+}
+
+#[test]
+fn an_undo_that_takes_the_settings_away_does() {
+    let t = dev_vault();
+    let _ = fs::remove_file(file(&t));
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.start_history().unwrap();
+    fs::write(file(&t), "agents:\n  mode: review\n").unwrap();
+    k.commit_external().unwrap();
+    let made = k.log(None, 1).unwrap()[0].id.clone();
+    k.undo_commit(&made, NOW).unwrap();
+    assert!(!file(&t).exists());
+    let usual = kasten_core::Config::default().agent_mode_for(None);
+    assert_eq!(k.config().agent_mode_for(None), usual);
+    let k = Kasten::open(t.vault.root()).unwrap();
+    assert_eq!(k.config().agent_mode_for(None), usual);
+    assert!(k.notices().is_empty());
+}
+
+#[test]
+fn a_file_that_cannot_be_changed_key_by_key_is_kept_beside_the_new_one() {
+    let t = dev_vault();
+    // All on one line, which is YAML too.
+    let old = "{name: Mine, mine_alone: 1, agents: {mode: review}}\n";
+    fs::write(file(&t), old).unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.update_config(|config| {
+        config.journal_template = Some("daily".to_owned());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(copies(t.vault.root()), ["config.unreadable.yaml"]);
+    let kept = file(&t).with_file_name("config.unreadable.yaml");
+    assert_eq!(fs::read_to_string(kept).unwrap(), old);
+    assert_eq!(k.config().name, "Mine");
+}
+
 #[test]
 fn without_settings_from_before_agents_ask_first() {
     let t = dev_vault();
