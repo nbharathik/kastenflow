@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../features/workspace/overlays/commands";
 import { usePrefs } from "../features/workspace/prefs";
@@ -27,6 +27,8 @@ function outline(list: MenuEntry[], depth = ""): string[] {
 const labels = (list: MenuEntry[]): string[] =>
   list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? labels(e.submenu) : "foot" in e ? labels(e.foot) : [e.label]));
 
+// Folded by how many there are, so that both ways are met here.
+beforeEach(() => usePrefs.setState({ propsFold: "auto" }));
 afterEach(cleanup);
 
 describe("the page menu's structure", () => {
