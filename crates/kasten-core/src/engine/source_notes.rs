@@ -9,6 +9,8 @@
 
 mod body;
 
+pub(super) use body::plain;
+
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Read;

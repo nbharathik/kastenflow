@@ -13,7 +13,7 @@ const DEEPEST: u8 = 6;
 
 /// Words that read as themselves on a page: on one line, with no mark that
 /// Markdown would act on.
-pub(super) fn plain(text: &str) -> String {
+pub(in crate::engine) fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
     let line = one_line(text);
     let number = line
@@ -22,8 +22,10 @@ pub(super) fn plain(text: &str) -> String {
         .filter(|n| !n.is_empty() && n.len() <= 9 && n.bytes().all(|b| b.is_ascii_digit()))
         .map(str::len);
     for (at, c) in line.char_indices() {
-        let starts = at == 0 && ">+-=:~".contains(c);
-        if starts || number == Some(at) || "\\*_`[]<|$#".contains(c) {
+        // `==` would open a mark; one alone, as in an equation, is left.
+        let doubled = c == '=' && (line[at + 1..].starts_with('=') || line[..at].ends_with('='));
+        let starts = at == 0 && ">+-=:".contains(c);
+        if starts || doubled || number == Some(at) || "\\*_`[]<|$#~".contains(c) {
             out.push('\\');
         }
         out.push(c);
