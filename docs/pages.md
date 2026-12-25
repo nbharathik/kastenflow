@@ -79,6 +79,9 @@ the peek.
 | Open to the right | Whether that adds a tab to the pane there or replaces the one shown | Adds a tab |
 | Pages open in new tabs | What you click gets a tab of its own | Off |
 
+A page picked in the search (**Ctrl+K**) opens in full, whatever is chosen for links, unless
+**Opens in** says otherwise for it.
+
 **Reset**, beside the group's title, shows when something in it differs and puts all of it
 back at once, with **Undo** in the notice.
 
