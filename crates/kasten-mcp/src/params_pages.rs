@@ -48,6 +48,6 @@ pub struct EditPageArgs {
     /// or {block, delete: [column, …]};
     /// `embed` {after: block, target: page title, path or file, view?}.
     pub steps: Vec<Value>,
-    /// Why, in a few words, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }

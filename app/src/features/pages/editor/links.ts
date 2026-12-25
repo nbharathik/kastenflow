@@ -459,7 +459,8 @@ export interface WikiTarget {
 /** Splits `Title#Heading|alias` into its parts. */
 export function parseWikiTarget(value: string): WikiTarget {
   const bar = value.indexOf("|");
-  const target = bar < 0 ? value : value.slice(0, bar);
+  // In a table the bar before the alias is written `\|`.
+  const target = bar < 0 ? value : value.slice(0, bar).replace(/\\$/, "");
   const alias = bar < 0 ? "" : value.slice(bar + 1);
   const hash = target.indexOf("#");
   return {

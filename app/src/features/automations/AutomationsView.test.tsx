@@ -44,12 +44,12 @@ describe("the list", () => {
   it("says what each does, whether it is on, how it went and what waits", async () => {
     await show();
     const week = await row("Weekly review");
-    expect(week.textContent).toContain("Every Friday at 16:00, fills a weekly review page and waits for your look.");
+    expect(week.textContent).toContain("Every Friday at 16:00: gather your week and propose a review page.");
     expect(week.textContent).toContain("1 waits for you");
     expect(within(week).getByRole("switch").getAttribute("aria-checked")).toBe("true");
     expect((await row("Sort the inbox")).textContent).toContain("Failed, ");
     const reading = await row("Reading list");
-    expect(reading.textContent).toContain("This is written at once, without your look.");
+    expect(reading.textContent).toContain(", without asking you.");
     expect(within(reading).getByRole("switch").getAttribute("aria-checked")).toBe("false");
   });
 
@@ -94,7 +94,7 @@ describe("the list", () => {
     fireEvent.click(button(/Projects that sleep/, starters));
     const dialog = await screen.findByRole("dialog");
     expect((within(dialog).getByLabelText("Name") as HTMLInputElement).value).toBe("Projects that sleep");
-    expect(dialog.textContent).toContain("Every Monday at 09:00, lists the projects that sleep in the journal and waits for your look.");
+    expect(dialog.textContent).toContain("Every Monday at 09:00: find the projects that sleep and propose a list for the journal.");
   });
 });
 
@@ -123,7 +123,7 @@ describe("making one", () => {
     pickFromMenu("Move the note");
     fireEvent.change(field("Where to"), { target: { value: "reading" } });
     fireEvent.click(button("Move step 2 up", editor));
-    expect(editor.textContent).toContain("When a note gets #read-later, moves it to project Reading, adds a line to the journal and waits for your look.");
+    expect(editor.textContent).toContain("When a note gets #read-later: propose to move it to project Reading and add a line to the journal.");
     expect((field("The line") as HTMLInputElement).value).toBe("To read: {{link}}");
 
     fireEvent.click(button("Save", editor));
@@ -150,12 +150,12 @@ describe("making one", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Your own/ }));
     const editor = await screen.findByRole("dialog", { name: "New automation" });
     fireEvent.click(within(editor).getByRole("checkbox", { name: /Write without asking me/ }));
-    expect(editor.textContent).not.toContain("waits for your look");
+    expect(editor.textContent).not.toContain("propose its changes");
     fireEvent.click(button("Add a step", editor));
     expect(screen.queryByRole("menuitem", { name: "Move the note" })).toBeNull();
     pickFromMenu("Ask an agent");
     expect(within(editor).queryByRole("checkbox", { name: /Write without asking me/ })).toBeNull();
-    expect(editor.textContent).toContain("waits for your look");
+    expect(editor.textContent).toContain("propose its changes");
     expect(await within(editor).findByText("Not ready")).toBeTruthy();
     fireEvent.click(within(editor).getByRole("radio", { name: /Codex/ }));
     expect(editor.textContent).toContain("Codex is not installed on this computer.");

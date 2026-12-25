@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use super::Kasten;
 use crate::error::{Error, Result};
 use crate::latex::{self, LastBuild, LatexDoc, doc_containing, is_link};
+use crate::slug::slugify;
 
 /// The deepest folder of a document that is listed, and the most files.
 const MAX_DEPTH: usize = 6;
@@ -38,10 +39,18 @@ impl Kasten {
             return Ok(doc.clone());
         }
         let lower = wanted.to_lowercase();
-        let named: Vec<&LatexDoc> = docs
+        let mut named: Vec<&LatexDoc> = docs
             .iter()
             .filter(|d| d.title.to_lowercase() == lower || d.folder.to_lowercase() == lower)
             .collect();
+        // The title a document was made with ("My paper") names its folder ("my-paper") too.
+        if named.is_empty() {
+            let slug = slugify(wanted);
+            named = docs
+                .iter()
+                .filter(|d| d.title.to_lowercase() == slug)
+                .collect();
+        }
         match named.as_slice() {
             [one] => Ok((*one).clone()),
             [] => Err(none_called(wanted)),

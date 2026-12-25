@@ -12,6 +12,10 @@ export interface WidgetHost {
   place: "page" | "chat";
   /** Whether its values can be changed here. In the chat they can, for as long as the answer is shown. */
   editable: boolean;
+  /** Whether a form in it can be filled in: in a page, also one shown inside another, but not in an old version or an answer. */
+  fills?: boolean;
+  /** Opens its settings, where there are any here. */
+  settings?(): void;
   /** The page it stands in; null in the chat and in a draft. */
   pagePath: string | null;
   /** The page's Markdown as it is now, without its frontmatter; empty where there is no page. */

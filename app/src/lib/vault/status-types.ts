@@ -62,6 +62,8 @@ export interface BackupStatus {
   syncing?: boolean;
   /** When this computer and the backup last held the same. */
   lastSync?: number | null;
+  /** Saved changes the backup lacks. */
+  unpushed?: number;
   /** Files history could not take in, and why: they are in no backup until they can be read. */
   leftOut?: LeftOut[];
 }

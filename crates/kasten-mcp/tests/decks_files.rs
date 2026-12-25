@@ -185,3 +185,27 @@ fn a_deck_is_exported_as_powerpoint_into_assets_and_read_back_in_as_a_new_deck()
     let outside = call(&k, &s, "import_pptx", json!({"path": "../secret.pptx"})).unwrap_err();
     assert!(outside.contains("not a path inside the vault"), "{outside}");
 }
+
+#[test]
+fn a_deck_asked_for_by_its_title_is_named_by_its_file_in_the_answer() {
+    let (_v, k, s) = open();
+    let (path, _) = deck_of_eight(&k, &s);
+    let title = k
+        .decks()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.path == path)
+        .unwrap()
+        .title;
+    assert_ne!(format!("{title}.deck"), path);
+    let told = call(&k, &s, "get_deck", json!({ "deck": title })).unwrap();
+    assert_eq!(told["deck"], json!(path), "{told}");
+    let written = call(
+        &k,
+        &s,
+        "set_title",
+        json!({ "deck": title, "title": "New name" }),
+    )
+    .unwrap();
+    assert_eq!(written["result"]["deck"], json!(path), "{written}");
+}

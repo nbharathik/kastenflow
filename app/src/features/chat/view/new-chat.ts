@@ -1,3 +1,5 @@
+import { focusIsLost } from "../../../ui/place";
+import { focusComposer } from "../focus";
 import { useChat } from "../store";
 import { isEmptyThread } from "../thread";
 
@@ -6,6 +8,9 @@ export function newChat(): void {
   const chat = useChat.getState();
   const current = chat.active ? chat.threads[chat.active] : undefined;
   if (current && isEmptyThread(current)) return;
-  if (current?.bound) void chat.newThreadFrom(current.id, { open: true });
-  else chat.start({ open: true });
+  // The button that was pressed is switched off in an empty chat, or gone with its list: what comes next is to write.
+  const write = () => requestAnimationFrame(() => focusIsLost() && focusComposer());
+  if (current?.bound) return void chat.newThreadFrom(current.id, { open: true }).then(write);
+  chat.start({ open: true });
+  write();
 }

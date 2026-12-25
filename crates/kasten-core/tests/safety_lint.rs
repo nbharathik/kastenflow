@@ -107,8 +107,8 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/history/fetch.rs",
-                1,
-                "a half-built restore in the hidden folder Kasten made for it",
+                2,
+                "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",
             ),
             (
                 "crates/kasten-core/src/history/renew.rs",
@@ -176,6 +176,11 @@ const RULES: &[Rule] = &[
         pattern: "remove_file",
         why: "nothing deletes content",
         allowed: &[
+            (
+                "crates/kasten-core/src/automation/ledger.rs",
+                1,
+                "the record of an automation's old run in the app's own data on this computer, past the hundred kept of each and never one that waits or runs; nothing of the vault",
+            ),
             (
                 "crates/kasten-core/src/engine/guard/copy_apply.rs",
                 1,

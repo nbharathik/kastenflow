@@ -13,6 +13,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
+import { renameBoard } from "../actions";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
 import { leaseBoard, rekeyBoard } from "./state/registry";
@@ -159,5 +160,34 @@ describe("words being written on a board", () => {
     await waitFor(async () => expect((await vault.board(MAIN)).nodes.filter((n) => n.kind === "text")).toHaveLength(2));
     expect((await vault.board(MAIN)).nodes.at(-1)).toMatchObject({ text: "Pasted words, and more", x: 720, y: 10 });
     expect(board.unsaved).toBe(false);
+  });
+});
+
+describe("a board that is renamed while it is open", () => {
+  it("keeps its undo, and what is done meanwhile is written where it is then", async () => {
+    const view = render(<BoardCanvas path={MAIN} />);
+    await view.findByLabelText(/^Whiteboard:/);
+    const lease = leaseBoard(MAIN, () => Promise.reject(new Error("it is held")), vault);
+    const board = await lease.board;
+    await act(async () => void (await board.commit([{ kind: "text", id: "s1", text: "Before" }])));
+    const renamed = vault.renameBoard.bind(vault);
+    vi.spyOn(vault, "renameBoard").mockImplementation(async (...args) => {
+      const moved = await renamed(...args);
+      // Written after the file has its new name, and before the window knows.
+      void board.commit([{ kind: "sticky", text: "Meanwhile", x: 0, y: 600 }]);
+      return moved;
+    });
+    let path: string | null = null;
+    await act(async () => void (path = await renameBoard(MAIN, "Other name")));
+    await act(async () => void (await board.flush()));
+    const texts = async () => (await vault.board(path!)).nodes.map((n) => n.text);
+    expect(board.path).toBe(path);
+    expect(await texts()).toEqual(expect.arrayContaining(["Before", "Meanwhile"]));
+    await act(async () => void (await board.undo()));
+    await act(async () => void (await board.undo()));
+    expect(await texts()).toContain("Inside");
+    expect(useWorkspace.getState().toasts.some((t) => t.failed)).toBe(false);
+    lease.release();
+    rekeyBoard(path!);
   });
 });

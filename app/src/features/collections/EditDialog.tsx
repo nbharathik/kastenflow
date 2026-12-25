@@ -49,6 +49,7 @@ export function EditCollectionDialog({ collection, properties, onClose }: Props)
         Edit “{collection.name}”
       </h2>
       <form
+        id={`${id}-form`}
         className="ui-dialog-body space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
@@ -158,7 +159,7 @@ export function EditCollectionDialog({ collection, properties, onClose }: Props)
       </form>
       <footer className="ui-dialog-foot">
         <Button onClick={onClose}>Cancel</Button>
-        <Button tone="primary" disabled={busy || !hasEdits(edits)} onClick={() => void save()}>
+        <Button tone="primary" type="submit" form={`${id}-form`} disabled={busy || !hasEdits(edits)}>
           Save
         </Button>
       </footer>

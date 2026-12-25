@@ -158,3 +158,58 @@ fn refuses_an_unknown_commit() {
 fn body(text: &str) -> String {
     kasten_core::frontmatter::split(text).body.to_owned()
 }
+
+#[test]
+fn a_change_put_back_by_undoing_its_undo_can_be_undone_again() {
+    let (t, k, h) = open();
+    let before = h.tree_id("HEAD").unwrap();
+    let note = k.create(&Actor::Human, &page("Scratch"), NOW).unwrap();
+    let after = h.tree_id("HEAD").unwrap();
+    let commit = head(&k);
+    k.undo_commit(&commit, NOW).unwrap();
+    let undo = head(&k);
+    k.undo_commit(&undo, NOW).unwrap();
+    assert_eq!(h.tree_id("HEAD").unwrap(), after, "byte for byte");
+
+    // It stands again, so it is not "already undone", and its undo is.
+    assert!(k.undo_commit(&undo, NOW).is_err());
+    let undone = k.undo_commit(&commit, NOW).unwrap();
+    assert_eq!(undone.reverted, vec![commit]);
+    assert!(!t.vault.root().join(&note.meta.path).exists());
+    assert_eq!(h.tree_id("HEAD").unwrap(), before);
+}
+
+#[test]
+fn the_first_change_of_a_history_is_not_undone() {
+    let (t, k, h) = open();
+    let first = head(&k);
+    let before = h.tree_id("HEAD").unwrap();
+    match k.undo_commit(&first, NOW) {
+        Err(Error::Invalid(why)) => assert!(why.contains("history begins"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(h.tree_id("HEAD").unwrap(), before);
+    assert!(t.vault.root().join(WELCOME).exists());
+}
+
+#[test]
+fn a_change_whose_undo_was_undone_stands_and_can_be_undone_again() {
+    let (t, k, _h) = open();
+    let agent = Actor::Agent {
+        client: "test".into(),
+        session: "S".into(),
+    };
+    let note = k.create(&agent, &page("Scratch"), NOW).unwrap();
+    let file = t.vault.root().join(&note.meta.path);
+    let commit = head(&k);
+    k.undo_commit(&commit, NOW).unwrap();
+    assert!(k.sessions(5).unwrap()[0].undone);
+    k.undo_commit(&head(&k), NOW).unwrap();
+    assert!(file.exists(), "it stands again");
+    assert!(!k.sessions(5).unwrap()[0].undone);
+
+    let again = k.undo_session("S", NOW).unwrap();
+    assert_eq!(again.reverted, vec![commit.clone()]);
+    assert!(!file.exists());
+    k.undo_commit(&commit, NOW).unwrap_err();
+}

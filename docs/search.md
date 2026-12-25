@@ -30,6 +30,8 @@ stand in, and shows the chosen page beside the list at that place.
 - `↑` and `↓` go through the list. `F3` and `Shift+F3` go to the next and the previous
   result, also while you are in the page beside it.
 - `Enter` opens the page at the place that was found.
+- **On whiteboards and in diagrams** stands below the pages. Opening one goes to the very sticky or
+  box.
 - `Space` closes the page beside the list and shows it again, once you have clicked a result.
   In the field it types a space.
 
@@ -87,7 +89,7 @@ open **Collections** from the grid button at the foot of the sidebar and start f
 example, such as **Captured this week**.
 
 Choose a note to preview it beside the list. The ••• menu of a collection has **Pin to
-Home** and **Pin to a project's overview…**.
+Home** and **Pin to a project…**.
 
 ## Find and replace
 

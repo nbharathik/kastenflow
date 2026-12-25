@@ -39,6 +39,48 @@ impl Kasten {
         history.backup_rewritten(url, token, pushed).ok()
     }
 
+    /// The commit last sent from here to the backup at `url`, if any.
+    pub(super) fn sent_to(&self, url: &str) -> Option<String> {
+        let record = &self.state().backup;
+        let sent = record.pushed_head.clone();
+        sent.filter(|_| record.pushed_to.as_deref() == Some(url))
+    }
+
+    /// Takes the backup at `url` to hold nothing: its branch is gone (it was
+    /// emptied, or made again under its old name), so all of the history waits
+    /// to be sent again. `sent` is what it was taken to hold before the look: a
+    /// push that went through meanwhile is not forgotten.
+    pub(super) fn forget_sent(&self, url: &str, sent: &str) {
+        if self.sent_to(url).as_deref() != Some(sent) {
+            return;
+        }
+        let mut record = self.state().backup.clone();
+        record.pushed_head = None;
+        record.fetched = None;
+        record.fetched_from = None;
+        self.save_backup(&record);
+        self.state().backup = record;
+    }
+
+    /// Looks whether the backup at `url` still has what was sent to it, for
+    /// when nothing new waits here and no push would find out. An error when it
+    /// was rewritten; one that is gone counts as empty from now on. A backup
+    /// that cannot be reached now changes nothing.
+    pub(super) fn check_still_there(&self, history: &History, url: &str, now: u64) -> Result<()> {
+        let Some(sent) = self.sent_to(url) else {
+            return Ok(());
+        };
+        let token = self.git_token();
+        match history.remote_head(url, token.as_ref()) {
+            Ok(None) => self.forget_sent(url, &sent),
+            Ok(Some(_)) if self.backup_lost(history, url, token.as_ref()) == Some(true) => {
+                return Err(self.stop_for_lost_history(now));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Records that pushes stopped for a rewritten backup; the error to give.
     pub(super) fn stop_for_lost_history(&self, now: u64) -> Error {
         let mut record = self.state().backup.clone();

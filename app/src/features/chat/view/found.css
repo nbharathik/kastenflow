@@ -7,6 +7,11 @@
   font-size: var(--text-12);
 }
 
+/* With nothing found above it, the button stands clear of the text. */
+.kasten-chat-empty > p + .kasten-chat-add-ai {
+  margin-top: 16px;
+}
+
 .kasten-chat-found {
   width: 100%;
   max-width: 400px;

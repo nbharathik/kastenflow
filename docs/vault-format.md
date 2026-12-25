@@ -110,7 +110,8 @@ My notes/
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
-  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer; a line of your own keeps
+                                 a page out of history and the backup, unless history has it already, and Health names it
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -206,6 +207,21 @@ goal: 8
 ````
 
 The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
+
+A form is a widget too, so a page with a form is a page like any other:
+
+````markdown
+```widget
+form
+tag: reading-log
+help: One entry for each book you finish
+ask: author (required)
+ask: status
+body: yes
+```
+````
+
+It is not kept in the tag's YAML, because it is something to open, pin and embed, which only pages are, and a tag can have several. It is not a layout named in the frontmatter, because a version that does not know forms would show an empty page. As it is, KastenFlow 1.2.5 and older, and every other editor, show the lines above as a block of text and leave them alone. The pages it makes are ordinary pages with the tag and its properties; nothing in them says that they came from a form.
 
 ### Columns
 
@@ -664,7 +680,7 @@ Look at the week's page and add what I should do next.
 
 **What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
 
-**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. When you rename a tag, the automations that name it follow in the same change, and one that is on stays on. A project is named by its folder, which keeps its name when the project gets another title.
 
 **What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
 
@@ -680,6 +696,27 @@ skipped:
 ```
 
 An entry is dropped when its file is gone or smaller than the limit. Keys it does not know are kept.
+
+## Favourites, pins and tab sets
+
+`.kasten/desk.json` keeps how you arranged the vault for yourself, so that it is the same on each of your computers:
+
+```json
+{
+  "favourites": ["library/ideas.md"],
+  "format": "kasten-desk",
+  "formatVersion": 1,
+  "pinnedPages": [],
+  "pinnedProjects": ["thesis"],
+  "projectOrder": ["thesis", "garden"],
+  "tabSets": []
+}
+```
+
+- It is written a moment after a click and goes into history with your typing, never as a step of its own. Undo and restoring the vault to an earlier time leave it as it is.
+- When two computers changed it, it is joined entry by entry: what either added is there, what either took out is gone, and a tab set both saved differently under one name is there twice.
+- What is open, and how large the window's parts are, stays on the computer.
+- Keys a version does not know are kept. A file that cannot be read is never written over. Agents do not change it.
 
 ## Published pages
 
@@ -723,6 +760,7 @@ A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.h
 - `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
 - `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
+- **Marked on two computers**: highlights and comments, in PDFs and in pages, are joined one by one by `id`. The new ones of both are there, and one that was removed stays removed unless the other computer changed it meanwhile. A passage with a `group` stays or goes as one. A comment both reworded has both wordings, one below the other.
 - The page and its companion files are one thing: renaming, moving, nesting, converting, duplicating (the companion file is copied), trashing (with sub-pages) and restoring a page do the same to them in the same change, so Undo carries them too. `verify` reports a companion file whose page is gone, or one that cannot be read.
 
 ## The bibliography
@@ -827,7 +865,7 @@ Notes from another app come in as a project, in one change:
 
 - pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
 - pictures and files in `assets/<name>/`, PDFs in `sources/`;
-- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag and its values in `props`. A number's unit is in the property's name (`budget_eur`), and an e-mail address is a link that begins with `mailto:`;
 - a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
 
 `.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.

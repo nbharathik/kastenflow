@@ -38,39 +38,5 @@ nothing else.
 ## The browser tab
 
 The browser opens web pages in a tab inside KastenFlow, so you can read beside your notes and keep what matters. Turn it
-on in Settings → Browser (**Use the browser**) or in Settings → Plugins. Then **Open browser** in the palette (`Ctrl+K`) opens one.
-
-Its cookies and history are kept apart from KastenFlow's, no page in it can reach your notes, and it only
-opens web pages.
-
-### Go somewhere
-
-Type an address or something to search for. `Ctrl+L` puts the cursor in the address box. The **+** beside it, or
-`Ctrl+T` while a browser tab is in front, opens another one. The arrow beside the address opens the page in your usual
-browser.
-
-Links in your notes go to your usual browser. To open them here, set **Open web links in** in Settings → Browser to
-**A KastenFlow browser tab to the right**. `Shift`+click uses the other way. You choose the search engine and your
-favourite sites in the same place.
-
-### Keep a page
-
-- **Capture page** and **Capture selection** show what would be kept: a title you can change, the start of the text and where it
-  goes. Nothing is written until you press **Save**.
-- A capture becomes a note tagged `capture`, in the Inbox or a project. **Send to** changes the place. Sent to a page, it is added as a quote
-  with a link to its source.
-- If you have kept the page before, you are told so, with **Open** and **Save another snapshot**.
-- **Save as paper** reads the page's citation and makes a reference you check first.
-- When the tab shows a PDF, **Keep this PDF** puts it in your vault and opens it.
-
-To send pages from Chrome or Edge instead, use the [browser extension](captures.md).
-
-### Good to know
-
-- Some sites, Google among them, may refuse to sign you in inside an embedded browser. Open those in your usual one.
-- On macOS and Linux a page gets no camera, microphone, location or notifications, and your clipboard only when you paste.
-  On Windows the system asks you before a page gets any of these, and names the site.
-- The browser keeps up to four pages open at once. A tab you have not looked at for ten minutes is closed to save memory, and
-  loads again when you come back to it.
-- A menu or dialog over a web page hides the page for a moment.
-- **Clear browsing data** is in Settings → Browser. On a Mac it needs macOS 14 or later.
+on in Settings → Browser (**Use the browser**) or in Settings → Plugins. Then **Open browser** in the palette (`Ctrl+K`) opens
+one. How to go somewhere and keep a page is in [Browse inside KastenFlow](captures.md#browse-inside-kastenflow).
