@@ -1,11 +1,13 @@
 //! Keeping links where they went: after an op changes titles, paths or
 //! projects, a link that went to one note is rewritten to go there still.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
+use super::files::{file_link, keep_file_links};
 use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
-use crate::frontmatter::{join, split};
+use crate::frontmatter::{join, set_key, split};
 use crate::note::NoteMeta;
 use crate::ops::eol_of;
 use crate::rollback::Rollback;
@@ -189,17 +191,39 @@ pub(crate) fn keep_in_vault_report(
             }
         };
         let parts = split(&text);
-        let Some(body) = keep_links(
+        let linked = keep_links(
             parts.body,
             &was_dir,
             &now_dir,
             moved,
             Place::of(was),
             Place::of(now),
-        ) else {
-            continue;
+        );
+        // A page in another folder reaches its pictures and files another way.
+        let place = |at: &str| match moved.get(at) {
+            Some(to) => Some(to.clone()),
+            None => vault.root().join(at).exists().then(|| at.to_owned()),
         };
-        let text_now = join(parts.prefix, &body, eol_of(&text));
+        let filed = keep_file_links(
+            linked.as_deref().unwrap_or(parts.body),
+            &was.path,
+            &now.path,
+            &place,
+        );
+        let cover = now
+            .cover
+            .as_deref()
+            .and_then(|cover| file_link(cover, &was.path, &now.path, &place));
+        if linked.is_none() && filed.is_none() && cover.is_none() {
+            continue;
+        }
+        let eol = eol_of(&text);
+        let prefix = match &cover {
+            Some(cover) => Cow::Owned(set_key(parts.prefix, "cover", Some(cover), eol)),
+            None => Cow::Borrowed(parts.prefix),
+        };
+        let body = filed.or(linked);
+        let text_now = join(&prefix, body.as_deref().unwrap_or(parts.body), eol);
         match done.write(&file, text_now.as_bytes(), Some(text.clone().into_bytes())) {
             Ok(()) => {
                 kept.written.push(path.clone());

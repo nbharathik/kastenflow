@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use crate::note::NoteMeta;
 
+mod files;
 pub mod keep;
 pub(crate) mod redirect;
 pub(crate) mod scan;
