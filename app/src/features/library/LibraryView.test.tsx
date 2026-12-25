@@ -26,7 +26,7 @@ beforeAll(async () => {
   await import("../workspace/overlays/MovePicker");
 }, 60_000);
 
-/** Opens the app on `seed` and goes to the Card Library from the sidebar. */
+/** Opens the app on `seed` and goes to the All notes from the sidebar. */
 async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault: MemoryVault) => void) {
   vault = new MemoryVault(seed);
   prepare?.(vault);
@@ -34,7 +34,7 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
   usePrefs.setState({ navPinned: ["library"] });
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
-  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "Card Library" })));
+  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "All notes" })));
   return screen.getByRole("searchbox", { name: "Find a card" });
 }
 
@@ -54,10 +54,10 @@ afterEach(cleanup);
 /** How many the Library holds, after its name. */
 const total = () => document.querySelector(".ui-panebar-count")?.textContent;
 
-describe("Card Library", () => {
+describe("All notes", () => {
   it("shows every note as a card with the total count, search box focused", async () => {
     const search = await openLibrary();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Card Library");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("All notes");
     expect(total()).toBe("5");
     expect(titles().sort()).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "Welcome"]);
     expect(document.activeElement).toBe(search);

@@ -81,7 +81,7 @@ function Welcome() {
   const { newPage, takeTour } = useWorkspace.getState();
   return (
     <section className="kasten-home-welcome" aria-label="Getting started">
-      <p className="text-16 font-semibold">A blank vault, ready for you</p>
+      <p className="text-16 font-semibold">Your notes folder, ready for you</p>
       <p className="mt-1.5 max-w-sm text-13 text-muted">Write a first page or catch a quick note above. The tour shows what else KastenFlow can do, in a page of its own.</p>
       <div className="mt-4 flex gap-2">
         <Button tone="primary" icon="compose" onClick={() => newPage()}>

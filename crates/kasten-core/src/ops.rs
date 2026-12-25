@@ -210,8 +210,23 @@ pub fn create_note(vault: &Vault, new: &NewNote, now: Instant) -> Result<NoteFil
 
 /// Keys the page header may change. The id is created once and never changes.
 /// `slides-theme` names the look of a talk's slides: a built-in theme, or the
-/// vault path of a template deck.
-const HEADER_KEYS: [&str; 4] = ["title", "icon", "cover", "slides-theme"];
+/// vault path of a template deck. `language` is the code of the language the
+/// page is written in.
+const HEADER_KEYS: [&str; 5] = ["title", "icon", "cover", "slides-theme", LANGUAGE];
+
+/// The header key that says which language a page is written in.
+pub(crate) const LANGUAGE: &str = "language";
+
+/// Whether `code` is a language's code as the web writes them: `da`, `pt-BR`.
+/// Anything else under the key is somebody's own note and says nothing here.
+pub(crate) fn is_language(code: &str) -> bool {
+    let mut parts = code.split('-');
+    let first = parts.next().unwrap_or_default();
+    (2..=3).contains(&first.len())
+        && first.bytes().all(|b| b.is_ascii_alphabetic())
+        && code.split('-').count() <= 4
+        && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
 
 /// Keys with a fixed set of values: a page's own layout over the app's
 /// defaults, where links opened from the page go, how its sections are
@@ -274,6 +289,11 @@ pub(crate) fn check_meta_value(key: &str, value: Option<&str>) -> Result<()> {
             "A page's {key} is one of: {}",
             values.join(", ")
         )));
+    }
+    if key == LANGUAGE && value.is_some_and(|v| !is_language(v)) {
+        return Err(Error::Invalid(
+            "A page's language is its code; Danish is `da`, for one".to_owned(),
+        ));
     }
     if value.is_some_and(|v| v.chars().any(char::is_control)) {
         return Err(Error::Invalid(format!(

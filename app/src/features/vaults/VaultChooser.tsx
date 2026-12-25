@@ -108,7 +108,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
       )}
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <Card icon="sparkle" title="Create a new vault" detail="A folder in KastenFlow’s own format: projects, journal, inbox, templates and tags, with history from the start.">
+        <Card icon="sparkle" title="Create a new vault" detail="Your notes folder, in KastenFlow’s own format: projects, journal, inbox, templates and tags, with history from the start.">
           <form onSubmit={submit(() => void go(where, true, "Creating…"))} className="flex flex-1 flex-col gap-2">
             <Field label="Name" value={name} onChange={setName} placeholder="Kasten" />
             <Field label="Location" value={location} onChange={setLocation} placeholder="~/Documents" mono browse={choices ? () => setPicking("location") : undefined} />

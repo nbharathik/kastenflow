@@ -254,7 +254,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   }
   return (
     <>
-      {cards.length > 0 && <Item label={cards.length > 1 ? "Open in the side stack" : "Open beside the board"} hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
+      {cards.length > 0 && <Item label="Open in the side stack" hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
       {single?.kind === "file" && single.file && !single.missing && <Item label="Open in a new tab" hint="Ctrl+click" onSelect={run(() => openFile(board, single.file!, "tab"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && <Item label="Open in split view" hint="Alt+click" onSelect={run(() => openFile(board, single.file!, "split"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && (

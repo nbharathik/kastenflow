@@ -174,7 +174,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         <div className="space-y-3">

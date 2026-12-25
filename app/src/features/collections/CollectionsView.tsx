@@ -134,7 +134,7 @@ function Empty({ onNew }: { onNew(): void }) {
         <Icon name="search" className="size-7" />
       </div>
       <h2 className="mt-3 text-16 font-semibold">Keep a search</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in the Card Library, then choose “Save as collection”, or start from an example at the left.</p>
+      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in All notes, then choose “Save as collection”, or start from an example at the left.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button tone="primary" onClick={onNew}>
           New collection

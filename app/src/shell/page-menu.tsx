@@ -33,6 +33,7 @@ import { pageMenuItems } from "../plugins/contributions";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import type { MenuEntry, MenuItem } from "./menu-types";
+import { languageRows } from "./page-language";
 import { PageStyle } from "./PageStyle";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -45,6 +46,8 @@ export interface PageMenuState {
   smartPage?: boolean;
   /** The page is a talk (`layout: talk`), with its slides beside it. */
   talk?: boolean;
+  /** The language the page says it is in; undefined for a page that is not open. */
+  language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
   /** Opens "Open links from this page in…". */
@@ -165,7 +168,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -195,6 +198,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
         ]
       : []),
     { label: hasMap ? "Open mind map" : "Mind map from this page", icon: icon("board"), onSelect: () => void mapPage(note) },
+    ...languageRows(note.path, language, icon("globe")),
     // Off unless turned on: pages then tint what an agent wrote today, with Keep and Undo on hover.
     { label: "Tint what agents wrote", icon: icon("agent"), checked: agentTint, onSelect: () => usePrefs.getState().set({ agentTint: !agentTint }) },
   ];

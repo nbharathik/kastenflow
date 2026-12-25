@@ -31,7 +31,7 @@ independent backup for important notes.
 | **Pages** | Longer writing; any page can hold sub-pages |
 | **Projects** | One piece of work: its pages, cards and whiteboards together |
 | **Whiteboards** | Notes and cards laid out, connected and grouped |
-| **Card Library** | Every note in one place, to filter, tag and move |
+| **All notes** | Every note in one place, to filter, tag and move |
 | **Tag Database** | A tag as a table, board, list, gallery or calendar |
 | **Calendar** | Journal days, dated notes and to-dos with a day |
 

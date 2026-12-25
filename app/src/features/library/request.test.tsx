@@ -37,7 +37,7 @@ describe("searching everything", () => {
     expect(within(notes).queryByText("Plain")).toBeNull();
   }, 60_000);
 
-  it("finds a tag's cards in the Card Library with tag:", async () => {
+  it("finds a tag's cards in the All notes with tag:", async () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => fireEvent.keyDown(window, { key: "F", ctrlKey: true, shiftKey: true }));
@@ -48,7 +48,7 @@ describe("searching everything", () => {
     expect(within(cards).getByText("Spark")).toBeTruthy();
   });
 
-  it("Ctrl+Shift+F opens the Card Library with its search box ready", async () => {
+  it("Ctrl+Shift+F opens the All notes with its search box ready", async () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => fireEvent.keyDown(window, { key: "F", ctrlKey: true, shiftKey: true }));
