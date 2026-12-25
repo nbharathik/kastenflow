@@ -311,7 +311,7 @@ impl Kasten {
         let ours_tree = history.tree_of(ours)?;
         let mut rewrites: Vec<(String, Vec<u8>)> = Vec::new();
         for path in history.changed_between(&ours_tree, tree)? {
-            if !path.ends_with(".md")
+            if !crate::note_name::is_note(&path)
                 || copies.contains(&path)
                 || history.blob_in_tree(&ours_tree, &path)?.is_some()
             {

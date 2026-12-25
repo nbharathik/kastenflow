@@ -81,7 +81,8 @@ fn a_table_takes_the_width_and_keeps_its_rows() {
 #[test]
 fn a_picture_keeps_its_shape() {
     let mut e = engine();
-    let (s, id) = filled(&mut e, picture(), |(x, y, ..)| (x, y, 510.0, 340.0));
+    // As tall as the slot is.
+    let (s, id) = filled(&mut e, picture(), |(x, y, _, h)| (x, y, h * 1.5, h));
     relayout(&mut e, &s, "title-image");
     let (x, y, w, _) = slot(&e, "title-image", "body");
     let (px, py, pw, ph) = box_of(&e, &s, &id).unwrap();

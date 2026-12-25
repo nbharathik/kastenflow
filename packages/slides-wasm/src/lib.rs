@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 mod import;
 mod lint;
+mod look;
 mod pages;
 mod references;
 
@@ -270,6 +271,12 @@ impl SlidesEngine {
         json(self.inner.deck())
     }
 
+    /// The other looks the slide could have, best first, as JSON:
+    /// `[{"look": "steps", "label": "Steps", "hint": "...", "slide": {...}}]`, each with the slide as it would be.
+    pub fn ideas(&self, slide: &str) -> Result<String, JsValue> {
+        json(&slides_core::arrange::ideas(self.inner.deck(), slide))
+    }
+
     /// The deck as a Markdown outline: a heading for each slide, its text, and its notes.
     pub fn outline(&self) -> String {
         slides_core::outline::outline_of(self.inner.deck())
@@ -488,7 +495,7 @@ mod tests {
         let deck: serde_json::Value = serde_json::from_str(&engine.deck().unwrap()).unwrap();
         assert_eq!(deck["size"]["h"], 720.0);
         assert_eq!(deck["theme"]["name"], "Pitch");
-        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(7));
+        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(13));
         assert!(!engine.can_undo(), "a new deck has nothing to undo");
         // A deck made without the options is the one `create` makes.
         let plain = SlidesEngine::create_with(r#"{"title":"Talk","theme":"Light"}"#, 4.0).unwrap();
@@ -521,7 +528,7 @@ mod tests {
         );
 
         let names: Vec<String> = serde_json::from_str(&built_in_layouts().unwrap()).unwrap();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 19);
         assert!(names.contains(&"title-body".to_owned()));
     }
 

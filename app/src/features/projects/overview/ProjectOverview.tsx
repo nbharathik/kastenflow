@@ -17,12 +17,12 @@ import { STARTERS } from "../../smart/author/starter-list";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Button, IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { ViewFrame } from "../../../ui/ViewFrame";
 import { startNewBoard, useBoards } from "../../boards/store";
 import { PinnedSlot } from "../../collections/PinnedSlot";
 import { useFullScreen } from "../../graph/use-full-screen";
 import { startNewDeck, useDecks } from "../../slides/store";
-import { iconOf, titleOf } from "../../workspace/names";
+import { titleOf } from "../../workspace/names";
 import { ResumeWorkspace } from "../../workspace/ResumeWorkspace";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
@@ -135,7 +135,7 @@ function Loaded({ path }: { path: string }) {
     const before = overview;
     changeTables(removeTable(overview, name));
     select("all");
-    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: () => save(before), fits: () => sameTables(removeTable(before, name)) });
+    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: (say) => save(before, say), fits: () => sameTables(removeTable(before, name)) });
   };
 
   const newItems: MenuEntry[] = [
@@ -162,35 +162,30 @@ function Loaded({ path }: { path: string }) {
   };
 
   return (
-    <div className="kasten-overview" aria-label={`${title}: overview`}>
-      <header className="kasten-overview-head">
-        <h1 className="flex min-w-0 items-center gap-2 text-24 font-bold tracking-tight">
-          <span className="shrink-0" aria-hidden="true">
-            <IconOrEmoji icon={iconOf(project)} />
-          </span>
-          <span className="truncate">{title}</span>
-          <span className="shrink-0 text-16 font-normal text-muted">overview</span>
-        </h1>
-        <ProjectStateMenu project={project} />
-        <ProjectReviewMenu project={project} />
-        <span className="flex-1" />
-        {/* Icons with tooltips: the words are their names. */}
-        <IconButton ref={newButton} icon="plus" label="New in this project" title="New page, card, whiteboard or deck" aria-haspopup="menu" aria-expanded={menu?.kind === "new"} onClick={() => toggleMenu(newButton.current, "new")} />
-        <ResumeWorkspace folder={folder} />
-        <IconButton icon="page" label="Project page" title="Open the project page" onClick={() => useWorkspace.getState().openPath(project.path)} />
-        <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full window" : "Full window"} active={full.on} onClick={full.toggle} />
-      </header>
-
-      <div role="tablist" aria-label="Overview" className="kasten-overview-tabs" onKeyDown={onTabKey}>
-        {tabs.map((tab, i) => (
-          <button key={tab.id} id={`overview-tab-${i}`} type="button" role="tab" aria-selected={tab.id === current} aria-controls="overview-panel" tabIndex={tab.id === current ? 0 : -1} onClick={() => select(tab.id)} className="kasten-overview-tab">
-            {tab.label}
-            {tab.count !== undefined && tab.count > 0 && <span className="kasten-overview-tab-count">{tab.count}</span>}
+    <ViewFrame title={`${title}: overview`} width="full">
+      <div className="kasten-overview">
+      {/* One line: the tabs, then what can be done here. */}
+      <div className="kasten-overview-bar">
+        <div role="tablist" aria-label="Overview" className="kasten-overview-tabs" onKeyDown={onTabKey}>
+          {tabs.map((tab, i) => (
+            <button key={tab.id} id={`overview-tab-${i}`} type="button" role="tab" aria-selected={tab.id === current} aria-controls="overview-panel" tabIndex={tab.id === current ? 0 : -1} onClick={() => select(tab.id)} className="kasten-overview-tab">
+              {tab.label}
+              {tab.count !== undefined && tab.count > 0 && <span className="kasten-overview-tab-count">{tab.count}</span>}
+            </button>
+          ))}
+          <button ref={tableButton} type="button" aria-label="New table" title="New table: a saved view of this project's notes" aria-haspopup="menu" aria-expanded={menu?.kind === "table"} className="kasten-overview-tab is-add" onClick={() => toggleMenu(tableButton.current, "table")}>
+            <Icon name="plus" className="size-3.5" />
           </button>
-        ))}
-        <button ref={tableButton} type="button" aria-label="New table" title="New table: a saved view of this project's notes" aria-haspopup="menu" aria-expanded={menu?.kind === "table"} className="kasten-overview-tab is-add" onClick={() => toggleMenu(tableButton.current, "table")}>
-          <Icon name="plus" className="size-3.5" />
-        </button>
+        </div>
+        <div className="kasten-overview-tools">
+          <ProjectStateMenu project={project} />
+          <ProjectReviewMenu project={project} />
+          {/* Icons with tooltips: the words are their names. */}
+          <IconButton ref={newButton} icon="plus" label="New in this project" title="New page, card, whiteboard or deck" aria-haspopup="menu" aria-expanded={menu?.kind === "new"} onClick={() => toggleMenu(newButton.current, "new")} />
+          <ResumeWorkspace folder={folder} />
+          <IconButton icon="page" label="Project page" title="Open the project page" onClick={() => useWorkspace.getState().openPath(project.path)} />
+          <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full window" : "Full window"} active={full.on} onClick={full.toggle} />
+        </div>
       </div>
 
       <section id="overview-panel" role="tabpanel" aria-labelledby={`overview-tab-${tabs.findIndex((t) => t.id === current)}`} className="kasten-overview-body" data-keep-scroll="overview">
@@ -213,6 +208,7 @@ function Loaded({ path }: { path: string }) {
       </section>
 
       {menu && <PointMenu x={menu.x} y={menu.y} label={menu.kind === "new" ? "New in this project" : "New table"} items={menu.kind === "new" ? newItems : tableItems} anchor={menu.kind === "new" ? newButton : tableButton} onClose={() => setMenu(null)} />}
-    </div>
+      </div>
+    </ViewFrame>
   );
 }

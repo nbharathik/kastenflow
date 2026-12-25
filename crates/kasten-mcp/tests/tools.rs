@@ -75,6 +75,7 @@ fn lists_every_tool_with_an_object_schema() {
         "list_setups",
         "set_project_state",
         "set_tag_views",
+        "rename_tag",
         "set_view_order",
         "latex_list",
         "latex_read",

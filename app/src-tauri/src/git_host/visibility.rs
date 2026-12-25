@@ -206,7 +206,7 @@ pub(super) fn is_paused(app: &AppHandle, kasten: &Kasten) -> bool {
 /// The sentence for a backup repository that is public and nobody wants public.
 fn public_sentence(full: &str) -> String {
     format!(
-        "{full} is public, so anyone can read it, and the backup is paused. Make it private, or say you want a public backup, in Settings, Backup"
+        "{full} is public, so anyone can read it, and the backup is paused. Make it private, or say you want a public backup, in Settings, Backup and sync"
     )
 }
 

@@ -2,8 +2,9 @@ import { type JSX, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Upright } from "../../render/elements/Upright.tsx";
 import { frameStyle } from "../../render/frame.ts";
-import { type Place, cellAt, cellRect, layoutTable } from "../../render/table-layout.ts";
-import { DEFAULT_INSETS } from "../../text/metrics.ts";
+import { drawnTable } from "../../render/table-fit.ts";
+import { type Place, cellAt, cellRect } from "../../render/table-layout.ts";
+import { cellInsets, cellStyleOf, cellValignOf, lookAt } from "../../render/table-style.ts";
 import { TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf } from "../../theme/index.ts";
 import { findElement } from "../session/scope.ts";
@@ -18,7 +19,7 @@ import { takeTyped } from "./typing.ts";
 /**
  * The cell of a table that is open for writing, edited in place over the slide: the editor of a text box, sized to the cell, with the same
  * padding and alignment as the drawing under it, so nothing moves when editing starts. What is typed goes into the table whenever the typing
- * rests and when the edit ends, all of it as one step of undo; Escape puts it away, also what is in the table by then. Tab and Shift+Tab write
+ * rests and when the edit ends, all of it as one step of undo. Escape leaves the cell, with the words in it. Tab and Shift+Tab write
  * the cell and open the next or the one before (Tab on the last cell adds a row), Enter writes it and opens the one below, and Shift+Enter
  * breaks the paragraph. The cell is the one given: a layer is made for each cell, so moving on to another is a new layer.
  */
@@ -55,10 +56,13 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
   const box = useMemo(() => (element ? boxOf(theme, layout, element) : null), [element, theme, layout]);
   if (!element || element.type !== "table" || !box) return null;
 
-  const laid = layoutTable(element, box.w, box.h);
+  const laid = drawnTable(theme, element, box.w, box.h);
   const cell = cellAt(laid, at);
   const rect = cellRect(laid, at);
   if (!cell || !rect) return null;
+
+  const figure = laid.figures[cell.col] && cell.cell.text.paragraphs.every((paragraph) => !paragraph.align);
+  const className = [cell.header ? "ks-cell-header" : "", figure ? "ks-cell-figure" : ""].filter(Boolean).join(" ");
 
   /** Writes the cell and opens another, or closes this one when there is none to go to. */
   const go = (to: "next" | "back" | "down"): void => {
@@ -88,20 +92,20 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
             theme={theme}
             text={typing.waiting ?? cell.cell.text}
             replayed={state.settle === "undo" || state.settle === "redo"}
-            baseStyle="body"
+            baseStyle={cellStyleOf(theme)}
             width={rect.w}
             height={rect.h}
-            insets={cell.cell.text.insets ?? DEFAULT_INSETS}
-            valign={cell.cell.text.valign ?? "top"}
-            // The first row of a table with a header is drawn in bold without bold being in its words, so it is here.
-            {...(cell.header ? { className: "ks-cell-header" } : {})}
+            insets={cellInsets(lookAt(theme, element, laid, cell), cell.cell)}
+            valign={cell.cell.text.valign ?? cellValignOf(theme)}
+            // The first row of a table with a header is drawn in bold without bold being in its words, and a figure at the right
+            // without saying so: here too.
+            {...(className ? { className } : {})}
             autoFocus={from ?? "end"}
             cellKeys={{ tab: (back) => go(back ? "back" : "next"), enter: () => go("down") }}
             onChange={(text) => typing.type(text)}
-            onDone={(_, reason) => {
-              // Escape puts what was typed away; anything else that ends the edit (the focus leaving) keeps it.
-              if (reason === "escape") typing.drop();
-              else typing.write();
+            onDone={() => {
+              // Whatever ends the edit keeps the words, Escape too: undo takes them back.
+              typing.write();
               session.stopEditing();
             }}
           />

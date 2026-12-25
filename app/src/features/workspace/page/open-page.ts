@@ -6,6 +6,7 @@
 
 import type { PageSpot } from "../../../lib/scroll-back";
 import type { NoteFile } from "../../../lib/vault/types";
+import type { PageHistory } from "../../pages/editor/page-history";
 import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
@@ -29,6 +30,8 @@ interface OpenPage {
   /** Hands the page's typing not yet passed on (the editor's last moments,
    * a title still being typed) to its session. */
   pass: (() => void) | null;
+  /** The undo of its editor, while it has one. */
+  history: PageHistory | null;
 }
 
 const open = new Set<OpenPage>();
@@ -37,7 +40,7 @@ const leaving = new Set<PageSession>();
 
 /** Registers an open page; returns how to forget it. */
 export function registerPage(session: PageSession, reload: () => void, check: () => void): () => void {
-  const entry: OpenPage = { session, reload, check, view: null, pass: null };
+  const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null };
   open.add(entry);
   return () => {
     if (open.delete(entry) && session.unsaved) leaving.add(session);
@@ -279,6 +282,15 @@ export function setPageView(session: PageSession, read: (() => PageView) | null)
   const entry = entryOf(session);
   if (entry) entry.view = read;
 }
+
+/** Registers the undo of a page's editor. */
+export function setPageHistory(session: PageSession, history: PageHistory | null): void {
+  const entry = entryOf(session);
+  if (entry) entry.history = history;
+}
+
+/** The undo of the page open on `path`, if it has one. */
+export const pageHistory = (path: string): PageHistory | null => [...open].find((e) => e.history !== null && among(e.session.path, [path]))?.history ?? null;
 
 /** Where the reader is in the page for `session`. */
 export function pageView(session: PageSession): PageView | null {

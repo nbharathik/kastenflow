@@ -25,7 +25,7 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
       if (!made) return false;
       toast(`Created “${name}”`, {
         label: "Undo",
-        run: () => useWorkspace.getState().trash(made.meta.path),
+        run: (say) => useWorkspace.getState().trash(made.meta.path, false, say),
         // Its folder goes with it: only while nothing was made in it.
         fits: () => useWorkspace.getState().notes.every((n) => n.path === made.meta.path || n.project !== made.meta.project) && untouched(made),
       });

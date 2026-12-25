@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availableNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
+import { availableNav, bestNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeNav, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
 
 const ids = (items: readonly NavItem[]) => items.map((i) => i.id as string);
 
@@ -40,7 +40,7 @@ describe("the registry of views", () => {
   });
 
   it("pins the daily drivers until the person chooses", () => {
-    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar"]);
+    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
   });
 
   it("has no Captures row: its database is the Tag Database's, so that row shows it open", () => {
@@ -68,7 +68,6 @@ describe("the registry of views", () => {
   it("names every view for a tab, there or not", () => {
     expect(findNav("trash")?.label).toBe("Trash");
     expect(findNav("review")?.label).toBe("Review");
-    expect(findNav("settings")?.label).toBe("Settings");
     expect(findNav("home")).toBeUndefined();
   });
 });
@@ -91,6 +90,14 @@ describe("pinned views", () => {
     expect(moveNav(["a", "b"], "a", -1)).toEqual(["a", "b"]);
     expect(moveNav(["a", "b"], "b", 1)).toEqual(["a", "b"]);
     expect(moveNav(["a", "b"], "z", 1)).toEqual(["a", "b"]);
+  });
+
+  it("puts a dragged view before the one it is let go over, pinned before or not", () => {
+    expect(placeNav(["a", "b", "c"], "x", 1)).toEqual(["a", "x", "b", "c"]);
+    expect(placeNav(["a", "b", "c"], "a", 2)).toEqual(["b", "a", "c"]);
+    expect(placeNav(["a", "b", "c"], "c", 0)).toEqual(["c", "a", "b"]);
+    expect(placeNav(["a", "b", "c"], "b", 3)).toEqual(["a", "c", "b"]);
+    expect(placeNav(["a", "b"], "b", 1)).toEqual(["a", "b"]);
   });
 });
 
@@ -132,5 +139,14 @@ describe("what the sidebar shows", () => {
     expect(groupedNav(items, "TA").map((g) => [g.label, ids(g.items)])).toEqual([["Organise", ["tags", "tasks"]]]);
     expect(groupedNav(items, "  ")).toEqual(groupedNav(items));
     expect(groupedNav(items, "zzz")).toEqual([]);
+  });
+
+  it("opens the view that begins with what was typed, before one that only has it", () => {
+    const diagrams: NavItem = { id: "plugin:diagrams", label: "Diagrams", icon: "diagram", group: "think" };
+    const best = (query: string) => bestNav([diagrams, ...NAV], query)?.id;
+    expect(best("gra")).toBe("graph");
+    expect(best("data")).toBe("tags");
+    expect(best("AGR")).toBe("plugin:diagrams");
+    expect(best("zzz")).toBeUndefined();
   });
 });

@@ -187,7 +187,8 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => self.structure_execute(actor, op, now)?,
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => self.structure_execute(actor, op, now)?,
             AgentOp::SetViewOrder { .. } => self.view_order_execute(actor, op, now)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -204,6 +205,9 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                self.reshape_execute(actor, op, now)?
+            }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
         })
     }

@@ -7,7 +7,8 @@ import { formatCount } from "../../lib/format-count";
 import type { ImportOptions, ImportProgress, ImportSummary, Imported } from "../../lib/vault/types";
 import { reloadLists as reload } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
-import { NotUndone, takeBack } from "../workspace/take-back";
+import { NoLongerFits, NotUndone, takeBack } from "../workspace/take-back";
+import type { Say } from "../workspace/undo";
 
 /** The import commit that was last taken back, so the view that shows it can stand down however it was undone (its button, or the notice's). */
 export const useUndoneImport = create<{ commit: string | null }>()(() => ({ commit: null }));
@@ -53,9 +54,9 @@ export async function runImport(source: string, options: ImportOptions): Promise
       commit
         ? {
             label: "Undo",
-            run: async () => {
-              const undone = await undoImport(commit);
-              if (!undone.ok) throw new Error(undone.error);
+            run: async (say) => {
+              await takeOut(commit, say);
+              return true;
             },
           }
         : undefined,
@@ -67,15 +68,23 @@ export async function runImport(source: string, options: ImportOptions): Promise
 /** Takes the import back; its error says what stopped it. */
 export async function undoImport(commit: string): Promise<Outcome<null>> {
   try {
+    await takeOut(commit, useWorkspace.getState().toast);
+    return { ok: true, value: null };
+  } catch (err) {
+    return { ok: false, error: message(err) };
+  }
+}
+
+async function takeOut(commit: string, say: Say): Promise<void> {
+  try {
     await takeBack(client(), commit);
   } catch (err) {
-    if (!(err instanceof NotUndone)) return { ok: false, error: message(err) };
-    return { ok: false, error: `${err.path} changed since the import (${err.how}), so nothing was undone. Undo that change first, or trash what you no longer want.` };
+    if (!(err instanceof NotUndone)) throw err;
+    throw new NoLongerFits(`${err.path} changed since the import (${err.how}), so nothing was undone. Undo that change first, or trash what you no longer want.`);
   }
   await reload();
   useUndoneImport.setState({ commit });
-  useWorkspace.getState().toast("The import is undone");
-  return { ok: true, value: null };
+  say("The import is undone");
 }
 
 /** What an import holds, most telling first, with nothing said twice: a picture is not also a file. */

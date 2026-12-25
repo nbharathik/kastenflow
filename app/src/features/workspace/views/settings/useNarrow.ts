@@ -1,16 +1,13 @@
-// Whether an element is narrower than `limit` pixels, kept current as it is
-// resized. Where the browser cannot watch sizes (a test), it is never narrow.
+// Whether the app's window is too narrow for the list of groups beside a
+// group: Settings then fills it and shows one of the two at a time.
 
-import { useEffect, useState, type RefObject } from "react";
+import { useSyncExternalStore } from "react";
 
-export function useNarrow(ref: RefObject<HTMLElement | null>, limit = 640): boolean {
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(([entry]) => setNarrow((entry?.contentRect.width ?? limit) < limit));
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [ref, limit]);
-  return narrow;
-}
+const LIMIT = 760;
+
+const watch = (changed: () => void) => {
+  window.addEventListener("resize", changed);
+  return () => window.removeEventListener("resize", changed);
+};
+
+export const useNarrow = (): boolean => useSyncExternalStore(watch, () => window.innerWidth <= LIMIT);

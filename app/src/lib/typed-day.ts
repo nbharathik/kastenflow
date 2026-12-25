@@ -4,7 +4,8 @@
 
 import { addDays, dateOf, dayFrom, dayOf, longDay, movedValue, readableDate, stampDay } from "./dates";
 import { DAY_WORD_LABELS, daySpan, dayWordOf } from "./day-words";
-import { parseWhen } from "./natural-date";
+import { parseWhen, yearlessDay, type When, type WhenOptions } from "./natural-date";
+import { nameKey, ownDays, type OwnDays } from "./own-days";
 
 export interface TypedOptions {
   now?: Date;
@@ -16,6 +17,10 @@ export interface TypedOptions {
   time?: boolean;
   /** "1 sep" is the last one, not the next: for a day something was made. */
   past?: boolean;
+  /** With `past`: the first one on or after this day where the last one falls before it, for the end of a range. */
+  after?: string | null;
+  /** Reads days as another language writes them, for tests; the reader's own by default. */
+  own?: OwnDays;
 }
 
 export interface TypedDay {
@@ -28,24 +33,26 @@ export interface TypedDay {
 const EN_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const EN_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-let names: Map<string, string> | null = null;
+let reader: OwnDays | null = null;
+/** The reader's own language, looked up when the first day is typed. */
+const own = () => (reader ??= ownDays());
 
-/** The reader's own names of months and weekdays, long and short, with the
- * English ones the parser knows: a field shows dates in their language. */
-function localNames(): Map<string, string> {
-  if (names) return names;
-  names = new Map();
-  for (const style of ["long", "short"] as const) {
-    for (let i = 0; i < 12; i++) names.set(bareWord(new Date(2026, i, 1).toLocaleDateString(undefined, { day: "numeric", month: style }).replace(/\d+/g, "")), EN_MONTHS[i]!);
-    // 2026-06-01 is a Monday.
-    for (let i = 0; i < 7; i++) names.set(bareWord(new Date(2026, 5, 1 + i).toLocaleDateString(undefined, { weekday: style })), EN_DAYS[i]!);
-  }
-  return names;
+/** `text` with the reader's names of months and weekdays, long and short, in
+ * the English the parser knows, and without what only joins a date together. */
+export function inEnglish(text: string, { names, joins }: OwnDays): string {
+  // Where a month and a weekday are both "mar", the month is the one with a number.
+  const numbered = /\p{Nd}/u.test(text);
+  const word = (typed: string) => {
+    const key = nameKey(typed);
+    const month = EN_MONTHS[names.months.get(key) ?? -1];
+    const weekday = EN_DAYS[names.weekdays.get(key) ?? -1];
+    return (numbered ? (month ?? weekday) : (weekday ?? month)) ?? (joins.has(key) ? "" : typed);
+  };
+  return text
+    .replace(/\p{L}[\p{L}\p{M}]*(?:-\p{L}[\p{L}\p{M}]*)*\.?/gu, word)
+    .replace(/(\d)\.(?=\s|$)/g, "$1")
+    .trim();
 }
-
-const bareWord = (word: string) => word.toLowerCase().replace(/[.\s]/g, "");
-
-const inEnglish = (text: string) => text.replace(/\p{L}[\p{L}\p{M}]*\.?/gu, (word) => localNames().get(bareWord(word)) ?? word).replace(/(\d)\.(?=\s|$)/g, "$1");
 
 /** The day a word means now, in words: "This week, now 21 Dec 2026 to 27 Dec 2026". */
 function wordSays(word: NonNullable<ReturnType<typeof dayWordOf>>, today: string, weekStart: number): string {
@@ -56,11 +63,22 @@ function wordSays(word: NonNullable<ReturnType<typeof dayWordOf>>, today: string
 }
 
 /** What `text` means, or null when it is no day that can be read. */
-export function readTyped(text: string, { now = new Date(), weekStart = 1, words = false, time = false, past = false }: TypedOptions = {}): TypedDay | null {
+export function readTyped(text: string, { now = new Date(), weekStart = 1, words = false, time = false, past = false, after = null, own: reads = own() }: TypedOptions = {}): TypedDay | null {
   const word = words ? dayWordOf(text.replace(/\s+/g, " ")) : null;
   if (word) return { value: word, says: wordSays(word, dayFrom(0, now), weekStart) };
-  // As typed first: a short local name may be another word in English.
-  const when = parseWhen(text, { now, weekStart, past }) ?? parseWhen(inEnglish(text), { now, weekStart, past });
+  const options: WhenOptions = { now, weekStart, past, after, digits: reads.order };
+  const read = (typed: string): When | null => {
+    // As the field writes a day itself, then as typed (a short local name may be another word in English).
+    const brief = reads.monthDay(typed);
+    const day = reads.day(typed) ?? (brief && yearlessDay(brief.month, brief.day, options));
+    return day ? { day, time: null, dated: true } : (parseWhen(typed, options) ?? parseWhen(inEnglish(typed, reads), options));
+  };
+  let when = read(text);
+  if (!when) {
+    const clock = reads.time(text);
+    const on = clock && read(clock.rest);
+    if (on && on.time === null) when = { ...on, time: clock.at };
+  }
   // A time alone is not a day, nor is a day with a time one where no time is kept.
   if (!when || !when.dated || (when.time !== null && !time)) return null;
   if (when.time === null) return { value: when.day, says: longDay(when.day) };

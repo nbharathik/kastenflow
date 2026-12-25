@@ -38,10 +38,11 @@ export interface KastenHost extends SlidesHost {
 }
 
 /** A host for the deck at `path`, whose text was read with `hash`. */
-export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string) => void): KastenHost {
+export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string, how?: "failed") => void): KastenHost {
   let base = hash;
   return {
     deckPath: path,
+    recoveryName: client.label,
     // The assistant tab: Kasten's chat, told which slide and elements are selected.
     aiPanel: AiTab,
     // The deck's notes: a page of the vault for the research and ideas behind it, in the editor's side panel.

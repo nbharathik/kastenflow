@@ -47,6 +47,10 @@ pub struct NoteMeta {
 pub struct NoteFile {
     pub meta: NoteMeta,
     pub text: String,
+    /// How the file holds its text when not as UTF-8. It is written as UTF-8
+    /// with the first change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<crate::note_text::Encoding>,
     /// Hash of `text`; saves pass it back to detect changes made meanwhile.
     pub hash: String,
 }
@@ -86,7 +90,7 @@ fn kind_from_path(path: &str) -> &'static str {
 
 fn stem(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
-    name.strip_suffix(".md").unwrap_or(name)
+    crate::note_name::note_stem(name).unwrap_or(name)
 }
 
 pub fn meta_for(path: &str, text: &str, modified: u64) -> NoteMeta {

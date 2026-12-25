@@ -51,11 +51,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** How many the Library holds, after its name. */
+const total = () => document.querySelector(".ui-panebar-count")?.textContent;
+
 describe("Card Library", () => {
   it("shows every note as a card with the total count, search box focused", async () => {
     const search = await openLibrary();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Card Library");
-    expect(screen.getByLabelText("5 cards")).toBeTruthy();
+    expect(total()).toBe("5");
     expect(titles().sort()).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "Welcome"]);
     expect(document.activeElement).toBe(search);
     // Each card says where it lives; counts load from the index.
@@ -202,7 +205,7 @@ describe("Card Library", () => {
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
     const bar = () => screen.getByRole("toolbar", { name: "Selected cards" });
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
-    const ask = screen.getByRole("alertdialog", { name: "Move 8 cards to the trash?" });
+    const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
     expect(bar().textContent).toContain("8 selected");
@@ -210,7 +213,7 @@ describe("Card Library", () => {
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
     // The project goes whole: the two cards picked inside it went with it, not apart from it.
-    expect(await screen.findByText("Moved 6 cards, with everything in 1 project, to the trash")).toBeTruthy();
+    expect(await screen.findByText("Moved 1 project and 5 cards, with everything in the project, to the trash")).toBeTruthy();
     const gone = await vault.listTrash();
     expect(gone).toHaveLength(6);
     expect(gone.find((t) => t.original === "projects/demo/_project.md")?.project?.pages).toBe(2);
@@ -230,7 +233,7 @@ describe("Card Library", () => {
     fireEvent.change(search, { target: { value: "nothing like this" } });
     expect(await screen.findByText("No cards match. Try fewer filters.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByLabelText("5 cards")).toBeTruthy();
+    await expect.poll(total).toBe("5");
     expect(titles()).toHaveLength(5);
     expect((search as HTMLInputElement).value).toBe("");
   });
@@ -263,7 +266,7 @@ describe("Card Library", () => {
     await act(async () => {
       render(<LibraryView />);
     });
-    expect(screen.getByLabelText("450 cards")).toBeTruthy();
+    expect(total()).toBe("450");
     expect(titles()).toHaveLength(200);
     fireEvent.click(screen.getByText("Show 200 more"));
     expect(titles()).toHaveLength(400);

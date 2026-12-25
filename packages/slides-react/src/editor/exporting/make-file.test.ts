@@ -93,7 +93,11 @@ describe("making a file", () => {
     host.deliver.mockRejectedValueOnce(new Error("The disk is full."));
     await makeFile(host, () => made, watch);
     await makeFile(host, () => ({ ...made, warnings: [{ slide: null, element: null, message: "A picture was not found." }] }), watch);
-    expect(host.notify.mock.calls.flat()).toEqual(["The export failed: Too large.", "The export failed: The disk is full.", "talk.pdf: 1 thing could not be written exactly. A picture was not found."]);
+    expect(host.notify.mock.calls).toEqual([
+      ["The export failed: Too large.", "failed"],
+      ["The export failed: The disk is full.", "failed"],
+      ["talk.pdf: 1 thing could not be written exactly. A picture was not found."],
+    ]);
     expect(watch.getSnapshot()).toBeNull();
   });
 });

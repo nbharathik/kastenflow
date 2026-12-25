@@ -77,10 +77,11 @@ describe("a show that begins again counts from nothing, and is heard", () => {
     expect(fact("slide")).toBe("Slide 41 / 60");
     first.gone = true;
     await advance(5200);
-    expect(host.textContent).toContain("Waiting for the show…");
-    // A new show: a new link that counts from nothing. It answers the next ask with its deck.
-    const second = show(bus.end("show-2"), deckOf(60), 2);
-    await advance(1600);
+    expect(fact("silent")).toBe("The show is not answering");
+    // A new show: a new link that counts from nothing. The first word of it is enough to be asked for its deck.
+    const link = bus.end("show-2");
+    const second = show(link, deckOf(60), 2);
+    link.post({ type: "beat" });
     await flush();
     expect(fact("slide")).toBe("Slide 1 / 60");
     for (let i = 0; i < 3; i++) second.press(1);
@@ -155,12 +156,14 @@ describe("a show that begins again counts from nothing, and is heard", () => {
     await flush();
     expect(fact("slide")).toBe("Slide 1 / 5");
     // A new talk that is no rehearsal.
-    const second = show(bus.end("show-2"), deckOf(5), 2);
+    const next = bus.end("show-2");
+    const second = show(next, deckOf(5), 2);
     second.deck();
     await flush();
     expect(fact("slide")).toBe("Slide 1 / 5");
     second.gone = true;
-    await advance(5200);
+    next.post({ type: "bye" });
+    await flush();
     expect(host.textContent).toContain("Waiting for the show…");
   });
 

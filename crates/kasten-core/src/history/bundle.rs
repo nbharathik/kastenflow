@@ -152,6 +152,18 @@ pub(super) fn read_all(repo: &Repository, head: Oid) -> Result<usize> {
     Ok(seen.len())
 }
 
+/// Puts a backup file's whole history into `repo`, which is new and empty, and
+/// makes its branch the current one. No file is written.
+pub(super) fn fill_from_bundle(repo: &Repository, bundle: &Path) -> Result<BundleHeader> {
+    let header = index_into(repo, bundle)?;
+    let head = Oid::from_str(&header.head)?;
+    read_all(repo, head)?;
+    let branch = format!("refs/heads/{}", header.branch);
+    repo.reference(&branch, head, false, "restore: from a backup file")?;
+    repo.set_head(&branch)?;
+    Ok(header)
+}
+
 /// Checks a backup file whole: its objects go into a scratch repository in
 /// `scratch_parent` and every one the history needs is read back. The
 /// scratch repository is removed after.
@@ -196,12 +208,7 @@ pub fn restore_from_bundle(bundle: &Path, target: &Path) -> Result<BundleHeader>
         // A link in the file is written as a plain file: it never points
         // outside the vault.
         repo.config()?.set_bool("core.symlinks", false)?;
-        index_into(&repo, bundle)?;
-        let head = Oid::from_str(&header.head)?;
-        read_all(&repo, head)?;
-        let branch = format!("refs/heads/{}", header.branch);
-        repo.reference(&branch, head, false, "restore: from a backup file")?;
-        repo.set_head(&branch)?;
+        fill_from_bundle(&repo, bundle)?;
         // The folder is new and empty: nothing there to keep.
         repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
         Ok(())

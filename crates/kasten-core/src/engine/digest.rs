@@ -81,7 +81,7 @@ struct Cached {
 fn is_a_note(path: &str) -> bool {
     !path.starts_with(".kasten/")
         && !path.starts_with(".trash/")
-        && !(path.starts_with("assets/") && !path.ends_with(".md"))
+        && !(path.starts_with("assets/") && !crate::note_name::is_note(path))
         && !crate::companions::in_folder(path)
 }
 

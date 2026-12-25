@@ -7,7 +7,7 @@ use slides_core::{Align, ListStyle};
 
 use crate::import::color::{ColorCx, Paint};
 use crate::import::dom::Node;
-use crate::text::lists::{style_of_glyph, style_of_scheme};
+use crate::text::lists::{share_of_glyph, style_of_glyph, style_of_scheme};
 
 /// The names of the theme's two typefaces, so a run that names one is set in the role.
 #[derive(Clone, Debug, Default)]
@@ -225,6 +225,8 @@ fn marker(node: &Node, reader: &Reader, placeholder: Option<&Paint>) -> Marker {
         .child("a:buSzPct")
         .and_then(|n| n.int("val"))
         .map(|v| (v as f64 / 100_000.0).clamp(0.25, 4.0));
+    let glyph = node.child("a:buChar").and_then(|n| n.attr("char"));
+    let size = glyph.map_or(size, |glyph| share_of_glyph(glyph, size));
     Marker {
         style,
         start_at: numbered

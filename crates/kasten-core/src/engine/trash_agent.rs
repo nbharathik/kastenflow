@@ -18,7 +18,7 @@ use crate::trash::ProjectContents;
 fn shown(path: &str) -> bool {
     [".md", ".canvas", ".deck", crate::diagrams::EXT]
         .iter()
-        .any(|ending| path.ends_with(ending))
+        .any(|ending| crate::note_name::ends_in(path, ending))
         && !companions::is_companion(path)
         && Kasten::writable_form(path).is_ok()
         && !path.split('/').any(|part| part == "node_modules")

@@ -1,6 +1,6 @@
 import { LayoutThumb } from "@kasten-slides/react";
-import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes } from "@kasten-slides/wasm";
-import type { Deck } from "@kasten-slides/wasm";
+import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, themeCards } from "@kasten-slides/wasm";
+import type { Deck, ThemeCard } from "@kasten-slides/wasm";
 import { memo, useEffect, useMemo, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
@@ -37,9 +37,25 @@ export function slideShapes(): Shape[] {
   }
 }
 
+interface Templates {
+  names: string[];
+  decks: ReadonlyMap<string, Deck>;
+  /** What each is for, and which are kept from earlier versions, by name. */
+  cards: ReadonlyMap<string, ThemeCard>;
+}
+
+/** The two example slides that say most about a design in a small picture: a large figure and a chart in its accent, else the next two. */
+function telling(deck: Deck | null): [number, number] {
+  const at = (layout: string, otherwise: number) => {
+    const found = deck?.slides.findIndex((slide) => slide.layout === layout) ?? -1;
+    return found < 0 ? otherwise : found;
+  };
+  return [at("big-number", 2), at("chart", 3)];
+}
+
 /** The built-in templates drawn small: each as the deck it would make at this size, with its example slides. */
-export function useTemplates(size: { w: number; h: number }): { names: string[]; decks: ReadonlyMap<string, Deck> } {
-  const [state, setState] = useState<{ names: string[]; decks: ReadonlyMap<string, Deck> }>({ names: ["Light", "Dark", "Serif", "Lecture"], decks: new Map() });
+export function useTemplates(size: { w: number; h: number }): Templates {
+  const [state, setState] = useState<Templates>({ names: ["Light", "Dark", "Classic", "Warm Paper"], decks: new Map(), cards: new Map() });
   useEffect(() => {
     let live = true;
     void loadSlides().then(() => {
@@ -55,7 +71,7 @@ export function useTemplates(size: { w: number; h: number }): { names: string[];
           // A template that cannot be drawn is still offered by its name.
         }
       }
-      setState({ names, decks });
+      setState({ names, decks, cards: new Map(themeCards().map((card) => [card.name, card])) });
     });
     return () => {
       live = false;
@@ -66,16 +82,22 @@ export function useTemplates(size: { w: number; h: number }): { names: string[];
 
 const CARD = "rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none";
 
+const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none";
+
 /**
  * The built-in templates to start a deck from, as cards with live thumbnails: the title slide large and two example slides beside
  * it, drawn by the same renderer as the editor, at the shape of slide chosen. One is picked at a time.
  */
 const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }: { value: string; onPick(name: string): void; size: { w: number; h: number } }) {
-  const { names, decks } = useTemplates(size);
-  const shown = useMemo(() => names.map((name) => ({ name, deck: decks.get(name) ?? null })), [names, decks]);
-  return (
-    <div role="radiogroup" aria-label="Template" className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-      {shown.map(({ name, deck }) => {
+  const { names, decks, cards } = useTemplates(size);
+  const shown = useMemo(() => names.map((name) => ({ name, deck: decks.get(name) ?? null, card: cards.get(name) })), [names, decks, cards]);
+  const [earlier, setEarlier] = useState(false);
+  // The one picked is always in sight, folded away or not.
+  const open = earlier || cards.get(value)?.earlier === true;
+  const old = shown.filter(({ card }) => card?.earlier);
+  const list = (label: string, items: typeof shown) => (
+    <div role="radiogroup" aria-label={label} className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
+      {items.map(({ name, deck, card }) => {
         const on = name === value;
         return (
           <button key={name} type="button" role="radio" aria-checked={on} aria-label={`${name} template`} onClick={() => onPick(name)} className={`${CARD} ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`}>
@@ -84,18 +106,31 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }:
                 <DeckThumb deck={deck} frame="deck" />
               </div>
               <div className="grid gap-1.5">
-                <div className="overflow-hidden rounded border border-line">
-                  <DeckThumb deck={deck} index={2} frame="deck" />
-                </div>
-                <div className="overflow-hidden rounded border border-line">
-                  <DeckThumb deck={deck} index={3} frame="deck" />
-                </div>
+                {telling(deck).map((index) => (
+                  <div key={index} className="overflow-hidden rounded border border-line">
+                    <DeckThumb deck={deck} index={index} frame="deck" />
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="truncate px-1 pb-0.5 pt-2 text-13 font-medium">{name}</div>
+            <div className="truncate px-1 pt-2 text-13 font-medium">{name}</div>
+            <div className="truncate px-1 pb-0.5 text-12 text-muted">{card?.about ?? "\u00a0"}</div>
           </button>
         );
       })}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {list("Template", shown.filter(({ card }) => !card?.earlier))}
+      {old.length > 0 ? (
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setEarlier(!open)} className={`${ACTION} self-start`}>
+            {open ? "Hide earlier designs" : "Show earlier designs"}
+          </button>
+          {open ? list("Earlier designs", old) : null}
+        </>
+      ) : null}
     </div>
   );
 });
@@ -119,8 +154,6 @@ function useTemplateDeck(info: DeckInfo): Deck | null {
 }
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
-
-const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none";
 
 /** One template of the person's own: drawn with its first slide and the layouts it brings, picked with a click, and kept up with the actions under it. */
 function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean; onPick(): void; failed(message: string): void }) {

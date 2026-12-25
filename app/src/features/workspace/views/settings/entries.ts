@@ -5,13 +5,15 @@
 
 import { SHOW_OPTIONS } from "../../../calendar/show";
 import { HOME_SECTIONS } from "../../../home/sections";
-import type { GroupId, SettingEntry } from "./index";
+import type { SettingEntry } from "./index";
+import { PARTS, type PartId } from "./places";
 
 type Spec = [id: string, label: string, help?: string, words?: string, extra?: Partial<SettingEntry>];
 
-/** The entries of one group; `card` names the card of the group's page they sit in, unless a spec says another. */
-function make(group: GroupId, specs: Spec[], card?: string): SettingEntry[] {
-  return specs.map(([id, label, help, words, extra]) => ({ id: `${group}.${id}`, group, label, ...(card ? { card } : {}), ...(help ? { help } : {}), ...(words ? { words } : {}), ...extra }));
+/** The entries of one part of Settings; its group follows from the part. `card` names the card they sit in when it is not the
+ * part's own, and a spec's `extra` may name another card or group. Ids stay as they are wherever a row moves: links name them. */
+function make(part: PartId, specs: Spec[], card = PARTS[part].title): SettingEntry[] {
+  return specs.map(([id, label, help, words, extra]) => ({ id: `${part}.${id}`, group: PARTS[part].group, label, card, ...(help ? { help } : {}), ...(words ? { words } : {}), ...extra }));
 }
 
 const PAGE_OWN = "For every page; a page can pick its own in its ••• menu.";
@@ -37,9 +39,29 @@ export const ENTRIES: SettingEntry[] = [
       ["accent", "Accent colour", "Buttons, selection and highlights.", "color blue violet green orange pink graphite"],
       ["zoom", "Interface size", "How large everything draws on this display. Each display keeps its own size; Auto picks one from the display's width.", "zoom scale bigger smaller magnify display ctrl percent 100%"],
     ],
-    "Frequently used",
+  ),
+  ...make(
+    "appearance",
+    [
+      ["contrast", "Contrast", "More makes quiet text and thin lines stronger. System follows your computer's setting.", "accessibility high stronger darker grey gray text eyes sight vision see"],
+      ["lineSpacing", "Space between lines", "In pages, for longer reading.", "accessibility line height leading spacing reading dyslexia"],
+      ["letterSpacing", "Space between letters", "A little more room in and between words in pages.", "accessibility letter word spacing tracking reading dyslexia"],
+      ["underline", "Underline links", "Links in pages are then told by more than their colour.", "accessibility link colour blind"],
+      ["roomyButtons", "Larger buttons", "Buttons and rows are easier to hit.", "accessibility bigger target size touch motor click roomy"],
+    ],
+    "Easy to read",
   ),
   ...make("appearance", [["motion", "Motion", "Menus, dialogs and views ease in as they open. System follows your computer's reduce-motion setting. Typing never moves.", "animation animate reduce transitions"]], "Animation"),
+  ...make(
+    "appearance",
+    [
+      ["statusBar", "Status bar", "A line at the foot of the window with the number of notes, what changed outside the app, and the backup. Without it a problem still shows, above the page.", "bottom foot bar notes count backup saved hide show"],
+      ["oneTab", "Hide the tabs while there is only one", "The row of tabs comes with the second tab, or the second pane.", "tab bar strip calm minimal hide single"],
+      ["sidebarDensity", "Sidebar rows", "Compact puts more of them on the screen.", "density spacing tight dense height comfortable compact"],
+      ["contentDensity", "Lists, tables and pages", "Compact puts rows and blocks closer together.", "density spacing tight dense height comfortable compact"],
+    ],
+    "Around the page",
+  ),
   ...make(
     "pages",
     [
@@ -49,7 +71,6 @@ export const ENTRIES: SettingEntry[] = [
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
     ],
-    "Reading",
   ),
   ...make(
     "pages",
@@ -58,7 +79,7 @@ export const ENTRIES: SettingEntry[] = [
       ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
       ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
-      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off"],
+      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],
     ],
     "Opening pages",
   ),
@@ -77,12 +98,19 @@ export const ENTRIES: SettingEntry[] = [
   ),
   ...make("sidebar", [
     ["cards", "Show quick notes under projects", "Quick notes and captures stay on their project's home and in the Inbox; turn this on to list them under the project as well.", "cards captures inbox"],
-    ["views", "Views in the sidebar", "Pin the ones you use every day; the rest stay under More views, and a view that is open or has a count shows anyway.", "pin unpin order arrange navigation more views", { jump: true }],
+    ["views", "Views and sections", "Turn on what you use every day and drag it into your order. The other views are in All views at the foot of the sidebar, and one that is open or in which something waits shows anyway.", "pin unpin order arrange navigation more all views sections customize favourites recent folders studios", { jump: true }],
   ]),
   ...make(
     "home",
     HOME_SECTIONS.map((s): Spec => [s.id, s.label, s.hint, "section show hide customize"]),
   ),
+  ...make("slides", [
+    ["sidebar", "Hide the sidebar in decks", "A deck has the whole window; the sidebar is back with the next page. Showing it in a deck turns this off.", "slides deck editor room space wide full window"],
+    ["autoLists", "Make lists as you type", "- or 1. at the start of a line begins a list.", "slides deck text bullets numbers autocorrect typing"],
+    ["autoLinks", "Make links as you type", "A web address followed by a space becomes a link.", "slides deck text url address autocorrect typing"],
+    ["autocorrect", "Replace signs as you type", "-- becomes a dash, ... an ellipsis, (c) \u00a9, -> an arrow and :smile: a face.", "slides deck text symbols emoji correct typing"],
+    ["smartQuotes", "Curly quotes", "Straight quotes become curly ones as you type.", "slides deck text quotation marks typography typing"],
+  ]),
   ...make("boards", [
     [
       "toolbar",
@@ -122,6 +150,7 @@ export const ENTRIES: SettingEntry[] = [
         "Links from the assistant open",
         "Where a page, board or file named in a deck’s assistant opens when you click it. Beside the deck: in the pane to its right, so the deck stays where it is. In a new tab: a tab of its own. In the deck’s tab: replaces the deck there (Back brings it back). Ctrl, Shift and Alt still choose.",
         "slides deck assistant link click open beside new tab here replace pane split",
+        { group: "slides", card: "Slides" },
       ],
       ["listSize", "Chats in the list", "How many chats the list keeps. Older ones are archived, not deleted, and stay under Archived in the Chat view. A chat tied to a page, or one that is working, is never archived.", "history archive older chats keep number list size limit"],
       [
@@ -131,7 +160,7 @@ export const ENTRIES: SettingEntry[] = [
         "concurrent parallel simultaneous queue waiting agents chats limit memory",
       ],
     ],
-    "Chat panel",
+    "Chat",
   ),
   ...make(
     "ai",
@@ -140,7 +169,7 @@ export const ENTRIES: SettingEntry[] = [
       ["budgetCalls", "Tool calls in one go", "How many times the assistant may use its tools (read, search, change notes) before it pauses and waits for Continue.", "limit pause continue budget agent chat tools calls"],
       ["budgetMinutes", "Minutes in one go", "How long one answer may run before it pauses and waits for Continue.", "limit pause continue budget agent chat time duration"],
     ],
-    "Agent limits",
+    "Limits of one answer",
   ),
   ...make(
     "ai",
@@ -149,11 +178,10 @@ export const ENTRIES: SettingEntry[] = [
         "report",
         "Connection report",
         "The last requests to your AI providers: how far each got, how it ended, the tries it took and how long. It holds no keys, tokens, prompts or answers, so it can be copied into a message when a chat or a sign-in does not work.",
-        "connection errors diagnostics retry requests failed network timeout copy clear",
-        { jump: true },
+        "connection errors diagnostics retry requests failed network timeout copy clear troubleshooting",
+        { jump: true, group: "advanced", card: "When something does not work" },
       ],
     ],
-    "Connection report",
   ),
   ...make("agents", [
     [
@@ -161,10 +189,9 @@ export const ENTRIES: SettingEntry[] = [
       "How much agents may do",
       "Review everything holds every change for your review. Balanced lets small changes through and holds big or risky ones. Autonomous lets agents work freely for a time you choose; a restore point is saved first, and everything can be undone.",
       "review everything balanced autonomous permission approve trust free hands off unattended",
-      { card: "How much agents may do" },
     ],
-    ["modeUntil", "How long Autonomous lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "autonomous time box hour duration expire end", { card: "How much agents may do", quiet: true }],
-    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project autonomous review", { card: "How much agents may do" }],
+    ["modeUntil", "How long Autonomous lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "autonomous time box hour duration expire end", { quiet: true }],
+    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project autonomous review"],
     [
       "cli",
       "Coding agents",
@@ -179,9 +206,9 @@ export const ENTRIES: SettingEntry[] = [
       "mcp setup connect one step install claude code desktop cursor vs code vscode codex",
       { card: "Connect an app", only: "desktop" },
     ],
-    ["claude", "Connect Claude Code", "Run this once in a terminal.", "mcp command cli claude code"],
-    ["config", "Claude Desktop, Cursor and other MCP apps", "Add this to the app's MCP settings (its mcpServers).", "mcp json config cursor"],
-    ["url", "Clients that connect by URL", "Start the server with the command, then connect to its address with the token as a bearer. It answers this computer only.", "http token bearer server address"],
+    ["claude", "Connect Claude Code", "Run this once in a terminal.", "mcp command cli claude code", { card: "Connect by hand" }],
+    ["config", "Claude Desktop, Cursor and other MCP apps", "Add this to the app's MCP settings (its mcpServers).", "mcp json config cursor", { card: "Connect by hand" }],
+    ["url", "Apps that connect by address", "Start the server with the command, then connect to its address with the token as a bearer. It answers this computer only.", "http token bearer server address", { card: "Connect by hand" }],
     ["review", "Changes waiting and past sessions", "Accept or reject proposals; undo a whole session.", "review history proposals undo"],
     ...LIMIT_SPECS.map((spec): Spec => [spec[0], spec[1], spec[2], spec[3], { card: "Review limits" }]),
   ]),
@@ -200,11 +227,11 @@ export const ENTRIES: SettingEntry[] = [
     ["favourites", "Favourite sites", "Shown on the start page of a new browser tab.", "bookmarks start page", { jump: true }],
     ["webLinks", "Open web links in", "For links in your pages, cards and chats. Shift+click uses the other one. A browser tab needs the browser turned on.", "system browser tab"],
     ["clear", "Browsing data", "Cookies, history and cached files of the browser. Your notes and KastenFlow's own data are not touched.", "cookies history cache clear delete"],
-    ["signin", "Signing in", "Some sites, Google among them, may refuse sign-in inside an embedded browser like this one. Open the page in your system browser instead (the arrow beside the address).", "google login"],
+    ["signin", "Sites that refuse sign-in", "Some sites, Google among them, may refuse sign-in inside an embedded browser like this one. Open the page in your system browser instead (the arrow beside the address).", "google login"],
   ]),
   ...make("extension", [
     ["enabled", "Let the browser extension reach KastenFlow", "Off until you turn it on.", "chrome edge capture clip turn on"],
-    ["port", "Port", "KastenFlow listens here on 127.0.0.1. The extension asks for the same port (in its own popup, under Advanced).", "network address"],
+    ["port", "Port the extension uses", "KastenFlow listens here on 127.0.0.1. The extension asks for the same port (in its own popup, under Advanced).", "network address"],
     ["pair", "Pair an extension", "Make a code in KastenFlow, then type it into the extension's popup. It works once.", "code connect chrome edge"],
     ["paired", "Paired extensions", "The extensions that can add captures, each with a way to revoke it.", "revoke unpair"],
     ["folder", "Extension folder", "KastenFlow carries the extension's files, kept up to date with each update. In Chrome or Edge, Load unpacked picks this folder.", "files show folder open install unpacked load", { only: "desktop" }],
@@ -215,10 +242,11 @@ export const ENTRIES: SettingEntry[] = [
     ["import", "Import notes", "From Obsidian, Notion, Logseq, Roam, Evernote and other apps, or a folder of Markdown, as a project you can undo.", "obsidian notion logseq roam evernote bear apple notes heptabase markdown zip migrate bundle"],
     ["export", "Export a project", "A copy of one project as a folder outside the vault: its pages, whiteboards, decks, pictures, PDFs, tags and the works it cites. You see what goes in first. Credentials, history, chats and the trash never do. Import brings it back into any vault.", "bundle share send copy folder package give away", { only: "desktop" }],
     ["switch", "Switch vault", "Open another folder, or make a new vault; the window restarts on it.", "open another folder new vault change", { only: "desktop" }],
-    ["copy", "Copy vault settings", "The vault's own settings (AI provider addresses, agent limits, the journal template) as text. Keys are never in it.", "config yaml export json", { only: "desktop" }],
+    ["copy", "Copy vault settings", "The vault's own settings (AI provider addresses, agent limits, the journal template) as text. Keys are never in it.", "config yaml export json", { only: "desktop", group: "advanced", card: "When something does not work" }],
   ]),
+  ...make("safety", [["out", "What leaves this computer", "Everything stays in your vault folder on this computer unless you turn on one of these.", "privacy online cloud network internet send data private offline", { jump: true }]]),
   ...make("history", [
-    ["synced", "Vault folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
+    ["synced", "Vault in a synced folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
     ["history", "History", "Saved changes are recorded in local Git history so you can restore earlier versions.", "git versions restore undo"],
     ["check", "Check the vault", "Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.", "verify problems integrity repair"],
     ["health", "Vault health", "How the vault stands: saving and indexing, backup, copies kept after outside changes, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
@@ -226,27 +254,27 @@ export const ENTRIES: SettingEntry[] = [
   ...make("backup", [
     ["setup", "Set up backup", "A guided setup: pick GitHub, another git host or a folder, and the first backup is made for you.", "wizard guide start github folder drive sync", { only: "desktop" }],
     ["github", "Back up to GitHub", "Sign in, and KastenFlow makes a private repository in your account for this vault.", "sign in remote repository"],
-    ["remote", "Backup remote", "A private git repository on any host, such as GitLab, Gitea or your own server. Nothing on the server is ever overwritten.", "git gitlab gitea server push token url"],
+    ["remote", "Back up to another git host", "A private git repository on any host, such as GitLab, Gitea or your own server. Nothing on the server is ever overwritten.", "git gitlab gitea server push token url"],
     ["status", "Backup status", "When this vault was last backed up, and a button to back up now.", "push now", { quiet: true }],
     ["latest", "Get latest", "Brings in what you changed on another computer. Nothing here is overwritten: a page changed on both keeps the other version beside yours.", "pull sync another computer restore", { quiet: true }],
     ["token", "Backup token", "A personal access token that can read and write the backup repository. It is checked now and sent to that server only.", "password credentials git", { quiet: true }],
-    ["signin", "Sign-in", "The GitHub account KastenFlow signs in with. Signing out forgets it on this computer; revoking takes the access away on GitHub too.", "account sign out revoke access token github", { only: "desktop", quiet: true }],
-    ["when", "When to back up", "As I work: 2 minutes after you stop changing things, and at least once an hour. Every hour: once an hour when something changed. Only when I close or by hand: never by itself.", "push delay interval schedule hourly manual automatic", { only: "desktop" }],
-    ["others", "Changes from other computers", "Automatically when safe brings in what another computer backed up when nothing here is waiting and no page has unsaved typing. Ask me tells you first. Only by hand never looks. Two sets of changes that need joining always ask first.", "get latest pull fetch sync interval minutes look automatic ask manual", { only: "desktop" }],
+    ["signin", "GitHub sign-in", "The GitHub account KastenFlow signs in with. Signing out forgets it on this computer; revoking takes the access away on GitHub too.", "account sign out revoke access token github", { only: "desktop", quiet: true }],
+    ["when", "When to back up", "As I work: 2 minutes after you stop changing things, and at least once an hour. Every hour: once an hour when something changed. Only when I close or by hand: never by itself.", "push delay interval schedule hourly manual automatic", { card: "When it happens", only: "desktop" }],
+    ["others", "Changes from other computers", "Automatically when safe brings in what another computer backed up when nothing here is waiting and no page has unsaved typing. Ask me tells you first. Only by hand never looks. Two sets of changes that need joining always ask first.", "get latest pull fetch sync interval minutes look automatic ask manual", { card: "When it happens", only: "desktop" }],
     ["files", "Backup files", "For Dropbox, Google Drive, OneDrive or a disk: a file of the whole vault in their folder, written daily. Not encrypted.", "folder bundle dropbox drive onedrive disk"],
-    ["keep", "Backup files to keep", "How many of this computer's backup files stay in the folder, from 3 to 60. Seven by default.", "retention count folder bundle", { only: "desktop" }],
-    ["safety", "Safety", "Whether the backup is private and locked against rewriting, when it was last read back whole, which files were left out and how big the history is.", "private public visibility protection verify size 100 mb skipped", { only: "desktop" }],
-    ["notin", "What is not in the backup", "Saved chats, attachments in chats and this app's settings stay on this computer. Save a chat as a note to keep it in the vault.", "chats attachments settings missing excluded", { only: "desktop" }],
+    ["keep", "Backup files to keep", "How many of this computer's backup files stay in the folder, from 3 to 60. Seven by default.", "retention count folder bundle", { card: "When it happens", only: "desktop" }],
+    ["safety", "State of the backup", "Whether the backup is private and locked against rewriting, when it was last read back whole, which files were left out and how big the history is.", "private public visibility protection verify size 100 mb skipped", { card: "How safe it is", only: "desktop" }],
+    ["notin", "What is not in the backup", "Saved chats, attachments in chats and this app's settings stay on this computer. Save a chat as a note to keep it in the vault.", "chats attachments settings missing excluded", { card: "How safe it is", only: "desktop" }],
   ]),
   ...make("search", [
-    ["provider", "Provider", "An OpenAI-compatible one: OpenAI, or a local server such as vLLM or Ollama. Add one under AI providers first.", "embeddings openai vllm ollama", { only: "desktop" }],
+    ["provider", "Provider for search", "An OpenAI-compatible one: OpenAI, or a local server such as vLLM or Ollama. Add one under AI providers first.", "embeddings openai vllm ollama", { only: "desktop" }],
     ["model", "Embedding model", "OpenAI's text-embedding-3-small, or the embedding model your server runs.", "embeddings vectors text-embedding", { only: "desktop" }],
-    ["vectors", "Vectors", "Make a vector for each note, so searching by meaning can find it.", "make stop index embeddings notes", { only: "desktop", quiet: true }],
+    ["vectors", "Prepare your notes", "Make a vector for each note, so searching by meaning can find it.", "make stop index embeddings notes", { only: "desktop", quiet: true }],
     ["unavailable", "Search by meaning works in the desktop app", "It asks an embedding model, with a key kept in your system keychain.", "embeddings vectors", { only: "preview" }],
   ]),
   ...make("diagrams", [
     ["editor", "Diagram editor", "A separate download, checked to be exactly the file KastenFlow expects before it is installed. Apache-2.0. It never reaches the network.", "draw.io drawio install remove download flowchart"],
-    ["credit", "Credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
+    ["credit", "Licence and credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
   ]),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],
@@ -267,7 +295,7 @@ export const ENTRIES: SettingEntry[] = [
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [
-    ["version", "KastenFlow", "The version, and the licence: MIT.", "version build core mit"],
+    ["version", "Version", "The version, and the licence: MIT.", "version build core mit"],
     ["updates", "Updates", "See whether a newer KastenFlow is out.", "check new version release upgrade"],
     ["autoCheck", "Check for new versions", "Once a day, and when KastenFlow starts, asks GitHub for the latest release. Off until you turn it on.", "automatic daily update github"],
     ["autoDownload", "Download new versions automatically", "A new version the check finds downloads in the background. It installs only when you choose Restart to update.", "automatic install background update", { quiet: true }],

@@ -13,6 +13,8 @@ export interface Task {
 
 const TASK = /^(\s*)(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.*)$/;
 const TASK_HEAD = /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/;
+/** A box with nothing after it: nothing to do yet. Some editors write an empty line as `<br />`. */
+const EMPTY = /^(?:<br\s*\/?>)?$/;
 const FENCE = /^\s*(```|~~~)/;
 
 export function tasksIn(body: string): Task[] {
@@ -23,7 +25,7 @@ export function tasksIn(body: string): Task[] {
     if (open) fence = fence === null ? open : fence === open ? null : fence;
     if (fence !== null || open) return;
     const match = TASK.exec(line);
-    if (match) out.push({ line: i, done: match[2] !== " ", text: match[3]!.trim(), depth: Math.floor(match[1]!.replace(/\t/g, "  ").length / 2) });
+    if (match && !EMPTY.test(match[3]!.trim())) out.push({ line: i, done: match[2] !== " ", text: match[3]!.trim(), depth: Math.floor(match[1]!.replace(/\t/g, "  ").length / 2) });
   });
   return out;
 }

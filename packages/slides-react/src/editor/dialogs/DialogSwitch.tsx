@@ -21,6 +21,7 @@ import { ImportDialog } from "./ImportDialog.tsx";
 import { ImportLayoutsDialog } from "./ImportLayoutsDialog.tsx";
 import { InsertDialog } from "./InsertDialog.tsx";
 import { MarkdownImportDialog } from "./MarkdownImportDialog.tsx";
+import { HoldKeys } from "./hold-keys.tsx";
 import { GuidesDialog } from "./GuidesDialog.tsx";
 import { HeaderFooterDialog } from "./HeaderFooterDialog.tsx";
 import { MasterDialog } from "./MasterDialog.tsx";
@@ -115,7 +116,7 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <DeckHistoryDialog {...props} />;
     case "deck-scripts":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
         </Suspense>
       );
@@ -145,7 +146,7 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <ReviewSourcesDialog {...props} />;
     case "layout-design":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <LayoutDesigner {...props} />
         </Suspense>
       );

@@ -21,7 +21,7 @@ export const ACTIVITY_LABELS: Record<ActivityState, string> = {
   failed: "Failed",
 };
 
-/** Where a click on the state goes: Settings → History and backup (where the health page is), or Review. */
+/** Where a click on the state goes: Settings → Privacy and safety (where the health page is), or Review. */
 export type ActivityTarget = "history" | "review";
 
 export interface ActivityInput {

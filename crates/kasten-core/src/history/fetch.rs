@@ -117,6 +117,50 @@ impl History {
     }
 }
 
+/// Fetches a backup's whole history into `repo`, which is new and empty, and
+/// makes its branch the current one. No file is written.
+pub(super) fn fill_from_remote(
+    repo: &Repository,
+    url: &str,
+    token: Option<&GitToken>,
+) -> Result<BundleHeader> {
+    let config = super::auth::machine_config()?;
+    let mut remote = repo.remote_anonymous(url)?;
+    let said = |err: git2::Error| plain::said(&err, url);
+    let branch = {
+        let connection = remote
+            .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
+            .map_err(said)?;
+        let default = connection
+            .default_branch()
+            .ok()
+            .and_then(|name| name.as_str().ok().map(str::to_owned));
+        branch_to_take(connection.list().map_err(said)?, default)
+            .ok_or_else(|| Error::Invalid("This backup holds no notes yet".into()))?
+    };
+    let short = branch
+        .strip_prefix("refs/heads/")
+        .filter(|b| git2::Reference::is_valid_name(&format!("refs/heads/{b}")))
+        .ok_or_else(|| {
+            Error::Invalid("The backup's branch has a name KastenFlow can't use".into())
+        })?
+        .to_owned();
+    let mut options = FetchOptions::new();
+    options.remote_callbacks(callbacks(&config, token));
+    options.download_tags(AutotagOption::None);
+    // Into a branch that does not exist yet: nothing to overwrite.
+    let refspec = format!("{branch}:{branch}");
+    remote
+        .fetch(&[refspec.as_str()], Some(&mut options), None)
+        .map_err(said)?;
+    let head = repo.refname_to_id(&branch)?;
+    repo.set_head(&branch)?;
+    Ok(BundleHeader {
+        head: head.to_string(),
+        branch: short,
+    })
+}
+
 /// Clones a backup remote into `target`, which must be missing or an
 /// empty folder, for a new computer. The vault is built in a hidden
 /// folder beside it and moved into place only when whole.
@@ -142,43 +186,10 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
         // A link in the backup is written as a plain file: it never points
         // outside the vault.
         repo.config()?.set_bool("core.symlinks", false)?;
-        let config = super::auth::machine_config()?;
-        let mut remote = repo.remote_anonymous(url)?;
-        let said = |err: git2::Error| plain::said(&err, url);
-        let branch = {
-            let connection = remote
-                .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
-                .map_err(said)?;
-            let default = connection
-                .default_branch()
-                .ok()
-                .and_then(|name| name.as_str().ok().map(str::to_owned));
-            branch_to_take(connection.list().map_err(said)?, default)
-                .ok_or_else(|| Error::Invalid("This backup holds no notes yet".into()))?
-        };
-        let short = branch
-            .strip_prefix("refs/heads/")
-            .filter(|b| git2::Reference::is_valid_name(&format!("refs/heads/{b}")))
-            .ok_or_else(|| {
-                Error::Invalid("The backup's branch has a name KastenFlow can't use".into())
-            })?
-            .to_owned();
-        let mut options = FetchOptions::new();
-        options.remote_callbacks(callbacks(&config, token));
-        options.download_tags(AutotagOption::None);
-        // Into a branch that does not exist yet: nothing to overwrite.
-        let refspec = format!("{branch}:{branch}");
-        remote
-            .fetch(&[refspec.as_str()], Some(&mut options), None)
-            .map_err(said)?;
-        let head = repo.refname_to_id(&branch)?;
-        repo.set_head(&branch)?;
+        let header = fill_from_remote(&repo, url, token)?;
         // The folder is new and empty: nothing there to keep.
         repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
-        Ok(BundleHeader {
-            head: head.to_string(),
-            branch: short,
-        })
+        Ok(header)
     })();
     let placed = built.and_then(|header| {
         super::bundle::into_place(&work, target)?;

@@ -7,7 +7,7 @@ use git2::{Oid, Repository};
 use serde::Serialize;
 
 use crate::error::Result;
-use crate::history::History;
+use crate::history::{History, LeftOut};
 
 /// How often the backup is checked: weekly.
 pub const CHECK_EVERY_MS: u64 = 7 * 24 * 60 * 60 * 1000;
@@ -25,6 +25,9 @@ pub struct RemoteCheck {
     pub objects: u32,
     /// Plain sentences on what is wrong; empty when `ok`.
     pub problems: Vec<String>,
+    /// Files of the vault that are in no backup, and why. The backup itself
+    /// can be whole all the same.
+    pub left_out: Vec<LeftOut>,
 }
 
 impl History {

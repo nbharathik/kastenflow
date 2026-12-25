@@ -111,7 +111,7 @@ fn a_second_engine_on_the_same_vault_sees_what_the_first_saved() {
 }
 
 #[test]
-fn a_removed_config_file_means_the_defaults_again() {
+fn a_removed_config_file_leaves_the_settings_from_before() {
     let (t, k) = open();
     let root = t.vault.root();
     sleep(PAUSE);
@@ -123,11 +123,18 @@ fn a_removed_config_file_means_the_defaults_again() {
     assert_eq!(k.config().guardrails.max_trash_per_session, 3);
     fs::remove_file(root.join(".kasten/config.yaml")).unwrap();
     sleep(PAUSE);
-    // The first look at a vanished file keeps what was in force; the next one
-    // finds it still gone.
     assert_eq!(k.config().guardrails.max_trash_per_session, 3);
     sleep(PAUSE);
-    assert_eq!(k.config().guardrails.max_trash_per_session, 5);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    let told = k.notices().join(" ");
+    assert!(told.contains("is gone"), "{told}");
+    // So does the next start, and the file can be written again.
+    let k = Kasten::open(root).unwrap();
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    k.write_settings_again().unwrap();
+    assert!(k.notices().is_empty());
+    let saved = kasten_core::config::Config::load(root).unwrap();
+    assert_eq!(saved.guardrails.max_trash_per_session, 3);
 }
 
 #[test]
@@ -154,12 +161,15 @@ fn a_file_an_editor_truncated_and_is_about_to_write_does_not_read_as_defaults() 
     sleep(PAUSE);
     assert_eq!(k.config().guardrails.max_trash_per_session, 2);
 
-    // A file that stays empty for a second look is defaults.
+    // A file that stays empty is a damaged one: the limits stay, and it is said.
     write(root, "");
     sleep(PAUSE);
     assert_eq!(k.config().guardrails.max_trash_per_session, 2);
+    assert!(k.notices().is_empty());
     sleep(PAUSE);
-    assert_eq!(k.config().guardrails.max_trash_per_session, 5);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 2);
+    let told = k.notices().join(" ");
+    assert!(told.contains("is empty"), "{told}");
 }
 
 #[test]

@@ -7,6 +7,9 @@ use super::{Kasten, QUIET_MS};
 use crate::error::Result;
 use crate::history::{Actor, History};
 
+/// How long a file that could not be read waits for its next try.
+const RETRY_LEFT_OUT: u64 = 10 * 60 * 1000;
+
 /// What a tick did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +74,7 @@ impl Kasten {
             state.last_commit = Some(crate::time::Instant::now().millis);
         }
         drop(state);
+        self.keep_pending();
         // The backup worker counts its push delay from this commit.
         self.wake_workers();
         Ok(id)
@@ -127,11 +131,12 @@ impl Kasten {
             return Ok(None);
         }
         self.index().refresh(&self.vault, &paths)?;
-        let id = history.commit(
+        let id = history.commit_told(
             &paths,
-            &format!("external: {}", listing(&paths, 5)),
+            &|went| format!("external: {}", listing(went, 5)),
             &Actor::Human,
             "external",
+            &[],
         )?;
         if id.is_some() {
             self.state().last_commit = Some(crate::time::Instant::now().millis);
@@ -175,12 +180,35 @@ impl Kasten {
                 state.outside = None;
             }
         }
+        // A file that could not be read may be by now: another program has
+        // closed it, or a drive is back.
+        else if self.retry_left_out(now) {
+            tick.external = self.commit_external()?;
+        }
         // Between edits, keep the search index quick. A failed tidy only
         // leaves it a little slower, so it does not fail the tick.
         if self.state().edits.is_empty() {
             let _ = self.index().tidy();
         }
         Ok(tick)
+    }
+
+    /// Whether it is time to try again the files no entry could take in.
+    fn retry_left_out(&self, now: u64) -> bool {
+        let Some(history) = self.history.get() else {
+            return false;
+        };
+        if history.left_out().is_empty() || self.unfinished_get_latest() {
+            return false;
+        }
+        let mut state = self.state();
+        let due = state
+            .left_out_tried
+            .is_none_or(|t| now >= t.saturating_add(RETRY_LEFT_OUT));
+        if due {
+            state.left_out_tried = Some(now);
+        }
+        due
     }
 
     /// Whether nothing has changed for `idle` ms: no typing waiting for its

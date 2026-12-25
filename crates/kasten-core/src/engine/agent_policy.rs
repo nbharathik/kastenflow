@@ -31,6 +31,11 @@ fn rank(mode: AgentMode) -> u8 {
 pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
     match op {
         AgentOp::Batch { ops, .. } => ops.iter().flat_map(projects_of).collect(),
+        AgentOp::MergeNotes { into, .. } => {
+            let mut all = Kasten::reshape_projects(op);
+            all.push(project_of(into));
+            all
+        }
         AgentOp::Move { path, project } => vec![project_of(path), project.clone()],
         // The page stays in the stricter of where it is and where it goes.
         AgentOp::SetParent {

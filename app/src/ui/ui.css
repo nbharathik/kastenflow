@@ -136,12 +136,15 @@
   .ui-icon-btn {
     position: relative;
     display: inline-grid;
-    width: 28px;
-    height: 28px;
+    width: var(--control);
+    height: var(--control);
     flex-shrink: 0;
     place-items: center;
     border-radius: var(--radius-md);
     color: var(--color-muted);
+  }
+  /* What is pointed at, pressed or on looks so at once; only what is left fades. */
+  .ui-icon-btn:not(:hover, :active, [aria-pressed="true"], [aria-expanded="true"]) {
     transition:
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
@@ -161,8 +164,8 @@
     pointer-events: none;
   }
   .ui-icon-btn.is-sm {
-    width: 24px;
-    height: 24px;
+    width: var(--control-sm);
+    height: var(--control-sm);
   }
 
   /* A small mark on an icon button: a dot that pulses while something works,
@@ -246,7 +249,7 @@
   }
   .ui-seg > button {
     display: inline-flex;
-    height: 24px;
+    height: var(--control-sm);
     align-items: center;
     gap: 6px;
     padding: 0 9px;
@@ -263,7 +266,7 @@
   }
   /* As tall as the fields and selects beside it. */
   .ui-seg.is-lg > button {
-    height: 28px;
+    height: var(--control);
     padding: 0 10px;
   }
   .ui-seg > button:focus-visible {
@@ -362,6 +365,21 @@
   .ui-overlay.is-high {
     padding-top: 12vh;
   }
+  /* Any dialog. The small one below comes after it, so that its width and padding hold. */
+  .ui-modal {
+    display: flex;
+    /* Lower than the top of the room by `--modal-drop`, and never past its end. */
+    margin-top: var(--modal-drop, 0px);
+    max-height: calc(100% - var(--modal-drop, 0px));
+    width: min(100%, 960px);
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-2xl);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-modal);
+    outline: none;
+    animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  }
   /* A small dialog: a question or a short form. */
   .ui-dialog {
     --modal-drop: 10vh;
@@ -385,20 +403,6 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 6px;
-  }
-  .ui-modal {
-    display: flex;
-    /* Lower than the top of the room by `--modal-drop`, and never past its end. */
-    margin-top: var(--modal-drop, 0px);
-    max-height: calc(100% - var(--modal-drop, 0px));
-    width: min(100%, 960px);
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: var(--radius-2xl);
-    background: var(--color-canvas);
-    box-shadow: var(--shadow-modal);
-    outline: none;
-    animation: kasten-rise var(--motion-slow) var(--ease-standard);
   }
   /* In a low window a small dialog scrolls, so its buttons are never cut off. */
   .ui-modal.ui-dialog {

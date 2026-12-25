@@ -39,7 +39,7 @@ const SHOTS = [
   { name: "review", place: { view: "review" } },
   { name: "import", place: { view: "import" } },
   { name: "trash", place: { view: "trash" } },
-  { name: "settings", place: { view: "settings" } },
+  { name: "settings", place: { view: "home" }, then: (page) => page.keyboard.press("Control+,").then(() => page.getByRole("dialog", { name: "Settings" }).waitFor()) },
   { name: "palette", place: { view: "home" }, then: (page) => page.keyboard.press("Control+k").then(() => page.getByRole("dialog", { name: "Search and commands" }).waitFor()) },
 ];
 

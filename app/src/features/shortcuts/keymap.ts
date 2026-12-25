@@ -32,6 +32,8 @@ export const DEFAULT_KEYS: Keymap = {
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
   shortcuts: ["Mod+Shift+/"],
+  // In a text of a deck this is subscript, which sees the key first.
+  settings: ["Mod+,"],
   "new-tab": ["Mod+T"],
   "close-tab": ["Mod+W"],
   "reopen-tab": ["Mod+Shift+T"],

@@ -318,8 +318,8 @@ fn nothing_is_lost(
     for (path, _) in theirs {
         // The folders files were in are not a person's words.
         let rel = path.strip_prefix(&*fixture(name).to_string_lossy());
-        let folders = rel.and_then(|r| r.rsplit_once('/')).map_or("", |r| r.0);
-        known.extend(words(folders));
+        let rel = rel.unwrap_or_default().replace('\\', "/");
+        known.extend(words(rel.rsplit_once('/').map_or("", |r| r.0)));
     }
     let mut missing = Vec::new();
     for (path, text) in theirs {

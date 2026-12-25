@@ -8,7 +8,9 @@ import type { RunRequest } from "./types";
 
 const request: RunRequest = { code: "return kit.svg(10, 10, '');", inputs: { sales: "a,b" }, theme: { accent1: "#2563eb" }, timeoutMs: 10_000 };
 
+/** The first run loads the guard, so what comes after it is waited for as well. */
 const tick = async () => {
+  await vi.dynamicImportSettled();
   for (let i = 0; i < 8; i++) await Promise.resolve();
 };
 

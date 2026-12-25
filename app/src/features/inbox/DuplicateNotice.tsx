@@ -57,7 +57,7 @@ export function DuplicateNotice({ card }: { card: NoteMeta }) {
       const outcome = await client.clipPage(url, true);
       if (outcome.kind === "saved") {
         noteChanged(outcome.note.meta);
-        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: () => trash(outcome.note.meta.path, true), fits: () => untouched(outcome.note) });
+        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: (say) => trash(outcome.note.meta.path, true, say), fits: () => untouched(outcome.note) });
       }
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "failed");

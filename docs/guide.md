@@ -40,7 +40,7 @@ Longer guides, one for each bigger feature:
 ## Back up to GitHub
 
 Back up your notes to a private GitHub repository of your own, so a lost or
-broken computer never loses them. Open Settings → Backup (the full guide is
+broken computer never loses them. Open Settings → Backup and sync (the full guide is
 [Back up to GitHub](backup.md)).
 
 1. **Sign in.** Choose **Sign in with GitHub**. GitHub shows a code to confirm
@@ -48,7 +48,7 @@ broken computer never loses them. Open Settings → Backup (the full guide is
    GitHub command line if it is already signed in on this computer.
 2. **Make or pick a private repository.** KastenFlow can create one for you, or
    you can pick one you already have.
-3. **Done.** Every change is backed up within minutes. The status bar says
+3. **Done.** Every change is backed up within minutes. The foot of the sidebar says
    "Backed up" or, for example, "Backed up · 3 changes waiting".
 
 What to know:
@@ -112,14 +112,14 @@ again on the new computer. More ways to back up are under
 **Move around.**
 - **Back** and **Forward** (the arrows above the page, Alt+Left and Alt+Right, a mouse's side buttons, or the palette) go through the pages you opened, wherever they opened. Back from a page that opened in a new tab, a split or the right pane returns to the tab it came from, and leaves the page's own tab open. An open peek closes first. A page comes back as you left it, scrolled to the same place with the cursor where it was; one you open anew starts at its top. Hold an arrow, right-click it, or press the down arrow key on it for a list of the pages, and choose one to go straight there.
 - Settings → Pages says where links and sub-pages open. **Open to the right** puts a page in the pane beside this one, as a tab next to those already there, or in place of the one shown if you choose so. Pages picked in lists, tables and cards open in full; you can have them open in a peek instead.
-- Drag a tab to another pane, or to the right edge to split. Ctrl+Shift+T brings back the tab you closed last, then the one before it, also those of a pane you closed. They keep their pages to go back to.
+- Drag a tab along the row, to another pane, or to the right edge to split; the others make room where it will land. **Move tab left**, **Move tab right** and **Move tab to the other pane** are in the tab's menu and in the palette, and you can give them keys. Closing a pane's last tab closes the pane. **Settings → Appearance → Around the page** hides the row of tabs while there is only one. Ctrl+Shift+T brings back the tab you closed last, then the one before it, also those of a pane you closed. They keep their pages to go back to.
 - Each vault has its own tabs, favourites, recent pages and tab sets. Open another vault and come back, and the window is as you left it. How the app looks is the same in all of them.
 
 **Plan.**
 - Home is one short screen. At the top, the capture field (Enter keeps a thought in the Inbox; start with `/` to pick an action instead) and **+ New** for a page, quick note, journal, template, deck, whiteboard or diagram. Below it, **Recent** lists what you opened and changed last, with chips for Pages, Cards, Boards, Decks, Diagrams and Captures, a project list and a field that narrows the list as you type (`/` goes to it; the arrows move, Enter opens, Ctrl+Enter opens to the right). What you chose is remembered. Beside it: today's events and to-dos with times, the first few to-dos with a field to add one, and the Inbox with **Triage**. The customize button turns on more (projects, pages, the week, the journal, whiteboards, decks), drag to put them in order, and **Reset to the simple layout** brings the usual set back.
 - Every project page opens with its own home: a summary, to-dos, a quick note, recent and sub-pages, a kanban and its whiteboards.
 - Tasks gathers every to-do from every page. Filter them by place, day and status, group them by project, or work them on a board. Click a to-do's day to change it. End a to-do with "every monday", "every 2 weeks" or "every month on the 1st" and ticking it writes the next one.
-- Wherever a day goes, type it as you would say it: "2 oct", "tomorrow", "next friday", "in 3 weeks". What was understood shows below before you press Enter, ↓ goes into the small calendar there, and Esc leaves everything as it was.
+- Wherever a day goes, type it as you would say it: "2 oct", "tomorrow", "next friday", "in 3 weeks", "24.12." or "24/12/2026" in the order you are used to. What was understood shows below before you press Enter, ↓ goes into the small calendar there, and Esc leaves everything as it was. Text that is no day is not saved: the field keeps it, marked in red, and says so. A day typed over one with a time keeps the time. In the Library's date filters "1 sep" is the last 1 September, as they are about when a page was made.
 - The Calendar is your notes by day: each day's journal, dated notes and to-dos, and the pages that mention the day, as a month, a week or an agenda. Click a day to open its journal; its + adds a to-do, a task, a note or a page there. Drag a note to reschedule it. The week's **Hours** button (H) lays it out by the hour, with timed events and to-dos like `@14:00` on their hours.
 - Subscribed calendars (the desktop app): Settings → Calendar → Subscribe… (or **Subscribe to a calendar…** in the palette) takes a Google, Outlook, iCloud or other calendar's `.ics` address (`webcal://` works too) and shows its events on the Calendar, in the journal's On this day and in Home's Today. They are read-only: nothing is written to your notes or sent back to the calendar. The address is a secret, since anyone who has it can read the calendar, so KastenFlow keeps it in your system's keychain. Click an event for its details; **Make meeting note** makes a page from your meeting template, with the event's link, only when you ask. Drag an event onto a day of the Calendar or of the journal (its list of days, its month, or its page) to make that note for that day, or press **Note for a day…** in the event's details: the notice has **Undo**, and the event itself never moves. The feeds are fetched through your computer's proxy settings, if it has any; a proxy that wants a sign-in or is down is said in words, without the address. A repeating event whose later runs were changed ("this and following events" in Google or Outlook) shows the new time from that day on.
 
@@ -138,13 +138,17 @@ again on the new computer. More ways to back up are under
 **Organise.**
 - The Inbox catches quick notes. **Triage** (the button, **Triage captures** in the palette, or the Inbox card on Home) goes through the Inbox and the captures nobody has filed, one at a time, newest first, with a button for **All** or **This week** (today and the seven days before). Every action has a key: `M` project, `T` tag, `B` whiteboard, `C` a collection that is made of tags, `N` a task that links the card, `A` archive (a capture is marked Filed, a card in the Inbox goes to Pages), `L` put it off to a day (`1` tomorrow, `2` a week, `3` a month: it leaves the queue and comes back that day), `R` reading state (Unread, Reading, Finished), `P` make it a page, `D` done (the trash), `S` the suggested home, `U` undo the newest notice, `J` and `K` to move, Enter to open. Each action says what it did in a notice with **Undo**, and a card keeps the address and the day it was caught. A page you saved before is said so over the card, with **Open**.
 - The Card Library finds anything by kind, tag, project and date: Created and Updated take today, this or last week, this or last month, a month or a range (the search box reads `on:`, `created:` and `updated:` too), and **Group** heads the cards by type, project, tag, month or week.
-- To work on several pages at once, choose Select in a page's ••• menu in the sidebar, then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them inside a page, moves them to a project, adds them to a whiteboard or moves them to the trash. Escape stops picking.
+- The **sidebar** has Search and a new page at the top, then your views, then your pages. The grid button at its foot opens **All views**: every view there is, with a field to find one. Its pin keeps a view in the sidebar, and so does dragging it there. **Customize sidebar**, the quiet line under the pages, turns views and sections (Favourites, Recent, Projects, Studios, Pages and Folders) on or off and puts them in your order; **Recent** lists the last five pages and is off to begin with. The vault's name at the foot has the menu with the backup, another vault and **Settings**, and the question mark beside it the keyboard shortcuts and what is new.
+- Click a page in the sidebar to open it, and the arrow that takes its icon's place under the pointer to unfold it. A project unfolds to its saved tables and its pages, pinned ones first. **+** on a row adds a page inside it, **•••** has the rest, and a double-click or `F2` renames it (Enter or a click elsewhere keeps the new name, Escape the old one). `/` in the list, or the small filter button beside the first heading, narrows it to what you type.
+- Drag a page onto another to put it inside, or to a line between two sub-pages to put it there. A closed row opens when you rest on it, the list scrolls at its edges, and Escape lets go.
+- Hide the sidebar with `Ctrl+\` for more room. Rest the pointer at the left edge of the window and it comes out over the page until the pointer leaves it. Drag its right edge to set its width.
+- To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them inside a page, moves them to a project, gives them a tag, adds them to a whiteboard or moves them to the trash, all with one **Undo**. Escape stops picking.
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options from the list; only the list changes, and values already in your notes stay as they are. A page that still holds a removed or renamed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
-- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or the sidebar's list of views) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
-- **Tab sets** (the layers button at the end of a pane's tabs) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab.
+- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
+- **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
-- **Reviews** (**Daily review** and **Weekly review** in the palette, or Reviews in the sidebar's list of views) show what waits: captures to triage, what is overdue and due, projects whose review day has come, decisions (pages tagged `#decision`), finished task notes and a few highlights to revisit. Opening one changes nothing. **Mark the review done** only notes the day in this window, and **Save as note** writes an ordinary page, only when you press it. A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do). On a project's overview and in a project card's menu, **Review** pins the task it does next, marks it reviewed (and when to review it again) and writes a dated update.
+- **Reviews** (**Daily review** and **Weekly review** in the palette, or Reviews in **All views** at the foot of the sidebar) show what waits: captures to triage, what is overdue and due, projects whose review day has come, decisions (pages tagged `#decision`), finished task notes and a few highlights to revisit. Opening one changes nothing. **Mark the review done** only notes the day in this window, and **Save as note** writes an ordinary page, only when you press it. A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do). On a project's overview and in a project card's menu, **Review** pins the task it does next, marks it reviewed (and when to review it again) and writes a dated update.
 - **Projects** (the grid button beside the sidebar's Projects heading, or **Go to Projects** in the palette) is one page of every project, as cards or a list, with each one's status, health, to-dos and next action. See [Projects](#projects).
 - **Expand** on a project's home, or **Project overview** in a project's menu, opens the whole project full screen: all its pages as a table or gallery, its captures with **File here**, its tasks as a board, its graph, and tables you save with their own filter, columns and sort. Saved tables live in the project page's `overview` property.
 
@@ -154,20 +158,24 @@ again on the new computer. More ways to back up are under
 
 **Present.** Slide decks are files in the vault like any note: build them, present them full screen and export them to PowerPoint. See [Slides](#slides).
 
-**Settings.** The gear at the foot of the sidebar (or **Settings** in the palette) opens a window of two panes: the groups on the left, under General, Connect, Data and System, and one group at a time on the right. Type in the box at the top of the list, or press `/` (Ctrl+F works too), to search every setting at once: the list shows how many each group has, the right pane shows what was found with the words marked, and Escape clears the search. It finds keyboard shortcuts by the name of their command too (choosing one opens the key editor at that row), and each group remembers how far you had scrolled. A **?** beside a name explains it, a dot marks a setting you changed, and the arrow beside it puts it back. The palette also opens a group or a single setting, for example **Settings: Appearance**. In a narrow pane the list becomes a drop-down.
+**Settings.** Ctrl+, opens Settings, and so does **Settings** in the menu of the vault's name at the foot of the sidebar, or in the palette. It is a window over the app: what you had open stays as it was behind it, and Escape, the ✕ or a click outside closes it. If a form there holds something you have not saved, such as a key or an address, it asks first. The groups are on the left and one group at a time on the right; the arrow keys move between them. Type in the box at the top, or press `/` (Ctrl+F works too), to search every setting at once: the list shows how many each group has, the right side shows what was found with the words marked, and a click on a name goes to it in its group. The first Escape clears the search. It finds keyboard shortcuts by the name of their command too. A **?** beside a name explains it, a dot marks a setting you changed, the arrow beside it puts it back, and **Reset this group** puts a whole group back after showing what will change. The palette also opens a group or a single setting, for example **Settings: Appearance**. In a narrow window the list of groups comes first.
 
 **From the keyboard.**
-- Ctrl+K finds any page or command; it lists only what can be done where you are. **Keyboard shortcuts** (Ctrl+Shift+/) shows every key, and Settings → Keyboard shortcuts changes them.
+- Ctrl+K finds any page or command; it lists only what can be done where you are. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
-- Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there. Anywhere else it takes back the last thing you did in the window, such as a move, a rename or a ticked to-do, up to twenty of them; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. History still has every version.
+- Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
 
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
-- The status bar has one indicator for the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
-- A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again from the small ⓘ in the status bar, or with **Show the last notices** in the palette.
-- Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
+- **Focus mode** (Ctrl+Shift+\\, or the palette) leaves only the page: the sidebar, the tabs, the row above the page, the right panel and the status bar go, and the text stays where it was. The same key or Esc brings them back.
+- Settings → Appearance → **Around the page** sets how close the rows stand in the sidebar and in lists and tables (**Comfortable** or **Compact**), and whether there is a status bar.
+- Settings → Appearance → **Easy to read** has stronger contrast, more space between lines and letters in pages, underlined links and larger buttons, with a sample to see them on.
+- The foot of the sidebar says how your backup stands. The **status bar** says it at the foot of the window instead, with how many notes there are; it is off in a new installation and stays on if you had it. A problem always shows, in the row above the page when the sidebar is hidden.
+- With the status bar on, one indicator shows the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
+- A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help; of several, the latest shows, and **Show** brings the others. The last twenty can be read again with **Show the last notices** in the palette, or from the small ⓘ in the status bar.
+- Settings → Privacy and safety has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
 
 ### When something cannot be saved
@@ -213,7 +221,7 @@ On the command line: `kastenflow import FOLDER` (add `--dry-run` to only look).
 A project is a folder with its own page; see [Your vault](#your-vault). The **Projects** page shows them all at once.
 
 **The hub.**
-- Open it with the grid button beside the sidebar's Projects heading, **Projects** in the sidebar's list of views, or **Go to Projects** in the palette. Every project is a card (or a row, with the **gallery or list** switch, which is remembered) with its icon, title and summary, a status chip, a health dot, a progress bar ("5 of 8 done"), open and overdue to-dos, the next action, when it was last touched, and how many pages, boards and decks it holds. The to-do counts add the project's `#task` notes and its `- [ ]` lines.
+- Open it with the grid button beside the sidebar's Projects heading, **Projects** in **All views** at the foot of the sidebar, or **Go to Projects** in the palette. Every project is a card (or a row, with the **gallery or list** switch, which is remembered) with its icon, title and summary, a status chip, a health dot, a progress bar ("5 of 8 done"), open and overdue to-dos, the next action, when it was last touched, and how many pages, boards and decks it holds. The to-do counts add the project's `#task` notes and its `- [ ]` lines.
 - The strip above the cards counts **active** projects, **overdue** to-dos, **reviews due** and **stale** projects (active and untouched for 30 days); press one to narrow the list to it. Below it, status chips with counts (Active, Paused, Done), an **Archived** toggle that shows only archived projects, a search over titles and summaries, and a sort: pinned first and in your order, recently active, name, or overdue first.
 - Click a card to open the project's overview; **Project page** opens the page itself. The ••• button (or a right-click, or the menu key) opens it in a tab or to the right, **Resume workspace** (when a [tab set](#a-tour-of-the-app) is linked to the project), sets the status or health, pins or unpins, moves it earlier or later (in your own order), starts a **New update**, offers the **Review** items below, archives, and moves the project to the trash. Changing a status, a health or the archive shows a notice with **Undo**.
 - By keyboard: one tab stop for the list, then the arrows, Home and End; Enter opens the overview and Shift+Enter the page; **P** pins; Alt with the arrows moves a project in your own order; `/` goes to the search.
@@ -231,7 +239,7 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 **A project to the trash, and back.** **Move to Trash** is at the foot of a project card's menu, of its row's menu in the sidebar and of the project page's own menu, and **Move a project to the trash…** is in the palette. A project goes whole: its page takes everything in the project's folder along (pages, whiteboards, decks, diagrams and every other file), and the sub-pages of its pages wherever they are filed. You are told what goes before it does ("ToolBIM, 5 pages, 1 board and 1 deck go to the trash"). **Undo** in the notice brings all of it back; so does **Restore** in the Trash view, where the project is one row with its counts. If another project has taken its folder meanwhile, it comes back beside that one, and its own links and whiteboards follow.
 
 **Export and import a project.**
-- **Export a project…** (the palette, a project card's menu, a project's row in the sidebar, or Settings → History and backup) shows what will be written before it writes anything: the project's pages, boards and decks, the pictures and PDFs they use with their highlights, the tag schemas their notes use, and the works they cite as a `references.bib`. The history, `.kasten/`, the trash, chats and settings are never included. It writes into a new or empty folder outside the vault, with a manifest that records every file's size and checksum, so a damaged or edited bundle is refused on the way in.
+- **Export a project…** (the palette, a project card's menu, a project's row in the sidebar, or Settings → Vault) shows what will be written before it writes anything: the project's pages, boards and decks, the pictures and PDFs they use with their highlights, the tag schemas their notes use, and the works they cite as a `references.bib`. The history, `.kasten/`, the trash, chats and settings are never included. It writes into a new or empty folder outside the vault, with a manifest that records every file's size and checksum, so a damaged or edited bundle is refused on the way in.
 - Import it from the Import view (kind *KastenFlow bundle*; `kastenflow import --kind bundle` on the command line). The preview lists what it will settle: a project folder that is taken gets a free name, notes whose ids already exist get new ones, a picture with the same name and different bytes comes in under a free name, a tag you already have is kept (with a warning) and a reference key that means another work is renamed in the project's citations. It is one change, and Undo takes it back. Agents cannot import a bundle.
 
 ## Slides
@@ -239,12 +247,12 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one plain file, `something.deck`, in your vault ([the format](slides-format.md)), so it has history like your notes, moves with its project, and AI agents can work on it.
 
 **Make a deck.**
-- Choose **Slides** in the sidebar. The row **Start a new presentation** makes a deck in one press: **Blank**, ready for you to type its title, **From a note**, **From an outline** or **Import PowerPoint** (a `.pptx` file). A deck takes its name from the title of its first slide, and follows it until you name the deck yourself. **Template gallery**, or **New deck**, asks for a name, a project, a template and the shape first. Under it your decks are listed newest first; search finds a deck by its name or its project, and the sort keeps them by last edit, by name or by project. A deck made outside a project goes in `library/`; one made in a project goes in that project's `decks/` folder.
-- **New deck** shows a gallery of templates: eleven looks (Light, Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio, Warm Paper), each drawn with its own example slides (a title, a section, a list, two columns, a picture beside words, a quote and a closing slide), which you keep or delete. Choose the shape of the slides too: 16:9, 16:10, 4:3 or square. The theme dialog (**Edit theme…**) shows the same looks on its cards, and has twelve layouts for each (Title, Section, Title + body, Title only, Two columns, Title + image, Image + caption, Code, Comparison, Big number, Quote, Blank). **Slide → Change layout…**, **Change background…** and **Edit theme…** change them; a theme sets the colours, fonts and text styles of the whole deck.
+- Choose **Slides** in the sidebar, or in **All views** at its foot. The row **Start a new presentation** makes a deck in one press: **Blank**, ready for you to type its title, **From a note**, **From an outline** or **Import PowerPoint** (a `.pptx` file). A deck takes its name from the title of its first slide, and follows it until you name the deck yourself. **Template gallery**, or **New deck**, asks for a name, a project, a template and the shape first. Under it your decks are listed newest first; search finds a deck by its name or its project, and the sort keeps them by last edit, by name or by project. A deck made outside a project goes in `library/`; one made in a project goes in that project's `decks/` folder.
+- **New deck** shows a gallery of nine designs, most of them light and dark: Light and Dark (plain), Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold and Report. Each card is drawn with its own example slides, a short talk about the history of the bicycle with an agenda, pictures, a comparison, a table, a timeline, a chart, a quotation and references, which you keep, write over or delete; the notes of each slide say in a line how to use it well. **Show earlier designs** adds Serif, Pitch and Dark Studio, as they were. Choose the shape of the slides too: 16:9, 16:10, 4:3 or square. A deck you already have keeps the look it was made with. The theme dialog (**Edit theme…**) shows the same designs; **Accent** there changes the one colour a deck uses, and darkens or lightens it when it would be hard to read, and **Fonts** has pairs that go together. Every design has nineteen layouts: title, section, agenda, text, title only, two columns, comparison, picture right, picture left, full picture, picture with caption, table, chart, big number, quote, code, references, thanks and blank. **Slide → Change layout…**, **Change background…** and **Edit theme…** change them; a theme sets the colours, fonts and text styles of the whole deck.
 - **File → Page setup…** changes the shape of every slide later: 16:9, 16:10, 4:3, square, or a width and height of your own. The slides and the theme are refitted (type follows the width; pictures, turned things and circles keep their shape), and one undo takes it back. When you present on a screen of another shape the slide is shown whole and centred; **Slideshow options** (the arrow beside Slideshow) chooses the colour of the bars round it: black, the theme's background or its dark colour.
 - **Your own layouts.** Design a slide, then **Slide → Save slide as layout…**: name it and say which elements are slots (a title, a list, a picture ...) that each new slide fills in; everything else becomes decoration drawn behind every slide of the layout, together with the slide's background. The layout appears with the built-in ones, as a live thumbnail, in the arrow beside **New slide** and in the layout picker. **Slide → Edit this layout…** opens it on the editor's own canvas (**Add slot** puts a title, subtitle, list, text, picture or caption where you want it, and setting type in a slot sets the type of every slide); **Done** changes the layout and every slide that uses it follows: slots you did not move move with it, slots you moved stay, and every slide keeps its words. **Slide → Reset slide to layout** puts a slide's slots back. **Manage layouts…** renames, copies, orders, edits and deletes layouts (a layout that slides use is deleted by moving those slides to another one) and marks the one that new slides start from; in the arrow beside **New slide** (or View → New slides) the third choice, **My default**, makes new slides start from it. **Design my blank layout…** is the quick way to give blank slides your own background, footer, logo or stripe. **Slide → Import layouts…** (also a button in Manage layouts…) lists your other decks, shows the layouts of the one you pick, and brings in the ones you tick together with the text styles they use, refitted if that deck has another slide shape. **Save slide as layout…** and **Reset slide to layout** are in the right-click menu of a slide and of the canvas too.
 - **My layouts, for every deck.** **Save slide as layout…** asks where to keep the layout: **All my decks** (the default) or **This deck only**. A layout kept for all decks is a small file in your vault's `templates/layouts/` folder, and every deck lists it under **My layouts** in the arrow beside **New slide** and in **Manage layouts…**. Using one puts a copy in the deck, so the deck keeps working, exports and shares without your library; a layout you use twice is not copied twice. Colours and fonts are the deck's own, so a layout takes on the look of the deck it lands in. A copy stays as it is until you ask: **Update from My layouts** (in Manage layouts…) sets it to the library's version, and **Update My layouts from…** sends this deck's version back. A layout you made earlier can be added with **Add to My layouts**. **Take out** moves a layout's file to the trash; decks that have a copy keep it. Assistants see your library in `list_layouts` but never write it.
-- **Icons, design ideas and blocks.** **Insert → Media → Icon…** lists the bundled line icons: search by name or by a word like "home" or "graph", pick a colour (the theme's or any) and a size, and a click puts the icon on the slide as a small picture. **Slide → Design ideas** (or the Design ideas tab of the side panel) shows four to six other ways to lay out the slide you are on, drawn small as they would look: the picture on either side, full-bleed behind a light veil, columns, and the theme's layouts that have room for everything on the slide. One click does it, and one undo takes it back. Under them are ready-made blocks (agenda, quote, key number, timeline, team, comparison, 2 × 2) in the theme's colours; they are also under **Insert → Smart parts**, and the palette finds them.
+- **Icons, design ideas and blocks.** **Insert → Media → Icon…** lists the bundled line icons: search by name or by a word like "home" or "graph", pick a colour (the theme's or any) and a size, and a click puts the icon on the slide as a small picture. **Slide → Design ideas** (or the Design ideas tab of the side panel) shows four to six other ways to show the slide you are on, made from its own words and drawn as they would look: a list as steps, as columns, as a two by two or as a table, dates along a line, a short line as a quotation, a figure on its own, a picture larger or on the other side. One click does it, and one undo takes it back. Nothing is sent anywhere, and no AI is asked. Under them are ready-made parts (agenda, steps, timeline, comparison, 2 × 2, team, quote, key number) in the deck's type and colours; they are also under **Insert → Smart parts**, and the palette finds them.
 - **Brand kit.** **Tools → Brand kit…** keeps a logo, up to ten colours, a heading and a body typeface and a theme to start from, for the whole vault or for the project the deck is in (a small file in `templates/brand/`). **Save and use on this deck** puts it on the deck in one step; new decks you make start from it; **Check this deck for other colours** lists the elements that use a colour that is neither the brand's nor the theme's. Assistants never write the kit.
 - **Write with AI.** **Tools → Write with AI** asks the assistant to rewrite, shorten, turn into bullets or correct the words you have selected, to suggest a layout or write speaker notes for the slide, to build slides from a note (it writes an outline for you to read first and waits for your answer), or to check the deck (lint and a look at every slide). The assistant's tab opens and shows what it did; its changes are marked until you accept them, wait for your review where your agent mode says so, and are undone like the rest of its work.
 - **Undo history.** **Edit → Undo history** lists the steps of undo, newest first, with the one the deck stands on marked: a click goes back to how the deck was after that step, and a step you went back over stays listed, dimmed, until you make a new change. The list starts empty when a deck is opened.
@@ -288,7 +296,7 @@ KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one pl
 - The keys: → or Space for the next step and then the next slide, ← or Shift+Space back, ↓ and ↑ into and out of the backup slides, O for an overview, a number and Enter to go to a slide, B for a black screen and W for a white one, L for a laser pointer, P for a pen, F for full screen, S for the presenter view, ? for the list, Esc to leave. [Presenting](presenting.md#keys-during-the-show) has all of them. Click a picture to see it large. Embedded pages run live and videos play.
 - **Rehearse.** **Slideshow → Rehearse** (also in the **View** menu) opens the presenter's view with a clock on: it times every slide and step while you talk through the deck. Nothing advances by itself; the clock only watches. The rehearsal bar has **Pause**, **Resume**, **Restart** and **Finish**, and the summary at the end lists each slide's time next to your previous run. **Past rehearsals…** lists the runs kept for the deck. They are kept on this computer, not in the vault, and a run made before you changed the slides is marked outdated.
 - **Web pages.** A web link followed in a presentation opens the page in a peek over the slide; drag its edge to make it wider or narrower. The icons at the top of the peek are Back, Forward, Reload, Side or middle, Full screen, Open externally and Close. **Esc** steps back one level at a time (full screen or middle, then the side, then closed) and never moves the talk; closing the peek puts you back on the same slide and step. In the editor, **Preview live** on an embedded web page (its chip, the right-click menu or the Menus box) shows the page in the same peek beside the slide.
-- In the desktop app these pages are shown by KastenFlow's browser, so **Settings → Browser → Use the browser** must be on. When it is off the peek shows a card with **Turn on web previews** (Settings opens in a tab, which you see once you leave a full-screen show) and **Open externally**. A page that cannot be shown (for instance an address the browser refuses to open) or that is slow to load says so on a card with **Open externally**; nothing is taken away after a few seconds. With no connection, the browser's own error page is what shows in the peek. KastenFlow does not take a picture of a web page by itself: the poster a slide shows for an exported page is a picture you choose.
+- In the desktop app these pages are shown by KastenFlow's browser, so **Settings → Browser → Use the browser** must be on. When it is off the peek shows a card with **Turn on web previews** (Settings opens over the app, which you see once you leave a full-screen show) and **Open externally**. A page that cannot be shown (for instance an address the browser refuses to open) or that is slow to load says so on a card with **Open externally**; nothing is taken away after a few seconds. With no connection, the browser's own error page is what shows in the peek. KastenFlow does not take a picture of a web page by itself: the poster a slide shows for an exported page is a picture you choose.
 
 **Export and print.** **File → Download** gives a PowerPoint file (a slide with steps becomes one slide for each step, so it builds the same way in PowerPoint), a PDF, PNG images (at 1×, 2× or 4×, for each slide or each step), a Markdown outline, or the whole talk as one web page (.html) that plays offline. **File → Print…** prints it. While a file is being made, a ring in the top bar shows how far it is, and the cross in the ring cancels it. Before an export KastenFlow looks for pictures the deck uses that are not there any more, and asks only when it finds one: each is listed with its slide and a **Show** that goes there, and **Export anyway** always goes ahead. Everything else that may be wrong with a slide is in **Tools → Lint**. A show starts at once, without a check; **Tools → Check before presenting…** looks for what is missing before a talk.
 
@@ -298,7 +306,7 @@ KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one pl
 
 **Every deck at once.** **Turn off slide numbers in every deck…** (the palette) lists the decks that show slide numbers and turns them off in all of them as one change, with an **Undo** notice that puts every deck back. If one of the decks changed while the list was open, none is changed.
 
-**Check the deck.** **Tools → Lint** looks for what goes wrong on a screen: text that does not fit its box, is too small or too pale, things off the slide, overlapping or almost aligned, empty placeholders, pictures without a description, missing fonts, too many words, thin margins, steps that show nothing, citations that name no work, and things PowerPoint would draw differently. The dialog lists them and jumps to each. Nothing warns you on its own while you work; if you want a badge on each thumbnail that counts what is wrong, switch on **View → Lint badges** (KastenFlow remembers the choice on this computer).
+**Check the deck.** **Tools → Lint** looks for what goes wrong on a screen: text that does not fit its box, is too small or too pale, things off the slide, overlapping or almost aligned, empty placeholders, pictures without a description, missing fonts, too many words, thin margins, steps that show nothing, citations that name no work, and things PowerPoint would draw differently. The dialog lists them and jumps to each. When a list or a table is too much for its slide, **Split in two** moves the second half to a new slide under the same title. Nothing warns you on its own while you work; if you want a badge on each thumbnail that counts what is wrong, switch on **View → Lint badges** (KastenFlow remembers the choice on this computer).
 
 **Images and the gallery.** Every picture you paste, drop, clip or import is kept once, in the vault's `assets/` folder, and any page, whiteboard or deck can show it. Nothing is ever deleted for you: a picture that nothing uses stays where it is.
 - Where a picture came from is remembered. Beside each picture, in a hidden `.meta` folder, a small file records its name, size, when it came in, how (pasted, a file, clipped from a paper, made by an agent, or brought in from PowerPoint) and who added it. You can give it tags, a caption and a citation key. Pictures that were there before are listed as they are and get their file when you first change something about them.
@@ -334,11 +342,11 @@ Drawing runs the browser in its sandbox, which is what keeps a damaged picture i
 
 ## Diagrams
 
-Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams** in the sidebar (it is listed under **Think**; pin it to keep it at the top), then **New diagram**, drop a `.drawio` file on the view, or choose **Import…**.
+Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams** in **All views** at the foot of the sidebar (pin it to keep it at the top), then **New diagram**, drop a `.drawio` file on the view, or choose **Import…**.
 
 **Two files, one diagram.** A diagram is `something.drawio` in your vault, the editor's own XML, readable in a diff and by agents, with `something.drawio.svg` beside it, an ordinary picture of it. Pages, slides and whiteboards show the picture, so nothing needs the editor to *see* a diagram. The two move, rename, duplicate, go to the trash and come back together, and links to a diagram follow it when it is renamed or moved. A diagram made in a project goes in that project's `diagrams/` folder; otherwise in `library/`. [The format](vault-format.md) describes both files.
 
-**The editor is an optional download.** It is draw.io (diagrams.net), an open source editor by JGraph Ltd, and it is not part of KastenFlow. **Install diagram editor** in Diagrams (or in Settings, Diagrams) downloads one pinned version, about 48 MB, from GitHub once, checks its size and checksum, and keeps it in KastenFlow's data folder, never your vault; **Remove** deletes it again. Until it is installed you can still look at diagrams, move them, export their SVG picture and show them in pages and whiteboards; drawing and changing them, and their PNG pictures (for a slide, or **Export as PNG** and **Copy as image**), need it. It runs in a sandboxed frame that cannot reach your notes or the web. See [Third-party software](third-party.md) for its licence and credit.
+**The editor is an optional download.** It is draw.io (diagrams.net), an open source editor by JGraph Ltd, and it is not part of KastenFlow. **Install diagram editor** in Diagrams (or in Settings, Plugins) downloads one pinned version, about 48 MB, from GitHub once, checks its size and checksum, and keeps it in KastenFlow's data folder, never your vault; **Remove** deletes it again. Until it is installed you can still look at diagrams, move them, export their SVG picture and show them in pages and whiteboards; drawing and changing them, and their PNG pictures (for a slide, or **Export as PNG** and **Copy as image**), need it. It runs in a sandboxed frame that cannot reach your notes or the web. See [Third-party software](third-party.md) for its licence and credit.
 
 **Draw.**
 - A diagram opens in a tab of its own, and its changes are saved as you draw: the source after a short pause and the picture when you stop for a moment, when you leave the tab and when you close KastenFlow. The editor has its own undo while the diagram is open; **History** is how you go back afterwards. If the file changed somewhere else while it was open (an agent, another app), what you draw is kept in a copy beside it, `name (conflict …).drawio`, and the tab follows the copy. If it was moved or deleted outside KastenFlow, what you draw goes on as a diagram of its own. A change that cannot be saved (a full disk, a locked file) is tried again until it is, also after you close the diagram.
@@ -359,7 +367,7 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 The works you cite are the entries of the `.bib` files in your vault. **References** lists them all, and you can cite them from pages, slides and the comparison pages below.
 
 **The References view.**
-- Open it from the sidebar's list of views (under **More views**) or with **Go to References** in the palette. The table shows each work's key, authors, year, title, link, which file it comes from (*managed* or *external*) and where it is cited. Search it, sort by any column, and filter by **All**, **Managed**, **External**, **Incomplete** (fields missing) and **Repeated** (the same key, DOI or arXiv number twice).
+- Open it from **All views** at the foot of the sidebar or with **Go to References** in the palette. The table shows each work's key, authors, year, title, link, which file it comes from (*managed* or *external*) and where it is cited. Search it, sort by any column, and filter by **All**, **Managed**, **External**, **Incomplete** (fields missing) and **Repeated** (the same key, DOI or arXiv number twice).
 - Choose a work to copy its citation, its BibTeX, its link or its `[@key]`; see the pages, decks and pictures that cite it (each with **Open**); open its PDF; change its fields in a form, or its BibTeX text directly (checked as one whole, valid entry with the same key before it is saved); rename its key; or, for an external work, **Make a managed copy**. Every change is one change in the history, and **Undo** takes it back.
 
 **Which files change.** KastenFlow writes only `sources/references.bib`, which it makes when you add your first paper. Every other `.bib` file in the vault is read only: its works are listed as external, can be cited and can be copied, but are never rewritten. **Make a managed copy** copies one work, or all the works of a file, as written (with the `@string` macros they use) into the managed file, which you can then edit. A key that is in two files means the managed file's work. An edit changes only the bytes it means to: a value, a new field on a line of its own, a removed field; comments, macros, fields KastenFlow does not know, spacing and line endings stay as they were.
@@ -393,7 +401,7 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 - **Your own.** **Save as template** in a page's ••• menu makes one from
   any page. In the gallery, **Edit template** opens a template's own page
   to change it. The journal's template for new days is chosen in
-  Settings → Templates. A project's home menu sets the template for its
+  Settings → Pages. A project's home menu sets the template for its
   new pages: **Template…** on one of them opens the gallery on it.
 - **Starter kits** set up a way of working in one step: a daily planner
   and journal, a second brain (PARA), a Zettelkasten, Getting Things Done,
@@ -401,13 +409,13 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
   notebook. Each adds a page that explains it, templates, tag databases
   and boards, never touches your own files, and one Undo takes it all
   back. Pick one when you create a vault, or later from the gallery's
-  Starter kits tab or Settings → Templates.
+  Starter kits tab or Settings → Pages.
 
 ## AI in KastenFlow
 
 AI is optional, and you bring the model.
 
-- **Set it up** in Settings → AI providers. Pick Anthropic, OpenAI,
+- **Set it up** in Settings → AI. Pick Anthropic, OpenAI,
   OpenRouter, Ollama, LM Studio, vLLM or any other OpenAI-compatible
   server; KastenFlow fills in the address, lists the models the server
   offers, and tests the connection before you save. Keys go to your
@@ -421,8 +429,8 @@ AI is optional, and you bring the model.
   OpenAI only while that provider is the one chosen. **Sign out** forgets
   the sign-in on this computer. KastenFlow checks the sign-in against
   OpenAI's published keys and ties it to one ChatGPT account, so a sign-in
-  made with an earlier version shows **Sign in again** in Settings → AI
-  providers: use it once and you are back. Signing in as a different
+  made with an earlier version shows **Sign in again** in Settings →
+  AI: use it once and you are back. Signing in as a different
   ChatGPT account is refused until you sign out of the first. When the
   sign-in works but needs a look, the ChatGPT row says so in a line of its
   own: the account's identity could not be checked at the last renewal (it
@@ -433,10 +441,10 @@ AI is optional, and you bring the model.
 - **If your ChatGPT chats stop working.** A busy server, a dropped
   connection or a timeout never signs you out: KastenFlow tries again
   (see **Poor connections** below) and keeps the sign-in. Open Settings →
-  AI providers and read the **Connection report** first: it shows how far
+  Advanced and read the **Connection report** first: it shows how far
   each recent request got (signing in, renewing the sign-in, loading the
   model list, the request or the answer) and how it ended. Then press
-  **Test** on the ChatGPT provider: it sends a small request the way a
+  **Test** on the ChatGPT provider in Settings → AI: it sends a small request the way a
   chat does and names the step that failed. If OpenAI refused the sign-in
   itself, the ChatGPT row offers **Sign in again**; use it. If the
   browser says the sign-in could not be verified, check the computer's
@@ -465,7 +473,7 @@ AI is optional, and you bring the model.
   plan or usage limit, a model that is not there, a chat that is too long
   or a certificate that is not trusted. When the last try fails, the
   message ends with "Tried 4 times."
-- **Connection report.** Settings → AI providers → **Connection report**
+- **Connection report.** Settings → Advanced → **Connection report**
   lists the last requests to your AI providers, newest first: the time,
   provider and model, how far the request got, how it ended (the status
   and a short reason, such as `closed` or `timeout`), how many tries it
@@ -542,7 +550,7 @@ AI is optional, and you bring the model.
   when it can, and in a job with many parts is asked to keep a short
   **plan** above the answer, a checklist that goes from to do to doing to
   done as it works. One answer may take up to 80 steps, 250 tool calls
-  and 30 minutes; Settings → AI providers → **Agent limits** changes each
+  and 30 minutes; Settings → AI → **Limits of one answer** changes each
   (**Steps in one go**, **Tool calls in one go**, **Minutes in one go**)
   and puts the usual numbers back. When it reaches a limit it
   **pauses**: a calm line says why ("Paused after 80 steps — Continue to
@@ -571,7 +579,7 @@ AI is optional, and you bring the model.
 - **Chats keep working in the background.** A chat that is working goes
   on when you close the chat, switch to another view or to a deck in
   Slides, or close the window to the tray (the usual **Keep running when
-  the window closes**, in Settings → Desktop). The chat button at the top
+  the window closes**, in Settings → Capture and notifications). The chat button at the top
   right shows a pulsing dot while a chat works and, when you are not
   looking at them, a count of the chats that finished, paused or failed;
   opening a chat clears it. In the chat list each chat says Working,
@@ -654,20 +662,20 @@ AI is optional, and you bring the model.
   opens a picker where a few letters reach any page, and Enter adds the
   note to it. A web address alone is clipped to the Inbox, or added to a
   page or the journal as a link. Esc closes it and keeps what you typed
-  for next time. Change the shortcut in Settings → Desktop.
+  for next time. Change the shortcut in Settings → Capture and notifications.
 - On Linux with Wayland, apps can't claim a global shortcut. Bind
   `kasten-app --capture` in your desktop's keyboard settings instead;
-  Settings → Desktop shows the exact command.
+  Settings → Capture and notifications shows the exact command.
 - **Closing the window keeps KastenFlow running** in the tray (or the Dock on
   a Mac), so capture, backups and any chat that is working carry on. The tray menu opens KastenFlow,
   starts a quick capture, backs up now, gets the latest or quits. Quitting saves
   what is open first, and asks when something [cannot be saved](#when-something-cannot-be-saved). Turn
-  off **Keep running when the window closes** in Settings → Desktop to
+  off **Keep running when the window closes** in Settings → Capture and notifications to
   quit when the window closes.
 - **Notifications** say when a backup keeps failing, an update is
   ready, or a chat has an answer, has paused or could not finish, only
   while KastenFlow is in the background, and never show what a note or a
-  chat says. They can be turned off in Settings → Desktop.
+  chat says. They can be turned off in Settings → Capture and notifications.
 
 ## The browser tab
 
@@ -715,22 +723,21 @@ Everything kept from the web is a card tagged `capture`, and the **Captures** ta
 lists them: the address, the site, the day, a status (New, Read, Filed) and whether you
 have read it (Unread, Reading, Finished). The same page written another way (`http` or
 `https`, with or without `www.`, a `#fragment` or `utm_` tracking) is the same page. Open it
-from **Captures** in the sidebar (it shows up under the Inbox once you have a capture,
-or when the browser tab or the extension is on), or from the palette. Its views are
+from the palette, or with `#capture` in the **Tag Database**. Its views are
 All, By site, This week, and **This project**. File a capture in a project with
 **Move to…**, or from the project overview's Captures tab. In a project's page, type
 `/database` and pick **#capture in this project** to show that project's captures
 in the page.
 
 The **browser extension** for Chrome and Edge sends the page you are on, a selection,
-a link or a picture to KastenFlow. It is off until you turn it on in Settings → Browser
-extension. What you send while KastenFlow is closed waits in the browser.
+a link or a picture to KastenFlow. It is off until you turn it on in Settings →
+Browser. What you send while KastenFlow is closed waits in the browser.
 
 - **Put it in the browser.** The `browser-extension` folder in KastenFlow's source
   download has a README. In short: open `chrome://extensions` (or `edge://extensions`),
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
-- **Pair it once.** Settings → Browser extension → **Pair** shows a code of eight
+- **Pair it once.** Settings → Browser → **Pair** shows a code of eight
   letters and digits. Open the extension, press **Pair** and type the code. It works
   once, for two minutes and five tries. You can revoke a paired extension in the same
   place, and it never works again.
@@ -818,7 +825,7 @@ kastenflow undo-session ID     # revert a session as new commits
 
 KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
 new computer. It isn't live sync. Everything below is in Settings →
-Backup (restoring a point in time is under History), and the status bar says how the last backup went
+Backup and sync (restoring a point in time is in History), and the foot of the sidebar (or the status bar) says how the last backup went
 ("Saved · Backed up 2 hours ago").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
@@ -852,7 +859,7 @@ Backup (restoring a point in time is under History), and the status bar says how
 
 Pushes go only to a remote you set or confirmed on this computer, so a
 vault someone shares cannot send your notes elsewhere; a vault that names
-one waits until you choose **Back up there** in Settings → Backup. Protect the remote's main branch against
+one waits until you choose **Back up there** in Settings → Backup and sync. Protect the remote's main branch against
 force pushes and deletion: it is the one copy no local process can
 destroy.
 
@@ -861,12 +868,12 @@ destroy.
 - Turn on **Check for new versions** in Settings → About; the app also
   offers it once, after it first opens a vault. It then asks GitHub for
   the latest release once a day, and sends nothing else.
-- A new version shows in the status bar, with **What's new** listing the
-  changes. **Install and restart** downloads it, checks its signature,
+- A new version shows under Settings → About and in the status bar, with **What's new** listing
+  the changes. **Install and restart** downloads it, checks its signature,
   saves everything that is open and restarts into the new version. If
   something cannot be saved, it stops and names it, and nothing is installed. With
   **Download new versions automatically** on, the download happens by
-  itself and the status bar says **Restart to update**.
+  itself, and **Restart to update** shows above the page or in the status bar.
 - Where an update can't install itself, **Download** fetches the
   installer for your computer, and the release page has every package.
 - Installing replaces only the app: your vault stays where it is.

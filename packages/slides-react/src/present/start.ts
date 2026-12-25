@@ -100,7 +100,7 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       }
       const made = host.openPresenter ? await host.openPresenter() : openBroadcastPresenter();
       if (!made) {
-        host.notify?.("The presenter view could not be opened. Allow this page to open a window and try again.");
+        host.notify?.("The presenter view could not be opened. Allow this page to open a window and try again.", "failed");
         return;
       }
       // The show may have ended while the window was opening.

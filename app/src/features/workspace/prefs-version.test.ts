@@ -30,7 +30,7 @@ describe("saved settings and new defaults", () => {
     localStorage.setItem(KEY, JSON.stringify(FROM_125));
     expect(opens(await start())).toEqual(["full", false]);
     // Nothing else changes, and the move is on the disk at once.
-    expect(saved()).toEqual({ ...FROM_125, peekMode: "full", rightReplaces: false });
+    expect(saved()).toEqual({ ...FROM_125, peekMode: "full", rightReplaces: false, statusBar: true });
     expect(opens(await start())).toEqual(["full", false]);
   });
 
@@ -51,9 +51,40 @@ describe("saved settings and new defaults", () => {
     expect(opens(prefs)).toEqual(["full", false]);
     // Only the version is saved: there was nothing to move.
     expect(saved()).toBeNull();
-    expect(localStorage.getItem(VERSION)).toBe("1");
+    expect(localStorage.getItem(VERSION)).toBe("3");
     prefs.getState().set({ peekMode: "center", rightReplaces: true });
     expect(opens(await start())).toEqual(["center", true]);
+  });
+
+  it("keeps the status bar for whoever had it, and starts a new window without one", async () => {
+    expect((await start()).getState().statusBar).toBe(false);
+    // Used before, with nothing ever changed in Settings.
+    localStorage.clear();
+    localStorage.setItem(VERSION, "1");
+    expect((await start()).getState().statusBar).toBe(true);
+    (await start()).getState().set({ statusBar: false });
+    expect((await start()).getState().statusBar).toBe(false);
+    localStorage.clear();
+    localStorage.setItem(KEY, JSON.stringify(FROM_125));
+    expect((await start()).getState().statusBar).toBe(true);
+  });
+
+  it("folds the properties of a new installation, and leaves them as they were for whoever used the app before", async () => {
+    expect((await start()).getState().propsFold).toBe("folded");
+    localStorage.clear();
+    localStorage.setItem(VERSION, "1");
+    expect((await start()).getState().propsFold).toBe("auto");
+  });
+
+  it("adds Slides once to the usual views of then, and leaves arranged ones alone", async () => {
+    const views = async () => (await start()).getState().navPinned;
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "journal", "tasks", "calendar"] }));
+    expect(await views()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
+    (await start()).getState().set({ navPinned: ["inbox", "journal", "tasks", "calendar"] });
+    expect(await views()).toHaveLength(4);
+    localStorage.clear();
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "tasks"] }));
+    expect(await views()).toEqual(["inbox", "tasks"]);
   });
 
   it("starts from the defaults when the saved settings are broken, and leaves a newer version's number alone", async () => {

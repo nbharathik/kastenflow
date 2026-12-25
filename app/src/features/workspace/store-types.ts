@@ -5,7 +5,8 @@ import type { NewNote, NoteFile, NoteMeta, Renamed, VaultClient } from "../../li
 import type { DraftSpec } from "./drafts";
 import type { LayoutState, OpenHow } from "./store-layout";
 import type { Place } from "./tabs";
-import type { NoticeHow, Toast } from "./notices";
+import type { Answered, NoticeHow, Toast } from "./notices";
+import type { Say } from "./undo";
 import type { Connection } from "./vault";
 
 export type { Toast } from "./notices";
@@ -45,27 +46,29 @@ export interface WorkspaceState extends LayoutState {
   applyTemplate(path: string, template: string): Promise<NoteFile | null>;
   /** Opens the tour of the app, making its page the first time. */
   takeTour(): Promise<void>;
+  // `say`, below, is what hears an action's notices when an undo runs it (undo.ts); the window's own `toast` without it.
   /** Moves a note (with its sub-pages) or a board to the trash; where it
    * went, or null when it could not. The notice offers Undo unless `quiet`. */
-  trash(path: string, quiet?: boolean): Promise<string | null>;
-  restore(trashed: string): Promise<void>;
+  trash(path: string, quiet?: boolean, say?: Say): Promise<string | null>;
+  /** Brings back what went to the trash as `trashed`; false when it could not. */
+  restore(trashed: string, say?: Say): Promise<boolean>;
   /** Takes in a note the client just returned. */
   noteChanged(meta: NoteMeta): void;
   /** Gives a note a new title (not the open one: its title field does
-   * that); the notice offers Undo. */
-  rename(path: string, title: string): Promise<void>;
+   * that); the notice offers Undo. False when it could not. */
+  rename(path: string, title: string, say?: Say): Promise<boolean>;
   /** Copies a page beside itself and opens the copy; Undo trashes it. */
   duplicate(path: string): Promise<void>;
   /** Moves a note and its sub-pages into a project, or with null to the
    * library; its new path. The notice offers Undo unless `quiet`. */
-  move(path: string, project: string | null, quiet?: boolean): Promise<string | null>;
+  move(path: string, project: string | null, quiet?: boolean, say?: Say): Promise<string | null>;
   /** Makes a card a page or a page a card, filed where that kind lives;
-   * Undo turns it back. */
-  convert(path: string, kind: "card" | "page"): Promise<void>;
+   * Undo turns it back and puts it where it was. Its path then, or null when it could not. */
+  convert(path: string, kind: "card" | "page", say?: Say): Promise<string | null>;
   /** Follows a note to its new path, with the sub-pages that moved along,
    * and reloads the list. */
   renamed(from: string, renamed: Renamed, moves?: readonly (readonly [string, string])[]): Promise<void>;
   /** Shows a notice (notices.ts): with an action, or `"failed"` for something that went wrong. */
-  toast(text: string, how?: NoticeHow): void;
+  toast<const H extends NoticeHow>(text: string, how?: Answered<H>): void;
   dismiss(id: number): void;
 }

@@ -16,4 +16,35 @@ color: string,
 /**
  * `heading`, `body` or `code`.
  */
-font: string, bold?: boolean, italic?: boolean, align?: Align | null, lineSpacing?: number | null, spaceBefore?: number | null, spaceAfter?: number | null, };
+font: string, bold?: boolean, italic?: boolean, align?: Align | null, lineSpacing?: number | null, spaceBefore?: number | null, spaceAfter?: number | null, 
+/**
+ * How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It
+ * says something only of a style that is `bold`.
+ */
+weight?: number | null, 
+/**
+ * Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.
+ */
+tracking?: number | null, 
+/**
+ * The sizes, in points, of the levels below the first; a level past the end takes the last. Every
+ * level is as large as the first when there are none.
+ */
+levels?: Array<number>, 
+/**
+ * The smallest size, in points, that "shrink text on overflow" sets words of this style to. It
+ * goes there a step at a time. Half the size when absent.
+ */
+minSize?: number | null, 
+/**
+ * The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.
+ */
+bulletSize?: number | null, 
+/**
+ * The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.
+ */
+bulletColor?: string | null, 
+/**
+ * Figures of one width, so numbers under each other line up.
+ */
+tabular?: boolean, };

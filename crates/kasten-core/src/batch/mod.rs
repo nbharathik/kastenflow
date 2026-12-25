@@ -41,6 +41,11 @@ pub const BATCHABLE: &[&str] = &[
     "reorder_children",
     "set_tag_views",
     "set_view_order",
+    "set_note_meta",
+    "set_task",
+    "set_project_state",
+    "add_comment",
+    "resolve_comment",
     // Only the schema of a tag that has none yet (engine/batch_person.rs).
     "update_tag_schema",
 ];
@@ -102,7 +107,7 @@ fn check_kinds(ops: &[AgentOp]) -> Result<()> {
     for (index, op) in ops.iter().enumerate() {
         if !BATCHABLE.contains(&op.name()) {
             return Err(Error::Invalid(format!(
-                "{} cannot be part of a batch: only plain note, tag, board and journal changes can. Nothing in the batch was changed.",
+                "{} cannot be part of a batch: only changes that take nothing away can. Nothing in the batch was changed.",
                 position(index, ops.len(), op)
             )));
         }

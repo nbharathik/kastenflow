@@ -113,14 +113,14 @@ fn a_taller_slide_stretches_boxes_and_keeps_the_type() {
     // The slots stretch like everything else, and so does the master.
     assert_eq!(
         slot(theme, "title-body", "title"),
-        (64.0, 37.33, 832.0, 144.0)
+        (54.4, 46.93, 851.2, 156.8)
     );
     let number = theme
         .master
         .iter()
         .find(|m| m.id() == "master-number")
         .unwrap();
-    assert_eq!(number.base().rect(), Some((860.0, 666.67, 80.0, 32.0)));
+    assert_eq!(number.base().rect(), Some((825.6, 653.33, 80.0, 32.0)));
     let Element::Shape(sh1) = element(&e, &s, "sh1") else {
         panic!("a shape")
     };
@@ -140,7 +140,7 @@ fn a_narrower_slide_scales_type_and_lines_with_the_width() {
             size("caption"),
             size("citation")
         ),
-        (27.0, 16.5, 10.5, 7.5)
+        (25.5, 16.5, 10.5, 9.0)
     );
     assert_eq!(theme.highlight.width, 1.5);
     let Element::Shape(sh1) = element(&e, &s, "sh1") else {
@@ -300,7 +300,7 @@ fn keeping_the_size_changes_the_page_and_the_theme_but_not_what_is_on_the_slides
     // The theme is refitted, so a new slide fits the page.
     assert_eq!(
         slot(&e.deck().theme, "title-body", "title"),
-        (64.0, 37.33, 832.0, 144.0)
+        (54.4, 46.93, 851.2, 156.8)
     );
 }
 
@@ -548,20 +548,41 @@ fn a_new_deck_can_be_any_size_and_start_with_its_example_slides() {
             let deck = e.deck();
             assert_eq!((deck.size.w, deck.size.h), (w, h));
             let layouts: Vec<&str> = deck.slides.iter().map(|s| s.layout.as_str()).collect();
-            assert_eq!(
-                layouts,
-                [
+            let expected: &[&str] = if deck.theme.is_calm() {
+                &[
                     "title",
+                    "agenda",
                     "section",
-                    "title-body",
-                    "two-columns",
                     "title-image",
+                    "title-body",
+                    "comparison",
+                    "big-number",
+                    "table",
+                    "title-only",
+                    "chart",
                     "quote",
-                    "title"
-                ],
-                "{}",
-                theme.name
-            );
+                    "references",
+                    "thanks",
+                ]
+            } else {
+                // The same talk on the layouts an earlier theme has.
+                &[
+                    "title",
+                    "title-body",
+                    "section",
+                    "title-image",
+                    "title-body",
+                    "comparison",
+                    "big-number",
+                    "title-only",
+                    "title-only",
+                    "title-only",
+                    "quote",
+                    "title-body",
+                    "title",
+                ]
+            };
+            assert_eq!(layouts, expected, "{}", theme.name);
             let first = deck.slides[0].elements[0].text().unwrap().plain_text();
             assert_eq!(first, "Quarterly review");
             assert!(!e.can_undo(), "a new deck has nothing to undo");

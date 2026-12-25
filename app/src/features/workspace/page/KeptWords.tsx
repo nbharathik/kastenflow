@@ -42,6 +42,7 @@ function drop(left: Left, name: string): void {
     run: () => {
       putBackLeft(left);
       readKeptWords();
+      return true;
     },
   });
 }

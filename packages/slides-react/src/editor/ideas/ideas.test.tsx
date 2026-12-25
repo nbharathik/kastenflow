@@ -8,7 +8,7 @@ import { EditorSession } from "../session/session.ts";
 import { EditorUi } from "../ui-state.ts";
 import { applyIdea, insertBlock } from "./apply.ts";
 import { BLOCKS } from "./blocks.ts";
-import { contentOf } from "./content.ts";
+import { hasContent, usedRoles } from "./content.ts";
 import { describeLayout, designIdeas } from "./ideas.ts";
 import { IdeasPanel } from "./IdeasPanel.tsx";
 
@@ -29,16 +29,13 @@ async function withPicture() {
 }
 
 describe("what a slide holds", () => {
-  it("tells a title, bodies and pictures apart, and counts an empty slot as nothing", async () => {
+  it("counts an empty slot as nothing", async () => {
     const session = await withPicture();
-    const content = contentOf(session.slide);
-    expect(content.title?.placeholder).toBe("title");
-    expect(content.bodies).toHaveLength(1);
-    expect(content.pictures).toHaveLength(1);
-    expect(content.usedRoles.sort()).toEqual(["body", "title"]);
+    expect(usedRoles(session.slide).sort()).toEqual(["body", "title"]);
     const blank = await open();
     blank.slides.add({ layout: "title-body" });
-    expect(contentOf(blank.slide).usedRoles).toEqual([]);
+    expect(usedRoles(blank.slide)).toEqual([]);
+    expect(hasContent(blank.slide)).toBe(false);
   });
 });
 
@@ -46,29 +43,38 @@ describe("design ideas", () => {
   it("offers none for a slide with nothing on it", async () => {
     const session = await open();
     session.slides.add({ layout: "blank" });
-    expect(designIdeas(session.deck, session.slide)).toEqual([]);
+    expect(designIdeas(session.core, session.slide)).toEqual([]);
   });
 
-  it("offers the picture on either side, or full-bleed, for a title, words and a picture, and no more than six", async () => {
+  it("offers the picture in other places for words and a picture, and no more than six", async () => {
     const session = await withPicture();
-    const ideas = designIdeas(session.deck, session.slide);
+    const ideas = designIdeas(session.core, session.slide);
     const ids = ideas.map((idea) => idea.id);
-    expect(ids).toEqual(expect.arrayContaining(["arrange:picture-right", "arrange:picture-left", "arrange:full-bleed"]));
+    expect(ids).toEqual(expect.arrayContaining(["look:picture-right", "look:picture-left"]));
     expect(ideas.length).toBeGreaterThanOrEqual(3);
     expect(ideas.length).toBeLessThanOrEqual(6);
     expect(new Set(ideas.map((idea) => idea.label)).size).toBe(ideas.length);
     // The same slide gives the same ideas.
-    expect(designIdeas(session.deck, session.slide).map((idea) => idea.id)).toEqual(ids);
-    const right = ideas.find((idea) => idea.id === "arrange:picture-right");
-    const shown = right?.preview.elements.find((element) => element.type === "image");
-    const { w, h } = session.deck.size;
-    expect(shown?.type === "image" && [shown.x, shown.y, shown.h]).toEqual([w - Math.round(w * 0.42), 0, h]);
+    expect(designIdeas(session.core, session.slide).map((idea) => idea.id)).toEqual(ids);
+  });
+
+  it("offers a list as steps and as a table, and the preview is what the click makes", async () => {
+    const session = await open();
+    const body = "- Collect: ask ten people\n- Sort: put like with like\n- Write: one line for each group";
+    session.slides.add({ layout: "title-body", content: { title: "How we worked", body } });
+    const ideas = designIdeas(session.core, session.slide);
+    expect(ideas.map((idea) => idea.id)).toEqual(expect.arrayContaining(["look:steps", "look:table"]));
+    const table = ideas.find((idea) => idea.id === "look:table") as (typeof ideas)[number];
+    applyIdea(session, table);
+    expect(session.slide.elements.map((element) => element.type)).toEqual(table.preview.elements.map((element) => element.type));
+    const drawn = session.slide.elements.find((element) => element.type === "table");
+    expect(drawn?.type === "table" && drawn.rows).toHaveLength(3);
   });
 
   it("offers layouts that have a slot for everything the slide holds, never the one it has", async () => {
     const session = await open();
     session.slides.add({ layout: "title-body", content: { title: "Hello", body: "Words" } });
-    const ideas = designIdeas(session.deck, session.slide);
+    const ideas = designIdeas(session.core, session.slide);
     const layouts = ideas.filter((idea) => idea.id.startsWith("layout:"));
     expect(layouts.length).toBeGreaterThan(0);
     for (const idea of layouts) {
@@ -77,6 +83,8 @@ describe("design ideas", () => {
       const layout = session.deck.theme.layouts.find((candidate) => candidate.name === name) as Layout;
       expect(layout.placeholders.map((slot) => slot.role)).toEqual(expect.arrayContaining(["title", "body"]));
       expect(idea.preview.layout).toBe(name);
+      // The preview marks the places that nothing fills yet.
+      expect(idea.gaps?.map((slot) => slot.role)).toEqual(layout.placeholders.map((slot) => slot.role).filter((role) => role !== "title" && role !== "body"));
     }
   });
 
@@ -84,16 +92,12 @@ describe("design ideas", () => {
     const session = await withPicture();
     const before = JSON.stringify(session.slide.elements);
     const steps = session.stepLog.length;
-    const idea = designIdeas(session.deck, session.slide).find((candidate) => candidate.id === "arrange:full-bleed");
+    const idea = designIdeas(session.core, session.slide).find((candidate) => candidate.id === "look:picture-left");
     expect(idea).toBeDefined();
     expect(applyIdea(session, idea as NonNullable<typeof idea>)).toBe(true);
     expect(session.stepLog.length).toBe(steps + 1);
-    const elements = session.slide.elements;
-    // The picture is at the back and fills the slide, with a veil over it.
-    expect(elements[0]?.type).toBe("image");
-    expect(elements[1]?.type).toBe("shape");
-    const { w, h } = session.deck.size;
-    expect(elements[0]).toMatchObject({ x: 0, y: 0, w, h });
+    const image = session.slide.elements.find((element) => element.type === "image");
+    expect(image?.type === "image" && image.src).toBe("assets/photo.png");
     session.undo();
     expect(JSON.stringify(session.slide.elements)).toBe(before);
   });
@@ -101,7 +105,7 @@ describe("design ideas", () => {
   it("moves the layout in one step when a layout idea is chosen", async () => {
     const session = await open();
     session.slides.add({ layout: "title-body", content: { title: "Hello", body: "Words" } });
-    const idea = designIdeas(session.deck, session.slide).find((candidate) => candidate.id.startsWith("layout:"));
+    const idea = designIdeas(session.core, session.slide).find((candidate) => candidate.id.startsWith("layout:"));
     expect(idea).toBeDefined();
     applyIdea(session, idea as NonNullable<typeof idea>);
     expect(session.slide.layout).toBe(idea?.id.slice("layout:".length));
@@ -115,14 +119,14 @@ describe("design ideas", () => {
     const layout = (placeholders: ReturnType<typeof slot>[]) => ({ name: "x", label: "X", placeholders }) as unknown as Layout;
     expect(describeLayout(layout([slot("image", "image", 0, 400)]), size)).toBe("Picture left");
     expect(describeLayout(layout([slot("image", "image", 500, 400)]), size)).toBe("Picture right");
-    expect(describeLayout(layout([slot("image", "image", 0, 960, 540)]), size)).toBe("Full-bleed picture");
+    expect(describeLayout(layout([slot("image", "image", 0, 960, 540)]), size)).toBe("Full picture");
     expect(describeLayout(layout([slot("body", "text", 0, 400), slot("body2", "text", 500, 400)]), size)).toBe("Two columns");
     expect(describeLayout(layout([slot("number", "text", 0, 400)]), size)).toBe("Big number");
   });
 });
 
-describe("ready-made blocks", () => {
-  it("drops each block on the slide as one group, in theme colours, selected, as one step of undo", async () => {
+describe("ready-made parts", () => {
+  it("puts each part on the slide as one group, in theme colours, selected, as one step of undo", async () => {
     for (const block of BLOCKS) {
       const session = await open();
       session.slides.add({ layout: "blank" });
@@ -131,11 +135,11 @@ describe("ready-made blocks", () => {
       expect(id, block.kind).toBeDefined();
       const [group] = session.slide.elements;
       expect(group?.type, block.kind).toBe("group");
-      expect(group?.type === "group" && group.children.length, block.kind).toBeGreaterThan(1);
+      expect(group?.type === "group" && group.children.length, block.kind).toBeGreaterThan(0);
       expect(group?.name).toBe(block.label);
       expect(session.state.selection).toEqual([id]);
       expect(session.stepLog.length).toBe(steps + 1);
-      // Colours are the theme's own names, so the block follows a change of theme.
+      // Colours are the theme's own names, so the part follows a change of theme.
       expect(JSON.stringify(group)).not.toMatch(/#[0-9a-fA-F]{3,6}/);
       // Everything stays on the slide.
       const { w, h } = session.deck.size;
@@ -151,7 +155,7 @@ describe("ready-made blocks", () => {
     }
   });
 
-  it("puts a second block of the same kind in another place", async () => {
+  it("puts a second part of the same kind in another place", async () => {
     const session = await open();
     session.slides.add({ layout: "blank" });
     insertBlock(session, "key-number");
@@ -161,7 +165,7 @@ describe("ready-made blocks", () => {
 });
 
 describe("the panel", () => {
-  it("shows the ideas as options with their names, applies one on a click, and lists the blocks", async () => {
+  it("shows the ideas as options with their names, applies one on a click, and lists the parts", async () => {
     const session = await withPicture();
     render(<IdeasPanel session={session} ui={new EditorUi()} />);
     const options = screen.getAllByRole("option");
@@ -170,11 +174,10 @@ describe("the panel", () => {
     const steps = session.stepLog.length;
     fireEvent.click(screen.getByRole("option", { name: "Picture right" }));
     expect(session.stepLog.length).toBe(steps + 1);
-    const image = session.slide.elements.find((element) => element.type === "image");
-    expect(image).toMatchObject({ y: 0 });
+    expect(session.slide.layout).toBe("title-image");
   });
 
-  it("says what to do on a slide with nothing on it, and still offers the blocks", async () => {
+  it("says what to do on a slide with nothing on it, and still offers the parts", async () => {
     const session = await open();
     session.slides.add({ layout: "blank" });
     render(<IdeasPanel session={session} ui={new EditorUi()} />);

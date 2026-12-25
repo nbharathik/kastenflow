@@ -44,6 +44,18 @@ describe("a to-do that repeats", () => {
     expect(editor.save()).toContain("2027-01-01");
   });
 
+  it("keeps its own day of the month through a short one, and starts no second row", () => {
+    vi.setSystemTime(new Date(2027, 0, 31, 9));
+    editor.open("- [ ] Rent every month @2026-12-31\n");
+    tick("Rent");
+    expect(editor.save()).toBe("- [x] Rent every month @2026-12-31\n- [ ] Rent every month on the 31st @2027-02-28\n");
+    tick("Rent");
+    expect(editor.save()).toBe("- [ ] Rent every month @2026-12-31\n");
+    editor.open("- [ ] Rent every month @2026-12-31\n- [x] Rent every month @2027-01-31\n- [ ] Rent every month on the 31st @2027-02-28\n");
+    tick("Rent");
+    expect(editor.save()).toBe("- [x] Rent every month @2026-12-31\n- [x] Rent every month @2027-01-31\n- [ ] Rent every month on the 31st @2027-02-28\n");
+  });
+
   it("leaves a sentence with 'every' in it alone", () => {
     editor.open("- [ ] every Monday I am tired\n");
     tick("every");

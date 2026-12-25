@@ -92,6 +92,9 @@ export interface TemplateInfo {
 
 const sentence = (label: string) => (label.charAt(0).toUpperCase() + label.slice(1)).replace(/[-_]/g, " ");
 
+/** What a template is called where it is chosen: its name in the gallery, else its file's name in words. */
+export const templateLabel = (name: string): string => KNOWN[name]?.label ?? sentence(name.split("/").pop()!);
+
 /** Every template the vault has, in gallery order. */
 export function catalog(notes: readonly NoteMeta[]): TemplateInfo[] {
   const out = templates(notes)
@@ -101,7 +104,7 @@ export function catalog(notes: readonly NoteMeta[]): TemplateInfo[] {
       const known = KNOWN[name];
       return {
         name,
-        label: known?.label ?? sentence(name),
+        label: templateLabel(name),
         icon: note.icon ? iconOf(note) : templateIcon(name),
         category: known?.category ?? "Your templates",
         description: known?.description ?? (note.excerpt || "A template of your own."),

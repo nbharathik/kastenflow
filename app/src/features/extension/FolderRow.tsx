@@ -1,4 +1,4 @@
-// Settings → Browser extension → Extension folder: where the app carries the
+// Settings → Browser → Browser extension → Extension folder: where the app carries the
 // extension's files (Chrome and Edge "Load unpacked" from there), and a button
 // that shows that folder in the file manager. Nothing here changes a file.
 

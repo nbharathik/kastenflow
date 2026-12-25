@@ -97,8 +97,8 @@ describe("kit states", () => {
   });
 
   it("a view frame names its width", () => {
-    const { container } = render(<ViewFrame width="wide">Inside</ViewFrame>);
-    expect(container.querySelector(".ui-frame.is-wide")?.textContent).toBe("Inside");
+    const { container } = render(<ViewFrame width="full">Inside</ViewFrame>);
+    expect(container.querySelector(".ui-frame.is-full")?.textContent).toBe("Inside");
   });
 
   it("a skeleton has the shape asked for and announces its words", () => {

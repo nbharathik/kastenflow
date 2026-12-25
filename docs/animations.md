@@ -89,11 +89,11 @@ Colours and letters are named (`text`, `accent`, `good`) and come from the slide
 
 ## What an agent is told
 
-After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its
-steps, each mistake with its line, and what to put right, such as words outside the picture, words over other words, text too
-small to read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one that is very long. With it comes a sheet of
-small pictures: the start, the middle and the end of each step. When the program does not run, what was noticed before the mistake is
-told with it: a table asked for by a wrong name is often the reason.
+After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its steps,
+each mistake with its line, and what to put right, such as words outside the picture, words over other words, text too small to
+read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one
+that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
+not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
 
 ## How it is kept safe
 
@@ -105,6 +105,9 @@ told with it: a table asked for by a wrong name is often the reason.
 - One thing cannot be stopped from the inside: a single step of the browser itself that takes very long, such as a badly built regular
   expression or `new Array(4e8).fill(0)`. On a system where the frame shares the app's process, the app waits with it. If that
   happens, the animation waits for a click the next time.
+- One small way out is left. A program can send its own frame to another address. The page is never opened and the animation is ended
+  at the first try, but the browser may already have looked up the name of the host, and a name can hold a few words. This is why a
+  program that nobody here has seen waits for a click.
 - It never keeps the keyboard. Keys it has no use for go to the page or the show.
 - The still is cleaned like every other picture: no scripts, no links to the web.
 - Published pages run no scripts. They show the still.

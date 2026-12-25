@@ -1,25 +1,31 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 
 import { PaneContext } from "../features/workspace/pane-context";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { activeTab, type Pane as PaneData } from "../features/workspace/tabs";
 import { useShell } from "../lib/store";
+import { useHeldPlace } from "./focus-mode";
 import { KeepAlive } from "./KeepAlive";
 import { PaneBody } from "./PaneBody";
 import { PaneDivider } from "./PaneDivider";
-import { TabStrip } from "./TabStrip";
+import { usePaneGlide } from "./pane-glide";
+import { useTabDrop } from "./tab-drag";
+import { isDeckPlace } from "./sidebar/shown";
+import { TabStrip, useTabsHidden } from "./TabStrip";
 import { TopBar } from "./TopBar";
 
 /** The main area: up to three panes side by side, each with its tabs,
- * with a line between them that moves. */
+ * with one thin line between them that moves. */
 export function Panes() {
   const panes = useWorkspace((s) => s.layout.panes);
   const focus = useWorkspace((s) => s.layout.focus);
   const focusMode = useShell((s) => s.focusMode);
   const shown = focusMode ? panes.filter((p) => p.id === focus) : panes;
+  const row = useRef<HTMLDivElement>(null);
+  usePaneGlide(row, shown.map((p) => p.id).join(" "), shown.filter((p) => !canKeep(activeTab(p))).map((p) => p.id));
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
+    <div ref={row} className="flex min-h-0 min-w-0 flex-1 overflow-clip">
       {shown.map((pane, i) => (
         <Fragment key={pane.id}>
           {i > 0 && <PaneDivider left={shown[i - 1]!} right={pane} />}
@@ -44,33 +50,40 @@ interface PaneProps {
 const canKeep = (tab: PaneData["tabs"][number]) => tab.place.view !== "web";
 
 function Pane({ pane, first, last, focused, bare }: PaneProps) {
-  const [dropping, setDropping] = useState(false);
+  const dropping = useTabDrop((s) => s.pane === pane.id);
+  const noTabs = useTabsHidden();
   const ws = useWorkspace.getState();
   const keep = usePrefs((s) => s.keepTabs);
   // Tabs that mount after the pane first showed fade in; the first view shows at once.
+  const section = useRef<HTMLElement>(null);
+  useHeldPlace(section, bare);
   const settled = useRef(false);
   useEffect(() => {
     settled.current = true;
   }, []);
   return (
     <section
+      ref={section}
       aria-label="Pane"
-      className={`kasten-pane relative flex min-w-0 flex-col ${last ? "" : "border-r border-line"} ${focused ? "is-focused" : ""}`}
+      data-pane-id={pane.id}
+      className={`kasten-pane relative flex min-w-0 flex-col ${focused ? "is-focused" : ""} ${bare ? "is-bare" : ""}`}
       style={{ flex: `${bare ? 1 : (pane.size ?? 1)} 1 0%` }}
       onMouseDownCapture={() => ws.focusPane(pane.id)}
       onFocusCapture={() => ws.focusPane(pane.id)}
     >
       <PaneContext.Provider value={pane.id}>
-        {!bare && <TabStrip pane={pane} actions={last} />}
-        {!bare && <TopBar pane={pane} first={first} />}
+        {!bare && !noTabs && <TabStrip pane={pane} first={first} actions={last} />}
+        {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
+        {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} first={first} alone={noTabs} />}
         <KeepAlive
           items={pane.tabs}
           active={activeTab(pane).id}
           keep={keep}
           canKeep={canKeep}
-          render={(tab) => <PaneBody pane={pane} tab={tab} fadeOnMount={settled.current} setDropping={setDropping} />}
+          render={(tab) => <PaneBody tab={tab} fadeOnMount={settled.current} />}
         />
-        {dropping && <div className="pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-l-xl border-2 border-accent/50 bg-accent/10" aria-hidden="true" />}
+        {/* Where a tab dropped now would open as a pane. */}
+        {dropping && <div className="kasten-pane-drop pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-l-xl border-2 border-accent/50 bg-accent/10" aria-hidden="true" />}
       </PaneContext.Provider>
     </section>
   );

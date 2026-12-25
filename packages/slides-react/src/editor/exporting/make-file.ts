@@ -44,7 +44,8 @@ export async function makeFile(host: Pick<SlidesHost, "deliver" | "notify">, mak
     // Where the file went is for the host to say; what could not be written exactly is for the editor.
     if (warnings.length > 0) tell(`${file.name}: ${inexact(warnings)}`);
   } catch (error) {
-    tell(signal.aborted ? "The export was cancelled. No file was made." : `The export failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (signal.aborted) tell("The export was cancelled. No file was made.");
+    else host.notify?.(`The export failed: ${error instanceof Error ? error.message : String(error)}`, "failed");
   } finally {
     watch?.show(null);
   }

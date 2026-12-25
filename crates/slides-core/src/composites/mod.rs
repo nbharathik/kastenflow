@@ -29,7 +29,9 @@ mod timer;
 mod token_probs;
 mod video;
 
+pub(crate) use build::insets;
 pub use build::{Parts, plain_text};
+pub use chart::{ChartLook, chart_look};
 pub use code::warm_up;
 pub use embed::provider::provider_of;
 pub use guide::guidance;

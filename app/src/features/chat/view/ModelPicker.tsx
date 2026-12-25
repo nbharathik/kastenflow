@@ -91,8 +91,8 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
             className="kasten-chat-model-manage"
             onClick={() => {
               setOpen(false);
-              if (agent) openAgents("here");
-              else openProviders("here");
+              if (agent) openAgents();
+              else openProviders();
             }}
           >
             {agent ? "Manage coding agents…" : "Manage AI providers…"}

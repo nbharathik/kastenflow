@@ -65,3 +65,18 @@ fn ticking_and_unticking_gives_back_every_byte() {
         assert_eq!(back.taken_back, ticked.next.is_some(), "{}", case["name"]);
     }
 }
+
+#[test]
+fn a_to_do_ticked_again_and_again_keeps_its_own_day() {
+    for case in cases()["chain"].as_array().unwrap() {
+        let mut body = format!("- [ ] {}\n", case["text"].as_str().unwrap());
+        for line in 0..case["times"].as_u64().unwrap() as usize {
+            let due = extract(&body).tasks[line].due.clone().unwrap();
+            let ticked = tick(&body, line, true, &due).unwrap();
+            let back = tick(&ticked.body, line, false, &due).unwrap();
+            assert_eq!(back.body, body);
+            body = ticked.body;
+        }
+        assert_eq!(body, case["out"].as_str().unwrap());
+    }
+}

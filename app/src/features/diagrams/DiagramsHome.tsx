@@ -3,10 +3,11 @@ import "./diagrams.css";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
 import type { DiagramInfo } from "../../lib/vault/types";
-import { Menu } from "../../shell/Menu";
+import type { MenuEntry } from "../../shell/menu-types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { projectTitle } from "../boards/store";
 import { renameDiagram, importDiagrams, newDiagram, IMPORT_ACCEPT } from "./actions";
 import { drawFromScratch } from "./ai/actions";
@@ -91,60 +92,49 @@ export function DiagramsHome() {
     void importDiagrams([...event.dataTransfer.files], target);
   };
 
-  return (
-    <div
-      className={`mx-auto min-h-full max-w-[1120px] px-6 pb-24 pt-10 ${over ? "bg-soft" : ""}`}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes("Files")) return;
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={drop}
-    >
-      <header className="flex flex-wrap items-end gap-4">
-        <div className="min-w-[240px] flex-1">
-          <h1 className="text-28 font-bold tracking-tight">
-            <Icon name="diagram" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-            Diagrams
-          </h1>
-          <p className="mt-1 text-14 text-muted">Flowcharts, architecture and sketches. Each is a plain file in your vault with a picture beside it, so pages, slides and boards show it without any editor, and history and agents work on it like on any note.</p>
-        </div>
-        <input
-          ref={file}
-          type="file"
-          multiple
-          hidden
-          accept={IMPORT_ACCEPT}
-          aria-label="Import diagrams"
-          onChange={(event) => {
-            void importDiagrams([...(event.target.files ?? [])], target);
-            event.target.value = "";
-          }}
-        />
-        <Button icon="sparkle" onClick={() => drawFromScratch()}>
-          Draw with AI
-        </Button>
-        <Button icon="upload" onClick={() => file.current?.click()}>
-          Import…
-        </Button>
-        <Menu
-          label="New diagram"
-          buttonClass="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110"
-          items={[
-            { label: "Blank diagram", icon: <Icon name="diagram" className="size-4" />, onSelect: () => void newDiagram({ project: target }) },
-            { label: "From a draw.io template…", icon: <Icon name="template" className="size-4" />, hint: installed ? undefined : "needs the editor", onSelect: () => void newDiagram({ project: target, template: true }) },
-          ]}
-        >
-          <Icon name="plus" className="size-4" />
-          New diagram
-        </Menu>
-      </header>
+  const more = useMemo<MenuEntry[]>(
+    () => [{ label: "New from a draw.io template…", icon: <Icon name="template" className="size-4" />, hint: installed ? undefined : "needs the editor", onSelect: () => void newDiagram({ project: target, template: true }) }],
+    [installed, target],
+  );
 
-      <InstallNotice className="mt-6" />
+  return (
+    <ViewFrame
+      title="Diagrams"
+      className={`min-h-full pb-24 ${over ? "bg-soft" : ""}`}
+      count={list.length || undefined}
+      actions={[
+        { id: "ai", label: "Draw with AI", icon: "sparkle", onSelect: () => drawFromScratch() },
+        { id: "import", label: "Import…", icon: "upload", onSelect: () => file.current?.click() },
+        { id: "new", label: "New diagram", icon: "plus", text: true, onSelect: () => void newDiagram({ project: target }) },
+      ]}
+      more={more}
+    >
+      <div
+        className="min-h-[60vh]"
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={drop}
+      >
+      <input
+        ref={file}
+        type="file"
+        multiple
+        hidden
+        accept={IMPORT_ACCEPT}
+        aria-label="Import diagrams"
+        onChange={(event) => {
+          void importDiagrams([...(event.target.files ?? [])], target);
+          event.target.value = "";
+        }}
+      />
+      <InstallNotice className="mb-4" />
 
       {list.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
             <Icon name="search" />
             <input type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
@@ -182,7 +172,7 @@ export function DiagramsHome() {
             <Icon name="diagram" className="size-7" />
           </div>
           <h2 className="mt-3 text-20 font-semibold">No diagrams yet</h2>
-          <p className="mt-1 max-w-[420px] text-14 text-muted">Draw a flowchart or a sketch, then show it in a page, a slide or on a whiteboard. Drop a .drawio file here to bring one in.</p>
+          <p className="mt-1 max-w-[420px] text-14 text-muted">Draw a flowchart, an architecture or a sketch, then show it in a page, a slide or on a whiteboard. Each is a plain file in your vault with a picture beside it. Drop a .drawio file here to bring one in.</p>
           <Button tone="primary" className="mt-5" onClick={() => void newDiagram({ project: target })}>
             Draw your first diagram
           </Button>
@@ -200,6 +190,7 @@ export function DiagramsHome() {
       )}
 
       {renaming && <RenameDialog title={renaming.title} onClose={() => setRenaming(null)} onRename={(title) => void renameDiagram(renaming.path, title)} />}
-    </div>
+      </div>
+    </ViewFrame>
   );
 }

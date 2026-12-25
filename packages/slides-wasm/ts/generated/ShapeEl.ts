@@ -12,7 +12,12 @@ export type ShapeEl = {
 /**
  * A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...
  */
-shape: string, text?: Text | null, 
+shape: string, 
+/**
+ * The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a
+ * `blockArc`. The preset's own when absent; a corner's radius is the style's.
+ */
+adjust?: Array<number>, text?: Text | null, 
 /**
  * Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.
  */

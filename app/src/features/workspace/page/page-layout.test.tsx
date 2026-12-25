@@ -142,10 +142,10 @@ describe("the page menu's style", () => {
   it("writes what differs from Settings, and nothing when a choice is the default", async () => {
     usePrefs.setState({ font: "serif", textSize: "small" });
     const { page, menu, file } = await open("---\ntitle: Essay\n---\nWords.\n");
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.875rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.8125rem");
     await act(async () => fireEvent.click(within(await menu()).getByRole("button", { name: "Normal text" })));
     await waitFor(async () => expect(await file()).toContain("text: normal\n"));
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("1rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.9375rem");
     // Serif is already the default: picking it adds nothing.
     await act(async () => fireEvent.click(within(await menu()).getByRole("button", { name: /Serif/ })));
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
@@ -154,7 +154,7 @@ describe("the page menu's style", () => {
 
   it("offers four text sizes, shows the page's own, and clears the key when the default is picked", async () => {
     const { page, menu, file } = await open("---\ntitle: Essay\ntext: large\n---\nWords.\n");
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.125rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.0625rem");
     const sizes = async () => within(within(await menu()).getByRole("group", { name: "Text size" })).getAllByRole("button");
     expect((await sizes()).map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])).toEqual([
       ["Small text", "false"],
@@ -165,22 +165,22 @@ describe("the page menu's style", () => {
 
     await act(async () => fireEvent.click(within(await menu()).getByRole("button", { name: "XL text" })));
     await waitFor(async () => expect(await file()).toContain("text: xl\n"));
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.25rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.1875rem");
 
     // Normal is Settings' text size here, so the page carries no `text` key.
     await act(async () => fireEvent.click(within(await menu()).getByRole("button", { name: "Normal text" })));
     await waitFor(async () => expect(await file()).not.toContain("text:"));
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("1rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.9375rem");
   }, 30_000);
 
   it("takes Large text from Settings for a page that sets none", async () => {
     usePrefs.setState({ textSize: "large" });
     const { page, menu, file } = await open("---\ntitle: Essay\n---\nWords.\n");
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.125rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("1.0625rem");
     expect(within(await menu()).getByRole("button", { name: "Large text" }).getAttribute("aria-pressed")).toBe("true");
     await act(async () => fireEvent.click(within(await menu()).getByRole("button", { name: "Small text" })));
     await waitFor(async () => expect(await file()).toContain("text: small\n"));
-    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.875rem");
+    expect(page().style.getPropertyValue("--page-font-size")).toBe("0.8125rem");
   }, 30_000);
 
   it("clears only the style with 'Use the default style', not where links open or how the page is drawn", async () => {

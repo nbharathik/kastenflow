@@ -7,14 +7,16 @@
 import type { Insets, ListKind, Text, Theme, VAlign } from "@kasten-slides/wasm";
 import { type JSX, type Ref, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 
+import { useGone } from "../use-kept.ts";
 import { boxOf } from "./box-style.ts";
 import type { MountedEditor } from "./editor.ts";
-import { measureBox, onFontsLoaded } from "./fit.ts";
+import { measureBox, onFontsLoaded, shrinkSteps } from "./fit.ts";
 import { type FormatState, linkAtSelection } from "./format-state.ts";
 import { type TextEditorHandle, createHandle } from "./handle.ts";
 import type { BoxKeys, CellKeys } from "./keys.ts";
 import type { TextPrefs } from "./prefs.ts";
 import { type CaretAt, type Session, restore, snapshotOf, startSession } from "./session.ts";
+import { textStyleOf } from "./text-style.ts";
 import "./text.css";
 
 export type { FormatState, Tri } from "./format-state.ts";
@@ -93,7 +95,7 @@ export function TextEditor(props: TextEditorProps): JSX.Element {
       }
       return;
     }
-    const made = measureBox(current.view.dom as HTMLElement, { width: now.width, height: now.height, insets: boxOf(text, { insets: now.insets, valign: now.valign }).insets }, shrink);
+    const made = measureBox(current.view.dom as HTMLElement, { width: now.width, height: now.height, insets: boxOf(text, { insets: now.insets, valign: now.valign }).insets, steps: shrinkSteps(textStyleOf(now.theme, now.baseStyle)) }, shrink);
     if (!made.measured) return;
     if (shrink && made.scale !== scale.current) {
       scale.current = made.scale;
@@ -153,16 +155,21 @@ export function TextEditor(props: TextEditorProps): JSX.Element {
   };
 
   useLayoutEffect(() => {
-    built.current = look;
-    start(latest.current.autoFocus);
+    // Shown again with its tab: the same editor goes on, with its caret, its selection and its undo.
+    if (session.current) session.current.setHidden(false);
+    else {
+      built.current = look;
+      start(latest.current.autoFocus);
+    }
     refit();
     const forget = onFontsLoaded(refit);
     return () => {
       forget();
-      stop();
+      session.current?.setHidden(true);
     };
     // The editor is made once; a change of theme is handled below, when nobody is composing.
   }, []);
+  useGone(stop);
 
   // Another theme or text style: the editor is made again, with the selection and focus put back.
   useLayoutEffect(() => {

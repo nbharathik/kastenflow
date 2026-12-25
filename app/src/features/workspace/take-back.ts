@@ -6,8 +6,11 @@
 
 import type { VaultClient } from "../../lib/vault/types";
 
+/** It cannot be undone any more, however often it is tried: what it would change is not as it was left. The message says so. */
+export class NoLongerFits extends Error {}
+
 /** Nothing was undone, because the file at `path` changed since. */
-export class NotUndone extends Error {
+export class NotUndone extends NoLongerFits {
   constructor(
     readonly path: string,
     /** How it changed, to stand inside a sentence. */

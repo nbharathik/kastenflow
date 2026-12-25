@@ -17,7 +17,7 @@ import { type Mirror, mirrorHandlers, pictureHandlers } from "./mirror.ts";
 import { Notes } from "./notes.tsx";
 import { type Direction, type Position, type Spot, move, planOf, samePosition, spotAt } from "./plan.ts";
 import { Fit } from "./presenter-layout/Fit.tsx";
-import { SIDE_MAX, SIDE_MIN, handleOfSplit, handleRange, splitOfHandle, tracks } from "./presenter-layout/layout.ts";
+import { SIDE_LEAST, SIDE_MAX, SIDE_MIN, handleOfSplit, handleRange, splitOfHandle, tracks } from "./presenter-layout/layout.ts";
 import { Splitter } from "./presenter-layout/Splitter.tsx";
 import { useLayout } from "./presenter-layout/useLayout.ts";
 import { PresenterClock } from "./PresenterClock.tsx";
@@ -50,6 +50,8 @@ export interface PresenterProps {
   paused: boolean;
   /** The white screen is up there. */
   white?: boolean;
+  /** Nothing has been heard from the show for a while: the view stays as it was, and says so. */
+  silent?: boolean;
   /** When the talk began, in milliseconds. */
   since: number;
   /** Asks for the audience to be taken to a position, and to have its black screen up, or its slide back from under a black or a white one. */
@@ -101,7 +103,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(steps));
 }
 
-export function Presenter({ deck, imageUrl, position, paused, white = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
+export function Presenter({ deck, imageUrl, position, paused, white = false, silent = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -266,12 +268,13 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
     </section>
   ) : null;
 
+  // Three of them under each other would leave no room for a line of the notes, so in a narrow window the next slide is beside them.
   const sideBar =
     show.next && show.notes ? (
-      <Splitter key="side-bar" orientation="horizontal" label="Resize the next slide and the notes" value={layout.side} min={SIDE_MIN} max={SIDE_MAX} container={sideBox} onChange={controls.setSide} onReset={() => controls.resetSplitter("side")} />
+      <Splitter key="side-bar" orientation={narrow ? "vertical" : "horizontal"} label="Resize the next slide and the notes" value={layout.side} min={SIDE_MIN} max={SIDE_MAX} container={sideBox} onChange={controls.setSide} onReset={() => controls.resetSplitter("side")} />
     ) : null;
   const side = showSide ? (
-    <aside key="side" ref={sideBox} className="ks-pv-side" style={{ gridTemplateRows: tracks(sideBar ? layout.side : null) }}>
+    <aside key="side" ref={sideBox} className="ks-pv-side" style={narrow ? { gridTemplateColumns: tracks(sideBar ? layout.side : null) } : { gridTemplateRows: tracks(sideBar ? layout.side : null) }}>
       {nextPanel}
       {sideBar}
       {notesPanel}
@@ -292,7 +295,7 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
     />
   ) : null;
   const first = swap ? 1 - layout.split : layout.split;
-  const bodyTracks = narrow ? { gridTemplateRows: tracks(together ? first : null) } : { gridTemplateColumns: tracks(together ? first : null) };
+  const bodyTracks = narrow ? { gridTemplateRows: tracks(together ? first : null, swap ? [SIDE_LEAST, 0] : [0, SIDE_LEAST]) } : { gridTemplateColumns: tracks(together ? first : null) };
 
   return (
     <div ref={root} className="ks-presenter" tabIndex={-1}>
@@ -318,6 +321,11 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
         {blank ? (
           <span className="ks-pv-fact ks-pv-jump" role="status">
             The audience sees a {paused ? "black" : "white"} screen
+          </span>
+        ) : null}
+        {silent ? (
+          <span className="ks-pv-fact ks-pv-jump" data-fact="silent" role="status">
+            The show is not answering
           </span>
         ) : null}
         {note ? (

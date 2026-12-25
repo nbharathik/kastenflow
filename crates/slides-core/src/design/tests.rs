@@ -61,7 +61,10 @@ fn the_prompt_is_what_the_slot_shows_while_the_layout_is_designed() {
     let deck = deck();
     let design = design_deck(&deck, "title-body").unwrap();
     let title = design.slides[0].elements[0].text().unwrap();
-    assert_eq!(title.plain_text(), "Click to add title");
+    assert_eq!(
+        title.plain_text(),
+        "Click to add the one thing this slide says"
+    );
     let body = design.slides[0].elements[1].text().unwrap();
     assert_eq!(body.paragraphs[0].list, Some(ListKind::Bullet));
 }
@@ -223,7 +226,7 @@ fn a_prompt_is_kept_when_the_words_are_a_slide_s_own() {
     let kept = read(&deck, &design, Prompts::Kept).layout;
     assert_eq!(
         kept.placeholder("title").unwrap().prompt,
-        "Click to add title"
+        "Click to add the one thing this slide says"
     );
 }
 

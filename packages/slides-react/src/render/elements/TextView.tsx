@@ -4,6 +4,7 @@ import { colorOf, placeholderOf } from "../../theme/index.ts";
 import type { ViewProps } from "../context.ts";
 import { paintsBox } from "../style.ts";
 import { columnClass, columnsOf, gapOf, gapStyle } from "../text-columns.ts";
+import { peerGroup } from "../../text/fit-peers.ts";
 import { isBlankText } from "../text-props.ts";
 import "../text-columns.css";
 import { ShapeGraphic } from "./ShapeGraphic.tsx";
@@ -32,6 +33,7 @@ export function TextView({ element, box, cx, hideText }: ViewProps<"text">): JSX
       valign={element.text.valign ?? slot?.valign ?? "top"}
       prompt={bare ? (slot?.prompt ?? (own ? EMPTY_BOX_PROMPT : undefined)) : undefined}
       className={columnClass(columns)}
+      group={peerGroup(cx.theme, element)}
     />
   );
   return (

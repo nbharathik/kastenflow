@@ -6,8 +6,8 @@ const style = (preset: string, more: { bandedRows?: boolean; firstColumn?: boole
 
 // The same cells as the tests of `table_style.rs` check, so the editor and the export agree.
 describe("the table styles", () => {
-  it("are ten, each with a label", () => {
-    expect(TABLE_STYLES).toHaveLength(10);
+  it("are eleven, each with a label", () => {
+    expect(TABLE_STYLES).toHaveLength(11);
     expect(TABLE_STYLES.every((p) => p.label !== "")).toBe(true);
   });
 

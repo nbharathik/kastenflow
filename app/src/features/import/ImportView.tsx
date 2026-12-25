@@ -50,12 +50,9 @@ export function ImportView() {
   };
 
   return (
-    <ViewFrame width="page">
+    <ViewFrame title="Bring your notes in" width="page">
       <div ref={view} className="kasten-import">
-        <header className="kasten-import-head">
-          <h1>Bring your notes in</h1>
-          <p>From another app or a folder on this computer. Everything arrives as one project, in one change you can undo.</p>
-        </header>
+        {!done && <p className="kasten-import-about">From another app or a folder on this computer. Everything arrives as one project, in one change you can undo.</p>}
 
         {done ? (
           <ResultCard done={done} undoing={busy === "undoing"} onUndo={() => void undo()} onAgain={again} />

@@ -21,6 +21,7 @@ use crate::deck;
 use crate::error::Result;
 use crate::latex::{LatexFacts, read_facts};
 use crate::note::meta_for;
+use crate::tags::TagSchema;
 use crate::vault::FileStat;
 
 /// What picture usage needs to know about a note.
@@ -56,15 +57,15 @@ pub(crate) struct DeckFacts {
     pub images: Option<DeckImages>,
 }
 
-struct Entry<T> {
-    modified: u64,
-    size: u64,
+pub(super) struct Entry<T> {
+    pub(super) modified: u64,
+    pub(super) size: u64,
     /// None: the file could not be read as a board (or deck), and is left out.
-    facts: Option<Arc<T>>,
+    pub(super) facts: Option<Arc<T>>,
 }
 
 impl<T> Entry<T> {
-    fn holds(&self, stat: &FileStat) -> bool {
+    pub(super) fn holds(&self, stat: &FileStat) -> bool {
         self.modified == stat.modified && self.size == stat.size
     }
 }
@@ -75,8 +76,10 @@ pub(super) struct FileCache {
     decks: HashMap<String, Entry<DeckFacts>>,
     notes: HashMap<String, Entry<NoteRefs>>,
     latex: HashMap<String, Entry<LatexFacts>>,
+    /// The tags' files (engine/schema_cache.rs).
+    pub(super) schemas: HashMap<String, Entry<TagSchema>>,
     /// Counts the changes that forgot paths, so a parse that raced one is not kept.
-    forgotten: u64,
+    pub(super) forgotten: u64,
     /// Boards and decks parsed so far (tests and benches read it).
     parses: usize,
     /// Notes read for their pictures so far (tests read it).
@@ -166,7 +169,7 @@ fn read_note(kasten: &Kasten, stat: &FileStat) -> Option<NoteRefs> {
 }
 
 impl Kasten {
-    fn file_cache(&self) -> MutexGuard<'_, FileCache> {
+    pub(super) fn file_cache(&self) -> MutexGuard<'_, FileCache> {
         self.file_cache.lock().unwrap_or_else(|p| p.into_inner())
     }
 
@@ -179,6 +182,7 @@ impl Kasten {
             cache.decks.remove(path);
             cache.notes.remove(path);
             cache.latex.remove(path);
+            cache.schemas.remove(path);
         }
     }
 
@@ -191,6 +195,7 @@ impl Kasten {
         cache.decks.clear();
         cache.notes.clear();
         cache.latex.clear();
+        cache.schemas.clear();
     }
 
     /// How many boards and decks have been parsed so far (tests and benches).

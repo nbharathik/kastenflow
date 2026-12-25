@@ -34,7 +34,6 @@ describe("the palette's review and capture commands", () => {
   it("Subscribe to a calendar opens Settings at the Calendar group's subscribe row", () => {
     expect(command("calendar-subscribe").label).toBe("Subscribe to a calendar…");
     command("calendar-subscribe").run();
-    expect(useWorkspace.getState().place.view).toBe("settings");
     expect(useSettingsJump.getState().target).toMatchObject({ group: "calendar", row: "calendar.subscribe" });
   });
 

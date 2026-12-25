@@ -14,15 +14,21 @@ afterEach(cleanup);
 const control = <button type="button">control</button>;
 
 describe("a row", () => {
-  it("takes its name from the index and keeps the explanation behind a ?", () => {
+  it("takes its name from the index, with a short explanation under it", () => {
     render(<Row id="appearance.accent">{control}</Row>);
     expect(screen.getByText("Accent colour")).toBeTruthy();
-    expect(screen.queryByText(/Buttons, selection and highlights/)).toBeNull();
-    const help = screen.getByRole("button", { name: "About Accent colour" });
+    expect(screen.getByText("Buttons, selection and highlights.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^About/ })).toBeNull();
+  });
+
+  it("keeps a long explanation behind a ?", () => {
+    render(<Row id="appearance.zoom">{control}</Row>);
+    expect(screen.queryByText(/How large everything draws/)).toBeNull();
+    const help = screen.getByRole("button", { name: "About Interface size" });
     expect(help.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(help);
     expect(help.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("status").textContent).toBe("Buttons, selection and highlights.");
+    expect(screen.getByRole("status").textContent).toContain("How large everything draws");
     fireEvent.click(help);
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -30,11 +36,11 @@ describe("a row", () => {
   it("opens the explanation on hover, keeps it when clicked, and closes it with Escape or a click elsewhere", () => {
     render(
       <>
-        <Row id="appearance.accent">{control}</Row>
+        <Row id="appearance.zoom">{control}</Row>
         <p>elsewhere</p>
       </>,
     );
-    const help = screen.getByRole("button", { name: "About Accent colour" });
+    const help = screen.getByRole("button", { name: "About Interface size" });
     const tip = help.parentElement!;
     fireEvent.mouseEnter(tip);
     expect(screen.getByRole("status")).toBeTruthy();
@@ -53,15 +59,16 @@ describe("a row", () => {
   });
 
   it("has no ? when there is nothing more to say, and takes an explanation of its own", () => {
+    const more = "More about it, in more words than fit on one short line under the name of a row, so they wait behind the mark.";
     const { rerender } = render(<Row label="Plain">{control}</Row>);
     expect(screen.queryByRole("button", { name: /^About/ })).toBeNull();
     rerender(
-      <Row label="Plain" help="More about it.">
+      <Row label="Plain" help={more}>
         {control}
       </Row>,
     );
     fireEvent.click(screen.getByRole("button", { name: "About Plain" }));
-    expect(screen.getByRole("status").textContent).toBe("More about it.");
+    expect(screen.getByRole("status").textContent).toBe(more);
   });
 
   it("keeps a short line of status under the name, and puts a long text behind the ?", () => {
@@ -170,7 +177,7 @@ describe("while a search is on", () => {
     inSearch(
       {},
       <>
-        <Group title="Frequently used" sub>
+        <Group title="Theme and sizes" sub>
           <Row id="appearance.theme">{control}</Row>
           <Row id="appearance.zoom">
             <button type="button">zoom control</button>
@@ -185,7 +192,7 @@ describe("while a search is on", () => {
     );
     expect(screen.getByRole("button", { name: "zoom control" })).toBeTruthy();
     expect(screen.queryByText("Theme")).toBeNull();
-    expect(screen.getByRole("heading", { level: 3, name: "Frequently used" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: "Theme and sizes" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Animation" })).toBeNull();
     expect(screen.queryByText("a note")).toBeNull();
     expect(screen.queryByText("an extra")).toBeNull();
@@ -225,7 +232,7 @@ describe("while a search is on", () => {
       </Group>,
     );
     expect(screen.queryByRole("button", { name: "control" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open Views in the sidebar in Sidebar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Views and sections in Sidebar and Home" }));
     expect(open).toHaveBeenCalledWith("sidebar.views");
   });
 
@@ -240,7 +247,7 @@ describe("while a search is on", () => {
     const block = document.getElementById("setting-browser-addEngine")!;
     expect(block.classList.contains("is-flash")).toBe(true);
     expect(within(block).getByText("Add a search engine")).toBeTruthy();
-    expect(within(block).getByRole("button", { name: "About Add a search engine" })).toBeTruthy();
+    expect(within(block).getByText(/%s where the words go/)).toBeTruthy();
   });
 });
 

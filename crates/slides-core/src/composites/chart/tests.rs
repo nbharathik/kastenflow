@@ -28,7 +28,7 @@ fn chart(kind: ChartKind, categories: &[&str], all: Vec<ChartSeries>) -> ChartEl
 }
 
 fn parts_of(el: ChartEl) -> Vec<Element> {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     expand_element(&theme, "blank", &Element::Chart(el)).unwrap_or_default()
 }
 
@@ -43,6 +43,20 @@ fn shapes<'a>(parts: &'a [Element], preset: &str) -> Vec<&'a Element> {
     parts
         .iter()
         .filter(|p| matches!(p, Element::Shape(s) if s.shape == preset))
+        .collect()
+}
+
+/// The slices of a pie or a ring: the colour of each, and its angles and thickness.
+pub(super) fn slices(parts: &[Element]) -> Vec<(&str, Vec<i64>)> {
+    parts
+        .iter()
+        .filter_map(|part| match part {
+            Element::Shape(s) if s.shape == "blockArc" => {
+                let fill = s.base.style.as_ref()?.fill.as_ref()?;
+                Some((fill.color.as_str(), s.adjust.clone()))
+            }
+            _ => None,
+        })
         .collect()
 }
 
@@ -214,24 +228,21 @@ fn a_line_joins_its_points_with_a_segment_each_and_a_marker_at_each() {
 }
 
 #[test]
-fn a_pie_is_wedges_of_a_colour_a_slice_with_the_categories_named_at_its_side() {
+fn a_pie_is_one_shape_a_slice_with_the_categories_named_at_its_side() {
     let parts = parts_of(chart(
         ChartKind::Pie,
         &["Rent", "Food", "Fun"],
         vec![series("Budget", &[50.0, 30.0, 20.0])],
     ));
-    let wedges = shapes(&parts, "triangle");
-    // 180, 108 and 72 degrees in wedges of 3 degrees.
-    let by_colour = |c: &str| wedges.iter().filter(|w| fill_of(w) == c).count();
+    // Half of the pie from the top, then 108 and 72 degrees, each to the middle of the circle.
     assert_eq!(
-        (
-            by_colour("accent1"),
-            by_colour("accent2"),
-            by_colour("accent3")
-        ),
-        (60, 36, 24)
+        slices(&parts),
+        [
+            ("accent1", vec![16_200_000, 5_400_000, 50_000]),
+            ("accent2", vec![5_400_000, 11_880_000, 50_000]),
+            ("accent3", vec![11_880_000, 16_200_000, 50_000]),
+        ]
     );
-    assert!(wedges.iter().all(|w| w.base().rotation.is_some()));
     let words = texts(&parts);
     assert!(
         words
@@ -254,7 +265,7 @@ fn a_pie_with_nothing_to_share_is_an_empty_ring_that_says_so() {
         &["A", "B"],
         vec![series("S", &[0.0, -3.0])],
     ));
-    assert!(shapes(&parts, "triangle").is_empty());
+    assert!(slices(&parts).is_empty());
     assert!(texts(&parts).iter().any(|w| w == "No data"));
 }
 
@@ -363,4 +374,16 @@ fn the_colours_are_the_themes_so_a_new_theme_recolours_the_chart() {
             }
         }
     }
+}
+
+#[test]
+fn a_calm_chart_writes_its_numbers_at_the_columns_and_has_no_scale() {
+    let theme = crate::themes::light();
+    let el = chart(
+        ChartKind::Bar,
+        &["Walking", "Cycling"],
+        vec![series("Energy", &[0.75, 0.15])],
+    );
+    let parts = expand_element(&theme, "blank", &Element::Chart(el)).unwrap_or_default();
+    assert_eq!(texts(&parts), ["0.75", "Walking", "0.15", "Cycling"]);
 }

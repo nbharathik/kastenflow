@@ -47,6 +47,20 @@ interface Held<T> {
 const same = (a: DependencyList, b: DependencyList) => a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
 /**
+ * For an effect that sets a view up (scrolls to a place, takes the focus, empties a list): whether what it runs for is news. It is not when the
+ * effect only runs again because the view is shown again, and then the view is to be left as the person had it. Asked once in each run, with
+ * what the effect goes by.
+ */
+export function useNews(): (...what: readonly unknown[]) => boolean {
+  const last = useRef<readonly unknown[] | null>(null);
+  return useRef((...what: readonly unknown[]): boolean => {
+    const news = last.current === null || !same(last.current, what);
+    last.current = what;
+    return news;
+  }).current;
+}
+
+/**
  * Something the view makes and must free, kept while the view is only hidden. Null until it is made, and from the moment `deps` name another.
  *
  * `make` runs once the view is drawn, never while it is being drawn (React may throw a drawing away). `free` runs when `deps` change and when

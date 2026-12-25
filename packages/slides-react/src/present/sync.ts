@@ -148,30 +148,6 @@ function readState(value: unknown): RevealState | null {
   };
 }
 
-/** Two windows of the same address, joined by a named channel. */
-export function broadcastSync(name: string): PresentSync {
-  const channel = new BroadcastChannel(`kasten-slides-present:${name}`);
-  let open = true;
-  return {
-    // A window says goodbye as it goes, which can be after its link was closed: nobody hears it then, and a closed channel would throw.
-    post: (message) => {
-      if (open) channel.postMessage(message);
-    },
-    subscribe(listener) {
-      const receive = (event: MessageEvent) => {
-        const message = readMessage(event.data);
-        if (message) listener(message);
-      };
-      channel.addEventListener("message", receive);
-      return () => channel.removeEventListener("message", receive);
-    },
-    close: () => {
-      open = false;
-      channel.close();
-    },
-  };
-}
-
 /** Two ends of a link inside one page, for tests. What one posts the other hears (after the current task, as a window would). */
 export function memorySyncPair(): [PresentSync, PresentSync] {
   const listeners: [Set<(m: PresentMessage) => void>, Set<(m: PresentMessage) => void>] = [new Set(), new Set()];

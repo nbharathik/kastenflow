@@ -155,3 +155,30 @@ export function forgetPaths(layout: Layout, gone: (path: string) => boolean): La
     closed: layout.closed.filter(keep).map((c) => ({ ...c, back: c.back?.filter(keep), forward: c.forward?.filter(keep) })),
   };
 }
+
+/** `layout` without the places `gone` picks out, for a view that is not a view any more. A tab that shows such a place steps
+ * back along its own steps; one with nothing before it goes away, and its pane with it when that was all it had. */
+export function dropPlaces(layout: Layout, gone: (place: Place) => boolean): Layout {
+  const keep = (place: Place) => !gone(place);
+  const tabs = layout.panes.flatMap((p) => p.tabs);
+  const steps = ({ back = [], forward = [], from }: Partial<Tab>) => [...back, ...forward, ...(from ? [from] : [])];
+  if (![...tabs.flatMap((t) => [t.place, ...steps(t)]), ...layout.closed.flatMap((c) => [c, ...steps(c)])].some(gone)) return layout;
+  const hadStep = (tab: Tab) => {
+    const last = tab.back.filter(keep).at(-1);
+    return last !== undefined && !last.tab;
+  };
+  const empty = new Set(tabs.filter((t) => gone(t.place) && !hadStep(t)).map((t) => t.id));
+  const next = {
+    ...withTabs(handOn(layout, gone), (t) => without(t, keep)),
+    closed: layout.closed.filter(keep).map((c) => ({ ...c, back: c.back?.filter(keep), forward: c.forward?.filter(keep) })),
+  };
+  const panes = next.panes.flatMap((pane) => {
+    const left = pane.tabs.filter((t) => !empty.has(t.id));
+    if (left.length === 0) return [];
+    const at = pane.tabs.findIndex((t) => t.id === pane.active);
+    return [{ ...pane, tabs: left, active: left.some((t) => t.id === pane.active) ? pane.active : left[Math.min(Math.max(at, 0), left.length - 1)]!.id }];
+  });
+  // Nothing else was open: the one tab is left, at Home.
+  if (panes.length === 0) return { ...next, panes: [{ ...next.panes[0]!, tabs: next.panes[0]!.tabs.slice(0, 1), active: next.panes[0]!.tabs[0]!.id }], focus: next.panes[0]!.id };
+  return { ...next, panes, focus: panes.some((p) => p.id === next.focus) ? next.focus : panes[0]!.id };
+}

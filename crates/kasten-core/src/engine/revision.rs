@@ -53,7 +53,7 @@ pub fn area_of(path: &str) -> Option<RevisionArea> {
     let has = |ending: &str| lower.ends_with(ending);
     if SUFFIXES.iter().any(|suffix| has(suffix)) {
         Some(RevisionArea::Annotations)
-    } else if has(".md") {
+    } else if crate::note_name::is_note(&lower) {
         Some(RevisionArea::Notes)
     } else if has(".canvas") {
         Some(RevisionArea::Boards)

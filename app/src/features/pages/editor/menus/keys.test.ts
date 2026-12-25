@@ -175,6 +175,14 @@ describe("the arrows and Esc, with a block picked", () => {
     expect(editor.type("!").save()).toBe("one\n\n- two!\n\nthree\n");
   });
 
+  it("Tab is the browser's with a block picked, so that it leaves the text", () => {
+    editor.open("- one\n- two\n").caret("two").press("Escape");
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    editor.view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(editor.save()).toBe("- one\n- two\n");
+  });
+
   it("types after a formula that the arrows picked, never in its place", () => {
     editor.open("so $x$ it\n");
     const at = findText(editor.doc, "so ") + 3;

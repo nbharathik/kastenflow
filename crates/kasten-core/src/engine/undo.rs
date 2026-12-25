@@ -74,14 +74,24 @@ impl Kasten {
         let Some(history) = self.history.get() else {
             return Ok(Vec::new());
         };
-        let as_text = |b: Option<Vec<u8>>| b.and_then(|b| String::from_utf8(b).ok());
+        // A page in another encoding is text too; any other file of that kind
+        // is shown as what it is.
+        let as_text = |path: &str, bytes: Option<Vec<u8>>| {
+            bytes.and_then(|bytes| {
+                if crate::note_name::is_note(path) {
+                    crate::note_text::decode(bytes).map(|(text, _)| text)
+                } else {
+                    String::from_utf8(bytes).ok()
+                }
+            })
+        };
         Ok(history
             .changes(rev)?
             .into_iter()
             .map(|c| ChangedFile {
+                before: as_text(&c.path, c.before),
+                after: as_text(&c.path, c.after),
                 path: c.path,
-                before: as_text(c.before),
-                after: as_text(c.after),
             })
             .collect())
     }

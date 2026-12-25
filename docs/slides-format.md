@@ -66,8 +66,8 @@ base36 characters: `d-` for a deck, `s-` for a slide, `e-` for an element.
 
 `present` holds the settings of the whole deck. `slideNumbers` says whether the
 slide number that the theme's master draws shows on every slide, in an editor,
-when presenting and in an exported file. A new deck is made with it `false`; a
-deck that says `true` keeps its numbers. `stepLabel` is the wording of the
+when presenting and in an exported file. A new deck is made with it `false`,
+but in a design that also names the talk at the foot of its slides (Academic, Report); a deck that says `true` keeps its numbers. `stepLabel` is the wording of the
 step counter, with `{n}` and `{total}` filled in. `transition` is how a slide
 that names no transition of its own arrives (`{ "kind": "fade", "duration": 0.4 }`,
 and `fade`, `slide`, `morph`, `push`, `wipe`, `cover`, `uncover`, `zoom`, `flip` or
@@ -160,13 +160,29 @@ With `keepSize: true` only the theme (layouts, master, type) is refitted and wha
 
 ### Templates
 
-A built-in theme is also a template: its colours and fonts, the stripes, rules
-and marks of its master, twelve layouts positioned for it, and seven example
-slides (a title, a section, a list, two columns, a picture beside words, a quote
-and a closing slide). A new deck can start with them; they are ordinary slides.
-The themes are Light, Dark, Serif, Lecture, Minimal, Bold, Modern, Academic,
-Pitch, Dark Studio and Warm Paper, all set in fonts the editor bundles or in the
-fonts PowerPoint ships with.
+A built-in theme is also a template: its colours and fonts, what its master draws, nineteen
+layouts on one grid, and an example talk of thirteen slides about the history of the bicycle
+that uses most of them. A new deck can start with the talk; its slides are ordinary slides, the
+picture slot is a real empty one, and the notes of each say in a line how such a slide is best
+used. All are set in fonts the editor bundles, or in fonts PowerPoint ships with that a bundled
+one of the same width stands in for.
+
+| Design | Dark version | For |
+| --- | --- | --- |
+| Light | Dark | Any talk |
+| Classic | Classic Dark | Work: dark blue titles over a thin line |
+| Warm Paper | Warm Paper Dark | A story or a review, with headings like a book's |
+| Academic | Academic Dark | A thesis or a conference: section, talk and page are named on every slide |
+| Lecture | Lecture Dark | Teaching: room for a logo, and a margin for notes |
+| Modern | Modern Dark | The title in a column of its own |
+| Minimal | Minimal Dark | Few words |
+| Bold | Bold Dark | A stage |
+| Report | | Reading on paper |
+
+Serif, Pitch and Dark Studio are kept from earlier versions as they were, with twelve layouts;
+the gallery has them under *Earlier designs*. A deck carries its own copy of its theme, so one
+made with an earlier theme, also one whose name a design has now, looks as it always did until a
+design is applied to it.
 
 A template of your own is a deck whose look is the point: *Save as template* keeps a
 deck's theme (colours, fonts, text styles, the layouts you made, what every slide shows
@@ -186,20 +202,27 @@ A deck carries its own copy of its theme, so it opens the same anywhere.
   `#rrggbb`. They match PowerPoint's theme colours one for one.
 - **fonts**: `heading`, `body` and `code`, each a family with fallbacks.
 - **textStyles**: named looks (`title`, `subtitle`, `body`, `caption`, `code`,
-  `citation` and a few more): size in points, colour token, font role.
+  `citation` and a few more): size in points, colour token, font role. A style may also set
+  `weight` (400 to 900, for a heading between regular and bold), `tracking` (letter spacing as a
+  share of the size), `lineSpacing`, `spaceAfter`, `tabular` (figures of one width), `levels` (the
+  sizes of a list's second level and on, in points), `bulletSize` and `bulletColor` (the marker of
+  a list that sets none itself), and `minSize` (how small `fit: shrink` may set it).
 - **layouts**: named layouts with placeholders (slots). A placeholder has a
   role (`title`, `body`, `image`, ...), a box, a text style and a prompt. A layout
   also has a `label` (what people call it; the `name` is what slides refer to), and
   may carry its own decoration and background, see *Layouts of your own* below.
 - **master**: elements drawn on every slide, such as a header bar, a logo and a
   slide number. A layout can hide them.
+- **parts**: `"calm"` in the designs. It says how the ready-made parts are drawn: thin lines,
+  one accent and greys in place of filled panels and one colour for each series. A theme without it
+  draws them as they always were.
 - **newSlideLayout**: the name of the layout a new slide starts from when the person
   chose "my default layout"; the blank layout when it is absent or names a layout the
   theme does not have.
 
 ### Layouts of your own
 
-The twelve layouts of the built-in themes are not the only ones. A layout may carry:
+The layouts of the built-in themes are not the only ones. A layout may carry:
 
 - `elements`: shapes, pictures and words drawn on every slide of the layout, over the
   master's and under the slide's own elements. They are ordinary elements (a code block
@@ -209,6 +232,10 @@ The twelve layouts of the built-in themes are not the only ones. A layout may ca
 - `background`: what fills a slide of the layout that has no background of its own
   (a slide's own background wins).
 - `hideMaster`, as before.
+
+The slots of the built-in designs have the roles `title`, `subtitle`, `body`, `body2`, `label`,
+`label2`, `image`, `caption`, `code`, `quote`, `number`, `table` and `chart`. The last two hold the
+place of a table and a chart: adding one to the slide puts it there.
 
 A slot a person made takes the role it is given (`title`, `subtitle`, `body`, `text`,
 `image`, `caption`; a second of a kind is `body2`, `image2` ...). Its look is a named text
@@ -224,7 +251,8 @@ the boxes away again and adds the slots the slide lacks.
 The editor saves a slide as a layout (`save_layout`), designs a layout on a slide made
 of it (`set_layout_design`), and renames, copies, orders, deletes (`delete_layout`, the
 slides that use it move to another layout) and imports layouts (`import_layouts`). Applying a
-built-in theme (`apply_theme`) keeps the layouts a person made after the theme's own twelve.
+built-in theme (`apply_theme`) keeps the layouts a person made after the theme's own; one of them whose name the new theme
+has as well gets a number after its name (`agenda-2`), and its slides go with it.
 
 A layout copied from a host's layout library (Kasten's *My layouts*) carries `"x-library": { "id": "L-…" }`, the id
 of the library entry it is a copy of; the host uses it to offer "Update from library". It is a field like any the
@@ -324,7 +352,10 @@ The types:
 
 - **`text`**: a text box; `text` holds the words.
 - **`shape`**: a PowerPoint preset (`rect`, `roundRect`, `ellipse`, `triangle`,
-  `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...), optionally with text.
+  `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...), optionally with text. `adjust` holds the
+  numbers that set the shape's own proportions, as PowerPoint writes them and in its order
+  (`blockArc`: where the arc starts and ends in 60,000ths of a degree, and its thickness in
+  100,000ths); without it the preset has its usual form.
 - **`line`**: a free line or arrow, from the box's top left to its bottom right.
 - **`connector`**: a line attached to two elements' sides (`from`, `to`); its
   box always follows them.
@@ -417,6 +448,14 @@ A list item can also say how its marker looks and where it sits:
   first starts from there (negative hangs the marker out), in slide units. The
   level and the room the marker needs decide when they are left out.
 
+A bullet is drawn as a small shape (a disc, a ring, a square, a triangle, a tick or a line) sized
+by the words beside it, not as a letter of the font, so it is the same on every computer and in
+every export. PowerPoint gets it as a character at the size that looks the same.
+
+A run with a `field` shows something that the slide knows: `slideNumber`, `date`, `deckTitle` (the
+name of the deck), `sectionTitle` (the name of the section the slide is in) and `stepLabel`. The
+words of the run stand in where a reader does not know the field.
+
 A paragraph with no words holds one empty run, `{ "t": "" }`, and that run's
 `size`, `color` and the other settings are the paragraph's mark: they say how
 tall its line is and how large its marker is, and words typed there take them.
@@ -430,6 +469,11 @@ absent) with `columnGap` between them in slide units; PowerPoint gets `numCol` a
 `spcCol`. A group made from a Mermaid flowchart (`add_mermaid`) keeps the text it was
 drawn from in a field `mermaid`, so the chart can be edited as text and laid out again
 (`update_mermaid`).
+
+A text with `fit: shrink` becomes smaller a step at a time, a title as well as a body, and never
+smaller than the `minSize` of its style. What does not fit then is too much for one slide: lint says
+so and the editor offers to split it (`split_slide`), which moves the second half of a list or of a
+table's rows to a new slide after it, under the same title.
 
 Operations accept Markdown and turn it into runs; the file always holds runs.
 
@@ -516,7 +560,7 @@ composite looks the same in each.
 
 | `type` | Fields, besides the common ones | Drawn as |
 | --- | --- | --- |
-| `code` | `code`, `language`, `theme` (`dark` or `light`), `lineNumbers`, `firstLine`, `focus`, `fontSize` | A rounded panel of monospace text coloured by syntax. |
+| `code` | `code`, `language`, `theme` (`dark` or `light`), `lineNumbers`, `firstLine`, `focus`, `fontSize` | A panel of monospace text coloured by syntax. With no `theme` it is dark, or light in a light theme whose `parts` are calm. |
 | `math` | `latex`, `inline`, `color`, `fontSize` | One picture of the formula. |
 | `chat` | `messages`: `role` (`system`, `user`, `assistant`, `toolCall`, `toolResult`) and `text` | A bubble for each message. |
 | `token-probs` | `tokens`, `next` (`token` and `p`), `chosen` | Chips for the words so far and a bar for each likely next token. |
@@ -641,6 +685,13 @@ writes the LaTeX as italic text, centred in the box, and adds a warning.
   number pattern: `0` and `#` are digits, a comma groups thousands, a `%` makes a share, and
   other characters are written as they are (`#,##0`, `0.0`, `$#,##0.00`, `0%`); it is used on
   the axis and on the marks. The titles of the axes are parts numbered after all the others.
+  In a theme whose `parts` are calm a chart has one accent and greys, few grid lines, and the
+  numbers on the marks in place of an axis when there is room; two or three lines have their names
+  at their ends in place of a legend; `spec.highlight` (from 0) names the series, or in a chart of
+  one series the column or slice, that takes the accent. A round chart is a ring there, with one
+  slice in the accent.
+  A PowerPoint file gets a real chart with its workbook, in the same colours; a scatter chart goes
+  out as shapes.
 - **`timer`**: `seconds` (up to 24 hours less a second) is drawn as `m:ss` or
   `h:mm:ss`, with `label` over it. `autostart` is kept for a presentation that counts
   down; the editor does not offer a timer yet, so it is made by a file or an assistant.
@@ -663,6 +714,26 @@ The `poster` of an `embed` or a `video` is a picture with `"fit": "cover"`, so a
 still that is not the shape of the box fills it without being stretched, on the
 slide and in PowerPoint alike. The words on a panel without a poster are set at
 14 points or more wherever the box has room for them.
+
+### Tables
+
+A `table` has `columns` (widths), `rows` of `cells`, `headerRow` and a `tableStyle`: a `preset`
+(`lines`, `grid`, `rules`, `minimal` and the rest), `bandedRows`, `firstColumn`, `lastRow`, and
+`highlightColumn` and `highlightRow` (from 0) for the one column or row to look at. A table in a
+calm theme that names no style has thin lines under its rows, and a column of figures is set to
+the right. A row is as tall as its share of the box, or as its words need: it takes room from the
+rows that have some to spare, and when there is none the table reaches past its box rather than cut
+a word, which lint reports.
+
+### Ready-made parts
+
+`add_part { slide, part, items }` puts an `agenda`, a `timeline`, `steps`, a `comparison`, a
+`two-by-two`, a `team`, a `quote` or a `key-number` under the title. Each item has a `title` and a
+`text`. A part is not a composite: it is a group of text boxes, thin lines and picture slots, so
+everything in it can be changed by hand and a file of it needs nothing new.
+`rearrange_slide { slide, look }` shows the words that are on a slide in another way: as steps, a
+timeline, a comparison, a two by two, columns, a table, a key number, a quotation, or beside, under or
+over a larger picture. Both are one step of undo.
 
 ### A page at the size of a window
 

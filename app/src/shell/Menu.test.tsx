@@ -99,6 +99,16 @@ describe("a menu from the keyboard", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("starts on the first entry that can be chosen", () => {
+    render(
+      <Menu label="Day" items={[{ label: "Today", disabled: true, onSelect: () => {} }, { label: "Calendar", onSelect: () => {} }]}>
+        •••
+      </Menu>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Day" }), { detail: 0 });
+    expect(document.activeElement?.textContent).toContain("Calendar");
+  });
+
   it("gives focus back to its button on Escape", async () => {
     render(<Menu label="Actions" items={items([])}>…</Menu>);
     const button = screen.getByRole("button", { name: "Actions" });

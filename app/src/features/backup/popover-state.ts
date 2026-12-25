@@ -3,13 +3,8 @@
 
 import { create } from "zustand";
 
-import { useShell } from "../../lib/store";
-import { openSettingsAt } from "../workspace/views/settings/jump";
 
 export const useBackupPopover = create<{ open: boolean }>()(() => ({ open: false }));
 
-/** Shows how the backup stands and what there is to choose. Focus mode has no status bar: there it is the same part of Settings. */
-export function showBackup(): void {
-  if (useShell.getState().focusMode) openSettingsAt({ group: "backup" });
-  else useBackupPopover.setState({ open: true });
-}
+/** Shows how the backup stands and what there is to choose: at the status bar, or at the window's foot when there is none (shell/StatusAway.tsx). */
+export const showBackup = (): void => useBackupPopover.setState({ open: true });

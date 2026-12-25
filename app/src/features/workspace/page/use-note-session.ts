@@ -13,12 +13,14 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
+import { noteAt } from "../tree";
 import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt, leftIn } from "./left-at";
 import { flushOpenPage, heldOpen, pageView, passTyping, registerPage, shareSaved, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { saveStates, type SaveStates } from "./save-state";
 import { forgetLegacy, keepUnsaved, legacyUnsavedFor, setAside, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
+import { rememberTitle } from "./value-steps";
 
 export interface LoadedNote {
   note: NoteFile;
@@ -156,6 +158,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           // Typing that still waits to be written follows the note to its new path (it is written next, and
           // forgotten then), so a crash between the rename and that write loses nothing.
           keepTyping(next.keeps, next.currentHash);
+          rememberTitle(noteAt(useWorkspace.getState().notes, from), renamed.note.meta);
           void useWorkspace.getState().renamed(from, renamed);
         },
         onUnsaved: (body, hash) => keepTyping(body, hash),

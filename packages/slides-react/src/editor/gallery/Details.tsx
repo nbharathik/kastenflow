@@ -47,7 +47,7 @@ export function Details({
       const changed = await host.setImageMeta?.(image.path, edit);
       if (changed) onChange(changed);
     } catch (error) {
-      host.notify?.(error instanceof Error ? error.message : String(error));
+      host.notify?.(error instanceof Error ? error.message : String(error), "failed");
       setCaption(image.caption ?? "");
       setTags((image.tags ?? []).join(", "));
       setKey(image.citationKey ?? "");

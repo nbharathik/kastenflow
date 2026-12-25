@@ -52,6 +52,9 @@ function anyRecord(): boolean {
   }
 }
 
+/** What is kept for the open vault. */
+export const kept = (): Saved | null => (open ? readSaved(open) : null);
+
 /** Keeps `patch` for the open vault; without one there is nothing to keep it for. */
 export function keep(patch: Saved): void {
   if (!open) return;

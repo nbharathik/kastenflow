@@ -74,15 +74,28 @@ impl Kasten {
         let mut ids: HashMap<String, String> = HashMap::new();
         let mut metas: Vec<NoteMeta> = Vec::new();
         let mut links: Vec<(usize, String)> = Vec::new();
+        if let Some(history) = self.history.get() {
+            let left_out = self.in_no_backup(history);
+            report.problems.extend(left_out.iter().map(|file| {
+                problem(
+                    "left-out",
+                    Some(&file.path),
+                    format!("It is in no entry of history and no backup: {}", file.why),
+                )
+            }));
+        }
         for file in self.vault.files(".md")? {
             report.notes += 1;
-            let Ok(text) = fs::read_to_string(root.join(&file.path)) else {
-                report.problems.push(problem(
-                    "unreadable",
-                    Some(&file.path),
-                    "Not readable as UTF-8 text",
-                ));
-                continue;
+            let text = match super::unlisted::text_or_why(root, &file) {
+                Ok(text) => text,
+                Err(why) => {
+                    report.problems.push(problem(
+                        "unreadable",
+                        Some(&file.path),
+                        format!("It is in no list and no search: {why}"),
+                    ));
+                    continue;
+                }
             };
             let parts = split(&text);
             if let Err(why) = check_yaml(parts.prefix) {

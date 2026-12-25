@@ -1,4 +1,4 @@
-// The health page (Settings → History and backup): how the vault stands, in
+// The health page (Settings → Privacy and safety): how the vault stands, in
 // sections, with what to look at under each. Looking changes nothing: it reads
 // the health report and the lists the window already holds. "Check now" reads
 // every file (the core's check); a repair is shown first, and done only when

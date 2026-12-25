@@ -15,8 +15,9 @@ use super::Ctx;
 use super::build::{ParaExt, Parts, RunExt, StyleExt, filled, insets, para, run, shown, text_of};
 use super::geom::{inset, right, sane};
 use super::measure::{MONO_EM, columns, fit_pt, size_or};
-use crate::model::{Align, CodeEl, Element, Paragraph, VAlign};
+use crate::model::{Align, CodeEl, CodeTheme, Element, Paragraph, VAlign};
 use crate::resolve::Rect;
+use crate::themes::is_dark;
 use crate::units::points_to_units;
 use highlight::{Tok, highlight};
 use palette::{Kind, Palette, palette};
@@ -113,9 +114,15 @@ fn line_paragraph(tokens: &[Tok], size: f64, palette: &Palette) -> Paragraph {
     para(runs).style("code").spacing(LINE)
 }
 
+/// The look of code that does not name one: in a calm light theme it is light too, so that it does not
+/// weigh more than the rest of the slide. Every other theme keeps the dark panel.
+fn ground(cx: &Ctx) -> Option<CodeTheme> {
+    (cx.theme.is_calm() && !is_dark(&cx.theme.colors)).then_some(CodeTheme::Light)
+}
+
 pub fn expand(cx: &Ctx, element: &CodeEl) -> Vec<Element> {
     let rect = sane(cx.rect);
-    let palette = palette(element.theme.as_ref());
+    let palette = palette(element.theme.as_ref().or(ground(cx).as_ref()));
     let source = source_lines(&element.code);
     let tokens = highlight(&element.language, &source);
     let widest = tokens
@@ -137,9 +144,14 @@ pub fn expand(cx: &Ctx, element: &CodeEl) -> Vec<Element> {
     let plan = plan(rect, wanted, widest, source.len(), number_digits);
 
     let mut parts = Parts::new(cx.id, rect);
-    let panel = filled(palette.panel)
-        .radius(plan.radius)
-        .stroke(palette.border, 1.0);
+    // Where the design says how light code is, the panel is the design's own second ground.
+    let panel = if element.theme.is_none() && cx.theme.is_calm() {
+        filled("bg2").radius(3.0)
+    } else {
+        filled(palette.panel)
+            .radius(plan.radius)
+            .stroke(palette.border, 1.0)
+    };
     parts.shape("roundRect", rect, panel, None);
 
     // The numbers keep their place in the numbering when there are none, so the code's parts keep theirs.

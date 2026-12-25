@@ -1,12 +1,13 @@
 // Settings → Home: a switch for each section of the Home page, kept as the
 // same choice Customize on Home makes.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { HOME_DEFAULT, HOME_SECTIONS, homeSections } from "../../../home/sections";
 import { usePrefs } from "../../prefs";
-import { HomeSettings, ResetHome } from "./HomeSettings";
+import { HomeSettings } from "./HomeSettings";
+import { GroupPage } from "./SettingsPage";
 
 beforeEach(() => {
   localStorage.clear();
@@ -35,22 +36,13 @@ describe("Settings → Home", () => {
     expect(usePrefs.getState().homeSections).toBeNull();
   });
 
-  it("turns on one Home does not start with, and the header's button goes back to the usual", () => {
-    render(
-      <>
-        <HomeSettings />
-        <ResetHome />
-      </>,
-    );
-    const reset = screen.getByRole("button", { name: "Back to the usual" }) as HTMLButtonElement;
-    expect(reset.disabled).toBe(true);
-    const extra = HOME_SECTIONS.find((s) => !HOME_DEFAULT.includes(s.id));
-    if (!extra) return;
-    fireEvent.click(toggle(extra.label));
-    expect(homeSections(usePrefs.getState().homeSections)).toContain(extra.id);
-    expect(reset.disabled).toBe(false);
-    act(() => reset.click());
-    expect(usePrefs.getState().homeSections).toBeNull();
-    expect(toggle(extra.label).checked).toBe(false);
+  it("goes back to the usual sections and order with the group", async () => {
+    usePrefs.setState({ homeSections: [...HOME_DEFAULT].reverse() });
+    render(<GroupPage group="sidebar" flash={null} open={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reset this group" }));
+    expect(within(screen.getByRole("dialog")).getByText("The order of Home’s sections")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Reset" })));
+    await waitFor(() => expect(usePrefs.getState().homeSections).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Reset this group" })).toBeNull());
   });
 });

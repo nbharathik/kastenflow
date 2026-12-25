@@ -159,7 +159,7 @@ describe("the editor's own way of presenting", () => {
     const notify = vi.fn();
     defaultActions(session(), host({ openPresenter: async () => null, notify })).present?.("start", { presenter: true });
     await until(ready);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining("presenter view could not be opened"));
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("presenter view could not be opened"), "failed");
     expect(presenting()).toBe(true);
   });
 

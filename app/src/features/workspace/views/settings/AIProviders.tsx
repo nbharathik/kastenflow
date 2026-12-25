@@ -6,7 +6,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { takeProvidersJump } from "../../../chat/actions";
 import { useChat } from "../../../chat/store";
 import { isKeyed, type ChatKind, type ChatProvider, type ProviderCheck } from "../../../chat/types";
 import { Button, IconButton } from "../../../../ui/Button";
@@ -14,7 +13,7 @@ import { Icon } from "../../../../ui/Icon";
 import { AgentLimits } from "./AgentLimits";
 import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
-import { ConnectionReport } from "./ConnectionReport";
+import { leavesOnEscape } from "./drafts";
 import { Block, Group, Row } from "./parts";
 import { ProviderForm } from "./ProviderForm";
 import { CheckResult } from "./providers/CheckResult";
@@ -37,14 +36,12 @@ export function AIProviders() {
 
   useEffect(() => {
     void useChat.getState().loadProviders();
-    // "Set up in Settings → AI providers" in the chat opens Settings here: this group is open now.
-    takeProvidersJump();
   }, []);
 
   const names = providers?.map((p) => p.name) ?? [];
   return (
     <>
-      <Group title="AI providers">
+      <Group title="AI providers" sub>
         <Block id="ai.providers">
           {problem && (
             <Row label="The providers could not be read" detail={problem}>
@@ -87,7 +84,6 @@ export function AIProviders() {
       </Group>
       <ChatPanelSettings />
       <AgentLimits />
-      <ConnectionReport />
     </>
   );
 }
@@ -135,7 +131,7 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
     : `${KINDS[provider.kind]} · ${provider.model} · ${provider.hasKey ? "Key in your system keychain" : "No key stored"}`;
   if (removing) {
     return (
-      <div role="alertdialog" aria-label={`Remove ${provider.name}?`} className="kasten-set-ask" onKeyDown={(e) => e.key === "Escape" && onRemove(false)}>
+      <div role="alertdialog" aria-label={`Remove ${provider.name}?`} className="kasten-set-ask" onKeyDown={leavesOnEscape(() => onRemove(false))}>
         <div className="min-w-0 flex-1">
           <div className="text-14 font-medium">Remove “{provider.name}”?</div>
           <div className="mt-0.5 text-13 text-muted">

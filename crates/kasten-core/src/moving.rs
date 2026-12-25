@@ -200,7 +200,12 @@ fn file_into(
             continue;
         }
         let name = item.path.rsplit('/').next().unwrap_or(&item.path);
-        let target = free_path_besides(vault, &dir, name.trim_end_matches(".md"), &planned);
+        let target = free_path_besides(
+            vault,
+            &dir,
+            crate::note_name::note_stem(name).unwrap_or(name),
+            &planned,
+        );
         let files = (vault.path_of(&item.path)?, vault.path_of(&target)?);
         planned.insert(target.clone());
         plan.push((item.path.clone(), target, files));
@@ -252,7 +257,7 @@ fn leave_parent(vault: &Vault, rel: &str) -> Result<()> {
 /// stays.
 fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
     let path = vault.path_of(rel)?;
-    let text = fs::read_to_string(&path)?;
+    let text = crate::note_text::read(&path)?;
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let parts = split(&text);
     let prefix = set_key(parts.prefix, "parent", id, eol);

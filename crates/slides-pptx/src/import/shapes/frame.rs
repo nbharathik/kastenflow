@@ -139,6 +139,25 @@ pub fn half_turn_as_flips(f: Frame) -> Frame {
     }
 }
 
+/// A connector turned a quarter is one that sets off up or down, which a deck knows from the sides it
+/// joins: its frame is the box it is seen in, mirrored to match, without the turn.
+pub fn quarter_turn_undone(f: Frame) -> Frame {
+    let half = (f.rot - 270.0).abs() < 0.01;
+    if !half && (f.rot - 90.0).abs() >= 0.01 {
+        return f;
+    }
+    let (cx, cy) = f.centre();
+    Frame {
+        x: round2(cx - f.h / 2.0),
+        y: round2(cy - f.w / 2.0),
+        w: f.h,
+        h: f.w,
+        rot: 0.0,
+        flip_h: f.flip_v == half,
+        flip_v: f.flip_h != half,
+    }
+}
+
 /// A frame carried out through a stack of groups, the innermost last in `groups`.
 pub fn place(groups: &[GroupXf], frame: Frame) -> Frame {
     groups.iter().rev().fold(frame, |f, g| through(g, f))

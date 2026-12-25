@@ -82,25 +82,29 @@ fn in_stamp(when: &str, original: &str) -> String {
     format!(".trash/{when}/{original}")
 }
 
-fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) -> Result<()> {
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
+/// The files below `dir` that the trash lists. A folder that cannot be read
+/// hides nothing but itself.
+fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = format!("{rel}/{name}");
-        let kind = entry.file_type()?;
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
         if kind.is_dir() {
             // A smart page's folder is not a list of pages: it comes and goes with its page.
             if !crate::companions::in_folder(&format!("{path}/x")) {
-                walk(&entry.path(), &path, out)?;
+                walk(&entry.path(), &path, out);
             }
         } else if kind.is_file()
-            && (KINDS.iter().any(|ext| name.ends_with(ext))
+            && (KINDS
+                .iter()
+                .any(|ext| crate::note_name::ends_in(&name, ext))
                 || crate::collections::is_path(path.trim_start_matches('/')))
         {
             out.push(path.trim_start_matches('/').to_owned());
         }
     }
-    Ok(())
 }
 
 /// A trashed file's title: a note's, a board's, a deck's, a diagram's, a
@@ -139,7 +143,7 @@ fn title_of(stamp_dir: &Path, original: &str, meta: Option<&NoteMeta>) -> String
 /// A trashed note's metadata, by its original path. One that cannot be read
 /// has the metadata of an empty one, so it is still listed.
 fn meta_in(stamp_dir: &Path, original: &str) -> NoteMeta {
-    let text = fs::read_to_string(stamp_dir.join(original)).unwrap_or_default();
+    let text = crate::note_text::read(&stamp_dir.join(original)).unwrap_or_default();
     meta_for(original, &text, 0)
 }
 
@@ -147,10 +151,10 @@ fn meta_in(stamp_dir: &Path, original: &str) -> NoteMeta {
 fn notes_of(vault: &Vault, when: &str) -> Result<Vec<NoteMeta>> {
     let stamp_dir = vault.root().join(".trash").join(when);
     let mut files = Vec::new();
-    walk(&stamp_dir, "", &mut files)?;
+    walk(&stamp_dir, "", &mut files);
     Ok(files
         .iter()
-        .filter(|original| original.ends_with(".md"))
+        .filter(|original| crate::note_name::is_note(original))
         .map(|original| meta_in(&stamp_dir, original))
         .collect())
 }
@@ -163,7 +167,8 @@ pub fn read_trashed(vault: &Vault, trashed: &str) -> Result<String> {
         .and_then(|rest| rest.split_once('/'))
         .is_some_and(|(stamp, rel)| {
             !stamp.is_empty()
-                && (KINDS.iter().any(|ext| rel.ends_with(ext)) || crate::collections::is_path(rel))
+                && (KINDS.iter().any(|ext| crate::note_name::ends_in(rel, ext))
+                    || crate::collections::is_path(rel))
         });
     if !inside {
         return Err(Error::InvalidPath(trashed.to_owned()));
@@ -172,7 +177,7 @@ pub fn read_trashed(vault: &Vault, trashed: &str) -> Result<String> {
     if !path.is_file() {
         return Err(Error::NotFound(trashed.to_owned()));
     }
-    Ok(fs::read_to_string(path)?)
+    Ok(crate::note_text::read(&path)?)
 }
 
 /// Every note, board, deck and project in the trash, most recently trashed
@@ -185,10 +190,13 @@ pub fn list_trash(vault: &Vault) -> Result<Vec<Trashed>> {
         return Ok(vec![]);
     }
     let mut out = Vec::new();
-    for stamp in fs::read_dir(&root)? {
-        let stamp = stamp?;
-        if stamp.file_type()?.is_dir() {
+    for stamp in fs::read_dir(&root)?.flatten() {
+        if stamp.file_type().is_ok_and(|kind| kind.is_dir()) {
             let when = stamp.file_name().to_string_lossy().into_owned();
+            if fs::read_dir(stamp.path()).is_err() {
+                vault.note_unread(format!(".trash/{when}"));
+                continue;
+            }
             list_stamp(vault, &stamp.path(), &when, &mut out)?;
         }
     }
@@ -203,11 +211,11 @@ pub fn list_trash(vault: &Vault) -> Result<Vec<Trashed>> {
 /// The rows of one trash folder, `.trash/<when>`.
 fn list_stamp(vault: &Vault, dir: &Path, when: &str, out: &mut Vec<Trashed>) -> Result<()> {
     let mut paths = Vec::new();
-    walk(dir, "", &mut paths)?;
+    walk(dir, "", &mut paths);
     let files: Vec<(String, Option<NoteMeta>)> = paths
         .into_iter()
         .map(|original| {
-            let meta = original.ends_with(".md").then(|| meta_in(dir, &original));
+            let meta = crate::note_name::is_note(&original).then(|| meta_in(dir, &original));
             (original, meta)
         })
         .collect();

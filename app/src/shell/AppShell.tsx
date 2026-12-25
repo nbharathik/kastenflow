@@ -8,14 +8,17 @@ import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
-import { useKeyLabel, withKey } from "../features/shortcuts/store";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
+import { useActivityWatch } from "../features/health/activity-now";
+import { useBackupWatch } from "../features/backup/use-backup-status";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
+import { inTauri } from "../lib/api";
+import { Button } from "../ui/Button";
 import { useWorkspace } from "../features/workspace/store";
 import { connectVault, type Connection } from "../features/workspace/vault";
 import { useShell } from "../lib/store";
@@ -33,6 +36,8 @@ import { useRunGeneratorsForAgents } from "../features/slides/generator/listener
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
+import { useVaultSwitch } from "../features/vaults/switch";
+import { useSettingsJump } from "../features/workspace/views/settings/jump";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
@@ -48,11 +53,14 @@ import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
 import { useUpdatesAtStart } from "../features/updates/start";
-import { Sidebar } from "./Sidebar";
+import { useSidebarShown } from "./sidebar/shown";
+import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
-import { preloadViews } from "./lazy-views";
+import { preloadViews, SettingsWindow } from "./lazy-views";
 import { Announcer } from "./Announcer";
+import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
 // The chat's code loads when it is first opened, and What's new when a
@@ -87,6 +95,7 @@ const loadPalette = () => import("../features/workspace/overlays/Palette").then(
 const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
+const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -111,10 +120,12 @@ export interface AppShellProps {
 }
 
 export function AppShell({ connect = connectVault }: AppShellProps) {
-  const sidebarOpen = useShell((s) => s.sidebarOpen);
+  const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const settingsOpen = useSettingsJump((s) => s.open);
+  const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
@@ -137,7 +148,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const settingUpBackup = useBackupWizard((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
+  const noStatusBar = useNoStatusBar();
   useGlobalShortcuts();
+  useActivityWatch();
+  useBackupWatch();
   useWindowTitle();
   useWeeklyCheck();
   useFileDropGuard();
@@ -206,9 +220,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </button>
       )}
       <div className="flex min-h-0 flex-1">
-        {sidebarOpen && !focusMode && !choosing && <Sidebar />}
+        {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
-          {focusMode && <FocusBar />}
+          {focusMode && ready && !choosing && !problem && <LeaveFocus />}
           {!ready ? (
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
           ) : choosing ? (
@@ -245,10 +259,22 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           )}
         </main>
       </div>
-      {!focusMode && <StatusBar />}
+      {!noStatusBar && <StatusBar />}
+      <StatusLists />
       {paletteOpen && (
         <Suspense fallback={null}>
           <Palette />
+        </Suspense>
+      )}
+      {/* Only over an open vault: the first-run screen has nothing to set yet. */}
+      {settingsOpen && ready && !choosing && !problem && (
+        <Suspense fallback={null}>
+          <SettingsWindow />
+        </Suspense>
+      )}
+      {switching && (
+        <Suspense fallback={null}>
+          <SwitchVault />
         </Suspense>
       )}
       {shortcutsOpen && (
@@ -334,26 +360,22 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   );
 }
 
-function FocusBar() {
-  const key = useKeyLabel("focus");
-  return (
-    <div className="group flex h-8 shrink-0 items-center justify-end px-3">
-      <button
-        type="button"
-        onClick={useShell.getState().toggleFocus}
-        className="rounded px-2 py-0.5 text-12 text-muted opacity-0 transition-opacity hover:bg-line/50 group-hover:opacity-100 focus:opacity-100"
-      >
-        {withKey("Exit focus mode", key)}
-      </button>
-    </div>
-  );
-}
-
 function Problem({ text }: { text: string }) {
   return (
     <section className="mx-auto mt-24 max-w-md px-6 text-center">
       <h1 className="text-20 font-semibold">No vault open</h1>
       <p className="mt-2 text-14 text-muted">{text}</p>
+      <div className="mt-5 flex justify-center gap-2">
+        {/* Everything is read again from the start: a drive that is back, a file put right. */}
+        <Button tone="primary" onClick={() => location.reload()}>
+          Try again
+        </Button>
+        {inTauri() && (
+          <Button icon="folder" onClick={() => useWorkspace.setState({ choosing: true })}>
+            Choose a vault
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

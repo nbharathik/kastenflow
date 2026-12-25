@@ -19,4 +19,10 @@ dimmedOpacity: number, highlight: Highlight,
  * The layout a new slide starts from when the person asked for "my default layout"; the
  * blank layout when absent or when the deck has no layout of that name.
  */
-newSlideLayout?: string | null, };
+newSlideLayout?: string | null, 
+/**
+ * How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one
+ * accent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from
+ * before there was a choice, whose parts keep the look they had.
+ */
+parts?: string | null, };

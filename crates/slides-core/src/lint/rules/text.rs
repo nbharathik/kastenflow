@@ -2,7 +2,8 @@
 //! read, and whether there are too many.
 
 use crate::model::{Element, TextFit};
-use crate::text_fit::MIN_SCALE;
+use crate::table_fit;
+use crate::text_fit::least_height;
 
 use super::super::geometry::units;
 use super::super::model::Measures;
@@ -58,11 +59,27 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
         };
         let area_w = m.area_width.unwrap_or(rect.w);
         let area_h = m.area_height.unwrap_or(rect.h);
+        let theme = &scene.deck.theme;
+        // A table is as tall as its rows, which grow with their words.
+        let grown = match leaf.el {
+            Element::Table(t) => Some(
+                table_fit::rows(theme, t, rect.w, rect.h)
+                    .iter()
+                    .sum::<f64>(),
+            ),
+            _ => None,
+        };
         // A box that shrinks its words to fit is only too small when even the smallest size does not fit them,
         // and one that grows to fit them is never too small.
-        let tall = match leaf.el.text().and_then(|t| t.fit.as_ref()) {
-            Some(TextFit::Resize) => false,
-            Some(TextFit::Shrink) => m.text_height * MIN_SCALE > area_h * slack + 1e-6,
+        let shrinks = leaf.el.text().filter(|t| t.fit == Some(TextFit::Shrink));
+        let tall = match (leaf.el.text().and_then(|t| t.fit.as_ref()), shrinks, grown) {
+            (_, _, Some(grown)) => grown > area_h * SLACK + 1e-6,
+            (Some(TextFit::Resize), ..) => false,
+            (_, Some(text), _) => {
+                let base = parts(scene, leaf).into_iter().next().map(|p| p.base);
+                let base = base.as_deref().unwrap_or("body");
+                least_height(theme, base, text, area_w, m.text_height) > area_h * slack + 1e-6
+            }
             _ => m.text_height > area_h * slack + 1e-6,
         };
         let wide = m.text_width > area_w * slack + 1e-6;
@@ -74,7 +91,7 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
         if tall {
             what.push(format!(
                 "{maybe}needs {} units of height but its box is {} tall",
-                units(m.text_height),
+                units(grown.unwrap_or(m.text_height)),
                 units(area_h)
             ));
         }
@@ -85,7 +102,24 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
                 units(area_w)
             ));
         }
-        let worst = (m.text_height / area_h.max(1.0)).max(m.text_width / area_w.max(1.0));
+        if tall && shrinks.is_some() && theme.is_calm() {
+            // The words are already as small as this deck sets them, so there is one thing left to do.
+            sink.add(Found {
+                rule: "text-overflow",
+                order: leaf.z + 1,
+                key: leaf.owner.map_or(leaf.el.id(), |o| o.id),
+                rank: -m.text_height / area_h.max(1.0),
+                element: Some(element_of(scene, leaf.unit)),
+                message: format!(
+                    "This is too much for one slide: the words in {} do not fit even at the smallest size.",
+                    describe_leaf(leaf)
+                ),
+                hint: "Split the slide in two, or say less and keep the rest for the notes.",
+            });
+            continue;
+        }
+        let worst =
+            (grown.unwrap_or(m.text_height) / area_h.max(1.0)).max(m.text_width / area_w.max(1.0));
         sink.add(Found {
             rule: "text-overflow",
             order: leaf.z + 1,

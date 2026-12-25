@@ -306,6 +306,10 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| set_tag_views(l, a))
         }
+        "rename_tag" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_tag(l, a))
+        }
         "set_view_order" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| set_view_order(l, a))

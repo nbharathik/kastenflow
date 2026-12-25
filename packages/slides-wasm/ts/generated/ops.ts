@@ -11,6 +11,7 @@ import type { AddLayout } from "./AddLayout";
 import type { AddMermaid } from "./AddMermaid";
 import type { AddPageContents } from "./AddPageContents";
 import type { AddPageSlides } from "./AddPageSlides";
+import type { AddPart } from "./AddPart";
 import type { AddSection } from "./AddSection";
 import type { AddSlide } from "./AddSlide";
 import type { AddSlides } from "./AddSlides";
@@ -23,6 +24,7 @@ import type { AddedLayout } from "./AddedLayout";
 import type { AddedMermaid } from "./AddedMermaid";
 import type { AddedPageContents } from "./AddedPageContents";
 import type { AddedPageSlides } from "./AddedPageSlides";
+import type { AddedPart } from "./AddedPart";
 import type { AddedReply } from "./AddedReply";
 import type { AddedSlide } from "./AddedSlide";
 import type { AddedSlides } from "./AddedSlides";
@@ -66,6 +68,8 @@ import type { PageSize } from "./PageSize";
 import type { PasteElements } from "./PasteElements";
 import type { PatchElements } from "./PatchElements";
 import type { PutSlide } from "./PutSlide";
+import type { RearrangeSlide } from "./RearrangeSlide";
+import type { RearrangedSlide } from "./RearrangedSlide";
 import type { RemoveSection } from "./RemoveSection";
 import type { RenameSection } from "./RenameSection";
 import type { ReorderElements } from "./ReorderElements";
@@ -105,6 +109,8 @@ import type { SetTableStyle } from "./SetTableStyle";
 import type { SetText } from "./SetText";
 import type { SetTitle } from "./SetTitle";
 import type { SetTransition } from "./SetTransition";
+import type { SplitOutput } from "./SplitOutput";
+import type { SplitSlide } from "./SplitSlide";
 import type { TableSize } from "./TableSize";
 import type { TransformElements } from "./TransformElements";
 import type { UngroupElement } from "./UngroupElement";
@@ -152,6 +158,9 @@ export interface OpMap {
   set_notes: { input: SetNotes; output: null };
   set_background: { input: SetBackground; output: null };
   add_elements: { input: AddElements; output: AddedElements };
+  add_part: { input: AddPart; output: AddedPart };
+  rearrange_slide: { input: RearrangeSlide; output: RearrangedSlide };
+  split_slide: { input: SplitSlide; output: SplitOutput };
   add_diagram: { input: AddDiagram; output: AddedDiagram };
   add_mermaid: { input: AddMermaid; output: AddedMermaid };
   update_mermaid: { input: UpdateMermaid; output: AddedMermaid };
@@ -241,6 +250,9 @@ export const OP_NAMES = [
   "set_notes",
   "set_background",
   "add_elements",
+  "add_part",
+  "rearrange_slide",
+  "split_slide",
   "add_diagram",
   "add_mermaid",
   "update_mermaid",

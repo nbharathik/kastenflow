@@ -6,12 +6,19 @@ import { create } from "zustand";
 
 import type { UndoAction } from "./undo";
 
-/** A notice's button. One called "Undo" is also a step of the window's undo (undo.ts), so it may say when it no longer fits. */
-export interface NoticeAction extends UndoAction {
+/** A notice's button. */
+export interface PlainAction {
   label: string;
-  /** The step it already is there. */
+  run: () => unknown;
+  /** The step of the window's undo that it already is. */
   step?: number;
 }
+/** "Undo", which is also a step of the window's undo (undo.ts): it says whether it worked, and may say when it no longer fits. */
+export interface UndoNotice extends UndoAction {
+  label: "Undo";
+  step?: undefined;
+}
+export type NoticeAction = PlainAction | UndoNotice;
 
 /** The rest of a notice: `"failed"` for something that went wrong, an action, or both with what lies behind them. */
 export interface NoticeMore {
@@ -25,6 +32,9 @@ export interface NoticeMore {
 }
 export type NoticeHow = "failed" | NoticeAction | NoticeMore;
 
+/** Holds a button called "Undo" to saying whether it worked: as any button it could give back nothing, and then nobody would know. */
+export type Answered<H> = H & (H extends { label: "Undo"; step?: undefined } ? UndoNotice : H extends { action: { label: "Undo"; step?: undefined } } ? { action: UndoNotice } : unknown);
+
 export interface Toast {
   id: number;
   text: string;
@@ -32,7 +42,8 @@ export interface Toast {
   at?: number;
   failed?: boolean;
   details?: string;
-  action?: { label: string; run: () => unknown };
+  /** An "Undo" is the button of its step by the time it is shown (store.ts). */
+  action?: PlainAction;
   /** The step of the window's undo its action takes back. */
   step?: number;
 }
@@ -47,7 +58,7 @@ export function noticeOf(id: number, text: string, how: NoticeHow | undefined, a
   const more: NoticeMore = how === undefined ? {} : how === "failed" ? { failed: true } : "label" in how ? { action: how } : how;
   const { again } = more;
   const action = more.action ?? (again && { label: "Try again", run: again });
-  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(action ? { action } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
+  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(action ? { action: action as PlainAction } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
 }
 
 /** The notices on show with `next` added. A failure said again takes the place of the first time. Past three, the oldest

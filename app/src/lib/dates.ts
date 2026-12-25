@@ -3,7 +3,10 @@
 // Formatters made once: toLocaleDateString makes one per call, which is slow
 // across the thousands of journal titles the palette and sidebar show.
 const LONG_DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+/** How a day and a time of day are written; `own-days.ts` reads the same back. */
+export const DATE_STYLE = { day: "numeric", month: "short", year: "numeric" } as const;
+export const CLOCK_STYLE = { hour: "numeric", minute: "2-digit" } as const;
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, DATE_STYLE);
 
 export function isoDay(date: Date): string {
   const pad = (n: number, size = 2) => String(n).padStart(size, "0");
@@ -86,6 +89,12 @@ export function nearDay(day: string, today: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
+export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
+  const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));
+  return [from, to].map((day) => (near ? BRIEF : BRIEF_YEAR).format(dateOf(day))).join(" to ");
+}
+
 /** "Thursday, 24 September 2026" for a YYYY-MM-DD day. */
 export function longDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
@@ -140,7 +149,7 @@ export function stampDay(value: unknown): string {
   return day ? SHORT_DATE.format(dateOf(day)) : "";
 }
 
-const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const TIME = new Intl.DateTimeFormat(undefined, CLOCK_STYLE);
 
 /** How every view writes a date a note holds: "2 Oct 2026", with the time when
  * it has one; odd text as written. */
@@ -164,10 +173,9 @@ export function relativeTime(millis: number, now = Date.now()): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
   const days = daysBetween(isoDay(new Date(millis)), isoDay(new Date(now)));
-  if (days <= 0) {
-    const hours = Math.round(minutes / 60);
-    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  }
+  const hours = Math.round(minutes / 60);
+  // Shortly after midnight, an hour ago is still an hour ago.
+  if (days <= 0 || hours < 6) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
   return SHORT_DATE.format(new Date(millis));

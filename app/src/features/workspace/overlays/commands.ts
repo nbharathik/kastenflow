@@ -6,7 +6,7 @@ import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
 import { dayOfPath } from "../../journal/feed";
-import { pickDay } from "../../journal/JournalBar";
+import { pickDay } from "../../journal/pick-day";
 import { commands as pluginCommands } from "../../../plugins/contributions";
 import { pluginManageCommands } from "../../../plugins/manage-commands";
 import { AGENT_MODE_COMMANDS } from "../../agents/commands";
@@ -36,7 +36,7 @@ import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
 import { showNotices } from "../notices";
-import { redoLast, undoLast, useUndo } from "../undo";
+import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
@@ -50,7 +50,9 @@ import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import type { Need } from "./needs";
+import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
+import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
 
@@ -131,7 +133,7 @@ export const COMMANDS: Command[] = [
   { id: "backup-github", label: "Open backup on GitHub", words: "backup repository web page browser", run: () => void import("../../backup/back-up-now").then((m) => m.openBackupOnGitHub(useVaultStatus.getState().status?.remote ?? null)) },
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
-  { id: "sidebar", label: "Show or hide the sidebar", run: () => shell().toggleSidebar() },
+  { id: "sidebar", label: "Show or hide the sidebar", run: () => toggleSidebar() },
   { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: () => shell().togglePanel(workspace().layout.focus) },
   { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => openHistory() },
   { id: "focus", label: "Focus mode", words: "zen distraction free", run: () => shell().toggleFocus() },
@@ -162,6 +164,7 @@ export const COMMANDS: Command[] = [
   // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
   { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
+  ...WINDOW_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,
   { id: "zoom-in", label: "Zoom in", words: "bigger larger scale magnify", run: () => void zoomBy(1).then(sayZoom) },
@@ -171,12 +174,10 @@ export const COMMANDS: Command[] = [
 
 /** Undo and redo by name, while there is something to take back or do again. */
 function undoCommands(): Command[] {
-  const { done, undone } = useUndo.getState();
-  const last = done.at(-1);
-  const next = undone.at(-1);
+  const { undo, redo } = nextSteps();
   return [
-    ...(last ? [{ id: "undo", label: `Undo: ${last.text}`, words: "take back revert last", run: () => void undoLast() }] : []),
-    ...(next ? [{ id: "redo", label: `Redo: ${next.text}`, words: "do again repeat undone", run: () => void redoLast() }] : []),
+    ...(undo ? [{ id: "undo", label: `Undo: ${undo.text}`, words: "take back revert last", run: () => void undoStep(undo.id) }] : []),
+    ...(redo ? [{ id: "redo", label: `Redo: ${redo.text}`, words: "do again repeat undone", run: () => void redoStep(redo.id) }] : []),
   ];
 }
 
@@ -255,6 +256,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
+      ["Ctrl+Shift+V", "Paste the words alone"],
+      ["Esc, then Tab", "Leave the text"],
     ],
   },
   {
@@ -281,12 +284,13 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ["# ## ### + space", "Headings"],
       ["- or 1. + space", "Lists"],
-      ["[] + space", "To-do"],
+      ["[] or [x] + space", "To-do, open or done"],
       ["> + space", "Toggle"],
       ['" + space', "Quote"],
       ["---", "Divider"],
       ["```", "Code block"],
-      ["-> <- =>", "→ ← ⇒"],
+      ["==words==", "Highlight"],
+      ["-> <- <-> =>", "→ ← ↔ ⇒"],
     ],
   },
   {

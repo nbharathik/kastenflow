@@ -6,7 +6,6 @@ import { useRef } from "react";
 
 import { DateField, type DateLeave } from "../../../../../ui/DateField";
 import { asText, isChecked } from "../../../../panel/properties/values";
-import { useWorkspace } from "../../../../workspace/store";
 import type { Move } from "../context";
 import { readableDate } from "../format";
 import type { TypeCellProps } from "./types";
@@ -36,8 +35,6 @@ function DateInput({ value, seed, label, save, finish }: Pick<TypeCellProps, "va
       className="kasten-table-input"
       onChange={save}
       onLeave={close}
-      // The cell closes with it, so it is said where it is still seen.
-      onUnread={(text) => useWorkspace.getState().toast(`“${text}” is no day that can be read, so nothing was saved`, "failed")}
     />
   );
 }

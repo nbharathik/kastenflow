@@ -1,4 +1,4 @@
-// The outer one of an animation's two frames. A frame may always lead itself to another address, and an address can carry words with it.
+// The outer one of the two frames of an animation or a code picture. A frame may always lead itself to another address, and an address can carry words with it.
 // What a frame inside another one may open is up to the outer one's policy, and this policy allows no address at all. So the program
 // runs in the inner frame, and this page does nothing but hand messages through.
 (() => {
@@ -61,7 +61,7 @@
   };
   window.addEventListener("message", hear);
   inner.addEventListener("load", () => {
-    if (++loads > 1) out({ type: "error", message: "The animation tried to leave its place and was ended.", line: null });
+    if (++loads > 1) out({ type: "error", message: "The program tried to leave its frame and was ended.", line: null });
   });
   document.addEventListener("securitypolicyviolation", (e) => e.effectiveDirective === "frame-src" && !spoke && alone());
   setTimeout(alone, 4000);

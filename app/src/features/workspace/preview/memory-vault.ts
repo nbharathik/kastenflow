@@ -276,6 +276,10 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     return out;
   }
 
+  async noteTasks(path: string): Promise<{ note: NoteFile; tasks: TaskRow[] }> {
+    return { note: await this.read(path), tasks: (await this.tasks()).filter((t) => t.path === path) };
+  }
+
   async verify(): Promise<VerifyReport> {
     const notes = await this.list();
     const problems: VerifyReport["problems"] = [];

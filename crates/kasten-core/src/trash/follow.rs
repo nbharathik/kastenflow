@@ -36,7 +36,7 @@ fn text_of(vault: &Vault, path: &str) -> Option<String> {
     let file = vault.tracked_file(path).ok()?;
     let size = fs::metadata(&file).ok()?.len();
     (size <= MOST_NOTE_BYTES)
-        .then(|| fs::read_to_string(file).ok())
+        .then(|| crate::note_text::read(&file).ok())
         .flatten()
 }
 

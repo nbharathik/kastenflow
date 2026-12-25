@@ -232,8 +232,11 @@
 /* Theme. */
 .ks-dg-themes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+.ks-dg-themes + .ks-dg-heading {
+  margin-top: 12px;
 }
 .ks-dg-theme {
   display: flex;
@@ -271,6 +274,15 @@
 }
 .ks-dg-theme.is-on .ks-icon {
   color: var(--ks-accent);
+}
+.ks-dg-accent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ks-dg-accent .ks-sp-hint {
+  margin: 2px 0 0;
 }
 .ks-dg-colors {
   display: grid;

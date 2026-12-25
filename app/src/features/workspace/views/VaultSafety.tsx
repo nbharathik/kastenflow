@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { inDemo } from "../../../demo/flag";
+import { useGone } from "../../../lib/use-gone";
 import { canBackUp } from "../../backup/api";
 import { BackupFileRow } from "../../backup/BackupFileRow";
 import { GitHubRow } from "../../backup/GitHubRow";
@@ -12,6 +13,7 @@ import { RemoteRow } from "../../backup/RemoteRow";
 import { syncedWords } from "../../vaults/SyncedNote";
 import { useVaultStatus } from "../status";
 import { useWorkspace } from "../store";
+import { openSettingsAt } from "./settings/jump";
 
 const button = "ui-btn";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -42,6 +44,16 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
       void useVaultStatus.getState().refresh();
     }
   };
+  const gone = useGone();
+  const check = async () => {
+    await useHealth.getState().check();
+    const found = useHealth.getState().report;
+    // Settings was closed meanwhile: say what was found where the person is now.
+    if (!gone() || !found) return;
+    const n = found.problems.length;
+    if (n === 0) toast(`All ${found.notes} notes look fine`);
+    else toast(`The vault check found ${n} ${n === 1 ? "thing" : "things"} to look at`, { label: "Show", run: () => openSettingsAt({ group: "history", row: "history.check" }) });
+  };
   // The demo (`?demo=1.2.2`) shows the real backup rows over its own pretend account.
   const preview = client.kind === "preview" && !inDemo();
   const history = part !== "backup";
@@ -52,7 +64,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
       {history && status?.synced && (
         <Row
           label="Vault folder"
-          detail={`This vault is ${syncedWords(status.synced)} Quit KastenFlow, move the vault folder out of it, then open the folder from its new place. Backup below keeps a copy in the cloud instead.`}
+          detail={`This vault is ${syncedWords(status.synced)} Quit KastenFlow, move the vault folder out of it, then open the folder from its new place. Backup and sync keeps a copy in the cloud instead.`}
         >
           <span role="status" className="text-13 text-warning">
             In {status.synced}
@@ -93,7 +105,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
         ))}
       {history && (
       <Row label="Check the vault" detail="Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.">
-        <button type="button" className={button} disabled={busy !== null} onClick={() => void run("verify", async () => void (await useHealth.getState().check()))}>
+        <button type="button" className={button} disabled={busy !== null} onClick={() => void run("verify", check)}>
           {busy === "verify" ? "Checking…" : "Check now"}
         </button>
       </Row>

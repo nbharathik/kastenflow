@@ -5,7 +5,8 @@
 // checkbox, the title with its facts, the buttons) are cells. A listbox would
 // say the same with less, but an option may not hold a checkbox or a button,
 // and these rows do. `as="listbox"` is for the other kind: results under a
-// search field that keeps the focus, whose rows only open.
+// search field that keeps the focus, whose rows only open. `as="tree"` is the
+// sidebar: rows that hold rows, drawn by the view itself (`useRowState`).
 //
 // The rows need no handlers of their own. Clicks, the pointer and the menu
 // are heard here once and matched to a row by its `data-row`, so a list of
@@ -18,9 +19,12 @@ import { createContext, useContext, useLayoutEffect, useRef, type HTMLAttributes
 import { useFlip } from "../lib/flip";
 import { useListState, type ListKeys } from "./useListKeys";
 
+/** What the list is to screen readers. */
+export type ListRole = "grid" | "listbox" | "tree";
+
 export interface ListContext {
   keys: ListKeys;
-  as: "grid" | "listbox";
+  as: ListRole;
 }
 
 /** The list a row stands in, if it stands in one. */
@@ -34,7 +38,7 @@ export interface RowListProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   /** What the list is, for screen readers. */
   label: string;
   keys: ListKeys;
-  as?: "grid" | "listbox";
+  as?: ListRole;
   /** "list": 34 px with a line under each row. "nav": 28 px, rounded, no lines, for a sidebar or a panel. */
   size?: "list" | "nav";
   /** Rows take their places at once instead of gliding: while a filter is typed, where every key changes the list. */
@@ -90,10 +94,10 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
         id={keys.uid}
         role={as}
         aria-label={label}
-        aria-multiselectable={pickable && as === "grid" ? true : undefined}
+        aria-multiselectable={pickable && as !== "listbox" ? true : undefined}
         aria-rowcount={as === "grid" ? count || undefined : undefined}
         aria-activedescendant={current !== null ? keys.domId(current) : undefined}
-        tabIndex={as === "grid" ? 0 : -1}
+        tabIndex={as === "listbox" ? -1 : 0}
         data-list-keys=""
         data-picking={picking || undefined}
         data-room={room || undefined}

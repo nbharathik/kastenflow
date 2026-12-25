@@ -7,6 +7,7 @@ import { Row, TextField, TriToggle } from "../controls.tsx";
 import type { SectionProps } from "../types.ts";
 import { agree, only, same, shared } from "../values.ts";
 import { patchEach } from "../write.ts";
+import { isDarkTheme } from "../../../../theme/index.ts";
 import { CodeArea } from "./CodeArea.tsx";
 import { CompositeSection } from "./CompositeSection.tsx";
 import { lastLine, linesOf, nextFocus, normalizeFocus, pastEnd } from "./focus-steps.ts";
@@ -36,7 +37,9 @@ export function CodeSection({ session, ui, elements }: SectionProps) {
   const blocks = only(elements, "code");
   const code = shared(blocks.map((b) => b.code), "");
   const language = agree(blocks.map((b) => b.language.trim() === "" ? "text" : b.language), "text");
-  const theme = agree(blocks.map((b) => b.theme ?? "dark"), "dark");
+  // What a block that does not say is drawn in: light in a calm light design, dark in every other.
+  const usual = session.deck.theme.parts === "calm" && !isDarkTheme(session.deck.theme) ? "light" : "dark";
+  const theme = agree(blocks.map((b) => b.theme ?? usual), usual);
   const numbers = agree(blocks.map((b) => Boolean(b.lineNumbers)), false);
   const first = agree(blocks.map((b) => b.firstLine ?? 1), 1);
   const size = agree<number | null>(blocks.map((b) => b.fontSize ?? null), null);

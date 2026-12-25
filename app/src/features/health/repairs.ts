@@ -50,14 +50,14 @@ function createPage(title: string, project: string | null): RepairPlan {
       const made = await useWorkspace.getState().create({ kind: "page", title, project }, false);
       if (!made) throw new Error(`The page “${title}” could not be made.`);
       const { toast, trash } = useWorkspace.getState();
-      toast(`Made “${title}”`, { label: "Undo", run: () => trash(made.meta.path, true), fits: () => untouched(made) });
+      toast(`Made “${title}”`, { label: "Undo", run: (say) => trash(made.meta.path, true, say), fits: () => untouched(made) });
       return `Made the page “${title}”.`;
     },
   };
 }
 
 function redrawPicture(diagram: string, title: string, { editorInstalled }: RepairContext): RepairPlan {
-  const blocked = editorInstalled === false ? "Install the diagram editor first (Settings, Diagrams): it draws the picture." : null;
+  const blocked = editorInstalled === false ? "Install the diagram editor first (Settings, Plugins): it draws the picture." : null;
   return {
     will: [`Draw the picture of “${title}” again from the diagram.`],
     leaves: "The diagram itself is not changed; only its picture file is drawn again.",

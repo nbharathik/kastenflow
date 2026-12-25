@@ -40,3 +40,8 @@ export function dressedText(text: Text, bold: boolean, color: string | undefined
 export function centeredText(text: Text): Text {
   return { ...text, paragraphs: text.paragraphs.map((paragraph) => ({ ...paragraph, align: paragraph.align ?? "center" })) };
 }
+
+/** The same text with paragraphs that name no alignment set to the right, for a column of figures. */
+export function figuresText(text: Text): Text {
+  return { ...text, paragraphs: text.paragraphs.map((paragraph) => ({ ...paragraph, align: paragraph.align ?? "right" })) };
+}

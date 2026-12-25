@@ -21,6 +21,7 @@ mod asset_meta;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
@@ -51,17 +52,21 @@ mod diagram_edit;
 mod diagram_picture;
 mod diagrams;
 mod digest;
+mod duplicates;
 mod edit;
 mod empty_trash;
 mod execute;
 mod file_cache;
+mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
 mod health;
 mod highlight_cards;
+mod history_rescue;
 mod init;
 mod journals;
+mod keep_one;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -83,6 +88,7 @@ mod links;
 mod live_config;
 mod marks;
 mod ops;
+mod packing;
 mod page_edit;
 mod parity;
 mod parity_refusals;
@@ -97,10 +103,14 @@ mod references;
 mod rename_note;
 mod replace;
 mod rescan;
+mod reshape;
+mod reshape_agent;
 mod restore;
 mod review;
 mod review_hunks;
 mod revision;
+mod saved_searches;
+mod schema_cache;
 mod setup_agent;
 mod setup_manage;
 mod setup_plan;
@@ -133,12 +143,17 @@ mod structure;
 mod structure_agent;
 mod tag_lists;
 mod tag_many;
+pub mod tag_props;
+mod tag_rename;
+pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod unlisted;
 mod unnamed;
+mod vault_id;
 mod verify;
 mod verify_names;
 mod versions;
@@ -164,6 +179,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use assets::MAX_ASSET_BYTES;
+pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
@@ -177,11 +193,12 @@ pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
-pub use parity::TaskSet;
+pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
 pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT_STATUSES};
@@ -198,6 +215,8 @@ pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use unlisted::Unlisted;
+pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
@@ -223,6 +242,9 @@ pub struct Kasten {
     config_watch: Mutex<live_config::ConfigWatch>,
     lock: WriteLock,
     history: OnceLock<History>,
+    /// Why there is none though the vault has one, or what was put right in
+    /// it (engine/history_rescue.rs).
+    history_news: Mutex<history_rescue::HistoryNews>,
     index: Mutex<Index>,
     state: Mutex<State>,
     /// Held while an agent op is weighed against the soft limits and run,
@@ -294,7 +316,7 @@ impl Kasten {
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = Config::load(vault.root());
+        let settings = live_config::read(vault.root(), Config::load);
         // Before anything is written: a newer format is left as it is, also
         // when its settings do not read here.
         let format = match &settings {
@@ -306,11 +328,12 @@ impl Kasten {
                 "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
             )));
         }
-        let history = OnceLock::new();
-        if let Some(found) = History::open(vault.root())? {
-            let _ = history.set(found);
-        }
         let lock = WriteLock::new(vault.root());
+        // A damaged history keeps nobody from their notes.
+        let (found, history_news) =
+            history_rescue::opened(crate::history::find(vault.root(), &lock));
+        let history = found.map_or_else(OnceLock::new, OnceLock::from);
+        // Before the files are read into the index.
         let unfinished = take_back_import(&vault, &lock, history.get());
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
@@ -326,6 +349,7 @@ impl Kasten {
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
             history,
+            history_news: Mutex::new(history_news),
             index: Mutex::new(index),
             state: Mutex::new(State {
                 import_taken_back: unfinished.told,
@@ -399,6 +423,9 @@ impl Kasten {
         if self.has_history() {
             return Ok(());
         }
+        if let Some(trouble) = self.history_trouble() {
+            return Err(Error::Invalid(format!("History is off: {}", trouble.what)));
+        }
         let name = self.config().name;
         let history = self.lock.hold(|| History::init(self.vault.root(), &name))?;
         let _ = self.history.set(history);
@@ -425,14 +452,18 @@ impl Kasten {
     }
 
     /// What to tell the person that went wrong with a file of the vault's own
-    /// and was put right, or waits for them: about the settings, and about the
-    /// search index. Nothing when all is as it should be.
+    /// and was put right, or waits for them: about its history,
+    /// the settings and the search index. Nothing when all is as it should be.
     pub fn notices(&self) -> Vec<String> {
         // Each lock is taken and let go on its own line.
+        let history = self.history_notice();
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        settings.into_iter().chain(index).chain(import).collect()
+        [history, settings, index, import]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     /// Takes back an import that was cut short in this vault since it was
@@ -520,7 +551,7 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
-            if op == "trash_note" {
+            if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.
                 let gone = change
@@ -545,6 +576,8 @@ impl Kasten {
                     }
                     state.last_edit = Some(now);
                     state.typed = Some(now);
+                    drop(state);
+                    self.keep_pending();
                 } else {
                     commit = match history.commit_with(
                         &change.paths,

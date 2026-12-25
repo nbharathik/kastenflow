@@ -44,9 +44,17 @@ const apart = (char: string) => char === "" || /\s$/.test(char);
 /** An address that is its own text and can stand without brackets. */
 const isPlain = (node: Link) => !node.title && wordsOf(node) === node.url && PLAIN.test(node.url) && !/[.,:;!?'"_]$/.test(node.url);
 
+/** Whether what follows ends the address: a space, or the full stop, comma or bracket of the sentence around it. */
+function endsHere(node: Link, parent: MdNode | undefined, after: string): boolean {
+  if (apart(after)) return true;
+  const rest = parent?.children?.slice(parent.children.indexOf(node) + 1) ?? [];
+  const next = rest[0]?.type === "text" ? (rest[0].value ?? "") : "";
+  return /^[.,;:!?)]+\s/.test(next) || (rest.length === 1 && /^[.,;:!?)]+$/.test(next));
+}
+
 /** Writes a link: a bare address, `<address>`, or `[words](address)`. */
-export function writeLink(node: Link, _parent: unknown, state: WriteState, info: { before: string; after: string }): string {
-  if (isPlain(node) && apart(info.before) && apart(info.after)) return node.url;
+export function writeLink(node: Link, parent: MdNode | undefined, state: WriteState, info: { before: string; after: string }): string {
+  if (isPlain(node) && (apart(info.before) || info.before === "(") && endsHere(node, parent, info.after)) return node.url;
   const tracker = state.createTracker(info);
   const words = wordsOf(node);
   const own = !node.title && (words === node.url || `mailto:${words}` === node.url) && /^[a-z][a-z+.-]+:/i.test(node.url) && !/[\0- <>\u007F]/.test(node.url);

@@ -9,7 +9,7 @@
 
 use serde::Serialize;
 
-use super::{BackupFileStatus, Kasten};
+use super::{BackupFileStatus, HistoryTrouble, Kasten, WhileAway};
 use crate::history::{BackupState, BackupStatus};
 
 /// The part of the index report the bar shows.
@@ -29,8 +29,12 @@ pub struct Activity {
     pub backup_file: Option<BackupFileStatus>,
     /// Proposals waiting for review.
     pub proposals: usize,
-    /// `(conflict …)` copies a save or a sync left, by path.
+    /// The copies a save, Get latest or a sync app left, by path.
     pub conflicts: Vec<String>,
+    /// Why the vault is open without the history it has, if it is.
+    pub history_trouble: Option<HistoryTrouble>,
+    /// The entry of what changed while the app was closed, to tell once.
+    pub away: Option<WhileAway>,
     pub index: ActivityIndex,
     /// What to tell the person, a sentence each (see `Health`).
     pub notices: Vec<String>,
@@ -43,7 +47,10 @@ impl Kasten {
         let walked = self
             .walk_facts(&[".canvas", ".deck", ".drawio"])
             .unwrap_or_default();
-        let conflicts = self.conflict_copies(&walked);
+        let copies = self.copies(&walked);
+        let conflicts = copies.into_iter().map(|copy| copy.path).collect();
+        let history_trouble = self.history_trouble();
+        let away = self.while_away();
         let backup_file = Some(self.backup_file_status(now))
             .filter(|status| status.state != BackupState::Off || status.last_written.is_some());
         // Each lock is taken and let go on its own line (see `health`).
@@ -54,6 +61,8 @@ impl Kasten {
             backup_file,
             proposals: self.proposals().map_or(0, |p| p.len()),
             conflicts,
+            history_trouble,
+            away,
             index: ActivityIndex { unindexed },
             notices,
         }

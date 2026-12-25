@@ -194,7 +194,7 @@ impl Index {
             .iter()
             .filter(|f| f.size <= crate::vault::MOST_NOTE_BYTES)
         {
-            if let Ok(text) = fs::read_to_string(vault.root().join(&file.path)) {
+            if let Ok(text) = crate::note_text::read(&vault.root().join(&file.path)) {
                 insert(&tx, &file.path, &text, file.modified, file.size)?;
                 count += 1;
             }
@@ -230,7 +230,7 @@ impl Index {
             if let Ok(meta) = fs::metadata(&full)
                 && meta.is_file()
                 && meta.len() <= crate::vault::MOST_NOTE_BYTES
-                && let Ok(text) = fs::read_to_string(&full)
+                && let Ok(text) = crate::note_text::read(&full)
             {
                 projects.extend(insert(&tx, path, &text, millis(&meta), meta.len())?);
             }
@@ -246,7 +246,7 @@ impl Index {
     fn notes_among(&self, vault: &Vault, paths: &[String]) -> Result<Vec<String>> {
         let mut notes = Vec::new();
         for path in paths {
-            if path.ends_with(".md") {
+            if crate::note_name::is_note(path) {
                 notes.push(path.clone());
                 continue;
             }

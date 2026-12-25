@@ -1,10 +1,12 @@
-// Properties no tag schema names, edited as text, and "Add property".
+// Properties no tag schema names, edited as text, or as a day where one stands,
+// and "Add property".
 
 import { useState, type FormEvent } from "react";
 
+import { DateField } from "../../../ui/DateField";
 import { useWorkspace } from "../../workspace/store";
 import { InlineInput } from "./fields";
-import { asText, editableAsText, fromText, validKey } from "./values";
+import { asText, editableAsText, fromText, isDate, validKey } from "./values";
 
 interface OtherPropertiesProps {
   keys: string[];
@@ -14,6 +16,8 @@ interface OtherPropertiesProps {
 
 export function OtherProperties({ keys, props, onSave }: OtherPropertiesProps) {
   const [adding, setAdding] = useState(false);
+  // Cancelled, the form gives the keyboard back to the button it took the place of.
+  const [back, setBack] = useState(false);
   return (
     <section className="kasten-panel-section" aria-label="Other properties">
       <h3 className="kasten-panel-label">Other properties</h3>
@@ -25,14 +29,17 @@ export function OtherProperties({ keys, props, onSave }: OtherPropertiesProps) {
       {adding ? (
         <NewProperty
           taken={Object.keys(props)}
-          onCancel={() => setAdding(false)}
+          onCancel={() => {
+            setBack(true);
+            setAdding(false);
+          }}
           onAdd={(key, value) => {
             setAdding(false);
             onSave(key, value);
           }}
         />
       ) : (
-        <button type="button" className="kasten-panel-add" onClick={() => setAdding(true)}>
+        <button type="button" className="kasten-panel-add" autoFocus={back} onClick={() => setAdding(true)}>
           + Add property
         </button>
       )}
@@ -43,17 +50,19 @@ export function OtherProperties({ keys, props, onSave }: OtherPropertiesProps) {
 /** One row per property, in a `<dl className="kasten-props">`. */
 export function OtherRows({ keys, props, onSave }: OtherPropertiesProps) {
   return keys.map((key) => (
-    <div key={key} className="kasten-prop">
+    <div key={key} data-item="" className="kasten-prop">
       <dt title={key}>{key}</dt>
       <dd>
-        {editableAsText(props[key]) ? (
+        {isDate(props[key]) ? (
+          <DateField value={props[key]} label={key} time className="kasten-prop-input" placeholder="Empty" onChange={(day) => onSave(key, day ?? "")} />
+        ) : editableAsText(props[key]) ? (
           <InlineInput value={asText(props[key])} label={key} onCommit={(text) => onSave(key, fromText(text, props[key]))} />
         ) : (
           <code className="kasten-prop-raw" title="Edit this value in the Markdown file">
             {asText(props[key])}
           </code>
         )}
-        <button type="button" className="kasten-prop-remove" aria-label={`Remove ${key}`} title={`Remove ${key}`} onClick={() => onSave(key, null)}>
+        <button type="button" data-next="" className="kasten-prop-remove" aria-label={`Remove ${key}`} title={`Remove ${key}`} onClick={() => onSave(key, null)}>
           ×
         </button>
       </dd>
