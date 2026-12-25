@@ -123,6 +123,13 @@ export function groupedNav(items: readonly NavItem[], query = ""): { id: NavGrou
   return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text))) })).filter((group) => group.items.length > 0);
 }
 
+/** The one of `items` that Enter opens for what was typed: the first whose name begins with it, else one with a word that does, else any that has it. */
+export function bestNav(items: readonly NavItem[], query: string): NavItem | undefined {
+  const text = query.trim().toLowerCase();
+  const name = (item: NavItem) => item.label.toLowerCase();
+  return items.find((i) => name(i).startsWith(text)) ?? items.find((i) => name(i).includes(` ${text}`)) ?? items.find((i) => name(i).includes(text));
+}
+
 /** The pinned list with `id` added at its end, or unchanged when it is there. */
 export const pin = (pinned: readonly string[], id: string): string[] => (pinned.includes(id) ? [...pinned] : [...pinned, id]);
 

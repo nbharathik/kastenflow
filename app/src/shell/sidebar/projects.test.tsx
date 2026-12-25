@@ -159,6 +159,21 @@ describe("naming a new project in the sidebar", () => {
     await waitFor(() => expect(row("Garden")).toBeTruthy());
   });
 
+  it("opens a folded Projects for the name, and keeps it open once there is one", async () => {
+    await renderShell(vault);
+    act(() => usePrefs.setState({ foldedSections: ["Projects"] }));
+    const folded = () => usePrefs.getState().foldedSections;
+    fireEvent.click(within(section("Projects")).getByRole("button", { name: "New project" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Project name" }), { key: "Escape" });
+    expect(folded()).toEqual(["Projects"]);
+    fireEvent.click(within(section("Projects")).getByRole("button", { name: "New project" }));
+    const field = screen.getByRole("textbox", { name: "Project name" });
+    fireEvent.change(field, { target: { value: "Delta" } });
+    await act(async () => void fireEvent.keyDown(field, { key: "Enter" }));
+    expect(folded()).toEqual([]);
+    await waitFor(() => expect(current()).toBe("Delta"));
+  });
+
   it("makes none on Escape, or with no name", async () => {
     await renderShell(vault);
     await start();

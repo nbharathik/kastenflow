@@ -301,6 +301,23 @@ describe("AppShell", () => {
     expect(screen.getByText(/^Your notes are kept (in this browser|until you reload)\.$/)).toBeTruthy();
   });
 
+  it("takes the keys to the page as the sidebar goes, and back into it as it comes again", async () => {
+    await renderShell();
+    const tree = screen.getByRole("tree");
+    const toggle = () => act(async () => void fireEvent.keyDown(document.activeElement!, { key: "\\", ctrlKey: true }));
+    act(() => tree.focus());
+    await toggle();
+    expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
+    expect(document.activeElement?.closest("[data-scroll-root]")).toBeTruthy();
+    await toggle();
+    expect(document.activeElement).toBe(tree);
+    // Whoever went on in the page stays there.
+    await toggle();
+    fireEvent.pointerDown(document.activeElement!);
+    await toggle();
+    expect(tree.contains(document.activeElement)).toBe(false);
+  });
+
   it("resizes the sidebar from its edge, and remembers the width", async () => {
     await renderShell();
     const edge = () => screen.getByRole("separator", { name: "Resize the sidebar" });

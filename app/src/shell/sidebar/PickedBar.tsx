@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useBoards } from "../../features/boards/store";
-import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, moveTo, putAllBack, trashAll, type BulkDeps, type Done } from "../../features/library/bulk";
+import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, counted, moveTo, putAllBack, trashAll, type BulkDeps, type Done } from "../../features/library/bulk";
 import { Picker, type PickerOption } from "../../features/library/Picker";
 import { ProjectsTake } from "../../features/projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../../features/workspace/names";
@@ -142,7 +142,7 @@ function Bar({ keys, asking, ask, notes, chosen }: Props & { notes: NoteMeta[]; 
 
   return (
     <div className="side-picked">
-      <PickBar label="Picked pages" place="inline" bar={bar} count={chosen.length} says={busy ?? pages(chosen.length)} busy={busy !== null} onClear={keys.clear} clearLabel="Done picking">
+      <PickBar label="Picked pages" place="inline" bar={bar} count={chosen.length} says={busy ?? counted(chosen, "page")} busy={busy !== null} onClear={keys.clear} clearLabel="Done picking">
         <PickAction iconOnly icon="page-plus" label="Put inside a page" open={asking === "page"} disabled={busy !== null} onPress={() => toggle("page")} />
         <PickAction iconOnly icon="move-to" label="Move to a project (M)" open={asking === "project"} disabled={busy !== null} onPress={() => toggle("project")} />
         <PickAction iconOnly icon="tag" label="Add a tag (T)" open={asking === "tag"} disabled={busy !== null} onPress={() => toggle("tag")} />
@@ -175,7 +175,7 @@ function Bar({ keys, asking, ask, notes, chosen }: Props & { notes: NoteMeta[]; 
         )}
       </PickBar>
       {asking === "trash" && asksBeforeTrash(chosen) && (
-        <ConfirmDialog title={`Move ${pages(chosen.length)} to the trash?`} confirm="Move to trash" danger alert onConfirm={trash} onClose={close}>
+        <ConfirmDialog title={`Move ${counted(chosen, "page")} to the trash?`} confirm="Move to trash" danger alert onConfirm={trash} onClose={close}>
           <ProjectsTake paths={chosen} />
           <p>They go to the vault's .trash folder with their sub-pages, and each one can come back from Trash.</p>
         </ConfirmDialog>

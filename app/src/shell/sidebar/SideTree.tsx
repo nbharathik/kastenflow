@@ -137,7 +137,9 @@ export function SideTree({ onAbove, enter, after }: Props) {
 
   const arriving = useTreeState((s) => s.arriving);
   useLayoutEffect(() => {
-    const row = arriving === null ? undefined : sections.flatMap((s) => (s.folded ? [] : s.rows)).find((r) => r.path === arriving);
+    if (arriving === null) return;
+    if (performance.now() > arriving.until) return showRow(null);
+    const row = sections.flatMap((s) => (s.folded ? [] : s.rows)).find((r) => r.path === arriving.path);
     if (!row) return;
     keys.goTo(row.id, false);
     showRow(null);
