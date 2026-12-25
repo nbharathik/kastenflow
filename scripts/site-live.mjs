@@ -67,7 +67,12 @@ for (const [name, dark] of [["wave", false], ["wave-dark", true]]) {
 }
 
 const folder = mkdtempSync(join(tmpdir(), "talk-"));
-execFileSync(slides, ["export", talk, "-o", join(live, "talk.html")], { stdio: "inherit" });
+// The page with the living animation is the app's own export. The program below makes the pictures: it plays nothing it was not allowed to.
+const files = Object.fromEntries(readdirSync(assets).map((name) => [`assets/${name}`, readFileSync(join(assets, name), "utf8")]));
+const made = await page.evaluate(([deck, files]) => window.animationTools.livingDeck(deck, files), [readFileSync(talk, "utf8"), files]);
+for (const said of made.warnings) console.log(said);
+if (!made.html.includes("data-ks-animation=")) throw new Error("The animation of the talk is only a picture.");
+writeFileSync(join(live, "talk.html"), made.html);
 execFileSync(slides, ["export", talk, "-o", join(folder, "slide.png"), "--scale", "2"], { stdio: "inherit" });
 const pictures = readdirSync(folder).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 for (const [i, file] of pictures.entries()) {
@@ -95,7 +100,7 @@ try {
       await editor.getByRole("button", { name: "Ways to present" }).click();
       await editor.getByRole("menuitem", { name: /presenter view/i }).click();
       const presenter = await opened;
-      await presenter.setViewportSize({ width: 1280, height: 740 });
+      await presenter.setViewportSize({ width: 1280, height: 800 });
       await presenter.waitForTimeout(5000);
       await presenter.getByRole("button", { name: "OK", exact: true }).click({ timeout: 2000 }).catch(() => {});
       await presenter.waitForTimeout(500);
