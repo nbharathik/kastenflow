@@ -14,6 +14,7 @@ import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
+import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
@@ -221,6 +222,8 @@ export function tauriVault(label: string): VaultClient {
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
+    findWithin: (scope, spec, maxNotes) => invoke<NoteMatches[]>("find_within", { scope, spec, maxNotes: maxNotes ?? null }),
+    replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
     // This call always keeps the page (a page saved before makes a snapshot); `clipPage` asks first.
     clipUrl: async (url) => {
@@ -241,6 +244,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...tauriSearch,
     ...tauriAgentModes,
     ...tauriBatch,
     ...tauriJournals,

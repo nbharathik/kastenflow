@@ -148,7 +148,9 @@ pub use note_text::Encoding;
 pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note};
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
-pub use search::{Backlink, DayMention, Hit};
+pub use search::{
+    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+};
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
 pub use survey::{Survey, SurveyedVault, survey};

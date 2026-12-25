@@ -33,6 +33,7 @@ import type {
   PropDef,
   RelatedNote,
   ReplaceRequest,
+  ReplaceScope,
   Replaced,
   TagSchema,
   TagView,
@@ -43,6 +44,7 @@ import type {
   VaultGraph,
   VaultRestore,
   VaultStatus,
+  WideReplace,
   VerifyReport,
 } from "../../../lib/vault/types";
 import { splitCapture } from "./capture-split";
@@ -51,8 +53,8 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryProjectTrash } from "./memory-project-trash";
-import { findUnderIn, planReplace } from "./memory-replace";
+import { MemorySearch } from "./memory-search";
+import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { setUpSkills } from "./memory-skills";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
@@ -83,7 +85,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryProjectTrash implements VaultClient {
+export class MemoryVault extends MemorySearch implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -184,7 +186,28 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
 
   /** Each page is written as its own version; there is no one commit to undo (`commit` is null). */
   async replaceUnder(request: ReplaceRequest): Promise<Replaced> {
-    const edits = planReplace(await this.list(), (path) => this.get(path), request);
+    return this.written(planReplace(await this.list(), (path) => this.get(path), request));
+  }
+
+  async findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes = 200): Promise<NoteMatches[]> {
+    return findAmong(await this.scoped(scope), (path) => this.get(path), spec, maxNotes);
+  }
+
+  async replaceWithin(request: WideReplace): Promise<Replaced> {
+    const paths = await this.scoped(request.scope);
+    return this.written(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
+  }
+
+  /** The notes a project, a list of pages or the vault holds, templates aside. */
+  private async scoped(scope: ReplaceScope): Promise<string[]> {
+    const notes = (await this.list()).filter((n) => n.kind !== "template");
+    if (scope.kind === "vault") return notes.map((n) => n.path);
+    if (scope.kind === "project") return notes.filter((n) => n.path.startsWith(`projects/${scope.slug}/`)).map((n) => n.path);
+    const among = new Set(scope.paths);
+    return notes.filter((n) => among.has(n.path)).map((n) => n.path);
+  }
+
+  private written(edits: { path: string; text: string; count: number }[]): Replaced {
     for (const edit of edits) this.put(edit.path, edit.text);
     return { commit: null, notes: edits.map((e): [string, number] => [e.path, e.count]), total: edits.reduce((sum, e) => sum + e.count, 0) };
   }
