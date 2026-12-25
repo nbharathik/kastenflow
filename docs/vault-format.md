@@ -173,6 +173,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
@@ -181,6 +182,20 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[@vaswani2017attention]`, `[@key, p. 4]`, `[see @a; @b]`, `[-@key]` | A citation of a work in the bibliography, written as Pandoc writes it: inside square brackets, an `@` after the bracket, a space, a `;` or a `-`. An address (`a@b.com`), a link's text, a `[[wiki link]]`, code and the frontmatter hold none. See [The bibliography](#the-bibliography) |
 | `![](../assets/photo.png)` | An image or file in `assets/`, linked relatively |
 | `![1.50](../assets/photo.png)` | A picture with no alt text, shown at 1.5 times its size |
+
+### Widgets
+
+A fenced block with the word `widget` is a small block that the app draws from its lines: a counter, a clock, a list of tasks, a calculator.
+
+````markdown
+```widget
+counter: Glasses of water
+value: 3
+goal: 8
+```
+````
+
+The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
 
 ### Columns
 

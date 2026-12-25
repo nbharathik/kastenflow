@@ -1,4 +1,4 @@
-import { SlideView } from "@kasten-slides/react";
+import { SlideView } from "@kasten-slides/react/slide-view";
 import type { Deck } from "@kasten-slides/wasm";
 import { memo } from "react";
 

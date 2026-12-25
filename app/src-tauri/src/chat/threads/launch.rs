@@ -111,7 +111,13 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         writes,
         mode,
     } = job;
-    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, prompt::system)?;
+    let blocks = match &mode {
+        Mode::Send(sending) => Some(sending.request.blocks),
+        Mode::Resume => None,
+    };
+    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, blocks, |day| {
+        prompt::system_with(day, blocks.unwrap_or_default())
+    })?;
     match &mode {
         Mode::Send(sending) => {
             let request = &sending.request;
