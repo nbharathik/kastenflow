@@ -212,6 +212,8 @@ impl Kasten {
                 self.reshape_execute(actor, op, now)?
             }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
+            // Never as a whole and unseen, whoever accepts it.
+            AgentOp::Organise { .. } => return Err(super::plan_review::only_ticked()),
         })
     }
 

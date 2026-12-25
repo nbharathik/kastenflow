@@ -23,7 +23,7 @@ fn bad(message: String) -> Error {
 
 /// Refuses a note whose text is not a page's own: a project's overview, a
 /// journal day, a chat, a template, a page that runs code.
-fn plain_page(note: &NoteFile, doing: &str) -> Result<()> {
+pub(super) fn plain_page(note: &NoteFile, doing: &str) -> Result<()> {
     let title = &note.meta.title;
     if !matches!(note.meta.kind.as_str(), "page" | "card" | "highlight") {
         return Err(bad(format!(

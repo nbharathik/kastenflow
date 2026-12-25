@@ -298,6 +298,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}
             files={files}
+            spellCheck={spellcheck}
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
         )}

@@ -7,7 +7,7 @@
 /// The rules, as the server tells them and the skill carries them.
 pub const GUIDE: &str = r#"## Changing things safely
 
-- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `merge_notes`, `split_page`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
+- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `merge_notes`, `split_page`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
 - **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
@@ -17,6 +17,7 @@ pub const GUIDE: &str = r#"## Changing things safely
 - **Edit a page by its blocks, byte for byte.** To make one paragraph shorter, change that one block. `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written and you are told what it holds now. Never rewrite a whole page to change a part of it.
 - **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
 - **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links and footnotes go along, `warnings` says what reads otherwise now, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
+- **A whole project.** To tidy one, send one plan with `organise_project`: the user ticks what they want. First call it without changes.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
 - **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user; `get_journal`, asked what happened, says what the user did too."#;
 
@@ -80,7 +81,7 @@ mod tests {
         let said = backticked(&line[from..to]);
         let real: BTreeSet<String> = batchable_names().split(", ").map(str::to_owned).collect();
         assert_eq!(said, real);
-        for alone in ["trash_note", "create_project", "merge_notes", "split_page"] {
+        for alone in ["trash_note", "create_project"] {
             assert!(
                 !real.contains(alone),
                 "{alone} is batchable now: update the rule"
@@ -175,7 +176,7 @@ mod tests {
         let missing: Vec<_> = real.difference(&listed).collect();
         assert!(nonexistent.is_empty(), "not tools: {nonexistent:?}");
         assert!(missing.is_empty(), "not in the skill: {missing:?}");
-        assert_eq!(real.len(), 114);
+        assert_eq!(real.len(), 115);
     }
 
     #[test]

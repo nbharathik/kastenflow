@@ -39,6 +39,7 @@ import type {
   TaskRow,
   Trashed,
 } from "./note-types";
+import type { PlanOps } from "./plan-types";
 import type { ProjectOps } from "./project-types";
 import type { ReferenceOps } from "./reference-types";
 import type { ReplaceOps } from "./replace-types";
@@ -153,6 +154,7 @@ export interface VaultClient
     AgentModeOps,
     AgentsNowOps,
     BatchOps,
+    PlanOps,
     TagChangeOps,
     JournalOps,
     RevisionOps,
