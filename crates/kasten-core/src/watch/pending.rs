@@ -20,20 +20,29 @@ impl Pending {
     /// does, and the file is what matters, so folders are skipped unless the
     /// event is of a folder that appeared or was renamed (`whole`): it comes
     /// without its files, so it is reported for the index to read what is in
-    /// it. `root` is the vault's folder as `canonicalize` gives it.
-    pub fn add(&mut self, root: &Path, paths: impl IntoIterator<Item = PathBuf>, whole: bool) {
+    /// it. `root` is the vault's folder as `canonicalize` gives it. Says
+    /// whether the event named anything to report, new or named before.
+    pub fn add(
+        &mut self,
+        root: &Path,
+        paths: impl IntoIterator<Item = PathBuf>,
+        whole: bool,
+    ) -> bool {
+        let mut any = false;
         for path in paths {
             if path.is_dir() && !whole {
                 continue;
             }
             // A file already gone cannot be resolved: its own name is kept.
             let path = path.canonicalize().unwrap_or(path);
-            if let Some(rel) = relevant(root, &path)
-                && !self.paths.contains(&rel)
-            {
-                self.paths.push(rel);
+            if let Some(rel) = relevant(root, &path) {
+                any = true;
+                if !self.paths.contains(&rel) {
+                    self.paths.push(rel);
+                }
             }
         }
+        any
     }
 
     /// The paths gathered so far, leaving none.

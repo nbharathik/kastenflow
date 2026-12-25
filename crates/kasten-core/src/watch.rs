@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::event::ModifyKind;
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -77,13 +77,17 @@ pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Resul
 }
 
 /// Gathers events until the folder is quiet and reports them, until the
-/// sender is gone (the watcher was dropped).
+/// sender is gone (the watcher was dropped). Only an event that brings
+/// something to report counts against the quiet: Kasten looks into its own
+/// cache many times a second, and Linux reports each look, so waiting for no
+/// event at all would hold a change back for as long as the app is open.
 fn pump(
     rx: &mpsc::Receiver<notify::Result<notify::Event>>,
     root: &Path,
     on_change: &impl Fn(Changes),
 ) {
     let mut pending = Pending::default();
+    let mut last = Instant::now();
     loop {
         let received = if pending.is_empty() {
             match rx.recv() {
@@ -92,7 +96,7 @@ fn pump(
                 Err(_) => return,
             }
         } else {
-            match rx.recv_timeout(SETTLE) {
+            match rx.recv_timeout(SETTLE.saturating_sub(last.elapsed())) {
                 Ok(event) => Some(event),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -110,17 +114,28 @@ fn pump(
                     || (event.paths.is_empty() && !matches!(event.kind, EventKind::Access(_)))
                 {
                     pending.need_rescan();
+                    last = Instant::now();
                 }
                 let whole = matches!(
                     event.kind,
                     EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
                 );
-                pending.add(root, event.paths, whole);
+                if pending.add(root, event.paths, whole) {
+                    last = Instant::now();
+                }
             }
             // The watcher failed to follow a burst: what changed is not known.
-            Some(Err(_)) => pending.need_rescan(),
-            // Quiet for a moment: report what changed.
-            None => on_change(pending.take_changes()),
+            Some(Err(_)) => {
+                pending.need_rescan();
+                last = Instant::now();
+            }
+            // Quiet for a moment: reported below.
+            None => {}
+        }
+        // Looked at after every event too, so a stream of events that bring
+        // nothing cannot put the report off.
+        if !pending.is_empty() && last.elapsed() >= SETTLE {
+            on_change(pending.take_changes());
         }
     }
 }
