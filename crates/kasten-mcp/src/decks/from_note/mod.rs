@@ -20,7 +20,10 @@ mod text;
 use kasten_core::Kasten;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use slides_core::agent::{Agent, MemoryStore, Store, ToolError, ToolOutput, ToolResult, ToolSpec};
+use slides_core::agent::{
+    Agent, MemoryStore, Store, ToolError, ToolOutput, ToolResult, ToolSpec, with_glance,
+};
+use slides_core::lint::DESIGN;
 use slides_core::page::StoryEntry;
 
 use super::store::KastenStore;
@@ -37,6 +40,9 @@ struct Options {
     theme: Option<String>,
     #[serde(default)]
     title: Option<String>,
+    /// Whether a small picture of the slides comes back with the answer.
+    #[serde(default = "yes")]
+    picture: bool,
     /// Answer the slides the note would make as a storyboard, and make nothing.
     #[serde(default)]
     draft: bool,
@@ -46,6 +52,10 @@ struct Options {
     /// A storyboard, drafted and changed: the deck is made from it.
     #[serde(default)]
     storyboard: Option<Vec<StoryEntry>>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The most problems the answer lists.
@@ -64,6 +74,7 @@ pub(super) fn spec() -> ToolSpec {
                 "title": { "type": "string", "description": "The deck's title, if not the note's." },
                 "theme": { "type": "string", "description": "A built-in theme; Light by default." },
                 "project": { "type": "string", "description": "Folder under projects/; left out means the library." },
+                "picture": { "type": "boolean", "description": "false: no picture comes back." },
                 "draft": { "type": "boolean", "description": "Only answer the storyboard; make no deck." },
                 "split": { "type": "integer", "minimum": 0, "maximum": 6, "description": "With `draft`: heading level a slide starts at; 0 chooses." },
                 "storyboard": {
@@ -107,7 +118,9 @@ fn summary(report: &Value) -> Value {
     let count = |severity: &str| issues.iter().filter(|i| i["severity"] == severity).count();
     let listed: Vec<Value> = issues
         .iter()
-        .filter(|i| i["severity"] != "info")
+        .filter(|i| {
+            i["severity"] != "info" || i["rule"].as_str().is_some_and(|r| DESIGN.contains(&r))
+        })
         .take(MOST_PROBLEMS)
         .map(|i| json!({ "slide": i["slide"], "element": i["element"], "rule": i["rule"], "severity": i["severity"], "message": i["message"], "hint": i["hint"] }))
         .collect();
@@ -173,6 +186,7 @@ pub(super) fn run(kasten: &Kasten, store: &mut KastenStore<'_>, args: &Value) ->
             options.title.as_deref(),
             options.theme.as_deref(),
             entries,
+            options.picture,
         );
     }
     let mut plan = plan::of_deck(&source, &path, options.include_linked).map_err(ToolError::new)?;
@@ -266,7 +280,7 @@ pub(super) fn run(kasten: &Kasten, store: &mut KastenStore<'_>, args: &Value) ->
     let saved = store.create(&plan.title, &text)?;
     let report = Agent::new().call(store, "lint_deck", json!({ "deck": saved.name }))?;
     let slides = slides_core::canonical::parse(&saved.text).map_or(ids.len(), |d| d.slides.len());
-    Ok(ToolOutput::json(json!({
+    let answer = json!({
         "deck": saved.name,
         "hash": saved.hash,
         "title": plan.title,
@@ -276,5 +290,14 @@ pub(super) fn run(kasten: &Kasten, store: &mut KastenStore<'_>, args: &Value) ->
         "cited": cited,
         "warnings": warnings,
         "lint": summary(&report.data.unwrap_or(Value::Null)),
-    })))
+    });
+    Ok(answered(store, &saved.text, answer, options.picture))
+}
+
+/// The answer, with a picture of the slides beside it when one is wanted.
+fn answered(store: &mut KastenStore<'_>, text: &str, answer: Value, picture: bool) -> ToolOutput {
+    match slides_core::canonical::parse(text) {
+        Ok(deck) if picture => with_glance(store, &deck, answer),
+        _ => ToolOutput::json(answer),
+    }
 }

@@ -232,6 +232,15 @@ impl Store for MemoryStore {
         })
     }
 
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        match self.picture {
+            Some(_) => self.draw(deck, Draw::Grid),
+            None => Err(StoreError::Unavailable(
+                "Drawing is not available.".to_owned(),
+            )),
+        }
+    }
+
     fn draw_compare(&mut self, compare: &Compare) -> StoreResult<Drawn> {
         let picture = self.picture.clone().ok_or_else(|| {
             StoreError::Unavailable("Drawing a slide is not available in this build.".to_owned())

@@ -10,7 +10,7 @@ use slides_core::page::{self, StoryEntry, StorySource};
 
 use super::plan::{MOST_SLIDES, Source, picture_path};
 use super::text::pictures_in;
-use super::{KastenStore, summary};
+use super::{KastenStore, answered, summary};
 
 /// The entries a note would make, as a storyboard, for the caller to change and hand back.
 pub(super) fn draft(source: &Source, path: &str, split: u8) -> ToolResult {
@@ -82,6 +82,7 @@ pub(super) fn build(
     title: Option<&str>,
     theme: Option<&str>,
     entries: Vec<StoryEntry>,
+    picture: bool,
 ) -> ToolResult {
     if entries.is_empty() {
         return Err(ToolError::new(
@@ -132,7 +133,7 @@ pub(super) fn build(
     let saved = store.create(&name, &text)?;
     let report = Agent::new().call(store, "lint_deck", json!({ "deck": saved.name }))?;
     let slides = slides_core::canonical::parse(&saved.text).map_or(0, |d| d.slides.len());
-    Ok(ToolOutput::json(json!({
+    let answer = json!({
         "deck": saved.name,
         "hash": saved.hash,
         "title": name,
@@ -143,7 +144,8 @@ pub(super) fn build(
         "warnings": warnings,
         "omitted": omitted,
         "lint": summary(&report.data.unwrap_or(Value::Null)),
-    })))
+    });
+    Ok(answered(store, &saved.text, answer, picture))
 }
 
 /// Where the ids of a new deck start.

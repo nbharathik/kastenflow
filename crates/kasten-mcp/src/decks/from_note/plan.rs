@@ -22,7 +22,7 @@ const LINKED_SLIDES: usize = 4;
 #[derive(Debug, Clone, Default)]
 pub(super) struct Planned {
     pub title: String,
-    /// Markdown lines of the list, nested ones indented by two spaces.
+    /// What is on the slide, as lines of Markdown: a list (nested points indented by two spaces), a sentence, a quotation or a table.
     pub lines: Vec<String>,
     /// Speaker notes, in Markdown.
     pub notes: String,
@@ -146,8 +146,15 @@ pub(super) fn of_note(source: &Source, path: &str, most: usize) -> Result<NotePl
             .first()
             .map(|s| Body::read(&s.lines))
             .unwrap_or_default();
+        let main = slide(source, path, "Overview", &lead, &mut plan.warnings);
+        plan.slides.push(main);
+        let on_main = usize::from(lead.lines.is_empty());
         plan.slides
-            .push(slide(source, path, "Overview", &lead, &mut plan.warnings));
+            .extend(lead.tables.iter().skip(on_main).map(|table| Planned {
+                title: "Overview".to_owned(),
+                lines: table.clone(),
+                ..Planned::default()
+            }));
         plan.slides.truncate(most);
         return Ok(plan);
     };
@@ -171,6 +178,15 @@ pub(super) fn of_note(source: &Source, path: &str, most: usize) -> Result<NotePl
         let main = slide(source, path, &name, &body, &mut plan.warnings);
         let keys = main.keys.clone();
         plan.slides.push(main);
+        let on_main = usize::from(body.lines.is_empty());
+        for table in body.tables.iter().skip(on_main) {
+            plan.slides.push(Planned {
+                title: name.clone(),
+                lines: table.clone(),
+                keys: keys.clone(),
+                ..Planned::default()
+            });
+        }
         for (n, picture) in body.pictures.iter().enumerate() {
             let Some(src) = picture_path(source, path, &picture.src) else {
                 plan.warnings.push(format!(
@@ -224,7 +240,18 @@ fn slide(
             .iter()
             .find(|p| !p.is_empty() && !p.starts_with("```"))
     {
-        lines.push(format!("- {}", first_sentence(first, LINE_CHARS * 2)));
+        // One sentence is not a list of one point.
+        lines.push(first_sentence(first, LINE_CHARS * 2));
+    }
+    if !body.quote.is_empty() && body.quote.iter().map(|q| q.chars().count()).sum::<usize>() <= 260
+    {
+        lines = body.quote.iter().map(|q| format!("> {q}")).collect();
+    }
+    // A table is what its section shows: what is said about it is for the speaker.
+    if body.lines.is_empty()
+        && let Some(table) = body.tables.first()
+    {
+        lines.clone_from(table);
     }
     if !spare.is_empty() {
         notes.push(String::new());

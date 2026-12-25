@@ -169,7 +169,7 @@ fn only_text(slide: &Slide, held: &Held) -> Option<usize> {
 }
 
 /// Where a list falls into two halves of about the same length: between two points of the first level.
-fn half_way(paragraphs: &[Paragraph]) -> Option<usize> {
+pub(super) fn half_way(paragraphs: &[Paragraph]) -> Option<usize> {
     if paragraphs.iter().any(|p| p.list != Some(ListKind::Bullet)) {
         return None;
     }

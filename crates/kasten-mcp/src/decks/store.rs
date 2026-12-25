@@ -345,6 +345,10 @@ impl Store for KastenStore<'_> {
         render::draw(&self.ask(), deck, what)
     }
 
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        render::glance(&self.ask(), deck)
+    }
+
     /// The text laid out by a browser when this program has one, else `None`
     /// and lint estimates.
     fn measure(&mut self, deck: &Deck) -> Option<Measures> {
