@@ -3,16 +3,29 @@
 // clamped to its range, when you leave the box or press Enter; an empty or
 // unreadable box puts the saved number back.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { FIELD } from "../../../backup/parts";
 
-export function NumberBox({ value, min, max, label, onSave }: { value: number; min: number; max: number; label: string; onSave(next: number): void }) {
+interface Props {
+  value: number;
+  min: number;
+  max: number;
+  label: string;
+  /** While the saved number is not known yet. */
+  disabled?: boolean;
+  className?: string;
+  onSave(next: number): void;
+}
+
+export function NumberBox({ value, min, max, label, disabled = false, className = `${FIELD} w-[72px]`, onSave }: Props) {
   const [draft, setDraft] = useState(String(value));
-  // A saved value that changed from elsewhere shows.
-  useEffect(() => {
+  // A saved value that was read or changed from elsewhere shows, with no moment of the old one.
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
     setDraft(String(value));
-  }, [value]);
+  }
 
   const commit = () => {
     const typed = draft.trim() === "" ? Number.NaN : Number(draft);
@@ -27,6 +40,7 @@ export function NumberBox({ value, min, max, label, onSave }: { value: number; m
       type="number"
       min={min}
       max={max}
+      disabled={disabled}
       aria-label={label}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
@@ -34,7 +48,7 @@ export function NumberBox({ value, min, max, label, onSave }: { value: number; m
       onKeyDown={(e) => {
         if (e.key === "Enter") commit();
       }}
-      className={`${FIELD} w-[72px]`}
+      className={className}
     />
   );
 }
