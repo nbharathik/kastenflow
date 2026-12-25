@@ -2,7 +2,7 @@
 // and leaving. The editor fills the app's window; the browser's own full screen is not used.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import shellCss from "./shell.css?raw";
 import { FULL_SCREEN_ATTRIBUTE } from "./full-screen.ts";
@@ -37,6 +37,9 @@ async function open() {
   render(<Workspace session={made.session} ui={made.ui} />);
   return made;
 }
+
+// The notes are open here: several of these are about the words in them.
+beforeEach(() => localStorage.setItem("ks-notes-open", "1"));
 
 describe("the editor in full screen", () => {
   it("covers the window while the mode is on, and only then, and marks the page for the host", async () => {

@@ -730,6 +730,9 @@ fn slice(
     }
 }
 
+/// How far a slice of a pie reaches under its neighbour, in degrees: more than a pixel but for the very middle.
+const UNDER: f64 = 2.0;
+
 /// A pie, or with a `hole` (the share of the radius left empty, 0 for none) a doughnut.
 fn pie(parts: &mut Parts, room: Rect, element: &ChartEl, data: &Data, legend: bool, hole: f64) {
     let values: Vec<f64> = data
@@ -799,17 +802,27 @@ fn pie(parts: &mut Parts, room: Rect, element: &ChartEl, data: &Data, legend: bo
         );
     } else {
         let mut from = 0.0;
-        for (i, v) in values.iter().enumerate() {
-            if *v <= 0.0 {
-                continue;
-            }
+        let there: Vec<usize> = (0..values.len()).filter(|n| values[*n] > 0.0).collect();
+        // The share of the next slice this one reaches under, in degrees.
+        let under = |n: usize| UNDER.min(180.0 * values[n] / total);
+        for (nth, &i) in there.iter().enumerate() {
+            let v = &values[i];
             let sweep = 360.0 * v / total;
+            // Two smooth edges that only touch let the background shimmer through between them, so each slice reaches a little under
+            // the next, which is drawn over it. The last is over both its neighbours, so the first reaches back under it.
+            let last = there[there.len() - 1];
+            let back = if nth == 0 && i != last {
+                under(last)
+            } else {
+                0.0
+            };
+            let on = there.get(nth + 1).map_or(0.0, |next| under(*next));
             slice(
                 parts,
                 middle,
                 radius,
-                from,
-                sweep,
+                from - back,
+                back + sweep + on,
                 PALETTE[i % PALETTE.len()],
                 hole,
             );
