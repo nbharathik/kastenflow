@@ -307,13 +307,19 @@
 
 /* Shown in another page it is that page's own content: no card, no head, as tall as it is. */
 .kasten-page-editor .kasten-embed:has(> .kasten-embed-body > .kasten-smart-embed-body) {
+  position: relative;
   overflow: visible;
   border: 0;
   box-shadow: none;
   cursor: default;
 
-  &.ProseMirror-selectednode {
-    box-shadow: 0 0 0 2px var(--notion-selection);
+  &.ProseMirror-selectednode::after {
+    position: absolute;
+    border: 2px solid var(--notion-selection);
+    border-radius: inherit;
+    content: "";
+    inset: -2px;
+    pointer-events: none;
   }
 
   & > .kasten-embed-head {
