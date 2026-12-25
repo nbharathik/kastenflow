@@ -22,15 +22,21 @@ pub fn apply(
 ) -> Result<ApplyOutcome> {
     // Taken first, so that two windows never write it twice.
     let mut run = ledger.settle_run(id, &[RunState::Waiting], RunState::Applied)?;
-    let outcome = write_waiting(kasten, &run, by, now);
+    let outcome = ledger
+        .will_write(&run.session, Instant::now())
+        .and_then(|()| write_waiting(kasten, &run, by, now));
+    let paths = match &outcome {
+        Ok(ApplyOutcome::Applied { paths, .. }) => paths.as_slice(),
+        _ => &[],
+    };
+    // It is written: a history that cannot be kept takes nothing back.
+    let _ = ledger.wrote(&run.session, paths);
     match &outcome {
         Ok(ApplyOutcome::Applied { commit, paths }) => {
             if let Some(commit) = commit {
                 run.after = Some(commit.clone());
             }
             run.wrote.clone_from(paths);
-            // It is written: a history that cannot be kept takes nothing back.
-            let _ = ledger.wrote(paths);
             let _ = ledger.save_run(&run);
         }
         _ => {
@@ -59,7 +65,20 @@ fn write_waiting(kasten: &Kasten, run: &Run, by: &str, now: Instant) -> Result<A
 /// Throws away what a run left waiting: its changes, and what it proposed in
 /// Review, which stays in the archive there. Once, like `apply`.
 pub fn discard(kasten: &Kasten, ledger: &Ledger, id: &str) -> Result<Run> {
-    let mut run = ledger.settle_run(id, &[RunState::Waiting], RunState::Discarded)?;
+    let_go(kasten, ledger, id, RunState::Discarded, None)
+}
+
+/// Ends a run that waits as `to`, for the reason given, and throws away what
+/// it held.
+pub(super) fn let_go(
+    kasten: &Kasten,
+    ledger: &Ledger,
+    id: &str,
+    to: RunState,
+    why: Option<&str>,
+) -> Result<Run> {
+    let mut run = ledger.settle_run(id, &[RunState::Waiting], to)?;
+    run.problem = why.map(str::to_owned);
     if let Some(changes) = run.changes.take() {
         match kasten.load_changes(&changes) {
             Ok(set) => kasten.discard_changes(&set)?,

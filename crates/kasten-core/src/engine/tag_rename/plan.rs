@@ -107,7 +107,7 @@ impl Kasten {
         };
         let mut edits = FileEdits::default();
         for note in everything.iter().filter(|n| carries(n, &from)) {
-            // An automation runs only as the person last looked at it.
+            // What it does follows below; tags of its own mean nothing.
             if note.kind == crate::note::AUTOMATION {
                 continue;
             }
@@ -173,10 +173,18 @@ impl Kasten {
                 edits.set(&other.path, file, rewritten(&yaml, "views", &was, &now));
             }
         }
+        let mut automations = Vec::new();
+        for (followed, title, text) in self.automations_with_tag(&from, &to)? {
+            let file = self.vault.path_of(&followed.path)?;
+            edits.set(&followed.path, file, text);
+            report.automations.push(title);
+            automations.push(followed);
+        }
         Ok(Worked {
             report,
             edits,
             step,
+            followed: automations,
         })
     }
 
@@ -331,9 +339,14 @@ impl Kasten {
     /// of the notes may be locked.
     pub(in crate::engine) fn tag_rename_refusals(&self, from: &str, to: &str) -> Result<()> {
         let worked = self.work_out_tag_rename(from, to)?;
-        // A template gets nothing but the tag's new name, so it does not stand
-        // in the way as it does for an agent's own words.
-        let note = |p: &&String| p.ends_with(".md") && !crate::vault::in_templates(p);
+        // A template and an automation get nothing but the tag's new name, so
+        // they do not stand in the way as they do for an agent's own words.
+        let own = |p: &str| {
+            crate::vault::in_templates(p)
+                || p.strip_prefix(crate::automation::FOLDER)
+                    .is_some_and(|rest| rest.starts_with('/'))
+        };
+        let note = |p: &&String| p.ends_with(".md") && !own(p);
         for path in worked.edits.paths().iter().filter(note) {
             self.writable(path)?;
         }

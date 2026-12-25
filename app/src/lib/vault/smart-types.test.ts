@@ -4,15 +4,13 @@ import {
   MAX_QUERY_LIMIT,
   SMART_CSP,
   isAllowedPath,
-  isBridgeError,
   isWriteCall,
   kitUrl,
-  parseBridgeRequest,
-  requestIdOf,
   sidecarDir,
   smartCsp,
   type BridgeRequest,
 } from "./smart-types";
+import { isBridgeError, parseBridgeRequest, requestIdOf } from "./smart-parse";
 
 function ok(raw: unknown): BridgeRequest {
   const out = parseBridgeRequest(raw);

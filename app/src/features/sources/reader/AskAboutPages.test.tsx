@@ -35,6 +35,8 @@ describe("Ask AI about these pages", () => {
 
     expect(screen.queryByRole("dialog", { name: "Ask AI about these pages" })).toBeNull();
     expect(useShell.getState().chatOpen).toBe(true);
+    // The next thing typed is the question.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Message, opening the chat");
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(thread.context).toEqual([{ kind: "pdf", label: "A primer · p. 3 + 2 highlights", ref: ["sources/primer.pdf", "pages:3", "highlights:h2,h3"], origin: "added" }]);
     // About these pages and not the page in front.
@@ -62,6 +64,7 @@ describe("Ask AI about these pages", () => {
       ["21", "This PDF has 20 pages"],
       ["", "Name a page, or a range such as 3-5"],
       ["4-2", "“4-2” runs backwards"],
+      ["3,", "Name a page, or a range such as 3-5"],
       ["abc", "“abc” is not a page number"],
     ] as const) {
       fireEvent.change(pages, { target: { value: typed } });
