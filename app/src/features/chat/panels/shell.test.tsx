@@ -12,7 +12,7 @@ import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
 import { usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
-import { resetChat, scriptedChat } from "../test-kit";
+import { chatButton, resetChat, scriptedChat } from "../test-kit";
 import { forgetPageThreads } from "./page-thread";
 import { usePanels } from "./state";
 
@@ -58,7 +58,7 @@ describe("the panels in the window", () => {
     await openShell();
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "AI panel" })));
     await screen.findByRole("complementary", { name: "AI panels" }, { timeout: 20_000 });
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }, { timeout: 20_000 })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: chatButton }, { timeout: 20_000 })));
     const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
     expect(dock.getAttribute("data-form")).toBe("side");
     // 1000 px of room: the dock fits beside the pages alone, but not once the panels take 360 of it.

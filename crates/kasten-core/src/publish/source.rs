@@ -236,41 +236,40 @@ struct Walk<'a> {
     notes: Vec<&'a NoteMeta>,
 }
 
-/// The language a value names, if it has the form of one.
-fn language(value: Option<&Value>) -> Option<String> {
-    let tag = value?.as_str()?.trim();
-    crate::ops::is_language(tag).then(|| tag.to_owned())
-}
-
 /// The language of the pages that name none.
 fn vault_language(vault: &Vault) -> Option<String> {
     crate::config::Config::load(vault.root()).ok()?.language
 }
 
-/// Changes when anything that is published of the page does.
+/// Changes when anything that is published of the page does. A page that says
+/// no language has the mark it always had.
 fn mark(meta: &NoteMeta, language: Option<&str>, body: &str) -> String {
     let icon = meta.icon.as_deref().unwrap_or_default();
     let cover = meta.cover.as_deref().unwrap_or_default();
-    let mut said = vec![meta.title.as_str(), icon, cover, body];
-    // A page of no known language has the mark it always had.
-    said.extend(language);
-    content_hash(&said.join("\0"))
+    let mut parts = vec![meta.title.as_str(), icon, cover, body];
+    parts.extend(language);
+    content_hash(&parts.join("\0"))
+}
+
+/// The language written at `value`, when it is a language's code.
+fn language_of(value: Option<&Value>) -> Option<String> {
+    let code = value?.as_str()?;
+    crate::ops::is_language(code).then(|| code.to_owned())
 }
 
 fn source_page(note: NoteFile, usual: Option<&str>) -> SourcePage {
     let parts = split(&note.text);
     let body = parts.body.to_owned();
-    let own = read_map(parts.prefix).ok();
-    let language =
-        language(own.as_ref().and_then(|keys| keys.get("language"))).or(usual.map(str::to_owned));
+    let front = read_map(parts.prefix).unwrap_or_default();
+    let language = language_of(front.get(crate::ops::LANGUAGE)).or(usual.map(str::to_owned));
     SourcePage {
         mark: mark(&note.meta, language.as_deref(), &body),
+        language,
         path: note.meta.path,
         id: note.meta.id,
         title: note.meta.title,
         icon: note.meta.icon,
         cover: note.meta.cover,
-        language,
         parent: None,
         slug: String::new(),
         body,
@@ -286,6 +285,7 @@ fn deck(vault: &Vault, path: &str) -> Result<PublishSource, Refused> {
         other => Refused::Other(other),
     })?;
     let title = crate::deck::title_at(vault, path);
+    let whole: Value = serde_json::from_str(&file.text).unwrap_or_default();
     Ok(PublishSource {
         kind: PublishKind::Deck,
         path: path.to_owned(),
@@ -293,12 +293,7 @@ fn deck(vault: &Vault, path: &str) -> Result<PublishSource, Refused> {
         pages: vec![SourcePage {
             path: path.to_owned(),
             title,
-            language: language(
-                serde_json::from_str::<Value>(&file.text)
-                    .ok()
-                    .as_ref()
-                    .and_then(|deck| deck.get("lang")),
-            ),
+            language: language_of(whole.pointer("/present/language")),
             mark: file.hash,
             ..SourcePage::default()
         }],

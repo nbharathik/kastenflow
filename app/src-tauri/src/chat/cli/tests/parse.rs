@@ -181,7 +181,9 @@ fn an_opencode_run_is_a_session_a_tool_text_and_nothing_else() {
     );
     assert!(matches!(&items[2], Item::ToolDone { id, ok: true, .. } if id == "call_1"));
     assert_eq!(items[3], Item::Text("It lists three hotels.".to_owned()));
-    assert_eq!(items.len(), 4);
+    // And what the step took, for the chat's sum.
+    assert!(matches!(&items[4], Item::Used(used) if used.requests == 1 && used.input > 0));
+    assert_eq!(items.len(), 5);
 }
 
 #[test]
@@ -219,8 +221,16 @@ fn failures_are_told_from_the_clis_own_words() {
     );
     assert_eq!(
         classify(None, "5-hour limit reached ∙ resets 3pm"),
-        Problem::Limit
+        Problem::Credit
     );
+    // The same category is used for too many requests and for a plan that is used up.
+    assert_eq!(
+        classify(Some("rate_limit"), "You've hit your limit · resets 3pm"),
+        Problem::Credit
+    );
+    assert_eq!(classify(Some("billing_error"), ""), Problem::Credit);
+    assert_eq!(classify(Some("overloaded"), ""), Problem::Busy);
+    assert_eq!(classify(None, "Prompt is too long"), Problem::TooLong);
     assert_eq!(classify(Some("rate_limit"), ""), Problem::Limit);
     assert_eq!(classify(None, "The disk is full"), Problem::Other);
 }

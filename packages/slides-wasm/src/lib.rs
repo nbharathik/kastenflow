@@ -181,6 +181,12 @@ pub fn warm_up() {
     slides_core::composites::warm_up();
 }
 
+/// A part of `warmUp`, for a page that must be able to answer in between; says whether there is more.
+#[wasm_bindgen(js_name = warmUpStep)]
+pub fn warm_up_step() -> bool {
+    slides_core::composites::warm_up_step()
+}
+
 /// A deck being edited.
 #[wasm_bindgen]
 pub struct SlidesEngine {

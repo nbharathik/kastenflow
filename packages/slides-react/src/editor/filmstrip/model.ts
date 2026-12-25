@@ -6,7 +6,7 @@
 import type { Deck, Section, Slide } from "@kasten-slides/wasm";
 
 /** How wide the filmstrip is when the person has not chosen, and the bounds they can choose within, in CSS pixels. */
-export const FILMSTRIP_W = 208;
+export const FILMSTRIP_W = 176;
 export const FILMSTRIP_MIN = 160;
 export const FILMSTRIP_MAX = 360;
 /** What the filmstrip's width leaves out of a thumbnail's: the number beside it, the gaps and the border. */
@@ -157,6 +157,12 @@ export function gapAt(layout: FilmLayout, y: number, slideCount: number): number
   return slideCount;
 }
 
+/** The folded section that slides put down at `gap` go into: the gap after its last slide is still in it. */
+export function foldedAt(layout: FilmLayout, gap: number): string | null {
+  const into = layout.entries.find((entry) => entry.kind === "header" && entry.collapsed && entry.first + entry.count === gap);
+  return into?.kind === "header" ? into.key : null;
+}
+
 /** How far each row and header sits from where the list puts it while slides are in the hand: every other one makes room. */
 export interface Shifts {
   /** By slide id, in pixels down (negative is up). */
@@ -168,15 +174,18 @@ export interface Shifts {
 /**
  * Where the rows go while `dragged` slides are in the hand and would land before the slide at index `gap`: the slides in the
  * hand are out of the list, so the rows after them close up, and a gap their size opens at the place they would land. Rows that
- * stay where they are, and all of them when the slides would land where they were, are not named.
+ * stay where they are, and all of them when the slides would land where they were, are not named. With `into` the slides go into a
+ * folded section, where they are not listed: nothing moves, so the section's name stays under the pointer. With `copy` the slides stay
+ * where they are, and only the gap opens.
  */
-export function gapShifts(layout: FilmLayout, dragged: ReadonlySet<string>, gap: number): Shifts {
+export function gapShifts(layout: FilmLayout, dragged: ReadonlySet<string>, gap: number, how: "move" | "copy" | "into" = "move"): Shifts {
   const shifts: Shifts = { rows: new Map(), headers: new Map() };
+  if (how === "into") return shifts;
   const lifted = layout.entries.filter((entry) => entry.kind === "slide" && dragged.has(entry.id)).length;
   let top = LIST_PAD;
   let opened = false;
   for (const entry of layout.entries) {
-    if (entry.kind === "slide" && dragged.has(entry.id)) continue;
+    if (how === "move" && entry.kind === "slide" && dragged.has(entry.id)) continue;
     const place = entry.kind === "slide" ? entry.index : entry.first;
     if (!opened && place >= gap) {
       top += lifted * layout.rowHeight;

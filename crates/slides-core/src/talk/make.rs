@@ -322,7 +322,6 @@ impl Maker {
             format_version: crate::FORMAT_VERSION,
             id: IdGen::new(seed(title)).fresh(DECK, |_| false),
             title: title.to_owned(),
-            lang: None,
             size: self.size.clone(),
             theme: self.theme.clone(),
             slides: Vec::new(),

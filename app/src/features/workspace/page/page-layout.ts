@@ -4,17 +4,17 @@
 // picking the default clears its key. A value set by hand that Kasten does
 // not know stays in the file as it is, and the default shows. The same
 // header also holds where its links open (`opens`) and how it is drawn
-// (`layout`), which have no default to differ from, the language it is
-// written in (`language`), over the vault's, and for a talk the look of its
-// slides (`slides-theme`: a theme's name or a template deck's path).
+// (`layout`), which have no default to differ from, and for a talk the look
+// of its slides (`slides-theme`: a theme's name or a template deck's path),
+// and the language it is written in (`language: da`).
 
 import { create } from "zustand";
 
-import { isLanguage, languageOf } from "../../export/language";
 import { readKeys } from "../../pages/page/page-meta";
 import { OPENS } from "../opens";
 import type { PageFont, PageWidth, TextSize } from "../prefs";
-import type { PageSession } from "./page-session";
+import { isLanguageCode } from "../../pages/page/language-code";
+import type { HeaderKey, PageSession } from "./page-session";
 
 export type LayoutKey = "font" | "width" | "text" | "opens" | "layout";
 
@@ -35,7 +35,10 @@ export const LAYOUT_VALUES = {
 /** The key of the look of a talk's slides; any one line of text is a value. */
 export const SLIDES_THEME = "slides-theme";
 
-export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] } & { language?: string; [SLIDES_THEME]?: string };
+/** The key of the language a page is written in; its code is the value. */
+export const LANGUAGE = "language";
+
+export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] } & { [SLIDES_THEME]?: string; [LANGUAGE]?: string };
 
 export const isLayoutKey = (key: string): key is LayoutKey => Object.hasOwn(LAYOUT_VALUES, key);
 
@@ -47,9 +50,8 @@ export function readLayout(prefix: string): PageLayout {
     const value = values[key];
     if (value !== undefined && allowed.includes(value)) layout[key] = value;
   }
-  const language = languageOf(prefix);
-  if (language) layout.language = language;
   if (values[SLIDES_THEME]) layout[SLIDES_THEME] = values[SLIDES_THEME];
+  if (values[LANGUAGE] && isLanguageCode(values[LANGUAGE])) layout[LANGUAGE] = values[LANGUAGE];
   return layout as PageLayout;
 }
 
@@ -100,16 +102,15 @@ export const keepLayout = put;
 export function takeLayout(session: PageSession, layout: PageLayout): void {
   const own: Record<string, string | undefined> = usePageLayouts.getState().of.get(session) ?? {};
   const next: Record<string, string> = { ...layout };
-  for (const key of [...(Object.keys(LAYOUT_VALUES) as LayoutKey[]), "language" as const].filter((key) => session.holds(key))) {
+  for (const key of [...(Object.keys(LAYOUT_VALUES) as LayoutKey[]), LANGUAGE].filter((key) => session.holds(key as HeaderKey))) {
     if (own[key] === undefined) delete next[key];
     else next[key] = own[key];
   }
   put(session, next as PageLayout);
 }
 
-/** Sets or clears one key of a page's own layout, and writes it. What is no language is never written as one. */
-export function setLayout(session: PageSession, key: LayoutKey | "language" | typeof SLIDES_THEME, value: string | null): void {
-  if (key === "language" && value !== null && !isLanguage(value)) return;
+/** Sets or clears one key of a page's own layout, and writes it. */
+export function setLayout(session: PageSession, key: LayoutKey | typeof SLIDES_THEME | typeof LANGUAGE, value: string | null): void {
   const own: Record<string, string> = { ...usePageLayouts.getState().of.get(session) };
   if (value === null) delete own[key];
   else own[key] = value;

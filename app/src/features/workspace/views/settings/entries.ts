@@ -77,14 +77,16 @@ export const ENTRIES: SettingEntry[] = [
   ...make(
     "pages",
     [
-      ["newTabs", "Open pages in a new tab", "What you click opens in its own tab, so the page you are on stays open, Home included.", "click tabs"],
-      ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
-      ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
-      ["project", "Show the project overview in", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "project home dashboard panel tab side peek full size status progress"],
-      ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
+      ["links", "Links and sub-pages", "Where a click on a link or a sub-page opens it. Ctrl, Shift and Alt clicks keep their own ways.", "open page same tab full page side peek center peek stack right new tab"],
+      ["peek", "Pages in views", "A page picked in the calendar, a table, a board of cards or Tasks.", "open peek center side full page beside list"],
+      ["sidebar", "Pages in the sidebar", "Where a click on a page in the sidebar opens it.", "open peek center side full page same tab right new tab"],
+      ["project", "Project overview", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "open project home dashboard panel tab side peek full size status progress"],
+      ["openButton", "Open button on pages", "A small button to open beside, on pages and links under the pointer.", "hover peek side point show hide"],
+      ["right", "Open to the right", "What a page opened to the right does to the pane there.", "side split replace add tab"],
+      ["newTabs", "Pages open in new tabs", "What you click opens in its own tab, so the page you are on stays open, Home included.", "open click tabs"],
       ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],
     ],
-    "Opening pages",
+    "How pages open",
   ),
   ...make(
     "pages",
@@ -125,7 +127,7 @@ export const ENTRIES: SettingEntry[] = [
     ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. The + menu on a board sets it too.", "card sticky note create empty"],
   ]),
   ...make("ai", [
-    ["providers", "Providers", "Anthropic, any OpenAI-compatible server, or your ChatGPT plan, each with the model new chats start with. Keys are kept in your system keychain.", "anthropic claude openai gpt api key model vllm ollama local server base url add test remove", { jump: true }],
+    ["providers", "Providers", "What answers your chats: Anthropic, OpenAI, OpenRouter, a server on this computer such as Ollama, or your ChatGPT plan, each with the model new chats start with. Keys are kept in this computer's keychain.", "anthropic claude openai gpt openrouter api key model vllm ollama lm studio local server compatible address base url add ai service test remove", { jump: true }],
     [
       "chatgpt",
       "Use your ChatGPT plan",
@@ -264,6 +266,7 @@ export const ENTRIES: SettingEntry[] = [
   ...make("history", [
     ["synced", "Vault in a synced folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
     ["history", "History", "Saved changes are recorded in local Git history so you can restore earlier versions.", "git versions restore undo"],
+    ["oldText", "Search in old versions", "Search also finds text you removed from a page. Turning it off deletes its index on this computer, never your history.", "find removed deleted lost sentence history earlier"],
     ["check", "Check the vault", "Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.", "verify problems integrity repair"],
     ["health", "Vault health", "How the vault stands: saving and indexing, backup, second versions of a page, what is in no list, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts copies history damaged unreadable indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
   ]),

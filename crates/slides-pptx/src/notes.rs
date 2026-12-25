@@ -148,17 +148,17 @@ pub fn plain(markdown: &str) -> Vec<String> {
     out
 }
 
-fn write_paragraph(x: &mut Xml, lang: &str, text: &str) {
+fn write_paragraph(x: &mut Xml, text: &str) {
     x.open("a:p");
     if text.is_empty() {
         x.open("a:endParaRPr")
-            .attr("lang", lang)
+            .attr("lang", crate::cx::LANG)
             .attr("dirty", "0")
             .close();
     } else {
         x.open("a:r");
         x.open("a:rPr")
-            .attr("lang", lang)
+            .attr("lang", crate::cx::LANG)
             .attr("dirty", "0")
             .close();
         x.text_element("a:t", text);
@@ -214,10 +214,10 @@ pub fn write_slide(cx: &mut Cx, paragraphs: &[String], slide_part: &str) -> Vec<
     x.open("a:bodyPr").close();
     x.open("a:lstStyle").close();
     if paragraphs.is_empty() {
-        write_paragraph(&mut x, cx.lang(), "");
+        write_paragraph(&mut x, "");
     }
     for text in paragraphs {
-        write_paragraph(&mut x, cx.lang(), text);
+        write_paragraph(&mut x, text);
     }
     x.close();
     x.close();
@@ -307,7 +307,7 @@ pub fn write_master(cx: &mut Cx) -> Vec<u8> {
                     x.open("a:pPr").int("lvl", 1).close();
                 }
                 x.open("a:r");
-                x.open("a:rPr").attr("lang", cx.lang()).close();
+                x.open("a:rPr").attr("lang", crate::cx::LANG).close();
                 x.text_element("a:t", level);
                 x.close();
                 x.close();

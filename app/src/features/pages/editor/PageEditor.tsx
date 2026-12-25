@@ -37,8 +37,6 @@ export type { PageEditorHandle } from "./page-handle";
 export interface PageEditorProps {
   /** The note body: Markdown without its frontmatter. */
   body: string;
-  /** What the page is written in (`da`), for the spelling and the voice that reads it. */
-  lang?: string;
   /** Receives the body to write after every change. Blocks the user did not
    * touch keep their exact bytes. */
   onChange?: (body: string) => void;
@@ -81,7 +79,7 @@ export interface PageEditorProps {
 
 /** The Milkdown page editor. Another `body` is another page: its editor is given back, and one that is ready takes the new page. A change to
  * the page's file goes in through the handle's `show`. */
-export function PageEditor({ body, lang, onChange, onArriving, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   const onArrivingRef = useRef(onArriving);
@@ -210,7 +208,7 @@ export function PageEditor({ body, lang, onChange, onArriving, onSaveFailed, onR
           <FindBar view={view} find={find} onFind={setFind} onClose={() => setFind(null)} subPages={subPageFind} />
         </FindDock>
       )}
-      <div ref={rootRef} lang={lang} className="kasten-page-editor" data-testid="page-editor" />
+      <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />
       {view && crepeRef.current && <PickMount ctx={crepeRef.current.editor.ctx} view={view} pageKey={pageKey} />}
       {ai &&
         view &&

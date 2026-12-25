@@ -56,10 +56,10 @@ const HIDDEN: &[&str] = &[
     // A storyboard is drafted and edited by a person in the editor; an assistant makes slides with `add_slide` (or `deck_from_note`).
     "add_storyboard_slides",
     "acknowledge_source",
-    // The spelling check's word list, the deck's font files and its language are the editor's own dialogs.
+    // The spelling check's word list and the deck's font files are the editor's own dialogs.
     "set_dictionary",
     "set_deck_fonts",
-    "set_language",
+    "set_deck_language",
     // A Mermaid chart is written in the editor's Insert dialog; an assistant draws a flow with `add_diagram`.
     "add_mermaid",
     "update_mermaid",

@@ -231,7 +231,6 @@ impl Engine {
             format_version: FORMAT_VERSION,
             id: ids.fresh(DECK, |_| false),
             title: new.title.to_owned(),
-            lang: None,
             size,
             theme,
             slides,

@@ -173,8 +173,8 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "a deck's font files are chosen in the editor's own dialog",
     ),
     (
-        "set_language",
-        "a deck's language is written only when a person picks one, in Page setup",
+        "set_deck_language",
+        "the person says in Page setup which language the deck is in",
     ),
     (
         "add_mermaid",

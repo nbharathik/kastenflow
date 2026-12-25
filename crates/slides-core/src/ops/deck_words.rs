@@ -1,5 +1,5 @@
-//! What a deck keeps for itself beyond its slides: the words its spelling check leaves alone, and
-//! the font files it carries. Both are saved with the deck; each change is one step of undo.
+//! What a deck keeps for itself beyond its slides: the words its spelling check leaves alone, the
+//! font files it carries and the language it is written in. All are saved with the deck; each change is one step of undo.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
-use crate::model::{Deck, DeckFont, is_language};
+use crate::model::{Deck, DeckFont};
 
 /// The most words a deck's dictionary holds, and the longest one is.
 pub const MOST_WORDS: usize = 2000;
@@ -79,40 +79,43 @@ op_types! {
         /// Every font file of the deck, replacing the ones it has: {family, src (a file under assets/), bold?, italic?, embeddable?}.
         pub fonts: Vec<DeckFont>,
     }
-}
 
-op_types! {
-    /// Names the language the deck is written in.
-    pub struct SetLanguage {
-        /// A language tag such as `da`, `en-GB` or `zh-Hant`; left out or empty, the deck names none.
+    /// Says which language the deck is written in.
+    pub struct SetDeckLanguage {
+        /// The language's code, such as `da` or `pt-BR`; null or left out says nothing about it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub lang: Option<String>,
+        pub language: Option<String>,
     }
 }
 
-impl Op for SetLanguage {
+/// Whether `code` is a language's code as the web writes them: letters, then parts after a hyphen.
+pub fn is_language(code: &str) -> bool {
+    let mut parts = code.split('-');
+    let first = parts.next().unwrap_or_default();
+    (2..=3).contains(&first.len())
+        && first.bytes().all(|b| b.is_ascii_alphabetic())
+        && code.split('-').count() <= 4
+        && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+impl Op for SetDeckLanguage {
     type Output = ();
-    const NAME: &'static str = "set_language";
-    const ABOUT: &'static str = "Name the language the deck is written in, for spelling, screen readers and exported files. `lang` is a language tag (da, en-GB, zh-Hant); left out or empty, the deck names none.";
+    const NAME: &'static str = "set_deck_language";
+    const ABOUT: &'static str = "Say which language the deck is written in, by its code (`da`, `pt-BR`), so that it is read out and spelled in it; no language takes it off.";
 
     fn scope(&self, _: &Deck) -> Scope {
         Scope::default().with_meta()
     }
 
     fn run(self, cx: &mut Cx) -> Result<()> {
-        let tag = self
-            .lang
-            .as_deref()
-            .map(str::trim)
-            .filter(|tag| !tag.is_empty());
-        if let Some(tag) = tag
-            && !is_language(tag)
+        if let Some(code) = self.language.as_deref()
+            && !is_language(code)
         {
             return Err(Error::invalid(format!(
-                "\"{tag}\" is not a language. Write a tag such as da, en-GB or zh-Hant."
+                "\"{code}\" is not a language's code; Danish is `da`, for one."
             )));
         }
-        cx.deck.lang = tag.map(str::to_owned);
+        cx.deck.present.language = self.language;
         Ok(())
     }
 }

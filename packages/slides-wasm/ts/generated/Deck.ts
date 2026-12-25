@@ -17,11 +17,7 @@ format: string, formatVersion: number,
 /**
  * `d-` and random characters.
  */
-id: string, title: string, 
-/**
- * The language the slides are written in (`da`, `en-GB`), for spelling, screen readers and exported files. Written only when one was picked.
- */
-lang?: string | null, size: Size, theme: Theme, slides: Array<Slide>, sections?: Array<Section>, present: Present, 
+id: string, title: string, size: Size, theme: Theme, slides: Array<Slide>, sections?: Array<Section>, present: Present, 
 /**
  * Slides put aside: kept whole, in no show, export or check. Written only when there are some.
  */

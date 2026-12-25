@@ -7,7 +7,6 @@ import { createElement } from "react";
 
 import { toEmbedUrl } from "../embed/embed-url.ts";
 import type { DeliveredFile, SlidesHost } from "../editor/host.ts";
-import { deckLanguage } from "../languages.ts";
 import notesCss from "../present/notes.css?raw";
 import { fxPlanOf, hasFx } from "../present/fx-plan.ts";
 import { nothingToShow, planOf } from "../present/plan.ts";
@@ -20,6 +19,7 @@ import { engineFor } from "../render/engine.ts";
 import { readAnimations } from "./html-animations.ts";
 import { pageStyles, readPictures } from "./html-assets.ts";
 import { LIVING_CSS, withoutStandIns } from "./html-living.tsx";
+import { deckLanguage } from "./deck-language.ts";
 import { pagePieces } from "./html-page.ts";
 import { pageScript, revealSource } from "./html-runtime.ts";
 import { ExportTree } from "./html-tree.tsx";
@@ -133,7 +133,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   job.signal?.throwIfAborted();
   const pieces = pagePieces({
     title: deck.title,
-    lang: deckLanguage(deck),
+    language: deckLanguage(deck),
     css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? "", ...(animations?.frames ? [LIVING_CSS] : []), voice ? voiceCss : ""].join("\n"),
     slides,
     script,

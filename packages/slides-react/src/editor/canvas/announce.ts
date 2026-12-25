@@ -1,6 +1,5 @@
-import type { Deck, Element } from "@kasten-slides/wasm";
+import type { Element } from "@kasten-slides/wasm";
 
-import { titleElement } from "../outline/titles.ts";
 import { describe, textOf } from "../panels/format/values.ts";
 
 /** The most a line said aloud may hold. */
@@ -26,15 +25,11 @@ export function selectionLine(element: Element, place: number, count: number): s
   return `${head}: ${words.length > room ? `${words.slice(0, room - 1).trimEnd()}…` : words}`;
 }
 
-/** What is said when another slide is shown: "Slide 2 of 5: Why tools?", from the title it has. */
-export function slideLine(deck: Deck, slideId: string): string {
-  const at = deck.slides.findIndex((slide) => slide.id === slideId);
-  const slide = deck.slides[at];
-  if (!slide) return "";
-  const title = titleElement(slide);
-  const words = title ? wordsOf(title) : "";
-  return `Slide ${at + 1} of ${deck.slides.length}: ${words || (slide.elements.length === 0 ? "empty" : "no title")}`;
+/** What is said once arrow keys have moved things: "Text box moved to 120, 80", or for several the top left corner of them all. Nothing when none has a place. */
+export function movedLine(elements: readonly Element[], boxOf: (element: Element) => { x: number; y: number } | null): string {
+  const boxes = elements.flatMap((element) => boxOf(element) ?? []);
+  if (boxes.length === 0) return "";
+  const x = Math.round(Math.min(...boxes.map((box) => box.x)));
+  const y = Math.round(Math.min(...boxes.map((box) => box.y)));
+  return `${describe(elements)} moved to ${x}, ${y}`;
 }
-
-/** What is said once the arrow keys have moved something: where its top left corner is now. */
-export const placeLine = (box: { x: number; y: number }): string => `${Math.round(box.x)} from the left, ${Math.round(box.y)} from the top`;

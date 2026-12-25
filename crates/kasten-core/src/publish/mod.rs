@@ -44,8 +44,7 @@ pub struct SourcePage {
     pub title: String,
     pub icon: Option<String>,
     pub cover: Option<String>,
-    /// What it is written in (`da`), for the reader's voice: its own, else the vault's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The code of the language it says it is written in.
     pub language: Option<String>,
     /// The page it is a sub-page of, when that one goes out too.
     pub parent: Option<String>,

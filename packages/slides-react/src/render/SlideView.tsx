@@ -1,7 +1,6 @@
 import { type Deck, type Element, type Slide, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalStore } from "react";
 
-import { deckLanguage } from "../languages.ts";
 import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
 import { citedOrder, holdsCitation } from "./citations.ts";
@@ -31,6 +30,8 @@ export interface SlideViewProps {
   hideTextOf?: string | null;
   /** The cell of a table whose words an editor draws over the slide: only that cell's are left out. Give an object that stays the same between renders. */
   hideCell?: HiddenCell | null;
+  /** What a screen reader is told of the slide: its name, and the ids of its elements in the order they are read; `prefix` begins the ids they get on the page. */
+  reads?: { prefix: string; name: string; order: readonly string[] };
   className?: string;
   style?: CSSProperties;
 }
@@ -87,7 +88,7 @@ const showsSlideNumber = (element: Element): boolean =>
  * positioned in slide units, and takes its colours and fonts from the deck's
  * theme.
  */
-export const SlideView = memo(function SlideView({ deck, slide, number, count, step, mode = "present", imageUrl, hideTextOf = null, hideCell = null, className, style }: SlideViewProps): JSX.Element {
+export const SlideView = memo(function SlideView({ deck, slide, number, count, step, mode = "present", imageUrl, hideTextOf = null, hideCell = null, reads, className, style }: SlideViewProps): JSX.Element {
   const { theme, size } = deck;
   const stepLabel = stepLabelOf(deck, slide, step);
   const sectionTitle = sectionOf(deck, slide);
@@ -107,9 +108,10 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
       size: { w: size.w, h: size.h },
       paper,
       master: false,
+      owner: reads?.prefix,
       peers,
     }),
-    [peers, theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, deck.title, sectionTitle, size.w, size.h, paper],
+    [reads?.prefix, peers, theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, deck.title, sectionTitle, size.w, size.h, paper],
   );
   const masterCx = useMemo<RenderCx>(() => ({ ...cx, master: true }), [cx]);
   // A citation is written from the page's bibliography and numbered as the whole deck numbers its works: it is drawn again when either changes.
@@ -131,9 +133,10 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   return (
     <div
       className={classes("ks-slide", className)}
-      lang={deckLanguage(deck)}
+      lang={deck.present.language ?? undefined}
       data-mode={mode}
       data-slide={slide.id}
+      {...(reads ? { role: "group", "aria-label": reads.name, "aria-owns": reads.order.map((id) => `${reads.prefix}-${id}`).join(" ") || undefined } : {})}
       style={{
         width: size.w,
         height: size.h,

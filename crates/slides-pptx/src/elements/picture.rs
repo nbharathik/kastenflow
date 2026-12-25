@@ -276,7 +276,9 @@ fn write_words(x: &mut Xml, cx: &mut Cx, words: &str) {
     x.open("a:p");
     x.leaf("a:pPr", &[("algn", "ctr")]);
     x.open("a:r");
-    x.open("a:rPr").attr("lang", cx.lang()).int("sz", 1200);
+    x.open("a:rPr")
+        .attr("lang", crate::cx::LANG)
+        .int("sz", 1200);
     cx.color("text1").solid_fill(x, None);
     x.close();
     x.text_element("a:t", words);

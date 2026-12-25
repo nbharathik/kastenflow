@@ -14,9 +14,14 @@ import type { ModelCapabilities } from "./capabilities";
 import type { AttachKind, AttachmentInfo, Binding, ChatBudgets, ChatLimits, ChatSnapshot, DeletedArchived, ImportedBindings, LoadedThread, RequestOutcome, Said, ThreadSummary } from "./agent-types";
 import { lazyPreviewChat } from "./preview/lazy-chat";
 import { savedFirst } from "./saved-first";
-import type { ActionCatalog, ActionRun, ApplyResult, Brainstormed, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderCheck, ProviderDraft, Recalculated, WriteRequest, Written } from "./types";
+import type { ActionCatalog, ActionRun, ApplyResult, Brainstormed, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderCheck, ProviderDraft, FoundHere, Recalculated, WriteRequest, Written } from "./types";
 
 export interface ChatClient {
+  /** The AI on this computer a chat can use at once: servers that run and agents that are installed. Asked when the person
+   * opens a chat with no AI set up, never by itself, and never past this computer. */
+  foundHere(): Promise<FoundHere[]>;
+  /** Starts the local server the app knows by `id` (Ollama, LM Studio); rejects with why not. */
+  startLocal(id: "ollama" | "lmstudio"): Promise<void>;
   /** `app` through the core, `preview` for the browser's stand-in. */
   readonly kind: "app" | "preview";
   providers(): Promise<ChatProvider[]>;
@@ -149,6 +154,8 @@ export function tauriChat(): ChatClient {
   let listening: Promise<unknown> = Promise.resolve();
   return {
     kind: "app",
+    foundHere: () => invoke<FoundHere[]>("chat_found_here"),
+    startLocal: (id) => invoke<void>("chat_start_local", { id }),
     providers: () => invoke<ChatProvider[]>("chat_providers"),
     saveProvider: (provider, key) => invoke<ChatProvider[]>("save_chat_provider", { provider, key }),
     removeProvider: (name) => invoke<ChatProvider[]>("remove_chat_provider", { name }),

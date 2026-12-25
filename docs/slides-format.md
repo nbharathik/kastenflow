@@ -59,11 +59,10 @@ rounded to two decimals.
 }
 ```
 
-`lang` is the language the slides are written in, as a language tag (`"da"`, `"en-GB"`).
-It is there only when a person picked one in Page setup, and `set_language { lang }` sets
-it; without `lang` it takes it away. The slides are marked with it for spelling and screen
-readers, and so are the exported web page, PDF and PowerPoint file. A value that is no
-language tag is read as none.
+`present.language` is the language the slides are written in, by its code (`"da"`, `"en-GB"`).
+It is there only when a person picked one in Page setup, and `set_deck_language { language }`
+sets it; without `language` it takes it away. The slides are marked with it for spelling and
+screen readers, and so are the exported web page, PDF and PowerPoint file.
 
 Keys are written in alphabetical order. Ids are a kind prefix and eight random
 base36 characters: `d-` for a deck, `s-` for a slide, `e-` for an element.
@@ -972,8 +971,8 @@ operation can be undone exactly.
 - **archive** (added without a new version): the deck's `archive` list of slides put aside. An
   older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
   none of those slides, which is what archived means.
-- **lang** (added without a new version): the language of the deck. An older build keeps the key
-  and writes it back.
+- **present.language** (added without a new version): the language of the deck. An older build
+  keeps the key and writes it back.
 - **animation** (added without a new version): how a living animation behaves on its slide, and
   `x-replaces` beside it. An older build shows the animation's still, which is what its file is as
   a picture, and keeps both fields and writes them back.

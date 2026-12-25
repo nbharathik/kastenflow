@@ -6,7 +6,7 @@
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { mapPage } from "../../../shell/page-menu";
-import { askPageLanguage, askPageOpens } from "../../../shell/PageOpens";
+import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
@@ -278,22 +278,12 @@ export const PAGE_COMMANDS: Command[] = [
   },
   {
     id: "page-opens",
-    label: "Open links from this page in…",
-    words: "links sub-pages click new tab side peek stack right same tab where",
+    label: "Choose where this page opens…",
+    words: "opens in links sub-pages click new tab side center peek stack right full page same as above project inside where",
     needs: "page",
     run: () => {
       const note = openNote();
       if (note) askPageOpens(note.path);
-    },
-  },
-  {
-    id: "page-language",
-    label: "Language of this page…",
-    words: "danish english spelling spell check reads aloud screen reader sprog",
-    needs: "page",
-    run: () => {
-      const note = openNote();
-      if (note) askPageLanguage(note.path);
     },
   },
   {

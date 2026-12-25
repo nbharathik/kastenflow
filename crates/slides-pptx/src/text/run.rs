@@ -144,7 +144,7 @@ pub fn props(cx: &mut Cx, style: &Style, run: &Run, opacity: f64) -> Props {
     };
     Props {
         mark: None,
-        lang: cx.lang().to_owned(),
+        lang: crate::cx::LANG.to_owned(),
         size: run_size(run, style),
         bold: style.bold || run.bold,
         italic: style.italic || run.italic || run.math,

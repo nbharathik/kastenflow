@@ -55,7 +55,7 @@ describe("without an AI", () => {
     const toast = vi.fn();
     useWorkspace.setState({ toast });
     useShell.setState({ chatOpen: true });
-    render(<NoProvider problem={null} framed />);
+    render(<NoProvider thread="t1" problem={null} framed />);
     expect(screen.getByRole("button", { name: "Set up AI" })).toBeTruthy();
     expect(screen.getByText(/Your notes stay in your folder/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide this button" }));
@@ -68,7 +68,7 @@ describe("without an AI", () => {
   });
 
   it("offers to hide the button only in the chat that the button opens", () => {
-    render(<NoProvider problem={null} />);
+    render(<NoProvider thread="t1" problem={null} />);
     expect(screen.queryByRole("button", { name: "Hide this button" })).toBeNull();
   });
 });

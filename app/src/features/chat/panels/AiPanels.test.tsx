@@ -218,7 +218,7 @@ describe("what a panel changes goes through the chat's review", () => {
     await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: /^Model: .* Review everything$/ })));
     const panelOfModel = screen.getByRole("dialog", { name: "Provider and model" });
     expect(within(panelOfModel).getByText(/Review everything is on, so changes wait/)).toBeTruthy();
-    expect(within(within(panelOfModel).getByRole("radiogroup", { name: "Changes" })).getAllByRole("radio").map((i) => i.getAttribute("aria-label"))).toEqual(["Ask first", "Apply directly", "Auto"]);
+    expect(within(within(panelOfModel).getByRole("radiogroup", { name: "Changes" })).getAllByRole("radio").map((i) => i.getAttribute("aria-label"))).toEqual(["Ask first", "Apply directly", "Auto", "Look only"]);
   });
 
   it("takes back a whole answer: the options menu offers to undo what the chat changed", async () => {

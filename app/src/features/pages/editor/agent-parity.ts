@@ -77,12 +77,12 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 /** The page menu ("Page options"), by the row's label. */
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
-  "Open links from this page in…": "UI only: where a click opens a page",
-  Language: "UI only: a page's language is written only when a person picks one",
+  "Opens in": "UI only: where a click opens a page",
+  "Pages inside open in": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
-  "Own window": "UI only: windows and tabs",
   "Side peek": "UI only: windows and tabs",
+  "Own window": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
   "Save as template": "tool exists: create_template; waits for review",
@@ -164,7 +164,6 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "ask-page": "UI only: opens the assistant panel",
   "ai-panel": "UI only: opens a panel beside the page; the assistant there uses the same tools",
   "page-opens": "UI only: where a click opens a page",
-  "page-language": "UI only: a page's language is written only when a person picks one",
   "project-home": "UI only: the way the project is shown",
   "project-template": "tool exists: update_props; the project page's page_template",
   "project-smart-vault": "tool exists: request_smart_pages; the person decides",

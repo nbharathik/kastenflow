@@ -91,10 +91,10 @@ import type { SetCellBorders } from "./SetCellBorders";
 import type { SetCellFill } from "./SetCellFill";
 import type { SetCells } from "./SetCells";
 import type { SetDeckFonts } from "./SetDeckFonts";
+import type { SetDeckLanguage } from "./SetDeckLanguage";
 import type { SetDictionary } from "./SetDictionary";
 import type { SetGuides } from "./SetGuides";
 import type { SetHeaderFooter } from "./SetHeaderFooter";
-import type { SetLanguage } from "./SetLanguage";
 import type { SetLayout } from "./SetLayout";
 import type { SetLayoutDesign } from "./SetLayoutDesign";
 import type { SetLayoutOutput } from "./SetLayoutOutput";
@@ -208,7 +208,7 @@ export interface OpMap {
   set_guides: { input: SetGuides; output: null };
   set_dictionary: { input: SetDictionary; output: null };
   set_deck_fonts: { input: SetDeckFonts; output: null };
-  set_language: { input: SetLanguage; output: null };
+  set_deck_language: { input: SetDeckLanguage; output: null };
   replace_picture: { input: ReplacePicture; output: null };
   replace_all: { input: ReplaceAll; output: Replaced };
   accept_marks: { input: AcceptMarks; output: Accepted };
@@ -303,7 +303,7 @@ export const OP_NAMES = [
   "set_guides",
   "set_dictionary",
   "set_deck_fonts",
-  "set_language",
+  "set_deck_language",
   "replace_picture",
   "replace_all",
   "accept_marks",

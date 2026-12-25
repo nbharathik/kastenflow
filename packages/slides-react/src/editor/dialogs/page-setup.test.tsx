@@ -43,19 +43,6 @@ describe("Page setup", () => {
     expect(kit.errors).toEqual([]);
   });
 
-  it("names the language the slides are written in, with the size as one step", async () => {
-    const kit = await mountDialogs({ dialog: "page" });
-    const before = kit.session.deck;
-    const field = screen.getByLabelText("Language") as HTMLSelectElement;
-    expect(field.value).toBe("");
-    fireEvent.change(field, { target: { value: "da" } });
-    fireEvent.click(choice("4:3"));
-    fireEvent.click(button("Apply"));
-    expect(kit.session.deck).toMatchObject({ lang: "da", size: { w: 960, h: 720 } });
-    edit(() => kit.session.undo());
-    expect(kit.session.deck).toEqual(before);
-  });
-
   it("takes a width and a height of one's own, in inches", async () => {
     const kit = await mountDialogs({ dialog: "page" });
     expect(screen.queryByLabelText("Width")).toBeNull();

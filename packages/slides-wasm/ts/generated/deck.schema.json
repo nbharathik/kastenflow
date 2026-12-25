@@ -20,13 +20,6 @@
     "title": {
       "type": "string"
     },
-    "lang": {
-      "description": "The language the slides are written in (`da`, `en-GB`), for spelling, screen readers and exported files. Written only when one was picked.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
     "size": {
       "$ref": "#/$defs/Size"
     },
@@ -6594,6 +6587,13 @@
           "items": {
             "$ref": "#/$defs/DeckFont"
           }
+        },
+        "language": {
+          "description": "The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

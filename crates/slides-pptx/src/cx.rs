@@ -135,17 +135,10 @@ pub struct Cx<'a, 'm> {
     fields: u32,
 }
 
-/// The language the deck's text is marked with, which decides spelling and hyphenation in PowerPoint.
-pub fn lang_of(deck: &Deck) -> &str {
-    deck.language().unwrap_or("en-US")
-}
+/// What every text is marked with here; the package puts the language the deck says in its place.
+pub const LANG: &str = "en-US";
 
 impl<'a, 'm> Cx<'a, 'm> {
-    /// The language of the text (see `lang_of`).
-    pub fn lang(&self) -> &'a str {
-        lang_of(self.deck)
-    }
-
     pub fn new(deck: &'a Deck, shared: &'a mut Shared<'m>) -> Cx<'a, 'm> {
         Cx {
             deck,

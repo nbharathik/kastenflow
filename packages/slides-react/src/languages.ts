@@ -1,25 +1,70 @@
-// The languages offered where a deck, a page or a vault names its own, and what a language tag looks like.
+// The languages a page or a deck can be said to be in, each by its own name,
+// so that it is found by whoever reads it. The code goes into the file
+// (`language: da`), and from there wherever a voice or a spelling check has to
+// know it: the text on screen, exports and published pages.
 
-/** The common languages, by their tags. */
-export const COMMON_LANGUAGES: readonly string[] =
-  "ar bg bn ca cs cy da de el en en-GB en-US eo es es-MX et eu fa fi fo fr fr-CA ga gl he hi hr hu hy id is it ja ka kk kl ko la lt lv mk ms mt nb nl nn pl pt pt-BR ro ru sk sl sq sr sv sw ta te th tr uk ur uz vi zh-Hans zh-Hant".split(" ");
+export interface TextLanguage {
+  code: string;
+  /** In the language itself. */
+  name: string;
+  /** In English, to be found by. */
+  english: string;
+}
 
-/** Whether a word has the form of a language tag, as the web and PowerPoint write them. */
-export const isLanguageTag = (tag: string): boolean => /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag);
+export const TEXT_LANGUAGES: readonly TextLanguage[] = (
+  [
+    ["en", "English", "English"],
+    ["en-GB", "English (UK)", "British English"],
+    ["en-US", "English (US)", "American English"],
+    ["ar", "العربية", "Arabic"],
+    ["bn", "বাংলা", "Bengali"],
+    ["bg", "Български", "Bulgarian"],
+    ["ca", "Català", "Catalan"],
+    ["cs", "Čeština", "Czech"],
+    ["da", "Dansk", "Danish"],
+    ["de", "Deutsch", "German"],
+    ["et", "Eesti", "Estonian"],
+    ["el", "Ελληνικά", "Greek"],
+    ["es", "Español", "Spanish"],
+    ["fa", "فارسی", "Persian"],
+    ["fr", "Français", "French"],
+    ["ga", "Gaeilge", "Irish"],
+    ["he", "עברית", "Hebrew"],
+    ["hi", "हिन्दी", "Hindi"],
+    ["hr", "Hrvatski", "Croatian"],
+    ["id", "Bahasa Indonesia", "Indonesian"],
+    ["is", "Íslenska", "Icelandic"],
+    ["it", "Italiano", "Italian"],
+    ["ja", "日本語", "Japanese"],
+    ["ko", "한국어", "Korean"],
+    ["la", "Latina", "Latin"],
+    ["lv", "Latviešu", "Latvian"],
+    ["lt", "Lietuvių", "Lithuanian"],
+    ["hu", "Magyar", "Hungarian"],
+    ["nl", "Nederlands", "Dutch"],
+    ["nb", "Norsk", "Norwegian"],
+    ["pl", "Polski", "Polish"],
+    ["pt", "Português", "Portuguese"],
+    ["pt-BR", "Português (Brasil)", "Brazilian Portuguese"],
+    ["ro", "Română", "Romanian"],
+    ["ru", "Русский", "Russian"],
+    ["sk", "Slovenčina", "Slovak"],
+    ["sl", "Slovenščina", "Slovenian"],
+    ["sr", "Српски", "Serbian"],
+    ["fi", "Suomi", "Finnish"],
+    ["sv", "Svenska", "Swedish"],
+    ["ta", "தமிழ்", "Tamil"],
+    ["th", "ไทย", "Thai"],
+    ["tr", "Türkçe", "Turkish"],
+    ["uk", "Українська", "Ukrainian"],
+    ["ur", "اردو", "Urdu"],
+    ["vi", "Tiếng Việt", "Vietnamese"],
+    ["zh-Hans", "简体中文", "Chinese (simplified)"],
+    ["zh-Hant", "繁體中文", "Chinese (traditional)"],
+  ] as const
+).map(([code, name, english]) => ({ code, name, english }));
 
-/** The language a deck names, or undefined when it names none or something that is no language. */
-export const deckLanguage = (deck: { lang?: string | null }): string | undefined => (deck.lang && isLanguageTag(deck.lang) ? deck.lang : undefined);
-
-/** "Danish", and "Danish (Dansk)" with the language's own name; the tag itself when it has no name. */
-export function languageLabel(tag: string): string {
-  const named = (by: string): string => {
-    try {
-      return new Intl.DisplayNames([by, "en"], { type: "language" }).of(tag) ?? tag;
-    } catch {
-      return tag;
-    }
-  };
-  const english = named("en");
-  const own = named(tag);
-  return own === english ? english : `${english} (${own})`;
+/** The languages offered; one written by hand that is not in the list is offered too, by its code. */
+export function languagesWith(now: string | null | undefined): readonly TextLanguage[] {
+  return !now || TEXT_LANGUAGES.some((l) => l.code === now) ? TEXT_LANGUAGES : [{ code: now, name: now, english: now }, ...TEXT_LANGUAGES];
 }

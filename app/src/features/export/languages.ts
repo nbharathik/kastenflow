@@ -1,7 +1,7 @@
-// The languages offered where a page, a deck or the vault names its own: the common ones by their own names, with the English name
+// The languages offered for the vault's pages that name none: the common ones by their own names, with the English name
 // beside it. Any other tag a file already has is kept and shown. Loaded when a picker opens.
 
-import { COMMON_LANGUAGES } from "@kasten-slides/react/languages";
+import { TEXT_LANGUAGES } from "@kasten-slides/react/languages";
 
 import { isLanguage, languageName } from "./language";
 
@@ -22,7 +22,7 @@ const choice = (tag: string): LanguageChoice => {
 
 /** The languages by their English names; `current` is among them whatever it is. */
 export function languages(current?: string | null): LanguageChoice[] {
-  made ??= COMMON_LANGUAGES.map(choice).sort((a, b) => a.english.localeCompare(b.english, "en"));
+  made ??= TEXT_LANGUAGES.map(({ code, name, english }) => ({ tag: code, own: name, english })).sort((a, b) => a.english.localeCompare(b.english, "en"));
   const known = !current || made.some((one) => one.tag.toLowerCase() === current.toLowerCase());
   return known ? made : [choice(current), ...made];
 }

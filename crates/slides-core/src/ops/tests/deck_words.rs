@@ -163,24 +163,19 @@ fn unknown_fields_of_a_font_survive_a_round_trip() {
 }
 
 #[test]
-fn the_language_is_set_and_taken_away_and_nothing_else_is_taken_for_one() {
+fn a_deck_says_its_language_by_a_code_and_can_say_none_again() {
     let mut e = engine();
-    assert!(!bytes(e.deck()).contains("\"lang\""), "left out until set");
-    done(&mut e, "set_language", json!({ "lang": "da" }));
-    assert_eq!(e.deck().language(), Some("da"));
-    for bad in ["danish please", "x", "da_DK", "da-"] {
-        assert!(refused(&mut e, "set_language", json!({ "lang": bad })).contains(bad));
+    let set = |e: &mut Engine, language: Value| {
+        e.apply("set_deck_language", json!({ "language": language }))
+            .map(|_| ())
+    };
+    for code in ["da", "pt-BR", "zh-Hans"] {
+        set(&mut e, json!(code)).expect(code);
+        assert_eq!(e.deck().present.language.as_deref(), Some(code));
     }
-    done(&mut e, "set_language", json!({}));
-    assert_eq!(e.deck().lang, None);
-}
-
-#[test]
-fn a_file_with_a_language_that_is_none_still_opens() {
-    let mut file: Value = serde_json::from_str(&bytes(engine().deck())).expect("json");
-    for bad in [json!("da_DK"), json!(7), json!(null)] {
-        file["lang"] = bad;
-        let deck: crate::model::Deck = serde_json::from_value(file.clone()).expect("a deck");
-        assert_eq!(deck.language(), None);
+    for bad in ["Danish", "d", "da_DK", "da\"", ""] {
+        assert!(set(&mut e, json!(bad)).is_err(), "{bad}");
     }
+    set(&mut e, Value::Null).expect("none");
+    assert!(!bytes(e.deck()).contains("language"));
 }

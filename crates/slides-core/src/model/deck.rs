@@ -133,6 +133,9 @@ model! {
         /// Font files the deck carries, drawn with in the editor, the show and the HTML export.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub fonts: Vec<DeckFont>,
+        /// The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub language: Option<String>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -214,9 +217,6 @@ model! {
         /// `d-` and random characters.
         pub id: String,
         pub title: String,
-        /// The language the slides are written in (`da`, `en-GB`), for spelling, screen readers and exported files. Written only when one was picked.
-        #[serde(default, deserialize_with = "text_or_none", skip_serializing_if = "Option::is_none")]
-        pub lang: Option<String>,
         pub size: Size,
         pub theme: Theme,
         pub slides: Vec<Slide>,
@@ -231,25 +231,6 @@ model! {
         #[schemars(skip)]
         pub extra: Extra,
     }
-}
-
-/// Text, or none for any other value: a wrong language never keeps a deck from opening.
-fn text_or_none<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
-    Ok(match Option::<serde_json::Value>::deserialize(from)? {
-        Some(serde_json::Value::String(text)) => Some(text),
-        _ => None,
-    })
-}
-
-/// Whether `tag` has the form of a language tag, as the web writes them: `da`, `en-GB`, `zh-Hant`.
-pub fn is_language(tag: &str) -> bool {
-    let mut parts = tag.split('-');
-    let main = parts.next().unwrap_or_default();
-    (2..=3).contains(&main.len())
-        && main.bytes().all(|b| b.is_ascii_alphabetic())
-        && parts.all(|part| {
-            (2..=8).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphanumeric())
-        })
 }
 
 /// The value of `Deck::format`.
@@ -269,6 +250,7 @@ impl Default for Present {
             guides: None,
             dictionary: Vec::new(),
             fonts: Vec::new(),
+            language: None,
             extra: Extra::new(),
         }
     }
@@ -343,11 +325,6 @@ impl Deck {
 
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.slides.iter().position(|s| s.id == id)
-    }
-
-    /// The language the deck names, or none when it names none or something that is no language.
-    pub fn language(&self) -> Option<&str> {
-        self.lang.as_deref().filter(|tag| is_language(tag))
     }
 
     /// The ids of the slides in the flow and in the archive: none of them is given to a new slide.

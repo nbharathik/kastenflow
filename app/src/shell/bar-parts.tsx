@@ -9,8 +9,7 @@ import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
-import { usePageLanguage } from "../features/workspace/language/page-language";
-import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
 import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
@@ -25,7 +24,7 @@ import { Icon } from "../ui/Icon";
 import type { PaneAction } from "../ui/PaneBar";
 import { useAfter } from "../ui/Wait";
 import type { MenuEntry } from "./menu-types";
-import { PageOpensMenu, useAskedPageLanguage, useAskedPageOpens } from "./PageOpens";
+import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
 
 /** The page menu's rows and all they can do; fetched as soon as a page is shown. */
 const pageMenu = later(() => import("./page-menu"));
@@ -34,7 +33,6 @@ const COMING: MenuEntry[] = [{ id: "coming", custom: <p className="px-2 py-1.5 t
 
 /** Loaded when they are first asked for, not with the window. */
 const MapChip = lazy(() => import("../features/boards/MapChip").then((m) => ({ default: m.MapChip })));
-const PageLanguage = lazy(() => import("../features/workspace/language/PageLanguage"));
 const ProjectJournalPeek = lazy(() => import("../features/journal/project/ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
 
 export interface BarParts {
@@ -82,18 +80,16 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
+  const language = usePageLanguage(path);
   const talk = useTalk(path);
   const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
-  const language = usePageLanguage(path);
-  /** What is open: the list of where links open, the languages, or the project's journal, for the page it was asked for. */
-  const [open, setOpen] = useState<{ what: "opens" | "language" | "journal"; path: string } | null>(null);
+  /** What is open: the list of where the page opens, or the project's journal, for the page it was asked for. */
+  const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
-  const chooseLanguage = useCallback(() => setOpen({ what: "language", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
-  useAskedPageLanguage(path, bar, chooseLanguage);
   const menu = pageMenu.useCode(note !== undefined);
   if (!note) return NONE;
 
@@ -112,16 +108,11 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, hasMap, sourceOpen, chooseOpens: choose, language: language && { said: language.said, choose: chooseLanguage } }) ?? COMING,
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
     moreLabel: "Page options",
     opened: (
       <>
         {opened === "opens" && <PageOpensMenu path={path} anchor={bar} onClose={close} />}
-        {opened === "language" && (
-          <Suspense fallback={null}>
-            <PageLanguage path={path} onClose={close} />
-          </Suspense>
-        )}
         {opened === "journal" && project && client && (
           <Suspense fallback={null}>
             <ProjectJournalPeek client={client} project={project} onClose={close} />

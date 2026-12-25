@@ -2,11 +2,11 @@
 // with a pretend site kept in memory. Nothing is sent anywhere.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { languageOf } from "../export/language";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { vaultLanguage } from "../workspace/language/vault-language";
 import { useWorkspace } from "../workspace/store";
 import type { PublishApi } from "./api";
+import { readLayout } from "../workspace/page/page-layout";
 import type { LeftOut, PublishAsk, PublishedItem, PublishedNow, PublishedSite, PublishSource, SourcePage } from "./types";
 
 let site: PublishedSite | null = null;
@@ -47,9 +47,11 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
   if (ask.kind === "deck") {
     const deck = (await client().decks()).find((d) => d.path === ask.path);
     if (!deck) throw new Error("That deck is not in the vault any more");
-    const mark = markOf((await client().deck(ask.path)).text);
+    const text = (await client().deck(ask.path)).text;
+    const mark = markOf(text);
+    const language = (JSON.parse(text) as { present?: { language?: string } }).present?.language ?? null;
     const slug = was?.slug ?? slugOf(deck.title);
-    return { kind: "deck", path: ask.path, title: deck.title, slug, pages: [{ path: ask.path, id: null, title: deck.title, icon: null, cover: null, parent: null, slug: "", body: "", mark }], leftOut: [] };
+    return { kind: "deck", path: ask.path, title: deck.title, slug, pages: [{ path: ask.path, id: null, title: deck.title, icon: null, cover: null, language, parent: null, slug: "", body: "", mark }], leftOut: [] };
   }
   const leftOut: LeftOut[] = [];
   const pages: SourcePage[] = [];
@@ -64,7 +66,7 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
       continue;
     }
     const { prefix, body } = splitFrontmatter((await client().read(note.path)).text);
-    const language = languageOf(prefix) ?? usual;
+    const language = readLayout(prefix).language ?? usual;
     let slug = i === 0 ? "" : slugOf(note.title);
     for (let n = 2; i > 0 && taken.has(slug); n++) slug = `${slugOf(note.title)}-${n}`;
     taken.add(slug);
@@ -78,7 +80,7 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
       parent: notes.find((n) => n.id !== null && n.id === note.parent)?.path ?? null,
       slug,
       body,
-      mark: markOf([note.title, note.icon, note.cover, language, body].join("\n")),
+      mark: markOf([note.title, note.icon, note.cover, body, ...(language ? [language] : [])].join("\n")),
     });
   }
   return { kind: ask.kind, path: ask.path, title: notes[0]!.title, slug: was?.slug ?? slugOf(notes[0]!.title), pages, leftOut };

@@ -86,7 +86,6 @@ fn flowchart(
         format_version: crate::FORMAT_VERSION,
         id: "d-flowchart".to_owned(),
         title: String::new(),
-        lang: None,
         size: size.clone(),
         theme: theme.clone(),
         slides: vec![Slide::new("s-flowchart", "blank")],

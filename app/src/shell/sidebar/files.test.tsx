@@ -101,19 +101,20 @@ describe("whiteboards in the sidebar", () => {
     await act(async () => useBoards.getState().load());
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads when it is first opened.
-    const search = await screen.findByRole("textbox", { name: "Search" });
+    const search = await screen.findByRole("combobox", { name: "Search" });
     fireEvent.change(search, { target: { value: "launch" } });
-    const results = screen.getByRole("listbox", { name: "Results" });
+    const results = await screen.findByRole("listbox", { name: "Results" });
     const row = results.querySelector('[aria-selected="true"]');
     expect(row?.textContent).toContain("Launch plan");
-    expect(row?.textContent).toContain("Whiteboard · Demo project");
+    expect(row?.textContent).toContain("Whiteboard, in Demo project");
     await act(async () => fireEvent.keyDown(search, { key: "Enter" }));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: BOARD });
 
-    // Opened once, it is among the recent places.
+    // Opened once, it is among the recent places as soon as something else is open.
+    act(() => useWorkspace.getState().go({ view: "home" }));
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect((await screen.findByRole("listbox", { name: "Results" })).textContent).toContain("Launch plan");
-    const again = screen.getByRole("textbox", { name: "Search" });
+    const again = screen.getByRole("combobox", { name: "Search" });
     fireEvent.change(again, { target: { value: "new whiteboard" } });
     await act(async () => fireEvent.keyDown(again, { key: "Enter" }));
     expect(useWorkspace.getState().place).toEqual({ view: "boards" });

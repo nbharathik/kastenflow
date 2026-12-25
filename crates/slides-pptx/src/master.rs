@@ -98,7 +98,7 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
     x.close();
     x.open("p:otherStyle");
     x.open("a:defPPr");
-    x.open("a:defRPr").attr("lang", cx.lang()).close();
+    x.open("a:defRPr").attr("lang", crate::cx::LANG).close();
     x.close();
     for level in 0..9 {
         write_level(

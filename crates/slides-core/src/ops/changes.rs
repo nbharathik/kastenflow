@@ -64,8 +64,6 @@ model! {
     #[serde(rename_all = "camelCase")]
     pub struct Meta {
         pub title: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub lang: Option<String>,
         pub size: Size,
         pub sections: Vec<Section>,
         pub present: Present,
@@ -79,7 +77,6 @@ impl Meta {
     fn of(deck: &Deck) -> Meta {
         Meta {
             title: deck.title.clone(),
-            lang: deck.lang.clone(),
             size: deck.size.clone(),
             sections: deck.sections.clone(),
             present: deck.present.clone(),
@@ -186,7 +183,6 @@ impl Snapshot {
         }
         if let Some(meta) = self.meta {
             deck.title = meta.title;
-            deck.lang = meta.lang;
             deck.size = meta.size;
             deck.sections = meta.sections;
             deck.present = meta.present;
@@ -282,7 +278,6 @@ impl Changes {
         }
         if let Some(meta) = &self.meta {
             deck.title = meta.title.clone();
-            deck.lang = meta.lang.clone();
             deck.size = meta.size.clone();
             deck.sections = meta.sections.clone();
             deck.present = meta.present.clone();

@@ -6509,13 +6509,6 @@
             "title": {
               "type": "string"
             },
-            "lang": {
-              "description": "The language the slides are written in (`da`, `en-GB`), for spelling, screen readers and exported files. Written only when one was picked.",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
             "size": {
               "$ref": "#/$defs/Size"
             },
@@ -13083,6 +13076,13 @@
               "items": {
                 "$ref": "#/$defs/DeckFont"
               }
+            },
+            "language": {
+              "description": "The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -53959,16 +53959,16 @@
     }
   },
   {
-    "name": "set_language",
-    "about": "Name the language the deck is written in, for spelling, screen readers and exported files. `lang` is a language tag (da, en-GB, zh-Hant); left out or empty, the deck names none.",
+    "name": "set_deck_language",
+    "about": "Say which language the deck is written in, by its code (`da`, `pt-BR`), so that it is read out and spelled in it; no language takes it off.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "SetLanguage",
-      "description": "Names the language the deck is written in.",
+      "title": "SetDeckLanguage",
+      "description": "Says which language the deck is written in.",
       "type": "object",
       "properties": {
-        "lang": {
-          "description": "A language tag such as `da`, `en-GB` or `zh-Hant`; left out or empty, the deck names none.",
+        "language": {
+          "description": "The language's code, such as `da` or `pt-BR`; null or left out says nothing about it.",
           "type": [
             "string",
             "null"

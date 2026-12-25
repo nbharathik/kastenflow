@@ -7,8 +7,22 @@ import { expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..");
 
-/** Parts the frame of the editor or of a presentation places, and their own sheet draws. */
-const PLACED = new Set(["ks-editor", "ks-menubar", "ks-toolbar", "ks-filmstrip", "ks-notes", "ks-menu-item", "ks-menu-heading", "ks-show", "ks-presenter", "ks-pv-now"]);
+const FRAME = "the editor's frame gives it its place, its own sheet its looks";
+const SHOW = "the frame of a presentation gives it its place, its own sheet its looks";
+
+/** The names two sheets share on purpose, each with why. */
+const SHARED: Readonly<Record<string, string>> = {
+  "ks-editor": "each part sets the variables it needs on the editor's root",
+  "ks-menubar": FRAME,
+  "ks-toolbar": FRAME,
+  "ks-filmstrip": FRAME,
+  "ks-notes": FRAME,
+  "ks-menu-item": "the menus of the bar and the menus of a right click are drawn alike",
+  "ks-menu-heading": "the menus of the bar and the menus of a right click are drawn alike",
+  "ks-show": SHOW,
+  "ks-presenter": SHOW,
+  "ks-pv-now": SHOW,
+};
 
 /** The classes a sheet has a rule of their own for (`.a {`, not `.b .a {`). */
 function ownClasses(css: string): Set<string> {
@@ -21,5 +35,5 @@ it("no class name is used by two style sheets", () => {
   expect(sheets.length).toBeGreaterThan(20);
   const owners = new Map<string, string[]>();
   for (const sheet of sheets) for (const name of ownClasses(readFileSync(join(SRC, sheet), "utf8"))) owners.set(name, [...(owners.get(name) ?? []), relative(SRC, join(SRC, sheet))]);
-  expect([...owners].filter(([name, used]) => used.length > 1 && !PLACED.has(name))).toEqual([]);
+  expect([...owners].filter(([name, used]) => used.length > 1 && !(name in SHARED))).toEqual([]);
 });

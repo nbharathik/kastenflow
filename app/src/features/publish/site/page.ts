@@ -27,8 +27,6 @@ export interface Document {
   icon: string | null;
   cover: { name: string } | { picture: SitePicture } | null;
   description: string;
-  /** What it is written in; null when nothing says it. */
-  language?: string | null;
   /** The picture a shared link shows. */
   card: SitePicture | null;
   siteUrl: string | null;
@@ -39,6 +37,8 @@ export interface Document {
   /** The pages it goes out with, the first at the root; null for a page by itself. */
   tree: Branch | null;
   wide?: boolean;
+  /** The code of the language it is written in, when it says one. */
+  language?: string | null;
 }
 
 const attr = (value: string) => escapeHtml(value);
@@ -143,7 +143,7 @@ function parentOf(tree: Branch, address: string): Branch | null {
   return null;
 }
 
-function html(doc: Pick<Document, "language" | "title" | "description" | "card" | "siteUrl" | "listed">, style: string, body: string[]): string {
+function html(doc: Pick<Document, "title" | "description" | "card" | "siteUrl" | "listed" | "language">, style: string, body: string[]): string {
   const title = attr(doc.title);
   const picture = doc.siteUrl && doc.card ? attr(doc.siteUrl + doc.card.file.path) : null;
   const size = doc.card?.size;

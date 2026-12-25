@@ -62,6 +62,10 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where a plain click in the sidebar opens a page; null for as links do. */
+  sidebarOpens: Opens | null;
+  /** A small button to open beside shows on pages and links under the pointer. */
+  openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
@@ -106,6 +110,8 @@ interface Stored extends VaultLists, EasyRead {
   contentDensity: Density;
   /** What was last chosen in the export window, read by `export/window/choices.ts`; null before the first export. */
   exportChoices: Readonly<Record<string, unknown>> | null;
+  /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
+  palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
   comeBack: boolean;
 }
@@ -198,6 +204,8 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  sidebarOpens: null,
+  openButton: true,
   projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
@@ -221,6 +229,7 @@ const DEFAULTS: Stored = {
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
   exportChoices: null,
+  palettePreview: true,
   comeBack: true,
 };
 
@@ -263,6 +272,8 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
+      openButton: saved.openButton !== false,
       projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
@@ -286,6 +297,7 @@ function load(): Stored {
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
       exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
+      palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
     };
   } catch {

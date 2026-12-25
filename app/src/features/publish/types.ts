@@ -23,7 +23,7 @@ export interface SourcePage {
   title: string;
   icon: string | null;
   cover: string | null;
-  /** What it is written in (`da`): its own language, else the vault's; left out when nothing says it. */
+  /** The code of the language it says it is written in. */
   language?: string | null;
   /** The path of the page it is a sub-page of, when that one goes out too. */
   parent: string | null;
