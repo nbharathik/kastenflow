@@ -253,6 +253,18 @@ function heir(shape: ListShape, was: ListShape, id: string): string | null {
   return old.items.slice(place + 1).find(stays) ?? old.items.slice(0, place).findLast(stays) ?? (shape.lanes[now]!.items.length === 0 ? old.head : null);
 }
 
+/** The rows that stand in the list under another id now (their page was renamed or moved): the keys, the picks and the page beside go along. */
+export function follow(state: ListState, shape: ListShape, wentTo: (id: string) => string | null): ListState {
+  const now = (id: string) => {
+    const to = shape.where.has(id) || shape.heads.has(id) ? null : wentTo(id);
+    return to !== null && shape.where.has(to) ? to : id;
+  };
+  const current = state.current === null ? null : now(state.current);
+  const peek = state.peek === null ? null : now(state.peek);
+  const picked = [...state.picked].some((id) => now(id) !== id) ? new Set([...state.picked].map(now)) : state.picked;
+  return current === state.current && peek === state.peek && picked === state.picked ? state : { ...state, current, peek, picked };
+}
+
 /** The rows have changed from `was`. The keys stay on their row; if it went (or into a folded group), they go to the one that took its place. Rows that are gone are no longer picked or open; `stays` names those that are only out of sight (in a tree, under a row that was folded), which stay picked. */
 export function settle(state: ListState, shape: ListShape, was: ListShape, stays: (id: string) => boolean = () => false): ListState {
   let { current, place, picked, peek, run } = state;

@@ -26,7 +26,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalSt
 
 import { usePrefs } from "../features/workspace/prefs";
 import { inFocusedPane, modalOpen, typingIn } from "../lib/keys";
-import { commandOf, EMPTY, findRow, goTo, pick, pickTo, repeats, run, settle, shapeOf, subjects, type ListAction, type ListCommand, type ListGroup, type ListLayout, type ListShape, type ListState } from "./list-core";
+import { commandOf, EMPTY, findRow, follow, goTo, pick, pickTo, repeats, run, settle, shapeOf, subjects, type ListAction, type ListCommand, type ListGroup, type ListLayout, type ListShape, type ListState } from "./list-core";
 import { createPrefetcher, type Prefetcher } from "./usePrefetch";
 
 export type { ListAction, ListGroup, ListLayout, ListState } from "./list-core";
@@ -58,6 +58,8 @@ export interface ListOptions {
   mayPick?(id: string): boolean;
   /** A picked row that is out of sight and not gone: in a tree, under a row that was folded. It stays picked. */
   staysPicked?(id: string): boolean;
+  /** The id a row that is gone has now, where rows are known by their page's path and that page was renamed or moved; null for one that is gone. */
+  wentTo?(id: string): string | null;
   /** Makes a new one; `near` is the row or header the keys are on. */
   onNew?(near: string | null): void;
   onFilter?(): void;
@@ -186,10 +188,15 @@ export class ListKeys {
   reshape(shape: ListShape): void {
     if (shape === this.shape) return;
     const was = this.shape;
+    const { current } = this.state;
     this.shape = shape;
-    const next = settle(this.state, shape, was, this.options.staysPicked);
+    const { staysPicked, wentTo } = this.options;
+    const followed = wentTo ? follow(this.state, shape, wentTo) : this.state;
+    const next = settle(followed, shape, was, staysPicked);
     if (next !== this.state) this.set(next);
     else for (const listener of [...this.listeners]) listener();
+    // Its new name put the row elsewhere in the list.
+    if (this.focused && followed.current !== current) this.reveal();
   }
 
   /** Scrolls the current row into view; a windowed list draws it first. */
