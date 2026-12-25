@@ -159,10 +159,6 @@ export class MemoryVault extends MemorySearch implements VaultClient {
     return () => {};
   }
 
-  async clipUrl(_url: string): Promise<NoteFile> {
-    throw new Error("Clipping fetches the page from the web, which needs the desktop app");
-  }
-
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
   }

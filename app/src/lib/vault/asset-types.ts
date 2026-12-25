@@ -107,8 +107,6 @@ export interface AssetUsage {
 export interface AssetOps {
   /** Keeps a picture in assets/ with its sidecar. The same bytes anywhere in assets/ are the same asset. */
   addAsset(name: string, bytes: Uint8Array, meta?: NewAsset): Promise<AddedAsset>;
-  /** Fetches the picture at a web address into assets/, once a person asked for it. */
-  fetchPicture(url: string): Promise<AddedAsset>;
   /** The pictures in assets/, newest first. */
   assets(): Promise<AssetInfo[]>;
   /** One picture in full, its hash included. */

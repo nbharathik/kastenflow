@@ -11,7 +11,6 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
-import { untouched } from "../workspace/undo";
 
 /** The other cards that were kept from the address this card was kept from, the first saved first; null until they are known, and for a card with no address. */
 export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
@@ -50,23 +49,10 @@ export function DuplicateNotice({ card }: { card: NoteMeta }) {
   const url = card.props.url as string;
 
   const snapshot = async () => {
-    if (!client || busy) return;
+    if (busy) return;
     setBusy(true);
-    const { toast, noteChanged, trash } = useWorkspace.getState();
-    try {
-      const outcome = await client.clipPage(url, true);
-      if (outcome.kind === "saved") {
-        noteChanged(outcome.note.meta);
-        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: (say) => trash(outcome.note.meta.path, true, say), fits: () => untouched(outcome.note) });
-      } else if (outcome.kind === "pdf") {
-        // The address leads to a PDF by now.
-        await (await import("../sources/keep-pdf")).keepPdf(outcome.url);
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), "failed");
-    } finally {
-      setBusy(false);
-    }
+    await (await import("../workspace/views/clip")).keepSnapshot(url, titleOf(card));
+    setBusy(false);
   };
 
   return (

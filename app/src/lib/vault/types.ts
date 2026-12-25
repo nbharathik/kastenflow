@@ -345,8 +345,6 @@ export interface VaultClient
   /** What happened between two days: pages written and changed, to-dos done, projects moved on and what agents did, from the vault's own history. Reads only. */
   happened(ask: HappenedAsk): Promise<Happened>;
   undoSession(session: string): Promise<Undone>;
-  /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
-  clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;
   /** The files a commit changed, before and after. */
   commitChanges(rev: string): Promise<ChangedFile[]>;

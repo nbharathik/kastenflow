@@ -807,7 +807,8 @@ AI is optional, and you bring the model.
   opens a picker where a few letters reach any page, and Enter adds the
   note to it. Ctrl+Enter keeps it and opens it in KastenFlow. Days, `#tags`,
   `[]` and `>project` are read as everywhere, and pasted pictures are kept. A web address alone is clipped to the Inbox, or added to a
-  page or the journal as a link. Esc closes it and keeps what you typed
+  page or the journal as a link. A page that is saved already is not saved twice: the notice offers **Open** and
+  **Save another snapshot**. When the page will not come, its link is kept and the notice says why. Esc closes it and keeps what you typed
   for next time. Change the shortcut in Settings → Quick note and notifications.
 - On Linux with Wayland, apps can't claim a global shortcut. Bind
   `kasten-app --capture` in your desktop's keyboard settings instead;
