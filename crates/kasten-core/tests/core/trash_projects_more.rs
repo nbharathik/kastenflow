@@ -75,7 +75,7 @@ fn what_goes_is_counted_before_and_in_the_trash() {
         ..ProjectContents::default()
     };
     assert_eq!(k.project_contents(PAGE).unwrap(), all);
-    assert_eq!(all.words(), "3 pages and 1 board");
+    assert_eq!(all.words(), "3 pages and 1 whiteboard");
     assert!(k.project_contents(ROADMAP).is_err(), "not a project");
 
     k.trash(&H, PAGE, NOW).unwrap();
@@ -85,7 +85,7 @@ fn what_goes_is_counted_before_and_in_the_trash() {
     let last = &k.log(None, 1).unwrap()[0];
     assert_eq!(
         last.summary,
-        "trash: Photo organiser with 3 pages and 1 board"
+        "trash: Photo organiser with 3 pages and 1 whiteboard"
     );
 }
 
@@ -109,7 +109,7 @@ fn an_agents_request_waits_in_every_mode_and_says_all_that_would_go() {
         let Outcome::PendingReview { proposal, reason } = outcome else {
             panic!("{mode:?}: {outcome:?}")
         };
-        assert!(reason.contains("3 pages and 1 board"), "{reason}");
+        assert!(reason.contains("3 pages and 1 whiteboard"), "{reason}");
         assert!(t.vault.exists(PAGE), "{mode:?}");
         last = proposal;
     }
@@ -117,7 +117,7 @@ fn an_agents_request_waits_in_every_mode_and_says_all_that_would_go() {
     let words = &waiting.iter().find(|p| p.id == last).unwrap().diff;
     assert!(
         words.contains("Move the project “Photo organiser” to the trash")
-            && words.contains("3 pages and 1 board"),
+            && words.contains("3 pages and 1 whiteboard"),
         "{words}"
     );
 
