@@ -41,6 +41,12 @@ The document opens in three parts: the files (and an outline) on the left, the
 text in the middle and the PDF on the right. The dividers can be dragged, and
 **Files** in the toolbar hides the file list.
 
+Where the pane is too narrow for that, it shows the text or the PDF: **Text** and
+**PDF** in the toolbar switch between them, and each pane keeps its own choice
+while the window is open. The files are folded away until you press the files
+button, and close again when you pick one. Jumps between the text and the PDF
+switch by themselves.
+
 - **It builds as you type.** A moment after you stop typing (half a second by
   default; in Settings → Plugins, under LaTeX, *Wait after typing* sets 300 to 2000 milliseconds
   and *Build while I type* turns it off) the PDF is made again. The new PDF is swapped in only when it is ready,

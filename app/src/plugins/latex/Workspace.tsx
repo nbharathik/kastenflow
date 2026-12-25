@@ -3,7 +3,8 @@
 // hidden; this file draws it and wires the keys, the palette's actions and the
 // three panels' widths.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 import { leaveEditor } from "../../features/workspace/page/leave-editor";
 import { registerWriter } from "../../features/workspace/page/open-page";
@@ -23,6 +24,7 @@ import { ErrorList } from "./ErrorList";
 import { FileTree } from "./FileTree";
 import { engineAdvice } from "./fixable";
 import { insertCitation } from "./insert-citation";
+import { type Side, useNarrow, useSide } from "./narrow";
 import { Outline } from "./Outline";
 import { USUAL_PREVIEW, USUAL_TREE, useLatexPrefs } from "./prefs";
 import { PreviewPane, type PreviewHandle } from "./PreviewPane";
@@ -84,13 +86,26 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   const preview = useRef<PreviewHandle>(null);
   const [treeWidth, setTreeWidth] = useState(prefs.treeWidth);
   const [previewWidth, setPreviewWidth] = useState(prefs.previewWidth);
+  const root = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(root);
+  const [shown, setShown] = useSide();
+  // The files over the text or the PDF of a narrow pane; beside them, where there is room, they are a setting.
+  const [filesOut, setFilesOut] = useState(false);
   const say = useWorkspace.getState().toast;
   const { doc } = snap;
   const hasPdf = snap.build.pdfSeq > 0;
   const building = snap.requesting || snap.build.phase === "queued" || snap.build.phase === "running";
   const side = useRef<HTMLDivElement>(null);
   const sourceBox = useRef<HTMLDivElement>(null);
-  const assist = useAssist({ session, index, backend, editor, preview, open: snap.open, side, source: sourceBox });
+  /** Has the text or the PDF on screen at once, so that what comes next can put the keyboard there. */
+  const bring = (to: Side) => {
+    if (!narrow) return;
+    flushSync(() => {
+      setShown(to);
+      setFilesOut(false);
+    });
+  };
+  const assist = useAssist({ session, index, backend, editor, preview, open: snap.open, side, source: sourceBox, bring });
   const problems = useDiagnostics((s) => s.byDoc[doc.folder]);
   const chat = useLatexChat(editor, snap.open, doc.folder, doc.main);
 
@@ -131,13 +146,36 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   };
 
   const toggleAuto = () => prefs.set({ autoBuild: !useLatexPrefs.getState().autoBuild });
-  const toggleFiles = () => prefs.set({ treeOpen: !useLatexPrefs.getState().treeOpen });
+  const filesShown = narrow ? filesOut : prefs.treeOpen;
+  const showFiles = (on: boolean) => (narrow ? setFilesOut(on) : prefs.set({ treeOpen: on }));
+  const toggleFiles = () => showFiles(!filesShown);
+  const closeFilesOnEscape = (event: KeyboardEvent) => {
+    if (!narrow || event.key !== "Escape") return;
+    event.stopPropagation();
+    setFilesOut(false);
+    root.current?.querySelector<HTMLElement>(".latex-toolbar button")?.focus();
+  };
+  const cite = () => {
+    bring("text");
+    insertCitation(assist.index, editor);
+  };
+  const askAi = () => {
+    bring("text");
+    const view = editor.current?.view();
+    if (view) openInline(view);
+  };
+  const focusOutline = () => {
+    if (!filesShown) flushSync(() => showFiles(true));
+    assist.focusOutline();
+  };
+  const focusProblems = () => {
+    bring("text");
+    assist.focusProblems();
+  };
 
   // The palette's commands act on this document while it is on screen.
-  const latest = useRef({ exportPdf, syncToPdf, toggleAuto, toggleFiles });
-  latest.current = { exportPdf, syncToPdf, toggleAuto, toggleFiles };
-  const assistRef = useRef(assist);
-  assistRef.current = assist;
+  const latest = useRef({ exportPdf, syncToPdf, toggleAuto, toggleFiles, focusOutline, focusProblems, cite, askAi });
+  latest.current = { exportPdf, syncToPdf, toggleAuto, toggleFiles, focusOutline, focusProblems, cite, askAi };
   const chatRef = useRef(chat);
   chatRef.current = chat;
   useEffect(() => {
@@ -148,14 +186,11 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
       syncToPdf: () => void latest.current.syncToPdf(),
       toggleAuto: () => latest.current.toggleAuto(),
       toggleFiles: () => latest.current.toggleFiles(),
-      focusOutline: () => assistRef.current.focusOutline(),
-      focusProblems: () => assistRef.current.focusProblems(),
-      insertCitation: () => insertCitation(assistRef.current.index, editor),
+      focusOutline: () => latest.current.focusOutline(),
+      focusProblems: () => latest.current.focusProblems(),
+      insertCitation: () => latest.current.cite(),
       fixWithAi: () => chatRef.current.fix(),
-      inlineAi: () => {
-        const view = editor.current?.view();
-        if (view) openInline(view);
-      },
+      inlineAi: () => latest.current.askAi(),
       runAction: (slug) => {
         const at = session.snapshot().open;
         if (at) void runLatexAction(slug, at, latexSelection(editor.current?.view() ?? null, at));
@@ -165,12 +200,25 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   }, [session]);
 
   const open = snap.open;
+  const openFile = (path: string) => {
+    bring("text");
+    void session.openFile(path).then(() => editor.current?.focus());
+  };
+  const jumpTo = (line: number) => {
+    bring("text");
+    editor.current?.goToLine(line);
+  };
+  const addSection = () => {
+    bring("text");
+    assist.addSection();
+  };
+  const putFilesAway = () => filesOut && setFilesOut(false);
   return (
-    <div className="latex-view">
+    <div ref={root} className="latex-view">
       <Toolbar
         title={doc.title}
         folder={doc.folder}
-        filesOpen={prefs.treeOpen}
+        filesOpen={filesShown}
         auto={prefs.autoBuild}
         building={building}
         hasPdf={hasPdf}
@@ -180,24 +228,23 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
         onStop={() => session.cancel()}
         onExport={() => void exportPdf()}
         onSync={() => void syncToPdf()}
-        onCite={() => insertCitation(assist.index, editor)}
-        onAsk={() => {
-          const view = editor.current?.view();
-          if (view) openInline(view);
-        }}
+        onCite={cite}
+        onAsk={askAi}
+        side={narrow ? shown : null}
+        onSide={bring}
       />
       <Banners snap={snap} onKeepMine={() => void session.keepMine()} onUseDisk={() => session.useDisk()} onRetry={() => void session.saveAll()} />
-      <div className="latex-body">
-        {prefs.treeOpen && (
-          <div className="latex-panel" style={{ width: treeWidth }}>
+      <div className="latex-body" data-shown={narrow ? shown : undefined}>
+        {filesShown && (
+          <div className="latex-panel is-files" style={{ width: treeWidth }} onKeyDown={closeFilesOnEscape}>
             <div ref={side} className="latex-side">
-              <FileTree files={snap.files} folder={doc.folder} open={open} dirty={snap.dirty} onOpen={(path) => void session.openFile(path).then(() => editor.current?.focus())} />
-              <Outline index={assist.index} path={open} onJump={(line) => editor.current?.goToLine(line)} onAdd={assist.addSection} />
+              <FileTree files={snap.files} folder={doc.folder} open={open} dirty={snap.dirty} onOpen={openFile} />
+              <Outline index={assist.index} path={open} onJump={jumpTo} onAdd={addSection} />
             </div>
-            <ResizeHandle label="Resize the files" edge="right" width={treeWidth} min={120} max={400} initial={USUAL_TREE} onChange={setTreeWidth} onCommit={(treeWidth) => prefs.set({ treeWidth })} />
+            {!narrow && <ResizeHandle label="Resize the files" edge="right" width={treeWidth} min={120} max={400} initial={USUAL_TREE} onChange={setTreeWidth} onCommit={(treeWidth) => prefs.set({ treeWidth })} />}
           </div>
         )}
-        <div ref={sourceBox} className="latex-source">
+        <div ref={sourceBox} className="latex-source" onPointerDown={putFilesAway}>
           {snap.loadProblem ? (
             <div className="latex-note" role="alert">
               <p className="m-0">{snap.loadProblem}</p>
@@ -225,8 +272,8 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
           )}
           <ErrorList diagnostics={problems ?? []} folder={doc.folder} main={doc.main} files={snap.files} onJump={assist.goTo} onFix={chat.fix} onFixOne={chat.fixOne} onExplain={chat.explain} advice={engineAdvice(doc.engine, session.textOf(doc.mainPath), problems ?? [])} />
         </div>
-        <div className="latex-panel" style={{ width: previewWidth }}>
-          <ResizeHandle label="Resize the preview" edge="left" width={previewWidth} min={240} max={900} initial={USUAL_PREVIEW} onChange={setPreviewWidth} onCommit={(previewWidth) => prefs.set({ previewWidth })} />
+        <div className="latex-panel is-pdf" style={narrow ? undefined : { width: previewWidth }} onPointerDown={putFilesAway}>
+          {!narrow && <ResizeHandle label="Resize the preview" edge="left" width={previewWidth} min={240} max={900} initial={USUAL_PREVIEW} onChange={setPreviewWidth} onCommit={(previewWidth) => prefs.set({ previewWidth })} />}
           <PreviewPane ref={preview} backend={backend} session={session} snap={snap} onPick={(point) => void assist.fromPdf(point)} />
         </div>
       </div>

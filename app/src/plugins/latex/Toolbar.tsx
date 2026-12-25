@@ -4,6 +4,8 @@
 
 import { isMac } from "../../features/shortcuts/keymap";
 import { Button, IconButton } from "../../ui/Button";
+import { Segmented } from "../../ui/Segmented";
+import type { Side } from "./narrow";
 
 const MOD = () => (isMac() ? "Cmd" : "Ctrl");
 
@@ -24,15 +26,24 @@ interface Props {
   onCite?(): void;
   /** Opens the inline AI panel at the caret. */
   onAsk?(): void;
+  /** In a narrow pane: which of the two is shown. Null where both are. */
+  side?: Side | null;
+  onSide?(side: Side): void;
 }
 
-export function Toolbar({ title, folder, filesOpen, auto, building, hasPdf, onFiles, onAuto, onBuild, onStop, onExport, onSync, onCite, onAsk }: Props) {
+const SIDES = [
+  { value: "text", label: "Text" },
+  { value: "pdf", label: "PDF" },
+] as const;
+
+export function Toolbar({ title, folder, filesOpen, auto, building, hasPdf, onFiles, onAuto, onBuild, onStop, onExport, onSync, onCite, onAsk, side, onSide }: Props) {
   return (
     <div className="latex-toolbar" role="toolbar" aria-label="LaTeX document">
       <IconButton icon="sidebar" label={filesOpen ? "Hide the files" : "Show the files"} active={filesOpen} onClick={onFiles} />
       <span className="latex-title" title={folder}>
         {title}
       </span>
+      {side && onSide && <Segmented label="Show" value={side} choices={SIDES} onChange={onSide} />}
       <label className="latex-auto" title="Build a moment after you stop typing">
         <input type="checkbox" role="switch" checked={auto} onChange={(e) => onAuto(e.target.checked)} aria-label="Auto-build" />
         <span className="latex-track" aria-hidden="true" />

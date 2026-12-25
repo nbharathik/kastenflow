@@ -14,9 +14,11 @@ import { bindAssist } from "./completion/binding";
 import { citesFromEntries, mergeCites } from "./completion/cites";
 import { AssistIndex } from "./completion/data";
 import type { EditorHandle } from "./editor/Editor";
+import type { Side } from "./narrow";
 import type { PreviewHandle } from "./PreviewPane";
 import type { Session } from "./session";
 import { syncForward, syncInverse } from "./sync";
+import type { SyncHit } from "./types";
 
 installAssist();
 
@@ -42,11 +44,15 @@ interface Inputs {
   open: string | null;
   side: RefObject<HTMLElement | null>;
   source: RefObject<HTMLElement | null>;
+  /** Has the text or the PDF on screen before a jump goes there (a narrow pane shows one of them). */
+  bring(side: Side): void;
 }
 
-export function useAssist({ session, index, backend, editor, preview, open, side, source }: Inputs) {
+export function useAssist({ session, index, backend, editor, preview, open, side, source, bring }: Inputs) {
   const say = useWorkspace.getState().toast;
   const folder = session.doc.folder;
+  const bringRef = useRef(bring);
+  bringRef.current = bring;
   // A file just opened is scanned at once; typing is told through `edited`.
   useEffect(() => {
     if (open) index.setText(open, session.textOf(open), true);
@@ -55,6 +61,7 @@ export function useAssist({ session, index, backend, editor, preview, open, side
   const jump = useRef<{ path: string; line: number } | null>(null);
   const goTo = useCallback(
     (path: string, line: number) => {
+      bringRef.current("text");
       if (session.snapshot().open === path) editor.current?.goToLine(line);
       else {
         jump.current = { path, line };
@@ -72,10 +79,17 @@ export function useAssist({ session, index, backend, editor, preview, open, side
     }
   }, [open, editor]);
 
+  const showInPdf = useCallback(
+    async (hit: SyncHit) => {
+      bringRef.current("pdf");
+      await preview.current?.showHit(hit);
+    },
+    [preview],
+  );
   const toPdf = useCallback(
     (path: string | null, line: number) =>
-      syncForward({ where: (p, l) => session.whereInPdf(p, l), show: async (hit) => preview.current?.showHit(hit), say }, path, line),
-    [session, preview, say],
+      syncForward({ where: (p, l) => session.whereInPdf(p, l), show: showInPdf, say }, path, line),
+    [session, showInPdf, say],
   );
   const fromPdf = useCallback(
     (point: { page: number; x: number; y: number }) =>
