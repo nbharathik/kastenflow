@@ -204,7 +204,10 @@ impl Kasten {
         let aside = self.lock.hold(|| {
             self.is_damaged()?;
             if let Some(held) = self.history.get() {
-                return held.replace(|| make(self.vault.root()));
+                let aside = held.replace(|| make(self.vault.root()))?;
+                // The person's own doing: an agent that is watched goes on from here.
+                held.guard_anew(false)?;
+                return Ok(aside);
             }
             let (history, aside) = make(self.vault.root())?;
             let _ = self.history.set(history);

@@ -52,7 +52,7 @@ export function SideStack() {
     <aside ref={column} className="kasten-stack" style={{ width }} aria-label="Side stack">
       <header className="flex items-center gap-2 px-3 pb-2 pt-2.5">
         <Icon name="glance" className="size-4 text-muted" />
-        <span className="text-13 font-semibold">Quick glance</span>
+        <span className="text-13 font-semibold">Side stack</span>
         <span className="text-12 text-muted">{stack.length}</span>
         <span className="flex-1" />
         {stack.length > 0 && (

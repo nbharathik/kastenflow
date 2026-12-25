@@ -22,9 +22,11 @@ mod animations;
 mod annotations;
 pub(crate) mod asset_add;
 mod asset_files;
+mod asset_in_use;
 mod asset_meta;
 mod asset_tables;
 mod asset_thumbs;
+mod asset_trash;
 mod asset_usage;
 mod assets;
 mod automation_steps;
@@ -37,12 +39,14 @@ mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
+mod backup_trial;
 mod base_hash;
 mod batch_apply;
 mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod block_names;
 mod board_notes;
 pub use board_notes::{MadeNote, Turned};
 pub(crate) use stage::renamed;
@@ -83,6 +87,7 @@ mod graph;
 mod guard;
 mod happened;
 mod health;
+mod hidden;
 mod highlight_cards;
 mod history_rescue;
 mod init;
@@ -113,6 +118,7 @@ mod live_config;
 mod marks;
 mod math_macros;
 mod merge_along;
+mod move_blocks;
 mod old_text;
 mod ops;
 mod packing;
@@ -121,6 +127,7 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plain_copy;
 mod plan_apply;
 mod plan_check;
 mod plan_review;
@@ -139,6 +146,7 @@ mod rescan;
 mod reshape;
 mod reshape_agent;
 mod restore;
+mod restore_project;
 mod review;
 mod review_hunks;
 mod revision;
@@ -235,13 +243,16 @@ pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
 pub use ai_actions::SavedAction;
+pub use asset_trash::{KeptAsset, TrashedAssets};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use backup_join::Restarted;
+pub use backup_trial::{BackupTrial, TriedFrom};
 pub use batch_person::PersonBatch;
+pub use block_names::NamedBlock;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
@@ -254,6 +265,7 @@ pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use hidden::HiddenFromAi;
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
@@ -261,6 +273,7 @@ pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
 pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
+pub use move_blocks::{MoveTo, MoveWhat, MovedBlocks};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -271,7 +284,9 @@ pub use replace::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
     Replaced, WideReplace,
 };
+pub use reshape::Merged;
 pub use restore::VaultRestore;
+pub use restore_project::ProjectBack;
 pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
@@ -364,6 +379,10 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// The stand-ins given to AI for the names of hidden pages (`veil`).
+    veiled_names: std::sync::Arc<Mutex<crate::veil::Names>>,
+    /// The hidden pages in the trash, by trash folder (`trash::Veiled`).
+    veiled_trash: Mutex<crate::trash::Veiled>,
     /// What the engine's own writes looked like (engine/echoes.rs).
     echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
@@ -461,6 +480,8 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            veiled_names: std::sync::Arc::default(),
+            veiled_trash: Mutex::default(),
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
@@ -608,6 +629,20 @@ impl Kasten {
     /// `apply_with`, also giving the id of the commit the op made, taken
     /// under the same lock hold, so no other commit can be mistaken for it.
     pub(crate) fn apply_committing<T>(
+        &self,
+        actor: &Actor,
+        op: &str,
+        batch: bool,
+        now: u64,
+        trailers: &[(&str, String)],
+        run: impl FnOnce(&Vault) -> Result<Change<T>>,
+    ) -> Result<(T, Option<String>)> {
+        // A change sees every file, whoever asks for it: links in hidden pages
+        // stay right too. What an AI may change is weighed before (hidden.rs).
+        crate::veil::scope::lifted(|| self.apply_lifted(actor, op, batch, now, trailers, run))
+    }
+
+    fn apply_lifted<T>(
         &self,
         actor: &Actor,
         op: &str,

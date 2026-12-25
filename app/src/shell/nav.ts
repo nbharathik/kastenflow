@@ -31,6 +31,8 @@ export interface NavItem {
   label: string;
   icon: IconName;
   group: NavGroup;
+  /** Other words "All views" finds it by, in lower case: names it had before. */
+  words?: string;
   /** Whether the view is there to open; absent means it is. */
   available?: () => boolean;
 }
@@ -43,8 +45,8 @@ export const NAV: readonly NavItem[] = [
   { id: "slides", label: "Slides", icon: "present", group: "think" },
   { id: "graph", label: "Graph", icon: "graph", group: "think" },
   { id: "projects", label: "Projects", icon: "project", group: "organise" },
-  { id: "library", label: "All notes", icon: "library", group: "organise" },
-  { id: "tags", label: "Tag Database", icon: "tag", group: "organise" },
+  { id: "library", label: "All notes", icon: "library", group: "organise", words: "card library" },
+  { id: "tags", label: "Tags", icon: "tag", group: "organise", words: "tag database" },
   { id: "collections", label: "Collections", icon: "filter", group: "organise" },
   { id: "tasks", label: "Tasks", icon: "tasks", group: "organise" },
   { id: "calendar", label: "Calendar", icon: "calendar", group: "organise" },
@@ -72,7 +74,7 @@ export const NAV: readonly NavItem[] = [
 export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : { view: id as ViewId });
 
 /** Whether the focused tab shows the view of a row. The Captures database is
- * the Tag Database's, so that row shows it open. */
+ * one of Tags, so that row shows it open. */
 export function showsNav(open: Place, id: string): boolean {
   return open.view === (id === "browser" ? "web" : id);
 }
@@ -122,17 +124,17 @@ export function sidebarNav(pinned: readonly string[], keep: { open?: string; cou
   return [...list, ...stays];
 }
 
-/** `items` by group, each group in the registry's order, keeping those whose label has `query` in it (any case); empty groups left out. */
+/** `items` by group, each group in the registry's order, keeping those whose label or other words have `query` in them (any case); empty groups left out. */
 export function groupedNav(items: readonly NavItem[], query = ""): { id: NavGroup; label: string; items: NavItem[] }[] {
   const text = query.trim().toLowerCase();
-  return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text))) })).filter((group) => group.items.length > 0);
+  return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text) || i.words?.includes(text))) })).filter((group) => group.items.length > 0);
 }
 
 /** The one of `items` that Enter opens for what was typed: the first whose name begins with it, else one with a word that does, else any that has it. */
 export function bestNav(items: readonly NavItem[], query: string): NavItem | undefined {
   const text = query.trim().toLowerCase();
   const name = (item: NavItem) => item.label.toLowerCase();
-  return items.find((i) => name(i).startsWith(text)) ?? items.find((i) => name(i).includes(` ${text}`)) ?? items.find((i) => name(i).includes(text));
+  return items.find((i) => name(i).startsWith(text)) ?? items.find((i) => name(i).includes(` ${text}`)) ?? items.find((i) => name(i).includes(text) || i.words?.includes(text));
 }
 
 /** The pinned list with `id` added at its end, or unchanged when it is there. */

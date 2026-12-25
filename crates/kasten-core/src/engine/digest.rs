@@ -188,8 +188,16 @@ impl Kasten {
             return Ok(digest);
         }
         (digest.sessions, digest.from_cache) = self.digest_sessions(since)?;
+        // The cache holds every path; an AI is told of those it may see.
+        if let Some(veil) = crate::veil::scope::veil().filter(|veil| !veil.is_empty()) {
+            for session in &mut digest.sessions {
+                let named = session.notes.len();
+                session.notes.retain(|path| !veil.hides(path));
+                session.notes_touched -= named - session.notes.len();
+            }
+        }
         let mut waiting: HashMap<String, usize> = HashMap::new();
-        for proposal in self.proposals().unwrap_or_default() {
+        for proposal in self.as_person(|| self.proposals()).unwrap_or_default() {
             *waiting.entry(proposal.session).or_default() += 1;
         }
         for session in &mut digest.sessions {

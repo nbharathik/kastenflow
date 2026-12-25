@@ -287,7 +287,7 @@ describe("the layout and what is shown while there is nothing", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Show as a grid" }));
     expect(list().className).toContain("kasten-home-grid");
-    expect(rows()[0]!.querySelector(".ui-row-detail")?.textContent).toBe("Trip · 5m");
+    expect(rows()[0]!.querySelector(".ui-row-detail")?.textContent).toBe("Trip, 5m");
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeLayout).toBe("grid");
     expect(screen.getByRole("button", { name: "Show as rows" })).toBeTruthy();
   });

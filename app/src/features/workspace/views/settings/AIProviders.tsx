@@ -83,10 +83,12 @@ export function AIProviders() {
         <Block id="ai.providers">
           {problem && (
             <Row label="The providers could not be read" detail={problem}>
-              {null}
+              <Button size="sm" onClick={() => void useChat.getState().loadProviders()}>
+                Try again
+              </Button>
             </Row>
           )}
-          {providers === null && <Row label="Reading the providers…">{null}</Row>}
+          {providers === null && !problem && <Row label="Reading the providers…">{null}</Row>}
           {none && editing !== NEW && (
             <>
               <Row label="No AI is set up yet">{null}</Row>

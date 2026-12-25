@@ -274,6 +274,7 @@ fn excerpts_reach_the_model_through_a_turn() {
         writes: crate::chat::WriteMode::Direct,
         attachments: vec![],
         blocks: Default::default(),
+        from: vec![],
     };
     let (_, work) = threads::send(
         &chats,

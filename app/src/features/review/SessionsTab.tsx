@@ -11,9 +11,10 @@ import { Icon } from "../../ui/Icon";
 import { showAgent } from "../agents/show";
 import { SessionStory } from "../agents/story/SessionStory";
 import { useWorkspace } from "../workspace/store";
-import { clock, sessionSpan } from "./group";
+import { sessionSpan } from "./group";
 import { RestorePoints } from "./RestorePoints";
 import { message, useReview } from "./store";
+import { TrustedMark, useStillTrusted } from "./trust";
 import { BUTTON, ClientBadge, Empty, Pill, QUIET } from "./ui";
 import { count } from "./words";
 
@@ -75,7 +76,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
     row.current?.scrollIntoView({ block: "nearest" });
   }, [focus]);
   const [busy, setBusy] = useState(false);
-  const trustedUntil = session.trustedUntil && session.trustedUntil > Date.now() ? session.trustedUntil : null;
+  const trustedUntil = useStillTrusted(session.trustedUntil ?? undefined);
 
   /** Changes how far the session is trusted, says so, and reads the list again: it holds until when. */
   const setTrust = async (act: (client: VaultClient) => Promise<unknown>, said: string) => {
@@ -103,7 +104,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
         <span className="text-13">{sessionSpan(session.started, session.last)}</span>
         <span className="text-13 text-muted">{count(session.commits, "change")}</span>
         {session.undone && <Pill>Undone</Pill>}
-        {trustedUntil && <Pill tone="ok">Trusted until {clock(trustedUntil)}</Pill>}
+        <TrustedMark until={trustedUntil} />
         <Icon name="chevron" className={`ml-auto size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
 

@@ -36,7 +36,7 @@ async function put(path: string, values: Record<string, unknown>): Promise<NoteF
 export function rememberValues(before: NoteMeta, saved: NoteMeta, keys: readonly string[]): void {
   const was = Object.fromEntries(keys.map((key) => [key, before.props[key] ?? null]));
   if (keys.every((key) => JSON.stringify(was[key]) === JSON.stringify(saved.props[key] ?? null))) return;
-  remember(`Changed ${keys.join(" and ")} of “${titleOf(saved)}”`, undoValues(saved, was, (values) => put(saved.path, values)));
+  remember(`Changed ${keys.join(" and ")} of “${titleOf(saved)}”`, { ...undoValues(saved, was, (values) => put(saved.path, values)), page: saved.id });
 }
 
 /** Remembers that tags were put on or taken off. */
@@ -65,6 +65,7 @@ export function rememberTags(before: NoteMeta, saved: NoteMeta): void {
     fits: has(added, gone),
     again: set(added, gone, saved.tags),
     fitsAgain: has(gone, added),
+    page: saved.id,
   });
 }
 
@@ -84,7 +85,7 @@ export function rememberHeader(key: Exclude<MetaKey, "title">, before: string, a
     const text = (await useWorkspace.getState().client?.read(path()))?.text ?? "";
     return readPageMeta(splitFrontmatter(text).prefix)[key] === value;
   };
-  remember(`Changed the ${key} of “${title || "Untitled"}”`, { run: set(before), fits: has(after), again: set(after), fitsAgain: has(before) });
+  remember(`Changed the ${key} of “${title || "Untitled"}”`, { run: set(before), fits: has(after), again: set(after), fitsAgain: has(before), page: noteAt(useWorkspace.getState().notes, path())?.id });
 }
 
 /** Remembers that the page was renamed in its own title. */
@@ -98,5 +99,5 @@ export function rememberTitle(was: NoteMeta | undefined, renamed: Renamed): void
     if (moved) reloadOpenPage(moved.path);
     return true;
   };
-  remember(`Renamed “${was.title}” to “${now.title}”`, { run: back, fits: () => still(now, (n) => n.title) });
+  remember(`Renamed “${was.title}” to “${now.title}”`, { run: back, fits: () => still(now, (n) => n.title), page: now.id });
 }

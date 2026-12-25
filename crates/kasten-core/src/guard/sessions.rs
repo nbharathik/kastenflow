@@ -17,6 +17,8 @@ const KEPT: &str = ".kasten/cache/watched-sessions.json";
 const MOST: usize = 60;
 /// The variable that names the session to the programs started in it.
 pub const SESSION_ENV: &str = "KASTEN_SESSION";
+/// The variable that names the vault an agent works in a copy of.
+pub const COPY_OF_ENV: &str = "KASTEN_COPY_OF";
 /// The client name of a plain shell: what is typed there is the person's own.
 pub const SHELL: &str = "shell";
 
@@ -211,4 +213,14 @@ pub fn adopted(root: &Path, named: Option<&str>) -> Option<Session> {
         .into_iter()
         .find(|s| s.id == id && s.live() && s.is_agent())
         .map(|s| s.as_session())
+}
+
+/// The one session of `client` the app watches in this vault just now; None
+/// when there is none, or several. For a tool call whose `SESSION_ENV` names no session that runs.
+pub fn only_watched(root: &Path, client: &str) -> Option<Session> {
+    let mut live = load(root)
+        .into_iter()
+        .filter(|s| s.live() && s.copy.is_none() && s.client == client);
+    let one = live.next()?;
+    live.next().is_none().then(|| one.as_session())
 }

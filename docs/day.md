@@ -23,12 +23,13 @@ Home has one line to write, find or ask in, and below it the way back into your 
 ![Home with the line to write in, the things to go on with, today, what needs an answer and the projects](screenshots/home.webp)
 
 - **Write in the line** at the top and press `Enter`: it is kept in the Inbox.
-  `Ctrl+Shift+Enter` keeps it and opens it. Type `/` first for a list of actions.
+  `Ctrl+Enter` keeps it and opens it. Type `/` first for a list of actions.
 - **Find** something by typing its name in the same line: pages, whiteboards, decks and PDFs show
   below, and `↓` and `Enter` open one. The right end of the line says what `Enter` will do.
-- **Ask** the assistant with `Ctrl+Enter`: what you typed goes to it as a question.
+- **Ask** the assistant with `Ctrl+Shift+Enter`: what you typed goes to it as a question.
 - **Go on with** shows what you last worked on, and a press opens it at the place you left it.
   **Not now** puts one away until you work on it again, and the pin keeps one in front.
+  **Open again** brings back the tabs of your last sitting.
 - **Today** has the day's events and to-dos. **Move to today** takes along what is left from
   before. An empty day offers up to three to-dos to take up, and the evening shows tomorrow. **Add for
   today** writes one there, and **Notes** beside the next meeting opens its page.

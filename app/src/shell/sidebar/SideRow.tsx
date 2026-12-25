@@ -8,6 +8,8 @@
 
 import { memo, useRef, type CSSProperties, type KeyboardEvent } from "react";
 
+import { HIDDEN_LABEL, HiddenMark } from "../../features/hidden-from-ai/HiddenMark";
+import { useHiddenFromAi } from "../../features/hidden-from-ai/store";
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
 import { useWorkspace } from "../../features/workspace/store";
 import { Icon } from "../../ui/Icon";
@@ -33,6 +35,8 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const keys = useRowList()?.keys;
   const renaming = useTreeState((s) => s.renaming === row.id);
   const { kind, title, note } = row;
+  const folder = kind === "folder";
+  const hidden = useHiddenFromAi(kind === "note" || kind === "file" || folder ? row.path : null, folder);
   const pickable = note !== null && kind === "note";
   const adds = kind === "note" && note !== null && HOLDS_PAGES.has(note.kind);
   const dot = kind === "note" && row.extra ? DOTS[row.extra] : undefined;
@@ -49,7 +53,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
       id={keys?.domId(row.id)}
       role="treeitem"
       aria-label={title}
-      aria-description={kind === "file" ? (row.extra ?? undefined) : undefined}
+      aria-description={[kind === "file" && row.extra, hidden && HIDDEN_LABEL].filter(Boolean).join(", ") || undefined}
       aria-level={row.depth + 2}
       aria-expanded={row.fold !== null ? row.open : undefined}
       aria-selected={pickable ? picked : undefined}
@@ -95,7 +99,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
           {title}
         </span>
       )}
-      {(row.pinned || dot) && !renaming && (
+      {(row.pinned || dot || (hidden && !folder)) && !renaming && (
         <span className="side-marks">
           {dot && <span role="img" aria-label={row.extra!} title={row.extra!} className={`side-dot ${dot}`} />}
           {row.pinned && (
@@ -103,9 +107,15 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
               <Icon name="pin" className="size-3.5 rotate-45" />
             </span>
           )}
+          <HiddenMark path={row.path} />
         </span>
       )}
-      {kind === "folder" && <span className="side-count">{row.extra}</span>}
+      {folder && (
+        <span className="side-marks">
+          <HiddenMark path={row.path} folder />
+          <span className="side-count">{row.extra}</span>
+        </span>
+      )}
       {hasMenu(row) && !renaming && (
         <span className="ui-row-actions side-actions">
           <button type="button" data-do="menu" aria-label={`More for ${title}`} title={`More for ${title}`} aria-haspopup="menu" aria-expanded={menuOpen} className="ui-icon-btn is-sm">

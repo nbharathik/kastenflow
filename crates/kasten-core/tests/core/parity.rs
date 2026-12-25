@@ -354,6 +354,7 @@ fn comments_are_added_resolved_and_refused_on_a_locked_page() {
         path: p.meta.path.clone(),
         anchor: anchor(),
         text: text.into(),
+        reply_to: None,
     };
     let told = done(
         k.agent_run(&s, &add("Check the second claim"), NOW)
@@ -388,6 +389,7 @@ fn a_comment_waits_in_review_and_is_signed_by_the_agent_when_accepted() {
         path: p.meta.path.clone(),
         anchor: anchor(),
         text: "Look here".into(),
+        reply_to: None,
     };
     let id = pending(k.agent_run(&s, &op, NOW).unwrap());
     assert!(k.comments(&p.meta.path).unwrap().is_empty());

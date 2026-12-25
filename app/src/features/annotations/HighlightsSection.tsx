@@ -11,7 +11,9 @@ import type { HighlightColor } from "../../lib/vault/source-types";
 import { giveFocus } from "../../ui/place";
 import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
+import { ErrorLine } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
+import { Wait } from "../../ui/Wait";
 import { colorOf } from "../sources/colors";
 import { brief } from "./brief";
 import { ColorFilter, HighlightRow, LONG_ROW, MANY_ROWS } from "./HighlightRow";
@@ -73,9 +75,9 @@ export function HighlightsList({ model, editor, ready }: Props) {
         <ColorFilter colors={colors} only={only} onOnly={setOnly} />
       </div>
       {error ? (
-        <p className="kasten-panel-empty">The highlights could not be read: {error}</p>
+        <ErrorLine message={`The highlights could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />
       ) : !placed ? (
-        <p className="kasten-panel-empty">Reading the highlights…</p>
+        <Wait className="kasten-panel-empty" label="Reading the highlights" />
       ) : all.length === 0 ? (
         <p className="kasten-panel-empty">Select words on this page to highlight them.</p>
       ) : ids.length === 0 ? (

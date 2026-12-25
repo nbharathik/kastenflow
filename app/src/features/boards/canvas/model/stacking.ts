@@ -27,13 +27,15 @@ export function stacked<T extends Item>(nodes: readonly T[], ids: readonly strin
 /** `nodes` with `back` put back where `order`, the ids of the list they were taken from, had them: each right after the nearest one
  * before it that is still there. */
 export function putInOrder<T extends Item>(nodes: readonly T[], back: readonly T[], order: readonly string[]): T[] {
-  const place = new Map(order.map((id, at) => [id, at]));
-  const out = nodes.slice();
-  for (const node of back.toSorted((a, b) => place.get(a.id)! - place.get(b.id)!)) {
-    const there = new Map(out.map((n, at) => [n.id, at]));
-    let at = place.get(node.id)! - 1;
-    while (at >= 0 && !there.has(order[at]!)) at--;
-    out.splice(at < 0 ? 0 : there.get(order[at]!)! + 1, 0, node);
+  const again = new Map(back.map((n) => [n.id, n]));
+  const there = new Set(nodes.map((n) => n.id));
+  /** What goes right after each that is still there; under null, what goes first. */
+  const after = new Map<string | null, T[]>();
+  let last: string | null = null;
+  for (const id of order) {
+    const node = again.get(id);
+    if (node) after.set(last, [...(after.get(last) ?? []), node]);
+    else if (there.has(id)) last = id;
   }
-  return out;
+  return [...(after.get(null) ?? []), ...nodes.flatMap((n) => [n, ...(after.get(n.id) ?? [])])];
 }

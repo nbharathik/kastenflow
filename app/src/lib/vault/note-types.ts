@@ -29,6 +29,8 @@ export interface NoteMeta {
   props: Record<string, unknown>;
   /** Read-only for agents. */
   locked: boolean;
+  /** The page's own choice to be hidden from AI, when it makes one; `VaultClient.hiddenFromAi` weighs the rest. */
+  hiddenFromAi?: boolean;
   /** Where the page opens, and what is in it (`opens` in its frontmatter), as written. */
   opens?: string;
   /** For a page: the ids of its sub-pages in the order they show; those it

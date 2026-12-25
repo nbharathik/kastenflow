@@ -19,6 +19,22 @@ function dataUri(bytes: Uint8Array, type: string): string {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
+/** Pictures in the dialog are small ones: twenty photographs at full size are a hundred megabytes of text. */
+const SMALL = 480;
+
+async function smaller(uri: string): Promise<string> {
+  const image = new Image();
+  image.src = uri;
+  await image.decode();
+  const scale = SMALL / Math.max(image.naturalWidth, image.naturalHeight, 1);
+  if (scale >= 1) return uri;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/png");
+}
+
 /** The picture of a file. An SVG is drawn first: one inside another may name things that a picture must not fetch. */
 async function imageOf(client: VaultClient, node: BoardNode): Promise<string> {
   const file = node.file ?? "";
@@ -31,8 +47,8 @@ async function imageOf(client: VaultClient, node: BoardNode): Promise<string> {
 
 const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 
-/** What each thing shows, by its id, and how many pictures could not be read. */
-export async function shownOn(board: BoardController, nodes: readonly BoardNode[]): Promise<{ shown: Map<string, Shown>; failed: number }> {
+/** What each thing shows, by its id, and how many pictures could not be read; `small` for looking at only. */
+export async function shownOn(board: BoardController, nodes: readonly BoardNode[], small = false): Promise<{ shown: Map<string, Shown>; failed: number }> {
   const client = useWorkspace.getState().client;
   if (!client) throw new Error("no vault is open");
   const notes = board.deps.notes();
@@ -50,7 +66,8 @@ export async function shownOn(board: BoardController, nodes: readonly BoardNode[
       } else if (kind === "image" || kind === "diagram") {
         const title = node.title ?? nameOf(file);
         try {
-          shown.set(node.id, node.missing ? { title } : { title, image: await imageOf(client, node) });
+          const image = node.missing ? undefined : await imageOf(client, node);
+          shown.set(node.id, image ? { title, image: small ? await smaller(image) : image } : { title });
         } catch {
           // The picture is drawn with its name in its place, and the notice says how many.
           failed++;

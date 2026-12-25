@@ -41,6 +41,13 @@
   .kasten-kanban-card[data-open] {
     background: var(--color-selected);
   }
+  /* Where a page dragged in from elsewhere lands. */
+  .kasten-kanban-card[data-drop="before"] {
+    box-shadow: var(--shadow-ring), inset 0 2px 0 var(--color-accent);
+  }
+  .kasten-kanban-card[data-drop="after"] {
+    box-shadow: var(--shadow-ring), inset 0 -2px 0 var(--color-accent);
+  }
   .kasten-kanban-card[data-picked] {
     background: var(--color-soft);
   }
@@ -134,6 +141,13 @@
   .ui-list:not([data-by-keys]) .kasten-kanban-card:hover .ui-row-check,
   .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card[data-current] .ui-row-check {
     opacity: 1;
+  }
+
+  /* A long first line ends before the box while it shows, and does not run under it. */
+  .ui-list:not([data-by-keys]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover)):hover > .kasten-kanban-pick,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover))[data-current] > .kasten-kanban-pick,
+  .ui-list[data-picking] .kasten-kanban-card:not(:has(> .kasten-kanban-cover)) > .kasten-kanban-pick {
+    background: inherit;
   }
 
   /* The copy of a card that is carried */

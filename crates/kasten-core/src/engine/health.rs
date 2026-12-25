@@ -93,6 +93,8 @@ pub struct Health {
     pub backup: BackupStatus,
     /// The backup files; none while there is no sign of any.
     pub backup_file: Option<BackupFileStatus>,
+    /// What the last trial of the backup found.
+    pub trial: Option<super::BackupTrial>,
     /// Proposals waiting for review.
     pub proposals: usize,
     pub trash: TrashHealth,
@@ -237,6 +239,7 @@ impl Kasten {
             },
             backup,
             backup_file,
+            trial: self.backup_trial(),
             proposals: self.proposals().map_or(0, |p| p.len()),
             trash: TrashHealth { items, bytes },
             conflicts,

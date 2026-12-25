@@ -17,6 +17,7 @@ import { usePeek } from "../peek/store";
 import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
 import { titleOf } from "./names";
 import { putBack, spotOf, takeBackPlaced, takeBackRename } from "./placing";
+import { isTrashedAsset } from "./restore-from";
 import { saveRecent } from "./recent";
 import { putMarksBack, setAside } from "./set-aside";
 import { dropStats } from "./note-stats";
@@ -27,6 +28,7 @@ import * as tabs from "./tabs";
 import type { Layout } from "./tabs";
 import { goingWith, noteAt, projectFolder } from "./tree";
 import { inTrash, still, untouched, type Say } from "./undo";
+import { trashChanged } from "./views/trash-changed";
 import { followOpenRow } from "../../shell/sidebar/tree-state";
 
 /** What a deck is called, or one of the person's own templates, which is a deck too. */
@@ -213,6 +215,14 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         const found = await attempted((c) => c.restoreCollection(trashed));
         if (!found) return false;
         say(`Restored the collection “${found.name}”`, { label: "Open", run: () => get().go({ view: "collections", path: found.path }) });
+        return true;
+      }
+      if (isTrashedAsset(trashed)) {
+        const back = await attempted((c) => c.restoreAssets([trashed]));
+        if (!back) return false;
+        // No note or board moved, which is what the open Trash view watches.
+        trashChanged();
+        say(`Restored “${(back[0] ?? trashed).split("/").pop()}”`);
         return true;
       }
       const note = await attempted((c) => c.restore(trashed));

@@ -244,11 +244,12 @@ pub(crate) fn is_language(code: &str) -> bool {
 /// drawn, and the lock that makes it read-only for agents (cleared, not set
 /// to false). A value set by hand that is not one of these is left as it is
 /// (another tool's `layout: post` stays untouched).
-const CHOICE_KEYS: [(&str, &[&str]); 6] = [
+const CHOICE_KEYS: [(&str, &[&str]); 7] = [
     ("font", &["sans", "serif", "mono"]),
     ("width", &["normal", "wide", "full"]),
     ("text", &["small", "normal", "large", "xl"]),
     ("locked", &["true"]),
+    (crate::veil::KEY, &["true", "false"]),
     (
         "opens",
         &["here", "tab", "right", "peek-side", "peek-center", "stack"],
@@ -271,7 +272,7 @@ pub fn set_meta(
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     // The lock is a YAML boolean, `locked: true`, as people write it by hand.
-    let mut prefix = if key == "locked" {
+    let mut prefix = if key == "locked" || key == crate::veil::KEY {
         set_key_raw(parts.prefix, key, value, eol)
     } else {
         set_key(parts.prefix, key, value, eol)

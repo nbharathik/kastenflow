@@ -213,7 +213,7 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
     { label: tab.pinned ? "Unpin tab" : "Pin tab", command: "pin-tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
     { label: "Open in split view", command: "split", onSelect: () => ws.splitRight(tab.place) },
     ...(hasOwnWindow(tab.place.path) ? [{ label: "Open in its own window", command: "own-window", onSelect: () => void openInOwnWindow(tab.place.path!) }] : []),
-    ...(tab.place.view === "page" && tab.place.path ? [{ label: "Open in side stack", onSelect: () => ws.openInStack(tab.place.path!) }] : []),
+    ...(tab.place.view === "page" && tab.place.path ? [{ label: "Open in side stack", command: "stack-page", onSelect: () => ws.openInStack(tab.place.path!) }] : []),
     "divider",
     { label: "Move tab left", command: "tab-left", disabled: stepOf(pane, tab.id, -1) === null, onSelect: () => moveTabBy(pane, tab.id, -1) },
     { label: "Move tab right", command: "tab-right", disabled: stepOf(pane, tab.id, 1) === null, onSelect: () => moveTabBy(pane, tab.id, 1) },

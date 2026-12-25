@@ -8,28 +8,25 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "reac
 
 import { useToday } from "../../../lib/use-today";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
-import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { Icon } from "../../../ui/Icon";
-import { PickAction, PickBar, PickDivider } from "../../../ui/PickBar";
 import { RowGroup } from "../../../ui/RowGroup";
 import { RowList } from "../../../ui/RowList";
 import { RowWindow } from "../../../ui/RowWindow";
 import { StatusMark, type Status } from "../../../ui/StatusMark";
 import { useListKeys, useListState, type ListGroup, type ListKeys, type OpenEvent } from "../../../ui/useListKeys";
-import { announce, trashAll } from "../../library/bulk";
 import { usePeek } from "../../peek/store";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { moveProject } from "../../workspace/project-actions";
-import { howFrom, useWorkspace } from "../../workspace/store";
+import { howFrom } from "../../workspace/store";
 import { changeProjectState } from "../state/state-actions";
-import { ProjectsTake } from "../trash/ProjectsTake";
 import { askToTrash } from "../trash/request";
 import type { CardActions } from "./CardParts";
 import { archiveProject, openPageOf, pageOf, togglePin } from "./hub-actions";
 import { FOLDED, landing, neighbour, statusOfGroup, type GroupId, type HubGroup } from "./hub-groups";
 import { HubMenus, type Asked } from "./HubMenus";
 import { HubRow } from "./HubRow";
+import { PickedBar, TrashMany } from "./PickedProjects";
 import { useRowDrag, type Drop } from "./use-row-drag";
 
 const MARKS: Partial<Record<GroupId, Status>> = { "group:active": "doing", "group:paused": "someday", "group:done": "done", "group:other": "todo" };
@@ -166,49 +163,5 @@ export function HubList({ groups, order, now, pinned, dues, actions, still }: Pr
 
 function Bar({ keys, byFolder, onAsk, onTrash }: { keys: ListKeys; byFolder: ReadonlyMap<string, ProjectSummary>; onAsk(kind: Asked["kind"], ids: readonly string[]): void; onTrash(ids: readonly string[]): void }) {
   const count = useListState(keys, (s) => s.picked.size);
-  return (
-    <PickBar label="Picked projects" count={count} total={byFolder.size} onPickAll={keys.pickAll} onClear={keys.clear}>
-      <PickAction label="Status" keys="S" onPress={() => onAsk("status", keys.subjects())} />
-      <PickAction label="Review day" keys="D" onPress={() => onAsk("date", keys.subjects())} />
-      <PickAction label="Pin" keys="P" onPress={() => keys.subjects().forEach(togglePin)} />
-      <PickDivider />
-      <PickAction label="Trash" keys="Del" danger onPress={() => onTrash(keys.subjects())} />
-    </PickBar>
-  );
-}
-
-/** The question before several projects go: what each takes along. They go one by one, with one notice and one Undo. */
-function TrashMany({ projects, onClose, onDone }: { projects: readonly ProjectSummary[]; onClose(): void; onDone(): void }) {
-  const [busy, setBusy] = useState(false);
-  const paths = projects.map((s) => s.path);
-  const go = async () => {
-    const ws = useWorkspace.getState();
-    if (!ws.client) return;
-    setBusy(true);
-    try {
-      const done = await trashAll(
-        {
-          client: ws.client,
-          notes: () => useWorkspace.getState().notes,
-          noteChanged: ws.noteChanged,
-          refresh: ws.refresh,
-          move: (path, project) => ws.move(path, project, true),
-          trash: (path) => ws.trash(path, true),
-          noun: "project",
-        },
-        paths,
-      );
-      announce(done, ws.toast);
-      onDone();
-    } catch (err) {
-      ws.toast(err instanceof Error ? err.message : String(err), "failed");
-    }
-    onClose();
-  };
-  return (
-    <ConfirmDialog title={`Move ${projects.length} projects to the trash?`} confirm="Move to trash" danger alert busy={busy} onConfirm={() => void go()} onClose={onClose}>
-      <ProjectsTake paths={paths} />
-      <p>They stay whole there: Undo, or Restore in Trash, puts everything back.</p>
-    </ConfirmDialog>
-  );
+  return <PickedBar count={count} total={byFolder.size} onPickAll={keys.pickAll} onClear={keys.clear} onAsk={(kind) => onAsk(kind, keys.subjects())} onPin={() => keys.subjects().forEach(togglePin)} onTrash={() => onTrash(keys.subjects())} />;
 }

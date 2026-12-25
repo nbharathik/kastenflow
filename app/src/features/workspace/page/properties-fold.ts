@@ -3,6 +3,7 @@
 // folding never writes the file); without one, Settings → Pages decides.
 
 import type { NoteMeta } from "../../../lib/vault/types";
+import { isDraft } from "../drafts";
 import { usePrefs, type PropsFold } from "../prefs";
 import { useWorkspace } from "../store";
 
@@ -55,7 +56,7 @@ export function toggleFoldOfOpenPage(): void {
   const { place, notes } = useWorkspace.getState();
   const note = place.view === "page" && place.path ? notes.find((n) => n.path === place.path) : undefined;
   if (note) toggleFold(note);
-  else useWorkspace.getState().toast("Open a page first");
+  else useWorkspace.getState().toast(isDraft(place.path) ? "Write something on this page first" : "Open a page first");
 }
 
 /** Folds the properties of every page: forgets each page's own choice and makes folded the default. */

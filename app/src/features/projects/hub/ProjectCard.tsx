@@ -10,6 +10,7 @@ import { memo, type MouseEvent } from "react";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
 import { howFrom } from "../../workspace/store";
 import { Counts, Marks, MoreButton, NextAction, openFrom, Progress, type CardActions } from "./CardParts";
@@ -24,6 +25,12 @@ export interface ItemProps {
   /** This item has the list's tab stop. */
   tab: boolean;
   actions: CardActions;
+}
+
+interface CardProps extends ItemProps {
+  picked: boolean;
+  /** Picks the card or lets it go; `through` picks all from the last one to it. */
+  onPick(folder: string, through?: boolean): void;
 }
 
 /** The invisible button under a card. */
@@ -56,15 +63,18 @@ export function itemProps(s: ProjectSummary, actions: CardActions) {
   };
 }
 
-export const ProjectCard = memo(function ProjectCard({ s, now, pinned, tab, actions }: ItemProps) {
+export const ProjectCard = memo(function ProjectCard({ s, now, pinned, tab, actions, picked, onPick }: CardProps) {
   return (
-    <li className="kasten-hub-card" data-status={s.status} data-pinned={pinned || undefined} data-archived={s.archived || undefined} {...itemProps(s, actions)}>
+    <li className="kasten-hub-card" data-status={s.status} data-pinned={pinned || undefined} data-archived={s.archived || undefined} data-picked={picked || undefined} {...itemProps(s, actions)}>
       <button type="button" className="kasten-hub-hit" {...hitProps(s, tab)} />
       <div className="kasten-hub-card-body">
         <div className="kasten-hub-head">
           <span className="kasten-hub-icon">
             <IconOrEmoji icon={iconOf({ icon: s.icon, kind: "project" })} />
           </span>
+          <button type="button" role="checkbox" aria-checked={picked} aria-label={`Pick ${s.title}`} title="Pick (X)" tabIndex={tab ? 0 : -1} className="kasten-hub-check" onClick={(event: MouseEvent) => onPick(s.folder, event.shiftKey)}>
+            <Icon name="check" className="size-3" strokeWidth={3} />
+          </button>
           <h2 className="kasten-hub-title" title={s.title}>
             {s.title}
           </h2>
@@ -73,6 +83,7 @@ export const ProjectCard = memo(function ProjectCard({ s, now, pinned, tab, acti
               <Icon name="pin" className="size-3.5 rotate-45" />
             </span>
           )}
+          <HiddenMark path={s.path} className="kasten-hub-pin" />
           <MoreButton s={s} tab={tab} actions={actions} />
         </div>
         <Marks s={s} />

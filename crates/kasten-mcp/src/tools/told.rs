@@ -85,6 +85,11 @@ fn wrong_link(l: &dyn Lookup, target: &str) -> Option<String> {
     if target.is_empty() || target.contains("://") || kasten_core::days::day_of(target).is_some() {
         return None;
     }
+    // It leads somewhere, which an AI is told already by its being “hidden page 3”.
+    let veil = k.veil();
+    if veil.hides(target) || veil.hides_title(target) || veil.names_hidden(target) {
+        return None;
+    }
     let missing = |there: bool, what: &str| {
         (!there).then(|| format!("leads nowhere: there is no {what} called that"))
     };

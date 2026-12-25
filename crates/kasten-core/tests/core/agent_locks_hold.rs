@@ -220,6 +220,7 @@ fn an_agent_cannot_take_back_its_session_over_what_was_locked_since() {
             path: v.ledger.clone(),
             anchor: anchor(),
             text: "Mine".into(),
+            reply_to: None,
         },
     );
     let smart = write(

@@ -19,6 +19,7 @@ import { useOccludes } from "../../browser/occlusion";
 import { Markdown } from "../../chat/markdown/Markdown";
 import { usePeek } from "../../peek/store";
 import { useWorkspace, type OpenHow } from "../../workspace/store";
+import { rowWords } from "../row-words";
 import { dayLink } from "./entry";
 import { useProjectJournal } from "./use-project-journal";
 
@@ -130,7 +131,7 @@ export function ProjectJournalPeek({ client, project, onClose }: Props) {
               <li key={day.date}>
                 <button type="button" aria-current={day.date === viewing ? "true" : undefined} onClick={() => journal.view(day.date)}>
                   <span className="kasten-journal-peek-day">{day.date}</span>
-                  <span className="kasten-journal-peek-excerpt">{day.excerpt}</span>
+                  <span className="kasten-journal-peek-excerpt">{rowWords(day.excerpt, day.date)}</span>
                 </button>
               </li>
             ))}

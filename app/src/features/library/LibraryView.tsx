@@ -61,7 +61,7 @@ export interface LibraryViewProps {
   onOpen?: (path: string, event: OpenEvent) => void;
 }
 
-/** The Card Library: every note as a card or a table row, found
+/** All notes: every note as a card or a table row, found
  * as you type, filtered, sorted and organised in bulk. */
 export function LibraryView({ onOpen }: LibraryViewProps) {
   const client = useWorkspace((s) => s.client);

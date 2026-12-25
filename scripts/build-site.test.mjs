@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { checkViewerPage, includePartials, secureDemo, secureDemoPage } from "./build-site.mjs";
+import { checkDeckFrame, checkViewerPage, includePartials, secureDemo, secureDemoPage } from "./build-site.mjs";
 
 test("a partial can include other partials, and each is put in place trimmed", () => {
   const files = { "a.html": "<a><!-- include b.html --></a>\n", "b.html": "<b><!-- include c.html --></b>\n\n", "c.html": "<c></c>\n" };
@@ -53,7 +53,7 @@ test("every page of the demo gets the policy, and one that cannot have it stops 
   }
 });
 
-const VIEWER = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'" /><meta name="referrer" content="no-referrer" /><script type="module" src="./assets/main.js"></script></head></html>`;
+const VIEWER = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'" /><meta name="referrer" content="no-referrer" /><script type="module" src="./assets/main.js"></script></head></html>`;
 
 test("the viewer is published only with a policy that keeps a token in", () => {
   checkViewerPage(VIEWER);
@@ -64,9 +64,23 @@ test("the viewer is published only with a policy that keeps a token in", () => {
     ["script-src 'self'", "script-src 'self' 'unsafe-inline'", /script-src/],
     ["img-src 'self' blob: data:", "img-src https: data:", /img-src/],
     ["base-uri", "font-src data:; base-uri", /font-src/],
+    ["frame-src 'self'", "frame-src https://example.com", /frame-src/],
     ["; require-trusted-types-for 'script'", "", /trusted-types/],
     ["no-referrer", "origin", /address/],
     ["</head>", "<script>1</script></head>", /inline script/],
   ];
   for (const [from, to, why] of weaker) assert.throws(() => checkViewerPage(VIEWER.replace(from, to)), why);
+});
+
+test("the frame that draws slides may run its engine and reach nothing else", () => {
+  const frame = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" /><script type="module" src="./main.js"></script></head></html>`;
+  checkDeckFrame(frame);
+  const weaker = [
+    [/<meta http[^>]+>/, "", /one policy/],
+    ["connect-src 'self'", "connect-src 'self' https://api.github.com", /connect-src/],
+    ["'wasm-unsafe-eval'", "'unsafe-eval'", /script-src/],
+    ["img-src 'self' blob: data:", "img-src https:", /img-src/],
+    ["</head>", "<script>1</script></head>", /inline script/],
+  ];
+  for (const [from, to, why] of weaker) assert.throws(() => checkDeckFrame(frame.replace(from, to)), why);
 });

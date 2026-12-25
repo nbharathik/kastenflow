@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { appInfo } from "../../../../lib/api";
 import { startupDetail, startupLine, startupMarks } from "../../../../lib/startup-timing";
 import { Button } from "../../../../ui/Button";
+import { Wait } from "../../../../ui/Wait";
 import { Group, Row } from "./parts";
 import { Updates } from "./Updates";
 
@@ -67,7 +68,7 @@ export function About() {
       {open && (
         <div className="kasten-set-extra">
           {notices === null ? (
-            <p className="text-13 text-muted">Loading…</p>
+            <Wait label="Reading the licences" />
           ) : notices === "" ? (
             <p className="text-13 text-muted">This build has no licence list. Release builds carry one; `node scripts/notices.mjs` writes it.</p>
           ) : (

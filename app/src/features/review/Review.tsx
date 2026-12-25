@@ -15,7 +15,9 @@ import { bySession, oldestFirst, type SessionGroup } from "./group";
 import { ProposalCard } from "./ProposalCard";
 import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
-import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
+import { stopTrusting, TrustedMark, useStillTrusted, useTrustedSessions } from "./trust";
+import { ErrorLine } from "../../ui/States";
+import { BUTTON, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
@@ -83,6 +85,7 @@ export function Review() {
     [decide, order, gone],
   );
 
+  const { trusted, reload: readTrust } = useTrustedSessions();
   const waiting = proposals.length;
   const openPath = useWorkspace.getState().openPath;
 
@@ -108,9 +111,7 @@ export function Review() {
     >
       {error && (
         <div className="mt-4">
-          <Callout tone="bad" icon="alert" role="alert">
-            Could not read the review queue: {error}
-          </Callout>
+          <ErrorLine message={`Could not read the review queue: ${error}`} safe="Your notes are unchanged." onRetry={() => void useReview.getState().refresh()} />
         </div>
       )}
 
@@ -119,7 +120,7 @@ export function Review() {
 
       {groups.map((group) => (
         <section key={group.session} aria-label={`Proposals from ${group.client}`} className="mt-8">
-          <SessionHeader group={group} live={group.proposals.filter((p) => !gone.has(p.id) && !states[p.id]?.busy)} onAll={decideAll} />
+          <SessionHeader group={group} trustedUntil={trusted[group.session]} onTrust={readTrust} live={group.proposals.filter((p) => !gone.has(p.id) && !states[p.id]?.busy)} onAll={decideAll} />
           <FlipList className="mt-3" order={group.proposals.map((p) => `${p.id}${gone.has(p.id) ? "-" : ""}`).join(",")}>
             {group.proposals.map((p) => (
               <div key={p.id} className="kr-leave" data-leaving={gone.has(p.id)} data-flip={p.id}>
@@ -147,8 +148,18 @@ export function Review() {
   );
 }
 
-/** A session's name, its count, and deciding all its proposals at once. */
-function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Proposal[]; onAll(group: SessionGroup, verb: Verb): Promise<void> }) {
+interface HeaderProps {
+  group: SessionGroup;
+  live: Proposal[];
+  trustedUntil: number | undefined;
+  /** Reads the trust again after it was stopped. */
+  onTrust(): Promise<void>;
+  onAll(group: SessionGroup, verb: Verb): Promise<void>;
+}
+
+/** A session's name, its count, whether it is trusted, and deciding all its proposals at once. */
+function SessionHeader({ group, live, trustedUntil, onTrust, onAll }: HeaderProps) {
+  const until = useStillTrusted(trustedUntil);
   const [asking, setAsking] = useState<Verb | null>(null);
   const [running, setRunning] = useState(false);
   const n = live.length;
@@ -166,6 +177,12 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
         <span className="text-13 text-muted" title={`Session ${group.session}`}>
           session …{group.session.slice(-6)} · {count(group.proposals.length, "proposal")}
         </span>
+        <TrustedMark until={until} />
+        {until && (
+          <button type="button" className={QUIET} onClick={() => void stopTrusting({ id: group.session, client: group.client }).then(onTrust)}>
+            Stop trusting
+          </button>
+        )}
         <span className="ml-auto flex gap-1">
           <button type="button" className={QUIET} title={`Everything this ${group.client} session did`} onClick={() => showAgent(group.session)}>
             Open in Agents

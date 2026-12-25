@@ -95,6 +95,8 @@ host takes the place of GitHub.
 - **Backup files:** choose a folder, such as one that Dropbox, Google Drive or OneDrive keeps, or a
   disk. Once a day KastenFlow writes the whole vault with its history to one file there and keeps the
   newest seven. Backup files are not encrypted, so choose a folder only you can read.
+  **Plain files beside them** in Settings also writes a ZIP of the notes, pictures and boards that
+  opens on any computer without KastenFlow. The newest three are kept.
 - **Back up to another git host:** give the address of an empty private repository, such as one on
   GitLab, Gitea or your own server, with a token, or an SSH address that uses the keys of this
   computer. The token is checked, kept in your system's keychain and sent only to that host.
@@ -107,6 +109,8 @@ your computer until you choose **Sync there**.
 ## Go back to an earlier day
 
 - **One page:** open **Page history** in the palette and restore a version.
+- **One project:** choose **Take back to a day…** in its menu and pick a day. You see first what would
+  change; the rest of the vault stays as it is, and **Undo** reverses it.
 - **The whole vault:** in **History**, choose **Restore everything to this point**. Files made since
   then go to the trash, and **Undo** reverses it.
 - **Something you deleted:** it is in **Trash**. **Empty trash** removes files from the folder for
@@ -134,6 +138,9 @@ In Settings → Backup and sync:
 - **Changes from other computers:** **Automatically**, **Ask me** or **Only by hand**, and how many
   minutes lie between looks.
 - **Backup files to keep:** seven, or any number from 3 to 60.
+- **Try the backup** restores it into a temporary folder, compares every file with your vault and
+  deletes the folder again. KastenFlow does this by itself once a month while you do nothing, never
+  on battery or on a line you pay for by use. **Vault health** says how it went.
 - **How safe it is** says who can read the repository, whether GitHub protects it against being
   rewritten, when it was last checked and which files are left out.
 

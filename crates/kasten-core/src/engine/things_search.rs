@@ -167,18 +167,21 @@ impl Kasten {
         if words.is_empty() || notes_only != Filters::default() || limit == 0 {
             return Ok(Vec::new());
         }
+        // The index is of all of them, whoever asks; an AI is told of those it may see.
         let found: Vec<FileStat> = self
-            .walked_files(&[BOARD, DIAGRAM])?
+            .as_person(|| self.walked_files(&[BOARD, DIAGRAM]))?
             .into_iter()
             .filter(|stat| !crate::vault::in_templates(&stat.path))
             .collect();
         let stale = self.with_index(|index| index.stale_things(&found))?;
         // Read with the index free, so a slow file holds up no other search.
-        let read: Vec<ThingsIn> = stale.into_iter().map(|s| self.read_things(s)).collect();
-        let rows = self.with_index(|index| {
+        let read: Vec<ThingsIn> =
+            self.as_person(|| stale.into_iter().map(|s| self.read_things(s)).collect());
+        let mut rows = self.with_index(|index| {
             index.put_things(&read)?;
             index.find_things(&words, ending, &under, limit.saturating_mul(10))
         })?;
+        crate::veil::scope::sift(&mut rows, |row| &row.path);
         let mut hits: Vec<ThingHit> = Vec::new();
         for row in rows {
             if hits.iter().filter(|h| h.path == row.path).count() >= MOST_OF_ONE {

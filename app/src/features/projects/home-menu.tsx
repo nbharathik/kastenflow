@@ -40,6 +40,7 @@ export function homeItem(note: NoteMeta) {
   return {
     label: home.shown ? "Hide project home" : "Show project home",
     icon: <Icon name={home.shown ? "eye-off" : "dashboard"} className="size-4" />,
+    command: "project-home",
     onSelect: () => void saveHome(note, { ...home, shown: !home.shown }),
   };
 }
@@ -49,6 +50,7 @@ export function saveSetupItem(project: string | null | undefined) {
   return {
     label: "Save as a setup…",
     icon: <Icon name="template" className="size-4" />,
+    command: "save-project-setup",
     onSelect: () => askToSaveSetup(project ?? null),
   };
 }
@@ -58,6 +60,7 @@ export function talkItem(project: NoteMeta) {
   return {
     label: "Make a talk from pages…",
     icon: <Icon name="present" className="size-4" />,
+    command: "project-talk",
     onSelect: () => useStoryboard.getState().choose(project),
   };
 }

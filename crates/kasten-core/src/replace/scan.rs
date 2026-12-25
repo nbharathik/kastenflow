@@ -89,10 +89,12 @@ fn between_dollars(line: &str) -> Vec<Region> {
 fn structure(line: &str) -> Vec<Range<usize>> {
     let start = marks::text_start(line);
     let text = &line[start..];
+    let mut out = Vec::new();
     if marks::is_ruled(text) {
-        return vec![0..line.len()];
+        out.push(0..line.len());
+        return out;
     }
-    let mut out = vec![0..start];
+    out.push(0..start);
     // Two spaces at the end break the line.
     let end = line.trim_end_matches([' ', '\t']).len();
     if line.len() - end > 1 {

@@ -151,21 +151,23 @@ export function TodoRow({ row, today, showPage, where = "page", flip, timed = fa
         }}
       />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
-      <span className="kasten-todo-text" title={showPage ? `${name} · ${page}` : name}>
-        {name}
+      <span className="kasten-todo-body">
+        <span className="kasten-todo-text" title={showPage ? `${name} · ${page}` : name}>
+          {name}
+        </span>
+        {showPage && (
+          <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
+            {where === "page" ? (
+              <>
+                <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
+              </>
+            ) : (
+              (project ?? <Icon name="arrow-up-right" className="size-3.5" />)
+            )}
+          </button>
+        )}
+        {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
       </span>
-      {showPage && (
-        <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
-          {where === "page" ? (
-            <>
-              <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
-            </>
-          ) : (
-            (project ?? <Icon name="arrow-up-right" className="size-3.5" />)
-          )}
-        </button>
-      )}
-      {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
     </li>
   );
 }

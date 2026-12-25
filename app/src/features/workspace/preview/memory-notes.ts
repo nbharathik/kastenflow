@@ -17,7 +17,7 @@ import { metaFor } from "./note-meta";
 import { fold, readQuery } from "./read-query";
 import { readStored, type PreviewStorage, type Stored } from "./stored";
 import { dayFrom } from "../../../lib/dates";
-import { tickBody } from "../../../lib/repeat";
+import { tickBody } from "../../../lib/repeat-tick";
 import { titleKey } from "../links";
 import { tasksIn } from "../tasks";
 import { backlinksIn, keepInFiles } from "./keep-links";

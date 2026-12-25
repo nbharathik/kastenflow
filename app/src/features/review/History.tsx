@@ -3,6 +3,7 @@ import "./review.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BackupLine } from "../backup/BackupLine";
+import { ErrorLine } from "../../ui/States";
 import { HistoryOnlyHere } from "../backup/told-up-front";
 import { TODAY_BY_AGENTS } from "./today-by-agents";
 import type { Checkpoint, CommitInfo, SessionInfo } from "../../lib/vault/types";
@@ -12,7 +13,6 @@ import { ChangesTab } from "./ChangesTab";
 import { useSessionRequests } from "./session-request";
 import { SessionsTab, type SessionFocus } from "./SessionsTab";
 import { message } from "./store";
-import { Callout } from "./ui";
 import { Tabs } from "../../ui/Tabs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
@@ -83,6 +83,13 @@ export function History() {
     void load();
   }, [load, notes]);
 
+  // And when the window comes back: a session can be trusted, or not any more, from the command line.
+  useEffect(() => {
+    const look = () => void load();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [load]);
+
   useEffect(() => () => void (reads.current += 1), []);
 
   const runs = sessions?.length || undefined;
@@ -109,9 +116,7 @@ export function History() {
 
       {error && (
         <div className="mt-4">
-          <Callout tone="bad" icon="alert" role="alert">
-            Could not read the history: {error}
-          </Callout>
+          <ErrorLine message={`Could not read the history: ${error}`} safe="Your notes are unchanged." onRetry={() => void load()} />
         </div>
       )}
 

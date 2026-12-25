@@ -19,7 +19,7 @@ import { useVaultStatus } from "../../status";
 import { useWorkspace } from "../../store";
 import { VaultSafety } from "../VaultSafety";
 import { NumberBox } from "./NumberBox";
-import { Block, Group, resetOf, Row, Segmented } from "./parts";
+import { Block, Group, resetOf, Row, Segmented, Switch } from "./parts";
 import { SAFETY_ROW } from "./VaultSettings";
 
 type Mode = "auto" | "ask" | "manual";
@@ -84,6 +84,7 @@ function Schedule() {
           files (3 to 60)
         </label>
       </Row>
+      <Switch id="backup.zip" usual={false} checked={config.backup?.plain_zip ?? false} onChange={(plain_zip) => void setBackup({ plain_zip })} />
     </>
   );
 }

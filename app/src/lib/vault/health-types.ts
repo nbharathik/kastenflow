@@ -79,6 +79,20 @@ export interface FailedAutomation {
   when: number;
 }
 
+/** What trying the backup found: restored into a folder of its own, compared with the vault, and deleted. */
+export interface BackupTrial {
+  /** Milliseconds since the Unix epoch. */
+  at: number;
+  /** The repository the vault syncs to, or the newest backup file. */
+  from: "backup" | "file";
+  /** Files that came back. */
+  files: number;
+  /** Those of them that are changed, moved or trashed in the vault since. */
+  changed: number;
+  /** What did not come back; empty when all is there. */
+  problems: string[];
+}
+
 export interface Health {
   /** The change counters now. */
   revision: Revision;
@@ -106,6 +120,8 @@ export interface Health {
   };
   backup: BackupStatus;
   backupFile: BackupFileStatus | null;
+  /** What the last trial of the backup found. */
+  trial?: BackupTrial | null;
   /** Proposals waiting for review. */
   proposals: number;
   trash: { items: number; bytes: number };

@@ -2,6 +2,8 @@
 //   - under a fifth of a second: nothing, so a quick read never flashes;
 //   - a whole view: a skeleton of its shape (`view`);
 //   - up to ten seconds, for a part of a view: a spinner with its words;
+//   - over five seconds, where it can be left: a line that says so, with Cancel
+//     (`onCancel`);
 //   - longer, and known: a progress bar with a time estimate (a <progress>,
 //     as the downloads have), not this.
 // Screen readers hear the words at once; only the picture waits. A
@@ -13,10 +15,13 @@ import "./wait.css";
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Button } from "./Button";
 import { DELAY_MS, useDelayed } from "./useDelayed";
 
 /** How long a wait shows nothing. */
 export const WAIT_MS = DELAY_MS;
+/** How long until a wait that can be left offers Cancel. */
+export const LONG_MS = 5000;
 
 /** Whether `ms` have passed since this mounted. */
 export function useAfter(ms: number): boolean {
@@ -55,9 +60,24 @@ interface WaitProps {
   /** Nothing shows for this long; tests set 0. */
   delay?: number;
   className?: string;
+  /** Leaves off waiting. Where it is given, a long wait offers Cancel. */
+  onCancel?: () => void;
 }
 
-export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: WaitProps) {
+/** What a long wait adds: that it takes long, and the way out. */
+function LongWait({ onCancel }: { onCancel(): void }) {
+  if (!useAfter(LONG_MS)) return null;
+  return (
+    <span className="ui-wait-long">
+      This is taking longer than usual.
+      <Button size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+    </span>
+  );
+}
+
+export function Wait({ label, view = false, delay = WAIT_MS, className = "", onCancel }: WaitProps) {
   const late = useDelayed(true, delay);
   return (
     <div role="status" aria-busy="true" className={`ui-wait${view ? " is-view" : ""} ${className}`}>
@@ -76,6 +96,7 @@ export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: W
             {label}…
           </span>
         ))}
+      {onCancel && <LongWait onCancel={onCancel} />}
     </div>
   );
 }

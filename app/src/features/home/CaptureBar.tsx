@@ -1,7 +1,7 @@
 // Home's one line to write, find or ask. Enter keeps what you typed in the
 // Inbox, or, behind "[]", as a to-do in today's journal; what is understood of
 // it shows below. What has such a name in the vault is listed under it: ↓ and
-// Enter open that instead. Ctrl+Enter asks the assistant, Ctrl+Shift+Enter
+// Enter open that instead. Ctrl+Shift+Enter asks the assistant, Ctrl+Enter
 // keeps it and opens it, to go on writing, Shift+Enter starts a new line. The
 // right end always says what Enter will do. A web address is clipped as a
 // page. A "/" at the start lists the things Home can start instead, and ↓ on
@@ -188,7 +188,7 @@ export function CaptureBar() {
             const strong = event.ctrlKey || event.metaKey;
             if (event.key !== "Enter" || (event.shiftKey && !strong)) return;
             event.preventDefault();
-            if (strong && !event.shiftKey) ask();
+            if (strong && event.shiftKey) ask();
             else save(strong);
           }}
           placeholder="Write, find or ask. [] makes a to-do, / lists actions"
@@ -211,7 +211,7 @@ export function CaptureBar() {
                 <Kbd keys="Enter" /> {picked ? "opens it" : todo ? "to-do for today's journal" : "to the Inbox"}
                 {!picked && (
                   <span className="kasten-home-capture-open">
-                    <Kbd keys={editorKeys("Ctrl+Enter")} /> asks
+                    <Kbd keys={editorKeys("Ctrl+Shift+Enter")} /> asks
                   </span>
                 )}
               </span>

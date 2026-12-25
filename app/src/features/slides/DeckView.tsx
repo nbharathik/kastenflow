@@ -5,6 +5,8 @@ import { useGone } from "../../lib/use-kept";
 import { useOverWindow } from "../../lib/use-over-window";
 import { ErrorState } from "../../ui/States";
 import { usePaneId } from "../workspace/pane-context";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { registerWriter } from "../workspace/page/open-page";
 import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
@@ -106,6 +108,18 @@ export function DeckView({ path }: { path: string }) {
     };
   }, [client, path, wanted, loaded]);
 
+  // One object for as long as the deck is open: the mark draws itself, and the menu asks for its rows as it opens.
+  const actions = useMemo(
+    () => ({
+      ...(inOwnWindow ? ALONE_ACTIONS : DECK_ACTIONS),
+      titleMark: <HiddenMark path={path} className="mx-1" />,
+      fileItems: () => {
+        const { label, hint, onSelect } = hiddenItem(path, deckTitle(useDecks.getState().list, path));
+        return [{ id: "host.hide-from-ai", label, description: hint, icon: label === "Hide from AI" ? ("eye-off" as const) : ("eye" as const), run: onSelect }];
+      },
+    }),
+    [path],
+  );
   const title = useDecks((s) => deckTitle(s.list, path));
 
   // Where the slide stands is measured in the next frame, when the editor is laid out.
@@ -136,7 +150,7 @@ export function DeckView({ path }: { path: string }) {
         opening={<DeckOpening path={path} text={loaded.text} />}
         text={loaded.text}
         host={loaded.host}
-        actions={inOwnWindow ? ALONE_ACTIONS : DECK_ACTIONS}
+        actions={actions}
         autoFocus={autoFocus}
         focusKey={focusKey}
         routeOrphanKeys={routeOrphanKeys}
