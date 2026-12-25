@@ -4,7 +4,8 @@
 import { withDay } from "../../../lib/repeat";
 import { say as speak } from "../../../lib/say";
 import type { Status } from "../../../ui/StatusMark";
-import { addTodo, setTaskDays, tickTasks } from "../../dashboard/todo-actions";
+import { addTodo } from "../../dashboard/todo-actions";
+import { setTaskDays, tickTasks } from "../../dashboard/todo-many";
 import { trashAll } from "../../library/bulk";
 import { setCell } from "../../tags/save-value";
 import { moveChanges, setPropertyChanges, tagChanges, tooMany, type Planned } from "../../tags/views/table/bulk-changes";
