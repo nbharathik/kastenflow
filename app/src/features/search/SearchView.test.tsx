@@ -59,6 +59,15 @@ describe("searching everything", () => {
     expect(rows()).toEqual(["tent"]);
   });
 
+  it("replaces what is looked for in a dialog of its own, without the filters", async () => {
+    render(<SearchView />);
+    type("tag:gear tent");
+    await expect.poll(() => rows().length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace in many pages" });
+    expect(dialog.querySelector<HTMLInputElement>("input[aria-label=Find]")?.value).toBe("tent");
+  });
+
   it("goes from hit to hit with F3", async () => {
     render(<SearchView />);
     type("tent");

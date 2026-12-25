@@ -7,7 +7,7 @@ use std::time::UNIX_EPOCH;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
-use super::Index;
+use super::{Index, pairs};
 use crate::error::Result;
 use crate::frontmatter::split;
 use crate::note::meta_with_extract;
@@ -38,6 +38,7 @@ fn remove(tx: &Transaction, path: &str) -> Result<Option<String>> {
         tx.execute(&format!("DELETE FROM {table} WHERE num = ?1"), [num])?;
     }
     tx.execute("DELETE FROM fts WHERE rowid = ?1", [num])?;
+    pairs::remove(tx, num)?;
     tx.execute("DELETE FROM notes WHERE num = ?1", [num])?;
     Ok(project)
 }
@@ -122,6 +123,17 @@ fn insert(
         "INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![num, meta.title, split(text).body],
     )?;
+    pairs::insert(
+        tx,
+        &pairs::Read {
+            num,
+            path: &meta.path,
+            modified: modified as i64,
+            size: size as i64,
+            title: &meta.title,
+            body: split(text).body,
+        },
+    )?;
     Ok(meta.project)
 }
 
@@ -187,6 +199,7 @@ impl Index {
         for table in ["notes", "tags", "links", "tasks", "fts"] {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
+        pairs::clear(&tx)?;
         // Written in one go, the search index starts out tidy.
         tx.execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;
         let mut count = 0;
@@ -329,12 +342,17 @@ impl Index {
             return Ok(false);
         }
         self.conn
-            .execute_batch("INSERT INTO fts (fts, rank) VALUES ('usermerge', 2);")?;
-        let before = self.conn.total_changes();
-        self.conn
-            .execute("INSERT INTO fts (fts, rank) VALUES ('merge', 500)", [])?;
-        // Fewer than two rows written: nothing was left to merge.
-        let merged = self.conn.total_changes() - before >= 2;
+            .execute_batch("INSERT INTO fts (fts, rank) VALUES ('usermerge', 2); INSERT INTO pairs (pairs, rank) VALUES ('usermerge', 2);")?;
+        let mut merged = false;
+        for table in ["fts", "pairs"] {
+            let before = self.conn.total_changes();
+            self.conn.execute(
+                &format!("INSERT INTO {table} ({table}, rank) VALUES ('merge', 500)"),
+                [],
+            )?;
+            // Fewer than two rows written: nothing was left to merge.
+            merged |= self.conn.total_changes() - before >= 2;
+        }
         if !merged {
             self.conn
                 .execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;
