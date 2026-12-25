@@ -165,19 +165,35 @@ export default function PdfReader({ path }: { path: string }) {
     },
     [go],
   );
+  const again = useRef<Spot | null>(null);
+  const showing = useRef(() => {});
   const show = useCallback(() => {
     const spot = pending.current;
     if (!spot || !doc || !layout || (spot.highlight && !loaded)) return;
+    // One made elsewhere just now may not be in the list yet: it is read once more before it is given up.
+    if (spot.highlight && again.current !== spot && !latest.current.some((x) => x.id === spot.highlight)) {
+      again.current = spot;
+      return void useSources.getState().load(path).then(() => showing.current());
+    }
     pending.current = null;
     const h = spot.highlight ? latest.current.find((x) => x.id === spot.highlight) : undefined;
-    if (!h) return go({ page: spot.page ?? 1 });
+    if (!h) {
+      go({ page: spot.page ?? 1 });
+      const { toast } = useWorkspace.getState();
+      if (spot.highlight && !unread) toast("That highlight is not in this PDF any more");
+      else if ((spot.page ?? 1) > doc.numPages) toast(`This PDF has only ${doc.numPages} ${doc.numPages === 1 ? "page" : "pages"}`);
+      return;
+    }
     goToMark(h);
     const root = rootOf(h);
     setMarked(root);
     setFlash(root);
     clearTimeout(flashing.current);
     flashing.current = setTimeout(() => setFlash(null), FLASH_MS);
-  }, [doc, layout, loaded, go, goToMark]);
+  }, [doc, layout, loaded, unread, path, go, goToMark]);
+  useEffect(() => {
+    showing.current = show;
+  }, [show]);
 
   const placeRead = useRef<ReturnType<typeof place> | null>(null);
   const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -412,7 +428,7 @@ export default function PdfReader({ path }: { path: string }) {
   return (
     <ViewFrame title={title} width="full" className="kasten-reader-frame" count={count || undefined} middle={middle} aside={aside} actions={actions} more={more}>
       <div ref={frame} className="kasten-reader" data-paper={paper}>
-        {unread && (
+        {unread && !problem && (
           <p className="kasten-reader-problem" role="status">
             The highlights of this PDF cannot be read, and nothing was changed in their file: {unread}
           </p>
