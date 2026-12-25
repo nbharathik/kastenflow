@@ -265,5 +265,6 @@ mod vectors;
 mod verify;
 mod view_order;
 mod view_order_stress;
+mod voice;
 mod wake;
 mod walk_memo;

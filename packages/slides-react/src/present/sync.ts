@@ -6,6 +6,7 @@
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 
+import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { DeckPatch } from "./deck-patch.ts";
 import { type InkEvent, type LaserAt, readInk, readPointer } from "./ink/model.ts";
 import { type MediaEvent, readMedia } from "./media.ts";
@@ -48,6 +49,8 @@ export type PresentMessage =
   | { type: "screen"; target: string }
   /** The presenter's toolbar asks for a setting of the show, for this showing only (never saved into the deck). */
   | { type: "look"; look: ShowLook }
+  /** The voice in a rehearsal: what the presenter's window asks of the recording, or how the show says it stands. The sound is never sent. */
+  | { type: "voice"; ask?: VoiceAsk; now?: VoiceNow }
   /** What joins the windows (the desktop app's core) says that a message for this one was too large to pass on: the deck will not come. */
   | { type: "toolarge" }
   | { type: "bye" };
@@ -60,6 +63,8 @@ export interface PresentSync {
   /** Brings the presenter's window to the front, for the show: it may be behind it, or have been put away. False when it is gone. Left out where it cannot be done. */
   front?(): boolean | Promise<boolean>;
 }
+
+const VOICE_ASKS: readonly VoiceAsk[] = ["on", "off", "again", "afresh", "pause", "resume"];
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
@@ -99,6 +104,14 @@ export function readMessage(data: unknown): PresentMessage | null {
       if (message.text === undefined) return { type: "question" };
       if (typeof message.text !== "string" || message.text.trim() === "") return null;
       return { type: "question", text: message.text, slide: typeof message.slide === "string" ? message.slide : null };
+    }
+    case "voice": {
+      const ask = VOICE_ASKS.find((one) => one === message.ask);
+      if (ask) return { type: "voice", ask };
+      const now = message.now as Record<string, unknown> | null | undefined;
+      if (typeof now !== "object" || now === null || typeof now.on !== "boolean") return null;
+      const level = isNumber(now.level) ? Math.min(1, Math.max(0, now.level)) : 0;
+      return { type: "voice", now: { on: now.on, recording: now.recording === true, level, ...(typeof now.problem === "string" ? { problem: now.problem } : {}) } };
     }
     case "pointer":
     case "magnify":

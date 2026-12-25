@@ -10,7 +10,7 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
@@ -73,7 +73,7 @@ export { BATCH_LIMITS } from "./batch-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -304,6 +304,10 @@ export interface VaultClient
   saveBrandKit?(project: string | null, text: string): Promise<BrandKitSaved>;
   /** The person's own maths commands, which pages, slides and LaTeX documents share. */
   mathMacros?(): Promise<MathMacros>;
+  voice?(deck: string): Promise<DeckVoice>;
+  voiceSound?(deck: string, slide: string): Promise<Uint8Array>;
+  /** Keeps a sound for a slide in place of the one it had. `kind` is the ending of its file. */
+  removeVoice?(deck: string, slide: string): Promise<DeckVoice>;
   /** Keeps `text` as the maths commands, written against the file with `baseHash`. */
   saveMathMacros?(baseHash: string, text: string): Promise<MathMacrosSaved>;
   proposals(): Promise<Proposal[]>;

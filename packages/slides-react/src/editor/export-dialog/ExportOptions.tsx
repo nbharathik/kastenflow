@@ -12,6 +12,8 @@ interface OptionsProps {
   deck: Deck;
   kind: ExportKind;
   choices: ExportChoices;
+  /** How many slides have a sound of the person's voice. */
+  voiced: number;
   onChange(choices: ExportChoices): void;
 }
 
@@ -43,7 +45,7 @@ const POWERPOINT: Record<ExportChoices["pptx"]["steps"], string> = {
   final: "One slide as it stands after the last click.",
 };
 
-export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): JSX.Element {
+export function ExportOptions({ deck, kind, choices, voiced, onChange }: OptionsProps): JSX.Element {
   const stepped = deck.slides.some((slide) => !slide.hidden && (slide.steps ?? 0) > 0);
   const set = <K extends "pdf" | "handout" | "pptx" | "png" | "html" | "print">(key: K, change: Partial<ExportChoices[K]>): void => onChange({ ...choices, [key]: { ...choices[key], ...change } });
   switch (kind) {
@@ -109,9 +111,16 @@ export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): 
     }
     case "html":
       return (
-        <Field label="" hint="With the notes in, anyone who has the file can read them.">
-          <Toggle label="Speaker notes in the page" on={choices.html.notes} onChange={(notes) => set("html", { notes })} />
-        </Field>
+        <>
+          <Field label="" hint="With the notes in, anyone who has the file can read them.">
+            <Toggle label="Speaker notes in the page" on={choices.html.notes} onChange={(notes) => set("html", { notes })} />
+          </Field>
+          {voiced > 0 ? (
+            <Field label="" hint={`${voiced === 1 ? "One slide has" : `${voiced} slides have`} a recording. The page plays each with its slide and goes on by itself.`}>
+              <Toggle label="Your voice in the page" on={choices.html.voice} onChange={(voice) => set("html", { voice })} />
+            </Field>
+          ) : null}
+        </>
       );
     default:
       return <></>;

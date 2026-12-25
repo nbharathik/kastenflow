@@ -38,7 +38,7 @@ const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProj
 const SAVES = [
   "create", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
   "createBoard", "addToBoard", "addSticky", "connect", "group", "boardApply",
-  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros",
+  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros", "saveVoice", "removeVoice",
   "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addReference", "updateReference", "replaceReference", "adoptBib",
@@ -54,7 +54,7 @@ type Left = Names<
   | "list" | "notesAt" | "read" | "search" | "backlinks" | "projectContents" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks"
   | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
-  | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
+  | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
   | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"

@@ -543,6 +543,8 @@ A new key is letters, digits and `_ - : . / + ? < > ~ & $`, starting and ending 
 
 A pasted or dropped file is kept once in `assets/`, named by a slug of its name (`assets/figure-3.png`; `-2` when the name is taken). Notes, boards and decks refer to it by that path, and nothing rewrites those paths. The same bytes never make two files: pasting a picture that is already anywhere in `assets/` gives the file that holds it.
 
+What you say while you rehearse a deck is kept in `assets/voice/<deck id>/`, one sound for each slide, named by the slide's id, with `voice.json` beside them: for each slide its `file`, its length in milliseconds (`ms`) and when its steps were clicked (`clicks`). Keys a version does not know are kept.
+
 Each picture also has a small JSON companion file in a hidden `.meta` folder beside it (`assets/.meta/figure-3.png.json`), one key to a line, written in the same change as the picture. Keys a version does not know are kept when it writes the file again.
 
 ```json

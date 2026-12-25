@@ -18,6 +18,7 @@ import type { Mirror } from "./mirror.ts";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
 import { Presenter } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
+import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { ShowLook } from "./show-look.ts";
 import { CloseButton, PresenterStopped, Stopped, Waiting } from "./Stopped.tsx";
 import type { PresentSync } from "./sync.ts";
@@ -120,6 +121,8 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     setNote(null);
   }, [note]);
   const [rehearse, setRehearse] = useState(false);
+  const [voice, setVoice] = useState<VoiceNow | null>(null);
+  const askVoice = useCallback((ask: VoiceAsk) => link.current.post({ type: "voice", ask }), []);
   const local = useMemo(() => localRehearsals(), []);
   // The timer and the run-through of this talk, for the window that is loaded again in the middle of it.
   const began = talk?.since;
@@ -232,6 +235,8 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
         heard();
         // The show says it with every deck: one that was read is not put up again.
         if (read.current !== message.text) setNote(message.text);
+      } else if (message.type === "voice") {
+        if (message.now) setVoice(message.now);
       } else if (message.type === "rehearse") {
         heard();
         rehearsing.current = true;
@@ -309,7 +314,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   return (
     <>
       <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
-        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} magnified={magnified} onMagnify={magnify} onQuestion={question} asked={asked} last={state.ended === true} over={ended} rehearsal={rehearsal} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} magnified={magnified} onMagnify={magnify} onQuestion={question} asked={asked} last={state.ended === true} over={ended} rehearsal={rehearsal} voice={ended ? null : voice} onVoice={askVoice} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
       </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">

@@ -145,6 +145,7 @@ mod verify;
 mod verify_names;
 mod versions;
 mod view_order;
+mod voice;
 mod wake;
 mod walk_memo;
 
@@ -202,6 +203,7 @@ pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use verify::{Problem, Report};
+pub use voice::{Voice, VoiceTake};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
 /// How long typing or outside edits must pause before they are committed.

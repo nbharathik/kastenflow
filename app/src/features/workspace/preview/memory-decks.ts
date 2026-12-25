@@ -2,7 +2,7 @@
 // with the hash they were read with, and decks in the trash. Inside the app
 // the core does this (kasten-core's deck module and engine/decks.rs).
 
-import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
 import { MemoryBoards } from "./memory-boards";
 import { contentHash, slugify, stamps } from "./vault-text";
 
@@ -109,16 +109,33 @@ export class MemoryDecks extends MemoryBoards {
       .join("");
   }
 
+  /** Kept while the page is open: a talk's sounds are too large for the page's storage. */
+  private readonly voices = new Map<string, { list: DeckVoice; sounds: Map<string, Uint8Array> }>();
+  async voice(deck: string): Promise<DeckVoice> {
+    return structuredClone(this.voices.get(deck)?.list ?? { slides: {} });
   }
 
+  async voiceSound(deck: string, slide: string): Promise<Uint8Array> {
+    const sound = this.voices.get(deck)?.sounds.get(slide);
+    if (!sound) throw new Error("There is no recording of that slide");
+    return sound;
   }
 
+  async saveVoice({ deck, slide, kind, ms, clicks }: { deck: string; slide: string; kind: string; ms: number; clicks: number[] }, sound: Uint8Array): Promise<DeckVoice> {
+    const held = this.voices.get(deck) ?? { list: { slides: {} }, sounds: new Map<string, Uint8Array>() };
     held.list.slides[slide] = { file: `${slide}.${kind}`, ms, clicks };
+    held.sounds.set(slide, sound);
+    this.voices.set(deck, held);
+    return this.voice(deck);
   }
 
+  async removeVoice(deck: string, slide: string): Promise<DeckVoice> {
+    const held = this.voices.get(deck);
     if (held) {
       delete held.list.slides[slide];
+      held.sounds.delete(slide);
     }
+    return this.voice(deck);
   }
 
   async mathMacros(): Promise<MathMacros> {

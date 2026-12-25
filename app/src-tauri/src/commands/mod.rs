@@ -31,3 +31,4 @@ pub mod replace;
 pub mod sources;
 pub mod vault;
 pub mod vaults;
+pub mod voice;

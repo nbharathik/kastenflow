@@ -73,6 +73,10 @@ function wayOf(plan: Plan, action: MoveAction): Direction | "first" | "last" {
   return way === "down" ? "right" : way === "up" ? "left" : way;
 }
 
+/** A button reached with Tab, which shows the ring: Space and Enter press it. One that was clicked keeps the focus unseen, and there Space is the talk's. */
+const onButton = (event: KeyboardEvent): boolean =>
+  (event.key === " " || event.key === "Enter") && event.target instanceof HTMLElement && event.target.matches("button:focus-visible, a[href]:focus-visible, summary:focus-visible");
+
 /** How long a number typed for a slide waits for Enter. */
 const NUMBER_WAIT = 4000;
 
@@ -203,6 +207,7 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
       if (action === "reload") return event.preventDefault();
       if (action === null || (action !== "leave" && typingIn(event.target))) return;
       if (open && isMove(action)) return;
+      if (onButton(event) && typedNow.current === "") return;
       const place = event.code || event.key;
       if (event.repeat && place === woke) return event.preventDefault();
       woke = "";

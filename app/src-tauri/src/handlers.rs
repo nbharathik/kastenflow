@@ -348,6 +348,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::brand::save_brand_kit,
         commands::maths::math_macros,
         commands::maths::save_math_macros,
+        commands::voice::voice,
+        commands::voice::voice_sound,
+        commands::voice::save_voice,
+        commands::voice::remove_voice,
         // --- browser
         browser::browser_open,
         browser::browser_bounds,

@@ -16,6 +16,7 @@ import { EmojiDialog } from "./EmojiDialog.tsx";
 import { FindDialog } from "./FindDialog.tsx";
 import { LayoutsDialog } from "./LayoutsDialog.tsx";
 import { LinkDialog } from "./LinkDialog.tsx";
+import { VoiceDialog } from "./VoiceDialog.tsx";
 import { KeepInkDialog } from "../keep-ink/KeepInkDialog.tsx";
 import { ExportDialog } from "../export-dialog/ExportDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
@@ -98,6 +99,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <SpellingDialog {...props} />;
     case "export":
       return <ExportDialog {...props} />;
+    case "voice":
+      return <VoiceDialog {...props} />;
     case "keep-ink":
       return <KeepInkDialog {...props} />;
     case "import":

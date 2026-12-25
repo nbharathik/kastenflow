@@ -12,6 +12,7 @@ in [Slides](guide.md#slides).
 - [The presenter view](#the-presenter-view)
 - [Questions, and the end of the talk](#questions-and-the-end-of-the-talk)
 - [Rehearse](#rehearse)
+- [A talk with your voice](#a-talk-with-your-voice)
 - [If something goes wrong](#if-something-goes-wrong)
 
 ## Start a show

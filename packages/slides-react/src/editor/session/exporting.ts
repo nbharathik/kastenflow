@@ -158,10 +158,10 @@ export class Exports {
   }
 
   /** The deck as one web page that shows it offline. It is loaded when first wanted: it carries reveal.js. */
-  async html(options: { notes?: boolean } = {}, job: ExportJob = {}): Promise<Exported> {
+  async html(options: { notes?: boolean; voice?: boolean } = {}, job: ExportJob = {}): Promise<Exported> {
     const { deck, host } = this.s;
     const { exportHtml } = await import("../../export/html.ts");
-    return exportHtml(deck, host, { name: fileNameOf(deck.title, "html"), notes: options.notes === true }, job);
+    return exportHtml(deck, host, { name: fileNameOf(deck.title, "html"), notes: options.notes === true, ...(options.voice !== false && host.voice ? { voice: host.voice } : {}) }, job);
   }
 
   /** The deck as a Markdown outline. */

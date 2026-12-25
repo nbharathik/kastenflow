@@ -62,6 +62,7 @@ export type DialogName =
   | "import-layouts"
   | "preflight"
   | "rehearsals"
+  | "voice"
   // The slides made from pages, looked at again after the pages changed.
   | "review-sources"
   // The keys of a show, as a card; the master of the deck (background, logo, graphics, numbers) in one place; slides made from Markdown.
@@ -213,7 +214,7 @@ export interface EditorActions {
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
    * `steps` is what a slide with steps becomes in PowerPoint.
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"] }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"] }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */

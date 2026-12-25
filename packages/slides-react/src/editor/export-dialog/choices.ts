@@ -20,7 +20,7 @@ export interface ExportChoices {
   handout: { sheet: Sheets };
   pptx: { steps: NonNullable<ExportOptions["steps"]>; notes: boolean };
   png: { scope: PngOptions["scope"]; scale: PngScale; steps: PngOptions["steps"] };
-  html: { notes: boolean };
+  html: { notes: boolean; voice: boolean };
   print: { sheet: Sheets | "slide"; steps: PrintOptions["steps"] };
 }
 
@@ -40,7 +40,7 @@ const FIRST: ExportChoices = {
   handout: { sheet: "notes" },
   pptx: { steps: "animate", notes: true },
   png: { scope: "all", scale: 2, steps: "final" },
-  html: { notes: false },
+  html: { notes: false, voice: true },
   print: { sheet: "slide", steps: "final" },
 };
 
@@ -64,7 +64,7 @@ export function readChoices(): ExportChoices {
     pptx: { steps: oneOf(kept.pptx?.["steps"], ["animate", "expand", "final"] as const, FIRST.pptx.steps), notes: kept.pptx?.["notes"] !== false },
     png: { scope: FIRST.png.scope, scale: oneOf(kept.png?.["scale"], [1, 2, 4] as const, FIRST.png.scale), steps: oneOf(kept.png?.["steps"], steps, FIRST.png.steps) },
     // Notes in a page that is handed on are asked for each time: a choice of last month would give them away unseen.
-    html: { notes: FIRST.html.notes },
+    html: { ...FIRST.html },
     print: { sheet: oneOf(kept.print?.["sheet"], ["slide", "notes", "2", "3", "6"] as const, FIRST.print.sheet), steps: oneOf(kept.print?.["steps"], steps, FIRST.print.steps) },
   };
 }

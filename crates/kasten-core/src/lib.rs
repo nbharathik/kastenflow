@@ -127,6 +127,7 @@ pub use engine::{NewStudio, StudioInfo};
 pub use engine::{Packed, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
+pub use engine::{Voice, VoiceTake};
 pub use error::{Error, Result};
 pub use id::ulid_at;
 pub use journal_path::{journal_path, journal_path_in, project_journal_of};

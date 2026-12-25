@@ -2,6 +2,7 @@
 // the page. Everything is text pasted into one script, so the page needs nothing from outside and runs from a file.
 
 import bootSource from "./html-boot.js?raw";
+import voiceSource from "./html-voice.js?raw";
 import { inScript } from "./html-page.ts";
 import chromeSource from "../present/runtime/chrome.js?raw";
 import configSource from "../present/runtime/config.js?raw";
@@ -48,6 +49,7 @@ export function pageScript(revealSource: string): string {
       `var dom = ${wrapModule(domSource)};`,
       `var keys = ${wrapModule(keysSource)};`,
       `var toolbar = ${wrapModule(toolbarSource)};`,
+      `var voice = ${wrapModule(voiceSource)};`,
       `var chrome = ${wrapModule(chromeSource)};`,
       bootSource,
       "})();",
