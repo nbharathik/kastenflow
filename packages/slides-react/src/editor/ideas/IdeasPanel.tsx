@@ -8,6 +8,7 @@ import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { applyIdea, insertBlock } from "./apply.ts";
 import { BLOCKS } from "./blocks.ts";
+import { hasContent } from "./content.ts";
 import { designIdeas } from "./ideas.ts";
 import "./ideas.css";
 
@@ -31,7 +32,11 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
       <section aria-label="Layouts for this slide">
         <h3 className="ks-ideas-head">For this slide</h3>
         {ideas.length === 0 ? (
-          <p className="ks-ideas-note">Nothing to rearrange yet. Add a title, some words or a picture, and ideas for how to lay them out appear here.</p>
+          <p className="ks-ideas-note">
+            {slide && hasContent(slide)
+              ? "What is on this slide already stands as it should. Ideas come for lists, pictures, dates and figures."
+              : "Nothing to rearrange yet. Add a title, some words or a picture, and ideas for how to lay them out appear here."}
+          </p>
         ) : (
           <div className="ks-ideas-grid" role="listbox" aria-label="Design ideas" onKeyDown={(event) => walkOptions(event, 2)}>
             {ideas.map((idea, i) => (
