@@ -3,7 +3,7 @@
    between the page and a slightly lighter ground, divided by a hairline.
    Loaded after the sections' own styles, so it can lay this over their cards. */
 
-:is(.tile, .private-grid article, .checks li, .systems li) {
+:is(.private-grid article, .systems li) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -12,7 +12,7 @@
   transition: border-color 160ms;
 }
 
-:is(.tile, .private-grid article, .checks li, .systems li):hover {
+:is(.private-grid article, .systems li):hover {
   border-color: var(--line-strong);
 }
 
