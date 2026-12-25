@@ -68,6 +68,21 @@ export function includePartials(text, read, depth = 0) {
   return text.replace(/<!-- include (\S+) -->/g, (_, file) => includePartials(read(file).trimEnd(), read, depth + 1));
 }
 
+/** The program inside an animation of the gallery, as HTML with a little colour, so that the page shows the very program it runs. */
+export function animationCode(svg) {
+  const code = /<kasten:code[^>]*><!\[CDATA\[\n?([\s\S]*?)\n?\]\]>/.exec(svg)?.[1].trim();
+  if (!code) throw new Error("the animation has no program");
+  const safe = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const kinds = /("[^"]*"|`[^`]*`)|\b(const|let|return)\b|\b(\d+(?:\.\d+)?)\b/g;
+  let out = "";
+  let from = 0;
+  for (const m of code.matchAll(kinds)) {
+    out += `${safe(code.slice(from, m.index))}<span class="${m[1] ? "c-str" : m[2] ? "c-key" : "c-num"}">${safe(m[0])}</span>`;
+    from = m.index + m[0].length;
+  }
+  return out + safe(code.slice(from));
+}
+
 function main() {
   const args = process.argv.slice(2);
   const demo = !args.includes("--no-demo");
@@ -102,13 +117,14 @@ function main() {
     return readFileSync(path, "utf8");
   };
   let page = includePartials(readFileSync("site/index.html", "utf8"), read);
+  page = page.replace(/<!-- animation-code ([\w-]+) -->/g, (_, name) => animationCode(readFileSync(`packages/animation/gallery/${name}.animation.svg`, "utf8")));
   const scripts = readdirSync("site/js").map((file) => readFileSync(join("site/js", file), "utf8")).join("\n");
   page = page.replace("<!-- icons -->", iconSymbols(page, scripts));
   page = page.replaceAll("__REPO__", repo).replaceAll("__SITE__", home);
   if (/__[A-Z]+__/.test(page)) throw new Error("the page has a placeholder this script does not fill");
   writeFileSync(join(out, "index.html"), page);
 
-  for (const dir of ["css", "js", "img"]) cpSync(join("site", dir), join(out, dir), { recursive: true });
+  for (const dir of ["css", "js", "img", "live"]) cpSync(join("site", dir), join(out, dir), { recursive: true });
   for (const file of ["logo-tile.svg", "social-preview.png"]) cpSync(join("docs/brand", file), join(out, "img", file));
   for (const file of readdirSync("docs/screenshots").filter((f) => f.endsWith(".webp"))) cpSync(join("docs/screenshots", file), join(out, "img", file));
   cpSync("app/src/ui/LICENSE-lucide.txt", join(out, "LICENSE-lucide.txt"));

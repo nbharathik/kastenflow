@@ -167,7 +167,7 @@
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.6fr repeat(3, 1fr);
+  grid-template-columns: 1.5fr repeat(5, 1fr);
   gap: 32px;
 }
 
