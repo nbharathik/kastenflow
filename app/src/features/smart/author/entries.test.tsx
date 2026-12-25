@@ -12,6 +12,10 @@ import { forgetProjectSmart, useProjectSmart } from "../availability";
 import { NewMenu } from "../../home/NewMenu";
 import { KEY_SECTIONS } from "../../shortcuts/catalog";
 import { allCommands } from "../../workspace/overlays/commands";
+import { registerPage } from "../../workspace/page/open-page";
+import { usePageLayouts } from "../../workspace/page/page-layout";
+import type { PageSession } from "../../workspace/page/page-session";
+import { useWorkspace } from "../../workspace/store";
 import type { NoteMeta } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/menu-types";
 import { newTabItems } from "../../../shell/NewTab";
@@ -90,6 +94,21 @@ describe("the palette", () => {
     for (const id of ["smart-turn-into", "smart-back", "smart-edit-code", "smart-save-template", "smart-export-html", "smart-improve", "smart-fix-errors", "smart-present"]) {
       expect(palette.get(id)!.when?.(), id).toBe(false);
     }
+  });
+
+  it("offers the notes side and the history of its code on a smart page alone", () => {
+    const applies = () => ["smart-page-flip", "smart-page-history"].map((id) => allCommands().find((c) => c.id === id)!.when!());
+    const page = note();
+    const was = useWorkspace.getState();
+    useWorkspace.setState({ notes: [page], place: { view: "page", path: page.path } });
+    const session = { path: page.path, unsaved: false } as PageSession;
+    const close = registerPage(session, () => {}, () => {});
+    expect(applies()).toEqual([false, false]);
+    usePageLayouts.setState({ of: new Map([[session, { layout: "smart" } as never]]) });
+    expect(applies()).toEqual([true, true]);
+    close();
+    usePageLayouts.setState({ of: new Map() });
+    useWorkspace.setState({ notes: was.notes, place: was.place });
   });
 });
 
