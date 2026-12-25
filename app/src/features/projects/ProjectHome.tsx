@@ -45,7 +45,7 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
           defs={PROJECT_SECTIONS}
           sections={settings.sections}
           defaults={PROJECT_DEFAULT}
-          onChange={(sections) => void saveHome(project, { shown: true, sections })}
+          onChange={(sections) => saveHome(project, { shown: true, sections })}
           extra={
             <button type="button" className="ui-btn is-quiet is-sm" onClick={() => void saveHome(project, { ...settings, shown: false })}>
               <Icon name="eye-off" className="size-[14px]" />

@@ -3,7 +3,7 @@
 // set a click away. `extra` adds actions at the foot, such as hiding a
 // project's home.
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { useFlip } from "../../lib/flip";
 import { IconButton } from "../../ui/Button";
@@ -18,14 +18,46 @@ interface CustomizeProps<Id extends string> {
   defs: readonly SectionDef<Id>[];
   sections: readonly Id[];
   defaults: readonly Id[];
-  onChange(next: Id[]): void;
+  /** A choice that is saved in a file answers when it is; the list shows it at once. */
+  onChange(next: Id[]): void | Promise<unknown>;
   extra?: ReactNode;
   /** The words of the button that puts the usual set back. */
   resetLabel?: string;
 }
 
-export function Customize<Id extends string>({ label, defs, sections, defaults, onChange, extra, resetLabel = "Reset to the usual" }: CustomizeProps<Id>) {
+/** The choice as it was last made, also while it is being saved: a second press
+ * goes on from the first, and the saves are made one after the other. */
+function useAhead<Id extends string>(saved: readonly Id[], save: CustomizeProps<Id>["onChange"]): [readonly Id[], (next: Id[]) => void] {
+  const [ahead, setAhead] = useState<readonly Id[] | null>(null);
+  const last = useRef<Promise<unknown> | null>(null);
+  const choose = (next: Id[]) => {
+    const saving = last.current ? last.current.then(() => save(next)) : save(next);
+    if (!saving) return;
+    setAhead(next);
+    const done: Promise<unknown> = saving
+      .catch(() => {}) // Whoever saves has said why it could not; the list goes back to what is saved.
+      .then(() => {
+        if (last.current !== done) return;
+        last.current = null;
+        setAhead(null);
+      });
+    last.current = done;
+  };
+  return [ahead ?? saved, choose];
+}
+
+export function Customize<Id extends string>({ label, defs, sections: saved, defaults, onChange: save, extra, resetLabel = "Reset to the usual" }: CustomizeProps<Id>) {
+  const [sections, onChange] = useAhead(saved, save);
   const [open, setOpen] = useState(false);
+  /** At either end its arrow goes quiet, so the keyboard goes on from the other one. */
+  const step = (event: MouseEvent<HTMLElement>, id: Id, by: -1 | 1) => {
+    const arrows = event.currentTarget.parentElement;
+    onChange(shifted(sections, id, by));
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now === document.body || now?.matches(":disabled")) arrows?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    });
+  };
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   // While one is dragged only this list shows the new order.
@@ -66,8 +98,8 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                   </label>
                   {on && (
                     <span className="kasten-dash-customize-move">
-                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={() => onChange(shifted(sections, def.id, -1))} />
-                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={() => onChange(shifted(sections, def.id, 1))} />
+                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={(event) => step(event, def.id, -1)} />
+                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={(event) => step(event, def.id, 1)} />
                     </span>
                   )}
                 </li>
