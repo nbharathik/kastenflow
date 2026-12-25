@@ -60,3 +60,36 @@ describe("pasting one web address", () => {
     expect(made.session.slide.elements.map((e) => e.type)).toEqual(["text", "text"]);
   });
 });
+
+describe("pasting the cells of a spreadsheet", () => {
+  const cells = { "text/plain": "Year\tA\n2020\t2\n" };
+
+  it("makes a table with every word, before the picture a spreadsheet adds, in one step of undo", async () => {
+    const made = await open();
+    const data = { ...transfer(cells), files: [new File(["x"], "cells.png", { type: "image/png" })] };
+    fireEvent.paste(made.stage(), { clipboardData: data });
+    const [one, ...more] = made.session.slide.elements;
+    expect(more).toHaveLength(0);
+    expect(one?.type === "table" ? one.rows.map((row) => row.cells.map((cell) => cell.text.paragraphs[0]?.runs[0]?.t)) : null).toEqual([["Year", "A"], ["2020", "2"]]);
+    act(() => made.session.undo());
+    expect(made.session.slide.elements).toHaveLength(0);
+  });
+
+  it("makes the box as tall as rows whose words wrap", async () => {
+    const made = await open();
+    const long = "A rather long description of a chair that has to go on more than one line of its cell";
+    fireEvent.paste(made.stage(), { clipboardData: transfer({ "text/plain": `Name\tPrice\n${long}\t240\nLamp\t60\n` }) });
+    const [one] = made.session.slide.elements;
+    if (one?.type !== "table") throw new Error("not a table");
+    const heights = one.rows.map((row) => row.height ?? 0);
+    expect(heights[1]!).toBeGreaterThan(heights[2]!);
+    expect(heights.reduce((sum, height) => sum + height, 0)).toBeCloseTo(one.h!, 0);
+  });
+
+  it("is words with Paste in place", async () => {
+    const made = await open();
+    askInPlace();
+    fireEvent.paste(made.stage(), { clipboardData: transfer(cells) });
+    expect(made.session.slide.elements[0]).toMatchObject({ type: "text" });
+  });
+});

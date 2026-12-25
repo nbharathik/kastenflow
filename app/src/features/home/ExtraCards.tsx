@@ -4,14 +4,15 @@
 
 import { useMemo } from "react";
 
-import { dayFrom, longDay } from "../../lib/dates";
+import { dayFrom, longDay, soonDay } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
+import { openMenuHandlers } from "../../shell/open-menu";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
 import { useExternalEvents } from "../calendar/external/store";
-import { DashCard, DashEmpty } from "../dashboard/DashCard";
+import { DashCard } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
-import { NoteRow } from "../dashboard/NoteRow";
+import { openOnClick } from "../dashboard/NoteRow";
 import { useTaskList } from "../dashboard/task-rows";
 import { useWorkspace } from "../workspace/store";
 import { journalDays } from "../workspace/tree";
@@ -64,21 +65,32 @@ function Week() {
   );
 }
 
+/** Days shown under today's. */
+const BEFORE = 3;
+
+/** Today's page first, written or not, then the last few days, a line each. */
 function Journal() {
   const days = useWorkspace((s) => journalDays(s.notes));
-  const { openJournal } = useWorkspace.getState();
-  const latest = [...days].sort((a, b) => b.title.localeCompare(a.title)).slice(0, 4);
+  const today = useToday();
+  const written = days.find((day) => day.title === today);
+  const earlier = [...days]
+    .filter((day) => day.title < today)
+    .sort((a, b) => b.title.localeCompare(a.title))
+    .slice(0, BEFORE);
   return (
-    <DashCard title="Journal" icon="journal" actions={<SeeAll label="Write today" run={() => void openJournal()} />}>
-      {latest.length === 0 ? (
-        <DashEmpty>No days written yet. Today's page is one click away.</DashEmpty>
-      ) : (
-        <div className="kasten-dash-rows" onKeyDown={roveKeys}>
-          {latest.map((day) => (
-            <NoteRow key={day.path} note={day} detail={day.excerpt || "No entry"} />
-          ))}
-        </div>
-      )}
+    <DashCard title="Journal" icon="journal" actions={<SeeAll label="Journal" run={() => useWorkspace.getState().go({ view: "journal" })} />}>
+      <div className="kasten-dash-rows" onKeyDown={roveKeys}>
+        <button type="button" data-rove="" className="kasten-dash-row" onClick={() => void useWorkspace.getState().openJournal()}>
+          <span className="kasten-home-day">{soonDay(today, today)}</span>
+          <span className={`kasten-dash-row-title${written?.excerpt ? "" : " is-empty"}`}>{written?.excerpt || "Write about today"}</span>
+        </button>
+        {earlier.map((day) => (
+          <button key={day.path} type="button" data-rove="" className="kasten-dash-row" title={longDay(day.title)} onClick={openOnClick(day.path)} {...openMenuHandlers(day.path)}>
+            <span className="kasten-home-day">{soonDay(day.title, today)}</span>
+            <span className={`kasten-dash-row-title${day.excerpt ? "" : " is-empty"}`}>{day.excerpt || "Nothing written"}</span>
+          </button>
+        ))}
+      </div>
     </DashCard>
   );
 }

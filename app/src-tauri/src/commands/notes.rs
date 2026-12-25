@@ -6,7 +6,7 @@ use kasten_core::history::Actor;
 use kasten_core::index::{Related, TaskRow};
 use kasten_core::{
     Backlink, DayMention, Emptied, Hit, Instant, Kasten, NewNote, NoteFile, NoteMeta, NoteTasks,
-    Placed, Renamed, Saved, TaskSet, Trashed, ThingHit,
+    PageChange, Placed, Renamed, Saved, TaskSet, TasksChanged, ThingHit, TodoChange, Trashed,
 };
 use tauri::State;
 
@@ -88,6 +88,17 @@ pub fn set_note_task(
     base_hash: String,
 ) -> Result<TaskSet, String> {
     state.run(|k| k.set_task(&HUMAN, &path, line, done, &base_hash, Instant::now()))
+}
+
+/// Ticks, unticks and dates many to-dos, and sets properties of `#task` pages,
+/// as one change.
+#[tauri::command(async)]
+pub fn change_tasks(
+    state: State<'_, OpenVault>,
+    todos: Vec<TodoChange>,
+    pages: Vec<PageChange>,
+) -> Result<TasksChanged, String> {
+    state.run(|k| k.change_tasks(&todos, &pages, Instant::now()))
 }
 
 #[tauri::command(async)]

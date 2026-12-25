@@ -134,6 +134,7 @@ pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
 };
+pub use engine::{DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange};
 pub use engine::{DeckEdit, DeckMoved, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};
 pub use engine::{

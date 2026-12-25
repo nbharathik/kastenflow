@@ -31,7 +31,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 
 /** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes",
 ] as const satisfies readonly MethodName[];
 
@@ -103,6 +103,9 @@ const OWN_SAVE = new Set<string>(["saveBody", "setMeta", "saveDeck"] satisfies M
 const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
 const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
 
+/** The pages a call answers with, as it left them: one, or those of a change to many. */
+const notesOf = (answer: unknown): NoteFile[] => (isNote(answer) ? [answer] : has(answer, "notes") && Array.isArray(answer.notes) ? answer.notes.filter(isNote) : []);
+
 /** Where the files a call was about are after it: the one it named, and what moved with it. */
 function movesOf(from: string, answer: unknown): Map<string, string> {
   const moves = new Map(has(answer, "moves") && Array.isArray(answer.moves) ? (answer.moves as [string, string][]) : []);
@@ -166,7 +169,7 @@ export function withSaves(client: VaultClient): VaultClient {
       written();
       try {
         const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
-        if (first && isNote(answer)) takeIn(answer);
+        if (first) notesOf(answer).forEach(takeIn);
         tellOtherWindows(pathsOf(args, answer));
         return answer;
       } finally {
