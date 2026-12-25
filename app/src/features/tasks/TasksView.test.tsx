@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
@@ -112,10 +112,12 @@ describe("Tasks", () => {
   it("goes on to the next to-do when the ticked one leaves the list", async () => {
     render(<Tasks />);
     const box = await screen.findByRole("checkbox", { name: "Adapters" }, { timeout: 5000 });
-    const next = screen.getAllByRole("checkbox")[screen.getAllByRole("checkbox").indexOf(box) + 1]?.getAttribute("aria-label") ?? screen.getAllByRole("checkbox").at(-2)!.getAttribute("aria-label");
+    const names = screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label"));
+    const at = names.indexOf("Adapters");
+    const next = names[at + 1] ?? names[at - 1];
     act(() => box.focus());
     fireEvent.click(box);
-    await expect.poll(() => screen.queryByRole("checkbox", { name: "Adapters" }), { timeout: 5000 }).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Adapters" })).toBeNull(), { timeout: 5000 });
     expect(document.activeElement?.getAttribute("aria-label")).toBe(next);
   });
 
