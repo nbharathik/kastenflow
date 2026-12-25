@@ -8,6 +8,12 @@ const SWITCHES: &[&str] = &[
     "json", "help", "version", "dry-run", "previews", "grid", "notes", "estimate",
 ];
 
+/// Flags that take a value.
+const VALUES: &[&str] = &[
+    "assets", "columns", "folder", "format", "output", "port", "scale", "slide", "step", "steps",
+    "theme", "title", "ui",
+];
+
 #[derive(Debug, Default)]
 pub struct Args {
     pub positional: Vec<String>,
@@ -20,6 +26,11 @@ impl Args {
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             if let Some(name) = arg.strip_prefix("--") {
+                // A misspelt option that was passed over would write a file nobody asked for.
+                let bare = name.split_once('=').map_or(name, |(name, _)| name);
+                if !SWITCHES.contains(&bare) && !VALUES.contains(&bare) {
+                    return Err(format!("there is no option --{bare}; try `slides --help`"));
+                }
                 if let Some((name, value)) = name.split_once('=') {
                     out.flags.insert(name.to_owned(), value.to_owned());
                 } else if SWITCHES.contains(&name) {
@@ -81,5 +92,15 @@ mod tests {
     #[test]
     fn a_flag_without_its_value_is_an_error() {
         assert!(Args::parse(["--theme".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn an_option_that_does_not_exist_is_an_error() {
+        for wrong in ["--note", "--stpes=final", "--"] {
+            assert!(
+                Args::parse([wrong.to_owned(), "x".to_owned()]).is_err(),
+                "{wrong}"
+            );
+        }
     }
 }
