@@ -67,11 +67,11 @@ export function SiblingsMenu({ label, items, current, anchor, onClose }: Props) 
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [anchor]);
-  // The one open now is where the arrows start.
+  // The arrows start at the one open now, or at the first of what was typed. The focus stays in the field.
+  const start = !query && current && rows.includes(current) ? current : rows[0];
   useLayoutEffect(() => {
-    if (current && rows.includes(current)) keys.goTo(current);
-    else if (rows[0]) keys.goTo(rows[0]);
-  }, [current, keys, rows]);
+    if (start) keys.goTo(start, false);
+  }, [keys, rows, start]);
 
   return createPortal(
     <div ref={box} className="fixed z-(--z-popover)" style={spot ? { left: spot.left, top: spot.top } : { left: 0, top: 0, opacity: 0 }}>

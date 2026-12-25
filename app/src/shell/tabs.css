@@ -45,7 +45,8 @@
   position: relative;
   display: flex;
   height: 28px;
-  max-width: 220px;
+  /* In a narrow pane one tab still fits whole, with its close button. */
+  max-width: clamp(96px, 100cqi - 130px, 220px);
   flex-shrink: 0;
   border-radius: var(--radius-md);
   color: var(--color-muted);
@@ -231,7 +232,7 @@
 }
 
 @container pane (max-width: 760px) {
-  .kasten-pane .kasten-page {
+  .kasten-pane :is(.kasten-page, .kasten-journal-blank) {
     --page-gutter: 32px;
     /* 26px at 15px text. */
     --page-title: 1.7333em;
@@ -252,7 +253,7 @@
 }
 
 @container pane (max-width: 480px) {
-  .kasten-pane .kasten-page {
+  .kasten-pane :is(.kasten-page, .kasten-journal-blank) {
     --page-gutter: 18px;
     --page-title: 1.5em;
   }

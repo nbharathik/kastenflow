@@ -33,7 +33,7 @@ export interface PaneCrumb {
   count?: number | string;
   /** The list of what is beside it, opened by the arrow after its name, ↓ on it or, for where you are, a press. */
   siblings?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
-  /** Where you are is already named in sight, by the page's own title: its room is kept and its name waits. */
+  /** Where you are is already named in sight, by the page's own title: its name waits, and takes no room from the way there. */
   away?: boolean;
 }
 
@@ -84,7 +84,7 @@ interface PaneBarProps {
 }
 
 /** The path keeps at least this much before actions give way. */
-const PATH_MIN = 160;
+const PATH_MIN = 128;
 /** A longer name of where you are counts as this wide: it is cut before the way there is left out. */
 const NAME_MAX = 260;
 const GAP = 2;
@@ -129,11 +129,14 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     return () => watch.disconnect();
   }, [middle !== undefined, aside !== undefined, panel !== undefined, Boolean(end)]);
 
+  const unnamed = crumbs[crumbs.length - 1]?.away === true;
   const { shown, hidden } = useMemo(() => {
     const all = { shown: actions.length, hidden: [0, 0] as readonly [number, number] };
     // Nothing is laid out yet (or ever, in a test): everything shows.
     if (measuring || !measured || !room || room.ends <= 0) return all;
-    const crumbs = measured.crumbs.map((w, i) => (i === measured.crumbs.length - 1 ? Math.min(w, NAME_MAX) : w));
+    const last = measured.crumbs.length - 1;
+    const crumbs = measured.crumbs.map((w, i) => (i === last ? Math.min(w, NAME_MAX) : w));
+    // The actions leave room for the name even while it waits, so none of them comes or goes as the title scrolls.
     const path = crumbs.reduce((sum, w) => sum + w, 0);
     const space = room.path - Math.min(path, PATH_MIN);
     let shown = fitCount(measured.actions, space, GAP);
@@ -143,8 +146,10 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     const loud = actions.findIndex((a) => a.quiet);
     if (loud >= 0 && shown > loud) shown = Math.max(loud, Math.min(shown, fitCount(measured.actions, room.path - path, GAP)));
     const used = measured.actions.slice(0, shown).reduce((sum, w) => sum + w + GAP, 0);
+    // The way there does: it gives way to a name that can be read, not to one that waits.
+    if (unnamed) crumbs[last] = 0;
     return { shown, hidden: fitPath(crumbs, room.path - used - 8, 32) };
-  }, [actions, measured, measuring, more.length, room]);
+  }, [actions, measured, measuring, more.length, room, unnamed]);
 
   const panelLabel = panel?.label ?? "Outline and details";
   const inMore: PaneAction[] = [...actions.filter((a, i) => i >= shown || a.quiet), ...(panel?.quiet ? [{ id: "panel", label: panelLabel, icon: "panel", keys: panel.keys, active: panel.open, onSelect: panel.onToggle } as const] : [])];
@@ -195,7 +200,9 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
                 >
                   …
                 </Menu>
-                <span aria-hidden="true">/</span>
+                <span aria-hidden="true" data-away={(to === last && unnamed) || undefined}>
+                  /
+                </span>
               </span>
             );
           }
