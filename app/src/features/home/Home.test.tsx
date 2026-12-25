@@ -49,13 +49,17 @@ describe("Home", () => {
     expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
   });
 
-  it("is short by default: the list, today, the to-dos and the Inbox, and nothing else", async () => {
+  it("is short by default: the figures, the list, the next dates, today, the to-dos and the journal, and nothing else", async () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n", "inbox/note.md": "---\ntitle: A note\ntype: card\n---\nText.\n" });
     const pane = screen.getByRole("region", { name: "Pane" });
-    for (const name of ["Recent", "Today", "To-dos", "Inbox"]) expect(await within(pane).findByRole("region", { name })).toBeTruthy();
-    for (const name of ["Projects", "Pages", "Whiteboards", "Decks", "Journal", "This week"]) expect(within(pane).queryByRole("region", { name })).toBeNull();
-    // One line at the top: the greeting, the capture field, one New button. No row of buttons.
-    expect(within(pane).getByRole("heading", { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    for (const name of ["Recent", "Next dates", "Today", "To-dos", "Journal"]) expect(await within(pane).findByRole("region", { name })).toBeTruthy();
+    for (const name of ["Projects", "Pages", "Whiteboards", "Decks", "Inbox", "This week"]) expect(within(pane).queryByRole("region", { name })).toBeNull();
+    // The figures say what there is and leave out what is nothing.
+    const figures = await within(pane).findByRole("group", { name: "At a glance" });
+    expect(within(figures).getAllByRole("button").map((b) => b.textContent)).toEqual(["1 in the Inbox"]);
+    // Its name is in the pane's row, with a quiet greeting, one New button and Customize. No row of buttons.
+    expect(within(pane).getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(within(pane).getByText(/^Good (morning|afternoon|evening) · /)).toBeTruthy();
     expect(within(pane).getByRole("textbox", { name: "Quick note" })).toBeTruthy();
     expect(within(pane).getByRole("button", { name: "New" })).toBeTruthy();
     for (const old of ["Quick note", "Today's journal", "From a template", "New deck", "Search"]) expect(within(pane).queryByRole("button", { name: old })).toBeNull();
@@ -63,22 +67,22 @@ describe("Home", () => {
 
   it("keeps the sections chosen with Customize, in their order, and puts the simple layout back", async () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n" });
-    expect(screen.queryByRole("region", { name: "Journal" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Customize home" }));
     const menu = screen.getByRole("dialog", { name: "Customize home" });
     const reset = within(menu).getByRole("button", { name: "Reset to the simple layout" }) as HTMLButtonElement;
     expect(reset.disabled).toBe(true);
-    fireEvent.click(within(menu).getByRole("checkbox", { name: /Journal/ }));
+    fireEvent.click(within(menu).getByRole("checkbox", { name: /This week/ }));
     // The card's code loads when it is first asked for (the whiteboard and deck thumbnails come with it).
-    expect(await screen.findByRole("region", { name: "Journal" }, { timeout: 20_000 })).toBeTruthy();
-    expect(usePrefs.getState().homeSections).toEqual(["favourites", "recent", "schedule", "todo", "inbox", "journal"]);
+    expect(await screen.findByRole("region", { name: "This week" }, { timeout: 20_000 })).toBeTruthy();
+    expect(usePrefs.getState().homeSections).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "week", "journal"]);
     fireEvent.click(within(menu).getByRole("checkbox", { name: /Favourites/ }));
-    expect(usePrefs.getState().homeSections).toEqual(["recent", "schedule", "todo", "inbox", "journal"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeSections).toContain("journal");
+    expect(usePrefs.getState().homeSections).toEqual(["figures", "recent", "dates", "schedule", "todo", "week", "journal"]);
+    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeSections).toContain("week");
     expect(reset.disabled).toBe(false);
     fireEvent.click(reset);
     expect(usePrefs.getState().homeSections).toBeNull();
-    await expect.poll(() => screen.queryByRole("region", { name: "Journal" })).toBeNull();
+    await expect.poll(() => screen.queryByRole("region", { name: "This week" })).toBeNull();
   });
 
   it("lists every project's pages, and the rest, each a click away, when Pages is turned on", async () => {

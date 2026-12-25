@@ -126,9 +126,9 @@ describe("whiteboards in the sidebar", () => {
     await act(async () => useWorkspace.getState().openPath(BOARD));
     await act(async () => useWorkspace.getState().go({ view: "home" }));
     const jump = await screen.findByRole("region", { name: "Recent" });
-    const tile = within(jump).getByRole("button", { name: /Launch plan/ });
-    expect(tile.textContent).toContain("Whiteboard");
-    await act(async () => fireEvent.click(tile));
+    const row = within(jump).getByRole("row", { name: /Launch plan/ });
+    expect(row.textContent).toContain("Whiteboard");
+    await act(async () => fireEvent.click(within(row).getByText("Launch plan")));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: BOARD });
   });
 

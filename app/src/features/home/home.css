@@ -1,62 +1,38 @@
-/* Home: short, calm, one screen. An 8px grid, hairline edges, one row height
-   (32px) and one card look, so nothing shouts and nothing jumps. The list is
-   in recent.css. */
+/* Home: short, calm, one screen. No boxes: a quiet name over each part with a
+   hairline under it, and rows of one line. The list is in recent.css. */
 
-/* The container the layout asks about; its page inside holds the padding. */
+/* The container the layout asks about; the frame round it has the padding. */
 .kasten-home {
   container: kasten-home / inline-size;
-  width: 100%;
   font-family: var(--font-sans);
 }
 .kasten-home-page {
-  max-width: calc(var(--frame-wide) + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: var(--space-6) var(--gutter) var(--space-8);
+  padding-bottom: var(--space-8);
 }
 
-/* The top: the greeting, the capture field, + New. */
-.kasten-home-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-}
+/* In the pane's row: the greeting and the date, in words that step back. */
 .kasten-home-hello {
-  flex: none;
-  padding-top: 2px;
-}
-.kasten-home-hello h1 {
-  font-size: var(--text-20);
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.01em;
-}
-.kasten-home-hello p {
+  margin-right: var(--space-2);
   color: var(--color-muted);
-  font-size: var(--text-12);
-  line-height: 16px;
+  font-size: var(--text-13);
   white-space: nowrap;
 }
-.kasten-home-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding-top: 2px;
+@container pane (max-width: 640px) {
+  .kasten-home-hello {
+    display: none;
+  }
 }
 
+/* The line to write something down. */
 .kasten-home-capture-wrap {
   position: relative;
-  flex: 1;
-  min-width: 0;
-  max-width: 720px;
 }
 .kasten-home-capture {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 10px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
   box-shadow: inset 0 0 0 1px var(--color-line-strong);
@@ -67,17 +43,17 @@
     0 0 0 3px var(--color-soft);
 }
 .kasten-home-capture-icon {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--color-muted);
 }
 .kasten-home-capture-text {
   min-width: 0;
   flex: 1;
   resize: none;
-  padding: 8px 0;
+  padding: 9px 0;
   background: transparent;
-  font-size: var(--text-14);
-  line-height: 20px;
+  font-size: var(--text-15);
+  line-height: 22px;
   outline: none;
 }
 .kasten-home-capture-text::placeholder {
@@ -89,19 +65,50 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kasten-home-capture-hint {
+.kasten-home-capture-hint,
+.kasten-home-capture-open {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  margin-top: 9px;
-  color: var(--color-faint);
+  gap: 5px;
+  color: var(--color-muted);
   font-size: var(--text-12);
-  line-height: 18px;
+  line-height: 20px;
   white-space: nowrap;
 }
+.kasten-home-capture-hint {
+  margin-top: 10px;
+}
+.kasten-home-capture-open {
+  margin-left: 7px;
+}
+/* The day that was read at the end of a to-do. */
+.kasten-home-capture-day {
+  display: inline-flex;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  margin-top: 8px;
+  padding-left: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-soft);
+  color: var(--color-accent);
+  font-size: var(--text-12);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kasten-home-capture-day > button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: inherit;
+}
+.kasten-home-capture-day > button:hover {
+  background: var(--color-hover);
+}
 .kasten-home-capture > .ui-btn {
-  margin-top: 5px;
+  margin-top: 8px;
 }
 .kasten-home-slash {
   position: absolute;
@@ -109,6 +116,7 @@
   top: calc(100% + 4px);
   right: 0;
   left: 0;
+  max-width: 480px;
   padding: 4px;
   border-radius: var(--radius-xl);
   background: var(--color-raised);
@@ -132,17 +140,17 @@
 /* The body: the main column and the slim one. */
 .kasten-home-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
-  gap: 32px;
-  margin-top: 20px;
+  gap: 40px;
+  margin-top: 12px;
 }
 .kasten-home-main,
 .kasten-home-side {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
 }
 .kasten-home-cell {
   min-width: 0;
@@ -152,42 +160,144 @@
   display: none;
 }
 
-/* Cards in the slim column: one panel shade, no edge. */
-.kasten-home .kasten-dash-card {
-  height: auto;
-  padding: 8px 12px 12px;
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--color-panel);
-}
-.kasten-home .kasten-dash-head {
-  min-height: 28px;
-  margin-bottom: 2px;
-}
-.kasten-home .kasten-dash-row {
-  height: 28px;
-}
-/* To-dos here are one line each, so the card keeps its height; the page a to-do
-   is on is in its tooltip. */
-.kasten-home-side .kasten-todo {
-  height: 28px;
+/* The figures: one thin line, a hairline between them. */
+.kasten-figures {
+  display: flex;
+  height: 40px;
   align-items: center;
-  padding-block: 0;
+  border-block: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: var(--text-13);
 }
-.kasten-home-side .kasten-todo input[type="checkbox"] {
+.kasten-figures > button {
+  height: 28px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+/* Its words start at the edge; only the wash reaches past it. */
+.kasten-figures > button:first-child {
+  margin-left: -8px;
+}
+.kasten-figures > button:hover {
+  background: var(--color-hover);
+}
+.kasten-figures > button:focus-visible {
+  outline-offset: -2px;
+}
+.kasten-figures > i {
+  width: 1px;
+  height: 16px;
+  flex: none;
+  margin: 0 8px;
+  background: var(--color-line-strong);
+}
+.kasten-figures b {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.kasten-figures .is-late,
+.kasten-figures .is-late b {
+  color: var(--color-danger);
+}
+.kasten-figures > .is-next {
+  overflow: hidden;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+}
+
+/* Parts without a box: the name steps back, the rows below are what is read. */
+.kasten-home :is(.kasten-dash-card, .kasten-dash-card.is-plain) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.kasten-home :is(.kasten-dash-head, .kasten-home-head) {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-line);
+}
+.kasten-home .kasten-dash-head > svg {
+  display: none;
+}
+.kasten-home :is(.kasten-dash-head, .kasten-home-head) h3 {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  font-weight: 500;
+}
+.kasten-home .kasten-dash-count {
+  padding: 0;
+  background: none;
+}
+/* The way to the whole view, and what changes a list, wait for the pointer or the keys. */
+.kasten-home :is(.kasten-dash-action, .kasten-home-quiet) {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.kasten-home :is(section:hover, section:focus-within) > header :is(.kasten-dash-action, .kasten-home-quiet) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kasten-home :is(.kasten-dash-action, .kasten-home-quiet) {
+    opacity: 1;
+  }
+}
+.kasten-home :is(.kasten-dash-rows, .kasten-todo-list, .kasten-today-list) {
+  margin: 0 -8px;
+}
+.kasten-home .kasten-dash-row,
+.kasten-home .kasten-today-list > li > .kasten-dash-row {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+}
+.kasten-home .kasten-dash-row-icon {
+  display: grid;
+  width: 16px;
+  place-items: center;
+  color: var(--color-muted);
+  font-size: var(--text-14);
+}
+.kasten-home .kasten-dash-row-title.is-empty {
+  color: var(--color-faint);
+}
+.kasten-home-day {
+  width: 72px;
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-date-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* To-dos here are one line each, so a part keeps its height. */
+.kasten-home :is(.kasten-todo, .kasten-todo-add) {
+  height: 30px;
+  align-items: center;
+  padding: 0 8px;
+}
+.kasten-home .kasten-todo-add {
+  margin: 0 -8px;
+}
+.kasten-home .kasten-todo input[type="checkbox"] {
   margin-top: 0;
 }
-.kasten-home-side .kasten-todo-text {
+.kasten-home .kasten-todo-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.kasten-home-side .kasten-todo-page {
-  display: none;
-}
-.kasten-home-side .kasten-todo-add {
-  height: 28px;
-  padding-block: 0;
 }
 
 /* Agents today: one block per agent session. */
@@ -330,38 +440,23 @@
 }
 
 /* A pane of a laptop's width: the slim column narrows. */
-@container kasten-home (max-width: 980px) {
-  .kasten-home-page {
-    padding-inline: 24px;
-  }
+@container kasten-home (max-width: 940px) {
   .kasten-home-body {
-    grid-template-columns: minmax(0, 1fr) 264px;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 272px;
+    gap: 28px;
   }
 }
 /* Below the list only while the pane is narrow. */
-@container kasten-home (max-width: 700px) {
+@container kasten-home (max-width: 660px) {
   .kasten-home-body {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
+  .kasten-home-capture-open {
+    display: none;
+  }
 }
-@container kasten-home (max-width: 540px) {
-  .kasten-home-page {
-    padding-inline: 16px;
-  }
-  .kasten-home-bar {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .kasten-home-hello {
-    flex: 1;
-  }
-  .kasten-home-capture-wrap {
-    flex-basis: 100%;
-    max-width: none;
-    order: 3;
-  }
+@container kasten-home (max-width: 460px) {
   .kasten-home-capture-hint {
     display: none;
   }

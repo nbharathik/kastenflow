@@ -12,14 +12,18 @@ describe("Home's sections", () => {
     }
   });
 
-  it("show the simple layout until the person changes it: the list, today, the to-dos and the Inbox", () => {
-    expect(homeSections(null)).toEqual(["favourites", "recent", "schedule", "todo", "inbox"]);
+  it("show the simple layout until the person changes it: the figures, recent work, the next dates, today, the to-dos and the journal", () => {
+    expect(homeSections(null)).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "journal"]);
     expect(homeSections(null)).toEqual([...HOME_DEFAULT]);
     // Everything else is there to turn on, and off by default.
-    for (const id of ["projects", "pages", "week", "journal", "boards", "decks"] as const) {
+    for (const id of ["projects", "pages", "inbox", "week", "boards", "decks"] as const) {
       expect(HOME_SECTIONS.some((d) => d.id === id)).toBe(true);
       expect(HOME_DEFAULT).not.toContain(id);
     }
+  });
+
+  it("carry a layout over exactly as it was saved: nothing new comes into it", () => {
+    for (const saved of [["favourites", "recent", "schedule", "todo", "inbox"], ["inbox", "journal", "recent"], []]) expect(homeSections(saved)).toEqual(saved);
   });
 
   it("drop the old quick-action row and capture box, which the top of Home replaces, from a saved choice", () => {

@@ -16,13 +16,32 @@ import { HOME_SECTIONS, type HomeSection } from "./sections";
 
 const Schedule = lazy(() => import("./Schedule").then((m) => ({ default: m.Schedule })));
 const ExtraCard = lazy(() => import("./ExtraCards").then((m) => ({ default: m.ExtraCard })));
+/** What is ahead: the line of figures and the next dates, which read the same things. */
+const Figures = lazy(() => import("./Ahead").then((m) => ({ default: m.Figures })));
+const Dates = lazy(() => import("./Ahead").then((m) => ({ default: m.Dates })));
 const AgentsToday = lazy(() => import("./AgentsToday").then((m) => ({ default: m.AgentsToday })));
 /** Apart from the others: their pictures bring the Slides package with them. */
 const ThumbCard = lazy(() => import("./ThumbCards").then((m) => ({ default: m.ThumbCard })));
 
-/** `withToday`: Today is on, so the to-dos leave out what is due today. */
-export function HomeSectionView({ id, withToday = false }: { id: HomeSection; withToday?: boolean }) {
+/** `withToday`, `withDates`: Today or the next dates are on, so the to-dos leave out what those list. */
+export function HomeSectionView({ id, withToday = false, withDates = false }: { id: HomeSection; withToday?: boolean; withDates?: boolean }) {
   switch (id) {
+    case "figures":
+      return (
+        <CardBoundary name="At a glance">
+          <Suspense fallback={<div className="kasten-figures" />}>
+            <Figures />
+          </Suspense>
+        </CardBoundary>
+      );
+    case "dates":
+      return (
+        <CardBoundary name="Next dates">
+          <Suspense fallback={<CardPlace id="dates" />}>
+            <Dates />
+          </Suspense>
+        </CardBoundary>
+      );
     case "favourites":
       return <Favourites />;
     case "projects":
@@ -40,7 +59,7 @@ export function HomeSectionView({ id, withToday = false }: { id: HomeSection; wi
         </CardBoundary>
       );
     case "todo":
-      return <Todos withToday={withToday} />;
+      return <Todos withToday={withToday} withDates={withDates} />;
     case "inbox":
       return <Inbox />;
     case "week":

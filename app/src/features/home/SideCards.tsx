@@ -23,15 +23,16 @@ const CARDS = 3;
 const notTemplates = (row: TaskRow) => !row.path.startsWith("templates/");
 const goTasks = () => useWorkspace.getState().go({ view: "tasks" });
 
-/** `withToday`: the Today card lists what is due today, so this one leaves it out. */
-export function Todos({ withToday = false }: { withToday?: boolean }) {
+/** `withToday`: the Today card lists what is due today, so this one leaves it out; `withDates`: so do the next dates with
+ * what comes after. */
+export function Todos({ withToday = false, withDates = false }: { withToday?: boolean; withDates?: boolean }) {
   const find = useMemo(() => ({ key: "home:journal", find: () => useWorkspace.getState().ensureJournal() }), []);
   const today = useToday();
-  const filter = useMemo(() => (withToday ? (row: TaskRow) => notTemplates(row) && row.due !== today : notTemplates), [withToday, today]);
+  const filter = useMemo(() => (row: TaskRow) => notTemplates(row) && !(withToday && row.due === today) && !(withDates && row.due !== null && row.due > today), [withToday, withDates, today]);
   return (
     <DashCard title="To-dos" icon="tasks" actions={<SeeAll label="Tasks" run={goTasks} />}>
       <div onKeyDown={roveKeys}>
-        <TodoList filter={filter} addTo={find} limit={TODOS} onMore={goTasks} empty="Nothing to do. A new to-do goes into today's journal." />
+        <TodoList filter={filter} addTo={find} limit={TODOS} where="project" onMore={goTasks} empty="Nothing to do. A new to-do goes into today's journal." />
       </div>
     </DashCard>
   );

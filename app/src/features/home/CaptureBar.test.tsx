@@ -66,7 +66,7 @@ afterEach(() => {
 describe("the capture field", () => {
   it("invites a thought, or a slash for actions", () => {
     const box = setup();
-    expect(box.placeholder).toBe("Capture a thought, or type / for actions");
+    expect(box.placeholder).toBe("Write something down. [] makes a to-do, / lists actions");
     expect(box.hasAttribute("data-capture-box")).toBe(true);
   });
 
@@ -77,6 +77,25 @@ describe("the capture field", () => {
     expect(capture).toHaveBeenCalledWith("Call the printer", [], null);
     await waitFor(() => expect(box.value).toBe(""));
     expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Saved “Call the printer” to the Inbox"))).toBe(true);
+  });
+
+  it("offers Undo for what it kept, and says what Enter will do", async () => {
+    const box = setup();
+    type(box, "Call the printer");
+    expect(box.closest("form")!.textContent).toContain("to the Inbox");
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.action?.label).toBe("Undo"));
+  });
+
+  it("shows the day at the end of a to-do, and leaves the words when it is turned down", () => {
+    const box = setup();
+    type(box, "[] Call Anna tomorrow 3pm");
+    const form = box.closest("form")!;
+    expect(form.textContent).toContain("Tomorrow 15:00");
+    expect(form.textContent).toContain("to-do for today's journal");
+    fireEvent.click(within(form).getByRole("button", { name: "Not a day: keep the words" }));
+    expect(form.textContent).not.toContain("Tomorrow 15:00");
+    expect(box.value).toBe("[] Call Anna tomorrow 3pm");
   });
 
   it("starts a new line with Shift+Enter instead of saving", () => {

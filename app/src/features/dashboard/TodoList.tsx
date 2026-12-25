@@ -7,13 +7,17 @@ import { isDay, shortDay } from "../../lib/dates";
 import { withoutDay } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
+import { titleOf } from "../workspace/names";
 import { howFromView, useWorkspace } from "../workspace/store";
+import { noteAt } from "../workspace/tree";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
 import { addTodo, tickTask } from "./todo-actions";
+import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
+import { useDelayed } from "../../ui/useDelayed";
 
 interface TodoListProps {
   /** Which of the vault's to-dos to show. Keep it the same function between renders. */
@@ -22,6 +26,8 @@ interface TodoListProps {
   addTo?: AddTarget | null;
   /** Rows of this page leave out the page's name. */
   home?: string;
+  /** What a row says about where it is: its page's name, or only its project's. */
+  where?: "page" | "project";
   limit?: number;
   empty: ReactNode;
   /** A short list: no "Show done", and what does not fit is a link that goes
@@ -29,7 +35,7 @@ interface TodoListProps {
   onMore?: () => void;
 }
 
-export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore }: TodoListProps) {
+export function TodoList({ filter, addTo = null, home, where = "page", limit = 7, empty, onMore }: TodoListProps) {
   const rows = useTaskList();
   const [showDone, setShowDone] = useState(false);
   const [all, setAll] = useState(false);
@@ -45,17 +51,13 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
     <div className="kasten-todos">
       {addTo && <AddTodo target={addTo} />}
       {rows === null ? (
-        short ? (
-          <Skeleton rows={Math.min(3, limit)} />
-        ) : (
-          <DashEmpty>Gathering to-dos…</DashEmpty>
-        )
+        <Skeleton rows={Math.min(3, limit)} />
       ) : list.length === 0 ? (
         <DashEmpty>{empty}</DashEmpty>
       ) : (
         <ul className="kasten-todo-list">
           {shown.map((row) => (
-            <TodoRow key={keys.get(row)} row={row} today={today} showPage={row.path !== home} />
+            <TodoRow key={keys.get(row)} row={row} today={today} showPage={row.path !== home} where={where} />
           ))}
         </ul>
       )}
@@ -81,10 +83,11 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
   );
 }
 
-/** Lines that hold a list's place while it is read, so the card keeps its height. */
+/** Lines that hold a list's place while it is read, so the card keeps its height; they show only once that takes a moment. */
 function Skeleton({ rows }: { rows: number }) {
+  const late = useDelayed(true);
   return (
-    <div className="kasten-todo-skeleton" aria-hidden="true">
+    <div className="kasten-todo-skeleton" data-late={late} aria-hidden="true">
       {Array.from({ length: rows }, (_, i) => (
         <span key={i} className="kasten-todo-bone" />
       ))}
@@ -96,24 +99,55 @@ interface TodoRowProps {
   row: TaskRow;
   today: string;
   showPage: boolean;
+  /** Names the project in place of the page; the page is in the tooltip, and a press opens it. */
+  where?: "page" | "project";
   /** In a list of today's things: the time leads the line and the day is left out. */
   timed?: boolean;
 }
 
-export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
+/** The project a page is in, by name. Null for a page outside the projects. */
+function projectName(path: string): string | null {
+  const folder = /^projects\/([^/]+)\//.exec(path)?.[1];
+  if (!folder) return null;
+  const project = noteAt(useWorkspace.getState().notes, `projects/${folder}/_project.md`);
+  return project ? titleOf(project) : folder;
+}
+
+export function TodoRow({ row, today, showPage, where = "page", timed = false }: TodoRowProps) {
+  const page = isDay(row.title) ? shortDay(row.title) : row.title;
+  const project = where === "project" ? projectName(row.path) : null;
+  const open = (event: Parameters<typeof howFromView>[0]) => useWorkspace.getState().openPath(row.path, howFromView(event));
   return (
     <li className={`kasten-todo${row.done ? " is-done" : ""}`}>
-      <input type="checkbox" data-rove="" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
+      <input
+        type="checkbox"
+        data-rove=""
+        checked={row.done}
+        aria-label={row.text}
+        onChange={() => void tickTask(row)}
+        onKeyDown={(event) => {
+          // Space ticks it, as any checkbox; Enter goes to where it is written.
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          open(event);
+        }}
+      />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
-      <span className="kasten-todo-text" title={showPage ? `${row.text} · ${isDay(row.title) ? shortDay(row.title) : row.title}` : row.text}>
+      <span className="kasten-todo-text" title={showPage ? `${row.text} · ${page}` : row.text}>
         {row.due ? withoutDay(row.text) : row.text}
       </span>
-      {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
       {showPage && (
-        <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
-          <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
+        <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
+          {where === "page" ? (
+            <>
+              <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
+            </>
+          ) : (
+            (project ?? <Icon name="arrow-up-right" className="size-3.5" />)
+          )}
         </button>
       )}
+      {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
     </li>
   );
 }

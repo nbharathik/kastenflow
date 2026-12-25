@@ -39,16 +39,14 @@ describe("a very long page title", () => {
     useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
   });
 
-  it("in Home keeps its whole text in the row's tooltip, and the row cuts it with an ellipsis", () => {
-    render(
-      <ul>
-        <RecentRow item={{ path: "library/long.md", type: "page", title: LONG, icon: "", project: null, modified: Date.now() }} project={null} tab onFocus={() => {}} />
-      </ul>,
-    );
-    const row = screen.getByRole("button");
-    expect(row.getAttribute("title")).toContain(LONG);
-    expect(row.textContent).toContain(LONG);
-    expect(css("features/home/recent.css")).toMatch(/\.kasten-home-row-title[\s\S]*?overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap/);
+  it("in Home is whole in the row's tooltip where the row cuts it with an ellipsis", () => {
+    render(<RecentRow item={{ path: "library/long.md", type: "page", title: LONG, icon: "", project: null, modified: Date.now() }} project={null} />);
+    const title = screen.getByText(LONG);
+    // Nothing is laid out in a test: the title is wider than its room.
+    Object.defineProperties(title, { scrollWidth: { value: 4000 }, clientWidth: { value: 300 } });
+    fireEvent.pointerEnter(title.closest("[data-row]")!);
+    expect(title.title).toBe(LONG);
+    expect(css("ui/rows.css")).toMatch(/\.ui-row-title \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;\s*white-space: nowrap/);
   });
 
   it("in the palette is in the row's tooltip and name, and wraps while the arrows hold the row", () => {

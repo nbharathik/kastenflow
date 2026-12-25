@@ -1,4 +1,4 @@
-// One quiet line under Home's top line when agents changed something today:
+// One quiet line at the foot of Home when agents changed something today:
 // "Agents changed 23 things today · Review 2". "Review" goes to what waits for
 // you; without anything waiting the line points at History instead. Nothing
 // is drawn on a day with no agent changes, and not when the "Agents today"
