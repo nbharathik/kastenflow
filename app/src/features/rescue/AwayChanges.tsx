@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import type { WhileAway } from "../../lib/vault/health-types";
 import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
+import { Words } from "../../ui/Words";
 import { CommitFiles } from "../review/CommitRow";
 import { useWorkspace } from "../workspace/store";
 import { undoCommitted } from "../workspace/undo";
@@ -35,7 +36,7 @@ export function AwayChanges({ away, onClose }: { away: WhileAway; onClose(): voi
       </div>
       <footer className="ui-dialog-foot">
         <Button disabled={busy} onClick={() => void undo()}>
-          {busy ? "Undoing…" : "Undo these changes"}
+          <Words room="Undo these changes">{busy ? "Undoing…" : "Undo these changes"}</Words>
         </Button>
         <Button tone="primary" autoFocus onClick={onClose}>
           Keep them

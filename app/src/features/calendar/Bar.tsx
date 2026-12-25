@@ -82,6 +82,8 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
       tabIndex={0}
       draggable
       data-chip={rangeId(range)}
+      // One that goes on in another week has a part in each: those take their places at once.
+      data-flip={starts && ends ? rangeId(range) : undefined}
       aria-label={`${title}, ${rangeLabel(range.start, range.end, today)}`}
       title={rangeTitle(range)}
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}

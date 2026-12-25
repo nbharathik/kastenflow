@@ -345,7 +345,7 @@ describe("All views", () => {
     open();
     expect(document.activeElement).toBe(field());
     expect(within(screen.getByRole("dialog")).getAllByRole("rowgroup").slice(0, 4).map((g) => g.getAttribute("aria-label"))).toEqual(["Capture", "Think", "Organise", "Tools"]);
-    expect(listed()).toEqual(expect.arrayContaining(["Inbox", "Whiteboards", "Slides", "Card Library"]));
+    expect(listed()).toEqual(expect.arrayContaining(["Inbox", "Whiteboards", "Slides", "All notes"]));
     expect(listed().at(-1)).toBe("Trash");
     // The pages stayed where they were.
     expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
