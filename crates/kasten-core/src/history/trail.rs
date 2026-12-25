@@ -367,6 +367,15 @@ impl History {
         Ok(crate::note_text::shown(blob.content()))
     }
 
+    /// The blob the newest commit has at `path`.
+    pub(crate) fn blob_now(&self, path: &str) -> Result<Option<Oid>> {
+        let repo = self.repo();
+        let Some(commit) = repo.head().ok().and_then(|h| h.peel_to_commit().ok()) else {
+            return Ok(None);
+        };
+        Ok(blob_in(&commit.tree()?, path))
+    }
+
     /// Records that `actor` accepted the agent lines of `path` as they
     /// stand: an empty commit with the `Kasten-Accept` trailer.
     pub(crate) fn accept_marker(

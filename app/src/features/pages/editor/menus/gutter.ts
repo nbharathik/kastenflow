@@ -8,7 +8,7 @@ import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
-import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
+import { framePace, nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import { rangeBetween } from "./block-range";
 import { unitAt } from "./block-drag";
 import { focusAt } from "./focus";
@@ -39,9 +39,10 @@ export function pressGutter(view: EditorView, event: PointerEvent): () => void {
     const selection = from && to ? rangeBetween(view.state.doc, from.pos, to.pos) : null;
     if (selection && !selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(selection));
   };
-  const tick = () => {
+  const pace = framePace();
+  const tick = (now: number) => {
     frame = 0;
-    const scrolled = scroller ? nudge(scroller, "y", y) : false;
+    const scrolled = scroller ? nudge(scroller, "y", y, pace(now)) : false;
     select();
     if (scrolled) frame = requestAnimationFrame(tick);
   };

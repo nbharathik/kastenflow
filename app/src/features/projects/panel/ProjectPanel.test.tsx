@@ -15,7 +15,8 @@ import { undoLast } from "../../workspace/undo";
 import { usePrefs } from "../../workspace/prefs";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { openProject, openProjectHere, openProjectIn, useProjectSide } from "./open";
+import { openProject, openProjectHere, openProjectIn } from "./open";
+import { useProjectSide } from "./side";
 import ProjectSide from "./ProjectSide";
 import { useTreeOpen } from "./tree-state";
 

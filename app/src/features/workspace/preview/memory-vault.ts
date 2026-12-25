@@ -5,7 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
-import type { SkillsSetup } from "../../../lib/vault/project-types";
+import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
@@ -51,9 +51,9 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryProjectTrash } from "./memory-project-trash";
+import { MemoryMarks } from "./memory-marks";
 import { findUnderIn, planReplace } from "./memory-replace";
-import { setUpSkills } from "./memory-skills";
+import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
@@ -84,7 +84,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryProjectTrash implements VaultClient {
+export class MemoryVault extends MemoryMarks implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -437,6 +437,14 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   /** The Skills project, the #skill database and three starter pages (what the core's setup_skills does). */
   setupSkills(): Promise<SkillsSetup> {
     return setUpSkills(this, isoDay(new Date(this.now())));
+  }
+
+  addSkill(skill: SkillDraft): Promise<NoteFile> {
+    return addSkill(this, skill, isoDay(new Date(this.now())));
+  }
+
+  useAsSkill(path: string, choice: SkillChoice): Promise<NoteFile> {
+    return useAsSkill(this, path, choice);
   }
 
   async saveDownload(name: string, bytes: Uint8Array, type: string): Promise<string> {

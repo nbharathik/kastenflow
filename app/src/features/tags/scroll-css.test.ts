@@ -22,9 +22,9 @@ describe("table scrolling css", () => {
     }
   });
 
-  it("scrolls a markdown table sideways in Milkdown's own wrapper", () => {
-    const text = css("features/pages/editor/styles/notion.css");
-    expect(text).toMatch(/\.table-wrapper,\s*&\s*\.tableWrapper\s*\{[^}]*overflow-x:\s*auto/);
+  it("scrolls a markdown table sideways in a box of its own", () => {
+    const text = css("features/pages/editor/tables/table.css");
+    expect(text).toMatch(/\.kasten-page-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
     expect(text).not.toMatch(/table-layout:\s*fixed/);
   });
 

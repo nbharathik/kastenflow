@@ -55,6 +55,8 @@ async function mount() {
     </>,
   );
   expect(session.deck.slides).toHaveLength(SLIDES);
+  // What the bar reads once after it opens (the person's own layouts) is in before the counting starts.
+  await act(async () => {});
   const idle = () => {
     for (const key of Object.keys(counts) as (keyof Counts)[]) counts[key] = 0;
   };

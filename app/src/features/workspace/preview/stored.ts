@@ -15,7 +15,9 @@ export interface Version {
   client?: string;
   /** The version this one undid. */
   undoes?: string;
-  /** A board's version: the board before it, as a person's board edits keep no versions. */
+  /** Only links were rewritten here, as another page was renamed or moved. */
+  followed?: boolean;
+  /** What was there before, where no version says so: a board's or a deck's (a person's edits of those keep no versions), and that of a note's first version when the note is older. */
   before?: string | null;
 }
 
@@ -36,6 +38,8 @@ export interface Stored {
   sidecars?: Record<string, string>;
   /** Saved collections (`views/*.yaml`) by path. */
   views?: Record<string, string>;
+  /** The person's own maths commands (`templates/macros.tex`). */
+  maths?: string;
   config?: VaultConfig;
   /** Agents' changes that wait for review, and the lists as they were before each decision, for its Undo (memory-proposals.ts). */
   proposals?: Proposal[];

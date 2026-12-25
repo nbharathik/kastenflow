@@ -1,54 +1,22 @@
-// The highlights on a page kept from the web, listed in the Details panel:
-// click one to go to its words, change its colour or comment, remove it, or
-// put one whose words are no longer on the page back on the words selected.
+// The highlights on a page kept from the web, listed in the Details panel: a
+// click or Enter goes to the words and opens the highlight there (its colour,
+// comment and the rest). One whose words are no longer on the page opens where
+// it stands, and can be put back on the words selected.
 
-import "../sources/colors.css";
-import "../sources/reader/reader-marks.css";
 import "./annotations.css";
 
-import { useState, type RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 
-import { COLOR_NAMES, colorOf, HIGHLIGHT_COLORS } from "../sources/colors";
-import type { Words } from "./anchor";
+import type { HighlightColor } from "../../lib/vault/source-types";
+import { giveFocus } from "../../ui/place";
+import { RowList } from "../../ui/RowList";
+import { RowWindow } from "../../ui/RowWindow";
+import { useListKeys } from "../../ui/useListKeys";
+import { colorOf } from "../sources/colors";
 import { brief } from "./brief";
+import { ColorFilter, HighlightRow, LONG_ROW, MANY_ROWS } from "./HighlightRow";
 import { useSelectedWords, type SelectionEditor } from "./use-selected-words";
-import { MOST_HIGHLIGHT, type HighlightsModel, type PlacedHighlight } from "./use-text-highlights";
-
-function Item({ item, model, words }: { item: PlacedHighlight; model: HighlightsModel; words: Words | null }) {
-  const { highlight: h, range } = item;
-  const [comment, setComment] = useState(h.comment ?? "");
-  const saveComment = () => {
-    if (comment.trim() !== (h.comment ?? "")) void model.edit(h.id, { comment });
-  };
-  return (
-    <li className={`kasten-text-hl-item is-${colorOf(h.color)}${model.current === h.id ? " is-current" : ""}${range ? "" : " is-detached"}`}>
-      <div className="kasten-text-hl-row">
-        <div className="kasten-hl-colors" role="radiogroup" aria-label="Colour">
-          {HIGHLIGHT_COLORS.map((color) => (
-            <button key={color} type="button" role="radio" aria-checked={colorOf(h.color) === color} aria-label={COLOR_NAMES[color]} className={`kasten-hl-swatch is-${color}`} onClick={() => color !== h.color && void model.edit(h.id, { color })} />
-          ))}
-        </div>
-        <button type="button" className="kasten-text-hl-remove" onClick={() => void model.remove(h.id)}>
-          Remove
-        </button>
-      </div>
-      {range ? (
-        <button type="button" className="kasten-text-hl-quote" title="Show these words in the page" onClick={() => model.show(item)}>
-          {brief(h.anchor.quote, 160)}
-        </button>
-      ) : (
-        <>
-          <p className="kasten-text-hl-quote">{brief(h.anchor.quote, 160)}</p>
-          <p className="kasten-text-hl-lost">These words are not on the page any more.</p>
-          <button type="button" className="kasten-panel-button" disabled={!words} title={words ? `Move it to “${brief(words.quote, 40)}”` : "Select the words it belongs to first"} onClick={() => words && void model.attach(h.id, words)}>
-            Attach here
-          </button>
-        </>
-      )}
-      <textarea className="kasten-text-hl-comment" rows={1} value={comment} placeholder="Add a comment…" aria-label={`Comment on “${brief(h.anchor.quote, 30)}”`} onChange={(event) => setComment(event.target.value)} onBlur={saveComment} />
-    </li>
-  );
-}
+import { MOST_HIGHLIGHT, type HighlightsModel } from "./use-text-highlights";
 
 interface Props {
   model: HighlightsModel;
@@ -56,15 +24,73 @@ interface Props {
   ready: number;
 }
 
+const NO_COLORS: ReadonlySet<HighlightColor> = new Set();
+
 export function HighlightsList({ model, editor, ready }: Props) {
   const words = useSelectedWords(editor, ready, MOST_HIGHLIGHT);
   const { placed, error } = model;
-  if (error) return <p className="kasten-panel-empty">The highlights could not be read: {error}</p>;
+  const [only, setOnly] = useState(NO_COLORS);
+  // In the order of the page; those that lost their words come last.
+  const all = useMemo(() => [...(placed ?? [])].sort((a, b) => (a.range?.from ?? Infinity) - (b.range?.from ?? Infinity) || 0), [placed]);
+  const colors = useMemo(() => all.map((p) => colorOf(p.highlight.color)), [all]);
+  const byId = useMemo(() => new Map(all.map((p) => [p.highlight.id, p])), [all]);
+  const ids = useMemo(() => all.filter((p) => only.size === 0 || only.has(colorOf(p.highlight.color))).map((p) => p.highlight.id), [all, only]);
+  const keys = useListKeys({
+    rows: ids,
+    peek: model.opened?.id ?? model.current,
+    onOpen: (id) => {
+      const item = byId.get(id);
+      if (!item) return;
+      // Showing the words takes the focus into the text; the popup goes back to this row.
+      const list = document.activeElement;
+      const there = model.show(item);
+      if (list instanceof HTMLElement) giveFocus(list);
+      model.open(id, undefined, there ? undefined : (document.getElementById(keys.domId(id)) ?? undefined));
+    },
+    actions: { trash: ([id]) => id !== undefined && void model.remove(id) },
+    textOf: (id) => byId.get(id)?.highlight.anchor.quote ?? "",
+  });
+  const row = (id: string) => {
+    const item = byId.get(id);
+    if (!item) return null;
+    const { highlight: h, range } = item;
+    const place = range ? (h.card ? "Card" : undefined) : `Not on the page any more${h.card ? " · Card" : ""}`;
+    return (
+      <HighlightRow key={id} id={id} text={h.anchor.quote} color={colorOf(h.color)} comment={h.comment} place={place}>
+        {!range && (
+          <button type="button" className="kasten-panel-button" disabled={!words} title={words ? `Move it to “${brief(words.quote, 40)}”` : "Select the words it belongs to first"} onClick={() => words && void model.attach(h.id, words)}>
+            Attach here
+          </button>
+        )}
+      </HighlightRow>
+    );
+  };
+  const long = ids.length > MANY_ROWS;
+
   return (
-    <ul className="kasten-text-hl-list">
-      {placed?.map((item) => (
-        <Item key={item.highlight.id} item={item} model={model} words={words} />
-      ))}
-    </ul>
+    <>
+      <div className="kasten-text-hl-filter">
+        <ColorFilter colors={colors} only={only} onOnly={setOnly} />
+      </div>
+      {error ? (
+        <p className="kasten-panel-empty">The highlights could not be read: {error}</p>
+      ) : !placed ? (
+        <p className="kasten-panel-empty">Reading the highlights…</p>
+      ) : all.length === 0 ? (
+        <p className="kasten-panel-empty">Select words on this page to highlight them.</p>
+      ) : ids.length === 0 ? (
+        <p className="kasten-panel-empty">None in this colour.</p>
+      ) : (
+        <RowList label="Highlights" keys={keys} size="nav" className={long ? "is-long" : ""}>
+          {long ? (
+            <RowWindow ids={ids} height={LONG_ROW}>
+              {row}
+            </RowWindow>
+          ) : (
+            ids.map(row)
+          )}
+        </RowList>
+      )}
+    </>
   );
 }

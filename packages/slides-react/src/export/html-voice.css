@@ -1,0 +1,10 @@
+/* The question and the button of a talk with a voice, over the slide. */
+.ks-voice-bar { position: fixed; left: 12px; bottom: 12px; z-index: 40; opacity: 0.35; transition: opacity 140ms; }
+.ks-voice-bar:hover, .ks-voice-bar:focus-within { opacity: 1; }
+.ks-voice-button { min-height: 32px; padding: 6px 14px; border: 1px solid #ffffff40; border-radius: 8px; background: #1c1c1f; color: #f4f4f5; font: 500 14px/1.4 system-ui, sans-serif; cursor: pointer; }
+.ks-voice-button:hover { background: #2c2c31; }
+.ks-voice-button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+.ks-voice-button.is-first { border-color: #f4f4f5; background: #f4f4f5; color: #1c1c1f; }
+.ks-voice-ask { position: fixed; left: 50%; bottom: 24px; z-index: 41; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 12px 16px; border: 1px solid #ffffff30; border-radius: 12px; background: #1c1c1fee; color: #f4f4f5; font: 14px/1.4 system-ui, sans-serif; transform: translateX(-50%); }
+.ks-voice-ask p { margin: 0 6px 0 0; }
+.ks-voice-ask ~ .ks-voice-bar, .ks-voice-bar:has(~ .ks-voice-ask) { visibility: hidden; }

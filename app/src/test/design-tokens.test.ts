@@ -107,8 +107,14 @@ describe("design tokens", () => {
 // only go down (lower the budget when a step removes some); a new
 // violation fails the test.
 describe("design token ratchets", () => {
-  /** The files that define the tokens; they may write the literal values. Pages on the web have a palette of their own, since the app's tokens are not there. */
-  const TOKEN_FILES = new Set(["styles.css", "motion.css", "features/pages/editor/styles/tokens.css", "features/publish/site/palette.css"]);
+  /** The files that define the tokens; they may write the literal values. */
+  const TOKEN_FILES = new Set([
+    "styles.css",
+    "motion.css",
+    "features/pages/editor/styles/tokens.css",
+    // The one home of the published pages' colours: a look of their own, not the window's.
+    "features/publish/site/palette.css",
+  ]);
   const bare = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
   const sheets = STYLES.filter((path) => !TOKEN_FILES.has(relative(SRC, path).replaceAll("\\", "/")));
   const count = (pattern: RegExp) => sheets.reduce((n, path) => n + [...bare(readFileSync(path, "utf8")).matchAll(pattern)].length, 0);

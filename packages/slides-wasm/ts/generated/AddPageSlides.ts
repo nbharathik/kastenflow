@@ -13,7 +13,7 @@ markdown: string,
  */
 title: string, 
 /**
- * The layout of the new slides; `title-body` when absent.
+ * The layout of the new slides; for each the one that suits its content when absent.
  */
 layout?: string | null, 
 /**

@@ -102,6 +102,8 @@ export class PageSession {
   private stopped = false;
   /** The words typed that the editor could not turn into Markdown, while they are not in the file. */
   private lost: string | null = null;
+  /** Set while the editor takes in a large paste: what it handed over last is not all it has. */
+  private expecting = false;
   /** The text the editor last had, saved or not. */
   private shown: string;
   /** A change in the file that the editor does not show yet. */
@@ -348,6 +350,15 @@ export class PageSession {
     this.events.onError(message);
   }
 
+  /** A large paste is on its way into the editor, or has ended. Until then the page never says it is saved: the editor hands over what it
+   * has now and then, and what is typed since is not in the file yet. */
+  expect(more: boolean): void {
+    if (this.expecting === more) return;
+    this.expecting = more;
+    if (this.stopped || this.unsaved) return;
+    this.events.onState(more ? "edited" : "saved");
+  }
+
   /** Whether a change to this header field still waits to be written: a write that failed keeps it for the next try. */
   holds(key: HeaderKey): boolean {
     return this.header.has(key);
@@ -538,7 +549,7 @@ export class PageSession {
     // Typed meanwhile: it builds on what was just written, and a new page has its path now.
     else if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
     // Never "Saved" while words the editor could not write are still only in the crash copy.
-    this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
+    this.events.onState(this.waiting || (this.expecting && this.lost === null) ? "edited" : this.lost !== null ? "failed" : "saved");
   }
 
   /** The same after a change from outside came with the write: only when the page went on with this session. */

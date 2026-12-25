@@ -257,8 +257,9 @@
   .ui-panebar-beside[aria-expanded="true"] {
     opacity: 1;
   }
-  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot:has(.ui-panebar-beside) > span,
-  .ui-panebar-slot:has([aria-expanded="true"]) > span {
+  /* By its class: with `span` here, every letter typed in a page had the browser look at all the spans of the window again. */
+  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot:has(.ui-panebar-beside) > .ui-panebar-stroke,
+  .ui-panebar-slot:has([aria-expanded="true"]) > .ui-panebar-stroke {
     opacity: 0;
     transition: none;
   }

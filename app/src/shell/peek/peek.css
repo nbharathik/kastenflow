@@ -17,7 +17,14 @@
   border-left: 1px solid var(--color-line);
   background: var(--color-canvas);
   box-shadow: var(--shadow-modal);
-  animation: kasten-enter-side var(--motion-slow) var(--ease-standard);
+  /* A transition, so that a change of mind turns it round from where it stands. */
+  transition:
+    opacity var(--motion-slow) var(--ease-standard),
+    translate var(--motion-slow) var(--ease-standard);
+  @starting-style {
+    opacity: 0;
+    translate: var(--motion-side) 0;
+  }
 }
 
 /* The head of a page at the side is every side panel's (ui/side-panel.css): its height and margins, and no line under it. */
@@ -29,7 +36,9 @@
 
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */
 .kasten-peek-side[data-state="closing"] {
-  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+  opacity: 0;
+  translate: var(--motion-side) 0;
+  transition-duration: var(--motion-base);
   pointer-events: none;
 }
 

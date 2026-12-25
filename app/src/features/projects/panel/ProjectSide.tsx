@@ -20,7 +20,8 @@ import { iconOf, titleOf } from "../../workspace/names";
 import { isStepButton } from "../../workspace/step";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
-import { openProjectIn, useProjectSide } from "./open";
+import { openProjectIn } from "./open";
+import { useProjectSide } from "./side";
 import { CustomizeOverview, OverviewColumn } from "./ProjectPanel";
 
 /** It slides out in this long, as the page peek does. */

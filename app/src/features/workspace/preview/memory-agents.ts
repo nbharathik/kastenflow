@@ -7,11 +7,13 @@
 // core does with git. Agents that connect over MCP need a vault on disk, so
 // the preview has no proposals but those put there (memory-proposals.ts).
 
-import type { AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, Proposal, ProposalPart, Renamed, SessionInfo, SettledPart, Undone, VaultRestore } from "../../../lib/vault/types";
+import type { AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, NoteMeta, Proposal, ProposalPart, Renamed, SessionInfo, SettledPart, Undone, VaultRestore } from "../../../lib/vault/types";
 import { ended, timeOf } from "../../agents/policy";
+import type { Happened, HappenedAsk } from "../../../lib/vault/happened-types";
 import type { Brainstormed, Idea } from "../../chat/types";
 import { blame } from "./agent-blame";
 import { chatFile, digestIn, sessionEdits, sessionsIn, type Agent } from "./agent-sessions";
+import { happenedIn } from "./happened";
 import { deckHead } from "./memory-decks";
 import { MemoryDiagrams } from "./memory-diagrams";
 import { mergedInto, pendingOf, proposalFor, textOf, waitsOn } from "./memory-proposals";
@@ -36,27 +38,45 @@ export class MemoryAgents extends MemoryDiagrams {
   /** The verb for the next version, when it is not an edit or create. */
   protected verb: string | null = null;
   /** The note being renamed, whose next version says so. */
-  private renaming: { path: string; old: string } | null = null;
+  private renaming: { path: string; old: string; text: string } | null = null;
+
+  /** Links are being rewritten after a page they lead to: nobody works on the pages that hold them. */
+  private following = false;
+
+  protected override keep(before: readonly NoteMeta[], after: readonly NoteMeta[], moved?: ReadonlyMap<string, string>): string[] {
+    this.following = true;
+    try {
+      return super.keep(before, after, moved);
+    } finally {
+      this.following = false;
+    }
+  }
 
   protected override put(path: string, text: string): NoteFile {
-    const existed = Boolean(this.data.files[path]);
+    const was = this.data.files[path]?.text;
+    const existed = was !== undefined;
     const note = super.put(path, text);
     const list = ((this.data.versions ??= {})[path] ??= []);
     const last = list[list.length - 1];
     const renamed = this.renaming?.path === path ? this.renaming : null;
     if (renamed) this.renaming = null;
+    // A renamed note was taken from its old place before this write.
+    const before = was ?? renamed?.text;
     const summary = renamed ? `rename: ${renamed.old} → ${note.meta.title}` : `${this.verb ?? (existed ? "edit" : "create")}: ${note.meta.title}`;
+    // The first version of a note that was there already keeps what it was, or nothing could say what changed.
     // An agent's version stays its own, and a named one what it was named for: a person's edit after it is a new one.
     if (!renamed && !this.verb && last && existed && !last.session && !last.label && last.summary.startsWith("edit:") && this.now() - last.time < BATCH_MS) {
       last.text = text;
       last.time = this.now();
-    } else this.keepVersion(path, { id: newId(this.now()), time: this.now(), summary, text });
+      if (!this.following) delete last.followed;
+    } else this.keepVersion(path, { id: newId(this.now()), time: this.now(), summary, text, ...(before !== undefined && !last ? { before } : {}), ...(this.following ? { followed: true } : {}) });
     this.persist();
     return note;
   }
 
   override async rename(path: string, title: string): Promise<Renamed> {
-    this.renaming = { path, old: this.get(path).meta.title };
+    const { meta, text } = this.get(path);
+    this.renaming = { path, old: meta.title, text };
     try {
       return await super.rename(path, title);
     } finally {
@@ -150,6 +170,10 @@ export class MemoryAgents extends MemoryDiagrams {
 
   async activityDigest(since: number): Promise<Digest> {
     return digestIn(this.data.versions ?? {}, since);
+  }
+
+  async happened(ask: HappenedAsk): Promise<Happened> {
+    return happenedIn(this.data, await this.list(), ask, this.now());
   }
 
   /** Reverts a session's versions newest first, each as a new version; a

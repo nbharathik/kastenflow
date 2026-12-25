@@ -79,7 +79,7 @@ export const sectionsPlugin = $prose((ctx) => {
         present: (pos) => startPresenting(view, pos),
         step: (to) => {
           const at = presentingAt(view.state);
-          if (at !== null) showSlide(view, to === "next" ? at + 1 : to === "previous" ? at - 1 : to === "first" ? 0 : Number.MAX_SAFE_INTEGER);
+          if (at !== null) showSlide(view, typeof to === "number" ? to : to === "next" ? at + 1 : to === "previous" ? at - 1 : to === "first" ? 0 : Number.MAX_SAFE_INTEGER);
         },
         stop: () => stopPresenting(view),
         texts: () => slideTexts(ctx, view.state.doc),

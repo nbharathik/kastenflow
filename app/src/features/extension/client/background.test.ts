@@ -22,12 +22,12 @@ const lastResult = (storage: Memory) => kept<Result>(storage, "said:").at(-1)!;
 const waiting = (storage: Memory) => kept<Clip>(storage, "clip:")[0]!;
 
 describe("the menu", () => {
-  it("is made afresh each time: the old one cleared, then page, selection, link and picture", async () => {
+  it("is made afresh each time: the old one cleared, then page, selection, link, picture and an area", async () => {
     const { env, menus, cleared } = setup();
     await makeMenus(env);
     await makeMenus(env);
-    expect(cleared).toEqual([0, 4]);
-    expect(menus.map((m) => m.id).sort()).toEqual(["kasten-image", "kasten-link", "kasten-page", "kasten-selection"]);
+    expect(cleared).toEqual([0, 5]);
+    expect(menus.map((m) => m.id).sort()).toEqual(["kasten-area", "kasten-image", "kasten-link", "kasten-page", "kasten-selection"]);
   });
 });
 
@@ -106,11 +106,18 @@ describe("a click on the menu", () => {
     expect(lastResult(storage).text).toContain("Only web pages");
   });
 
-  it("says when only the link of a page went, as the browser does not let a PDF be read", async () => {
+  it("says when only the link of a page went, as the browser does not let it be read", async () => {
+    const { env, storage, fake } = setup(undefined, undefined, null);
+    await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: "https://example.com/a" }, { id: 7, url: "https://example.com/a", title: "A" });
+    expect(fake.calls[0]!.body).toEqual({ url: "https://example.com/a", title: "A", target: { kind: "inbox" } });
+    expect(lastResult(storage).text).toBe("Sent to Captures: A. Only its link went: the page's text could not be read.");
+  });
+
+  it("has Kasten fetch the PDF when the tab shows one", async () => {
     const { env, storage, fake } = setup(undefined, undefined, null);
     await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: "https://example.com/a.pdf" }, { id: 7, url: "https://example.com/a.pdf", title: "a.pdf" });
-    expect(fake.calls[0]!.body).toEqual({ url: "https://example.com/a.pdf", title: "a.pdf", target: { kind: "inbox" } });
-    expect(lastResult(storage).text).toBe("Sent to Captures: a.pdf. Only its link went: the page's text could not be read.");
+    expect([fake.calls[0]!.path, fake.calls[0]!.body]).toEqual(["/v1/pdf", { url: "https://example.com/a.pdf", title: "a.pdf" }]);
+    expect(lastResult(storage).text).toBe("Kept in Sources: a.pdf");
   });
 
   it("does not wait for good for a page that hangs: its link goes", async () => {

@@ -8,7 +8,9 @@ use serde::Serialize;
 
 use super::agent_counts::Did;
 use super::{Change, Kasten};
-use crate::board::{self, Added, BoardChange, BoardView, Canvas, FileItem, Layout, Taken};
+use crate::board::{
+    self, Added, BoardChange, BoardMoved, BoardView, Canvas, FileItem, Layout, Taken,
+};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::time::Instant;
@@ -49,6 +51,17 @@ pub(super) fn project_of(path: &str) -> Option<String> {
         .is_some_and(|p| p.eq_ignore_ascii_case("projects")))
     .then(|| parts.next().map(str::to_owned))
     .flatten()
+}
+
+/// The files a rename or a move touched: the board where it was and where it
+/// is, and what was rewritten after it.
+fn moved_paths(moved: &BoardMoved) -> Vec<String> {
+    let mut paths = vec![moved.path.clone()];
+    paths.extend(moved.moves.iter().map(|(from, _)| from.clone()));
+    paths.extend(moved.relinked.iter().cloned());
+    paths.sort();
+    paths.dedup();
+    paths
 }
 
 impl Kasten {
@@ -236,6 +249,64 @@ impl Kasten {
                 value: path,
             })
         })
+    }
+
+    /// Gives a board a new title: its file takes the name, and every link,
+    /// embed and card that named it follows.
+    pub fn rename_board(
+        &self,
+        actor: &Actor,
+        path: &str,
+        title: &str,
+        now: Instant,
+    ) -> Result<BoardMoved> {
+        let was = self.board_name(path);
+        self.apply(actor, "rename_board", false, now.millis, |vault| {
+            let moved = board::rename_board(vault, path, title)?;
+            Ok(Change {
+                message: format!("rename: {was} → {}", title.trim()),
+                paths: moved_paths(&moved),
+                value: moved,
+            })
+        })
+    }
+
+    /// Moves a board into `project` or, with None, the library; what names it
+    /// keeps going to it.
+    pub fn move_board(
+        &self,
+        actor: &Actor,
+        path: &str,
+        project: Option<&str>,
+        now: Instant,
+    ) -> Result<BoardMoved> {
+        let title = self.board_name(path);
+        self.apply(actor, "move_board", false, now.millis, |vault| {
+            let moved = board::move_board(vault, path, project)?;
+            Ok(Change {
+                message: format!("move: {title} to {}", project.unwrap_or("library")),
+                paths: moved_paths(&moved),
+                value: moved,
+            })
+        })
+    }
+
+    /// Copies a board beside itself, all that is on it; returns the copy's path.
+    pub fn duplicate_board(&self, actor: &Actor, path: &str, now: Instant) -> Result<String> {
+        let title = self.board_name(path);
+        self.apply(actor, "duplicate_board", false, now.millis, |vault| {
+            let copy = board::duplicate_board(vault, path)?;
+            Ok(Change {
+                message: format!("duplicate: {title}"),
+                paths: vec![copy.clone()],
+                value: copy,
+            })
+        })
+    }
+
+    /// What people call the board at `path`, for a commit's words.
+    pub(super) fn board_name(&self, path: &str) -> String {
+        board::file_title(&self.vault, path).unwrap_or_else(|| path.to_owned())
     }
 
     /// Reads a board, changes it and writes it back, as one commit.

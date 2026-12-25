@@ -20,7 +20,7 @@ const FADE_MS = 90;
 /** Moves under this many pixels are not worth animating. */
 const MIN_MOVE = 2;
 /** Rows drawn beyond the view that are followed too: they may slide into it. */
-const NEAR = 400;
+export const NEAR = 400;
 /** More rows on one screen than this (a zoomed-out board) take their places at once. */
 export const FLIP_MAX_ROWS = 160;
 
@@ -75,10 +75,23 @@ const places = (found: Map<string, { at: Spot }>) => new Map([...found].map(([ke
 const running = new WeakMap<HTMLElement, Animation>();
 
 /** Whether rows slide, only fade, or do neither (motion off, or the setting not read yet). */
-function motion(): "slide" | "fade" | null {
+export function motionKind(): "slide" | "fade" | null {
   const root = document.documentElement.dataset;
   if (root.motion === "on") return "slide";
   return root.motion === "off" && root.motionReduced !== undefined ? "fade" : null;
+}
+
+/** Ends the slide an element is still in: it stands where it belongs. */
+export function stopSlide(el: HTMLElement): void {
+  running.get(el)?.cancel();
+  running.delete(el);
+}
+
+/** Runs `frames` on an element, in place of the slide it is still in. */
+export function slide(el: HTMLElement, frames: Keyframe[], how: "slide" | "fade"): void {
+  if (typeof el.animate !== "function") return;
+  stopSlide(el);
+  running.set(el, el.animate(frames, { duration: how === "fade" ? FADE_MS : FLIP_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }));
 }
 
 /** Slides the rows of `list` into place whenever `order` changes (their keys
@@ -89,7 +102,7 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, sti
   // While drawing, the page still shows the rows as they were.
   if (last.current.order !== order) {
     const el = list.current;
-    const moving = !still && el !== null && motion() !== null && typeof el.animate === "function";
+    const moving = !still && el !== null && motionKind() !== null && typeof el.animate === "function";
     const found = moving ? spots(el) : null;
     last.current = { order, before: found && places(found) };
   }
@@ -98,12 +111,9 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, sti
     const { before } = last.current;
     last.current.before = null;
     if (!el || !before || before.size === 0) return;
-    const how = motion();
+    const how = motionKind();
     // A slide that is still running ends here, before its row's new place is read: the new one starts from where it was seen.
-    for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) {
-      running.get(row)?.cancel();
-      running.delete(row);
-    }
+    for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) stopSlide(row);
     const now = spots(el);
     if (!now || !how) return;
     for (const move of flipMoves(before, places(now))) {
@@ -115,7 +125,7 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, sti
           : move.fresh
             ? [{ opacity: 0, translate: "0 4px" }, { opacity: 1, translate: "0 0" }]
             : [{ translate: `${move.dx}px ${move.dy}px` }, { translate: "0 0" }];
-      running.set(row, row.animate(frames, { duration: how === "fade" ? FADE_MS : FLIP_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }));
+      slide(row, frames, how);
     }
   }, [list, order]);
 }
