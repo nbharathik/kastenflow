@@ -7,12 +7,14 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::own_look::keep_own_look;
+use super::theme::check_theme;
 use super::util::assign_ids;
 use super::{Cx, Op, Scope, op_types};
 use crate::canonical::check_structure;
 use crate::error::{Error, Result};
 use crate::ids::SLIDE;
-use crate::model::{Deck, Extra, Size, Slide};
+use crate::model::{Deck, Extra, Size, Slide, Theme};
 use crate::resize::{Fit, checked, scale_slide};
 
 /// How far to refit what comes from a deck whose slides are `from` units to this deck's `to`: no
@@ -42,6 +44,10 @@ op_types! {
         /// The size of the slides of the deck they were made in, when it is not this deck's. They are then refitted to this deck as a change of page size refits a deck: boxes stretch with the slide, type, lines and corners follow the width, and pictures and anything turned keep their shape.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub from_size: Option<Size>,
+        /// The theme of the deck they were made in, for slides that keep their own look: each goes on a layout made of its own one, and nothing of this deck's look shows on it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(skip)]
+        pub own_look: Option<Box<Theme>>,
     }
 
     pub struct AddedSlides {
@@ -56,11 +62,18 @@ impl Op for AddSlides {
     const ABOUT: &'static str = "Add whole slides that were made elsewhere, such as the ones of an imported PowerPoint file, after a slide or at the end. Each needs a layout the theme has. A slide keeps its id and its elements' ids unless they are taken. Give `fromSize` (the page size of the deck they come from) to refit them to this deck's page size.";
 
     fn scope(&self, _: &Deck) -> Scope {
-        Scope::default().with_order()
+        Scope {
+            theme: self.own_look.is_some(),
+            ..Scope::default().with_order()
+        }
     }
 
-    fn run(self, cx: &mut Cx) -> Result<AddedSlides> {
+    fn run(mut self, cx: &mut Cx) -> Result<AddedSlides> {
         let fit = from_size_fit(Self::NAME, self.from_size.as_ref(), &cx.deck.size)?;
+        if let Some(own) = self.own_look.take() {
+            check_theme(Self::NAME, &own)?;
+            keep_own_look(&mut cx.deck.theme, &own, &fit, &mut self.slides);
+        }
         let mut at = match &self.after {
             Some(id) => {
                 let i = cx.deck.index_of(id).ok_or_else(|| Error::no_slide(id))?;

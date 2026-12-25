@@ -212,9 +212,7 @@ mod tests {
 
     #[test]
     fn the_guide_lists_every_command() {
-        let guide = include_str!("../../../docs/guide.md");
-        let part = guide.split("\n## The command line\n").nth(1).unwrap();
-        let part = part.split("\n## ").next().unwrap();
+        let part = include_str!("../../../docs/command-line.md");
         let told: Vec<&str> = part
             .lines()
             .filter_map(|line| line.strip_prefix("| `")?.split(['`', ' ']).next())

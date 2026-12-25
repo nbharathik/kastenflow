@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { spotOfLink } from "./highlight-request";
+import { initialLayout, openRight, focusPane } from "../workspace/tabs";
+import { useWorkspace } from "../workspace/store";
+import { derive } from "../workspace/store-layout";
+import { showSpot, spotOfLink } from "./highlight-request";
 
 describe("source links", () => {
   it("find the spot a highlight card links to, from wherever the card is", () => {
@@ -25,4 +28,14 @@ describe("source links", () => {
     expect(spotOfLink("../assets/map.png", "inbox/idea.md")).toBeNull();
     expect(spotOfLink("../library/paper.pdf#page=2", "inbox/idea.md")).toBeNull();
   });
+});
+
+it("goes to the PDF that is open beside the page, and opens no second one", () => {
+  const page = initialLayout({ view: "page", path: "library/a.md" });
+  const both = focusPane(openRight(page, { view: "highlights", path: "sources/primer.pdf" }), page.focus);
+  useWorkspace.setState(derive(both));
+  showSpot({ source: "sources/primer.pdf", page: 2 }, "tab");
+  const { layout } = useWorkspace.getState();
+  expect(layout.panes.map((p) => p.tabs.length)).toEqual([1, 1]);
+  expect(layout.focus).toBe(both.panes[1]!.id);
 });

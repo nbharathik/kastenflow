@@ -50,7 +50,7 @@ const projectsOf = (notes: readonly (NoteMeta | undefined)[]): string[] => [...n
 export const wholeHighlights = (list: readonly Highlight[]): Highlight[] => list.filter((h) => rootOf(h) === h.id).map((h) => (h.group ? { ...h, text: partsOf(list, h.id).map((p) => p.text).join(" ") } : h));
 
 /** A PDF's highlights as the reader meets them: by page, then from the top down. */
-function inReadingOrder(list: readonly Highlight[]): Highlight[] {
+export function inReadingOrder(list: readonly Highlight[]): Highlight[] {
   const top = (h: Highlight) => Math.max(...h.rects.map((r) => Math.max(r[1], r[3])), 0);
   return [...list].sort((a, b) => a.page - b.page || top(b) - top(a));
 }
