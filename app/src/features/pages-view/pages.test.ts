@@ -61,6 +61,7 @@ describe("the properties of the pages", () => {
   it("come from their tags' schemas, then from their values", () => {
     expect(found.map((d) => [d.key, d.type])).toEqual([
       ["status", "select"],
+      ["left", "formula"],
       ["due", "date"],
       ["price", "number"],
       ["done", "checkbox"],

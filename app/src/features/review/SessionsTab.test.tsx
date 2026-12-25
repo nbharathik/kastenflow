@@ -1,6 +1,7 @@
-// A session asked for from elsewhere ("See in History") opens once for each time it is asked for.
+// A session asked for from elsewhere ("See in History") opens once for each time it is asked for,
+// and the mark of a trusted one goes by itself.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
@@ -28,4 +29,22 @@ it("stays folded when its tab is shown again, and opens when it is asked for onc
   expect(screen.queryByRole("button", { expanded: true })).toBeNull();
   view.rerender(tab("visible", { id: "S1", at: 2 }));
   expect(open()).toBeTruthy();
+});
+
+it("takes the mark away the moment the trust has run out, with no new read", () => {
+  vi.useFakeTimers();
+  try {
+    const trusted = { ...RUN, trustedUntil: Date.now() + 60_000 };
+    render(<SessionsTab sessions={[trusted]} commits={[]} onChanged={async () => {}} focus={{ id: "S1", at: 1 }} />);
+    act(() => void vi.advanceTimersByTime(59_000));
+    expect(screen.getByText(/^Trusted until/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop trusting" })).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(screen.queryByText(/^Trusted until/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop trusting" })).toBeNull();
+    // Nothing is left ticking for it.
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

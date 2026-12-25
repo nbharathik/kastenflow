@@ -5,18 +5,19 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "../../ui/Button";
+import type { Sendable } from "./summary";
 
 interface Props {
   /** The review's name. */
   title: string;
-  /** The review as it would be saved, read when the button is pressed. */
-  markdown: () => string;
+  /** The review as it would be saved, less what is hidden from AI; read when the button is pressed. */
+  review: () => Promise<Sendable>;
   onSummary: (text: string) => void;
 }
 
 type State = { kind: "idle" | "writing" | "setup" } | { kind: "done"; note: string | null } | { kind: "failed"; reason: string };
 
-export function SummaryButton({ title, markdown, onSummary }: Props) {
+export function SummaryButton({ title, review, onSummary }: Props) {
   const hint = useId();
   const [state, setState] = useState<State>({ kind: "idle" });
   const run = useRef<AbortController | null>(null);
@@ -44,7 +45,7 @@ export function SummaryButton({ title, markdown, onSummary }: Props) {
     let next: State;
     try {
       const { summarise } = await import("./summary");
-      const summed = mine.signal.aborted ? ({ kind: "stopped" } as const) : await summarise(title, markdown(), mine.signal);
+      const summed = mine.signal.aborted ? ({ kind: "stopped" } as const) : await summarise(title, await review(), mine.signal);
       // Stopped, left or asked again meanwhile: this answer is nobody's.
       if (run.current !== mine) return;
       if (summed.kind === "done") {
@@ -89,6 +90,6 @@ function words(state: State): string {
     case "done":
       return `Summary written. ${state.note ?? "Check it against the review."}`;
     default:
-      return "Sends the text of this review to the AI set up in Settings, once, when you press it.";
+      return "Sends the text of this review to the AI set up in Settings, once, when you press it. What is hidden from AI stays out.";
   }
 }

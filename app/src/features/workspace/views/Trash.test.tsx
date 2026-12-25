@@ -145,7 +145,7 @@ describe("finding, picking and reading in the trash", () => {
     await useWorkspace.getState().connect({ client: vault });
     await useWorkspace.getState().trash("projects/trip/_project.md");
     render(<Trash />);
-    await screen.findByText(/with 1 page and 1 board/);
+    await screen.findByText(/with 1 page and 1 whiteboard/);
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restore" })));
     await screen.findByText("The trash is empty.");

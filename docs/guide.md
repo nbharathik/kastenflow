@@ -114,6 +114,9 @@ have, the button at the lower right opens a chat about the page in front of you.
 Codex and other agents can work in your notes too. You say how much they may do alone, and
 you can take back what they did.
 
+**Hide from AI**, in the menu of a page, a project or a deck, keeps it from all of them
+([more](chat.md#hide-something-from-ai)).
+
 More: [The chat](chat.md), [Agents](agents.md), [Automations](automations.md).
 
 ## Back up to GitHub

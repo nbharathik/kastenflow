@@ -37,7 +37,7 @@ fn along(sub_pages: usize) -> String {
     }
 }
 
-/// " with 5 pages and 1 board", for a commit message; nothing for none.
+/// " with 5 pages and 1 whiteboard", for a commit message; nothing for none.
 fn holding(contents: &ProjectContents) -> String {
     match contents.words() {
         words if words.is_empty() => words,
@@ -308,11 +308,27 @@ impl Kasten {
     }
 
     pub fn list_trash(&self) -> Result<Vec<trash::Trashed>> {
-        trash::list_trash(&self.vault)
+        let mut found = self.as_person(|| trash::list_trash(&self.vault))?;
+        // For an AI, without what was hidden from it when it went.
+        if crate::veil::scope::veil().is_some() {
+            found.retain(|each| {
+                !crate::veil::scope::hidden(&each.trashed)
+                    && !self
+                        .as_person(|| self.read_trashed(&each.trashed))
+                        .is_ok_and(|text| super::hidden::trashed_hidden(&text))
+            });
+        }
+        Ok(found)
     }
 
     /// The text of something in the trash, to look at before restoring it.
     pub fn read_trashed(&self, trashed: &str) -> Result<String> {
-        trash::read_trashed(&self.vault, trashed)
+        let text = trash::read_trashed(&self.vault, trashed)?;
+        if crate::veil::scope::veil().is_some()
+            && (crate::veil::scope::hidden(trashed) || super::hidden::trashed_hidden(&text))
+        {
+            return Err(crate::error::Error::NotFound(trashed.to_owned()));
+        }
+        Ok(text)
     }
 }

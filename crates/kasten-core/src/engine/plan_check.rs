@@ -97,6 +97,7 @@ impl Kasten {
     pub(super) fn kept_from_ai(&self, path: &str) -> bool {
         path.split('/')
             .any(|part| part.starts_with('.') && !matches!(part, "." | ".."))
+            || self.veil().hides(path)
     }
 
     pub(super) fn plan_view(&self) -> Result<View> {

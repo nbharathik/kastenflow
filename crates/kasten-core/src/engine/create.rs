@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::frontmatter::{join, set_key_raw, split, still_readable, yaml_list};
 use crate::history::Actor;
 use crate::note::NoteFile;
@@ -251,12 +251,6 @@ impl Kasten {
         project: Option<&str>,
         now: Instant,
     ) -> Result<NoteFile> {
-        if let Some(project) = project {
-            let folder = self.vault.root().join("projects").join(project);
-            if project.is_empty() || slugify(project) != project || !folder.is_dir() {
-                return Err(Error::Invalid(format!("No project called {project}")));
-            }
-        }
         let (title, body) = crate::capture::split(markdown);
         let new = NewNote {
             kind: crate::ops::Kind::Card,

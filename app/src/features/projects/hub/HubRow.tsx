@@ -8,6 +8,7 @@ import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Row } from "../../../ui/Row";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { HealthMark } from "../state/StateChips";
@@ -90,6 +91,7 @@ export const HubRow = memo(function HubRow({ s, now, today, due, pinned, actions
           <Icon name="pin" className="size-3 rotate-45" />
         </span>
       )}
+      <HiddenMark path={s.path} className="kasten-hub-row-pin" />
     </Row>
   );
 });

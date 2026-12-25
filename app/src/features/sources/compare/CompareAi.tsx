@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { MANAGED_BIB } from "../../../lib/vault/reference-types";
 import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
 import { Words } from "../../../ui/Words";
@@ -36,6 +37,9 @@ interface Props {
   /** Told whether an answer is being written, or is there and was neither taken nor left out. */
   onWaiting?(waiting: boolean): void;
 }
+
+/** Where the passages are from: a paper's PDF, or the list of references its abstract is kept in. */
+const fromOf = (passages: readonly Passage[]): string[] => [...new Set(passages.map((p) => (p.from === "pdf" ? (p.paper.source ?? "") : MANAGED_BIB)))];
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -104,7 +108,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
     onDraft(null);
     const sentPapers = [...new Map(sending.map((p) => [p.paper.id, p.paper])).values()];
     await answer.start((id, onText) =>
-      useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: instructionFor(sentPapers, columns), title: "Comparison", selection, before: "", after: "" }, onText),
+      useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: instructionFor(sentPapers, columns), title: "Comparison", from: fromOf(sending), selection, before: "", after: "" }, onText),
     );
   };
 

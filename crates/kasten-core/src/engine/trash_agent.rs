@@ -24,7 +24,7 @@ fn shown(path: &str) -> bool {
         && !path.split('/').any(|part| part == "node_modules")
 }
 
-/// `with 5 pages and 1 board in it`, or that there is nothing else.
+/// `with 5 pages and 1 whiteboard in it`, or that there is nothing else.
 fn all_of_it(contents: &ProjectContents) -> String {
     match contents.words() {
         words if words.is_empty() => "with nothing else in it".to_owned(),

@@ -12,6 +12,7 @@ use crate::atomic::{create_atomic, write_atomic};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, set_key_raw, split, still_readable};
 use crate::note::NoteFile;
+use crate::project_names::project_folder_in;
 use crate::slug::slugify;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -87,22 +88,12 @@ pub(crate) fn free_path_besides(
 }
 
 /// The folder a new board or deck goes in: `sub` inside its project's
-/// folder under `projects/` (which needs a `_project.md`), or the library.
+/// folder under `projects/`, or the library.
 pub(crate) fn kind_folder(vault: &Vault, project: Option<&str>, sub: &str) -> Result<String> {
     let Some(project) = project else {
         return Ok("library".to_owned());
     };
-    if project.is_empty() || slugify(project) != project {
-        return Err(Error::Invalid(format!("Not a project folder: {project}")));
-    }
-    let overview = vault
-        .root()
-        .join("projects")
-        .join(project)
-        .join("_project.md");
-    if !overview.is_file() {
-        return Err(Error::Invalid(format!("No project called {project}")));
-    }
+    let project = project_folder_in(vault, project)?;
     Ok(format!("projects/{project}/{sub}"))
 }
 
@@ -136,7 +127,11 @@ pub(crate) fn free_file_besides(
             || (ext == ".md" && crate::companions::name_taken(vault, rel))
             || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, rel))
     };
-    let mut n = 1;
+    let mut n = if ext == ".md" && crate::slug::read_as_rules(name) {
+        2
+    } else {
+        1
+    };
     loop {
         let candidate = join(if n == 1 {
             format!("{name}{ext}")
@@ -233,11 +228,12 @@ pub(crate) fn is_language(code: &str) -> bool {
 /// drawn, and the lock that makes it read-only for agents (cleared, not set
 /// to false). A value set by hand that is not one of these is left as it is
 /// (another tool's `layout: post` stays untouched).
-const CHOICE_KEYS: [(&str, &[&str]); 6] = [
+const CHOICE_KEYS: [(&str, &[&str]); 7] = [
     ("font", &["sans", "serif", "mono"]),
     ("width", &["normal", "wide", "full"]),
     ("text", &["small", "normal", "large", "xl"]),
     ("locked", &["true"]),
+    (crate::veil::KEY, &["true", "false"]),
     (
         "opens",
         &["here", "tab", "right", "peek-side", "peek-center", "stack"],
@@ -260,7 +256,7 @@ pub fn set_meta(
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     // The lock is a YAML boolean, `locked: true`, as people write it by hand.
-    let mut prefix = if key == "locked" {
+    let mut prefix = if key == "locked" || key == crate::veil::KEY {
         set_key_raw(parts.prefix, key, value, eol)
     } else {
         set_key(parts.prefix, key, value, eol)

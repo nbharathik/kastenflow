@@ -12,6 +12,7 @@ import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
 import { useListField, useListKeys, type ListGroup } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { usePeek } from "../peek/store";
 import { dragNotes } from "../workspace/drag";
 import { usePlaceState } from "../workspace/place-state";
@@ -161,8 +162,11 @@ const BoardTile = memo(function BoardTile({ info, onMenu }: { info: BoardInfo; o
         </div>
       </div>
       <div role="gridcell" className="px-3.5 pb-3 pt-2.5">
-        <div className="truncate text-14 font-semibold" title={info.title}>
-          {info.title}
+        <div className="flex items-center gap-1.5 text-14 font-semibold">
+          <span className="truncate" title={info.title}>
+            {info.title}
+          </span>
+          <HiddenMark path={info.path} />
         </div>
         <div className="mt-0.5 text-12 text-muted">
           {things} · {relativeTime(info.modified)}

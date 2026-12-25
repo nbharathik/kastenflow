@@ -69,12 +69,18 @@ export async function addFiles(board: BoardController, files: readonly File[], a
   if (clear) {
     const [first, last] = [corners[0]!, corners[corners.length - 1]!];
     const wide = Math.max(...corners.map((c) => c.x)) - first.x + cell.width;
-    const free = clearCorner(board.doc.nodes, { ...first, width: wide, height: last.y - first.y + cell.height });
+    const free = clearCorner(board.doc.nodes, { ...first, width: wide, height: last.y - first.y + cell.height }, board.view());
     const [dx, dy] = [free.x - first.x, free.y - first.y];
     for (const corner of corners) Object.assign(corner, { x: corner.x + dx, y: corner.y + dy });
   }
+  const before = new Set(board.doc.nodes.map((n) => n.id));
   const applied = await board.commit(kept.map(({ path, size }, i) => ({ kind: "card", path, x: corners[i]!.x, y: corners[i]!.y, ...(size ?? {}) })));
   const ids = applied?.made ?? [];
   if (ids.length) select(board.store, ids);
+  if (ids.length && ids.every((id) => before.has(id))) {
+    // A file's card goes on a board once: it is picked where it is, and shown.
+    board.store.setState({ reveal: ids[0]! });
+    board.deps.toast(ids.length === 1 ? "This file is on this board already" : "These files are on this board already");
+  }
   return ids;
 }

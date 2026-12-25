@@ -29,6 +29,7 @@ kastenflow verify
 | `accept ID` | Accepts a waiting change |
 | `reject ID` | Declines a waiting change |
 | `trust ID` | Lifts the soft limits of an agent's session for an hour, or for `--minutes` |
+| `stop-trusting ID` | Holds that session to the limits again, at once |
 | `tools [WORDS]` | For agents: lists their tools, or those for a task |
 | `tool NAME` | For agents: runs one tool, under the agent's rules |
 | `backup-file FOLDER` | Writes the whole vault into one backup file |

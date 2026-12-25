@@ -30,6 +30,7 @@ stand in, and shows the chosen page beside the list at that place.
 - `↑` and `↓` go through the list. `F3` and `Shift+F3` go to the next and the previous
   result, also while you are in the page beside it.
 - `Enter` opens the page at the place that was found.
+- **Pick several pages** with the box at the left of each, or `X`, and the bar changes all of them.
 - **On whiteboards and in diagrams** stands below the pages. Opening one goes to the very sticky or
   box.
 - `Space` closes the page beside the list and shows it again, once you have clicked a result.

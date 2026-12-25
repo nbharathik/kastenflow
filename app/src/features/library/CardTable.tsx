@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { useListState } from "../../ui/useListKeys";
@@ -156,6 +157,7 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }
             <Marked text={row.title} words={words} />
           </span>
           {marked && <AgentStar />}
+          <HiddenMark path={row.path} />
         </span>
       </td>
       <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>

@@ -160,7 +160,7 @@ describe("the top of the board", () => {
       "Rename…",
       "Save as a template…",
       "Save as a picture or PDF…",
-      "Export as an outlineas Markdown",
+      "Copy as an outlineas Markdown",
       "Board keys?",
       "Whiteboard settings",
     ]);
@@ -188,7 +188,7 @@ describe("the top of the board", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn(async (text: string) => void written.push(text)) } });
     await open();
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Export as an outline/ })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Copy as an outline/ })));
     expect(written[0]).toContain("# Main");
     expect(written[0]).toContain("## Ideas");
     expect(written[0]).toContain("- [[Idea]]");

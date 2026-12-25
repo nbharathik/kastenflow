@@ -133,6 +133,7 @@
 
 .kasten-tagdb-new {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 
@@ -182,6 +183,12 @@
   width: 22px;
   font-size: var(--text-16);
   text-align: center;
+}
+
+.kasten-tagdb-new-why {
+  flex-basis: 100%;
+  color: var(--color-danger);
+  font-size: var(--text-13);
 }
 
 .kasten-tag-empty {

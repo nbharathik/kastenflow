@@ -31,6 +31,7 @@ import { smartLinks } from "./smart-links";
 import { pagesViewLinks } from "./pages-view-links";
 import { clicksOpen, linkedNote, pageLink, pageLinks } from "./page-links";
 import type { PageSession } from "./page-session";
+import { placeName } from "./place-name";
 import { peopleLinks } from "./people-links";
 import { projectLinks } from "./project-links";
 import { tableDatabaseLinks } from "./table-database";
@@ -90,6 +91,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       ...widgetLinks(() => (noteAt(useWorkspace.getState().notes, session.path) ? session.path : null)),
       ...peopleLinks(),
       webTitle,
+      placeName,
       openMenu: (event, path) => {
         showOpenMenu(event, path);
         return true;

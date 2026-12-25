@@ -12,6 +12,7 @@
 
 import { isAddress } from "./address";
 import { addDays, isoDay } from "./dates";
+import { foreignDay, inEnglish } from "./thought-day-words";
 import { dueAt } from "./due";
 import { parseWhen, type When } from "./natural-date";
 import { nextDay, repeatOf } from "./repeat";
@@ -83,7 +84,7 @@ const clockOf = (now: Date) => `${pad(now.getHours())}:${pad(now.getMinutes())}`
 
 /** The day and time `phrase` is, only when every word of it is one that says a day. */
 function plainWhen(phrase: string, now: Date, weekStart: number): When | null {
-  const words = phrase.toLowerCase().replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  const words = inEnglish(phrase.toLowerCase().replace(/,/g, " ").split(/\s+/).filter(Boolean));
   if (!words.every((word) => WORDS.has(word) || NUMBER.test(word))) return null;
   return parseWhen(words.join(" "), { now, weekStart });
 }
@@ -239,13 +240,15 @@ function readLine(whole: string, { now, weekStart, projects, off, todo: always, 
       if (!free(from, end) || words.slice(from, end).some((_, k) => marks.has(from + k))) continue;
       const heard = phrase(from, end).toLowerCase();
       const found = plainWhen(heard, now, weekStart);
-      if (!found || UNSURE.test(heard) || (found.dated ? found.day < today : !doing || !heard.startsWith("at "))) continue;
+      const foreign = foreignDay(heard);
+      if (!found || UNSURE.test(heard) || foreign?.unsure || (found.dated ? found.day < today : !doing || !heard.startsWith("at "))) continue;
       // "What I learned today" is no plan.
-      if (heard === "today" && !doing) break;
+      if (inEnglish([heard])[0] === "today" && !doing) break;
       let start = from;
-      while (start > 0 && JOINS.has(words[start - 1]!.text.toLowerCase())) start--;
+      const joins = (word: string) => JOINS.has(word) || foreign?.joins(word);
+      while (start > 0 && joins(words[start - 1]!.text.toLowerCase())) start--;
       const before = words[start - 1]?.text.toLowerCase().replace("’", "'") ?? "";
-      if (NOT_AFTER.has(before) || before.endsWith("'s")) break;
+      if (NOT_AFTER.has(before) || foreign?.notAfter(before) || before.endsWith("'s")) break;
       if (take(found.dated ? found : nextTime(found.time!, now), start, end) && start > 0) out[start - 1] = out[start - 1]?.replace(/[,;:]$/, "") ?? null;
       break;
     }

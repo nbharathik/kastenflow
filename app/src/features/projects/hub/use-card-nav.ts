@@ -1,17 +1,22 @@
 // The keyboard on the hub's cards: the arrows, Home, End and Page keys
 // move between them (one tab stop for the whole list), Enter opens
-// the project (Shift+Enter too), P pins, the menu key opens the
-// menu, and Alt with an arrow moves the project in the order it is kept in.
+// the project (Shift+Enter too), Space opens it beside and closes it, P pins,
+// Delete asks to trash it, the menu key opens the menu, and Alt with an arrow moves the project in the order it is kept in.
 
 import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 
+import { usePrefs } from "../../workspace/prefs";
 import { howFrom, type OpenHow } from "../../workspace/store";
 import { nextIndex } from "./hub-keys";
 
 export interface NavActions {
   open(folder: string, how: OpenHow): void;
   page(folder: string, how: OpenHow): void;
+  /** Opens the project beside the gallery, or closes it when it is there. */
+  peek(folder: string): void;
   pin(folder: string): void;
+  /** Asks before the project goes to the trash. */
+  trash(folder: string): void;
   /** Opens the card's menu beside the point (the card's corner). */
   menu(folder: string, at: { x: number; y: number }): void;
   /** Moves the project a place earlier or later, when the order allows; true when it moved. */
@@ -91,7 +96,12 @@ export function useCardNav({ order, columns, rows, actions }: Options) {
         if (to !== index) focusCard(order[to]!);
         return;
       }
-      if (key === "p" || key === "P") {
+      if (key === " " || key === "Delete") {
+        event.preventDefault();
+        if (!event.repeat) (key === " " ? actions.peek : actions.trash)(folder);
+        return;
+      }
+      if ((key === "p" || key === "P") && usePrefs.getState().singleKeys) {
         event.preventDefault();
         actions.pin(folder);
         // The card moves in the list; the focus goes with it.

@@ -230,6 +230,37 @@ fn an_edit_wins_over_a_delete() {
     assert!(text(two.a.root(), NOTE).contains("Still needed."));
 }
 
+/// The same page is there on both, whichever of the two joins the changes.
+#[test]
+fn a_page_trashed_on_one_and_edited_on_the_other_is_in_sight_on_both() {
+    for the_one_who_joins_edited in [true, false] {
+        let two = two_computers();
+        let (first, second) = (&two.a, &two.b);
+        let (editor, trasher) = match the_one_who_joins_edited {
+            true => (second, first),
+            false => (first, second),
+        };
+        edit(
+            editor,
+            NOTE,
+            "Triage them daily.",
+            "Triage them daily. Still needed.",
+        );
+        trasher.trash(&Actor::Human, NOTE, NOW).unwrap();
+        first.push(NOW.millis).unwrap();
+
+        second.get_latest(at(1)).unwrap();
+        second.push(at(1).millis).unwrap();
+        first.get_latest(at(2)).unwrap();
+
+        for k in [first, second] {
+            assert!(text(k.root(), NOTE).contains("Still needed."));
+            assert!(k.list_trash().unwrap().is_empty());
+        }
+        assert_eq!(head(first), head(second));
+    }
+}
+
 #[test]
 fn settings_that_clash_are_set_aside() {
     let two = two_computers();

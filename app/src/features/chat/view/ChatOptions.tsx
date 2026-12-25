@@ -3,6 +3,8 @@
 // shows when that page comes to the front (Settings → AI → Chat panel, "When I
 // switch pages").
 
+import { lazy, Suspense, useState } from "react";
+
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
@@ -20,10 +22,13 @@ import { useSessionUi } from "./session-ui";
 
 const NOUN: Record<ActiveTarget["kind"], string> = { page: "page", deck: "deck", board: "whiteboard", diagram: "diagram", latex: "document" };
 
+const SawDialog = lazy(() => import("../saw/SawDialog"));
+
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
 export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves?: ChatFrameActions["moves"]; onRename: () => void }) {
   const links = useChatLinks();
+  const [saw, setSaw] = useState(false);
   const pinned = usePins((s) => s.ids.includes(thread.id));
   const notes = useWorkspace((s) => s.notes);
   const target = useActiveTarget();
@@ -31,6 +36,8 @@ export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves
   const items: MenuEntry[] = [{ label: "Rename", icon: icon("edit"), onSelect: onRename }];
   if (!empty) items.push({ label: pinned ? "Unpin" : "Pin to the top", icon: icon(pinned ? "pin-off" : "pin"), onSelect: () => usePins.getState().pin(thread.id, !pinned) });
   if (thread.messages.length > 0 && !thread.streaming) items.push({ label: "Save as a note", icon: icon("download"), onSelect: () => void saveChat(thread.id) });
+
+  if (thread.messages.length > 0) items.push({ label: "What the AI saw", icon: icon("eye"), onSelect: () => setSaw(true) });
 
   // Tie it to what is in front, unless it is tied to that already.
   const { bound } = thread;
@@ -50,8 +57,15 @@ export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves
   if (moves) items.push("divider", ...moves.map(({ label, run }) => ({ label, onSelect: run })));
   if (!empty) items.push("divider", { label: "Delete", icon: icon("trash"), danger: true, onSelect: () => void deleteChat(thread.id) });
   return (
-    <Menu label="Chat options" buttonClass="kasten-chat-icon-button" items={items}>
-      <Icon name="more" className="size-4" />
-    </Menu>
+    <>
+      <Menu label="Chat options" buttonClass="kasten-chat-icon-button" items={items}>
+        <Icon name="more" className="size-4" />
+      </Menu>
+      {saw && (
+        <Suspense fallback={null}>
+          <SawDialog id={thread.id} onClose={() => setSaw(false)} />
+        </Suspense>
+      )}
+    </>
   );
 }

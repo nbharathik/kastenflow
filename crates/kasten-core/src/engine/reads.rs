@@ -106,7 +106,14 @@ impl Kasten {
     /// Commits, newest first; with a path, those that changed that note.
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         match self.history.get() {
-            Some(history) => history.log(path, limit),
+            Some(history) => {
+                if path.is_some_and(crate::veil::scope::hidden) {
+                    return Ok(Vec::new());
+                }
+                let mut commits = history.log(path, limit)?;
+                self.sift_commits(&mut commits);
+                Ok(commits)
+            }
             None => Ok(Vec::new()),
         }
     }
@@ -117,6 +124,9 @@ impl Kasten {
     /// still made by the agent). None when there is no history, or the path
     /// was never there.
     pub fn first_commit(&self, path: &str) -> Result<Option<CommitInfo>> {
+        if crate::veil::scope::hidden(path) {
+            return Ok(None);
+        }
         let Some(history) = self.history.get() else {
             return Ok(None);
         };
@@ -140,7 +150,15 @@ impl Kasten {
     /// A file's text at a commit; a deck's or a page's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
-            Some(history) => history.file_at(rev, &history.path_then(rev, path)?),
+            Some(_) if crate::veil::scope::hidden(path) => Ok(None),
+            Some(history) => {
+                let then = history.path_then(rev, path)?;
+                // What it was while it stood where an AI may not look stays there.
+                if crate::veil::scope::hidden(&then) {
+                    return Ok(None);
+                }
+                history.file_at(rev, &then)
+            }
             None => Ok(None),
         }
     }

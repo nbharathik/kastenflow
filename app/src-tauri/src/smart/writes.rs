@@ -27,7 +27,8 @@ pub fn run(
     if call.is_write() {
         kasten.hold_session_to(session, page.meta.project.as_deref());
     }
-    let tool = |name: &str, args: Value| kasten_mcp::tools::call(kasten, session, name, args);
+    let tool =
+        |name: &str, args: Value| kasten_mcp::tools::call_for_page(kasten, session, name, args);
     // A note that a call names is checked before the tool runs.
     let checked = |id: &str, then: &dyn Fn() -> Result<Value, String>| {
         outside_code_folders(kasten, id).and_then(|()| then())
@@ -127,7 +128,7 @@ fn toggle(kasten: &Kasten, session: &Session, id: &str, index: u32) -> Result<Va
     let todo = todos
         .get(index as usize)
         .ok_or_else(|| format!("“{}” has no to-do number {index}.", note.meta.title))?;
-    kasten_mcp::tools::call(
+    kasten_mcp::tools::call_for_page(
         kasten,
         session,
         "set_task",

@@ -5,6 +5,7 @@ import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vite
 
 import { fetchPutOff } from "../../../lib/later";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
+import { usePeek } from "../../peek/store";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
@@ -225,6 +226,19 @@ describe("the keyboard", () => {
     await waitFor(() => expect(document.activeElement).toBe(card("Trip")));
     fireEvent.keyDown(card("Trip"), { key: "P" });
     expect(usePrefs.getState().pinnedProjects).toEqual([]);
+  });
+
+  it("opens a project beside on Space and closes it again, and asks before Delete takes one", async () => {
+    setup([garden, photos]);
+    await mountHub();
+    card("Garden").focus();
+    fireEvent.keyDown(card("Garden"), { key: " " });
+    expect(usePeek.getState().peek).toEqual({ path: "projects/garden/_project.md", mode: "side" });
+    fireEvent.keyDown(card("Garden"), { key: " " });
+    expect(usePeek.getState().peek).toBeNull();
+    fireEvent.keyDown(card("Garden"), { key: "Delete" });
+    expect(useTrashRequest.getState().request).toEqual({ path: "projects/garden/_project.md" });
+    act(() => useTrashRequest.getState().close());
   });
 
   it("opens the menu on the menu key, and Escape gives the focus back to the card", async () => {

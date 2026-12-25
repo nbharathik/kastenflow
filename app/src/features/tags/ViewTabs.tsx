@@ -38,10 +38,16 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name, { text: `Moved the view “${views[from]!.name}”` });
   const { list, onPointerDown } = useReorder<HTMLDivElement>("x", reorder);
 
-  // The chosen tab is in sight, also when there are more than fit.
+  // The chosen tab is in sight, also when there are more than fit. Only the row moves:
+  // scrollIntoView would take the page along to a database further down on it.
   const chosen = views[active]?.name;
   useLayoutEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const row = list.current;
+    const tab = row?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+    if (!row || !tab) return;
+    const { left, right } = row.getBoundingClientRect();
+    if (tab.left < left) row.scrollLeft += tab.left - left;
+    else if (tab.right > right) row.scrollLeft += tab.right - right;
   }, [chosen, list]);
 
   /** Runs `make` with a schema that has a date: a timeline places pages by one, so a database without gets one first. */
@@ -120,8 +126,10 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
               key={view.name}
               name={view.name}
               taken={views.filter((_, j) => j !== i).map((v) => v.name.toLowerCase())}
-              onDone={(name) => {
+              onDone={(name, byKey) => {
                 setRenaming(null);
+                // The keys go on from the tab, not from the top of the window.
+                if (byKey) requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[i]?.focus());
                 if (name && name !== view.name) onSave(views.map((v, j) => (j === i ? { ...v, name } : v)), name, { text: `Renamed the view “${view.name}” to “${name}”`, back: () => onSelect(i) });
               }}
             />
@@ -147,10 +155,10 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   );
 }
 
-function RenameField({ name, taken, onDone }: { name: string; taken: string[]; onDone: (name: string | null) => void }) {
+function RenameField({ name, taken, onDone }: { name: string; taken: string[]; onDone: (name: string | null, byKey: boolean) => void }) {
   const [value, setValue] = useState(name);
   const clash = taken.includes(value.trim().toLowerCase());
-  const finish = () => onDone(value.trim() && !clash ? value.trim() : null);
+  const finish = (byKey: boolean) => onDone(value.trim() && !clash ? value.trim() : null, byKey);
   return (
     <input
       autoFocus
@@ -161,12 +169,13 @@ function RenameField({ name, taken, onDone }: { name: string; taken: string[]; o
       value={value}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setValue(e.target.value)}
-      onBlur={finish}
+      onBlur={() => finish(false)}
       onKeyDown={(e) => {
-        if (e.key === "Enter") finish();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Enter") finish(true);
         if (e.key === "Escape") {
           e.stopPropagation();
-          onDone(null);
+          onDone(null, true);
         }
       }}
     />

@@ -321,3 +321,46 @@ fn a_page_whose_name_cannot_be_used_is_named_with_the_reason() {
     let listed = k.list().unwrap();
     assert!(!listed.iter().any(|note| note.path.contains("Plan: two")));
 }
+
+#[test]
+fn another_apps_folder_opens_as_it_is() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/import/obsidian");
+    let t = common::fixture_copy(&source);
+    let root = t.vault.root();
+    // Every file but the app's own folder, with its bytes.
+    let files = || {
+        let mut out = Vec::new();
+        let mut open = vec![root.to_owned()];
+        while let Some(dir) = open.pop() {
+            for entry in fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.ends_with(".kasten") {
+                    continue;
+                }
+                if path.is_dir() {
+                    open.push(path);
+                } else {
+                    out.push((path.clone(), fs::read(&path).unwrap()));
+                }
+            }
+        }
+        out.sort();
+        out
+    };
+    let before = files();
+    let k = Kasten::open(root).unwrap();
+    let notes = k.list().unwrap();
+    let on_disk = before
+        .iter()
+        .filter(|(path, _)| path.extension().is_some_and(|e| e == "md"))
+        .filter(|(path, _)| !path.components().any(|part| part.as_os_str() == ".trash"))
+        .count();
+    assert_eq!(notes.len(), on_disk);
+    assert!(notes.iter().any(|n| !n.tags.is_empty()));
+    assert!(
+        notes
+            .iter()
+            .any(|n| !k.backlinks(&n.path).unwrap().is_empty())
+    );
+    assert!(files() == before, "opening changed a file");
+}

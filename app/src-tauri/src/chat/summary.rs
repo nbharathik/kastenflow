@@ -2,6 +2,9 @@
 //! “Venue ideas”", and the notes or boards it touched, from the result the
 //! tool returned (the same JSON an MCP client reads).
 
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
 use kasten_core::Kasten;
 use kasten_mcp::tool_words::action;
 use serde_json::Value;
@@ -14,6 +17,18 @@ pub struct Described {
     pub paths: Vec<String>,
     /// The change was held in the thread's staged changes, not written.
     pub staged: bool,
+}
+
+/// Whether the KastenFlow tool `name` changes nothing.
+pub(crate) fn only_reads(name: &str) -> bool {
+    static NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
+        let specs = kasten_mcp::tools::specs().into_iter();
+        specs
+            .filter(|t| t.read_only)
+            .map(|t| t.name.to_string())
+            .collect()
+    });
+    NAMES.contains(name)
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {

@@ -2,7 +2,7 @@
    the line of a connection being made, and what the keys do meanwhile. */
 
 /* Nothing chosen yet: the ring is the board's own. */
-.kasten-board:focus-visible:not([data-chosen]) {
+.kasten-board:focus-visible:not([data-chosen], .is-presenting):not(:has(.kasten-key-ring)) {
   outline: var(--focus-ring);
   outline-offset: -3px;
 }

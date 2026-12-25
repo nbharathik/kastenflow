@@ -62,7 +62,7 @@ impl DailyNotes {
         } else {
             rel.strip_prefix(&self.folder)?.strip_prefix('/')?
         };
-        let stem = inside.strip_suffix(".md").unwrap_or(inside);
+        let stem = crate::note_name::without_ending(inside);
         // A format with folders in it (`YYYY/MM/YYYY-MM-DD`) names the file by its last part.
         let last = self.format.rsplit('/').next().unwrap_or(&self.format);
         let name = stem.rsplit('/').next().unwrap_or(stem);

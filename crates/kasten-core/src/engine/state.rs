@@ -55,6 +55,10 @@ pub(super) struct State {
     pub(super) git_token: Option<crate::history::GitToken>,
     /// What each agent session changed lately, for the soft limits.
     pub(super) tallies: HashMap<String, Tally>,
+    /// The agent's op that is being made, until it is committed (engine/last_look.rs).
+    pub(super) looked_at: Option<super::last_look::Looked>,
+    /// Why the op just taken back waits for the person instead.
+    pub(super) held_back: Option<String>,
     /// The session whose op is being committed in autonomous mode, and whether
     /// the op would have waited for review (engine/agent_policy.rs).
     pub(super) autonomous: Option<(String, bool)>,

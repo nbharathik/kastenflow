@@ -105,3 +105,46 @@ describe("board undo", () => {
     expect(shape(board.doc)).toBe(before);
   });
 });
+
+describe("a card's note in the trash", () => {
+  /** A step of the window's that counts what is asked of it. */
+  const step = () => {
+    const asked: string[] = [];
+    let there = false;
+    const window = {
+      undo: vi.fn(async () => (there ? ("gone" as const) : ((there = true), asked.push("back"), "done" as const))),
+      redo: vi.fn(async () => (there ? ((there = false), asked.push("trash"), "done" as const) : ("gone" as const))),
+    };
+    return { asked, window };
+  };
+
+  it("comes back with Ctrl+Z before the board's earlier steps are taken back", async () => {
+    const { board } = await setup();
+    const { asked, window } = step();
+    (board as unknown as { deps: BoardDeps }).deps.trash = async () => window;
+    await board.commit([{ kind: "place", id: "t", x: 10, y: 10 }]);
+    await board.trashNote("projects/demo/cards/a.md");
+    await board.undo();
+    expect(asked).toEqual(["back"]);
+    expect(board.node("t")!.x).toBe(10);
+    await board.redo();
+    expect(asked).toEqual(["back", "trash"]);
+    await board.undo();
+    await board.undo();
+    expect(board.node("t")!.x).toBe(400);
+  });
+
+  it("is passed over once its notice brought it back, and stays a step when that failed", async () => {
+    const { board } = await setup();
+    const { window } = step();
+    (board as unknown as { deps: BoardDeps }).deps.trash = async () => window;
+    await board.commit([{ kind: "place", id: "t", x: 10, y: 10 }]);
+    await board.trashNote("projects/demo/cards/a.md");
+    window.undo.mockResolvedValueOnce("failed" as never);
+    await board.undo();
+    expect(board.node("t")!.x).toBe(10);
+    await window.undo();
+    await board.undo();
+    expect(board.node("t")!.x).toBe(400);
+  });
+});

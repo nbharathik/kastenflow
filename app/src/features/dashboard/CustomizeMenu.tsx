@@ -1,7 +1,7 @@
 // What opens from "Customize" on a dashboard: its sections to turn on and off
 // and to put in order, by the grip or by the arrows.
 
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type MouseEvent, type RefObject } from "react";
 
 import { useFlip } from "../../lib/flip";
 import { IconButton } from "../../ui/Button";
@@ -16,7 +16,39 @@ interface CustomizeMenuProps extends CustomizeProps<string> {
   onClose(): void;
 }
 
-export function CustomizeMenu({ label, defs, sections, defaults, onChange, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
+/** The choice as it was last made, also while it is being saved: a second press
+ * goes on from the first, and the saves are made one after the other. */
+function useAhead<Id extends string>(saved: readonly Id[], save: CustomizeProps<Id>["onChange"]): [readonly Id[], (next: Id[]) => void] {
+  const [ahead, setAhead] = useState<readonly Id[] | null>(null);
+  const last = useRef<Promise<unknown> | null>(null);
+  const choose = (next: Id[]) => {
+    const saving = last.current ? last.current.then(() => save(next)) : save(next);
+    if (!saving) return;
+    setAhead(next);
+    const done: Promise<unknown> = saving
+      .catch(() => {}) // Whoever saves has said why it could not; the list goes back to what is saved.
+      .then(() => {
+        if (last.current !== done) return;
+        last.current = null;
+        setAhead(null);
+      });
+    last.current = done;
+  };
+  return [ahead ?? saved, choose];
+}
+
+export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange: save, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
+  const [sections, onChange] = useAhead(saved, save);
+  /** At either end its arrow goes quiet, so the keyboard goes on from the other one. */
+  const step = (event: MouseEvent<HTMLElement>, id: string, by: -1 | 1) => {
+    const pressed = event.currentTarget;
+    const other = by < 0 ? pressed.nextElementSibling : pressed.previousElementSibling;
+    onChange(shifted(sections, id, by));
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now === document.body || now?.matches(":disabled")) (other as HTMLElement | null)?.focus();
+    });
+  };
   const list = useRef<HTMLUListElement>(null);
   // While one is dragged only this list shows the new order.
   const { order, held, press } = useReorder(list, sections, (id, to) => onChange(moved(sections, id, to)));
@@ -54,8 +86,8 @@ export function CustomizeMenu({ label, defs, sections, defaults, onChange, extra
               {on && (
                 <span className="kasten-dash-customize-move">
                   {columns && <ColumnButton label={def.label} column={columns.of(def.id)} onPut={(column) => columns.put(def.id, column)} />}
-                  <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={() => onChange(shifted(sections, def.id, -1))} />
-                  <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={() => onChange(shifted(sections, def.id, 1))} />
+                  <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={(event) => step(event, def.id, -1)} />
+                  <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={(event) => step(event, def.id, 1)} />
                 </span>
               )}
             </li>

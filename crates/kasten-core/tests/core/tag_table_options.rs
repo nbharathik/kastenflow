@@ -214,9 +214,12 @@ fn a_view_naming_a_property_that_has_gone_does_not_block_saving_other_views() {
         .set_tag_views(&Actor::Human, "task", &[grouped.clone(), board], NOW)
         .unwrap();
     assert_eq!(saved.views[0]["group_by"], json!("status"));
-    // A change to the stale view itself is checked again.
+    // Something else in the stale view can change, and what is new is checked.
     let mut edited = grouped;
     edited["wrap"] = json!(true);
+    k.set_tag_views(&Actor::Human, "task", std::slice::from_ref(&edited), NOW)
+        .unwrap();
+    edited["calcs"] = json!({"status": "count"});
     let err = k
         .set_tag_views(&Actor::Human, "task", &[edited], NOW)
         .unwrap_err()

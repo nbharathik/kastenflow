@@ -44,7 +44,7 @@ describe("a deck with every slide hidden", () => {
   it("still gives the picture of the slide being edited, and the files that keep hidden slides", async () => {
     const { actions, exports, notify } = setup(slides);
     actions.png?.({ scope: "current", scale: 1, steps: "final" });
-    actions.exportAs?.("pptx");
+    actions.exportAs?.("pptx", { includeHidden: true });
     actions.exportAs?.("markdown");
     await Promise.resolve();
     expect(exports.png).toHaveBeenCalledTimes(1);

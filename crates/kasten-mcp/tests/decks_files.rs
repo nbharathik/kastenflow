@@ -209,3 +209,25 @@ fn a_deck_asked_for_by_its_title_is_named_by_its_file_in_the_answer() {
     .unwrap();
     assert_eq!(written["result"]["deck"], json!(path), "{written}");
 }
+
+#[test]
+fn a_slide_is_found_by_its_words_and_its_project_by_its_name() {
+    let (_v, k, s) = open();
+    let args = json!({ "outline": "# Kites\n\n## Zeppelins aloft\n\n- Wind", "project": "photo-organiser" });
+    let made = call(&k, &s, "create_deck", args).unwrap();
+    let find = |project: &str| {
+        let args = json!({ "query": "zeppelins", "type": "slide", "project": project });
+        call(&k, &s, "search", args).unwrap()
+    };
+    for project in ["photo-organiser", "Photo organiser"] {
+        let found = find(project);
+        let hit = &found.as_array().unwrap()[0];
+        assert_eq!(hit["path"], made["result"]["deck"], "{found}");
+        assert_eq!(hit["title"], "Zeppelins aloft");
+        // What was found is what the slide tools take.
+        let slide = json!({ "deck": hit["path"], "slide": hit["slide"] });
+        call(&k, &s, "get_slide", slide).unwrap();
+    }
+    let dated = json!({ "query": "zeppelins", "type": "slide", "after": "2026-01-01" });
+    assert!(call(&k, &s, "search", dated).is_err());
+}

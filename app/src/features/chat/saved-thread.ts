@@ -8,7 +8,7 @@
 
 import type { LoadedThread, Paused, PlanItem, RunStatus } from "./agent-types";
 import { readSettings } from "./settings";
-import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAttachment, type Thread } from "./thread";
+import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAlong, type SentAttachment, type Thread } from "./thread";
 import { pauseDetail, planOf, usedOf } from "./thread-events";
 import { readForks, type Branch, type Fork } from "./thread-versions";
 import type { ChipKind, ContextChip, FailKind, SelectionPayload, SelectionSource } from "./types";
@@ -157,11 +157,24 @@ function readParts(raw: unknown): Part[] {
       const call = object(part["call"]);
       if (typeof call["id"] !== "string" || typeof call["name"] !== "string") return [];
       const result = object(part["result"]);
-      const done = typeof result["id"] === "string" ? { id: result["id"], ok: result["ok"] === true, summary: text(result["summary"]) ?? "", paths: list(result["paths"]).filter((p): p is string => typeof p === "string"), ...(result["staged"] === true ? { staged: true } : {}) } : null;
+      const done = typeof result["id"] === "string" ? { id: result["id"], ok: result["ok"] === true, summary: text(result["summary"]) ?? "", paths: list(result["paths"]).filter((p): p is string => typeof p === "string"), ...(result["staged"] === true ? { staged: true } : {}), ...(Array.isArray(result["seen"]) ? { seen: strings(result["seen"]) } : {}) } : null;
       return [{ kind: "tool", call: { id: call["id"], name: call["name"], input: call["input"] ?? null }, result: done }];
     }
     return [];
   });
+}
+
+const strings = (raw: unknown): string[] => list(raw).filter((one): one is string => typeof one === "string");
+
+const readFrom = (raw: unknown): { from?: string[] } => {
+  const from = strings(raw);
+  return from.length ? { from } : {};
+};
+
+function readAlong(raw: unknown): SentAlong {
+  const { context, attachments, from } = object(raw);
+  const files = readAttachments(attachments);
+  return { context: readContext(context), ...(files.length ? { attachments: files } : {}), ...readFrom(from) };
 }
 
 function readMessage(raw: unknown): Message | null {
@@ -170,7 +183,7 @@ function readMessage(raw: unknown): Message | null {
   if (m["role"] === "user") {
     if (typeof m["text"] !== "string") return null;
     const attachments = readAttachments(m["attachments"]);
-    return { id, role: "user", text: m["text"], context: readContext(m["context"]), ...(attachments.length ? { attachments } : {}) };
+    return { id, role: "user", text: m["text"], context: readContext(m["context"]), ...(attachments.length ? { attachments } : {}), ...readFrom(m["from"]) };
   }
   if (m["role"] === "assistant") {
     const status = typeof m["status"] === "string" && STATUSES.has(m["status"]) ? (m["status"] as AnswerStatus) : "done";
@@ -189,6 +202,8 @@ function readMessage(raw: unknown): Message | null {
       ...(text(m["errorDetail"]) ? { errorDetail: text(m["errorDetail"])! } : {}),
       ...(m["byDefault"] === true ? { byDefault: true } : {}),
       ...(text(m["notice"]) ? { notice: text(m["notice"])! } : {}),
+      ...(strings(m["withheld"]).length ? { withheld: strings(m["withheld"]) } : {}),
+      ...(list(m["along"]).length ? { along: list(m["along"]).map(readAlong) } : {}),
       ...(typeof m["startedAt"] === "number" ? { startedAt: m["startedAt"] } : {}),
     };
     return answer;
@@ -255,10 +270,10 @@ export function restore(id: string, loaded: LoadedThread): Thread {
   if (waiting.length) thread.queued = waiting;
   // Held after a restart: shown with Send now / Remove, never sent by itself.
   const offline = list(saved["offline"]).flatMap((raw): OfflineMessage[] => {
-    const { text: words, attachments } = object(raw);
+    const { text: words, attachments, from } = object(raw);
     if (typeof words !== "string" || !words.trim()) return [];
     const kept = readAttachments(attachments);
-    return [{ text: words, ...(kept.length ? { attachments: kept } : {}) }];
+    return [{ text: words, ...(kept.length ? { attachments: kept } : {}), ...readFrom(from) }];
   });
   if (offline.length) {
     thread.offline = offline.slice(0, OFFLINE_KEPT);
