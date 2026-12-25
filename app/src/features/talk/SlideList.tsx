@@ -49,8 +49,9 @@ export function SlideList({ deck, slides, current, trial, onGo }: ListProps) {
   const bring = useCallback((key: number, behavior: ScrollBehavior) => {
     const list = box.current;
     const slide = list?.querySelector<HTMLElement>(`[data-key="${key}"]`);
-    const top = list && slide ? wayTo(list, slide) : 0;
-    if (top !== 0) list?.scrollBy({ top, behavior });
+    if (!list || !slide) return;
+    // Also when it shows already: a scroll that is still on its way to another slide ends here.
+    list.scrollTo({ top: list.scrollTop + wayTo(list, slide), behavior });
   }, []);
 
   // After the slides it is among are drawn: one that is new has its place by then.

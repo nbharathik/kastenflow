@@ -7,8 +7,8 @@ import type { TalkSpot } from "../pages/editor/talk/api";
 import type { PageEditorHandle } from "../pages/editor/PageEditor";
 
 const TITLE: TalkSpot = { section: 0, block: 0 };
-/** Pressing or typing in the text puts the caret there. */
-const PLACING = ["pointerdown", "keydown", "beforeinput"] as const;
+/** Typing in the text means that the caret is where it should be. A press does not yet: the caret goes there after the focus does. */
+const PLACING = ["keydown", "beforeinput"] as const;
 /** The caret has moved by then, also when the key that brought it here was pressed in the title. */
 const PLACED = ["pointerup", "keyup"] as const;
 

@@ -63,6 +63,9 @@ export function PageNewsLine({ session, ui }: { session: EditorSession; ui: Edit
           <span className="ks-page-news-words" aria-hidden="true">
             {news.text}
           </span>
+          <span className="ks-page-news-brief" aria-hidden="true">
+            Page changed
+          </span>
           <button type="button" className="ks-btn ks-page-news-review" aria-label={`${news.text}. Review`} onClick={() => ui.openDialog("review-sources")}>
             Review
           </button>
