@@ -38,6 +38,15 @@ export const presentCommands: Command[] = [
     run: ({ ui }) => ui.openDialog("rehearsals"),
   },
   {
+    // What is said on each slide: recorded in a rehearsal or one slide at a time, and played by the exported web page.
+    id: "view.voice",
+    label: "Your voice…",
+    icon: "volume-2",
+    scope: "global",
+    enabled: (_state, _ui, host) => host.voice !== undefined,
+    run: ({ ui }) => ui.openDialog("voice"),
+  },
+  {
     // The keys of a show on a card (the same list the show's `?` has): what to press to move, black out, point, go to a slide, time the talk.
     id: "view.presenting-help",
     label: "Keys while presenting…",

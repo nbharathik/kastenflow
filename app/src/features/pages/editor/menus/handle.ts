@@ -1,7 +1,8 @@
 // Notion's block handle beside the hovered block: "+" adds a block below (or
 // above with Alt) and opens the slash menu there; the grip drags the block
 // (block-drag.ts), and a click on it opens the block menu. It follows the
-// pointer every frame and finds blocks as Notion does (units.ts).
+// pointer every frame and finds blocks as Notion does (units.ts). It goes while
+// something is typed, and only a pointer that really moves brings it back.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, Plugin, PluginKey, Selection } from "@milkdown/kit/prose/state";
@@ -42,6 +43,26 @@ function firstLine(block: HTMLElement): { top: number; height: number } {
 /** How far into the margin the pointer may go and keep the handle. */
 const MARGIN = 72;
 const HANDLE = 24;
+/** The widths of "+" (and of the fold button), and of the grip (menus.css). */
+const BUTTON = 22;
+const GRIP = 18;
+/** Between the handle and its block. */
+const GAP = 3;
+/** A table has handles of its own at its left edge; the block's goes left of them. */
+const TABLE_HANDLES = 20;
+/** The pointer counts as moved, after typing, once it is this far from where it lay. */
+const MOVED = 4;
+
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
+
+/** Where the empty space left of a block starts: at the column before it, or at the pane's edge. */
+function roomFrom(view: EditorView, block: HTMLElement): number {
+  const before = block.closest(".kasten-column")?.previousElementSibling;
+  const beside = before?.getBoundingClientRect();
+  // Columns under each other have the page's own edge beside them.
+  if (beside && beside.right <= block.getBoundingClientRect().left) return beside.right + GAP;
+  return view.dom.closest(".kasten-page-main, [data-scroll-root]")?.getBoundingClientRect().left ?? 0;
+}
 
 /** The handle's plugin; its state dims the block being dragged. */
 const handleKey = new PluginKey<DecorationSet>("kasten-block-handle");
@@ -49,10 +70,13 @@ const handleKey = new PluginKey<DecorationSet>("kasten-block-handle");
 class HandleView {
   private readonly root: HTMLElement;
   private readonly content: HTMLElement;
+  private readonly add: HTMLButtonElement;
   private readonly grip: HTMLButtonElement;
   private readonly fold: HTMLButtonElement;
   private active: (BlockAt & { el: HTMLElement }) | null = null;
   private pointer: { x: number; y: number } | null = null;
+  /** While typing: where the pointer lies. The browser also reports a move when the page moves under it. */
+  private typing: { at: { x: number; y: number } | null } | null = null;
   private frame = 0;
   private dragging = false;
   private cancelDrag: (() => void) | null = null;
@@ -62,10 +86,10 @@ class HandleView {
     this.root = view.dom.parentElement ?? document.body;
     this.content = el("div", "kasten-block-handle");
     this.content.dataset.show = "false";
-    const add = el("button", "kasten-handle-button kasten-handle-add", { type: "button" });
-    add.append(iconElement("plus", 16, 2));
-    add.title = "Click to add below\nAlt-click to add above";
-    add.setAttribute("aria-label", "Add block");
+    this.add = el("button", "kasten-handle-button kasten-handle-add", { type: "button" });
+    this.add.append(iconElement("plus", 16, 2));
+    this.add.title = "Click to add below\nAlt-click to add above";
+    this.add.setAttribute("aria-label", "Add block");
     this.grip = el("button", "kasten-handle-button kasten-handle-grip", { type: "button" });
     this.grip.append(iconElement("grip", 16, 2));
     this.grip.title = "Drag to move\nClick to open menu";
@@ -76,17 +100,17 @@ class HandleView {
     this.fold.append(iconElement("fold", 16, 2));
     this.fold.title = "Fold this section";
     this.fold.setAttribute("aria-label", "Fold section");
-    this.content.append(this.fold, add, this.grip);
+    this.content.append(this.fold, this.add, this.grip);
     this.root.appendChild(this.content);
 
     // Cancelling pointerdown also stops the mousedown that would select text.
-    for (const button of [add, this.fold]) {
+    for (const button of [this.add, this.fold]) {
       button.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         event.stopPropagation();
       });
     }
-    add.addEventListener("click", (event) => this.addBlock(event.altKey));
+    this.add.addEventListener("click", (event) => this.addBlock(event.altKey));
     this.fold.addEventListener("click", () => toggleFold(this.view, START));
     this.grip.addEventListener("pointerdown", this.onGripDown);
     this.grip.addEventListener("click", () => this.openMenu());
@@ -108,12 +132,22 @@ class HandleView {
     this.content.remove();
   }
 
-  private readonly onKey = () => this.hide();
+  private readonly onKey = (event: KeyboardEvent) => {
+    // Alt held for "add above" is no typing.
+    if (MODIFIERS.has(event.key)) return;
+    this.typing = { at: this.pointer };
+    this.hide();
+  };
 
   private readonly onMove = (event: MouseEvent) => {
     // Still while text is being selected or a block dragged.
     if (this.dragging || event.buttons !== 0) return;
     this.pointer = { x: event.clientX, y: event.clientY };
+    if (this.typing) {
+      this.typing.at ??= this.pointer;
+      if (Math.hypot(event.clientX - this.typing.at.x, event.clientY - this.typing.at.y) < MOVED) return;
+      this.typing = null;
+    }
     this.schedule();
   };
 
@@ -136,15 +170,26 @@ class HandleView {
   };
 
   private show(active: BlockAt & { el: HTMLElement }): void {
-    this.active = active;
     const block = active.el.getBoundingClientRect();
     const root = this.root.getBoundingClientRect();
     const line = firstLine(active.el);
     // The first section's fold button, for blocks above the first divider.
     const first = firstDividerOf(this.view.state);
-    this.fold.hidden = !(first !== null && active.pos < first);
-    const width = this.content.offsetWidth || 44;
-    const left = block.left - root.left - width - 2 - roomForMark(this.root);
+    const folds = first !== null && active.pos < first;
+    // Where there is no room for all of it (between columns) the grip stands alone, and never over the text beside it.
+    const mark = roomForMark(this.root);
+    const free = block.left - roomFrom(this.view, active.el) - mark;
+    // The narrowest pages have just the grip's width beside the text.
+    const gap = Math.max(0, Math.min(GAP, free - GRIP));
+    const room = free - gap;
+    const aside = active.node.type.name === "table" && room >= TABLE_HANDLES + GRIP ? TABLE_HANDLES : 0;
+    if (room - aside < GRIP) return this.hide();
+    const both = room - aside >= BUTTON + GRIP;
+    this.fold.hidden = !(folds && room - aside >= 2 * BUTTON + GRIP);
+    this.add.hidden = !both;
+    this.active = active;
+    const width = GRIP + (both ? BUTTON : 0) + (this.fold.hidden ? 0 : BUTTON);
+    const left = block.left - root.left - width - gap - aside - mark;
     const top = line.top - root.top + (Math.min(line.height, 40) - HANDLE) / 2;
     this.content.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     this.content.dataset.show = "true";

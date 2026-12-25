@@ -1,6 +1,8 @@
 /* The page editor in Notion's look: Crepe's frame theme mapped onto Notion's
    tokens, then Notion's type scale and blocks. */
 
+@import "./picked.css";
+
 .kasten-page-editor .milkdown {
   --crepe-color-background: transparent;
   --crepe-color-on-background: var(--notion-text);
@@ -143,21 +145,6 @@
     }
   }
 
-  /* Dividers draw their own line (blocks/divider.css), which is also what
-     shows them selected. */
-  & .ProseMirror-selectednode:not(hr, img, .kasten-divider) {
-    background: var(--notion-block-selection);
-    border-radius: var(--radius);
-  }
-
-  /* Blocks picked together (menus/block-range.ts) are tinted as one selected
-     block is. ProseMirror takes its own class off a block it deselects, so
-     the range has a class of its own. */
-  & .kasten-range-picked:not(.kasten-divider) {
-    background: var(--notion-block-selection);
-    border-radius: var(--radius);
-  }
-
   & img {
     border-radius: var(--radius);
   }
@@ -191,51 +178,14 @@
     background: transparent;
   }
 
+  /* Picked code looks as other picked words do. */
+  & .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+    background: var(--notion-selection);
+  }
+
   & .cm-content {
     font-family: var(--notion-font-code);
     font-size: 85%;
     line-height: 1.5;
-  }
-}
-
-/* Tables: thin warm borders and a tinted header row. A wide table scrolls
-   sideways in its own wrapper instead of squeezing its columns. */
-.kasten-page-editor .milkdown .milkdown-table-block {
-  margin: 8px 0;
-
-  & .table-wrapper,
-  & .tableWrapper {
-    overflow-x: auto;
-  }
-
-  & table {
-    table-layout: auto;
-    width: auto;
-    min-width: 100%;
-    /* 14px at 15px text, and numbers that stand under each other. */
-    font-size: 0.9333em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  & .column-resize-handle {
-    background-color: var(--color-accent);
-  }
-
-  & .selectedCell::after {
-    background-color: var(--color-soft);
-    opacity: 1;
-  }
-
-  & th,
-  & td {
-    border-color: var(--notion-line-soft);
-    padding: var(--cell-y, 7px) 9px;
-    line-height: 1.5;
-  }
-
-  & th {
-    background: var(--notion-code-bg);
-    font-weight: 500;
-    color: var(--notion-text-2);
   }
 }

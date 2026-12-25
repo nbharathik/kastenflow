@@ -11,8 +11,9 @@ import { NodeSelection, Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import type { EditorView, NodeView, NodeViewConstructor } from "@milkdown/kit/prose/view";
 import { $prose, $view } from "@milkdown/kit/utils";
 
+import { keepRoom } from "../blocks/image-room";
 import { filesOf } from "../files";
-import { bigPasteBusy, onBigPasteSettled } from "../paste-big";
+import { bigPasteBusy, onBigPaste } from "../paste-big";
 import { LOAD_META } from "../sections/key";
 import { webAddress, webPicturesIn } from "./address";
 import { WebPictureBox, type Picture } from "./box";
@@ -61,6 +62,7 @@ function around(ctx: Ctx, id: string): NodeViewConstructor {
     if (!before) throw new Error(`Nothing draws ${id}`);
     const drawn = before(node, view, getPos, decorations, inner);
     if (!node.attrs.src) keepWhatIsGiven(drawn.dom as HTMLElement, view, getPos, () => filesOf(ctx)?.web);
+    else if (!node.isInline) keepRoom(drawn.dom as HTMLElement, String(node.attrs.src), Number(node.attrs.ratio));
     const update = drawn.update?.bind(drawn);
     // A link typed into an empty picture may be one on the web.
     if (update) drawn.update = (next, ...rest) => !webAddress(next.attrs.src) && update(next, ...rest);
@@ -99,7 +101,7 @@ function offerFor(ctx: Ctx, view: EditorView) {
       void keepPictures(view, web, came.filter((address) => still.has(address)));
     });
   };
-  const stop = onBigPasteSettled(view, offer);
+  const stop = onBigPaste(view, { settled: offer });
   return {
     pasted(before: Node) {
       close?.();
@@ -149,11 +151,16 @@ const plugin = $prose(
         };
       },
       props: {
-        handleKeyDown(view, event) {
-          const { selection } = view.state;
-          if ((event.key !== "Enter" && event.key !== "Tab") || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || !(selection instanceof NodeSelection)) return false;
-          const dom = view.nodeDOM(selection.from);
-          return (dom && boxes.get(dom)?.enter()) ?? false;
+        // Heard before the keys of the other plugins: those take Enter on any picked block.
+        handleDOMEvents: {
+          keydown(view, event) {
+            const { selection } = view.state;
+            if ((event.key !== "Enter" && event.key !== "Tab") || event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || !(selection instanceof NodeSelection)) return false;
+            const dom = view.nodeDOM(selection.from);
+            if (!dom || !boxes.get(dom)?.enter()) return false;
+            event.preventDefault();
+            return true;
+          },
         },
       },
     }),

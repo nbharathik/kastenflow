@@ -5,8 +5,6 @@ import { CrepeBuilder } from "@milkdown/crepe/builder";
 import { cursor } from "@milkdown/crepe/feature/cursor";
 import { imageBlock as crepeImageBlock } from "@milkdown/crepe/feature/image-block";
 import { linkTooltip } from "@milkdown/crepe/feature/link-tooltip";
-import { table } from "@milkdown/crepe/feature/table";
-import { toolbar } from "@milkdown/crepe/feature/toolbar";
 import { editorViewCtx, editorViewOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
@@ -43,6 +41,7 @@ import { typeAfterPicked } from "./blocks/inline-picked";
 import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
+import { openLinkKeys } from "./blocks/open-link";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
@@ -80,7 +79,7 @@ import { addresses } from "./menus/addresses";
 import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
 import { tabKeys } from "./menus/structure-keys";
 import { slashMenu } from "./menus/slash";
-import { buildToolbar } from "./menus/toolbar";
+import { selectionToolbar } from "./menus/toolbar-view";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
@@ -119,6 +118,9 @@ export interface KastenCrepeOptions {
 }
 
 const noUploads = () => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
+
+/** The caret keeps this far from the bars above and below the page, and what is typed at the end stays at a comfortable height. */
+const ROOM = { top: 48, bottom: 96, left: 0, right: 0 };
 
 /** What a screen reader says of the text. Tab does not leave it, so the way out is said; one only read is plain content. */
 const spoken = (editable: boolean): Record<string, string> =>
@@ -214,7 +216,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     }
   };
   // Only the parts of Crepe a page uses, each by itself: Crepe as a whole brings its own code editor and KaTeX. Kasten has its own chat,
-  // slash menu, block handle, placeholders, list rows, math (which keeps `$5 and $10` plain text) and blocks of code.
+  // slash menu, block handle, placeholders, list rows, tables, bar over picked words, math (which keeps `$5 and $10` plain text) and blocks of code.
   const crepe: CrepeBuilder = new CrepeBuilder({ root, defaultValue: "" })
     // The native caret, as in Notion. The virtual one measures the page on
     // every keystroke, which shows on long notes.
@@ -227,9 +229,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       proxyDomURL: (src) => filesOf(crepe.editor.ctx)?.url(src) ?? src,
       blockUploadPlaceholderText: "or paste an image link…",
       inlineUploadPlaceholderText: "or paste an image link…",
-    })
-    .addFeature(toolbar, { buildToolbar })
-    .addFeature(table);
+    });
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
@@ -251,7 +251,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
-    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page()?.editable !== false) })))
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
     .config((ctx) => setPage(ctx, options))
     .use(linkProviderCtx)
     .use(fileProviderCtx)
@@ -274,6 +274,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(clipboardPlugin)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
+    .use(openLinkKeys)
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
@@ -287,8 +288,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
-    // The slash menu sees keys before the Notion keymap, so Esc closes it first.
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first.
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   await crepe.create();

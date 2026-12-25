@@ -48,7 +48,7 @@ impl DocumentMap {
 }
 
 /// The text of a line without its comment (a `%` not written `\%`).
-fn uncommented(line: &str) -> &str {
+pub(super) fn uncommented(line: &str) -> &str {
     let mut escaped = false;
     for (i, c) in line.char_indices() {
         if escaped {
@@ -65,7 +65,7 @@ fn uncommented(line: &str) -> &str {
 }
 
 /// Each `\name[..]*{arg}` in `line` as (name, braced argument).
-fn commands(line: &str) -> Vec<(&str, &str)> {
+pub(super) fn commands(line: &str) -> Vec<(&str, &str)> {
     let mut found = Vec::new();
     let mut rest = line;
     while let Some(at) = rest.find('\\') {
@@ -101,19 +101,19 @@ fn commands(line: &str) -> Vec<(&str, &str)> {
     found
 }
 
-fn is_cite(name: &str) -> bool {
+pub(super) fn is_cite(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.starts_with("cite") || lower.ends_with("cite") || lower.ends_with("cites")
 }
 
-fn is_ref(name: &str) -> bool {
+pub(super) fn is_ref(name: &str) -> bool {
     matches!(
         name,
         "ref" | "eqref" | "autoref" | "cref" | "Cref" | "vref" | "pageref" | "nameref" | "subref"
     )
 }
 
-fn tex_name(name: &str) -> String {
+pub(super) fn tex_name(name: &str) -> String {
     let name = name.trim().trim_start_matches("./");
     if name
         .rsplit('/')

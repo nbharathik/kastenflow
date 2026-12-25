@@ -8,6 +8,7 @@ import type { Deck, Measures } from "@kasten-slides/wasm";
 import { loadMeasurer, measureProbes, slidePictures } from "@kasten-slides/react/render-host";
 import type { PngScale } from "@kasten-slides/react/render-host";
 
+import { ensureMathCommands } from "../maths/commands";
 import { useWorkspace } from "../workspace/store";
 import type { Shots, SlidesJob } from "./draw-slides";
 import { composeDiff, composeGrid, diffLayout, gridLayout } from "./slide-compose";
@@ -17,7 +18,7 @@ const MOST_ROUNDS = 4;
 
 /** Opens the deck's text; why not, in words. */
 async function open(text: string): Promise<DeckEngine> {
-  await loadSlides();
+  await Promise.all([loadSlides(), ensureMathCommands()]);
   try {
     return DeckEngine.open(text);
   } catch (err) {

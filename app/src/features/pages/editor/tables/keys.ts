@@ -2,11 +2,14 @@
 // the words there, so that what is typed next adds to them; Tab in the very last
 // cell adds a row, so a table can be filled in without leaving the keyboard. Enter
 // goes one cell down, and from the last row out of the table, as the editor's own
-// key does. Backspace and Delete stop at the cell's edge.
+// key does. Backspace and Delete stop at the cell's edge. Alt+Shift and an arrow
+// move the row or column (move-keys.ts).
 
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
+import { CellSelection } from "@milkdown/kit/prose/tables";
 import { $prose } from "@milkdown/kit/utils";
 
+import { moveKey } from "./move-keys";
 import { caretIn, tableAround, tabPastEnd } from "./ops";
 
 type Dispatch = (tr: Transaction) => void;
@@ -40,7 +43,12 @@ export const tableKeys = $prose(
     new Plugin({
       key: new PluginKey("KASTEN_TABLE_KEYS"),
       props: {
-        handleKeyDown: (view, event) => !event.ctrlKey && !event.metaKey && !event.altKey && tableKey(view.state, view.dispatch, event.key, event.shiftKey),
+        handleKeyDown(view, event) {
+          if (event.ctrlKey || event.metaKey) return false;
+          if (!event.altKey) return tableKey(view.state, view.dispatch, event.key, event.shiftKey);
+          if (!event.shiftKey || !view.editable) return false;
+          return moveKey(event.key, view.state.selection instanceof CellSelection)?.(view.state, view.dispatch) ?? false;
+        },
       },
     }),
 );

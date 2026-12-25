@@ -159,7 +159,7 @@ function reveal(view: EditorView, match: Match): void {
   revealPos(view, match.from);
 }
 
-/** What the find bar and a project's tabs cover at the top of the pane. */
+/** What a project's tabs, and the find bar once it is here, cover at the top of the pane. */
 const COVERED = 96;
 
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
@@ -173,10 +173,11 @@ function show(view: EditorView, tr: Transaction): void {
   reveal(view, match);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
-  if (!view.hasFocus()) scrollTo(view, match.from);
+  if (bars.has(view)) showMatch(view);
+  else if (!view.hasFocus()) scrollTo(view, match.from);
 }
 
-/** The editor only scrolls to its selection while it has the keyboard, and here the find bar has it: a match out of sight comes to the middle. */
+/** The editor only scrolls to its selection while it has the keyboard, and it may be elsewhere: a match out of sight comes to the middle. */
 function scrollTo(view: EditorView, pos: number): void {
   const { node } = view.domAtPos(pos);
   const line = node instanceof HTMLElement ? node : node.parentElement;
@@ -184,6 +185,31 @@ function scrollTo(view: EditorView, pos: number): void {
   if (!line || !pane) return;
   const { top, bottom } = line.getBoundingClientRect();
   if (top < pane.top + COVERED || bottom > pane.bottom) line.scrollIntoView?.({ block: "center" });
+}
+
+/** The bar that hangs over each page's text while it is open. */
+const bars = new WeakMap<EditorView, HTMLElement>();
+export const setFindBar = (view: EditorView, bar: HTMLElement | null): void => void (bar ? bars.set(view, bar) : bars.delete(view));
+
+/** The room left between the bar and a match under it. */
+const UNDER_BAR = 12;
+
+/** Scrolls the current match into sight and out from under the bar, as far as the page goes. The editor's own
+ * scrolling does nothing while the find field has the focus. */
+export function showMatch(view: EditorView): void {
+  const { matches, index } = findState(view.state);
+  const match = matches[index];
+  const bar = bars.get(view)?.getBoundingClientRect();
+  if (!match || !bar?.height) return;
+  let box = view.dom.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box) return;
+  const seen = box.getBoundingClientRect();
+  const { top, bottom } = view.coordsAtPos(match.from);
+  const highest = bar.bottom + UNDER_BAR;
+  if (top < highest) box.scrollTop -= highest - top;
+  // One further down comes up to a third of what is in sight, with the words after it.
+  else if (bottom > seen.bottom - UNDER_BAR) box.scrollTop += top - Math.max(highest, seen.top + seen.height / 3);
 }
 
 /** Looks for `query`, from the match nearest the caret. */

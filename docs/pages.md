@@ -145,6 +145,12 @@ The file keeps the plain date, so it means the same in every app and on every da
 in a file from elsewhere is shown the same way and stays as it is written; put the cursor beside
 it to edit it by hand.
 
+## Sub-pages
+
+At the foot of a page, below the sub-pages its text does not link to, stands **New
+sub-page**. Click it (or press Enter on it), type the title and press **Enter**: the page
+is made under this one and opens with the cursor in its text. **Escape** makes nothing.
+
 ## Order of sub-pages
 
 A page's sub-pages are listed alphabetically until you put them in your own order.

@@ -1,7 +1,7 @@
 // Copy and paste. Text is read as Markdown, as the page's file is; HTML from
 // other apps is tidied first; Ctrl+Shift+V pastes the words alone.
 
-import { schemaCtx } from "@milkdown/kit/core";
+import { editorStateOptionsCtx, schemaCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Fragment, Slice, type Node, type Schema } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
@@ -11,6 +11,7 @@ import { $prose } from "@milkdown/kit/utils";
 import { milkdownCodec } from "../milkdown-codec";
 import { copiedText, copySerializer, inTheirList } from "./copy";
 import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
+import { pasteCells } from "./grid";
 import { tabbedRows, tableOf } from "./tables";
 import { isOwnHtml, languageName, tidyHtml } from "./tidy-html";
 import { wordsAlone } from "./words-alone";
@@ -67,8 +68,29 @@ function pasteCode(view: EditorView, text: string, language: string): void {
   view.dispatch(state.tr.replaceSelection(slice).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste"));
 }
 
+/** What does not go in as it is: code from an editor, and anything where there is only one line. */
+function pasteLine(view: EditorView, event: ClipboardEvent, slice: Slice): boolean {
+  const { state } = view;
+  const { $from } = state.selection;
+  if ($from.parent.type.spec.code) return false;
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  const language = text ? editorLanguage(event.clipboardData) : null;
+  if (language !== null && !wordsAlone(view)) {
+    pasteCode(view, text, language);
+    return true;
+  }
+  if (!holdsOneLine($from) || slice.content.size === 0) return false;
+  const line = new Slice(asOneLine(state.schema, slice, $from.parent.type.name.endsWith("title")), 0, 0);
+  view.dispatch(state.tr.replaceSelection(line).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste"));
+  return true;
+}
+
 export const clipboardPlugin = $prose((ctx) => {
   const schema = ctx.get(schemaCtx);
+  ctx.update(editorStateOptionsCtx, (prev) => (options) => {
+    const next = prev(options);
+    return { ...next, plugins: [pasteCells(pasteLine), ...(next.plugins ?? [])] };
+  });
   // Whether the HTML being read now came from another app: its ends then fit themselves to the line.
   let foreign = false;
   return new Plugin({
@@ -86,21 +108,7 @@ export const clipboardPlugin = $prose((ctx) => {
         foreign = false;
         return refit ? fitted(slice.content, view.state.selection.$from) : slice;
       },
-      handlePaste(view, event, slice) {
-        const { state } = view;
-        const { $from } = state.selection;
-        if ($from.parent.type.spec.code) return false;
-        const text = event.clipboardData?.getData("text/plain") ?? "";
-        const language = text ? editorLanguage(event.clipboardData) : null;
-        if (language !== null && !wordsAlone(view)) {
-          pasteCode(view, text, language);
-          return true;
-        }
-        if (!holdsOneLine($from) || slice.content.size === 0) return false;
-        const line = new Slice(asOneLine(schema, slice, $from.parent.type.name.endsWith("title")), 0, 0);
-        view.dispatch(state.tr.replaceSelection(line).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste"));
-        return true;
-      },
+      handlePaste: pasteLine,
       transformCopied: (slice, view) => inTheirList(slice, view.state.selection.$from.parent),
       clipboardSerializer: copySerializer(schema),
       clipboardTextSerializer: (slice) => copiedText(ctx, slice),
