@@ -268,7 +268,8 @@
   box-shadow: var(--shadow-card);
 }
 
-.kasten-set-card > * + * {
+/* Not `* + *`: src/test/page-wide-rules.test.ts says why. */
+.kasten-set-card > :where(:not(:first-child)) {
   border-top: 1px solid var(--color-line);
 }
 
