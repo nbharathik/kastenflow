@@ -79,9 +79,62 @@ describe("a board with the keys", () => {
     await press("Escape");
     expect(chosen()).toEqual([]);
     expect(await press("Escape")).toBe(false);
-    expect(await press("Tab")).toBe(false);
+    expect(await press("Tab")).toBe(true);
+    // Straight to the tools, not to the buttons of what is on the board.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Select" }));
     expect(await press("Tab", { shiftKey: true })).toBe(false);
     expect(await press("Tab")).toBe(true);
+    expect(chosen()).toEqual(["one"]);
+  });
+
+  it("goes to the bar over what is chosen with Alt+F10, and back with Escape", async () => {
+    const { board, press } = await open();
+    await press("Tab");
+    expect(await press("F10", { altKey: true })).toBe(true);
+    expect(document.activeElement?.closest(".kasten-selbar")).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(board);
+  });
+
+  it("goes on after a deleted thing, takes no second one, and has back what undo brings", async () => {
+    const { chosen, press } = await open();
+    await press("Tab");
+    await press("Tab");
+    await press("Delete");
+    expect(chosen()).toEqual([]);
+    await press("Delete");
+    await waitFor(async () => expect(await texts()).toEqual(["one", "three"]));
+    await press("Tab");
+    expect(chosen()).toEqual(["three"]);
+    await press("z", { ctrlKey: true });
+    await waitFor(() => expect(chosen()).toEqual(["two"]));
+  });
+
+  it("places a shape in the middle with Enter", async () => {
+    const { press } = await open();
+    await press("r");
+    await press("Enter");
+    await waitFor(async () => expect((await onDisk()).nodes.some((n) => n.shape === "rect")).toBe(true));
+  });
+
+  it("colours and stacks also where the figures and brackets need Shift or AltGr", async () => {
+    const { press } = await open();
+    await press("Tab");
+    await press("&", { code: "Digit1" });
+    await waitFor(async () => expect((await onDisk()).nodes[0]!.color).toBe("1"));
+    await press("2", { code: "Digit2", shiftKey: true });
+    await waitFor(async () => expect((await onDisk()).nodes[0]!.color).toBe("2"));
+    await press("]", { code: "Digit9", ctrlKey: true, altKey: true, modifierAltGraph: true });
+    await waitFor(async () => expect((await onDisk()).nodes.at(-1)!.id).toBe("one"));
+  });
+
+  it("answers the question about the trash", async () => {
+    const { board, press } = await open();
+    await press("Tab");
+    await press(".");
+    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(board));
   });
 
   it("chooses with the arrows, more with Shift, and moves with Alt", async () => {
