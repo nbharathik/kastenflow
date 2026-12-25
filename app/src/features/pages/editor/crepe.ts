@@ -7,6 +7,7 @@ import { imageBlock as crepeImageBlock } from "@milkdown/crepe/feature/image-blo
 import { linkTooltip } from "@milkdown/crepe/feature/link-tooltip";
 import { table } from "@milkdown/crepe/feature/table";
 import { toolbar } from "@milkdown/crepe/feature/toolbar";
+import { tableBlockView } from "@milkdown/kit/component/table-block";
 import { editorViewCtx, editorViewOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
@@ -217,6 +218,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   void crepe.editor.remove(syncHeadingIdPlugin);
   // The kit numbers the lists of the whole page after every key; ours looks at the lists that changed.
   void crepe.editor.remove(syncListOrderPlugin);
+  // The kit's table, with its handles, comes when the pointer is over a table (tables/table-view.ts).
+  void crepe.editor.remove(tableBlockView);
   // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
   void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
   // What tells the page of a change is page-changes.ts: the kit's own writes the whole page out as each page opens.

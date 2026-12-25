@@ -3,7 +3,8 @@
 
 import { tableKeys } from "./keys";
 import { cellSchemas } from "./schema";
+import { tableView } from "./table-view";
 
-export const tables = [cellSchemas, tableKeys].flat();
+export const tables = [cellSchemas, tableView, tableKeys].flat();
 
 export { setTableLinks, tableMenuItems } from "./menu";
