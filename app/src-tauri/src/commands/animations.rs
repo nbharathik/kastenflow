@@ -11,7 +11,7 @@ use crate::smart::settings;
 
 /// Programs are known by what they say, wherever the file lies: a copy or a
 /// renamed file needs no second question. No deck has this name.
-const SCOPE: &str = "animations";
+pub(crate) const SCOPE: &str = "animations";
 
 #[tauri::command(async)]
 pub fn list_animations(state: State<'_, OpenVault>) -> Result<Vec<AnimationInfo>, String> {

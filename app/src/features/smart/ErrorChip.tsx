@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { said } from "../../lib/said";
 import type { ErrorLog } from "../../lib/vault/smart-types";
 import { Button } from "../../ui/Button";
@@ -11,10 +12,12 @@ interface Props {
   backend: SmartBackend;
   /** Changes when the page reported an error, so the list is read again. */
   version: number;
+  /** Asks the chat to fix them. */
+  onFix?(): void;
 }
 
 /** A small "2 errors" chip under a smart page, with the details one click away. Nothing at all while the page has none. */
-export function ErrorChip({ pagePath, backend, version }: Props) {
+export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
   const [log, setLog] = useState<ErrorLog>({ records: [] });
   const [open, setOpen] = useState(false);
   const panel = useId();
@@ -42,7 +45,8 @@ export function ErrorChip({ pagePath, backend, version }: Props) {
   };
 
   return (
-    <div
+    <FoldBox
+      open={open}
       className="kasten-smart-errors"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
@@ -55,7 +59,7 @@ export function ErrorChip({ pagePath, backend, version }: Props) {
         {countWords(count)}
       </Button>
       {open && (
-        <div id={panel} className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
+        <div id={panel} data-fold-body="" className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
           <ul>
             {newestFirst(log.records).map((record, i) => (
               <li key={`${record.time}-${i}`}>
@@ -64,11 +68,18 @@ export function ErrorChip({ pagePath, backend, version }: Props) {
               </li>
             ))}
           </ul>
-          <Button tone="quiet" size="sm" onClick={clear}>
-            Clear errors
-          </Button>
+          <div className="kasten-smart-state-actions">
+            {onFix && (
+              <Button size="sm" onClick={onFix}>
+                Fix with AI
+              </Button>
+            )}
+            <Button tone="quiet" size="sm" onClick={clear}>
+              Clear errors
+            </Button>
+          </div>
         </div>
       )}
-    </div>
+    </FoldBox>
   );
 }

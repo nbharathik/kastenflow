@@ -11,17 +11,17 @@ export const projectOfDeck = (path: string): string | null => /^projects\/([^/]+
 
 /**
  * Puts the vault's (or the project's) brand kit on a deck that is being made, before it is saved: its colours, fonts and logo, or the whole look
- * a project chose, which the deck then follows. A deck with
+ * a project chose (unless `withLook` is off), which the deck then follows. A deck with
  * no kit to start from is left as it is, and so is one whose kit cannot be read or used: making a deck never fails for a kit. The editor's
  * package is loaded only when there is a kit.
  */
-export async function startFromBrand(client: VaultClient, project: string | null, engine: DeckEngine): Promise<boolean> {
+export async function startFromBrand(client: VaultClient, project: string | null, engine: DeckEngine, withLook = true): Promise<boolean> {
   try {
     const file = await client.brandKit?.(project);
     if (!file) return false;
     const { applyBrandToNewDeck, parseKit } = await import("@kasten-slides/react");
     const kit = parseKit(file.text);
-    return kit ? applyBrandToNewDeck(engine, kit) : false;
+    return kit ? applyBrandToNewDeck(engine, withLook ? kit : { ...kit, look: null }) : false;
   } catch {
     return false;
   }

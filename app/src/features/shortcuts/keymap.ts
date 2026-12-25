@@ -4,6 +4,8 @@
 // below are Kasten's own; a person's changes go on top. Pure functions:
 // the store keeps the changes and the window's handler looks keys up here.
 
+import { isMac } from "./is-mac";
+
 export type Keymap = Readonly<Record<string, readonly string[]>>;
 
 /** Keys that start each command, by command id. */
@@ -31,6 +33,9 @@ export const DEFAULT_KEYS: Keymap = {
   redo: ["Mod+Shift+Z", "Mod+Y"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
+  // Along the list beside a side peek.
+  "peek-next": ["Mod+Shift+J"],
+  "peek-prev": ["Mod+Shift+K"],
   shortcuts: ["Mod+Shift+/"],
   // In a text of a deck this is subscript, which sees the key first.
   settings: ["Mod+,"],
@@ -47,12 +52,14 @@ export const DEFAULT_KEYS: Keymap = {
   // Ctrl+L is the browser tab's address box and a code editor's "select line"; both see the key first.
   "chat-focus": ["Mod+L"],
   "chat-copy-answer": ["Mod+Shift+C"],
+  // By its place on the keyboard on a Mac too, where Cmd+` goes to the app's next window.
+  terminal: ["Ctrl+`"],
   "zoom-in": ["Mod+=", "Mod+Shift+="],
   "zoom-out": ["Mod+-"],
   "zoom-reset": ["Mod+0"],
 };
 
-export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export { isMac };
 
 const MODS = ["Mod", "Ctrl", "Alt", "Shift"] as const;
 

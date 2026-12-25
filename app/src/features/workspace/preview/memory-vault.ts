@@ -9,6 +9,8 @@ import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/pr
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
+  AgentMode,
+  AgentsNow,
   Backlink,
   BatchChange,
   BatchRun,
@@ -33,6 +35,7 @@ import type {
   PropDef,
   RelatedNote,
   ReplaceRequest,
+  ReplaceScope,
   Replaced,
   TagSchema,
   TagView,
@@ -43,16 +46,18 @@ import type {
   VaultGraph,
   VaultRestore,
   VaultStatus,
+  WideReplace,
   VerifyReport,
 } from "../../../lib/vault/types";
+import { agentsIn } from "./agents-at-work";
 import { splitCapture } from "./capture-split";
 import { dayMentionsIn } from "./day-mentions";
 import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryMarks } from "./memory-marks";
-import { findUnderIn, planReplace } from "./memory-replace";
+import { MemorySearch } from "./memory-search";
+import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
@@ -61,7 +66,7 @@ import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { similarNotes } from "./similar";
-import { checkProperties, checkViews, setList, tagFile } from "./tag-yaml";
+import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
@@ -84,13 +89,13 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryMarks implements VaultClient {
+export class MemoryVault extends MemorySearch implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
   async history(path: string | null, limit = 100): Promise<CommitInfo[]> {
     const entries = Object.entries(this.data.versions ?? {})
-      .filter(([p]) => path === null || p === path)
+      .filter(([p]) => path === null || p === path || p.startsWith(`${path}/`))
       .flatMap(([, list]) => [...list].reverse());
     return entries
       .sort(newestFirst)
@@ -185,7 +190,28 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
 
   /** Each page is written as its own version; there is no one commit to undo (`commit` is null). */
   async replaceUnder(request: ReplaceRequest): Promise<Replaced> {
-    const edits = planReplace(await this.list(), (path) => this.get(path), request);
+    return this.writtenOut(planReplace(await this.list(), (path) => this.get(path), request));
+  }
+
+  async findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes = 200): Promise<NoteMatches[]> {
+    return findAmong(await this.scoped(scope), (path) => this.get(path), spec, maxNotes);
+  }
+
+  async replaceWithin(request: WideReplace): Promise<Replaced> {
+    const paths = await this.scoped(request.scope);
+    return this.writtenOut(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
+  }
+
+  /** The notes a project, a list of pages or the vault holds, templates aside. */
+  private async scoped(scope: ReplaceScope): Promise<string[]> {
+    const notes = (await this.list()).filter((n) => n.kind !== "template");
+    if (scope.kind === "vault") return notes.map((n) => n.path);
+    if (scope.kind === "project") return notes.filter((n) => n.path.startsWith(`projects/${scope.slug}/`)).map((n) => n.path);
+    const among = new Set(scope.paths);
+    return notes.filter((n) => among.has(n.path)).map((n) => n.path);
+  }
+
+  private writtenOut(edits: { path: string; text: string; count: number }[]): Replaced {
     for (const edit of edits) this.put(edit.path, edit.text);
     return { commit: null, notes: edits.map((e): [string, number] => [e.path, e.count]), total: edits.reduce((sum, e) => sum + e.count, 0) };
   }
@@ -339,7 +365,7 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     checkProperties(name, properties);
-    return this.setTagList(name, "properties", properties);
+    return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
 
   private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
@@ -358,13 +384,14 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
   }
 
   /** One list in the tag's file replaced, found by the name inside it. */
-  private setTagList(name: string, key: string, items: readonly unknown[]): TagSchema {
+  private setTagList(name: string, key: string, items: readonly unknown[] | ((yaml: string) => readonly unknown[])): TagSchema {
     const slug = slugify(name);
     if (!slug) throw new Error(`Not a tag name: “${name}”`);
     const files = (this.data.tags ??= {});
     const found = Object.entries(files).find(([path, yaml]) => parseSchema(path, yaml).name.toLowerCase() === name.toLowerCase());
     const path = found?.[0] ?? `tags/${slug}.yaml`;
-    const yaml = setList(found?.[1] ?? tagFile(name), key, items);
+    const before = found?.[1] ?? tagFile(name);
+    const yaml = setList(before, key, typeof items === "function" ? items(before) : items);
     const schema = parseSchema(path, yaml);
     files[path] = yaml;
     this.persist();
@@ -468,5 +495,27 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
       return [{ path, before: version.before !== undefined ? version.before : at > 0 ? list[at - 1]!.text : null, after: version.text }];
     }
     return [];
+  }
+
+  async agentsNow(since: number): Promise<AgentsNow> {
+    const [sessions, proposals, policy] = await Promise.all([this.sessions(200), this.proposals(), this.agentPolicy()]);
+    const pages = await this.pagesBySession();
+    const modeFor = (project: string | null): AgentMode => {
+      const own = project === null ? undefined : policy.projects[project];
+      return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
+    };
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held });
+  }
+
+  /** The pages each session changed, the latest first. */
+  private async pagesBySession(): Promise<Map<string, string[]>> {
+    const pages = new Map<string, string[]>();
+    for (const commit of await this.history(null, 500)) {
+      if (!commit.session) continue;
+      const list = pages.get(commit.session) ?? [];
+      for (const { path } of await this.commitChanges(commit.id)) if (!path.startsWith(".kasten/") && !list.includes(path)) list.push(path);
+      pages.set(commit.session, list);
+    }
+    return pages;
   }
 }

@@ -106,31 +106,13 @@
   background: color-mix(in srgb, var(--color-panel) 80%, transparent);
 }
 
-/* Leaving cards fold up and fade; people who ask for less motion see them go at once. */
+/* A decided card gives its room up at once and fades where it was, while the cards under it slide up (lib/flip.ts). */
 .kr-leave {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows var(--motion-slow) var(--ease-standard),
-    opacity var(--motion-base) var(--ease-standard),
-    transform var(--motion-slow) var(--ease-standard);
+  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
 .kr-leave[data-leaving="true"] {
-  grid-template-rows: 0fr;
+  height: 0;
   opacity: 0;
-  transform: translateY(-4px) scale(0.99);
-}
-
-:root[data-motion="off"]:not([data-motion-reduced]) {
-  .kr-leave {
-    transition: none;
-  }
-}
-
-/* The computer asks for less: the card fades out, and does not move. */
-:root[data-motion-reduced] {
-  .kr-leave[data-leaving="true"] {
-    transform: none;
-  }
+  pointer-events: none;
 }

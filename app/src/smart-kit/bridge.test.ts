@@ -303,3 +303,61 @@ describe("log", () => {
     expect(host.sent[0]).toEqual({ id: 1, kind: "log", args: { args: ["hi", 3, null, "Error: x", "[function]", { deep: { a: 1 } }] } });
   });
 });
+
+describe("settings", () => {
+  it("tells them once they are known and again only when they change", () => {
+    const host = fakeHost();
+    const b = bridgeWith(host);
+    const heard: unknown[] = [];
+    b.onSettings((s: unknown) => heard.push(s));
+    expect(b.settings).toEqual({});
+    expect(heard).toEqual([]);
+    host.emit({ event: "init", pageId: "p", theme: "light", settings: { tag: "book", title: "" } });
+    host.emit({ event: "init", pageId: "p", theme: "light", settings: { tag: "book", title: "" } });
+    expect(heard).toEqual([{ tag: "book", title: "" }]);
+    expect(b.setting("tag", "x")).toBe("book");
+    expect(b.setting("title", "Books")).toBe("Books");
+    host.emit({ event: "settings", settings: { tag: "novel" } });
+    expect(heard).toHaveLength(2);
+    b.onSettings((s: unknown) => heard.push(s));
+    expect(heard[2]).toEqual({ tag: "novel" });
+  });
+
+  it("a page that declares none still hears that it has none", () => {
+    const host = fakeHost();
+    const b = bridgeWith(host);
+    let known = false;
+    b.onSettings(() => (known = true));
+    host.emit({ event: "init", pageId: "p", theme: "light" });
+    expect(known).toBe(true);
+  });
+
+  it("shows them in the markup: text, and a colour by the kit's name for it", () => {
+    document.body.innerHTML = '<h1 data-setting="title">Books</h1><p data-setting="other">Stays</p>';
+    const host = fakeHost();
+    kit.start({ transport: host.transport, captureErrors: false });
+    host.emit({ event: "init", pageId: "p", theme: "light", settings: { title: "<b>Mine</b>", color: "teal" } });
+    expect(document.querySelector("h1")!.textContent).toBe("<b>Mine</b>");
+    expect(document.querySelector("p")!.textContent).toBe("Stays");
+    expect(document.documentElement.style.getPropertyValue("--setting-color")).toBe("var(--kasten-teal)");
+    host.emit({ event: "settings", settings: { title: "Mine", color: "url(x)" } });
+    expect(document.documentElement.style.getPropertyValue("--setting-color")).toBe("");
+  });
+});
+
+describe("leaving the block", () => {
+  it("tells the app of an Escape that nothing on the page used", () => {
+    const host = fakeHost();
+    kit.start({ transport: host.transport, captureErrors: false });
+    const press = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const left = () => host.sent.filter((m) => m.event === "leave").length;
+    press();
+    expect(left()).toBe(1);
+    document.body.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+    press();
+    expect(left()).toBe(1);
+    kit.stop();
+    press();
+    expect(left()).toBe(1);
+  });
+});

@@ -1,0 +1,122 @@
+/* What must show for everybody, in every view at once: the edge of what can be
+   typed in, quiet words on a chosen row, and all that is told by a fill or a
+   shadow when the system's own colours replace ours (Windows High Contrast).
+   Outside the layers, so that a view's own rule or a utility does not win. */
+
+/* The edge of a field, at 3:1 on every surface; a frame drawn round a bare field counts as one. */
+:is(input, textarea, select):is(.border-line, .border-line-strong):not(:focus, :disabled),
+.border-line:has(> :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]))):not(:focus-within) {
+  border-color: var(--color-edge);
+}
+/* A bare field shows its place on the frame around it. */
+.border-line:has(> :is(input, textarea).outline-none:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+
+/* On a chosen row the ground is darker: its quiet words take the next level up. */
+:is([aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-pressed="true"], [data-picked], .is-current) {
+  --color-faint: var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring: 3px solid Highlight;
+  }
+  /* Fills made of the person's own colours, and dots that are only a colour, stay as they are. */
+  :is([style*="background"]:not([style*="--color-canvas"]), [class*="swatch"], [class*="-dot"]:empty, .ks-slide, .ks-paper, .kasten-talk-paper, .kasten-hls-cover, .kasten-hls-minicover) {
+    forced-color-adjust: none;
+  }
+  /* A mark in a page or a PDF, in the system's own pair for it. */
+  mark {
+    forced-color-adjust: none;
+    background: Mark !important;
+    color: MarkText !important;
+  }
+
+  /* Shadows are gone: what floats needs an edge. */
+  :is(.ui-modal, .kasten-popup, .ui-pop, [role="menu"], [role="tooltip"]) {
+    border: 1px solid CanvasText;
+  }
+
+  /* The place of the keyboard, also where a view draws it as a shadow. */
+  :focus-visible:not(.ProseMirror, .cm-content, [tabindex="-1"]) {
+    outline: var(--focus-ring) !important;
+    outline-offset: var(--focus-offset);
+  }
+
+  /* What is chosen: one of a few, a tab, a row, the open page, today. */
+  :is([aria-selected="true"], [aria-pressed="true"], [role="radio"][aria-checked="true"], [aria-current]:not([aria-current="false"]), .is-today:is(button, a)):not([style*="background"], [class*="swatch"], li, .ks-stage *, .ui-panebar *, :has(img, canvas, .ks-slide, .ks-paper, [class*="-preview"])) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  :is([aria-selected="true"], [aria-pressed="true"], [role="radio"][aria-checked="true"], [aria-current]:not([aria-current="false"]), .is-today:is(button, a)):not([style*="background"], [class*="swatch"], li, .ks-stage *, .ui-panebar *, :has(img, canvas, .ks-slide, .ks-paper, [class*="-preview"])) *:not([style*="background"]) {
+    forced-color-adjust: none;
+    background: transparent !important;
+    color: HighlightText !important;
+  }
+  /* A tab's own close button lies on the same fill. */
+  [aria-selected="true"] ~ .kasten-tab-close {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  /* A picture, a colour or a list row that is chosen keeps itself and gets a frame. */
+  :is([aria-selected="true"], [aria-pressed="true"], [role="radio"][aria-checked="true"], li[aria-current]:not([aria-current="false"]), [aria-current="true"]):is([style*="background"], [class*="swatch"], li, :has(img, canvas, .ks-slide, .ks-paper, [class*="-preview"])) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* A switch drawn beside its checkbox: the track, then the knob. */
+  input[role="switch"].sr-only {
+    & + span {
+      border: 1px solid ButtonText;
+    }
+    & ~ span:last-child {
+      background: ButtonText;
+      forced-color-adjust: none;
+    }
+    &:checked + span {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+    &:checked ~ span:last-child {
+      background: HighlightText;
+    }
+    &:focus-visible + span {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
+    }
+  }
+  .side-switch,
+  .side-switch::after {
+    forced-color-adjust: none;
+  }
+  .side-switch {
+    background: ButtonFace;
+  }
+  .side-switch::after {
+    background: ButtonText;
+  }
+  [aria-checked="true"] > .side-switch {
+    background: Highlight;
+  }
+  [aria-checked="true"] > .side-switch::after {
+    background: HighlightText;
+  }
+
+  /* How far something is. */
+  :is([role="progressbar"], [role="meter"]):not(:has(svg)) {
+    border: 1px solid CanvasText;
+    & > span:not(.sr-only) {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+
+  /* What is still loading. */
+  :is([class*="-bone"], [class*="skeleton"]) {
+    border: 1px dashed GrayText;
+  }
+}

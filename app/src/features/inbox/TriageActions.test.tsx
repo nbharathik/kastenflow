@@ -38,7 +38,7 @@ async function start(seed: Record<string, string> = SEED) {
   vault = new MemoryVault(seed);
   useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
   const view = render(<Inbox triage />);
-  await screen.findByRole("region", { name: "Triage" });
+  await screen.findByRole("region", { name: "Sort the Inbox" });
   return view;
 }
 
@@ -68,26 +68,26 @@ describe("the Inbox and its triage", () => {
   it("follow the place: Esc stops triage, and the Inbox without the triage path shows the list", async () => {
     const view = await start();
     await press("Escape");
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Triage" })).toBeNull());
-    expect(screen.getByRole("button", { name: /^Triage 3$/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Sort the Inbox" })).toBeNull());
+    expect(screen.getByRole("button", { name: /^Sort the inbox \(3\)$/ })).toBeTruthy();
     // Back to triage from the Inbox, then away again by the place alone.
     view.rerender(<Inbox triage={false} />);
     view.rerender(<Inbox triage />);
-    await screen.findByRole("region", { name: "Triage" });
+    await screen.findByRole("region", { name: "Sort the Inbox" });
     view.rerender(<Inbox triage={false} />);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Triage" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Sort the Inbox" })).toBeNull());
   });
 });
 
 describe("the list around the card", () => {
   it("shows the cards in the queue with the one in front marked, and a click goes there", async () => {
     await start();
-    const around = within(screen.getByRole("navigation", { name: "Around this card" }));
+    const around = within(screen.getByRole("navigation", { name: "Around this note" }));
     expect(around.getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringContaining("Kiln guide"), expect.stringContaining("Plain thought"), expect.stringContaining("Old article")]);
     expect(around.getByRole("button", { current: true }).textContent).toContain("Kiln guide");
     fireEvent.click(around.getByRole("button", { name: /Old article/ }));
     expect(heading()).toBe("Old article");
-    expect(within(screen.getByRole("navigation", { name: "Around this card" })).getByRole("button", { current: true }).textContent).toContain("Old article");
+    expect(within(screen.getByRole("navigation", { name: "Around this note" })).getByRole("button", { current: true }).textContent).toContain("Old article");
     expect(screen.getByText("3 of 3")).toBeTruthy();
   });
 });
@@ -229,7 +229,7 @@ describe("adding to a collection", () => {
     const picker = await screen.findByRole("dialog", { name: "Add to collection" });
     expect((await within(picker).findByRole("option", { name: /Hot topics/ })).getAttribute("aria-disabled")).toBe("true");
     expect(within(picker).getByRole("option", { name: /Reading list/ }).getAttribute("aria-disabled")).toBeNull();
-    expect(picker.textContent).toContain("A search: cards match it");
+    expect(picker.textContent).toContain("A search: notes match it");
     expect(picker.textContent).toContain("#reading #papers");
   });
 
@@ -321,7 +321,7 @@ describe("Enter", () => {
 describe("the help line", () => {
   it("lists the keys, and keys typed into a field are not triage's", async () => {
     await start();
-    const section = screen.getByRole("region", { name: "Triage" });
+    const section = screen.getByRole("region", { name: "Sort the Inbox" });
     for (const word of ["archive", "later", "task", "collection", "reading", "undo"]) expect(section.textContent).toContain(word);
     const field = document.createElement("input");
     document.body.append(field);

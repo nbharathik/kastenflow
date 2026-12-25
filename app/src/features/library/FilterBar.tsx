@@ -17,7 +17,7 @@ export interface FilterBarProps {
   counted: boolean;
 }
 
-const control = "h-8 rounded-lg border text-13 outline-none transition-colors  focus-visible:ring-2 focus-visible:ring-accent/50";
+const control = "h-8 rounded-lg border text-13 outline-none transition-colors  focus-visible:ring-2 focus-visible:ring-accent";
 const idle = "border-line bg-raised text-ink hover:bg-hover";
 const set = "border-accent/55 bg-accent/12 font-medium text-accent";
 
@@ -71,14 +71,14 @@ export function FilterBar({ filters, onFilters, projects, tags, counted }: Filte
         On no board
       </Toggle>
       <Toggle on={filters.orphans} waiting={!counted} onClick={() => onFilters({ orphans: !filters.orphans })} hint="No links in or out, and on no board">
-        Orphans
+        Not linked
       </Toggle>
 
       {hasFilters(filters) && (
         <button
           type="button"
           onClick={() => onFilters(NO_FILTERS)}
-          className="h-8 rounded-lg px-2 text-13 text-muted outline-none transition-colors hover:bg-line/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="h-8 rounded-lg px-2 text-13 text-muted outline-none transition-colors hover:bg-line/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
         >
           Clear
         </button>

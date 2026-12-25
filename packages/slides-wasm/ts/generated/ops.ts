@@ -56,6 +56,8 @@ import type { ExpandedComposite } from "./ExpandedComposite";
 import type { FormatParagraphs } from "./FormatParagraphs";
 import type { GroupElements } from "./GroupElements";
 import type { Grouped } from "./Grouped";
+import type { GrowPart } from "./GrowPart";
+import type { GrownPart } from "./GrownPart";
 import type { ImportLayouts } from "./ImportLayouts";
 import type { ImportedLayouts } from "./ImportedLayouts";
 import type { InsertColumns } from "./InsertColumns";
@@ -89,6 +91,7 @@ import type { SetCellBorders } from "./SetCellBorders";
 import type { SetCellFill } from "./SetCellFill";
 import type { SetCells } from "./SetCells";
 import type { SetDeckFonts } from "./SetDeckFonts";
+import type { SetDeckLanguage } from "./SetDeckLanguage";
 import type { SetDictionary } from "./SetDictionary";
 import type { SetGuides } from "./SetGuides";
 import type { SetHeaderFooter } from "./SetHeaderFooter";
@@ -161,6 +164,7 @@ export interface OpMap {
   set_background: { input: SetBackground; output: null };
   add_elements: { input: AddElements; output: AddedElements };
   add_part: { input: AddPart; output: AddedPart };
+  grow_part: { input: GrowPart; output: GrownPart };
   rearrange_slide: { input: RearrangeSlide; output: RearrangedSlide };
   split_slide: { input: SplitSlide; output: SplitOutput };
   add_diagram: { input: AddDiagram; output: AddedDiagram };
@@ -204,6 +208,7 @@ export interface OpMap {
   set_guides: { input: SetGuides; output: null };
   set_dictionary: { input: SetDictionary; output: null };
   set_deck_fonts: { input: SetDeckFonts; output: null };
+  set_deck_language: { input: SetDeckLanguage; output: null };
   replace_picture: { input: ReplacePicture; output: null };
   replace_all: { input: ReplaceAll; output: Replaced };
   accept_marks: { input: AcceptMarks; output: Accepted };
@@ -254,6 +259,7 @@ export const OP_NAMES = [
   "set_background",
   "add_elements",
   "add_part",
+  "grow_part",
   "rearrange_slide",
   "split_slide",
   "add_diagram",
@@ -297,6 +303,7 @@ export const OP_NAMES = [
   "set_guides",
   "set_dictionary",
   "set_deck_fonts",
+  "set_deck_language",
   "replace_picture",
   "replace_all",
   "accept_marks",

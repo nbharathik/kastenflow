@@ -92,6 +92,14 @@ pub async fn backup_status(
     blocking(move || Ok::<_, BackupError>(status_of(&app, &kasten))).await
 }
 
+/// Reaches the repository the vault syncs with, signed in as a sync is, and
+/// changes nothing. Only an address confirmed on this computer is asked.
+#[tauri::command]
+pub async fn backup_reach(state: State<'_, OpenVault>) -> Result<(), BackupError> {
+    let kasten = state.require().map_err(BackupError::other)?;
+    blocking(move || Ok::<_, BackupError>(kasten.backup_ahead().map(drop)?)).await
+}
+
 /// Points the backup at a repository that already exists. A public GitHub
 /// repository is not accepted silently: it is refused (`PublicRepo`) until
 /// the person makes it private or says they want a public backup.

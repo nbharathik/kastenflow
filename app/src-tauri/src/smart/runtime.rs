@@ -5,10 +5,12 @@
 //! part of every address it loads from.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use kasten_core::agent::Session;
 use kasten_core::{Instant, ulid_at};
+
+use super::code::Reading;
 
 /// The longest page path an agent's name carries.
 const MAX_NAME: usize = 120;
@@ -17,6 +19,10 @@ const MAX_NAME: usize = 120;
 /// had, so the oldest are forgotten past this many; a page shows at most a few
 /// frames at a time, so a live one is never the oldest.
 const MAX_FRAMES: usize = 256;
+
+/// The most bytes of pages' code held for frames at once. Past this the frames that began first keep
+/// only the hashes of their files and read them again as they are asked for.
+const MAX_HELD_BYTES: usize = 64 * 1024 * 1024;
 
 /// Random bytes in a frame's secret (256 bits).
 const NONCE_BYTES: usize = 32;
@@ -63,7 +69,48 @@ pub struct Busy;
 #[derive(Default)]
 struct Frames {
     page_of: HashMap<String, String>,
+    /// The code a person allowed, for the frames of pages that needed it: such a frame is served this
+    /// reading for as long as it lives, whatever the disk holds later.
+    code_of: HashMap<String, Arc<Reading>>,
     order: VecDeque<String>,
+}
+
+impl Frames {
+    /// Keeps `code` for the frame `nonce`. Frames that show the same code share one reading.
+    fn hold(&mut self, nonce: &str, code: Reading, most: usize) {
+        let same = self.code_of.values().find(|held| ***held == code).cloned();
+        self.code_of
+            .insert(nonce.to_owned(), same.unwrap_or_else(|| Arc::new(code)));
+        for oldest in self.order.clone() {
+            if oldest == nonce || self.held_bytes() <= most {
+                break;
+            }
+            let Some(old) = self.code_of.get(&oldest).cloned() else {
+                continue;
+            };
+            let light = Arc::new(old.without_bytes());
+            for held in self.code_of.values_mut() {
+                if Arc::ptr_eq(held, &old) {
+                    *held = Arc::clone(&light);
+                }
+            }
+        }
+    }
+
+    /// The bytes held, each shared reading counted once.
+    fn held_bytes(&self) -> usize {
+        let mut seen = Vec::new();
+        self.code_of
+            .values()
+            .filter(|held| {
+                let at = Arc::as_ptr(held);
+                let new = !seen.contains(&at);
+                seen.push(at);
+                new
+            })
+            .map(|held| held.kept_bytes())
+            .sum()
+    }
 }
 
 /// The agent a smart page's changes are made by: `smart:<page path>`. What
@@ -126,16 +173,31 @@ impl Runtime {
     /// address, and every address it loads from, carries. Two frames of one
     /// page have two secrets.
     pub fn open_frame(&self, page_id: &str) -> Result<String, String> {
+        self.open_frame_of(page_id, None)
+    }
+
+    /// `open_frame`, served from `code` and nothing else when it is given.
+    pub fn open_frame_of(&self, page_id: &str, code: Option<Reading>) -> Result<String, String> {
         let nonce = new_nonce()?;
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
         while frames.order.len() >= MAX_FRAMES {
             if let Some(oldest) = frames.order.pop_front() {
                 frames.page_of.remove(&oldest);
+                frames.code_of.remove(&oldest);
             }
         }
         frames.page_of.insert(nonce.clone(), page_id.to_owned());
         frames.order.push_back(nonce.clone());
+        if let Some(code) = code {
+            frames.hold(&nonce, code, MAX_HELD_BYTES);
+        }
         Ok(nonce)
+    }
+
+    /// The code the frame with this secret is served from, when it is held to one.
+    pub fn frame_code(&self, nonce: &str) -> Option<Arc<Reading>> {
+        let frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
+        frames.code_of.get(nonce).cloned()
     }
 
     /// Lets a request for the frame with this secret in, unless the frame has
@@ -162,6 +224,7 @@ impl Runtime {
     /// made for it are refused.
     pub fn close_frame(&self, nonce: &str) {
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
+        frames.code_of.remove(nonce);
         if frames.page_of.remove(nonce).is_some() {
             frames.order.retain(|n| n != nonce);
         }
@@ -173,6 +236,7 @@ impl Runtime {
     pub fn close_all(&self) {
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
         frames.page_of.clear();
+        frames.code_of.clear();
         frames.order.clear();
     }
 
@@ -188,6 +252,7 @@ impl Runtime {
             .collect();
         for nonce in gone {
             frames.page_of.remove(&nonce);
+            frames.code_of.remove(&nonce);
             frames.order.retain(|n| *n != nonce);
         }
     }

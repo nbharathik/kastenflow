@@ -7,12 +7,15 @@ import { forgetCapabilities, type ModelCapabilities } from "./capabilities";
 import type { ChatClient } from "./client";
 import { BUILT_IN_CATALOG } from "./preview/actions";
 import { useChat } from "./store";
-import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, Recalculated, WriteRequest } from "./types";
+import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, FoundHere, Recalculated, WriteRequest } from "./types";
 
 export const CLAUDE: ChatProvider = { name: "Claude", kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "model-small", hasKey: true, confirmed: true };
 export const LOCAL: ChatProvider = { name: "Local server", kind: "openai", baseUrl: "http://local-server:8000/v1", model: "local-model", hasKey: false, confirmed: true };
 
 export interface Scripted extends ChatClient {
+  /** What `foundHere` finds, and the local servers started. */
+  here: FoundHere[];
+  started: string[];
   requests: ChatRequest[];
   brainstorms: BrainstormRequest[];
   saved: { provider: ProviderDraft; key: string | null }[];
@@ -166,6 +169,10 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     clearedOutcomes: 0,
     emit: (event) => listeners.forEach((listener) => listener(event)),
     failNext: (message) => void (failure = message),
+    here: [],
+    started: [],
+    foundHere: async () => client.here,
+    startLocal: async (id) => void client.started.push(id),
     providers: async () => list,
     async saveProvider(provider, key) {
       client.saved.push({ provider, key });
@@ -389,3 +396,6 @@ export function resetChat(client: ChatClient): void {
   useChat.setState({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false });
   useChat.getState().connect(client);
 }
+
+/** The button that opens the chat. A page's editor, once loaded, has an "Ask AI" too, on the bar it shows at picked text. */
+export const chatButton = (name: string, element: Element | null) => name === "Ask AI" && !element?.closest(".milkdown");

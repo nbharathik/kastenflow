@@ -23,6 +23,22 @@ describe("pasting an address over text", () => {
     expect(editor.save()).toBe("Read [the guide](https://example.com/guide?a=1) first.\n");
   });
 
+  it("links it in a cell and in a toggle's title too, on a real paste", () => {
+    const paste = (text: string) => {
+      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { files: [], getData: (type: string) => (type === "text/plain" ? text : "") } });
+      editor.view.dom.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    };
+    editor.open("| a | b |\n| - | - |\n| the guide | c |\n");
+    select("guide");
+    paste("https://a.org");
+    expect(editor.save()).toContain("| the [guide](https://a.org) | c |");
+    editor.open("<details>\n<summary>The guide</summary>\n\nx\n\n</details>\n");
+    select("guide");
+    paste("https://a.org");
+    expect(editor.save()).toContain("<summary>The [guide](https://a.org)</summary>");
+  });
+
   it("leaves other pastes alone", () => {
     editor.open("Read the guide first.\n");
     select("the guide");

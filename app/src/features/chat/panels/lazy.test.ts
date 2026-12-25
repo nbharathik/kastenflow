@@ -17,7 +17,7 @@ describe("what loads at the start", () => {
 
   it("is named by the shell only through a lazy import of the panels' view", () => {
     const shell = source("..", "..", "..", "shell", "AppShell.tsx");
-    expect(shell).toContain('lazy(() => import("../features/chat/panels/AiPanels"))');
+    expect(shell).toContain('lazyNow(() => import("../features/chat/panels/AiPanels")');
     // No other line of the shell imports the view, the thread or the styles.
     const eager = importsOf(shell).filter((path) => path.includes("chat/panels"));
     expect(eager).toEqual(["../features/chat/panels/state"]);

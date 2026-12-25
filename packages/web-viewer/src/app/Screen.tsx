@@ -120,7 +120,7 @@ export function useStatus(): { text: string; busy: boolean; bad: boolean } | nul
   if (sync.phase === "reading" || (sync.phase === "checking" && !any)) return { text: "Getting your notes", busy: true, bad: false };
   if (sync.trouble === "offline") return { text: any ? "Offline. These are the notes on this device." : "Offline. Your notes come once there is a connection.", busy: false, bad: false };
   if (sync.trouble === "token") return { text: "GitHub no longer accepts your token. Paste a new one in Settings.", busy: false, bad: true };
-  if (sync.trouble === "missing") return { text: "GitHub does not find your notes any more. Look at the repository and branch in Settings.", busy: false, bad: true };
+  if (sync.trouble === "missing") return { text: "GitHub does not find your notes any more. Look under Connection in Settings.", busy: false, bad: true };
   if (sync.trouble === "forbidden") return { text: "Your token may not read these notes any more. Look in Settings.", busy: false, bad: true };
   if (sync.trouble) return { text: "GitHub has a fault right now. These are the notes on this device.", busy: false, bad: false };
   return null;

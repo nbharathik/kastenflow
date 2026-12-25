@@ -62,13 +62,6 @@ export const arrangeCommands: Command[] = [
   sameSize("height", "Same height"),
   sameSize("size", "Same size"),
   {
-    id: "arrange.tidy",
-    label: "Tidy up",
-    icon: "layout-dashboard",
-    enabled: two,
-    run: ({ session }) => session.elements.tidy(),
-  },
-  {
     id: "arrange.swap",
     label: "Swap places",
     icon: "arrow-left-right",

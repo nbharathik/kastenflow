@@ -49,11 +49,6 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             project,
             parent: Some(parent),
             ..
-        }
-        | AgentOp::SmartCreate {
-            project,
-            parent: Some(parent),
-            ..
         } => {
             let mut both = vec![project_of(parent)];
             both.extend(
@@ -63,14 +58,27 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             );
             both
         }
+        // The same of a new smart page, and of the page it is shown in.
+        AgentOp::SmartCreate {
+            project,
+            parent,
+            into,
+            ..
+        } => {
+            let named = project
+                .as_deref()
+                .map(|name| Some(crate::slug::slugify(name.trim())));
+            let mut all: Vec<Option<String>> = named.into_iter().collect();
+            all.extend([parent, into].into_iter().flatten().map(|page| project_of(page)));
+            if all.is_empty() {
+                all.push(None);
+            }
+            all
+        }
         // A new note, board, deck or diagram is filed under the project's
         // folder name, however the agent spells it ("Photo Organiser" is
         // `photo-organiser`), and that is the project whose mode holds.
         AgentOp::CreateNote {
-            project: Some(project),
-            ..
-        }
-        | AgentOp::SmartCreate {
             project: Some(project),
             ..
         }
@@ -155,6 +163,10 @@ impl Kasten {
     /// op is classed by the limits it is over, and the mode of what it touches
     /// (the strictest, where it touches more than one project) decides.
     pub fn decide(&self, session: &Session, op: &AgentOp, now: Instant) -> Result<Decision> {
+        // What a person said of this agent comes before anything else.
+        if let Err(err) = self.agent_may_write(&session.client) {
+            return Ok(Decision::Refuse(err));
+        }
         // A batch is decided as a whole: one refusal refuses it, one change
         // that waits makes all of it wait (engine/batch_decide.rs).
         if let AgentOp::Batch { ops, .. } = op {
@@ -178,7 +190,7 @@ impl Kasten {
         let class = self.op_class(session, op, now)?;
         let mut projects = self.touched_projects(op)?;
         projects.extend(self.floor_of(session));
-        let mode = self.mode_among(&projects, now);
+        let mode = self.mode_for(session, &projects, now);
         Ok(policy::decide(mode, class))
     }
 

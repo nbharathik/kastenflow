@@ -9,6 +9,7 @@ import { passes, viewNow, type ViewNow } from "./match";
 import { sortRows } from "./sort";
 import { NO_TITLES, titlesOf, type Titles } from "./titles";
 import { lower, valueOf } from "./values";
+import { firstColumns } from "./views/shown";
 
 export { passes, valueOf, type ViewNow };
 
@@ -131,6 +132,8 @@ export function newView(kind: TagViewKind, schema: TagSchema | null, views: read
     if (dates[1]) view.end = dates[1].key;
     view.scale = "month";
   }
+  const columns = firstColumns(kind, schema, view.group_by);
+  if (columns) view.columns = columns;
   return view;
 }
 

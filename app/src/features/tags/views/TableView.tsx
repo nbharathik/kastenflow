@@ -1,9 +1,11 @@
-// The table view: cells edit inline, and a new row is a new note carrying
-// the tag. The title
-// column sticks to the left, the header to the top; each cell edits in
-// place by its property's type; columns sort, hide, move and resize, all
-// saved with the view in the tag's YAML. Rows are windowed and memoised,
-// so thousands of notes scroll and edit smoothly.
+// The table view: cells edit in place by their property's type, and the last
+// row makes a new page. The title column sticks to the left, the header to the
+// top; columns sort, hide, move and resize, all saved with the view. Rows are
+// windowed and memoised, so thousands of notes scroll and edit smoothly.
+//
+// The parts: useGrid (the active cell, ranges, editing), useRowKeys (the keys
+// about rows), useRange (copy, clear, fill), useCellDrag and useColumnDrag (the
+// pointer), useRowMenu, and Header, Body, NewRow and CalcFoot, which draw.
 
 import "../../pages/editor/styles/tokens.css";
 import "./table/table.css";
@@ -14,45 +16,61 @@ import "./table/subitems.css";
 import "./table/group.css";
 import "./table/selection.css";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
-import type { NoteMeta, TagView } from "../../../lib/vault/types";
+import { isoDay } from "../../../lib/dates";
+import type { NoteMeta, PropDef, TagView } from "../../../lib/vault/types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { PagesBar } from "../../pick/PagesBar";
+import { usePageActions } from "../../pick/use-page-actions";
+import { useWorkspace } from "../../workspace/store";
 import { useFrontActions } from "../in-front";
+import { MadeContext } from "../use-membership";
+import { addSubItem } from "./table/sub-moves";
+import { openBeside } from "./beside";
+import { useNewPage } from "./new-page";
+import { withShownOrder } from "./shown";
+import { Body, Empty } from "./table/Body";
 import { showsCalcs } from "./table/calc";
 import { CalcFoot } from "./table/CalcFoot";
 import { gridTemplate, tableColumns, widthOf, withWidth, type Column } from "./table/columns";
-import { HEAD_HEIGHT, useLatest, type TableCtx } from "./table/context";
+import { HEAD_HEIGHT, useLatest } from "./table/context";
 import { displayClasses, rowHeightOf } from "./table/display";
-import { groupId, inheritedIds } from "./table/group";
-import type { CellAt, Span } from "./table/grid";
-import { GroupRow } from "./table/GroupRow";
+import { groupId, groupValues, inheritedIds } from "./table/group";
 import { Header } from "./table/Header";
+import { usePeekOrder } from "../../peek/order";
 import { canOrder } from "./table/manual-order";
 import { NewRow, useFresh } from "./table/NewRow";
+import { fillOf } from "./table/prefill";
 import { ORDER_TYPE, RowToolsContext, type RowTools } from "./table/row-tools";
 import { groupState, type GroupState } from "./table/rows-select";
-import { cellId, Row } from "./table/Row";
+import { cellId } from "./table/Row";
 import { SchemaToolsContext, useSchemaTools } from "./table/schema-tools";
-import { SelectionBar } from "./table/SelectionBar";
-import type { FlatRow } from "./table/subitems";
-import { useGrid, type Editing } from "./table/useGrid";
-import { useGroups, type Grouped, type Item } from "./table/useGroups";
+import { useCellDrag } from "./table/useCellDrag";
+import { useColumnDrag } from "./table/useColumnDrag";
+import { useGrid } from "./table/useGrid";
+import { useGroups } from "./table/useGroups";
 import { useManualOrder } from "./table/useManualOrder";
 import { usePaste } from "./table/usePaste";
+import { useRange } from "./table/useRange";
+import { useRowKeys } from "./table/useRowKeys";
+import { useRowMenu } from "./table/useRowMenu";
 import { useSelection } from "./table/useSelection";
 import { useSubTable } from "./table/useSubTable";
 import { COLS_VAR, useResize } from "./table/useResize";
 import { useScrollEdges, useScrollMemory, useWindow } from "./table/useWindow";
 import type { ViewProps } from "./types";
-import { Icon } from "../../../ui/Icon";
+
+const NO_PROPERTIES: PropDef[] = [];
+const today = () => isoDay(new Date());
 
 export function TableView(props: ViewProps) {
   // Another view of the tag is another table: its own active cell and place.
   return <Table key={props.view.name} {...props} />;
 }
 
-function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }: ViewProps) {
+function Table(props: ViewProps) {
+  const { tag, schema, view, notes: listed, pool, onChange, add, label, takeOut, reorder, saveProperties } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const idBase = useId();
@@ -63,6 +81,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
   // Grouped, the rows come group by group with a header row before each.
   const grouped = useGroups(tag, view, schema, columns, listed, pool, sub);
   const notes = grouped ? grouped.rows : sub.rows;
+  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
   const meta = grouped ? grouped.meta : sub.meta;
   const items = grouped ? grouped.items : null;
   const itemCount = items ? items.length : notes.length;
@@ -73,7 +92,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
   const itemOf = grouped ? grouped.itemOf : null;
   const layout = useMemo(() => ({ rowHeight, itemOf, footHeight: calcs ? HEAD_HEIGHT : 0 }), [rowHeight, itemOf, calcs]);
   const grid = useGrid(scroller, foot, notes, columns, widths, layout);
-  const schemaTools = useSchemaTools(schema);
+  const schemaTools = useSchemaTools(schema, add ? null : tag, saveProperties);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const openMenu = useCallback((x: number, y: number) => setMenuAt({ x, y }), []);
   useLayoutEffect(() => {
@@ -97,6 +116,16 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
     [latest],
   );
   const resize = useResize(scroller, columns, widths, saveWidth);
+  const columnsNow = useLatest({ columns, schema });
+  const moveTo = useCallback(
+    (index: number, place: number) => {
+      const { columns, schema } = columnsNow.current;
+      const { view, onChange } = latest.current;
+      onChange(withShownOrder(view, schema, columns[index]!.key, columns[place]?.key ?? null));
+    },
+    [latest, columnsNow],
+  );
+  const columnDrag = useColumnDrag(scroller, columns, widths, moveTo);
 
   // An editor whose row scrolled out of view (or left the view) closes.
   const { editing, stopEditing } = grid;
@@ -132,13 +161,25 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
     return out;
   }, [groupSpec, sub.rows, sub.meta]);
   const groupLatest = useLatest(groupPaths);
+  const heads = useMemo(() => new Map((items ?? []).flatMap((item) => (typeof item === "number" ? [] : [[item.id, item.label] as const]))), [items]);
+  const headsLatest = useLatest(heads);
   const pickGroup = useCallback((id: string | null) => selection.api.group(groupLatest.current?.get(id) ?? []), [selection.api, groupLatest]);
   const pickedOf = useCallback((id: string | null): GroupState => (selection.picked.paths.size === 0 ? "none" : groupState(selection.picked, groupPaths?.get(id) ?? [])), [selection.picked, groupPaths]);
 
   // With no sort, rows go in order by hand: a drag by the grip, or Alt+↑/↓ on the active row.
-  const ordering = canOrder(view, { grouped: grouped !== null, subItems: view.sub_items === true, custom: add !== undefined });
-  const order = useManualOrder(tag, view, schema, notes);
-  const open = grid.ctx.open;
+  const ordering = canOrder(view, { grouped: grouped !== null, subItems: view.sub_items === true, custom: add !== undefined && !reorder });
+  const order = useManualOrder(tag, view, schema, notes, props);
+
+  // What is done with a row: its keys, its menu and the bar for picked ones share one set of actions.
+  const properties = schema?.properties ?? NO_PROPERTIES;
+  const asked = usePageActions({ properties });
+  const renameRow = ({ path }: NoteMeta) => {
+    const row = notes.findIndex((n) => n.path === path);
+    if (row < 0) return;
+    grid.select({ row, col: 0 });
+    grid.ctx.edit(path, "title");
+  };
+  const rowMenu = useRowMenu({ rename: renameRow, subItems: sub.entries, takeOut, asked, picked: selection.chosen });
   const tools = useMemo<RowTools>(
     () => ({
       pick: selection.api.pick,
@@ -148,9 +189,10 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
         event.dataTransfer.effectAllowed = "move";
       },
       dropRow: order.dropRow,
-      openSide: (path) => open(path, "peek-side"),
+      openSide: openBeside,
+      menu: rowMenu.open,
     }),
-    [selection.api, ordering, order.dropRow, open],
+    [selection.api, ordering, order.dropRow, rowMenu.open],
   );
   // The palette's way to the same actions (see tags/commands.ts).
   const activeNote = at ? notes[at.row] : undefined;
@@ -160,7 +202,43 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
     moveRow: ordering && activeNote ? (delta) => order.move(activeNote, delta) : undefined,
   });
   // A block copied from a spreadsheet pastes at the active cell.
-  const onPaste = usePaste({ tag, view, schema, columns, rows: notes, at, editing: editing !== null, add });
+  const onPaste = usePaste({ tag, view, schema, columns, rows: notes, box: grid.box, editing: editing !== null, add });
+  const range = useRange(scroller, grid, notes, columns);
+  const cellDrag = useCellDrag(scroller, grid, range.fillTo);
+
+  // The field of the last row: closed, open, or open for one group.
+  const [adding, setAdding] = useState<{ group: string | null; label: string } | true | null>(null);
+  const newPage = useNewPage(props);
+  const told = useContext(MadeContext);
+  const canAdd = (id: string | null) => groupSpec !== null && groupValues(groupSpec, id, today()) !== null;
+  const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest]);
+  const onNew = (near: number | null) => {
+    const id = grouped && near !== null ? grouped.groupOf[near] : undefined;
+    if (id !== undefined && canAdd(id)) addTo(id);
+    else setAdding(true);
+  };
+  const make = async (title: string): Promise<string | null> => {
+    if (sub.under) {
+      const { under } = sub;
+      const made = await addSubItem(tag, under, title, add ? {} : fillOf(view, schema), add).catch((err: unknown) => {
+        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
+        return null;
+      });
+      if (made) told(made);
+      return made;
+    }
+    const into = adding !== true && adding && groupSpec ? (groupValues(groupSpec, adding.group, today()) ?? {}) : {};
+    return (await newPage(title, into))?.path ?? null;
+  };
+  const closeNew = (back: boolean, last: string | null) => {
+    setAdding(null);
+    sub.clearUnder();
+    if (!back) return;
+    const row = last === null ? -1 : notes.findIndex((n) => n.path === last);
+    if (notes.length > 0) grid.select({ row: row >= 0 ? row : (at?.row ?? notes.length - 1), col: 0 });
+    grid.focus();
+  };
+  const rowKeys = useRowKeys({ scroller, grid, rows: notes, selection, asked, onNew });
 
   // Ctrl+Shift+↑ shuts the active row's group, Ctrl+Shift+↓ opens every group.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -177,15 +255,32 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
       pickGroup(grouped.groupOf[at.row]!);
       return;
     }
-    const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-    const note = at && vertical && event.target === event.currentTarget && !editing && !event.ctrlKey && !event.metaKey ? notes[at.row] : undefined;
-    if (note && event.shiftKey && !event.altKey) selection.api.extend(note.path, event.key === "ArrowDown" ? 1 : -1);
-    else if (note && event.altKey && !event.shiftKey && ordering) {
+    const onGrid = event.target === event.currentTarget && !editing;
+    const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+    const note = onGrid && at ? notes[at.row] : undefined;
+    if (note && (event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && ordering) {
       // Alt+↑/↓ moves the row one place; the active cell goes with it.
       event.preventDefault();
       order.move(note, event.key === "ArrowDown" ? 1 : -1);
       return;
     }
+    if (note && ctrl && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      if (!event.repeat) range.fillDown();
+      return;
+    }
+    if (note && grid.ranged && (event.key === "Delete" || event.key === "Backspace") && !ctrl && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) range.clear();
+      return;
+    }
+    // Down from the last row goes on to the new one; a held key stops at the end.
+    if (onGrid && event.key === "ArrowDown" && !event.shiftKey && !ctrl && !event.altKey && !event.repeat && (at ? at.row === notes.length - 1 : notes.length === 0)) {
+      event.preventDefault();
+      setAdding(true);
+      return;
+    }
+    if (rowKeys.onKeyDown(event)) return;
     grid.onKeyDown(event);
   };
   return (
@@ -193,7 +288,8 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
       <SchemaToolsContext.Provider value={schemaTools}>
       <div className={`kasten-table${displayClasses(view)}${selection.picked.paths.size > 0 ? " has-picks" : ""}`} style={{ "--row-h": `${rowHeight}px` } as CSSProperties}>
         <p id={`${idBase}-keys`} className="sr-only">
-          Arrow keys and Tab move between cells, Enter edits one, and Escape, then Tab, leaves the table. Space picks the row; Shift with the arrows picks several.
+          Arrow keys and Tab move between cells, and Shift with the arrows picks a range of them. Enter edits a cell and opens a title. Escape goes from the cell to its row, and then leaves the table. Control and Space
+          picks the row. The down arrow on the last row makes a new one.
           {ordering && " Alt with the up or down arrow moves the row."}
           {grouped && " Control and Shift with the up arrow fold the row’s group; with the down arrow they open every group. Control and Shift with Space pick every row of the group."}
         </p>
@@ -201,18 +297,29 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
           ref={scroller}
           role="grid"
           aria-label={label ?? `Notes tagged #${tag}`}
-          aria-rowcount={itemCount + 1 + (calcs ? 1 : 0)}
+          aria-rowcount={itemCount + 2 + (calcs ? 1 : 0)}
           aria-colcount={columns.length}
           aria-describedby={`${idBase}-keys`}
           aria-activedescendant={drawn ? cellId(idBase, drawn.row, drawn.col) : undefined}
           tabIndex={0}
           className="kasten-table-scroll"
           style={{ [COLS_VAR]: gridTemplate(widths) } as CSSProperties}
+          aria-multiselectable="true"
           onKeyDown={onKeyDown}
+          onKeyUp={rowKeys.onKeyUp}
+          onPointerDown={cellDrag.onPointerDown}
+          onContextMenu={(e) => {
+            // The menu key: a click with the right button has a row under it.
+            if (e.target !== e.currentTarget || e.nativeEvent.button === 2 || e.ctrlKey || !activeNote) return;
+            e.preventDefault();
+            const cell = document.getElementById(cellId(idBase, at!.row, at!.col)) ?? e.currentTarget;
+            const place = cell.getBoundingClientRect();
+            rowMenu.open(activeNote, place.left + 24, place.bottom);
+          }}
           onPaste={onPaste}
           onFocus={grid.onFocus}
         >
-          <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} />
+          <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} drag={columnDrag} />
           {itemCount === 0 ? (
             <Empty filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
           ) : (
@@ -227,6 +334,9 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
               span={span}
               columns={columns}
               at={at}
+              box={grid.box}
+              ranged={grid.ranged}
+              fillTo={cellDrag.fillTo}
               editing={editing}
               fresh={fresh}
               ctx={grid.ctx}
@@ -234,12 +344,28 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
               picked={selection.picked.paths}
               stateOf={pickedOf}
               pickGroup={pickGroup}
+              canAdd={canAdd}
+              addTo={addTo}
             />
           )}
-          {calcs && <CalcFoot columns={columns} view={view} notes={listed} pos={itemCount} change={change} />}
+          <NewRow
+            footRef={foot}
+            into={add ? (label ?? tag) : `#${tag}`}
+            tagged={!add}
+            open={adding !== null || sub.under !== null}
+            onOpen={() => setAdding(true)}
+            onClose={closeNew}
+            make={make}
+            onAdded={markFresh}
+            count={sub.count}
+            pos={itemCount}
+            under={sub.under}
+            group={adding !== true && adding ? adding.label : null}
+          />
+          {selection.chosen.length > 0 && <div aria-hidden="true" className="kasten-table-bar-room" />}
+          {calcs && <CalcFoot columns={columns} view={view} notes={listed} pos={itemCount + 1} change={change} />}
         </div>
-        <NewRow footRef={foot} tag={tag} view={view} schema={schema} count={sub.count} onAdded={markFresh} add={add} label={label} under={sub.under} onUnderDone={sub.clearUnder} />
-        {sub.menu}
+        {rowMenu.menu}
         {menuAt && grouped && (
           <PointMenu
             x={menuAt.x}
@@ -253,100 +379,8 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
           />
         )}
       </div>
-      {selection.chosen.length > 0 && (
-        <SelectionBar
-          rows={selection.chosen}
-          shown={matching.length}
-          properties={schema?.properties ?? []}
-          onSelectAll={selection.api.selectAll}
-          onClear={selection.api.clear}
-          onKeepFirst={selection.api.keepFirst}
-        />
-      )}
+      <PagesBar rows={selection.chosen} total={matching.length} onPickAll={selection.api.selectAll} onClear={selection.api.clear} properties={properties} noun="row" place="over" asked={asked} takeOut={takeOut} />
       </SchemaToolsContext.Provider>
     </RowToolsContext.Provider>
-  );
-}
-
-interface BodyProps {
-  notes: readonly NoteMeta[];
-  /** Each row's depth, fold and greying, in step with `notes`; null without sub-items. */
-  meta: readonly FlatRow[] | null;
-  /** Rows and group headers in the order drawn, when the table is grouped. */
-  items: readonly Item[] | null;
-  grouped: Grouped | null;
-  openMenu(x: number, y: number): void;
-  /** How many places there are to draw: rows and group headers. */
-  count: number;
-  rowHeight: number;
-  span: Span;
-  columns: Column[];
-  at: CellAt | null;
-  editing: Editing | null;
-  fresh: string | null;
-  ctx: TableCtx;
-  idBase: string;
-  /** The paths of the picked rows. */
-  picked: ReadonlySet<string>;
-  /** How much of a group is picked, and its checkbox. */
-  stateOf(id: string | null): GroupState;
-  pickGroup(id: string | null): void;
-}
-
-/** The rows in view, between spacers as tall as the rows not drawn. */
-function Body({ notes, meta, items, grouped, openMenu, count, rowHeight, span, columns, at, editing, fresh, ctx, idBase, picked, stateOf, pickGroup }: BodyProps) {
-  const start = Math.min(span.start, count);
-  const end = Math.min(span.end, count);
-  const rows = [];
-  for (let pos = start; pos < end; pos++) {
-    const item = items ? items[pos]! : pos;
-    if (typeof item !== "number") {
-      rows.push(
-        <GroupRow key={`g:${item.id === null ? "" : `v:${item.id}`}`} head={item} columns={columns} pos={pos} toggle={grouped!.toggle} menu={openMenu} picked={stateOf(item.id)} pick={pickGroup} />,
-      );
-      continue;
-    }
-    const row = item;
-    const note = notes[row]!;
-    const mine = editing?.path === note.path ? editing : null;
-    const place = meta?.[row];
-    rows.push(
-      <Row
-        key={note.path}
-        note={note}
-        depth={place?.depth ?? 0}
-        fold={place?.fold ?? "none"}
-        dim={place?.dim ?? false}
-        row={row}
-        pos={pos}
-        columns={columns}
-        activeCol={at?.row === row ? at.col : -1}
-        editingKey={mine?.key ?? null}
-        seed={mine?.seed ?? null}
-        fresh={note.path === fresh}
-        ctx={ctx}
-        idBase={idBase}
-        selected={picked.has(note.path)}
-      />,
-    );
-  }
-  return (
-    <div role="rowgroup" className="kasten-table-body" style={{ paddingTop: start * rowHeight, paddingBottom: (count - end) * rowHeight }}>
-      {rows}
-    </div>
-  );
-}
-
-/** `custom`: a table that is not one tag's (a project's saved table), so no tag is to blame. */
-function Empty({ filtered, custom }: { filtered: boolean; custom: boolean }) {
-  return (
-    <div role="row" className="kasten-table-empty-row">
-      <div role="gridcell" className="kasten-table-empty">
-        <span aria-hidden="true" className="kasten-table-empty-icon">
-          <Icon name="table" className="size-5" />
-        </span>
-        {filtered ? "No notes match this view’s filters." : custom ? "Nothing in this table yet. Add the first page with New below." : "No notes carry this tag yet. Add the first with New below."}
-      </div>
-    </div>
   );
 }

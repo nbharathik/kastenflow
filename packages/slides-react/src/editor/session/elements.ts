@@ -7,7 +7,7 @@ import type { AlignMode, Arrange, Axis, Element, JsonValue, Text, Transform } fr
 
 import { boxOf } from "../../theme/index.ts";
 import { noCrop } from "../aids/crop.ts";
-import { type Placed, type Places, cutFor, swapped, tidyUp } from "../commands/tidy.ts";
+import { type Placed, type Places, cutFor, swapped } from "../commands/tidy.ts";
 import { STEP } from "./clipboard.ts";
 import { findElement } from "./scope.ts";
 import type { EditorSession } from "./session.ts";
@@ -216,12 +216,6 @@ export class ElementCommands {
       return [{ id: thing.id, x: round(box.x + to.x - thing.x), y: round(box.y + to.y - thing.y) }];
     });
     this.s.glide(() => this.transform(items));
-  }
-
-  /** One line and equal gaps for a row or a column, and a grid for several rows (see `tidyUp`). */
-  tidy(ids: readonly string[] = this.chosen): void {
-    const things = this.movable(ids);
-    this.moveTo(things, tidyUp(things, this.s.deck.size));
   }
 
   /** Two things change places. */

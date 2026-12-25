@@ -9,9 +9,9 @@ import { type JSX, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { Boundary } from "../render/Boundary.tsx";
 import { useEngine } from "../render/engine.ts";
-import { animationFiles } from "../animation/use.ts";
+import { animationFiles } from "../animation/find.ts";
 import { readStillWith } from "../render/animation-still.ts";
-import { createAnimationLink } from "./animation/channel.ts";
+import type { AnimationLink } from "./animation/channel.ts";
 import { applyPatch } from "./deck-patch.ts";
 import type { LaserAt } from "./ink/model.ts";
 import { InkStore } from "./ink/store.ts";
@@ -21,7 +21,7 @@ import type { Mirror } from "./mirror.ts";
 import type { NotePageWord } from "./note-page.ts";
 import { NotePages } from "./notes.tsx";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
-import { Presenter } from "./Presenter.tsx";
+import type { Presenter as PresenterView } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
 import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { ShowLook } from "./show-look.ts";
@@ -42,6 +42,40 @@ export function presenterOf(search: string): string | null {
 export const SILENCE_MS = 5000;
 
 const NotePage = lazy(async () => ({ default: (await import("./NotePage.tsx")).NotePage }));
+// The view of a talk is fetched beside the window rather than before it: the window asks for the talk at once, and the view is there by the
+// time the engine is.
+let Presenter: typeof PresenterView | null = null;
+let coming: Promise<void> | null = null;
+/** Fetches the view, once; a fetch that failed is tried again by the next window. */
+export const loadView = (): Promise<void> =>
+  (coming ??= import("./Presenter.tsx").then(
+    (it) => {
+      Presenter = it.Presenter;
+    },
+    (error: unknown) => {
+      coming = null;
+      throw error;
+    },
+  ));
+
+/** Whether the view is there. What went wrong with fetching it is thrown, for the window to say (`Boundary`). */
+function useView(): boolean {
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  const [there, setThere] = useState(Presenter !== null);
+  useEffect(() => {
+    if (there) return;
+    let live = true;
+    loadView().then(
+      () => live && setThere(true),
+      (error: unknown) => live && setFailed({ error }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [there]);
+  if (failed) throw failed.error;
+  return there;
+}
 
 /** How often a window with no show asks for one. */
 const ASK_MS = 1500;
@@ -84,6 +118,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   // This window is a page of its own, so nothing has loaded what code, charts and their like are drawn with: asked for at once, and the talk
   // is drawn when it is there. Should it not load, the talk is drawn without it.
   const engine = useEngine(true);
+  const view = useView();
   const [talk, setTalk] = useState<Talk | null>(null);
   // The talk as it is now, for an edit that arrives before the window has drawn the last one.
   const held = useRef<Talk | null>(null);
@@ -98,7 +133,9 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   const [ink] = useState(() => new InkStore({ ink: (event) => link.current.post({ type: "ink", ink: event }), laser: (at) => link.current.post({ type: "pointer", at }) }));
   const [media] = useState(() => createMediaLink((event) => link.current.post({ type: "media", media: event }), true));
   // The animations here do what the show's do; their files come from the show.
-  const [animations] = useState(() => createAnimationLink({ leads: false, post: (word) => link.current.post({ type: "animation", word }) }));
+  // What does it is loaded with the first deck that has one.
+  const living = useRef<Promise<AnimationLink> | null>(null);
+  const [animations, setAnimations] = useState<AnimationLink>();
   const [state, setState] = useState<RevealState>({ indexh: 0, indexv: 0 });
   const [ended, setEnded] = useState(false);
   // The show's deck is too large for what joins the two windows, so it will not come. It is not asked for again (the show would send
@@ -226,7 +263,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
         media.receive(message.media);
       } else if (message.type === "animation") {
         heard();
-        animations.receive(message.word);
+        void living.current?.then((it) => it.receive(message.word), () => {});
       } else if (message.type === "ink") {
         heard();
         ink.receive(message.ink);
@@ -276,7 +313,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
       alive.current = null;
       sync.post({ type: "bye" });
     };
-  }, [sync, heard, lost, put, refuse, media, ink, animations]);
+  }, [sync, heard, lost, put, refuse, media, ink]);
 
   const waiting = (talk === null || ended) && !tooLarge;
   useEffect(() => {
@@ -288,13 +325,26 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   const plan = useMemo(() => (talk ? planOf(talk.deck) : null), [talk]);
   const images = talk?.images;
   const imageUrl = useCallback((path: string) => images?.[path], [images]);
-  // This window has no host to read a file with: the text of an animation's still comes from the show, as the animation does.
-  useEffect(() => {
-    for (const path of talk ? animationFiles(talk.deck.slides) : []) {
-      const url = imageUrl(path);
-      if (url) readStillWith(url, () => animations.channel.open(path).then((file) => file?.text ?? Promise.reject(new Error("The show has no such file."))));
+  // This window has no host to read a file with: the text of an animation's still comes from the show, as the animation does. It is said
+  // while the window is drawn, not after: the pictures ask for their stills as soon as they are there.
+  useMemo(() => {
+    const paths = talk ? animationFiles(talk.deck.slides) : [];
+    if (paths.length === 0) return;
+    if (!living.current) {
+      living.current = import("./animation/channel.ts").then(({ createAnimationLink }) => {
+        const made = createAnimationLink({ leads: false, post: (word) => link.current.post({ type: "animation", word }) });
+        setAnimations(made);
+        return made;
+      });
+      // Without it the slides show their stills.
+      living.current.catch(() => {});
     }
-  }, [talk, imageUrl, animations]);
+    const coming = living.current;
+    for (const path of paths) {
+      const url = imageUrl(path);
+      if (url) readStillWith(url, () => coming.then((it) => it.text(path)));
+    }
+  }, [talk, imageUrl]);
 
   // `paused` puts the black screen up, or brings the slide back from under a black or a white one; left out, either stays as it is.
   const go = useCallback(
@@ -338,7 +388,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     [sync],
   );
 
-  if (!talk || !plan || engine === "loading") return <Waiting tooLarge={tooLarge} onClose={onClose} />;
+  if (!talk || !plan || !view || !Presenter || engine === "loading") return <Waiting tooLarge={tooLarge} onClose={onClose} />;
   const position = fromState(plan, state);
   const paused = state.paused ?? false;
   const white = state.white ?? false;

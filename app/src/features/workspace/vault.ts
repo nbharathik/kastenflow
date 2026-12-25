@@ -1,5 +1,6 @@
 // Which vault the window works on: the folder from KASTEN_VAULT through the
-// Rust core inside the app, or the in-browser preview everywhere else.
+// Rust core inside the app, or the in-browser preview everywhere else. The
+// example ("Look around first") is the preview's kind of vault in both.
 
 import { appInfo, inTauri, vaultReady } from "../../lib/api";
 import { setFileRoot } from "../../lib/vault/file-url";
@@ -7,7 +8,7 @@ import { tauriVault } from "../../lib/vault/tauri";
 import type { VaultClient } from "../../lib/vault/types";
 
 // A browser starts fetching the preview's vault with the rest of the window;
-// the desktop app never loads it.
+// the desktop app loads it only for the example.
 const preview = inTauri() ? null : import("./preview/connect-preview");
 
 export interface Connection {

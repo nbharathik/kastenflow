@@ -7,12 +7,12 @@
 import "../../dashboard/dashboard.css";
 import "./overview.css";
 
-import { lazy, Suspense, useCallback, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { GraphScope, NoteMeta, TagView } from "../../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { useSmartAvailable } from "../../smart/availability";
-import { STARTERS } from "../../smart/author/starter-list";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ViewFrame } from "../../../ui/ViewFrame";
@@ -41,7 +41,7 @@ import { openProjectTab, tableTab } from "./open";
 import { useOverviewPrefs } from "./overview-prefs";
 import { TableTab } from "./TableTab";
 
-const GraphView = lazy(() => import("../../graph/GraphView").then((m) => ({ default: m.GraphView })));
+const GraphView = lazyNow(() => import("../../graph/GraphView").then((m) => m.GraphView));
 
 const TABLE = tableTab("");
 const TABS = ["all", "tasks", "board", "timeline", "captures", "graph"];
@@ -139,9 +139,7 @@ function Loaded({ path }: { path: string }) {
           {fixed && <ProjectView key={fixed} project={project} view={fixedView(overview, fixed)} onChange={(next) => void save(changeFixed(overview, fixed, next))} />}
           {current === "graph" && (
             <div className="kasten-overview-graph">
-              <Suspense fallback={<Wait view label="Opening the graph" />}>
-                <GraphView scope={scope} embedded />
-              </Suspense>
+              <GraphView waiting={<Wait view label="Opening the graph" />} scope={scope} embedded />
             </div>
           )}
           {table && <TableTab key={table.name} table={table} project={project} onChange={(next) => changeTable(table, next)} onDuplicate={() => duplicate(table)} onDelete={() => deleteTable(table.name)} />}
@@ -167,7 +165,7 @@ function End({ project, folder }: { project: NoteMeta; folder: string }) {
             {
               label: "New smart page",
               icon: <Icon name="code" className="size-4" />,
-              submenu: STARTERS.map((starter) => ({ label: starter.name, icon: <Icon name="code" className="size-4" />, onSelect: () => void import("../../smart/author/flows").then((m) => m.newSmartPage(starter.id, undefined, folder)) })),
+              onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
             },
           ]
         : []),

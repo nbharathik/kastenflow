@@ -66,6 +66,10 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "a step of update_elements, beside the add_slide it goes with",
     ),
     (
+        "grow_part",
+        "the + and - at a part in the editor; an assistant changes the part's texts",
+    ),
+    (
         "rearrange_slide",
         "a step of update_elements, beside the add_slide it goes with",
     ),
@@ -167,6 +171,10 @@ const LEFT_OUT: &[(&str, &str)] = &[
     (
         "set_deck_fonts",
         "a deck's font files are chosen in the editor's own dialog",
+    ),
+    (
+        "set_deck_language",
+        "the person says in Page setup which language the deck is in",
     ),
     (
         "add_mermaid",

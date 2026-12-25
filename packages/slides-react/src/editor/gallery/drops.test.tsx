@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { type JSX, useRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { HostImage } from "../host.ts";
+import { PAGE_BLOCKS_TYPE } from "../from-page/blocks.ts";
+import type { BlockTarget, HostImage } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
 import { IMAGE_MIME, droppedImage, startImageDrag } from "./drag.ts";
 import { useImageDrops } from "./drops.ts";
@@ -189,5 +190,40 @@ describe("filling a slot", () => {
     expect(coverCrop({ w: 400, h: 200 }, { w: 200, h: 100 })).toBeNull();
     expect(coverCrop({ w: 400, h: 200 }, { w: 201, h: 100 })).toBeNull();
     expect(coverCrop({ w: 0, h: 200 }, { w: 200, h: 100 })).toBeNull();
+  });
+});
+
+describe("blocks of a page over the slide", () => {
+  const blocks = { page: "plan.md", markdown: "Words of the page." };
+
+  it("marks the free place they would take, takes the mark away again, and puts them there", async () => {
+    const kit = await mountGallery({ images: [] });
+    render(<Page session={kit.session} />);
+    const page = screen.getByTestId("page");
+    const data = transfer({ [PAGE_BLOCKS_TYPE]: JSON.stringify(blocks), "text/plain": blocks.markdown });
+    dragAt("dragOver", page, data, 200, 200);
+    expect(page.querySelector(".ks-drop-place")).not.toBeNull();
+    dragAt("dragLeave", page, data);
+    expect(page.querySelector(".ks-drop-place")).toBeNull();
+    dragAt("drop", page, data, 200, 200);
+    await waitFor(() => expect(kit.session.slide.elements).toMatchObject([{ type: "text", source: { kind: "block", page: "plan.md" } }]));
+  });
+
+  it("marks the slot under the pointer for a block that the host drags", async () => {
+    let target: BlockTarget | undefined;
+    const kit = await mountGallery({ images: [], layout: "title-body", setup: (host) => Object.assign(host, { takeBlocks: (to: BlockTarget) => ((target = to), () => (target = undefined)) }) });
+    const view = render(<Page session={kit.session} />);
+    const page = screen.getByTestId("page");
+    page.getBoundingClientRect = () => ({ left: 0, top: 0, right: 960, bottom: 540, width: 960, height: 540, x: 0, y: 0, toJSON: () => null });
+    const body = kit.session.slide.elements.find((element) => element.placeholder === "body")!;
+    expect(target?.over(blocks, 480, 300)).toBe(true);
+    expect(page.querySelector(".ks-drop-hot")?.getAttribute("data-el")).toBe(body.id);
+    expect(target?.over(blocks, 2000, 300)).toBe(false);
+    act(() => target?.leave());
+    expect(page.querySelector(".ks-drop-hot")).toBeNull();
+    expect(target?.drop(blocks, 480, 300)).toBe(true);
+    await waitFor(() => expect(kit.session.slide.elements.find((element) => element.id === body.id)?.source).toMatchObject({ kind: "block" }));
+    view.unmount();
+    expect(target).toBeUndefined();
   });
 });

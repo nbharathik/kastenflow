@@ -20,22 +20,40 @@ const drawnLinks = (): void => {};
 /** How long after the last key the words are written to the slide. */
 export const WRITE_DELAY = 600;
 
+/** Words a slide would not take, by its id: they wait here, not in the box, so folding the notes or showing another slide does not lose them. */
+const refused = new WeakMap<EditorSession, Map<string, string>>();
+const waiting = (session: EditorSession): Map<string, string> => {
+  let words = refused.get(session);
+  if (!words) refused.set(session, (words = new Map()));
+  return words;
+};
+
+interface Props {
+  session: EditorSession;
+  slideId: string;
+  /** What the box holds, as it is typed. */
+  onWords?(markdown: string): void;
+  /** Escape was pressed; the words are written by then. */
+  onLeave(from: HTMLElement): void;
+}
+
 /**
  * The notes of one slide, written in like a page: bold shows bold and a list shows as a list, the way the presenter sees them, and
  * no Markdown marks show (the deck keeps them as Markdown all the same). What is typed stays here until it is written to the slide:
  * a moment after the last key, when the focus leaves, and when this editor goes away because another slide is shown.
  */
-export function NotesEditor({ session, slideId }: { session: EditorSession; slideId: string }): JSX.Element {
+export function NotesEditor({ session, slideId, onWords, onLeave }: Props): JSX.Element {
   const stored = useEditorValue(session, (state) => state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "");
-  const pending = useRef<string | null>(null);
+  const [held] = useState(() => waiting(session).get(slideId) ?? null);
+  const pending = useRef<string | null>(held);
   const timer = useRef<number | undefined>(undefined);
   const box = useRef<HTMLDivElement>(null);
   const seedBox = useRef<HTMLDivElement>(null);
   /** The Markdown the box shows now: what it was filled with, or what was typed since. */
   const shown = useRef<string | null>(null);
   // The notes drawn out of sight, then copied into the box: the box's own content is the person's, never React's.
-  const [seed, setSeed] = useState({ text: stored });
-  const [empty, setEmpty] = useState(stored === "");
+  const [seed, setSeed] = useState({ text: held ?? stored });
+  const [empty, setEmpty] = useState((held ?? stored) === "");
   const unfilled = useNews();
 
   const write = useCallback(() => {
@@ -44,11 +62,14 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
     const text = pending.current;
     if (text === null) return;
     pending.current = null;
+    waiting(session).delete(slideId);
     // A slide that has gone has no notes to write.
     if (!session.state.deck.slides.some((slide) => slide.id === slideId)) return;
     session.slides.setNotes(text, slideId);
     const written = session.state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "";
-    if (written !== text) pending.current = text;
+    if (written === text) return;
+    pending.current = text;
+    waiting(session).set(slideId, text);
   }, [session, slideId]);
 
   // Goes before the editor leaves, and before the session ends.
@@ -79,6 +100,7 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
     // Anything typed, even one space or an empty bullet, hides the hint.
     setEmpty(target.textContent === "" && !target.querySelector("li, h3, h4, blockquote, pre"));
     pending.current = text;
+    onWords?.(text);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(write, WRITE_DELAY);
   };
@@ -160,8 +182,7 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
           if (event.key !== "Escape") return;
           event.preventDefault();
           write();
-          const root = event.currentTarget.closest(".ks-editor") ?? document;
-          root.querySelector<HTMLElement>(".ks-stage")?.focus();
+          onLeave(event.currentTarget);
         }}
       />
       <div ref={seedBox} hidden aria-hidden="true">

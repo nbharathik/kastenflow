@@ -31,9 +31,6 @@ class FakeObserver {
 
 const PROPS: SmartFrameProps = { pagePath: "projects/trip/tracker.md", pageId: "01PAGE", title: "Tracker", height: 300, maxHeight: 500 };
 
-/** Puts a recorder on the window the frame holds now. A slow machine may give the frame a new window after it loads: the recorder follows it. */
-let rehook: (() => void) | null = null;
-
 /** Renders the frame on screen, with the app behind it faked, and gives the window the frame holds with its postMessage recorded. */
 async function mount(extra: Partial<SmartFrameProps> = {}, backend = new FakeBackend()) {
   FakeObserver.show(true);
@@ -46,14 +43,10 @@ async function mount(extra: Partial<SmartFrameProps> = {}, backend = new FakeBac
     return found;
   });
   const sent: unknown[] = [];
-  const recorded = new WeakSet<object>();
-  rehook = () => {
-    const held = frame.contentWindow;
-    if (!held || recorded.has(held)) return;
-    recorded.add(held);
-    vi.spyOn(held, "postMessage").mockImplementation(((message: unknown) => void sent.push(message)) as Window["postMessage"]);
-  };
-  rehook();
+  // jsdom gives the frame a new window when it gets round to loading the address, which a slow machine does in the middle of a test: here it keeps its first one.
+  const held = frame.contentWindow!;
+  vi.spyOn(held, "postMessage").mockImplementation(((message: unknown) => void sent.push(message)) as Window["postMessage"]);
+  Object.defineProperty(frame, "contentWindow", { configurable: true, get: () => (frame.isConnected ? held : null) });
   return { ...view, frame, sent, backend };
 }
 
@@ -62,7 +55,6 @@ const answersIn = (sent: unknown[]) => sent.filter((m) => typeof m === "object" 
 
 /** One message as the window hears it, from `source`. */
 function say(data: unknown, source: unknown) {
-  rehook?.();
   const event = new MessageEvent("message", { data });
   Object.defineProperty(event, "source", { value: source });
   act(() => void window.dispatchEvent(event));
@@ -99,17 +91,17 @@ describe("the frame", () => {
 
   it("is loaded from the smart scheme, from its own secret and the page's own id, and from nowhere else", async () => {
     const first = await mount();
-    expect(first.frame.getAttribute("src")).toBe(`smart://localhost/${first.backend.made[0]}/01PAGE/index.html`);
+    expect(first.frame.getAttribute("src")).toBe(`smart://localhost/${first.backend.made[0]}/door/01PAGE/index.html`);
     cleanup();
     const view = await mount({ entry: "views/overview.html", pageId: "01OTHER" });
-    expect(view.frame.getAttribute("src")).toBe(`smart://localhost/${view.backend.made[0]}/01OTHER/views/overview.html`);
+    expect(view.frame.getAttribute("src")).toBe(`smart://localhost/${view.backend.made[0]}/door/01OTHER/views/overview.html`);
     // Where a web view knows only http, the same address in its other form.
     cleanup();
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       convertFileSrc: (path: string, protocol: string) => `http://${protocol}.localhost/${encodeURIComponent(path)}`,
     };
     const windows = await mount();
-    expect(windows.frame.getAttribute("src")).toBe(`http://smart.localhost/${windows.backend.made[0]}/01PAGE/index.html`);
+    expect(windows.frame.getAttribute("src")).toBe(`http://smart.localhost/${windows.backend.made[0]}/door/01PAGE/index.html`);
     // A name with a slash, a dot or a space can never become more parts of the path.
     expect(frameUrl("f".repeat(64), "a/b", "x/../y z.html")).toMatch(/\/a%2Fb\/x\/\.\.\/y%20z\.html$/);
   });
@@ -302,6 +294,67 @@ describe("what the window hears", () => {
     fireEvent.load(frame);
     act(() => document.documentElement.setAttribute("data-theme", "dark"));
     return waitFor(() => expect(sent.at(-1)).toEqual({ event: "theme", theme: "dark" })).finally(() => document.documentElement.removeAttribute("data-theme"));
+  });
+});
+
+describe("a page that starts over and over", () => {
+  it("is taken out on the fourth load the door tells of, with its last error, and starts again when asked", async () => {
+    const backend = new FakeBackend();
+    backend.log = { records: [{ time: "2026-10-23T10:00:00Z", kind: "error", message: "too much recursion" }] };
+    const { container, frame } = await mount({}, backend);
+    const source = frame.contentWindow;
+    for (const loads of [1, 2, 3]) say({ event: "door", loads }, source);
+    expect(container.querySelector("iframe")).not.toBeNull();
+    say({ event: "door", loads: 4 }, source);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toContain("kept starting over");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("too much recursion"));
+    expect(backend.live.size).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+  });
+
+  it("is not stopped by anybody else's word", async () => {
+    const { container } = await mount();
+    for (const loads of [1, 2, 3, 4, 5]) say({ event: "door", loads }, window);
+    expect(container.querySelector("iframe")).not.toBeNull();
+  });
+});
+
+describe("a page that tries to leave its frame", () => {
+  it("is taken out, stays out when it is shown again, and starts only when a person asks", async () => {
+    const backend = new FakeBackend();
+    const { container, frame, unmount } = await mount({}, backend);
+    say({ event: "door", loads: 1, left: true }, frame.contentWindow);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("tried to open another address");
+    unmount();
+    const again = render(<SmartFrame {...PROPS} backend={backend} />);
+    FakeObserver.show(true);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(again.container.querySelector("iframe")).toBeNull();
+    expect(backend.made).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(again.container.querySelector("iframe")).not.toBeNull());
+  });
+
+  it("says so when the system would not show the page", async () => {
+    const { container, frame } = await mount();
+    say({ event: "door", loads: 0, refused: true }, frame.contentWindow);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("would not show the page");
+  });
+});
+
+describe("the page's settings", () => {
+  it("go with the greeting, and are sent as they change without loading the page again", async () => {
+    const backend = new FakeBackend();
+    const { frame, sent, rerender } = await mount({ settings: { tag: "book" } }, backend);
+    fireEvent.load(frame);
+    expect(sent[0]).toEqual({ event: "init", pageId: "01PAGE", theme: "light", settings: { tag: "book" } });
+    rerender(<SmartFrame {...PROPS} backend={backend} settings={{ tag: "film" }} />);
+    expect(sent.at(-1)).toEqual({ event: "settings", settings: { tag: "film" } });
+    expect(backend.made).toHaveLength(1);
   });
 });
 

@@ -4,8 +4,14 @@ import { fakeHost, flush, kitFiles, loadKit, type FakeHost, type Kit } from "./t
 
 const RAW = import.meta.glob<string>("./starters/*/*", { query: "?raw", import: "default", eager: true });
 const file = (slug: string, name: string): string => RAW[`./starters/${slug}/${name}`] ?? "";
-const SLUGS = ["dashboard", "tracker", "gallery", "map", "timeline"];
-const TAGS: Record<string, string> = { dashboard: "tracked", tracker: "deadline", gallery: "picture", map: "place", timeline: "event" };
+const TAGS: Record<string, string> = {
+  dashboard: "tracked", tracker: "deadline", gallery: "picture", map: "place", timeline: "event",
+  habits: "habit", countdown: "countdown", reading: "book", board: "task", calendar: "event", progress: "goal", focus: "focus", week: "event",
+};
+const SLUGS = Object.keys(TAGS);
+/** The ones that have something to show without a single note. */
+const ALWAYS = ["calendar", "focus", "week"];
+const WITH_EMPTY = SLUGS.filter((s) => !ALWAYS.includes(s));
 
 const isoIn = (days: number): string => {
   const d = new Date();
@@ -40,6 +46,24 @@ const NOTES: Record<string, unknown[]> = {
     { id: "b", title: "Build", props: { date: isoIn(2), end: isoIn(20), lane: "Make" } },
     { id: "c", title: "Launch", props: { date: isoIn(40), announced: false, lane: "Make" } },
   ],
+  habits: [
+    { id: "a", title: "Read", props: { days: [isoIn(-2), isoIn(-1)] } },
+    { id: "b", title: "Walk", props: {} },
+  ],
+  countdown: [
+    { id: "a", title: "Holiday", props: { date: isoIn(12) } },
+    { id: "b", title: "Party", props: { date: isoIn(3) } },
+    { id: "c", title: "Over", props: { date: isoIn(-3) } },
+  ],
+  reading: [
+    { id: "a", title: "Dune", props: { status: "Reading", page: 100, pages: 400 } },
+    { id: "b", title: "Emma", props: {} },
+  ],
+  board: [
+    { id: "a", title: "Plan", props: { status: "doing" } },
+    { id: "b", title: "Ship", props: { status: "Blocked" } },
+  ],
+  progress: [{ id: "a", title: "Books", props: { now: 3, goal: 12 } }],
 };
 
 let kit: Kit;
@@ -50,7 +74,7 @@ const scriptsOf = (html: string) => Array.from(new DOMParser().parseFromString(h
 const kitFilesOf = (slug: string) => scriptsOf(file(slug, "index.html")).filter((s) => s.startsWith("smart://kit/1/")).map((s) => s.replace("smart://kit/1/", ""));
 
 /** Open a starter the way the app would: its markup, the kit scripts it lists, a bridge, then its own script. */
-async function open(slug: string, notes: unknown[] | "fail") {
+async function open(slug: string, notes: unknown[] | "fail", settings: Record<string, unknown> = {}) {
   document.body.innerHTML = new DOMParser().parseFromString(file(slug, "index.html"), "text/html").body.innerHTML;
   kit = loadKit(kitFilesOf(slug));
   host = fakeHost({
@@ -59,7 +83,11 @@ async function open(slug: string, notes: unknown[] | "fail") {
       return notes;
     },
   });
-  (window as unknown as { kasten: unknown }).kasten = kit.createBridge({ transport: host.transport });
+  host.on("update", { status: "done" });
+  host.on("createNote", { status: "done" });
+  host.on("tasks", []);
+  kit.start({ transport: host.transport, captureErrors: false });
+  host.emit({ event: "init", pageId: "p", theme: "light", settings });
   (0, eval)(file(slug, "app.js"));
   await flush();
 }
@@ -74,7 +102,7 @@ beforeEach(() => {
 
 describe.each(SLUGS)("starter %s: files", (slug) => {
   it("has a manifest, a page, a script and a Markdown body", () => {
-    for (const name of ["smart.yaml", "index.html", "app.js", "page.md"]) expect(file(slug, name).length, name).toBeGreaterThan(0);
+    for (const name of ["smart.yaml", "index.html", "app.js", "page.md", "preview.svg"]) expect(file(slug, name).length, name).toBeGreaterThan(0);
     const yaml = file(slug, "smart.yaml");
     expect(yaml).toMatch(/^version: 1$/m);
     expect(yaml).toMatch(/^title: \S/m);
@@ -83,6 +111,15 @@ describe.each(SLUGS)("starter %s: files", (slug) => {
     expect(Number(/^ {2}height: (\d+)$/m.exec(yaml)?.[1])).toBeLessThanOrEqual(1200);
     expect(file(slug, "page.md")).toMatch(/^# \S/);
     expect(file(slug, "page.md")).toContain(`#${TAGS[slug]}`);
+  });
+
+  it("has a title, a tag and a colour a person can change, and a small picture for the gallery", () => {
+    const yaml = file(slug, "smart.yaml");
+    for (const type of ["text", "tag", "color"]) expect(yaml).toMatch(new RegExp(`type: ${type}\\b`));
+    expect(yaml).toMatch(new RegExp(`type: tag, default: ${TAGS[slug]} `));
+    expect(file(slug, "index.html")).toContain('data-setting="title"');
+    expect(file(slug, "preview.svg").length).toBeLessThanOrEqual(4096);
+    expect(file(slug, "preview.svg")).not.toMatch(/<(?:text|script|image|foreignObject)|#[0-9a-f]{3}|https?:(?!\/\/www\.w3\.org)/i);
   });
 
   it("loads only kit files that exist, in an order that works, plus its own script", () => {
@@ -102,7 +139,7 @@ describe.each(SLUGS)("starter %s: files", (slug) => {
   it("hard-codes no data, no colours, no network and no internal names", () => {
     const all = ["smart.yaml", "index.html", "app.js", "page.md"].map((n) => file(slug, n)).join("\n");
     const code = file(slug, "app.js");
-    expect(code.split("\n").length).toBeLessThan(400);
+    expect(code.split("\n").length).toBeLessThan(250);
     expect(code).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket|https?:\/\//);
     expect(all).not.toMatch(/#[0-9a-fA-F]{6}\b|\brgba?\(|\bhsla?\(/);
     expect(all).not.toMatch(/\bdev\/|\bADR\b|milestone/i);
@@ -117,14 +154,22 @@ describe.each(SLUGS)("starter %s: live notes", (slug) => {
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it("says in one line how to add data when there is none", async () => {
+  it.runIf(WITH_EMPTY.includes(slug))("says in one line how to add data when there is none", async () => {
     await open(slug, []);
     const empty = document.getElementById("empty")!;
     expect(empty.hidden).toBe(false);
     expect(empty.getAttribute("role")).toBe("status");
     expect(empty.textContent).toContain(`#${TAGS[slug]}`);
     expect(empty.textContent!.split("\n")).toHaveLength(1);
+  });
+
+  it("follows the tag a person picked, and starts over when it changes", async () => {
+    await open(slug, []);
     expect(host.ofKind("watch")[0].args.query).toEqual({ tag: TAGS[slug] });
+    host.emit({ event: "settings", settings: { tag: "other", title: "Mine" } });
+    await flush();
+    expect(host.ofKind("watch").map((m) => m.args.query.tag)).toEqual([TAGS[slug], "other"]);
+    expect(document.querySelector("h1")!.textContent).toBe("Mine");
   });
 
   it("says plainly when the notes cannot be read", async () => {
@@ -135,7 +180,7 @@ describe.each(SLUGS)("starter %s: live notes", (slug) => {
     expect(empty.textContent).toContain("Could not read your notes");
   });
 
-  it("hides the empty line once there are notes, and goes back to it when they are gone", async () => {
+  it.runIf(WITH_EMPTY.includes(slug))("hides the empty line once there are notes, and goes back to it when they are gone", async () => {
     await open(slug, NOTES[slug]!);
     expect(document.getElementById("empty")!.hidden).toBe(true);
     await pushNotes([]);
@@ -232,5 +277,73 @@ describe("starter timeline: content", () => {
     expect(q(".kit-tl-today")).toHaveLength(1);
     await pushNotes([NOTES.timeline![0]]);
     expect(q(".kit-tl-item")).toHaveLength(1);
+  });
+});
+
+describe("starters that change notes", () => {
+  it("habits: a tick is kept in the note's days, at once on the page, and a second one is not lost", async () => {
+    await open("habits", NOTES.habits!, { days: 7 });
+    const row = q("tbody tr")[0]!;
+    expect(row.querySelector(".streak")!.textContent).toBe("2 days");
+    const boxes = Array.from(row.querySelectorAll<HTMLElement>(".day"));
+    boxes[6]!.click();
+    boxes[0]!.click();
+    expect(row.querySelector(".streak")!.textContent).toBe("3 days");
+    await flush();
+    await flush();
+    expect(host.ofKind("update").map((m) => m.args)).toEqual([
+      { id: "a", props: { days: [isoIn(-2), isoIn(-1), isoIn(0)] } },
+      { id: "a", props: { days: [isoIn(-6), isoIn(-2), isoIn(-1), isoIn(0)] } },
+    ]);
+  });
+
+  it("habits: a tick kept for review is taken back and says so", async () => {
+    await open("habits", NOTES.habits!);
+    host.on("update", { status: "pending_review" });
+    const last = () => q("tbody tr")[1]!.querySelectorAll<HTMLElement>(".day")[13]!;
+    last().click();
+    expect(last().getAttribute("aria-pressed")).toBe("true");
+    await flush();
+    await flush();
+    expect(last().getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector(".kit-say")!.textContent).toContain("review");
+  });
+
+  it("the empty state makes the first note, with its tag", async () => {
+    await open("reading", [], { tag: "novel" });
+    (document.querySelector(".kit-add button") as HTMLElement).click();
+    expect(host.ofKind("createNote")[0].args).toEqual({ title: "The next good book", props: { status: "To read" }, tags: ["novel"] });
+  });
+
+  it("board: columns come from the settings, and moving a card sets its status", async () => {
+    await open("board", NOTES.board!, { columns: "To do, Doing" });
+    expect(Array.from(q("section.kit-kb-col")).map((s) => s.getAttribute("aria-label"))).toEqual(["To do, 0 cards", "Doing, 1 card", "Other, 1 card"]);
+    const menu = document.querySelector<HTMLSelectElement>(".kit-kb-card select")!;
+    menu.value = "To do";
+    menu.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(host.ofKind("update")[0].args).toEqual({ id: "a", props: { status: "To do" } });
+  });
+
+  it("countdown: shows the next day large, and a day from the settings with no note", async () => {
+    await open("countdown", NOTES.countdown!);
+    expect(document.querySelector(".next .name")!.textContent).toBe("Party");
+    expect(texts(".rest li span:first-child")).toEqual(["Holiday"]);
+    await open("countdown", [], { date: isoIn(1) });
+    expect(document.querySelector(".count")!.textContent).toBe("1day");
+  });
+
+  it("week: a to-do is ticked by its place among its note's to-dos", async () => {
+    await open("week", []);
+    host.on("tasks", [
+      { id: "n", path: "a.md", line: 9, done: false, text: "Second", due: isoIn(0) },
+      { id: "n", path: "a.md", line: 4, done: true, text: "First" },
+    ]);
+    window.dispatchEvent(new Event("focus"));
+    await flush();
+    const box = document.querySelector<HTMLInputElement>(".things input")!;
+    expect(box.getAttribute("aria-label")).toBe("Second");
+    box.click();
+    expect(host.ofKind("toggleTodo")[0].args).toEqual({ id: "a.md", index: 1 });
   });
 });

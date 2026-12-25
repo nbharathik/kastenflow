@@ -14,6 +14,8 @@ import type { Node } from "@milkdown/kit/prose/model";
 import type { Decoration, EditorView, NodeView } from "@milkdown/kit/prose/view";
 import { $view } from "@milkdown/kit/utils";
 
+import { isDay, linkWords } from "../../../../lib/dates";
+import { onNewDay } from "../../../../lib/use-today";
 import { findLink, foundPage, isBoardTarget, isDatabaseTarget, isDeckTarget, isDiagramTarget, isFileTarget, linkHowOf, linksOf, parseWikiTarget, retarget, type PageLink } from "../links";
 import type { Popover } from "../ui/popover";
 import { el, withGlyph } from "../ui/dom";
@@ -22,12 +24,18 @@ import { BoardEmbed } from "./board-embed";
 import { DatabaseEmbed } from "./database-embed";
 import { DeckEmbed } from "./deck-embed";
 import { DiagramEmbed } from "./diagram-embed";
-import { EmbedCard } from "./embed-view";
+import { closeCalendar, dayOfLink, drawDay, goToDay, onOpenDay, redateLink, toggleCalendar, undrawDay } from "./date-mention";
+import { EmbedCard, redrawDays } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
+import { OPEN_LINK, type ClickKeys } from "./link-here";
 import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
 import { viewInHeading } from "../project-view";
+import { isTickable } from "../pick-links/tickable";
 import { wikiLinkSchema } from "../wikilink";
+
+/** Stops the watch that draws the days again when another begins; it runs while there are mentions. */
+let stopDays: (() => void) | null = null;
 
 /** Live mentions, so they can show pages created after they were drawn. */
 const views = new Set<WikiLinkView>();
@@ -56,6 +64,8 @@ class WikiLinkView implements NodeView {
   private diagram: DiagramEmbed | null = null;
   private projectView: ProjectViewEmbed | null = null;
   private chooser: Popover | null = null;
+  /** What the mention shows now; null while it shows nothing, or something in place. */
+  private shown: string | null = null;
 
   constructor(
     private node: Node,
@@ -63,6 +73,8 @@ class WikiLinkView implements NodeView {
     private aloneOnLine: boolean,
     private readonly view?: EditorView,
     private readonly getPos?: () => number | undefined,
+    /** It is a checkbox now, while links are picked. */
+    private tickable = false,
   ) {
     this.dom = el("span", "kasten-mention", { contentEditable: "false" });
     this.dom.addEventListener("mousedown", (event) => {
@@ -90,6 +102,8 @@ class WikiLinkView implements NodeView {
     };
     this.dom.addEventListener("click", clicked);
     this.dom.addEventListener("auxclick", clicked);
+    // Alt+Enter with the cursor at the link, or the palette (open-link.ts).
+    this.dom.addEventListener(OPEN_LINK, (event) => this.follow((event as CustomEvent<ClickKeys>).detail));
     // A right-click shows the Open menu for the file the link names; on a page
     // or deck shown in place, from its header only.
     this.dom.addEventListener("contextmenu", (event) => {
@@ -97,8 +111,33 @@ class WikiLinkView implements NodeView {
       const path = this.vaultPath();
       if (path && linksOf(this.ctx).openMenu?.(event, path)) event.preventDefault();
     });
+    onOpenDay(this.dom, () => this.pickDay());
     this.render();
     views.add(this);
+    stopDays ??= onNewDay(() => views.forEach((each) => each.newDay()));
+  }
+
+  /** The day the link is, when it shows as one. */
+  private day(): string | null {
+    return this.node.attrs.embed ? null : dayOfLink(String(this.node.attrs.value));
+  }
+
+  /** Another day has begun: "Tomorrow" is now "Today". */
+  newDay(): void {
+    if (isDay(parseWikiTarget(String(this.node.attrs.value)).title)) this.render();
+    if (this.card) redrawDays(this.dom);
+  }
+
+  /** Opens the calendar on a day in a page that can be written; false for any other link. */
+  private pickDay(): boolean {
+    const [day, view, value] = [this.day(), this.view, String(this.node.attrs.value)];
+    if (!day || !view?.editable) return false;
+    toggleCalendar(this.dom, day, {
+      pick: (next) => redateLink(view, this.getPos?.(), value, next),
+      open: (how) => goToDay(linksOf(this.ctx), day, how),
+      focus: () => view.focus(),
+    });
+    return true;
   }
 
   refresh(scope?: MentionScope): void {
@@ -117,6 +156,11 @@ class WikiLinkView implements NodeView {
 
   destroy(): void {
     views.delete(this);
+    closeCalendar(this.dom);
+    if (views.size === 0) {
+      stopDays?.();
+      stopDays = null;
+    }
     this.chooser?.close();
     this.board?.destroy();
     this.database?.destroy();
@@ -129,8 +173,10 @@ class WikiLinkView implements NodeView {
 
   update(node: Node, decorations: readonly Decoration[]): boolean {
     if (node.type !== this.node.type) return false;
+    if (node.attrs.value !== this.node.attrs.value) closeCalendar(this.dom);
     this.node = node;
     this.aloneOnLine = isAlone(decorations);
+    this.tickable = isTickable(decorations);
     this.render();
     return true;
   }
@@ -148,10 +194,11 @@ class WikiLinkView implements NodeView {
 
   /** Opens the linked page: Ctrl or Cmd for a new tab, Shift for the side
    * stack, Alt for a split. */
-  private follow(event: MouseEvent): void {
+  private follow(event: ClickKeys): void {
     const links = linksOf(this.ctx);
     const { title, heading } = parseWikiTarget(String(this.node.attrs.value));
     const how = linkHowOf(event);
+    if (how === "here" && this.pickDay()) return;
     // A project's view opens in its project.
     const view = viewInHeading(heading);
     if (view && links.openProjectView) return links.openProjectView(title, view, how);
@@ -168,7 +215,8 @@ class WikiLinkView implements NodeView {
       return;
     }
     const page = foundPage(found);
-    if (page || !links.create) go(page?.path ?? title);
+    // A day needs no page: the journal shows it, and makes nothing by being looked at.
+    if (page || !links.create || isDay(title)) go(page?.path ?? title);
     else void links.create(title, true);
   }
 
@@ -228,6 +276,7 @@ class WikiLinkView implements NodeView {
     const value = String(this.node.attrs.value);
     const embed = Boolean(this.node.attrs.embed);
     const kind = this.kind(value, embed);
+    undrawDay(this.dom);
     // Whatever drew the link before goes away when it now shows another way.
     if (kind !== "board" && this.board) {
       this.board.destroy();
@@ -254,8 +303,12 @@ class WikiLinkView implements NodeView {
       this.card = null;
     }
     if (kind !== "mention") {
+      this.shown = null;
       this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
       this.dom.title = "";
+      // What is shown in place has buttons and a name of its own.
+      this.dom.removeAttribute("role");
+      this.dom.removeAttribute("aria-label");
       this.dom.dataset.wikiLink = value;
     }
     if (kind === "board") {
@@ -279,29 +332,47 @@ class WikiLinkView implements NodeView {
       return this.projectView.render(value);
     }
     if (kind === "page") {
-      this.card ??= new EmbedCard(this.dom, this.ctx);
+      this.card ??= new EmbedCard(this.dom, this.ctx, this.view);
       return this.card.render(value);
     }
     const target = parseWikiTarget(value);
+    const day = this.day();
+    if (day) {
+      this.dom.dataset.wikiLink = value;
+      return drawDay(this.dom, day, target.alias);
+    }
     const file = fileMention(linksOf(this.ctx), target.title);
     const found = file ? (file.found ? { page: { title: file.title, icon: file.icon } } : null) : findLink(linksOf(this.ctx), target.title);
     const page = foundPage(found);
     const choices = found && "choices" in found ? found.choices : null;
-    const shown = page?.title ?? choices?.[0]?.title ?? (file ? file.title : target.title);
+    // A place on a day's page, or the day shown in place.
+    const named = isDay(target.title) ? linkWords(target.title) : null;
+    const shown = named ?? page?.title ?? choices?.[0]?.title ?? (file ? file.title : target.title);
     const label = target.alias || (target.heading ? `${shown} › ${target.heading}` : shown);
     const block = !embed && !file && this.alone();
-    this.dom.className = `kasten-mention${block ? " is-block" : ""}${found ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
-    this.dom.title = page ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    const className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
+    const tip = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
+    // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
+    const now = JSON.stringify([className, tip, value, glyph, label]);
+    if (now === this.shown) return;
+    this.shown = now;
+    this.dom.className = className;
+    this.dom.title = tip;
     this.dom.dataset.wikiLink = value;
-    const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
+      // Where it goes, for the open button that shows on it (shell/open-button).
+      this.dom.dataset.linkPath = file?.path ?? page?.path ?? "";
+      this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
+    this.dom.setAttribute("aria-label", label);
+    const icon = withGlyph(el("span", "kasten-mention-icon"), glyph, block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
     if (!block) return void this.dom.replaceChildren(icon, title);
-    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "A new page. Click to start it" })];
-    this.dom.replaceChildren(icon, title, ...hint, withGlyph(el("span", "kasten-page-block-open"), "icon:arrow-up-right", 15));
+    const hint = found || named ? [] : [el("span", "kasten-page-block-hint", { textContent: "New page" })];
+    this.dom.replaceChildren(icon, title, ...hint);
   }
 }
 
 export const wikiLinkView = $view(
   wikiLinkSchema.node,
-  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos),
+  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos, isTickable(decorations)),
 );

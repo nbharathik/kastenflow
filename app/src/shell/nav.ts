@@ -43,7 +43,7 @@ export const NAV: readonly NavItem[] = [
   { id: "slides", label: "Slides", icon: "present", group: "think" },
   { id: "graph", label: "Graph", icon: "graph", group: "think" },
   { id: "projects", label: "Projects", icon: "project", group: "organise" },
-  { id: "library", label: "Card Library", icon: "library", group: "organise" },
+  { id: "library", label: "All notes", icon: "library", group: "organise" },
   { id: "tags", label: "Tag Database", icon: "tag", group: "organise" },
   { id: "collections", label: "Collections", icon: "filter", group: "organise" },
   { id: "tasks", label: "Tasks", icon: "tasks", group: "organise" },
@@ -53,6 +53,7 @@ export const NAV: readonly NavItem[] = [
   { id: "references", label: "References", icon: "book", group: "organise" },
   { id: "skills", label: "Skills", icon: "wand", group: "tools" },
   { id: "chat", label: "Chat", icon: "chat", group: "tools" },
+  { id: "agents", label: "Agents", icon: "agent", group: "tools" },
   // Only once the browser is turned on in Settings.
   { id: "browser", label: "Browser", icon: "globe", group: "tools", available: () => useBrowserPrefs.getState().enabled },
   // Only once something is on the web.
@@ -60,6 +61,8 @@ export const NAV: readonly NavItem[] = [
   { id: "import", label: "Import", icon: "import", group: "tools" },
   { id: "history", label: "History", icon: "history", group: "tools" },
   { id: "trash", label: "Trash", icon: "trash", group: "tools" },
+  // Opened by its key and from the palette, and not listed: the sidebar has a Search of its own at its top.
+  { id: "search", label: "Search", icon: "search", group: "tools", available: () => false },
   // Only while agent proposals wait.
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];

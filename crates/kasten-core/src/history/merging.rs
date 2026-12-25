@@ -2,7 +2,9 @@
 //! changed the vault. What git joins cleanly stays as it joined it; every
 //! clash is settled so that nothing either side wrote is lost:
 //!
-//! - text is merged line by line, a note's `updated` taking the later time;
+//! - text is merged line by line, a note's frontmatter key by key
+//!   (`merge_note`);
+//! - a phone's capture both computers took in stands once (`twice`);
 //! - an edit wins over a delete;
 //! - when both changed the same lines, or a file can't be merged, this
 //!   computer's version stays and the other's is kept beside it as a copy,
@@ -17,8 +19,8 @@ use git2::{DiffOptions, IndexEntry, IndexTime, Oid, Repository};
 
 use super::{Actor, History, full_message, locks::Writing, signature};
 use crate::error::{Error, Result};
-use crate::frontmatter::{Front, join, key_blocks, set_key, split, yaml_ok};
-use crate::merge::merge3;
+use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
+use crate::merge_note::{breaks, merge_text};
 use crate::ops::eol_of;
 
 /// How one clashing path is settled.
@@ -54,72 +56,6 @@ pub(crate) struct Joined {
 /// set aside: the vault's settings, and tag schemas.
 fn set_aside(path: &str) -> bool {
     path.starts_with(".kasten/") || (path.starts_with("tags/") && path.ends_with(".yaml"))
-}
-
-/// The value of a note's `updated` key, if it has one.
-fn updated(text: &str) -> Option<String> {
-    key_blocks(split(text).prefix)
-        .into_iter()
-        .find(|(key, _)| key == "updated")
-        .and_then(|(_, block)| {
-            let value = block.split_once(':')?.1.trim();
-            Some(value.trim_matches(['"', '\'']).to_owned())
-        })
-}
-
-/// `text` with its `updated` set to `when`.
-fn with_updated(text: &str, when: &str) -> String {
-    let parts = split(text);
-    let eol = eol_of(text);
-    join(
-        &set_key(parts.prefix, "updated", Some(when), eol),
-        parts.body,
-        eol,
-    )
-}
-
-/// Merges text line by line, or None when both sides changed the same
-/// lines or the result would not read as its kind of file.
-fn merge_text(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> Option<Vec<u8>> {
-    // Joined item by item, so neither computer loses sight of what is on the web.
-    if path == crate::publish::RECORD_PATH {
-        return crate::publish::record::merged(base.unwrap_or_default(), ours, theirs);
-    }
-    let base = std::str::from_utf8(base.unwrap_or_default()).ok()?;
-    let (mut ours, mut theirs) = (
-        std::str::from_utf8(ours).ok()?.to_owned(),
-        std::str::from_utf8(theirs).ok()?.to_owned(),
-    );
-    if crate::note_name::is_note(path)
-        && let (Some(a), Some(b)) = (updated(&ours), updated(&theirs))
-        && a != b
-    {
-        // Every edit touches `updated`: the later time stands for both.
-        // Written in two places, they are compared as moments.
-        let moment = |stamp: &str| crate::days::moment(Some(stamp));
-        let later = if (moment(&a), &a) >= (moment(&b), &b) {
-            a
-        } else {
-            b
-        };
-        ours = with_updated(&ours, &later);
-        theirs = with_updated(&theirs, &later);
-    }
-    let merged = merge3(base, &ours, &theirs)?;
-    let reads = if crate::note_name::is_note(path) {
-        yaml_ok(split(&merged).prefix)
-    } else if path.ends_with(".canvas") || path.ends_with(".deck") || path.ends_with(".json") {
-        serde_json::from_str::<serde_json::Value>(&merged).is_ok()
-    } else if path.ends_with(".yaml") || path.ends_with(".yml") {
-        serde_saphyr::from_str::<crate::loose::Loose>(&merged).is_ok()
-    } else if path.ends_with(crate::diagrams::EXT) {
-        crate::diagrams::check_xml(&merged).is_ok()
-    } else if path.ends_with(crate::diagrams::SIDECAR_EXT) {
-        crate::diagrams::check_svg(&merged).is_ok()
-    } else {
-        true
-    };
-    reads.then(|| merged.into_bytes())
 }
 
 /// `path` with ` (<label>)` before its extension, numbered past any taken.
@@ -201,7 +137,7 @@ pub(crate) fn settle(
 }
 
 /// Adds `bytes` to `index` at `path` as a file with `mode`.
-fn add_blob(
+pub(super) fn add_blob(
     repo: &Repository,
     index: &mut git2::Index,
     path: &str,
@@ -232,40 +168,40 @@ pub(super) fn trashed_from(path: &str) -> Option<&str> {
     (!when.is_empty() && !from.is_empty()).then_some(from)
 }
 
-/// A note this computer put in the trash while the other computer edited
-/// it: git follows the move into `.trash/` with the edit, and here the
-/// note comes back out, edit and all, since an edit wins over a delete.
-fn untrash_edited(
+/// Notes git joined cleanly into frontmatter that no longer reads, as when
+/// each side added the same key at another place, are merged by their keys
+/// instead. What even that can't join stays as git joined it: every line of
+/// both is there.
+fn mend_keys(
     repo: &Repository,
     index: &mut git2::Index,
-    (base, ours, theirs): (git2::Tree<'_>, git2::Tree<'_>, git2::Tree<'_>),
+    (base, ours, theirs): (&git2::Tree<'_>, &git2::Tree<'_>, &git2::Tree<'_>),
 ) -> Result<()> {
-    let diff = repo.diff_tree_to_tree(Some(&base), Some(&theirs), None)?;
-    let edited: Vec<String> = diff
-        .deltas()
-        .filter(|d| d.status() == git2::Delta::Modified)
-        .filter_map(|d| d.new_file().path())
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
-        .filter(|p| !p.starts_with(".trash/"))
-        .collect();
-    for path in edited {
-        if index.get_path(Path::new(&path), 0).is_some() || ours.get_path(Path::new(&path)).is_ok()
-        {
+    let changed = |side: &git2::Tree<'_>| -> Result<BTreeSet<String>> {
+        let diff = repo.diff_tree_to_tree(Some(base), Some(side), None)?;
+        Ok(diff
+            .deltas()
+            .filter(|d| d.status() == git2::Delta::Modified)
+            .filter_map(|d| d.new_file().path())
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .filter(|p| crate::note_name::is_note(p))
+            .collect())
+    };
+    let bytes = |tree: &git2::Tree<'_>, path: &str| -> Result<Vec<u8>> {
+        let id = tree.get_path(Path::new(path))?.id();
+        Ok(repo.find_blob(id)?.content().to_vec())
+    };
+    for path in changed(ours)?.intersection(&changed(theirs)?) {
+        let Some(entry) = index.get_path(Path::new(path), 0) else {
+            continue;
+        };
+        let (o, t) = (bytes(ours, path)?, bytes(theirs, path)?);
+        let joined = repo.find_blob(entry.id)?.content().to_vec();
+        if breaks(&o) || breaks(&t) || !breaks(&joined) {
             continue;
         }
-        // The latest trashing of this very path: `.trash/<when>/<path>`.
-        let trashed = index
-            .iter()
-            .map(|e| (String::from_utf8_lossy(&e.path).into_owned(), e))
-            .filter(|(p, _)| trashed_from(p) == Some(path.as_str()))
-            .last();
-        if let Some((from, entry)) = trashed {
-            index.remove_path(Path::new(&from))?;
-            index.add(&IndexEntry {
-                flags: u16::try_from(path.len().min(0xfff)).unwrap_or(0xfff),
-                path: path.into_bytes(),
-                ..entry
-            })?;
+        if let Some(merged) = merge_text(path, Some(&bytes(base, path)?), &o, &t) {
+            add_blob(repo, index, path, &merged, entry.mode)?;
         }
     }
     Ok(())
@@ -305,7 +241,10 @@ impl History {
         let (o, t) = (Oid::from_str(ours)?, Oid::from_str(theirs)?);
         let base = repo.merge_base(o, t)?;
         let tree = |id: Oid| repo.find_commit(id).and_then(|c| c.tree());
-        let mut index = repo.merge_trees(&tree(base)?, &tree(o)?, &tree(t)?, None)?;
+        let base_tree = tree(base)?;
+        let (our_tree, their_tree) =
+            super::twice::apart(&repo, (o, t), (&base_tree, tree(o)?, tree(t)?))?;
+        let mut index = repo.merge_trees(&base_tree, &our_tree, &their_tree, None)?;
         let conflicts: Vec<git2::IndexConflict> =
             index.conflicts()?.collect::<std::result::Result<_, _>>()?;
         let entry_path = |e: &Option<IndexEntry>| {
@@ -369,8 +308,9 @@ impl History {
                 }
             }
         }
-        untrash_edited(&repo, &mut index, (tree(base)?, tree(o)?, tree(t)?))?;
-        super::untrash::untrash_projects(&mut index, &tree(base)?)?;
+        mend_keys(&repo, &mut index, (&base_tree, &our_tree, &their_tree))?;
+        super::untrash::untrash_edited(&repo, &mut index, (&base_tree, &our_tree, &their_tree))?;
+        super::untrash::untrash_projects(&mut index, &base_tree)?;
         joined.tree = index.write_tree_to(&repo)?.to_string();
         Ok(joined)
     }
@@ -389,6 +329,7 @@ impl History {
             Oid::from_str(from)?,
             message,
         )?;
+        Self::guard_follow(&repo, Some(Oid::from_str(from)?), Oid::from_str(to)?);
         Ok(())
     }
 
@@ -420,6 +361,7 @@ impl History {
             &tree,
             &[&o, &t],
         )?;
+        Self::guard_follow(&repo, Some(o.id()), id);
         Ok(id.to_string())
     }
 
@@ -479,181 +421,5 @@ pub(crate) fn unrelated() -> Error {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const NOTE: &str =
-        "---\nid: A1\ntitle: Plan\nupdated: 2026-09-23T10:00:00Z\n---\nOne\nTwo\nThree\n";
-
-    #[test]
-    fn a_trashed_file_is_known_by_its_whole_path() {
-        assert_eq!(
-            trashed_from(".trash/20260928T101500Z/notes/a.md"),
-            Some("notes/a.md")
-        );
-        // A deeper file that only ends the same is another file.
-        assert_ne!(
-            trashed_from(".trash/20260928T101500Z/old/notes/a.md"),
-            Some("notes/a.md")
-        );
-        assert_eq!(trashed_from("notes/a.md"), None);
-        assert_eq!(trashed_from(".trash/a.md"), None);
-    }
-
-    fn settle_here(path: &str, base: &str, ours: &str, theirs: &str) -> Settled {
-        let mut n = 0;
-        settle(
-            path,
-            Some(base.as_bytes()),
-            Some(ours.as_bytes()),
-            Some(theirs.as_bytes()),
-            "from other computer 2026-09-28 10-20",
-            &|p| p == "plan (from other computer 2026-09-28 10-20).md",
-            &mut || {
-                n += 1;
-                format!("NEW{n}")
-            },
-        )
-    }
-
-    #[test]
-    fn edits_to_other_lines_merge_with_the_later_update_time() {
-        let ours = NOTE.replace("One", "Uno").replace("10:00", "11:00");
-        let theirs = NOTE.replace("Three", "Tres").replace("10:00", "12:00");
-        let Settled::Keep(Some(merged)) = settle_here("plan.md", NOTE, &ours, &theirs) else {
-            panic!("not merged");
-        };
-        let merged = String::from_utf8(merged).unwrap();
-        assert!(merged.contains("Uno\nTwo\nTres\n"), "{merged}");
-        assert!(merged.contains("updated: 2026-09-23T12:00:00Z"), "{merged}");
-    }
-
-    #[test]
-    fn edits_to_the_same_lines_keep_a_copy_with_its_own_title_and_id() {
-        let ours = NOTE.replace("Two", "Mine");
-        let theirs = NOTE.replace("Two", "Yours");
-        let Settled::Copy {
-            ours: kept,
-            copy,
-            theirs: other,
-        } = settle_here("plan.md", NOTE, &ours, &theirs)
-        else {
-            panic!("no copy");
-        };
-        assert_eq!(kept, ours.as_bytes());
-        assert_eq!(copy, "plan (from other computer 2026-09-28 10-20 2).md");
-        let other = String::from_utf8(other).unwrap();
-        assert!(other.contains("Yours"));
-        assert!(other.contains("id: NEW1"), "{other}");
-        assert!(
-            other.contains("title: Plan (from other computer 2026-09-28 10-20)"),
-            "{other}"
-        );
-    }
-
-    #[test]
-    fn an_edit_wins_over_a_delete_either_way() {
-        let edited = NOTE.replace("Two", "Still here");
-        for (ours, theirs) in [
-            (Some(edited.as_bytes()), None),
-            (None, Some(edited.as_bytes())),
-        ] {
-            let settled = settle(
-                "plan.md",
-                Some(NOTE.as_bytes()),
-                ours,
-                theirs,
-                "x",
-                &|_| false,
-                &mut String::new,
-            );
-            assert_eq!(settled, Settled::Keep(Some(edited.clone().into_bytes())));
-        }
-    }
-
-    #[test]
-    fn settings_and_schemas_that_clash_are_set_aside() {
-        let base = "name: Vault\n";
-        match settle_here(
-            ".kasten/config.yaml",
-            base,
-            "name: Desk\n",
-            "name: Laptop\n",
-        ) {
-            Settled::Aside {
-                ours,
-                aside,
-                theirs,
-            } => {
-                assert_eq!(ours, b"name: Desk\n");
-                assert_eq!(aside, ".kasten/conflicts/202609281020/.kasten/config.yaml");
-                assert_eq!(theirs, b"name: Laptop\n");
-            }
-            other => panic!("{other:?}"),
-        }
-        assert!(matches!(
-            settle_here("tags/task.yaml", "a: 1\n", "a: 2\n", "a: 3\n"),
-            Settled::Aside { .. }
-        ));
-    }
-
-    #[test]
-    fn decks_merge_when_edits_are_on_different_slides_and_keep_both_when_the_result_breaks() {
-        let slide = |id: &str, text: &str| format!("    {{ \"id\": \"{id}\", \"t\": \"{text}\" }}");
-        let deck = |a: &str, b: &str, c: &str| {
-            format!(
-                "{{\n  \"format\": \"kasten-deck\",\n  \"slides\": [\n{},\n{},\n{}\n  ]\n}}\n",
-                slide("s-a", a),
-                slide("s-b", b),
-                slide("s-c", c)
-            )
-        };
-        let base = deck("one", "two", "three");
-        let ours = deck("ONE", "two", "three");
-        let theirs = deck("one", "two", "THREE");
-        match settle_here("projects/p/decks/d.deck", &base, &ours, &theirs) {
-            Settled::Keep(Some(bytes)) => {
-                assert_eq!(
-                    String::from_utf8(bytes).unwrap(),
-                    deck("ONE", "two", "THREE")
-                );
-            }
-            other => panic!("{other:?}"),
-        }
-        // Both changed the same slide: kept as two files, not a broken one.
-        let clash = deck("uno", "two", "three");
-        assert!(matches!(
-            settle_here("projects/p/decks/d.deck", &base, &ours, &clash),
-            Settled::Copy { .. }
-        ));
-    }
-
-    #[test]
-    fn a_merge_that_breaks_a_board_or_binary_files_keep_both() {
-        let base = "{\"nodes\":[\n{\"id\":\"a\"}\n]}\n";
-        let ours = "{\"nodes\":[\n{\"id\":\"a\"},\n{\"id\":\"b\"}\n]}\n";
-        let theirs = "{\"nodes\":[\n{\"id\":\"a\"},\n{\"id\":\"c\"}\n]}\n";
-        assert!(matches!(
-            settle_here("boards/b.canvas", base, ours, theirs),
-            Settled::Copy { .. }
-        ));
-        let settled = settle(
-            "assets/photo.png",
-            Some(&[1, 2, 3][..]),
-            Some(&[1, 2, 4][..]),
-            Some(&[0xff, 0xfe, 5][..]),
-            "from other computer 2026-09-28 10-20",
-            &|_| false,
-            &mut String::new,
-        );
-        match settled {
-            Settled::Copy { copy, .. } => {
-                assert_eq!(
-                    copy,
-                    "assets/photo (from other computer 2026-09-28 10-20).png"
-                )
-            }
-            other => panic!("{other:?}"),
-        }
-    }
-}
+#[path = "merging_tests.rs"]
+mod tests;

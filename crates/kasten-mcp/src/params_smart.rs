@@ -10,9 +10,9 @@ use serde_json::{Map, Value};
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct RequestSmartPagesArgs {
-    /// Why you want smart pages, in a sentence or two: the person reads it.
+    /// Why, in a sentence: the person reads it.
     pub reason: String,
-    /// The project to ask for (its folder or its title) when you need them only there; the whole vault when left out.
+    /// The project to ask for; else the whole vault.
     pub project: Option<String>,
 }
 
@@ -32,21 +32,27 @@ pub struct SmartFileArg {
 pub struct SmartCreateArgs {
     /// The page's title.
     pub title: String,
-    /// The project folder to put it in (as `list_notes` shows it); the library when left out.
+    /// The project folder; else the library.
     pub project: Option<String>,
-    /// A page to put it inside, by id, title or vault path.
+    /// A page to put it inside.
     pub parent: Option<String>,
-    /// The page's files: text only (html, js, css, json, svg, txt), at most 200 KB together, with an
-    /// `index.html`. `smart.yaml` is made from `title`, `queries` and `views`; send your own only
-    /// if you need more in it.
+    /// Text files (html, js, css, json, svg, txt), at most 200 KB together, with an `index.html`.
+    /// `smart.yaml` is made for you; send your own only if you need more in it.
     pub files: Vec<SmartFileArg>,
-    /// Named queries the page reads, by name: `{"venues": {"tag": "venue", "filter": [{"key": "status",
+    /// Queries the page reads, by name: `{"venues": {"tag": "venue", "filter": [{"key": "status",
     /// "op": "is", "value": "open"}], "sort": [{"key": "deadline", "dir": "asc"}], "limit": 50}}`.
     /// Filter ops: is, is_not, contains, empty, not_empty, before, after.
     pub queries: Option<Map<String, Value>>,
-    /// Named views of the page, shown alone by `![[Page#name]]`: `{"map": {"title": "Map", "entry": "map.html"}}`.
+    /// Views shown alone by `![[Page#name]]`: `{"map": {"title": "Map", "entry": "map.html"}}`.
     pub views: Option<Map<String, Value>>,
-    /// Why, for the person reviewing it.
+    /// What the user can change without code, at most 12: `[{"key": "goal", "label": "Goal", "type": "number", "default": 20}]`.
+    /// Types: text, number, color, tag, choice (with `options`), toggle, date.
+    pub settings: Option<Vec<Value>>,
+    /// A page to show it in at once, as a block.
+    pub into: Option<String>,
+    /// Where in that page: a heading or the text of a block; else its end.
+    pub after: Option<String>,
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -54,10 +60,9 @@ pub struct SmartCreateArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartReadArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
-    /// One file to read whole, such as `app.js`. Left out: every file's hash and as much text as fits,
-    /// the manifest, the last errors and the query data.
+    /// One file to read whole. Left out: all of them, as much as fits.
     pub file: Option<String>,
 }
 
@@ -68,9 +73,9 @@ pub struct SmartReadArgs {
 pub enum SmartStep {
     /// Replace one piece of text with another. `search` must be in the file exactly once.
     Replace {
-        /// The text to replace, exactly as it is in the file; add some of the lines around it if it is not unique.
+        /// The exact text to replace, with lines around it if it is not unique.
         search: String,
-        /// What to put in its place (it may be empty to take the text out).
+        /// What to put in its place; may be empty.
         replace: String,
     },
     /// Replace the whole file.
@@ -84,15 +89,15 @@ pub enum SmartStep {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartEditArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
-    /// The file to change, relative to the page's folder (`index.html`).
+    /// The file, in the page's folder.
     pub file: String,
-    /// The `hash` `smart_read` gave for this file. If it changed since, nothing is written.
+    /// The file's `hash` from `smart_read`. If it changed since, nothing is written.
     pub base_hash: String,
-    /// The steps, in order; all are made or none: `{"op": "replace", "search": "…", "replace": "…"}` or `{"op": "rewrite", "content": "…"}`.
+    /// The steps, in order; all are made or none.
     pub steps: Vec<SmartStep>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -100,15 +105,15 @@ pub struct SmartEditArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartWriteFileArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
-    /// The file, relative to the page's folder. Text files only (html, js, css, json, svg, txt) and `smart.yaml`.
+    /// The file, in the page's folder: html, js, css, json, svg, txt or `smart.yaml`.
     pub file: String,
     /// The whole text of the file, at most 200 KB.
     pub content: String,
-    /// The `hash` `smart_read` gave when the file is already there. Leave it out only for a new file.
+    /// The `hash` from `smart_read`; left out only for a new file.
     pub base_hash: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -116,11 +121,11 @@ pub struct SmartWriteFileArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartDeleteFileArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
-    /// The file to take out, relative to the page's folder. It goes to the trash.
+    /// The file, in the page's folder. It goes to the trash.
     pub file: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -128,7 +133,7 @@ pub struct SmartDeleteFileArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartCheckArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
 }
 
@@ -136,8 +141,23 @@ pub struct SmartCheckArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartRenderArgs {
-    /// The smart page: its id, title or vault path.
+    /// The smart page: id, title or path.
     pub page: String,
-    /// A named view of the page (from its manifest); the whole page when left out.
+    /// A named view; else the whole page.
     pub view: Option<String>,
+    /// Pixels, 320 to 1600; else 900.
+    pub width: Option<u32>,
+    /// Pixels, 200 to 1600; else as tall as the page.
+    pub height: Option<u32>,
+    pub theme: Option<RenderTheme>,
+}
+
+/// Light when left out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "lowercase")]
+pub enum RenderTheme {
+    #[default]
+    Light,
+    Dark,
 }

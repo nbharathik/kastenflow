@@ -158,17 +158,6 @@ fn manifest_of(kasten: &Kasten, folder: &str) -> Result<StudioManifest, BridgeEr
     Ok(manifest)
 }
 
-fn tool(
-    kasten: &Kasten,
-    runtime: &Runtime,
-    folder: &str,
-    name: &str,
-    args: Value,
-    now: Instant,
-) -> Result<Value, String> {
-    kasten_mcp::tools::call(kasten, &runtime.studio_session(folder, now), name, args)
-}
-
 /// Runs one call of the Studio in `folder`.
 pub fn handle(
     kasten: &Kasten,
@@ -209,15 +198,9 @@ pub fn handle(
             if !reach.path_ok(&path) {
                 return Err(not_found(id));
             }
-            tool(
-                kasten,
-                runtime,
-                folder,
-                "read_note",
-                json!({ "note": path }),
-                now,
-            )
-            .map_err(|m| classify(m, false))
+            kasten
+                .smart_note(&path)
+                .map_err(|e| classify(e.to_string(), false))
         }
         BridgeCall::Search { q, limit } => {
             let reach = Reach::new(kasten, &manifest)?;

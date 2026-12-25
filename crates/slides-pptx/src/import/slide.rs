@@ -1,6 +1,7 @@
 //! A slide part turned into a slide of the deck: the shapes it draws over the
 //! shapes of its layout, its background, notes, transition and whether it is hidden.
 
+use slides_core::model::SlideAccess;
 use slides_core::{Background, Element, Slide, Transition};
 
 use super::color::ColorMap;
@@ -254,6 +255,34 @@ fn without_number(imp: &mut Importer, env: &Env, part: &PartCx, tree: &Node) -> 
     kept
 }
 
+/// Whether `shape` is a title that is there to be read out and not shown.
+pub(super) fn is_unseen_title(shape: &Node) -> bool {
+    let title = shape
+        .at(&["p:nvSpPr", "p:nvPr", "p:ph"])
+        .is_some_and(|ph| matches!(ph.attr("type"), Some("title" | "ctrTitle")));
+    title
+        && shape
+            .at(&["p:nvSpPr", "p:cNvPr"])
+            .is_some_and(|n| n.flag("hidden") == Some(true))
+}
+
+/// The words of the slide's hidden title, when it has one.
+fn unseen_title(tree: &Node) -> Option<String> {
+    let shape = tree.elements().find(|n| is_unseen_title(n))?;
+    let paragraphs = shape.child("p:txBody")?.elements();
+    let words: Vec<String> = paragraphs
+        .filter(|p| p.name == "a:p")
+        .map(|p| {
+            p.elements()
+                .filter_map(|r| r.child("a:t"))
+                .map(Node::text)
+                .collect()
+        })
+        .collect();
+    let title = words.join(" ").trim().to_owned();
+    (!title.is_empty()).then_some(title)
+}
+
 /// Converts the slide in `part` into the slide `id`.
 pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers: bool) -> Slide {
     let rels = imp.pkg.rels_of(part);
@@ -322,7 +351,16 @@ pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers
     if let Some(tree) = root.at(&["p:cSld", "p:spTree"]) {
         let tree = without_number(imp, env, &pcx, tree);
         let mut cx = Cx::new(imp, env, &pcx);
-        let mut own = shapes::children(&mut cx, &tree);
+        slide.access = unseen_title(&tree).map(|title| SlideAccess {
+            title: Some(title),
+            reading_order: Vec::new(),
+            extra: slides_core::Extra::new(),
+        });
+        let mut shown = tree.clone();
+        shown
+            .children
+            .retain(|c| !matches!(c, DomChild::Node(n) if is_unseen_title(n)));
+        let mut own = shapes::children(&mut cx, &shown);
         shapes::join_connectors(&mut cx, &mut own);
         elements.extend(own);
     }

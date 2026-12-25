@@ -12,7 +12,7 @@ describe("where a long text is cut", () => {
     expect(before("# One\n\nWords\nthat go on.\n\n> Quote\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nEnd", "block")).toEqual(["# One", "Words", "> Quote", "| a | b |", "End"]);
   });
 
-  it("is not in code, a formula, a comment, a toggle or columns, however many empty lines they have", () => {
+  it("is not in code, a formula, a comment, a toggle, columns or a view of pages, however many empty lines they have", () => {
     const text = [
       "```js\na\n\nb\n```",
       "~~~\n```\n\nc\n~~~",
@@ -20,9 +20,10 @@ describe("where a long text is cut", () => {
       "<!-- a note\n\nto self -->",
       "<details><summary>T</summary>\n\nInside\n\n</details>",
       "<!-- columns 40/60 -->\n\nLeft\n\n<!-- column -->\n\nRight\n\n<!-- /columns -->",
+      '<!-- view table {"name":"Now"} -->\n\n- [[One]]\n\n- [[Two]]\n\n<!-- /view -->',
       "End",
     ].join("\n\n");
-    expect(before(text, "block")).toEqual(["```js", "~~~", "$$", "<!-- a note", "<details><summary>T</summary>", "<!-- columns 40/60 -->", "End"]);
+    expect(before(text, "block")).toEqual(["```js", "~~~", "$$", "<!-- a note", "<details><summary>T</summary>", "<!-- columns 40/60 -->", '<!-- view table {"name":"Now"} -->', "End"]);
     expect(before(text, "line")).toEqual([]);
   });
 

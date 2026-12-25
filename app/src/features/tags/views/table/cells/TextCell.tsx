@@ -38,8 +38,9 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
           target="_blank"
           rel="noopener noreferrer"
           tabIndex={-1}
+          draggable={false}
           title={`${text} (Ctrl+click opens it)`}
-          // A plain click only picks the cell (and a double-click edits it).
+          // A plain click goes on to the cell, which edits the address.
           // Ctrl or Cmd+click opens the address itself, here rather than
           // through the app's handler for links, which never sees it.
           onMouseDown={(e) => e.preventDefault()}
@@ -63,7 +64,6 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
             e.stopPropagation();
             void open();
           }}
-          onDoubleClick={(e) => e.stopPropagation()}
         >
           <Icon name="external" className="size-3" />
         </button>

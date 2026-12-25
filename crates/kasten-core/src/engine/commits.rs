@@ -90,16 +90,25 @@ impl Kasten {
     }
 
     /// The watcher saw these files change; they are indexed now and
-    /// committed after a quiet spell.
+    /// committed after a quiet spell. The engine's own writes come back this
+    /// way too, and are let go (engine/echoes.rs).
     pub fn outside_changes(&self, paths: &[String], now: u64) {
         // A program ended in the middle of its change writes no more: the
         // files it left are put back now, not kept as somebody's edit.
         let _ = self.lock.mend_if_free();
+        let paths = &self.news_among(paths)[..];
+        if paths.is_empty() {
+            return;
+        }
         let _ = self.index().refresh(&self.vault, paths);
         if let Some(revision) = self.follow_put_back() {
             self.announce(revision);
         }
-        self.state().outside = Some(now);
+        {
+            let mut state = self.state();
+            state.outside = Some(now);
+            state.outside_since.get_or_insert(now);
+        }
         // The quiet spell before its commit starts now.
         self.wake_workers();
         self.revised(paths);
@@ -111,7 +120,9 @@ impl Kasten {
         let Some(history) = self.history.get() else {
             return Ok(None);
         };
-        self.lock.hold(|| self.commit_external_held(history))
+        let id = self.lock.hold(|| self.commit_external_held(history))?;
+        self.put_back_after(history)?;
+        Ok(id)
     }
 
     /// `commit_external` with the write lock held.
@@ -122,6 +133,8 @@ impl Kasten {
             return Ok(None);
         }
         let _ = self.follow_put_back();
+        self.history_from_shelter()?;
+        history.guard_mend()?;
         let waiting: Vec<String> = self.state().edits.keys().cloned().collect();
         // A file too big for GitHub that the list already names (at the size
         // it has now) has nothing to commit: it stays in `dirty`, which tells
@@ -129,7 +142,7 @@ impl Kasten {
         // it again.
         let left_out = crate::backup::skip::read_list(self.vault.root());
         let paths: Vec<String> = history
-            .dirty()?
+            .dirty_and_remember()?
             .into_iter()
             .filter(|p| !waiting.contains(p))
             .filter(|p| !crate::backup::skip::already_left_out(self.vault.root(), &left_out, p))
@@ -138,12 +151,14 @@ impl Kasten {
             return Ok(None);
         }
         self.index().refresh(&self.vault, &paths)?;
+        // While an agent works in the vault's terminal, the change is signed as its own.
+        let by = self.who_outside();
         let id = history.commit_told(
             &paths,
-            &|went| format!("external: {}", listing(went, 5)),
-            &Actor::Human,
-            "external",
-            &[],
+            &|went| format!("{}: {}", by.op, listing(went, 5)),
+            &by.actor,
+            by.op,
+            &by.trailers,
         )?;
         if id.is_some() {
             self.state().last_commit = Some(crate::time::Instant::now().millis);
@@ -186,11 +201,14 @@ impl Kasten {
     /// and commits must not wait with it.
     pub fn commit_tick(&self, now: u64) -> Result<Tick> {
         let mut tick = Tick::default();
+        if let Some(history) = self.history.get() {
+            self.guard_tick(history, now)?;
+        }
         let (edits_due, outside_due, outside_seen) = {
             let state = self.state();
             (
                 !state.edits.is_empty() && state.last_edit.is_some_and(|t| now >= t + QUIET_MS),
-                state.outside.is_some_and(|t| now >= t + QUIET_MS),
+                state.outside_due_at().is_some_and(|due| now >= due),
                 state.outside,
             )
         };
@@ -206,6 +224,9 @@ impl Kasten {
             let mut state = self.state();
             if state.outside == outside_seen {
                 state.outside = None;
+                state.outside_since = None;
+            } else {
+                state.outside_since = state.outside;
             }
         }
         // A file that could not be read may be by now: another program has

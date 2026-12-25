@@ -122,7 +122,8 @@ export class Outbox {
   }
 
   private async sendOne(github: GitHub, repo: Repo, branch: string, capture: Waiting): Promise<string> {
-    if (capture.tried && (await github.wasSent(repo, capture.tried, capture.path))) return "";
+    // The branch it was tried on may have become another one since, with the file on it.
+    for (const tried of new Set(capture.tried ? [capture.tried, branch] : [])) if (await github.wasSent(repo, tried, capture.path)) return "";
     // Written down first: if the page is closed before the answer, the next try knows to ask.
     await this.options.store.write([{ table: TABLE, key: capture.id, value: { ...capture, tried: branch } }]);
     const message = capture.day ? "Add a journal line from the web" : "Add a note from the web";

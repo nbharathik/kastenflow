@@ -17,6 +17,8 @@ use crate::model::Run;
 mod beside;
 mod build;
 mod choose;
+mod cut;
+mod fit;
 mod form;
 mod inline;
 mod lines;
@@ -30,9 +32,12 @@ mod storyboard;
 mod tests;
 #[cfg(test)]
 mod tests_build;
+#[cfg(test)]
+mod tests_fit;
 
 pub use build::{Sizes, contents, has_media, media_elements, split, text_paragraphs};
 pub use choose::{Before, Room, choose, remake, shown};
+pub use fit::{FitRequest, Made, PageFit, PagePart, fit_on_slide, page_parts};
 pub use form::{Form, make};
 pub use inline::page_link;
 pub use made::{is_fingerprint, made_of};

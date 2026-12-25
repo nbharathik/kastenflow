@@ -40,18 +40,20 @@ export function Marked({ text }: { text: string }) {
 }
 
 /** One card of a group's page. It has a small heading, unless it is the group's only one and named for it (`sub` gives it one).
- * `found` draws it in search results although none of its entries matched: the card has
- * something of its own to show (shortcut commands found by name). */
-export function Group({ title, sub = false, help, found = false, children }: { title: string; sub?: boolean; help?: ReactNode; found?: boolean; children: ReactNode }) {
+ * `heading` is what it says when that is not the name the index knows it by. `found` draws it in search results although none of its entries matched: the card has
+ * something of its own to show (shortcut commands found by name).
+ * `action` stands at the end of the heading, but not in search results, which show a part of the card. */
+export function Group({ title, heading = title, sub = false, help, action, found = false, children }: { title: string; heading?: string; sub?: boolean; help?: ReactNode; action?: ReactNode; found?: boolean; children: ReactNode }) {
   const view = useSettingsView();
   if (!found && !cardDrawn(view, title)) return null;
   const headed = sub || (view.group !== null && groupById(view.group).title !== title);
   return (
-    <section id={sectionId(title)} aria-label={title} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
+    <section id={sectionId(title)} aria-label={heading} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
       {headed && (
         <div className="kasten-set-sub">
-          <h3>{title}</h3>
-          {help && <HelpTip label={title}>{help}</HelpTip>}
+          <h3>{heading}</h3>
+          {help && <HelpTip label={heading}>{help}</HelpTip>}
+          {action && view.matching === null && <div className="kasten-set-sub-action">{action}</div>}
         </div>
       )}
       <div className="kasten-set-card">{children}</div>
@@ -230,7 +232,7 @@ export function Switch({ id, label, help, detail, icon, checked, onChange, usual
       <label className="relative inline-flex cursor-pointer items-center">
         <input type="checkbox" role="switch" aria-label={name} checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
         {/* The knob takes the accent's own text colour when on, so it shows on a light accent too. */}
-        <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40" />
+        <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
         <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-knob shadow transition-transform peer-checked:translate-x-4 peer-checked:bg-on-accent" />
       </label>
     </Row>

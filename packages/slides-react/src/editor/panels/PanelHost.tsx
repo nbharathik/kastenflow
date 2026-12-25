@@ -1,14 +1,17 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { PANEL_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
+import { usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
-import { moveMs, play } from "../motion.ts";
+import { useFocusBack, useFocusToHead } from "../focus/give-back.ts";
 import type { EditorSession } from "../session/session.ts";
-import type { EditorUi, PanelName } from "../ui-state.ts";
-import { tooNarrowForBoth } from "../dock/RightDock.tsx";
+import type { EditorUi, UiState } from "../ui-state.ts";
 import { SidePanel } from "./SidePanel.tsx";
 
-const EASE = "cubic-bezier(0.2, 0, 0, 1)";
+/** What stands in the one place at the right: a panel, or the column that takes turns with it (`RightDock`). */
+const sideOpen = (state: UiState): boolean => state.panel !== null || state.dock !== null;
+const sideShown = (state: UiState): string | null => state.panel ?? (state.dock && `dock-${state.dock}`);
+const SIDE = ".ks-side-panel, .ks-panel-host, .ks-dock";
 
 /** How far an arrow key moves the panel's edge, and Shift. */
 const KEY_STEP = 16;
@@ -16,51 +19,26 @@ const KEY_STEP_BIG = 64;
 
 /**
  * Where the side panel lives: beside the slide, as wide as the person made it (the edge is a handle: drag it, use the arrow keys, double
- * click for the usual width) and kept in this browser. It opens by growing out of the right edge and closes by shrinking back into it, over
- * the `--ks-base` time, so the slide beside it is refitted a little at a time instead of jumping. Where motion is off it just appears.
+ * click for the usual width) and kept in this browser. It comes in from the right edge and goes back to it; the slide beside it is laid out
+ * once, for the room it will have, and glides there. Where motion is off it just appears.
+ * The assistant and the deck notes stand in the same place, one at a time; closing whichever is open gives the focus back to what had it before.
  */
 export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
-  const wanted = useUiValue(ui, (state) => state.panel);
+  const open = useUiValue(ui, (state) => state.panel !== null);
+  useFocusBack(ui, sideOpen, SIDE, "opener");
+  useFocusToHead(ui, sideShown, SIDE, "[data-side-head]");
+  // Drawn again with every change of what is there, so that the focus is seen to then.
+  useUiValue(ui, sideShown);
   const width = useChromeValue(ui, (state) => state.panelWidth);
   const chrome = chromeOf(ui);
   const host = useRef<HTMLDivElement>(null);
-  /** The panel last shown: it outlives the window state's panel while the panel shrinks away. */
-  const [drawn, setDrawn] = useState<PanelName | null>(wanted);
+  const { going, drawn } = usePassage(host, open ? true : null, "16px 0");
   const [dragging, setDragging] = useState(false);
   const latest = useRef(width);
   latest.current = width;
-  const at = useRef(wanted);
   const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
 
-  useLayoutEffect(() => () => stop.current?.(), []);
-
-  useLayoutEffect(() => {
-    const before = at.current;
-    at.current = wanted;
-    const node = host.current;
-    if (wanted !== null) {
-      setDrawn(wanted);
-      // Opened in a narrow editor: the column at the right (the assistant, the notes) makes way, so the slide keeps its room.
-      if (before === null && ui.state.dock !== null && tooNarrowForBoth(node)) ui.openDock(null);
-      // Opening from nothing: grow out of the edge. Moving to another tab keeps the width.
-      if (before === null && node) {
-        const grow = play(node, [{ width: "0px" }, { width: `${latest.current}px` }], { duration: moveMs(node), easing: EASE });
-        if (grow) node.style.overflow = "hidden";
-        void grow?.finished.then(
-          () => (node.style.overflow = ""),
-          () => (node.style.overflow = ""),
-        );
-      }
-      return;
-    }
-    if (before === null) return;
-    if (!node) return setDrawn(null);
-    const shrink = play(node, [{ width: `${node.offsetWidth}px` }, { width: "0px" }], { duration: moveMs(node), easing: EASE });
-    if (!shrink) return setDrawn(null);
-    node.style.overflow = "hidden";
-    const done = () => setDrawn((now) => (at.current === null ? null : now));
-    void shrink.finished.then(done, done);
-  }, [wanted]);
 
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -96,10 +74,9 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
     chrome.setPanelWidth(next);
   };
 
-  const shown = wanted ?? drawn;
-  if (shown === null) return null;
+  if (!drawn) return null;
   return (
-    <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}`} style={{ width }}>
+    <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`} inert={going} style={{ width }}>
       <div
         className={`ks-panel-edge${dragging ? " is-active" : ""}`}
         role="separator"
@@ -113,7 +90,7 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
         onKeyDown={onEdgeKey}
         onDoubleClick={() => chrome.setPanelWidth(PANEL_WIDTH.start)}
       />
-      <SidePanel session={session} ui={ui} shown={shown} />
+      <SidePanel session={session} ui={ui} />
     </div>
   );
 }

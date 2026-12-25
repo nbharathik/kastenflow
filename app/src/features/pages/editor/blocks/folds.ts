@@ -6,7 +6,14 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { glideFold } from "../../../../lib/fold-glide";
 import { titleIn } from "./titles";
+
+/** Where a fold is on the page: its block, and what holds its title and lines. */
+interface FoldDom {
+  block: HTMLElement;
+  body: HTMLElement;
+}
 
 /** One toggle or callout as its view folds it. */
 export class Fold {
@@ -18,11 +25,12 @@ export class Fold {
     readonly position: () => number | undefined,
     private expanded: boolean,
     private readonly draw: () => void,
+    private readonly dom?: FoldDom,
   ) {}
 
   /** `open` is how the file says it starts; a block moved on the page keeps the fold it had. */
-  static of(node: Node, editor: EditorView, position: () => number | undefined, open: boolean, draw: () => void): Fold {
-    const fold = new Fold(node, editor, position, carried.get(node) ?? open, draw);
+  static of(node: Node, editor: EditorView, position: () => number | undefined, open: boolean, draw: () => void, dom?: FoldDom): Fold {
+    const fold = new Fold(node, editor, position, carried.get(node) ?? open, draw, dom);
     folds.add(fold);
     return fold;
   }
@@ -53,8 +61,30 @@ export class Fold {
     if (!expanded) this.leaveBody();
   }
 
-  flip(): void {
-    this.set(!this.expanded);
+  /** Folds or unfolds this block and every one beside it, in the same list of blocks (Alt+click on the arrow). */
+  flipBeside(): void {
+    const pos = this.position();
+    if (pos === undefined) return this.flip();
+    const { doc } = this.editor.state;
+    const here = doc.resolve(pos);
+    this.flip(
+      [...folds].filter((fold) => {
+        const at = fold === this || fold.editor !== this.editor ? undefined : fold.position();
+        return at !== undefined && doc.resolve(at).sameParent(here);
+      }),
+    );
+  }
+
+  /** Folded or unfolded by hand, with those `beside` it: what is under it slides. Found by a search or a jump, a block opens at once (`set`), as the page scrolls to it. */
+  flip(beside: readonly Fold[] = []): void {
+    const open = !this.expanded;
+    const change = () => {
+      for (const fold of beside) fold.set(open);
+      this.set(open);
+    };
+    if (!this.dom) return change();
+    const { block, body } = this.dom;
+    glideFold(block, open, change, { head: block, body: () => [...body.children].slice(titleIn(this.node) ? 1 : 0) });
   }
 
   /** Remembers the fold for a view of the same node drawn next; returns the node. */

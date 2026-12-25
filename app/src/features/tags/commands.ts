@@ -20,6 +20,9 @@ function flag(view: TagView, key: "sub_items", on: boolean): TagView {
 }
 
 export const DATABASE_COMMANDS: Command[] = [
+  { id: "view-filter", label: "View: add a filter", words: "database table board list gallery narrow only", when: () => Boolean(bar()?.filter), run: () => bar()?.filter?.() },
+  { id: "view-search", label: "View: search in this view", words: "database table board list gallery find", when: () => Boolean(bar()?.search), run: () => bar()?.search?.() },
+  { id: "view-properties", label: "View: show, hide and order properties", words: "database columns fields table board list gallery", when: () => Boolean(bar()?.properties), run: () => bar()?.properties?.() },
   {
     id: "table-calcs",
     label: "Table: show or hide calculations",

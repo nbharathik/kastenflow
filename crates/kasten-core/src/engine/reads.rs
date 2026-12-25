@@ -4,7 +4,7 @@
 use super::Kasten;
 use crate::error::Result;
 use crate::history::CommitInfo;
-use crate::index::TaskRow;
+use crate::index::{NoteFilter, TaskFilter, TaskRow};
 use crate::note::{NoteFile, NoteMeta};
 use crate::search::{Backlink, DayMention, Hit};
 
@@ -20,6 +20,12 @@ impl Kasten {
         let mut notes = self.with_index(|index| index.notes())?;
         notes.retain(|note| note.kind != crate::note::AI_ACTION);
         Ok(notes)
+    }
+
+    /// The notes `filter` asks for, found in the index: `list` narrowed
+    /// without every note being read. Templates are not among them.
+    pub fn notes_like(&self, filter: &NoteFilter) -> Result<Vec<NoteMeta>> {
+        self.with_index(|index| index.notes_like(filter))
     }
 
     /// The notes at `paths` that exist, in the order asked: what the app
@@ -86,6 +92,11 @@ impl Kasten {
         self.with_index(|index| index.tasks())
     }
 
+    /// The to-dos `filter` asks for, each with the id of its note.
+    pub fn tasks_like(&self, filter: &TaskFilter) -> Result<Vec<(Option<String>, TaskRow)>> {
+        self.with_index(|index| index.tasks_like(filter))
+    }
+
     /// The path of the note titled `title`, if any.
     pub fn path_of_title(&self, title: &str) -> Result<Option<String>> {
         Ok(self.index().by_title(title)?.into_iter().next())
@@ -135,9 +146,12 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit.
+    /// A file's text at a commit; a deck's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
+            Some(history) if path.ends_with(".deck") => {
+                history.file_at(rev, &history.path_at(rev, path)?)
+            }
             Some(history) => history.file_at(rev, path),
             None => Ok(None),
         }

@@ -200,16 +200,17 @@ fn number(v: &Value, key: &str) -> Result<f64, ToolError> {
 }
 
 pub fn place_image(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
-    place_image_with(agent, store, args, None)
+    place_image_with(agent, store, args, &[])
 }
 
-/// `place_image`, and with a `generator` block (a code picture's program) the picture carries it in
-/// the same change, so one undo takes the picture and its program away together.
+/// `place_image`, and the picture gets `fields` (a code picture's program, how an animation behaves) in
+/// the same change, so one undo takes the picture and all of it away together. On a picture that is there
+/// they are merged into what it has, and null takes a field away.
 pub(super) fn place_image_with(
     agent: &mut Agent,
     store: &mut dyn Store,
     args: &Value,
-    generator: Option<&Value>,
+    fields: &[(&str, Value)],
 ) -> ToolResult {
     let name = agent.deck_name(store, args)?;
     let src = args.get("src").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| ToolError::new("`src` is the picture's path, such as `assets/figure.png`; search_assets lists the pictures and add_asset adds one."))?;
@@ -273,8 +274,8 @@ pub(super) fn place_image_with(
         if let Some(alt) = &alt {
             patch["alt"] = json!(alt);
         }
-        if let Some(block) = generator {
-            patch["generator"] = block.clone();
+        for (key, value) in fields {
+            patch[*key] = value.clone();
         }
         if let Some(source) = &source {
             patch["source"] = source.clone();
@@ -292,8 +293,8 @@ pub(super) fn place_image_with(
                 if let Some(alt) = &alt {
                     image["alt"] = json!(alt);
                 }
-                if let Some(block) = generator {
-                    image["generator"] = block.clone();
+                for (key, value) in fields.iter().filter(|(_, value)| !value.is_null()) {
+                    image[*key] = value.clone();
                 }
                 if let Some(source) = &source {
                     image["source"] = source.clone();

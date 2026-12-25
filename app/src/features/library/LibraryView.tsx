@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented, type Choice } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -21,12 +22,14 @@ import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { FilterBar, GroupControl, SortControl } from "./FilterBar";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
+import { usePeekOrder } from "../peek/order";
 import { groupRows, limitGroups, shownRows } from "./groups";
 import { isMac } from "../shortcuts/keymap";
 import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
 
@@ -77,6 +80,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
   const shown = useMemo(() => shownRows(groups), [groups]);
+  usePeekOrder(useMemo(() => shown.map((row) => row.path), [shown]));
   const tags = useMemo(() => tagCounts(rows), [rows]);
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
 
@@ -173,7 +177,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         <div className="space-y-3">
@@ -221,14 +225,14 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
-              <p className="text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-13 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <button
               type="button"
               onClick={() => setSaving(true)}
-              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Save as collection
             </button>
@@ -282,7 +286,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <button
               type="button"
               onClick={() => setPaging({ view, limit: limit + PAGE })}
-              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Show {Math.min(PAGE, shown.length - visible.length)} more
             </button>
@@ -290,7 +294,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         )}
       </section>
 
-      {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
+      <BulkBar rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );
@@ -302,33 +306,10 @@ const MODES: Choice<Mode>[] = [
 ];
 
 function EmptyVault() {
-  const captureKey = useKeyLabel("new-card");
-  return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="library" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Your library is empty</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Every note you make shows up here as a card. Catch a first thought with Quick capture: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
-      </p>
-      <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2">
-        New quick note
-      </button>
-    </div>
-  );
+  const keys = useKeyLabel("new-card");
+  return <EmptyState icon="library" title="Every note you make shows here as a card." action={{ label: "New quick note", run: () => captureCard(), keys: keys || undefined }} />;
 }
 
 function NoMatch({ onClear }: { onClear(): void }) {
-  return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="search" className="size-7" />
-      </div>
-      <p className="mt-3 text-16 font-medium">No cards match. Try fewer filters.</p>
-      <button type="button" onClick={onClear} className="mt-4 h-9 rounded-lg border border-line px-4 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50">
-        Clear filters
-      </button>
-    </div>
-  );
+  return <EmptyState icon="search" title="No cards match. Try fewer filters." action={{ label: "Clear filters", run: onClear }} />;
 }

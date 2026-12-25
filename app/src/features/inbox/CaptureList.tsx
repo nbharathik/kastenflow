@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 
+import { useFlip } from "../../lib/flip";
 import { dayFrom, shortDay } from "../../lib/dates";
 import { modalOpen } from "../../lib/keys";
 import { useShell } from "../../lib/store";
@@ -11,8 +12,10 @@ import { iconOf, titleOf } from "../workspace/names";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
+import { isFromPhone } from "./from-phone";
 import { PickedBar } from "./PickedBar";
 import { deferredUntil } from "./queue";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 
@@ -44,6 +47,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const [open, setOpen] = useState<Open>(null);
   const [picked, setPicked] = usePlaceState<readonly string[]>("picked captures", []);
   const list = useRef<HTMLDivElement>(null);
+  useFlip(list, cards.map((card) => card.path).join("\n"));
   const clear = useCallback(() => setPicked([]), []);
   const toggle = (path: string) => setPicked((was) => (was.includes(path) ? was.filter((p) => p !== path) : [...was, path]));
   // A capture that left the Inbox is no longer picked.
@@ -87,14 +91,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   };
 
   if (cards.length === 0) {
-    return (
-      <div className="mt-8 rounded-xl border border-line bg-canvas px-4 py-12 text-center shadow-card">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-          <Icon name="sparkle" className="size-6" />
-        </span>
-        <p className="mt-2 text-14 text-muted">Nothing waiting. Enjoy the quiet.</p>
-      </div>
-    );
+    return <EmptyState icon="inbox" title="Nothing waiting. Enjoy the quiet." />;
   }
   const shown = cards.slice(0, limit);
   return (
@@ -102,7 +99,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
       {live.length > 0 && <PickedBar picked={live} onClear={clear} />}
       {byDay(shown).map((day) => (
         <section key={day.label} aria-label={day.label}>
-          <h2 className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>
+          <h2 data-flip={`day ${day.label}`} className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>
           <ul className="divide-y divide-line overflow-visible rounded-xl border border-line bg-canvas shadow-card">
             {day.cards.map((card) => (
               <CaptureRow key={card.path} card={card} open={open} setOpen={setOpen} picked={live.includes(card.path)} picking={live.length > 0} onPick={() => toggle(card.path)} carries={live.includes(card.path) ? live : [card.path]} />
@@ -139,13 +136,14 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
   const active = open?.path === card.path;
   const title = titleOf(card);
   const long = card.words >= LONG_WORDS;
+  const phone = isFromPhone(card);
   // Put off to a later day: triage leaves it out until then.
   const until = deferredUntil(card);
   const putOff = until !== null && until > dayFrom(0) ? until : null;
   // The icon gives way to a box to pick the card, on hover or while picking.
   const box = picking ? "" : "hidden group-focus-within:block group-hover:block";
   return (
-    <li draggable onDragStart={(e) => dragNotes(e, carries)} className={`group relative flex items-start gap-3 px-4 ${card.excerpt ? "py-3" : "py-2.5"} ${active ? "bg-hover" : picked ? "bg-soft" : "hover:bg-hover/60"}`}>
+    <li data-flip={card.path} draggable onDragStart={(e) => dragNotes(e, carries)} className={`group relative flex items-start gap-3 px-4 ${card.excerpt ? "py-3" : "py-2.5"} ${active ? "bg-hover" : picked ? "bg-soft" : "hover:bg-hover/60"}`}>
       <span className="grid h-[22px] w-5 shrink-0 place-items-center text-16">
         <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Pick ${title}`} className={`size-4 accent-[var(--color-accent)] ${box}`} />
         {!picking && (
@@ -157,10 +155,11 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
       <button type="button" data-capture={card.path} aria-keyshortcuts="X T B M P D" className="min-w-0 flex-1 rounded-sm text-left" onClick={(e) => openPath(card.path, howFrom(e))} {...openMenuHandlers(card.path)}>
         <span className="block text-14 font-medium leading-[22px] [overflow-wrap:anywhere]">{title}</span>
         {card.excerpt && <span className="mt-0.5 line-clamp-2 block text-13 leading-[20px] text-muted">{card.excerpt}</span>}
-        {(long || card.tags.length > 0 || putOff) && (
+        {(phone || long || card.tags.length > 0 || putOff) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-12 text-muted">
+            {phone && <span>From your phone</span>}
             {putOff && (
-              <span className="inline-flex items-center gap-1" title="Put off: triage brings it back that day">
+              <span className="inline-flex items-center gap-1" title="Put off: it comes back to be sorted that day">
                 <Icon name="clock" className="size-3" />
                 Back on {shortDay(putOff)}
               </span>
@@ -172,7 +171,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
               </span>
             )}
             {card.tags.map((tag) => (
-              <span key={tag} className="rounded bg-soft px-1.5 text-accent">
+              <span key={tag} className="rounded bg-soft px-1.5 text-ink">
                 #{tag}
               </span>
             ))}

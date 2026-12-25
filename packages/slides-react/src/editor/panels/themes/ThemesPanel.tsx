@@ -1,4 +1,4 @@
-import type { Deck, Theme } from "@kasten-slides/wasm";
+import type { Deck } from "@kasten-slides/wasm";
 import { Fragment, type JSX, useEffect, useRef, useState } from "react";
 
 import type { ImageUrl } from "../../../render/index.ts";
@@ -8,12 +8,16 @@ import { Icon } from "../../ui/Icon.tsx";
 import { useEditor } from "../../useEditor.ts";
 import { useElementSize } from "../../useElementSize.ts";
 import { PanelCommands } from "../../layouts/PanelCommands.tsx";
+import type { EditorSession } from "../../session/session.ts";
+import { layoutLook, themeLook } from "../../try-look/looks.ts";
+import { useTryLook } from "../../try-look/useTryLook.tsx";
 import { PanelSection } from "../format/PanelSection.tsx";
 import { applyLayout } from "../format/layout.ts";
 import { stopAt, walkOptions } from "../format/roving.ts";
 import { type ThemeChoice, isChosen, knownThemeChoices, themeChoices, themeGroups, themeNames } from "../format/themes.ts";
 import type { PanelProps } from "../format/types.ts";
 import { Wireframe } from "../format/Wireframe.tsx";
+import { ColorSets } from "./ColorSets.tsx";
 import { ProjectLook } from "./ProjectLook.tsx";
 import "./themes.css";
 
@@ -35,11 +39,17 @@ function ThemeThumb({ sample }: { sample: Deck }): JSX.Element | null {
   );
 }
 
-/** Some themes as cards, two to a row, so a design and its dark version stand side by side. */
-function ThemeCards({ label, choices, theme, onPick }: { label: string; choices: readonly ThemeChoice[]; theme: Theme; onPick(name: string): void }): JSX.Element {
+/**
+ * Some themes as cards, two to a row, so a design and its dark version stand side by side. Each shows itself on the slide under the
+ * pointer. Under the row of the one in use are the colours it can have.
+ */
+function ThemeCards({ session, label, choices, all }: { session: EditorSession; label: string; choices: readonly ThemeChoice[]; all: readonly ThemeChoice[] }): JSX.Element {
+  const { theme } = session.deck;
   const chosen = choices.findIndex((choice) => isChosen(choice, theme));
-  return (
-    <div className="ks-th-grid" role="listbox" aria-label={label} onKeyDown={(event) => walkOptions(event, 2)}>
+  const own = choices[chosen];
+  const tries = useTryLook(session, (name) => (name === own?.name ? null : themeLook(name)));
+  const cards = (
+    <div className="ks-th-cards" role="listbox" aria-label={label} {...tries.list((event) => walkOptions(event, 2))}>
       {choices.map((choice, i) => {
         const on = i === chosen;
         return (
@@ -51,7 +61,8 @@ function ThemeCards({ label, choices, theme, onPick }: { label: string; choices:
             title={choice.about || undefined}
             tabIndex={stopAt(i, chosen)}
             className={`ks-btn ks-th-card${on ? " is-on" : ""}`}
-            onClick={() => !on && onPick(choice.name)}
+            {...tries.option(choice.name)}
+            onClick={() => !on && session.slides.applyTheme(choice.name)}
           >
             {choice.sample ? <ThemeThumb sample={choice.sample} /> : <span className="ks-th-thumb is-pending" aria-hidden="true" />}
             <span className="ks-th-line">
@@ -62,6 +73,15 @@ function ThemeCards({ label, choices, theme, onPick }: { label: string; choices:
         );
       })}
     </div>
+  );
+  return (
+    <>
+      <div className="ks-th-grid">
+        {cards}
+        {own ? <ColorSets session={session} choices={all} own={own} theme={theme} row={Math.floor(chosen / 2) + 2} /> : null}
+      </div>
+      {tries.said}
+    </>
   );
 }
 
@@ -82,6 +102,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
     const timer = window.setTimeout(() => setChoices(themeChoices()), 40);
     return () => window.clearTimeout(timer);
   }, []);
+  const tries = useTryLook(session, (name) => layoutLook(session, name));
   const chosenLayout = theme.layouts.findIndex((layout) => layout.name === current);
 
   return (
@@ -90,7 +111,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
         {themeGroups(choices).map((group) => (
           <Fragment key={group.label}>
             {group.label === "Themes" ? null : <h4 className="ks-th-group">{group.label}</h4>}
-            <ThemeCards label={group.label} choices={group.choices} theme={theme} onPick={(name) => session.slides.applyTheme(name)} />
+            <ThemeCards session={session} label={group.label} choices={group.choices} all={choices} />
           </Fragment>
         ))}
         <div className="ks-sp-actions">
@@ -102,7 +123,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
       </PanelSection>
 
       <PanelSection id="layouts" title="Layouts">
-        <div className="ks-th-grid" role="listbox" aria-label="Layouts" onKeyDown={(event) => walkOptions(event, 2)}>
+        <div className="ks-th-grid" role="listbox" aria-label="Layouts" {...tries.list((event) => walkOptions(event, 2))}>
           {theme.layouts.map((layout, i) => {
             const on = layout.name === current;
             return (
@@ -113,6 +134,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
                 aria-selected={on}
                 tabIndex={stopAt(i, chosenLayout)}
                 className={`ks-btn ks-th-card${on ? " is-on" : ""}`}
+                {...tries.option(layout.name)}
                 onClick={() => applyLayout(session, layout.name)}
               >
                 <span className="ks-th-wire" aria-hidden="true">
@@ -126,6 +148,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
             );
           })}
         </div>
+        {tries.said}
         <p className="ks-sp-hint">A layout is applied to the slide shown, or to the slides picked in the filmstrip.</p>
         <PanelCommands session={session} ui={ui} ids={["slide.save-as-layout", "layout.manage"]} />
       </PanelSection>

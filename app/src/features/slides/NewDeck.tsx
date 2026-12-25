@@ -1,162 +1,167 @@
-import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { Button, IconButton } from "../../ui/Button";
+import { Modal } from "../../ui/Modal";
+import { Segmented } from "../../ui/Segmented";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
-import { hasLook, startFromBrand } from "./brand-host";
+import { hasLook } from "./brand-host";
 import { ImportButton } from "./ImportButton";
+import { MINE, makeDeck } from "./make-deck";
+import { NotePicker } from "./NotePicker";
+import { PurposeRow, PurposeStrip } from "./PurposeRow";
+import { startFromNote } from "./start-from";
 import { useDecks } from "./store";
-import { MINE, TemplateGallery, slideShapes } from "./TemplateGallery";
-import { deckFromTemplate } from "./templates";
+import { TemplateGallery, slideShapes } from "./TemplateGallery";
 
-/** Title, project, template and shape for a new deck; it opens once made. */
-export function NewDeck() {
+const FIRST = "Light";
+
+type Source = "design" | "page";
+const SOURCES = [
+  { value: "design", label: "Designs" },
+  { value: "page", label: "From a page" },
+] as const;
+
+/**
+ * The New deck window: the designs as large pictures, or a page to make slides of. Only they scroll: the foot with the name, the project
+ * and Create is always in view. The name may stay empty, and then follows the deck's first title.
+ */
+export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onClose(): void }) {
   const notes = useWorkspace((s) => s.notes);
+  const templates = useDecks((s) => s.templates);
+  const [source, setSource] = useState<Source>(fromPage ? "page" : "design");
   const [title, setTitle] = useState("");
   const [project, setProject] = useState(() => useDecks.getState().draftProject ?? "");
-  const [template, setTemplate] = useState("Light");
+  const [picked, setPicked] = useState(FIRST);
   const [shape, setShape] = useState("16:9");
-  /** The project whose look the deck starts with; none once a template is picked instead. */
-  const [look, setLook] = useState<string | null>(null);
-  const [offered, setOffered] = useState<string | null>(null);
   const [examples, setExamples] = useState(true);
+  const [purpose, setPurpose] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const close = () => useDecks.setState({ creating: false, draftProject: null });
-  const shapes = slideShapes();
-  const size = shapes.find((s) => s.name === shape) ?? shapes[0]!;
-  // A template of the person's own has a shape of its own, which is the deck's: the shapes on offer are for the built-in ones.
-  const own = template.startsWith(MINE);
-  useEffect(() => void useDecks.getState().load(), []);
-  // A project that chose a look for its decks: a new one starts with it, unless a template is picked.
+  // The project's own look, when it chose one, and whether the deck starts with it: until a design is picked, or this is turned off.
+  const [offered, setOffered] = useState<string | null>(null);
+  const [follow, setFollow] = useState(true);
   useEffect(() => {
     let live = true;
-    setLook(null);
     setOffered(null);
+    setFollow(true);
     const client = useWorkspace.getState().client;
-    if (!client || !project) return;
-    void hasLook(client, project).then((has) => {
-      if (!live || !has) return;
-      setLook(project);
-      setOffered(project);
-    });
+    if (client && project) void hasLook(client, project).then((has) => live && has && setOffered(project));
     return () => {
       live = false;
     };
   }, [project]);
-  const pick = (name: string) => {
-    setLook(null);
-    setTemplate(name);
-  };
+  const look = offered !== null && follow;
+  const running = useRef(false);
+  const shapes = slideShapes();
+  // One of the person's own templates that was just trashed is no longer picked.
+  const design = picked.startsWith(MINE) && !templates.some((info) => `${MINE}${info.path}` === picked) ? FIRST : picked;
+  const own = design.startsWith(MINE);
+  const size = shapes.find((each) => each.name === shape) ?? shapes[0]!;
 
   const create = async () => {
     const client = useWorkspace.getState().client;
-    // Enter at once is an answer too: the deck is named later, as in any other program.
-    const name = title.trim() || "Untitled presentation";
-    if (!client || busy) return;
+    if (!client || running.current) return;
+    running.current = true;
     setBusy(true);
+    setError(null);
     try {
-      await loadSlides();
-      let text: string;
-      if (own && !look) {
-        text = await deckFromTemplate(client, template.slice(MINE.length), name, examples);
-      } else {
-        const engine = DeckEngine.create(name, look ? "Light" : template, undefined, { size: { w: size.w, h: size.h }, examples });
-        if (look) await startFromBrand(client, look, engine);
-        text = engine.save();
-        engine.dispose();
-      }
-      const path = await client.createDeck(name, project || null, text);
-      await useDecks.getState().load();
-      close();
+      // A deck nobody named takes its name from what is written on its first slide.
+      const path = await makeDeck(client, { ...(title.trim() ? { title: title.trim() } : {}), project: project || null, template: look ? FIRST : design, projectLook: look, size: { w: size.w, h: size.h }, examples, ...(purpose ? { purpose } : {}) });
+      onClose();
       useWorkspace.getState().openPath(path);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <form
-      aria-label="New deck"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void create();
-      }}
-      className="mt-6 flex flex-col gap-4 rounded-xl border border-line bg-canvas p-4 shadow-card"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          autoFocus
-          aria-label="Title"
-          placeholder="Name it, e.g. Quarterly review"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && close()}
-          className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent/60 focus:ring-[3px] focus:ring-accent/15"
-        />
-        <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent/60">
-          <option value="">No project</option>
-          {projects(notes).map((p) => (
-            <option key={p.path} value={p.project ?? ""}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <section aria-label="Template" className="flex flex-col gap-2">
-        <h2 className="text-12 font-medium text-muted">Template</h2>
-        {offered ? (
-          <label className="flex items-center gap-2 text-13">
-            <input type="checkbox" checked={look !== null} onChange={(e) => setLook(e.target.checked ? offered : null)} className="size-4 accent-[var(--color-accent)]" />
-            Start with the look of “{offered}”
-          </label>
-        ) : null}
-        <TemplateGallery value={look ? "" : template} onPick={pick} size={size} />
-      </section>
-
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {own || look ? (
-          <p className="text-13 text-muted">{look ? "The slides take the shape of the project's look." : "The slides take the shape of the template."}</p>
-        ) : (
-          <div role="radiogroup" aria-label="Slide shape" className="flex items-center gap-1">
-            <span className="mr-1 text-12 font-medium text-muted">Shape</span>
-            {shapes.map((choice) => (
-              <button
-                key={choice.name}
-                type="button"
-                role="radio"
-                aria-checked={choice.name === shape}
-                onClick={() => setShape(choice.name)}
-                className={`h-8 rounded-lg border px-2.5 text-13 outline-none transition focus-visible:ring-2 focus-visible:ring-accent/60 ${choice.name === shape ? "border-accent bg-accent/10 text-ink" : "border-line text-muted hover:bg-hover hover:text-ink"}`}
-              >
-                {choice.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <label className="flex items-center gap-2 text-13">
-          <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
-          Include example slides
-        </label>
+    <Modal label="New deck" onClose={onClose} className="nd-window">
+      <header className="nd-head">
+        <h2 className="text-17 font-semibold">New deck</h2>
+        <Segmented<Source> label="Start from" value={source} choices={SOURCES} onChange={setSource} />
         <span className="flex-1" />
-        <ImportButton project={project || null} title={title} onFailed={setError} className="h-9 rounded-lg border border-line bg-canvas px-3 text-13 text-ink transition hover:bg-hover disabled:opacity-50">
+        <ImportButton project={project || null} title={title} onFailed={setError} className="ui-btn is-quiet">
           Import PowerPoint…
         </ImportButton>
-        <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
-          Cancel
-        </button>
-        <button type="submit" disabled={busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
-          Create
-        </button>
-      </div>
+        <IconButton icon="close" label="Close" onClick={onClose} />
+      </header>
+
+      {source === "page" ? (
+        <div className="nd-body">
+          <NotePicker
+            onPick={(note) => {
+              onClose();
+              void startFromNote(note);
+            }}
+          />
+        </div>
+      ) : (
+        <div className="nd-body">
+          <section aria-label="What is it for?" className="mb-5 flex flex-col gap-2">
+            <h3 className="text-12 font-medium text-muted">What is it for?</h3>
+            <PurposeRow value={purpose} onPick={setPurpose} />
+            {purpose ? <PurposeStrip purpose={purpose} template={design} size={size} /> : null}
+          </section>
+          {offered && (
+            <label className="mb-3 flex items-center gap-2 text-13">
+              <input type="checkbox" checked={follow} onChange={(event) => setFollow(event.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+              Start with the look of “{projects(notes).find((each) => each.project === offered)?.title ?? offered}”
+            </label>
+          )}
+          <TemplateGallery
+            value={look ? "" : design}
+            onPick={(name) => {
+              setFollow(false);
+              setPicked(name);
+            }} size={size} purpose={purpose} onEnter={() => void create()} onLeave={onClose} />
+        </div>
+      )}
+
       {error && (
-        <p role="alert" className="w-full text-13 text-danger">
+        <p role="alert" className="px-4 py-2 text-13 text-danger">
           {error}
         </p>
       )}
-    </form>
+      {source === "design" && (
+        <form
+          aria-label="New deck"
+          className="nd-foot"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void create();
+          }}
+        >
+          <input autoFocus aria-label="Title" placeholder="Name (or its first title)" value={title} onChange={(event) => setTitle(event.target.value)} className="ui-field min-w-[130px] flex-1 basis-0" />
+          <select aria-label="Project" value={project} onChange={(event) => setProject(event.target.value)} className="sh-select h-8 max-w-[min(150px,18vw)]">
+            <option value="">No project</option>
+            {projects(notes).map((each) => (
+              <option key={each.path} value={each.project ?? ""}>
+                {each.title}
+              </option>
+            ))}
+          </select>
+          {!own && !look && (
+            <select aria-label="Slide shape" value={size.name} onChange={(event) => setShape(event.target.value)} className="sh-select h-8">
+              {shapes.map((each) => (
+                <option key={each.name}>{each.name}</option>
+              ))}
+            </select>
+          )}
+          {purpose ? null : (
+            <label className="flex items-center gap-1.5 text-13 text-muted">
+              <input type="checkbox" checked={examples} onChange={(event) => setExamples(event.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+              Include example slides
+            </label>
+          )}
+          <Button type="submit" tone="primary" size="lg" disabled={busy} className="ml-auto">
+            {busy ? "Creating…" : "Create"}
+          </Button>
+        </form>
+      )}
+    </Modal>
   );
 }

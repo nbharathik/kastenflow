@@ -27,6 +27,13 @@
   }
 }
 
+/* A copy left behind (the project's side panel) starts from being open. */
+.kasten-peek-side[data-ghost] {
+  opacity: 1;
+  translate: none;
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */
 .kasten-peek-side[data-state="closing"] {
   opacity: 0;
@@ -35,16 +42,87 @@
   pointer-events: none;
 }
 
+/* The peek beside a view: a column the view makes room for. It slides in from
+   the edge while the view glides aside (lib/room-glide.ts); leaving, it lies
+   over the view, which has its room back already, and slides out. */
+.kasten-peek-side.is-beside {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  box-shadow: var(--shadow-side);
+  opacity: 1;
+  translate: none;
+  transition: none;
+}
+
+.kasten-peek-side.is-beside:is([data-state="closing"], [data-over], [data-growing]) {
+  position: absolute;
+}
+
+/* Too little room for both: it lies over the view. */
+.kasten-peek-side.is-beside[data-over] {
+  box-shadow: var(--shadow-modal);
+}
+
+/* Becoming the full page: what stands under it waits until its page is there. */
+:has(> .kasten-peek-side[data-growing]) > .kasten-panes {
+  opacity: 0;
+}
+
+.kasten-peek-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 6;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.kasten-peek-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.kasten-peek-edge:is(:hover, :focus-visible, .is-dragging)::after {
+  background: var(--color-accent);
+}
+
+.kasten-peek-edge:focus-visible {
+  outline: none;
+}
+
 .kasten-peek-head {
   display: flex;
-  height: 44px;
+  height: 40px;
   flex-shrink: 0;
   align-items: center;
   gap: 2px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--color-line);
+  padding: 0 8px;
 }
 
+.kasten-peek-along {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.kasten-peek-count {
+  padding: 0 4px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The page names itself; the bar does once that is out of sight. */
 .kasten-peek-title {
   min-width: 0;
   flex: 1;
@@ -54,12 +132,30 @@
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.is-beside > .kasten-peek-head > .kasten-peek-title:not([data-away]),
+.kasten-peek-center > .kasten-peek-head > .kasten-peek-title:not([data-away]) {
+  opacity: 0;
+}
+
+/* The row that is open in the peek. */
+.kasten-pane .ui-row[data-open] {
+  box-shadow: var(--shadow-ring-accent);
 }
 
 .kasten-peek-body {
   position: relative;
   min-height: 0;
   flex: 1;
+}
+
+/* The bar has no line of its own while the page is at its top. */
+.kasten-peek-side:not(.is-beside) > .kasten-peek-head {
+  height: 44px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--color-line);
 }
 
 /* A page in a peek keeps a narrower gutter. */

@@ -7,6 +7,7 @@
 
 import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
+import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
 import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
@@ -19,6 +20,7 @@ import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
+import { SEARCH_RULES } from "../../lib/vault/search-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
@@ -109,6 +111,7 @@ const RULES = {
   searchSlides: "pass",
   references: "pass",
   createDeck: "pass",
+  moveDeck: "pass",
   saveDeck: "pass",
   saveDecks: "pass",
   deckTemplates: "pass",
@@ -194,6 +197,8 @@ const RULES = {
   undoCommit: "pass",
   findUnder: "pass",
   replaceUnder: "pass",
+  findWithin: "pass",
+  replaceWithin: "pass",
   graph: "pass",
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
@@ -204,10 +209,12 @@ const RULES = {
   ...HEALTH_RULES,
   ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
+  ...AGENTS_NOW_RULES,
   ...BATCH_RULES,
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
+  ...SEARCH_RULES,
 } satisfies Record<MethodName, Rule>;
 
 type Own = { [K in MethodName]: (typeof RULES)[K] extends "own" ? K : never }[MethodName];

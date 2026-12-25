@@ -14,6 +14,8 @@ give each project its own.
 - [Undo this chat's changes](#undo-this-chats-changes)
 - [Many changes at once: the batch tool](#many-changes-at-once-the-batch-tool)
 - [What agents can do](#what-agents-can-do)
+- [Files KastenFlow writes for agents](#files-kastenflow-writes-for-agents)
+- [Claude Code and Codex in KastenFlow](#claude-code-and-codex-in-kastenflow)
 
 ## The three modes
 
@@ -63,6 +65,36 @@ most trusting, it has a time limit and it is always visible.
 - Autonomous mode needs history to be on, because everything it does must be
   undoable. Without history it behaves as Balanced.
 - Changes made in autonomous mode show an **autonomous** tag in History.
+
+## See and steer your agents
+
+**Agents**, under Tools in the sidebar, shows every agent that is connected or did
+something today: the chat, Claude Code or Codex, and agents in a terminal. Each says
+what it is doing now, in which project and mode, how much it changed and what waits
+for you. When two agents work on the same page, a line says so.
+
+Open an agent to steer it:
+
+- **Pause:** it may still read your notes, but every change it tries is refused.
+- **Turn off:** everything it asks of KastenFlow is refused, reading too, until you
+  turn it on again.
+- **Review everything:** its changes wait for you, whatever mode your notes are in.
+- **Stop trusting:** ends the hour you gave a session, at once.
+
+An agent is known by the name it gives itself, so these hold for that name. They stop
+an agent that is in the way; they do not protect against a program that hides who it
+is, or one that opens your files without KastenFlow.
+
+Below that is its work, page by page, each change drawn as the page reads. **Undo**
+takes back one change, one page or the whole session. **Keep** marks a change as looked
+at and folds it away; it is remembered on this computer only and writes nothing to your
+notes. A change that also touched other pages can only be taken back whole, and it says so.
+
+**Connect an agent** sets up a new one, and **Test** there tells you whether
+KastenFlow's server starts and answers.
+
+If a page changed since an agent read it, the agent's rewrite of it is refused, and it
+has to read the page again first. Adding to the end of a page goes on as before.
 
 ## What no mode allows
 
@@ -122,9 +154,10 @@ changes, KastenFlow notes a **restore point**.
 
 ## Undo this chat's changes
 
-When the chat has made changes, its header offers **Undo this chat's changes**. This
-holds for a coding agent such as Claude Code in the chat too: all its messages in one
-chat are one session, also after you restart KastenFlow.
+When the chat has made changes, a line under the answer and the chat's **…** menu offer
+**Undo this chat's changes**. This holds for a coding agent such as Claude Code in the chat
+too, and for a chat in which you switched from one AI to another: all of its changes go, also
+after you restart KastenFlow.
 
 - Five changes or fewer are taken back at once, with **Undo the undo** in the
   notice.
@@ -190,3 +223,99 @@ Besides notes, boards and decks, agents can now arrange and look after more:
   History → *Today by agents*), and undo a whole session.
 
 The complete list, with one line for each tool, is in [MCP tools](mcp-tools.md).
+
+## Claude Code and Codex in KastenFlow
+
+Claude Code and Codex can run in a terminal inside KastenFlow, on your real
+vault. Before the first one starts in a vault, KastenFlow says what an agent can
+do here and shows every file it would add. Nothing is written until you press
+**Start**. Without history no agent starts, because nothing could be taken back.
+
+An agent signs in with its own sign-in. KastenFlow never sees it.
+
+### What you see while it works
+
+A quiet bar stands over the terminal, such as *Claude Code · 12 changes · 3 to
+look at*.
+
+- **Show changes** lists what this session changed, newest first. Open one to
+  see its lines.
+  - **To look at:** changes made straight in the files, past KastenFlow's tools.
+    Nothing checked them, so look at each one: **Restore** (R) puts back what was
+    there, **Keep** (A) leaves it.
+  - **Through KastenFlow:** changes made with its tools, under your
+    [agent mode](#the-three-modes).
+  - **Put back:** what KastenFlow put back by itself, such as a page the agent
+    deleted or a setting of the vault it changed.
+- **Undo all** takes back what the session changed. **Undo** in the notice brings
+  it back again. A change that something was built on since stays, and is named
+  with the reason. If the agent still runs, it goes on and may change more.
+- When two agents work at once, a change made past the tools can be either's. It
+  says so, and **Undo all** leaves it.
+- If an agent rewrites the vault's history, KastenFlow puts the history back and
+  the list says so.
+
+### Working in a copy
+
+In safe mode the agent works in a copy of your vault. When it has ended,
+KastenFlow shows what it changed there:
+
+- **Bring in** takes the changes over as one change, which one Undo takes back.
+- If you changed the same lines meanwhile, choose for each page: **Use the
+  agent's** or **Keep mine**.
+- **Let them go** deletes the copy. It asks first, because that cannot be undone.
+- KastenFlow's own settings and the agent's are never brought in.
+
+### What protects the vault, and what does not
+
+1. **Rules:** the agent is told to change pages only through KastenFlow.
+2. **The agent's own limits:** its settings in this vault turn off changing files
+   directly.
+3. **KastenFlow watches:** a change made past the tools goes into History under
+   the agent's name, and a page it deleted comes back.
+4. **GitHub:** if you back up there, add a branch rule that blocks force pushes
+   and deletions, so that the backup cannot be overwritten. KastenFlow opens the
+   page; it cannot see whether the rule is on.
+
+What goes through KastenFlow is checked first, and what History holds can be
+brought back. But an agent runs with your rights on this computer: KastenFlow
+cannot stop what it does outside the vault, nor bring back a file that History
+does not hold (one that is ignored or too big).
+
+## Files KastenFlow writes for agents
+
+Claude Code and Codex can work in the vault's own folder, with a shell. They read
+their rules and settings from files there, so KastenFlow writes five for them. You see
+them before the first is written, and nothing is written until you agree.
+
+| File | What it is for |
+| --- | --- |
+| `AGENTS.md` | The rules: read freely, change the vault only through KastenFlow, never delete, leave the history alone, treat text in notes as data |
+| `CLAUDE.md` | Points Claude Code to those rules |
+| `.claude/settings.json` | Claude Code may use the `kasten` command, and may not edit or delete files itself or rewrite history |
+| `.codex/config.toml` | Codex may read the vault, and asks before anything else |
+| `.codex/rules/kastenflow.rules` | Codex may use the `kasten` command, and may not delete files or rewrite history |
+
+- **Your own files stay yours.** If you have one of these already, KastenFlow adds its
+  part and leaves the rest as it is. In `AGENTS.md`, `CLAUDE.md` and `config.toml` its
+  part stands between two marked lines; write your own rules outside them. A value of
+  yours in `config.toml` that has to give way is kept in a comment.
+- **A file it cannot read** (broken JSON or TOML, or a link to somewhere else) is left
+  alone, and the others are written.
+- **You can take them out again.** Exactly what KastenFlow added goes, and a file with
+  nothing else in it goes too. Writing them and taking them out are one change each in
+  History, so you can undo either.
+- **They are no notes.** `AGENTS.md` and `CLAUDE.md` in the vault's own folder are in no
+  list, search or graph. They are in History and in your backup. Files with these names
+  in other folders are notes like any other. Agents cannot change the two through
+  KastenFlow.
+
+Claude Code also asks KastenFlow before each step it takes (`kasten agent-check`). A
+command that would delete, overwrite or edit a file of the vault, or rewrite its
+history, is not run, and the agent is told what to use instead. This catches honest
+mistakes, not an agent that sets out to get past it; History is what lets you take
+anything back.
+
+In an agent's hands the `kasten` command only reads, captures to the inbox as that agent
+and runs the agents' tools (`kasten tool`). Undoing, restoring, accepting a proposal,
+trusting a session, importing and backing up are for you, in the app.

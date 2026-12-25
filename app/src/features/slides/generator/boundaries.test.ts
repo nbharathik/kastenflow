@@ -43,7 +43,7 @@ describe("the window's code for code pictures", () => {
     const backend = sources["./backend.ts"]!;
     const commands = [...backend.matchAll(/invoke(?:<[^>]*>)?\(\s*"([a-z_]+)"/g)].map((match) => match[1]);
     expect(commands.sort()).toEqual(
-      ["diagram_png_answer", "generator_allow", "generator_allowed", "generator_frame_open", "generator_library", "generator_library_read", "generator_library_save", "generator_text_asset", "smart_frame_close"].sort(),
+      ["animation_allow", "diagram_png_answer", "generator_allow", "generator_allowed", "generator_frame_open", "generator_library", "generator_library_read", "generator_library_save", "generator_text_asset", "smart_frame_close"].sort(),
     );
   });
 });

@@ -11,14 +11,22 @@ import { tagCounts } from "../workspace/tree";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { vaultTags, viewsOf } from "./model";
 import { tagPlace } from "./place";
+import { askNewTag, useNewTag } from "./requests";
 import { useTags } from "./store";
-import { Icon } from "../../ui/Icon";
+import { EmptyState } from "../../ui/States";
+import { ViewFrame } from "../../ui/ViewFrame";
 
 export function TagsHome() {
   const notes = useWorkspace((s) => s.notes);
   const schemas = useTags((s) => s.schemas);
   const [query, setQuery] = usePlaceState("query", "");
   const [making, setMaking] = useState(false);
+  const asked = useNewTag((s) => s.asked);
+  useEffect(() => {
+    if (!asked) return;
+    askNewTag(false);
+    setMaking(true);
+  }, [asked]);
   useEffect(() => {
     void useTags.getState().load();
   }, []);
@@ -28,20 +36,12 @@ export function TagsHome() {
   const open = (tag: string, event?: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; button: number }) =>
     useWorkspace.getState().go(tagPlace(tag), event ? howFrom(event) : "here");
 
+  const actions = useMemo(() => [{ id: "new", label: "New tag", icon: "plus" as const, text: true, onSelect: () => setMaking(true) }], []);
+
   return (
-    <div className="kasten-tags-home">
-      <header>
-        <h1>
-          <Icon name="tag" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Tag Database
-        </h1>
-        <p>Every tag with its notes. Open one to see it as a table, a board, a list, a gallery or a calendar, or show it inside a page with /database.</p>
-      </header>
+    <ViewFrame title="Tag Database" count={tags.length} actions={actions} className="kasten-tags-home">
       <div className="kasten-tags-tools">
         <input type="search" aria-label="Find a tag" placeholder="Find a tag…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="button" className="kasten-tagdb-button is-primary" onClick={() => setMaking(true)}>
-          New tag
-        </button>
       </div>
       {making && (
         <NewTag
@@ -52,8 +52,10 @@ export function TagsHome() {
           }}
         />
       )}
-      {shown.length === 0 ? (
-        <p className="kasten-tag-empty">{tags.length === 0 ? "No tags yet. Add #tags to notes, or make one here." : `No tag matches “${query.trim()}”.`}</p>
+      {tags.length === 0 ? (
+        !making && <EmptyState icon="tag" title="No tags yet. Write #tag in a note, or make one here." action={{ label: "Make the first tag", run: () => setMaking(true) }} />
+      ) : shown.length === 0 ? (
+        <p className="kasten-tag-empty">{`No tag matches “${query.trim()}”.`}</p>
       ) : (
         <ul className="kasten-tags-grid" aria-label="Tags">
           {shown.map(({ tag, count, schema }) => {
@@ -80,7 +82,7 @@ export function TagsHome() {
           })}
         </ul>
       )}
-    </div>
+    </ViewFrame>
   );
 }
 

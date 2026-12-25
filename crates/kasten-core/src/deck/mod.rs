@@ -13,6 +13,7 @@ mod files;
 mod generator_library;
 mod head;
 mod library;
+mod moving;
 mod scripts;
 mod structure;
 mod templates;
@@ -37,6 +38,7 @@ pub use library::{
     LAYOUT_EXT, LAYOUT_FOLDER, LAYOUT_FORMAT, LayoutFile, LayoutHead, LayoutInfo, LayoutSaved,
     layout_head, list_layouts, path_of_id, read_layout, save_layout,
 };
+pub(crate) use moving::{has_unique_name, move_deck_with, readdress};
 pub use scripts::{
     DESIGN_FILE, MAX_SCRIPT_BYTES, MAX_SCRIPT_FILES, RESUME_FILE, SCRIPTS_SUFFIX, ScriptFile,
     ScriptWritten, check_file as check_script_file, is_script_name, list_scripts, scripts_dir,

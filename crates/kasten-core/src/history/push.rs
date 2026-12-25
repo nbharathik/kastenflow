@@ -1,7 +1,7 @@
 //! Off-site backup: pushing to the private remote, never forcing, and the
 //! status the status bar shows.
 
-use git2::{PushOptions, RemoteCallbacks};
+use git2::{ErrorClass, PushOptions, RemoteCallbacks};
 use serde::Serialize;
 
 use super::auth::{GitToken, credentials};
@@ -38,6 +38,13 @@ pub struct BackupStatus {
     /// The last push was refused because the backup has changes this
     /// computer lacks: Get latest first.
     pub behind: bool,
+    /// The backup's server could not be reached at the last try.
+    pub offline: bool,
+    /// A sync is under way.
+    pub syncing: bool,
+    /// When this computer and the backup last held the same (milliseconds
+    /// since the Unix epoch).
+    pub last_sync: Option<u64>,
     /// Local commits the backup lacks.
     pub unpushed: u32,
     /// Changes are waiting to go to the backup.
@@ -100,6 +107,9 @@ impl BackupStatus {
             failures,
             last_error,
             behind: false,
+            offline: false,
+            syncing: false,
+            last_sync: last_push,
             unpushed: 0,
             waiting: false,
             lost_history: false,
@@ -232,6 +242,15 @@ impl History {
             // The server took none of it, and printed why.
             (Err(err), _) if err.message().contains("unpacking the sent packfile") => {
                 Err(plain::refused(err.message(), &told, url))
+            }
+            // Not on the way there: an object here cannot be read.
+            (Err(err), _)
+                if matches!(
+                    err.class(),
+                    ErrorClass::Odb | ErrorClass::Object | ErrorClass::Tree | ErrorClass::Zlib
+                ) =>
+            {
+                Err(err.into())
             }
             (Err(err), _) => Err(plain::said(&err, url)),
             (Ok(()), Some(why)) => Err(plain::refused(&why, &told, url)),

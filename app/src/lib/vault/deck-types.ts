@@ -103,6 +103,18 @@ export interface SaveDecksRequest {
   edits: DeckEdit[];
 }
 
+/** What moving a deck did. */
+export interface DeckMoved {
+  /** Where the deck is now. */
+  path: string;
+  /** Every file that moved, old and new path: the deck, then the scripts beside it. Empty when it was there already. */
+  moves: [string, string][];
+  /** The pages and boards whose links were rewritten. */
+  relinked: string[];
+  /** The commit it made: Undo takes it back whole (`undoCommit`). Null in the browser preview, and when nothing moved. */
+  commit: string | null;
+}
+
 /** What saving several decks did. */
 export interface DecksSaved {
   /** The commit it made: Undo takes it back whole (`undoCommit`). Null in the browser preview, and when no deck changed. */

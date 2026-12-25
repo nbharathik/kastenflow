@@ -70,7 +70,7 @@ pub struct ListNotesArgs {
     /// Also each note's id and first words.
     #[serde(default)]
     pub excerpts: bool,
-    /// At most this many (default 50, at most 500).
+    /// Default 50, at most 500.
     pub limit: Option<usize>,
 }
 

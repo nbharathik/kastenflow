@@ -18,6 +18,7 @@ import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
+import { linkHere } from "../../pages/editor/blocks/link-here";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
@@ -234,6 +235,7 @@ export const PAGE_COMMANDS: Command[] = [
       if (note) workspace().openPath(note.path, "peek-side");
     },
   },
+  { id: "open-link", label: "Open the link here", words: "follow go to page web address cursor", when: () => linkHere() !== null, run: () => void linkHere()?.open() },
   {
     id: "save-template",
     label: "Save this page as a template",
@@ -276,8 +278,8 @@ export const PAGE_COMMANDS: Command[] = [
   },
   {
     id: "page-opens",
-    label: "Open links from this page in…",
-    words: "links sub-pages click new tab side peek stack right same tab where",
+    label: "Choose where this page opens…",
+    words: "opens in links sub-pages click new tab side center peek stack right full page same as above project inside where",
     needs: "page",
     run: () => {
       const note = openNote();

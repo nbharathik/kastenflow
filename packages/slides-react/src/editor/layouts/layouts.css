@@ -5,11 +5,11 @@
   display: block;
   flex: none;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--ks-radius);
   background: var(--ks-canvas);
   line-height: 0;
 }
-/* The edge lies over the picture: a white layout on a white menu ends where the line is. */
+/* The edge of the picture lies over it: a white layout on a white menu shows where it ends. */
 .ks-lt::after {
   content: "";
   position: absolute;
@@ -69,7 +69,7 @@
   border-radius: 8px;
   background: var(--ks-soft);
   color: var(--ks-accent);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 16px;
 }
 .ks-lp-line .ks-icon {
@@ -85,7 +85,7 @@
 }
 .ks-lp-heading {
   margin: 2px 4px 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ks-muted);
 }
@@ -242,7 +242,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ks-muted);
 }
 .ks-lm-badge {
@@ -287,17 +287,12 @@
   flex-direction: column;
   background: var(--ks-canvas);
   color: var(--ks-ink);
-  animation: ks-ld-in var(--ks-slow) var(--ks-ease);
-}
-@keyframes ks-ld-in {
-  from {
+  transition:
+    opacity var(--ks-slow) var(--ks-ease),
+    translate var(--ks-slow) var(--ks-ease);
+  @starting-style {
     opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ks-ld {
-    animation: none;
+    translate: 0 calc(2 * var(--ks-rise));
   }
 }
 .ks-ld-bar {
@@ -324,7 +319,7 @@
   font-size: 14px;
 }
 .ks-ld-title span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ks-muted);
 }
 .ks-ld-spacer {
@@ -367,7 +362,7 @@
   background: var(--ks-hover);
 }
 .ks-ld-menu small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ks-muted);
 }
 
@@ -434,7 +429,7 @@
   padding: 10px 0 4px;
 }
 .ks-tm-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ks-muted);
 }
 .ks-tm-empty {

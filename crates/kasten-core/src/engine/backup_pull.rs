@@ -1,7 +1,8 @@
-//! Getting the latest by itself (backup/auto_pull.rs). The backup is looked
-//! at on open and every `backup.fetch_interval` minutes. A fast-forward is
-//! taken when nothing here is waiting and no open page has unsaved edits; a
-//! merge is never done without asking.
+//! When the backup is looked at for other computers' changes: on open, every
+//! `backup.fetch_interval` minutes, and after a push it refused. `sync`
+//! (engine/sync.rs) is what the app then does. `auto_pull` is the careful look
+//! for a caller that only wants a fast-forward: taken when nothing here is
+//! waiting and no open page has unsaved edits, never a merge.
 
 use super::{Kasten, LatestOutcome};
 use crate::backup::{AutoPull, GetLatest, Held, skip};
@@ -90,6 +91,10 @@ impl Kasten {
         if state.backup.lost_for(&url) {
             return false;
         }
+        // A push was refused since the last look: what came first is wanted now.
+        if state.backup.behind && state.backup.last_checked < state.backup.last_attempt {
+            return true;
+        }
         state
             .backup
             .last_checked
@@ -118,11 +123,13 @@ impl Kasten {
         {
             return held(why);
         }
+        let token = self.git_token();
+        let hide = |err: Error| redacted(err, token.as_ref());
+        self.join_after_new_start(&url, token.as_ref())
+            .map_err(hide)?;
         let Some(ours) = history.head() else {
             return held(Held::NoBackup);
         };
-        let token = self.git_token();
-        let hide = |err: Error| redacted(err, token.as_ref());
         // A cheap look first: nothing is fetched when the backup has nothing new.
         let there = history.remote_head(&url, token.as_ref()).map_err(hide)?;
         self.state().backup.last_checked = Some(now.millis);

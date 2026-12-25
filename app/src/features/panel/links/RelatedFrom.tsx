@@ -26,7 +26,7 @@ export function RelatedFrom({ client, note }: { client: VaultClient; note: NoteM
       </h3>
       <ul className="kasten-links">
         {related.map(({ note: from, keys }) => (
-          <li key={from.path} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [from.path])}>
+          <li key={from.path} data-flip={`from ${from.path}`} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [from.path])}>
             <button type="button" className="kasten-link-open" title={`Open ${titleOf(from)} (Ctrl+click: new tab)`} onClick={(e) => useWorkspace.getState().openPath(from.path, howFrom(e))}>
               <span className="kasten-link-title">
                 <IconOrEmoji icon={iconOf(from)} /> {titleOf(from)}

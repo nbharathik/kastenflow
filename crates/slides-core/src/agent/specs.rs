@@ -59,11 +59,13 @@ const HIDDEN: &[&str] = &[
     // The spelling check's word list and the deck's font files are the editor's own dialogs.
     "set_dictionary",
     "set_deck_fonts",
+    "set_deck_language",
     // A Mermaid chart is written in the editor's Insert dialog; an assistant draws a flow with `add_diagram`.
     "add_mermaid",
     "update_mermaid",
     // The editor's ready-made parts. Offered inside `update_elements` and `build_deck`.
     "add_part",
+    "grow_part",
     "rearrange_slide",
     "split_slide",
     // Brings slides up to date with their page, which the store reads: a step of `update_elements` that `get_deck` names
@@ -421,6 +423,7 @@ fn described(name: &str, about: &str) -> String {
 pub fn tools() -> Vec<ToolSpec> {
     let mut all = catalog::custom();
     all.extend(super::code_pictures::specs());
+    all.push(super::animation_facts::spec());
     all.extend(super::scripts::specs());
     for spec in ops::specs() {
         if HIDDEN.contains(&spec.name.as_str()) || all.iter().any(|t| t.name == spec.name) {
@@ -509,7 +512,7 @@ mod tests {
             .sum();
         // A host that lists tools by group (the vault's MCP server lists most deck tools only while a deck is there)
         // keeps what a session sends small; the whole list is for the chat and for `slides mcp`.
-        assert!(total < 75_000, "{total} bytes in all");
+        assert!(total < 79_000, "{total} bytes in all");
         let add = all.iter().find(|t| t.name == "add_elements").unwrap();
         assert!(
             add.input_schema.to_string().contains("markdown"),

@@ -118,11 +118,26 @@ export function attachChrome(reveal, host, options = {}) {
   // itself under either (reveal.js holds a talk that does while its black screen is up; here it is held for the white one).
   let heldBack = false;
   const blank = () => Boolean(reveal.isPaused?.()) || !whiteBox.hidden;
+  // Nobody hears a video they cannot see: it waits while the screen is empty and goes on with the slide.
+  const waiting = new Set();
+  const hush = (empty) => {
+    if (empty) {
+      for (const video of reveal.getSlidesElement?.()?.querySelectorAll("video") ?? []) {
+        if (video.paused) continue;
+        waiting.add(video);
+        video.pause();
+      }
+      return;
+    }
+    for (const video of waiting) if (video.isConnected && video.closest("section.present")) void video.play()?.catch?.(() => {});
+    waiting.clear();
+  };
   // The tools stay in reach over the empty screen, and the presenter's pointer does not show on it (present.css).
   const covered = () => {
     host.classList.toggle("is-blank", blank());
     toolbar?.press("black", Boolean(reveal.isPaused?.()));
     toolbar?.press("white", !whiteBox.hidden);
+    hush(blank());
   };
   const white = (on = whiteBox.hidden) => {
     if (on === !whiteBox.hidden) return on;

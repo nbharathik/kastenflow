@@ -106,9 +106,11 @@ describe("a staged diagram change", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves a note as its text diff", async () => {
+  it("draws a note as the page reads, with its text diff one press away", async () => {
     const note: FileChange = { path: "library/welcome.md", kind: "note", title: "Welcome", new: false, before: "One\n", after: "One\nTwo\n", diff: "", stale: false };
     const { article } = await show([note]);
+    expect(within(article).getByRole("group", { name: "Changes to Welcome" })).toBeTruthy();
+    fireEvent.click(within(article).getByRole("button", { name: "Line by line" }));
     expect(within(article).getByRole("table", { name: "Changes to Welcome" })).toBeTruthy();
     expect(within(article).queryByRole("group")).toBeNull();
   });

@@ -9,7 +9,7 @@ use crate::config_keys::Extra;
 
 /// How often the backup is looked at for changes from other computers, in
 /// minutes, when the setting is not made.
-pub const DEFAULT_FETCH_MINUTES: u64 = 15;
+pub const DEFAULT_FETCH_MINUTES: u64 = 5;
 
 /// What happens when the backup holds changes this computer lacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -57,6 +57,16 @@ impl Config {
         wanted.map_or(7, |n| n.clamp(3, 60) as usize)
     }
 
+    /// How long changes rest before they go to the backup. Two minutes was
+    /// the usual once, and stands in the settings of vaults made then without
+    /// anybody having chosen it: it counts as the usual of now.
+    pub fn push_delay_seconds(&self) -> u64 {
+        match self.git.push_delay_seconds {
+            120 => 30,
+            chosen => chosen,
+        }
+    }
+
     /// Minutes between looks at the backup; 0 means never.
     pub fn fetch_interval_minutes(&self) -> u64 {
         self.backup
@@ -78,14 +88,14 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_automatic_every_fifteen_minutes() {
+    fn defaults_are_automatic_every_five_minutes() {
         let config = parse("name: X\n");
         assert_eq!(config.get_latest_mode(), GetLatest::Auto);
-        assert_eq!(config.fetch_interval_minutes(), 15);
+        assert_eq!(config.fetch_interval_minutes(), 5);
         assert!(!serde_saphyr::to_string(&config).unwrap().contains("backup"));
         let partial = parse("backup:\n  get_latest: manual\n");
         assert_eq!(partial.get_latest_mode(), GetLatest::Manual);
-        assert_eq!(partial.fetch_interval_minutes(), 15);
+        assert_eq!(partial.fetch_interval_minutes(), 5);
         assert_eq!(
             parse("backup:\n  fetch_interval: 0\n").fetch_interval_minutes(),
             0

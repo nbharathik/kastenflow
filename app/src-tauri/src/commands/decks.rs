@@ -5,7 +5,9 @@
 use std::time::Duration;
 
 use kasten_core::deck::{DeckFile, DeckSaved, LayoutFile, LayoutInfo, LayoutSaved};
-use kasten_core::{DeckInfo, DecksSaved, Instant, SaveDecksRequest, SlideQuery, SlidesFound};
+use kasten_core::{
+    DeckInfo, DeckMoved, DecksSaved, Instant, SaveDecksRequest, SlideQuery, SlidesFound,
+};
 use tauri::State;
 
 use super::notes::{HUMAN, OpenVault};
@@ -57,6 +59,16 @@ pub fn create_deck(
         }
         Ok(path)
     })
+}
+
+/// Moves a deck into `project`, or with None into the library, with its scripts, its versions and the links to it.
+#[tauri::command(async)]
+pub fn move_deck(
+    state: State<'_, OpenVault>,
+    path: String,
+    project: Option<String>,
+) -> Result<DeckMoved, String> {
+    state.run(|k| k.move_deck(&HUMAN, &path, project.as_deref(), Instant::now()))
 }
 
 /// Saves the editor's deck if the file is still the one it read; if not,

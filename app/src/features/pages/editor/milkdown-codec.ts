@@ -3,7 +3,7 @@
 
 import { parserCtx, remarkCtx, schemaCtx, serializerCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
-import type { Node } from "@milkdown/kit/prose/model";
+import type { MarkType, Node, NodeType, Schema } from "@milkdown/kit/prose/model";
 import { ParserState } from "@milkdown/kit/transformer";
 
 import type { BlockRange, MarkdownCodec } from "../markdown/lossless";
@@ -13,6 +13,7 @@ import { isList } from "./clipboard/fit";
 import { columnsEnabled, findColumns } from "./columns/remark";
 import { hasItems, hasLinesOnly, sameBlocks, spacedOut, withoutBlankLines } from "./content";
 import { knownText, withKnownTexts } from "./columns/known-text";
+import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
 
@@ -35,7 +36,7 @@ interface Span extends BlockRange {
   to: number;
 }
 
-function rangesOf(children: MdNode[]): Span[] {
+function rangesOf(children: MdNode[], markdown: string): Span[] {
   const offsets = (child: MdNode) => {
     const start = child.position?.start.offset;
     const end = child.position?.end.offset;
@@ -46,15 +47,43 @@ function rangesOf(children: MdNode[]): Span[] {
   const toggles = new Map(findToggles(children, htmlBlockValue).map((t) => [t.start, t.end]));
   // So is a columns block, markers and all (unless a column's own blocks are being read).
   const columns = new Map((columnsEnabled() ? findColumns(children, htmlBlockValue) : []).map((c) => [c.start, c.end]));
+  // And a view of pages: its comments with the list between them.
+  const views = new Map(findPagesViews(children, markdown).map((v) => [v.start, v.end]));
   const ranges: Span[] = [];
   for (let i = 0; i < children.length; i++) {
     const child = children[i]!;
-    const last = columns.get(i) ?? toggles.get(i) ?? i;
+    const last = columns.get(i) ?? toggles.get(i) ?? views.get(i) ?? i;
     const context = child.type === "definition" || child.type === "footnoteDefinition";
     ranges.push({ start: offsets(child).start, end: offsets(children[last]!).end, context, from: i, to: last + 1 });
     i = last;
   }
   return ranges;
+}
+
+type Reader = NodeType | MarkType;
+/** What a schema reads Markdown with, in the order the kit asks. */
+const readers = new WeakMap<Schema, Reader[]>();
+function readersOf(schema: Schema): Reader[] {
+  let all = readers.get(schema);
+  if (!all) readers.set(schema, (all = Object.values({ ...schema.nodes, ...schema.marks })));
+  return all;
+}
+
+/** `tree` in the editor's blocks, as the kit's own parser makes them. That one gathers all blocks and marks of the schema again for
+ * every word and link, a sixth of the time a long page takes to read; here they are gathered once. */
+function built(schema: Schema, tree: MdNode): Node {
+  const all = readersOf(schema);
+  const state = new ParserState(schema);
+  state.next = (nodes = []) => {
+    for (const node of Array.isArray(nodes) ? nodes : [nodes]) {
+      const type = all.find((one) => one.spec.parseMarkdown!.match(node));
+      if (!type) throw new Error(`Nothing reads ${node.type}`);
+      type.spec.parseMarkdown!.runner(state, node, type as never);
+    }
+    return state;
+  };
+  state.next(tree as never);
+  return state.toDoc();
 }
 
 /** `serializer` is the editor's own unless given: the serializer keeps one state, so a
@@ -69,16 +98,16 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
   const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
 
   return {
-    blockRanges: (markdown) => rangesOf(treeOf(markdown)),
+    blockRanges: (markdown) => rangesOf(treeOf(markdown), markdown),
     read(markdown) {
       const children = treeOf(markdown);
-      const ranges = rangesOf(children);
+      const ranges = rangesOf(children, markdown);
       const context = ranges.filter((r) => r.context).flatMap((r) => children.slice(r.from, r.to));
       /** What the page shows for `blocks`: the editor's own steps and schema, over text taken apart already. */
       const shown = (blocks: MdNode[]): Node[] => {
-        const root = { type: "root", children: blocks.map((block) => structuredClone(block)) };
-        const steps = { parse: () => root, runSync: (tree: unknown) => remark.runSync(tree as never, markdown) } as unknown as Parameters<typeof ParserState.create>[1];
-        return topLevel(ParserState.create(schema, steps)(markdown)).map(withoutTaskSpace);
+        // The steps change what they are given: definitions are shown more than once.
+        const root = { type: "root", children: context.length === 0 ? blocks : blocks.map((block) => structuredClone(block)) };
+        return topLevel(built(schema, remark.runSync(root as never, markdown) as unknown as MdNode)).map(withoutTaskSpace);
       };
       const count = (nodes: Node[]) => nodes.filter((n) => !blank(n)).length;
       let contextCount: number | null = null;

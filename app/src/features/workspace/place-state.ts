@@ -4,7 +4,7 @@
 // it showed. Going to the view anew starts it afresh. In this window's
 // memory only.
 
-import { createContext, useContext, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { placeKey } from "./drafts";
 import type { Place } from "./layout";
@@ -40,4 +40,14 @@ export function usePlaceState<T>(name: string, initial: T | (() => T)): [T, Disp
     if (place !== null) keep(place, name, value);
   }, [place, name, value]);
   return [value, setValue];
+}
+
+/** The same for what draws nothing by itself (where a picture is panned to): a ref that Back finds as it was left. */
+export function usePlaceRef<T>(name: string, initial: T): RefObject<T> {
+  const place = useContext(PlaceContext);
+  const [held] = useState(() => (place === null ? undefined : (kept.get(place)?.get(name) as RefObject<T> | undefined)) ?? { current: initial });
+  useEffect(() => {
+    if (place !== null) keep(place, name, held);
+  }, [place, name, held]);
+  return held;
 }

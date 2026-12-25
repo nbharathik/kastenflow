@@ -106,6 +106,17 @@ impl Kasten {
         })
     }
 
+    /// How many files of the vault no entry of history holds: ignored, too big
+    /// or not readable. What an agent does to one of them cannot be put back.
+    pub fn files_outside_history(&self) -> Result<usize> {
+        let history = self.history.get().ok_or_else(|| {
+            Error::Invalid("This vault keeps no history, so nothing in it can be put back".into())
+        })?;
+        let mut paths = history.left_out_everywhere()?;
+        paths.extend(self.in_no_backup(history).into_iter().map(|f| f.path));
+        Ok(paths.len())
+    }
+
     /// Every file of the vault that no entry holds, so no backup either: the
     /// ones over GitHub's size and the ones that cannot be read.
     pub(super) fn in_no_backup(&self, history: &History) -> Vec<LeftOut> {
@@ -115,6 +126,7 @@ impl Kasten {
             .map(|file| LeftOut {
                 path: file.path,
                 why: format!("it is over {limit} MiB, more than a backup takes"),
+                chosen: false,
             })
             .chain(history.left_out())
             .collect()

@@ -16,6 +16,8 @@ import { TriageContext } from "./TriageContext";
 import { archiveCard, deferCard, makeTask, setReading } from "./triage-actions";
 import { HELP, actOf, helpText, type TriageAct } from "./triage-keys";
 import { undoLast } from "../workspace/undo";
+import { usePlaceState } from "../workspace/place-state";
+import { Said } from "../../ui/Said";
 
 /** Triage: the cards waiting to be dealt with, one at a time, with the list
  * around it in view. Every action has a key (the help line under the buttons
@@ -26,8 +28,8 @@ import { undoLast } from "../workspace/undo";
  * reading states leave the card in front of you. */
 export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => void }) {
   const today = dayFrom(0);
-  const [weekOnly, setWeekOnly] = useState(false);
-  const [at, setAt] = useState(0);
+  const [weekOnly, setWeekOnly] = usePlaceState("triage week", false);
+  const [at, setAt] = usePlaceState("triage at", 0);
   const [picking, setPicking] = useState<Picking | null>(null);
   const root = useRef<HTMLElement>(null);
   const moving = useShell((s) => s.moving);
@@ -124,16 +126,16 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
   if (!card) return <Empty cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
 
   return (
-    <section ref={root} aria-label="Triage" className="mt-8">
+    <section ref={root} aria-label="Sort the Inbox" className="mt-8">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-13 font-medium text-muted" aria-live="polite">
+        <Said as="p" about="triage" className="text-13 font-medium text-muted">
           {index + 1} of {shown.length}
-        </p>
+        </Said>
         <div className="h-1 min-w-24 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full origin-left rounded-full bg-accent transition-transform duration-(--motion-slow)" style={{ transform: `scaleX(${(index + 1) / shown.length})` }} />
         </div>
         <Segmented
-          label="Which captures"
+          label="Which notes"
           value={weekOnly ? "week" : "all"}
           onChange={(value) => {
             setWeekOnly(value === "week");
@@ -190,15 +192,15 @@ function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekO
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
         <Icon name="party" className="size-6" />
       </span>
-      <p className="mt-2 text-16 font-semibold">{quiet ? "Inbox zero" : "Nothing caught this week"}</p>
+      <p className="mt-2 text-16 font-semibold">{quiet ? "Inbox zero" : "Nothing new this week"}</p>
       <p className="mt-1 text-13 text-muted">
-        {quiet ? "Everything has a place." : "No capture from the last seven days is waiting."}
+        {quiet ? "Everything has a place." : "No note from the last seven days is waiting."}
         {first && quiet ? ` ${later.length} put off until later; the first comes back on ${shortDay(first)}.` : ""}
       </p>
       <p className="mt-4 flex justify-center gap-4 text-13">
         {!quiet && (
           <button type="button" className="font-medium text-accent hover:underline" onClick={onAll}>
-            Show every capture
+            Show every note
           </button>
         )}
         <button type="button" className="font-medium text-accent hover:underline" onClick={onExit}>

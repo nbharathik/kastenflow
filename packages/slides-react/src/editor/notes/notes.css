@@ -4,6 +4,15 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* However tall they were made, the slide keeps half. */
+  max-height: 50%;
+}
+/* What is left of them as they fold lies over the stage. */
+.ks-notes[data-ghost] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 .ks-notes:focus-within {
   border-top-color: var(--ks-accent);
@@ -38,38 +47,52 @@
   background: var(--ks-accent);
 }
 
-/* The strip over the notes that folds them away, and the bar that is left of them when they are folded. */
-.ks-notes-head,
-.ks-notes-bar {
+/* The one line of the notes: all there is of them while they are folded, and the way to fold them while they are open. */
+.ks-btn.ks-notes-line {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   flex: none;
   width: 100%;
-  height: 26px;
+  min-width: 0;
+  height: 34px;
   padding: 0 14px;
   border-radius: 0;
   color: var(--ks-muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
-  transition:
-    background var(--ks-fast) var(--ks-ease),
-    color var(--ks-fast) var(--ks-ease);
+  white-space: nowrap;
+  transition: color var(--ks-fast) var(--ks-ease);
 }
-.ks-notes-bar {
+.ks-center > .ks-notes-line {
   border-top: 1px solid var(--ks-line);
   background: var(--ks-canvas);
 }
-.ks-notes-head:hover,
-.ks-notes-bar:hover {
+.ks-btn.ks-notes-line:hover {
   background: var(--ks-hover);
   color: var(--ks-ink);
 }
-.ks-notes-head:focus-visible,
-.ks-notes-bar:focus-visible {
+.ks-center > .ks-btn.ks-notes-line:hover {
+  background: color-mix(in srgb, var(--ks-ink) 6%, var(--ks-canvas));
+}
+.ks-notes-line:focus-visible {
   outline: 2px solid var(--ks-accent);
   outline-offset: -2px;
+}
+/* The closing quote stays after the dots when the words are too long for the line. */
+.ks-notes-quote {
+  display: flex;
+  min-width: 0;
+}
+.ks-notes-first {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ks-notes-time {
+  margin-left: auto;
+  font-size: 12px;
 }
 
 /* The notes are written like a page: the same type as the presenter's view (`.ks-show-notes`), no Markdown marks. */

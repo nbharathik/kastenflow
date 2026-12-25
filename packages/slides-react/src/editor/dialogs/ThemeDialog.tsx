@@ -1,4 +1,4 @@
-import { Fragment, type JSX, useEffect } from "react";
+import { Fragment, type HTMLAttributes, type JSX, useEffect } from "react";
 
 import type { ImageUrl } from "../../render/index.ts";
 import { SlideThumb, useImageUrl } from "../filmstrip/SlideThumb.tsx";
@@ -6,6 +6,8 @@ import { DeckPreview } from "../layouts/DeckPreview.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import { type ThemeChoice, isChosen, themeChoices, themeGroups } from "../panels/format/themes.ts";
 import { ThemeStrip } from "../panels/format/ThemeStrip.tsx";
+import { themeLook } from "../try-look/looks.ts";
+import { useTryLook } from "../try-look/useTryLook.tsx";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -25,10 +27,10 @@ const NO_PICTURES: ImageUrl = () => undefined;
 const CARD_WIDTH = 124;
 
 /** A theme as its first example slide, its colours and its name. */
-function ThemeCard({ choice, on, tabIndex, onPick }: { choice: ThemeChoice; on: boolean; tabIndex: number; onPick(): void }): JSX.Element {
+function ThemeCard({ choice, on, tabIndex, onPick, tries }: { choice: ThemeChoice; on: boolean; tabIndex: number; onPick(): void; tries: HTMLAttributes<HTMLElement> }): JSX.Element {
   const first = choice.sample?.slides[0];
   return (
-    <button type="button" role="option" aria-selected={on} tabIndex={tabIndex} title={choice.about || undefined} className={`ks-btn ks-dg-theme${on ? " is-on" : ""}`} onClick={() => !on && onPick()}>
+    <button type="button" role="option" aria-selected={on} tabIndex={tabIndex} title={choice.about || undefined} className={`ks-btn ks-dg-theme${on ? " is-on" : ""}`} {...tries} onClick={() => !on && onPick()}>
       {choice.sample && first ? (
         <span className="ks-dg-theme-thumb" aria-hidden="true">
           <SlideThumb deck={choice.sample} slide={first} number={1} count={choice.sample.slides.length} width={CARD_WIDTH} imageUrl={NO_PICTURES} />
@@ -46,16 +48,20 @@ function ThemeCard({ choice, on, tabIndex, onPick }: { choice: ThemeChoice; on: 
 /**
  * How the whole deck looks, in one place: its colours, typefaces, logo, footer and slide number, and the built-in themes to change to,
  * with every slide drawn small beside them. Each change is made as it is chosen; one undo takes back all that was changed here.
+ * It stands at the side, undimmed, so that the slide shows a theme that is only pointed at.
  */
 export function ThemeDialog({ session, ui, onClose }: DialogProps): JSX.Element {
   const { deck } = useEditor(session);
   const { theme } = deck;
   const imageUrl = useImageUrl(session);
   useEffect(() => beginLook(session), [session]);
+  const tries = useTryLook(session, (name) => (themeChoices().some((choice) => choice.name === name && isChosen(choice, theme)) ? null : themeLook(name)));
   return (
     <Dialog
       title="Theme"
-      width={980}
+      width={760}
+      side
+      clear
       onClose={onClose}
       footer={
         <>
@@ -93,14 +99,15 @@ export function ThemeDialog({ session, ui, onClose }: DialogProps): JSX.Element 
               return (
                 <Fragment key={group.label}>
                   <h3 className="ks-dg-heading">{group.label}</h3>
-                  <div className="ks-dg-themes is-two" role="listbox" aria-label={group.label} onKeyDown={(event) => walkOptions(event, 2)}>
+                  <div className="ks-dg-themes is-two" role="listbox" aria-label={group.label} {...tries.list((event) => walkOptions(event, 2))}>
                     {group.choices.map((choice, i) => (
-                      <ThemeCard key={choice.name} choice={choice} on={i === chosen} tabIndex={stopAt(i, chosen)} onPick={() => changeLook(session, ["apply_theme", { name: choice.name }])} />
+                      <ThemeCard key={choice.name} choice={choice} on={i === chosen} tabIndex={stopAt(i, chosen)} tries={tries.option(choice.name)} onPick={() => changeLook(session, ["apply_theme", { name: choice.name }])} />
                     ))}
                   </div>
                 </Fragment>
               );
             })}
+            {tries.said}
             <p className="ks-sp-hint">Switching keeps every slide's words and layout.</p>
           </section>
         </div>

@@ -1,21 +1,26 @@
-/* Notion's popover menus (ui/popover.ts), block handle and selection toolbar. */
+/* Notion's popover menus (ui/popover.ts), block handle and the bar over picked words. */
 
 .kasten-menu {
   position: fixed;
   z-index: var(--z-popover);
-  min-width: 220px;
+  min-width: 224px;
   max-width: 320px;
   max-height: min(60vh, 440px);
   overflow-y: auto;
-  padding: 4px 0;
+  overscroll-behavior: contain;
+  padding: 4px;
   border-radius: var(--radius-lg);
   background: var(--notion-menu-bg);
   box-shadow: var(--notion-shadow);
   color: var(--notion-text);
   font-family: var(--notion-font);
-  font-size: var(--text-14);
+  font-size: var(--text-13);
   line-height: 1.2;
   user-select: none;
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
 }
 
 .kasten-menu-section + .kasten-menu-section {
@@ -25,7 +30,7 @@
 }
 
 .kasten-menu-title {
-  padding: 6px 14px 4px;
+  padding: 6px 8px 4px;
   color: var(--notion-text-2);
   font-size: var(--text-12);
   font-weight: 500;
@@ -36,13 +41,18 @@
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  margin: 0 4px;
-  padding: 2px 10px 2px 8px;
+  padding: 2px 8px;
   border-radius: var(--radius-lg);
   cursor: pointer;
 
   &.is-selected {
     background: var(--notion-hover);
+
+    @media (forced-colors: active) {
+      outline: var(--focus-ring);
+      outline-color: Highlight;
+      outline-offset: var(--focus-inset);
+    }
   }
 
   &.is-danger:hover,
@@ -51,42 +61,33 @@
   }
 }
 
-.kasten-menu-icon {
-  flex: none;
+/* What stands before a row's label: an icon of the app's set, an emoji, or a colour's letter. */
+.kasten-menu-icon,
+.kasten-menu-glyph {
   display: grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--notion-line-soft);
-  border-radius: var(--radius);
-  font-size: var(--text-12);
-  font-weight: 600;
+  font-size: var(--text-14);
   line-height: 1;
 }
 
-/* Swatches take their colour from the colour classes in tokens.css. */
+.kasten-menu-glyph,
 .kasten-menu-icon:not(.kasten-swatch) {
-  background: var(--notion-bg);
   color: var(--notion-text-2);
 }
 
+/* Only a swatch has a box. It takes its colour from the colour classes in tokens.css. */
 .kasten-menu-icon.kasten-swatch {
-  font-size: var(--text-13);
-  border-color: var(--notion-line);
+  border: 1px solid var(--notion-line);
+  border-radius: var(--radius);
+  font-size: var(--text-12);
+  font-weight: 600;
 }
 
 .kasten-menu-icon.kasten-swatch[class*="kasten-bg_color-"] {
   color: var(--notion-text);
-}
-
-/* An icon from the app's set, beside a menu row's label. */
-.kasten-menu-glyph {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  place-items: center;
-  color: var(--notion-text-2);
 }
 
 .kasten-menu-label {
@@ -99,8 +100,13 @@
 
 .kasten-menu-hint {
   flex: none;
-  color: var(--notion-text-3);
+  max-width: 50%;
+  overflow: hidden;
+  padding-left: 12px;
+  color: var(--notion-text-2);
   font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   &.is-check {
     color: var(--notion-text);
@@ -108,7 +114,7 @@
 }
 
 .kasten-menu-empty {
-  padding: 6px 14px;
+  padding: 6px 8px;
   color: var(--notion-text-2);
 }
 
@@ -128,9 +134,14 @@
   gap: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 
+  /* Leaves softly, and takes no Tab once it is gone. */
   &[data-show="false"] {
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      visibility 0s var(--motion-base);
   }
 }
 
@@ -149,7 +160,7 @@
   }
 }
 
-.kasten-handle-fold[hidden] {
+.kasten-handle-button[hidden] {
   display: none;
 }
 
@@ -182,6 +193,8 @@
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--notion-bg);
+  /* What it is held over shows through. */
+  opacity: 0.85;
   box-shadow:
     var(--shadow-lift),
     0 0 0 1px var(--notion-line-soft);
@@ -189,6 +202,12 @@
   will-change: transform;
   box-sizing: content-box;
   animation: kasten-block-lift var(--motion-base) var(--ease-standard);
+  transition: box-shadow var(--motion-base) var(--ease-standard);
+
+  /* Let go: it lies down as it glides to its place. */
+  &[data-settling] {
+    box-shadow: none;
+  }
 
   /* A tall block fades out at the bottom; the fade is on the block, so the
      card keeps its shadow. */
@@ -224,6 +243,16 @@
   &[data-show="false"] {
     opacity: 0;
   }
+
+  /* Where nothing was shown before, it does not fly in from the last place. */
+  &[data-show="first"] {
+    transition: none;
+  }
+}
+
+/* One line at a time: the one between columns stays away meanwhile. */
+:root.kasten-dragging-block .kasten-page-editor .kasten-columns .kasten-columns-gutter::before {
+  opacity: 0;
 }
 
 /* While a block is carried the pointer is a closed hand everywhere. */
@@ -243,46 +272,83 @@
   }
 }
 
-/* Crepe's selection toolbar, in Notion's clothes. */
-.kasten-page-editor .milkdown .milkdown-toolbar {
+/* The bar over picked words (menus/toolbar-view.ts). It is placed with a
+   transform and only fades. */
+.kasten-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 4px;
+  border-radius: var(--radius-lg);
   background: var(--notion-menu-bg);
   box-shadow: var(--notion-shadow);
-  border-radius: var(--radius-lg);
+  user-select: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
 
-  & .divider {
-    height: 20px;
-    margin: 8px 2px;
-    background: var(--notion-line-soft);
-  }
-
-  & .toolbar-item {
-    width: 28px;
-    height: 28px;
-    margin: 4px 1px;
-    padding: 3px;
-
-    & svg {
-      width: 22px;
-      height: 22px;
-      color: var(--notion-text);
-      fill: var(--notion-text);
-    }
-
-    &.active svg {
-      color: var(--notion-accent);
-      fill: var(--notion-accent);
-    }
-
-    /* A line icon, as the others are drawn. */
-    &[data-toolbar-item="kasten-ai"] svg {
-      color: var(--notion-accent);
-      fill: none;
-    }
+  &[data-show="false"] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      visibility 0s var(--motion-base);
   }
 }
 
-/* The AI panel (ai/AiPanel.tsx) takes the selection's place below it. */
-.kasten-page-editor:has(.kasten-ai-host) .milkdown-toolbar {
+.kasten-toolbar-line {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--notion-line-soft);
+}
+
+.kasten-toolbar-item {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--notion-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--notion-hover);
+  }
+
+  &:active {
+    background: var(--notion-press);
+  }
+
+  &.is-on,
+  &[data-toolbar-item="kasten-ai"] {
+    color: var(--notion-accent);
+  }
+
+  & svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  & svg:not([fill]) {
+    fill: currentColor;
+  }
+}
+
+.kasten-page-editor .milkdown .kasten-toolbar-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+
+/* The AI panel (ai/AiPanel.tsx) takes the selection's place below it, and a link's field stands where the bar would. */
+.kasten-page-editor:has(.kasten-ai-host) .kasten-toolbar,
+.milkdown:has(:is(.milkdown-link-preview, .milkdown-link-edit)[data-show="true"]) .kasten-toolbar {
   display: none;
 }
 

@@ -12,7 +12,7 @@ import { DOCK_WIDTH, WIDTH_KEY } from "./dock";
 import { activePath } from "./open-pages";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
 import { useChat } from "./store";
-import { resetChat, scriptedChat } from "./test-kit";
+import { chatButton, resetChat, scriptedChat } from "./test-kit";
 
 const SEED = {
   "library/plan.md": "---\ntitle: Plan\n---\nThe plan.\n",
@@ -56,7 +56,7 @@ async function openTwoPages() {
 }
 
 async function openDock() {
-  await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }, { timeout: 20_000 })));
+  await act(async () => fireEvent.click(await screen.findByRole("button", { name: chatButton }, { timeout: 20_000 })));
   // The dock's code loads on first use, slowly when the whole suite runs.
   const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
   const context = await within(dock).findByRole("group", { name: "Context" });
@@ -284,6 +284,6 @@ describe("the pop-up", () => {
     usePanelPrefs.getState().set({ button: false });
     await openTwoPages();
     expect(await screen.findByRole("button", { name: "Chat" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: chatButton })).toBeNull();
   });
 });

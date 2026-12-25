@@ -1,5 +1,6 @@
 // What a paste does with what the clipboard holds, whichever way it was read (a paste event, or the menu's asking the browser):
 //   blocks or slides Kasten copied    go on the slide, or after the slide, as a copy does
+//   blocks copied from a page         what they are (a table, a formula, words), which remembers the page; Paste in place keeps the words
 //   a table, cells of a spreadsheet   a table on the slide, where the pointer is
 //   a picture                         a picture there
 //   one web address                   an embed there (a video's player for a video site)
@@ -15,6 +16,7 @@ import { hitAt, itemsOf } from "../canvas/geometry.ts";
 import { pointerOf } from "../canvas/pointer.ts";
 import { insertImageFiles } from "../commands/insert.ts";
 import type { CommandContext } from "../commands/types.ts";
+import { putBlocks } from "../from-page/put.ts";
 import { slotUnder } from "../gallery/pictures.ts";
 import { insertComposite, shownSlide } from "../insert-composite.ts";
 import { slotToFill } from "../placement.ts";
@@ -79,9 +81,19 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
     insertTable(session, table, { at: besideSlots(session, at) });
     return;
   }
+  // A lone web address is an embed below, wherever it was copied.
+  if (contents.blocks && !options.inPlace && singleLinkOf(contents.text.trim()) === null) {
+    await putBlocks(session, contents.blocks, pointerOf(ui).slidePoint() ?? undefined);
+    return;
+  }
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);
   if (pictures.length > 0) {
     await insertImageFiles(context, pictures, { source: "pasted", ...(at ? { at } : {}) });
+    return;
+  }
+  const cells = options.inPlace ? null : newTableFrom(contents);
+  if (cells) {
+    insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at });
     return;
   }
   const words = contents.text.trim() || wordsOfHtml(contents.html);

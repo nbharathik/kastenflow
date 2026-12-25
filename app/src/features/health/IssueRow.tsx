@@ -3,7 +3,10 @@
 
 import { useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
+import { openClash } from "../clashes/open";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
@@ -53,13 +56,13 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   };
 
   return (
-    <li className="kasten-health-issue" data-issue={issue.id} data-level={level}>
+    <FoldBox as="li" open={previewing} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
       <span aria-hidden="true" className="kasten-health-issue-dot" />
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
         {issue.detail && <span className="kasten-health-issue-detail">{issue.detail}</span>}
         {plan && previewing && (
-          <div className="kasten-health-preview" role="group" aria-label="What the fix would do">
+          <div data-fold-body="" className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>
               {plan.will.map((line) => (
                 <li key={line}>{line}</li>
@@ -80,7 +83,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             )}
             <div className="kasten-health-preview-actions">
               <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
-                {busy ? "Working…" : "Do it"}
+                <Words room="Working…">{busy ? "Working…" : "Do it"}</Words>
               </Button>
               <Button size="sm" tone="quiet" onClick={() => setPreviewing(false)}>
                 Cancel
@@ -91,6 +94,11 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
       </div>
       {(issue.go || issue.compare || plan) && (
         <div className="kasten-health-issue-actions">
+          {issue.choose && (
+            <Button size="sm" aria-label={`Choose between the versions: ${issue.text}`} onClick={() => openClash(issue.choose)}>
+              Choose
+            </Button>
+          )}
           {issue.go && (
             <Button size="sm" tone="quiet" icon="open" aria-label={`${wordsOf(issue.go)}: ${issue.text}`} onClick={() => open(issue.go!)}>
               {wordsOf(issue.go)}
@@ -102,12 +110,12 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             </Button>
           )}
           {plan && (
-            <Button size="sm" aria-expanded={previewing} aria-label={`Preview the fix: ${issue.text}`} onClick={() => setPreviewing(!previewing)}>
+            <Button size="sm" tone={issue.choose ? "quiet" : "secondary"} aria-expanded={previewing} aria-label={`Preview the fix: ${issue.text}`} onClick={() => setPreviewing(!previewing)}>
               {previewing ? "Hide" : "Preview fix"}
             </Button>
           )}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

@@ -33,6 +33,13 @@ struct Stored {
     web_images_code: BTreeMap<String, String>,
     /// Ids of the pages a person allowed to run after an agent made them.
     allowed: BTreeSet<String>,
+    /// What the code of each of those pages was, each time a person said yes to it or changed it
+    /// themselves (`code::Reading::stamp`), the newest last: the allow is for that code, and other code
+    /// asks again. More than one, so that a person's Undo of their own edit does not ask. An allow kept
+    /// by an older version has none; it is noted the first time it is looked at.
+    allowed_code: BTreeMap<String, Vec<String>>,
+    /// Pages whose frame began to load and has neither finished nor been closed (see `studio_starting`).
+    smart_starting: BTreeMap<String, Starting>,
     /// A person allowed this vault's smart pages to run on this computer. The switch that turns them on
     /// is in the vault and travels with it; this is not.
     vault_allowed: bool,
@@ -48,6 +55,17 @@ struct Stored {
     /// loaded (a loop that never returns freezes the window): it is not started again unasked.
     studio_starting: BTreeMap<String, String>,
 }
+
+/// A page's start that has not finished: its code, and the run of the app that began it.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Starting {
+    code: String,
+    boot: String,
+}
+
+/// The most codes kept for one page.
+const MOST_CODES: usize = 50;
 
 fn file(dir: &Path) -> PathBuf {
     dir.join(FILE)
@@ -136,9 +154,96 @@ pub fn allowed(dir: Option<&Path>, id: &str) -> bool {
     read(dir, false, |stored| stored.allowed.contains(id))
 }
 
-/// A person's "Allow to run" for the page with this id.
+/// An allow as an older version kept it, with no word on the code.
+#[cfg(test)]
 pub fn set_allowed(dir: &Path, id: &str) -> Result<(), String> {
     update(dir, |stored| stored.allowed.insert(id.to_owned()))
+}
+
+/// A person's "Allow to run" for the page with this id, whose code is now `stamp`.
+pub fn set_allowed_code(dir: &Path, id: &str, stamp: &str) -> Result<(), String> {
+    update(dir, |stored| {
+        let new = stored.allowed.insert(id.to_owned());
+        let codes = stored.allowed_code.entry(id.to_owned()).or_default();
+        if codes.last().is_some_and(|last| last == stamp) {
+            return new;
+        }
+        codes.retain(|code| code != stamp);
+        codes.push(stamp.to_owned());
+        let over = codes.len().saturating_sub(MOST_CODES);
+        codes.drain(..over);
+        true
+    })
+}
+
+/// Whether a person allowed the page with this id to run the code `stamp`. An allow with no code noted
+/// (kept by an older version) stands, and is noted for this code from here on; one that cannot be noted
+/// does not, or any later code would run under it. With `note` false it stands and stays unnoted.
+/// Missing or unread says no.
+pub fn allowed_code(dir: Option<&Path>, id: &str, stamp: &str, note: bool) -> bool {
+    let kept = read(dir, None, |stored| {
+        stored
+            .allowed
+            .contains(id)
+            .then(|| stored.allowed_code.get(id).cloned().unwrap_or_default())
+    });
+    let (Some(dir), Some(codes)) = (dir, kept) else {
+        return false;
+    };
+    if !codes.is_empty() {
+        return codes.iter().any(|code| code == stamp);
+    }
+    if !note {
+        return true;
+    }
+    // Two looks at once: the first one's code is noted, and the other is held to it.
+    let mut stands = false;
+    let noted = update(dir, |stored| {
+        if !stored.allowed.contains(id) {
+            return false;
+        }
+        let codes = stored.allowed_code.entry(id.to_owned()).or_default();
+        let first = codes.is_empty();
+        if first {
+            codes.push(stamp.to_owned());
+        }
+        stands = codes.iter().any(|code| code == stamp);
+        first
+    });
+    noted.is_ok() && stands
+}
+
+/// Notes, before its frame is made, that the page's code (`stamp`) began to load in the run of the app
+/// called `boot`; flushed, as a Studio's (`set_studio_starting`).
+pub fn set_starting(dir: &Path, id: &str, stamp: &str, boot: &str) -> Result<(), String> {
+    let starting = Starting {
+        code: stamp.to_owned(),
+        boot: boot.to_owned(),
+    };
+    update(dir, |stored| {
+        if stored.smart_starting.get(id) == Some(&starting) {
+            return false;
+        }
+        stored.smart_starting.insert(id.to_owned(), starting);
+        true
+    })
+}
+
+/// The page's frame loaded or was closed, or a person said to start it again.
+pub fn clear_starting(dir: &Path, id: &str) -> Result<(), String> {
+    update(dir, |stored| stored.smart_starting.remove(id).is_some())
+}
+
+/// The code of the page that began to load in an earlier run of the app (not `boot`) and never finished.
+/// Missing or unread says none.
+pub fn left_unfinished(dir: Option<&Path>, id: &str, boot: &str) -> Option<String> {
+    read(dir, None, |stored| {
+        stored
+            .smart_starting
+            .get(id)
+            .filter(|start| start.boot != boot)
+            .map(|start| start.code.clone())
+    })
 }
 
 /// Whether a person allowed the smart pages of the vault this folder is for to run on this computer.

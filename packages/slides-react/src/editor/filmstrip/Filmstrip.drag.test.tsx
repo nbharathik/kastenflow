@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LIST_PAD } from "./model.ts";
+import { LIST_PAD, SECTION_H } from "./model.ts";
 import { ROW, drag, list, rowY, rows, setup } from "./list-support.tsx";
 import { idsOf } from "./test-support.ts";
 
@@ -168,6 +168,46 @@ describe("dragging to reorder", () => {
     const header = LIST_PAD + 3 * ROW;
     drag(rows()[0]!, [{ y: rowY(0) }, { y: header + 4 }]);
     expect(idsOf(made.session)).toEqual([ids[1], ids[2], ids[0], ids[3], ids[4]]);
+  });
+});
+
+describe("a drag with Ctrl or Alt held", () => {
+  it("leaves the slide where it is, opens a gap for the copy, and puts it there in one step of undo", async () => {
+    const { session } = await setup({ slides: 4 });
+    const ids = idsOf(session);
+    const over = LIST_PAD + 2 * ROW + 4;
+    fireEvent.pointerDown(rows()[0]!, { button: 0, pointerId: 1, clientX: 10, clientY: LIST_PAD + 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: LIST_PAD + 30, ctrlKey: true });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: over, ctrlKey: true });
+    expect(rows().some((row) => row.classList.contains("is-dragging"))).toBe(false);
+    expect(rows().map((row) => row.style.transform)).toEqual(["", "", `translateY(${ROW}px)`, `translateY(${ROW}px)`]);
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: over, ctrlKey: true });
+    const now = idsOf(session);
+    expect(now).toHaveLength(5);
+    expect(now.filter((id) => ids.includes(id))).toEqual(ids);
+    expect(session.state.slideSelection).toEqual([now[2]]);
+    session.undo();
+    expect(idsOf(session)).toEqual(ids);
+  });
+});
+
+describe("a folded section", () => {
+  it("takes the slides put down on it as its last, says so while they are in the hand, and stays folded", async () => {
+    const { session } = await setup({ slides: 6, sections: [{ title: "One", at: 0 }, { title: "Two", at: 2 }, { title: "Three", at: 4 }] });
+    const ids = idsOf(session);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse section Two" }));
+    const top = LIST_PAD + SECTION_H + 2 * ROW;
+    drag(rows()[0]!, [{ y: LIST_PAD + SECTION_H + 12 }, { y: top + SECTION_H - 4 }], { release: false });
+    expect(document.querySelector(".ks-fs-section.is-into")?.textContent).toContain("Two");
+    // Nothing in it is listed, so no gap opens, and its name stays under the pointer.
+    expect(rows().map((row) => row.style.transform)).toEqual(["", "", "", ""]);
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: top + SECTION_H - 4 });
+    expect(idsOf(session)).toEqual([ids[1], ids[2], ids[3], ids[0], ids[4], ids[5]]);
+    expect(session.deck.sections?.map((section) => section.startsAt)).toEqual([ids[1], ids[2], ids[4]]);
+    expect(screen.getByRole("button", { name: "Expand section Two" }).closest(".ks-fs-section")?.textContent).toBe("Two3");
+    session.undo();
+    expect(idsOf(session)).toEqual(ids);
+    expect(session.deck.sections?.map((section) => section.startsAt)).toEqual([ids[0], ids[2], ids[4]]);
   });
 });
 
