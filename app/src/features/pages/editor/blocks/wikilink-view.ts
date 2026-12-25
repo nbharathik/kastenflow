@@ -25,6 +25,7 @@ import { DiagramEmbed } from "./diagram-embed";
 import { EmbedCard } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
+import { OPEN_LINK, type ClickKeys } from "./link-here";
 import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
 import { viewInHeading } from "../project-view";
 import { wikiLinkSchema } from "../wikilink";
@@ -90,6 +91,8 @@ class WikiLinkView implements NodeView {
     };
     this.dom.addEventListener("click", clicked);
     this.dom.addEventListener("auxclick", clicked);
+    // Alt+Enter with the cursor at the link, or the palette (open-link.ts).
+    this.dom.addEventListener(OPEN_LINK, (event) => this.follow((event as CustomEvent<ClickKeys>).detail));
     // A right-click shows the Open menu for the file the link names; on a page
     // or deck shown in place, from its header only.
     this.dom.addEventListener("contextmenu", (event) => {
@@ -148,7 +151,7 @@ class WikiLinkView implements NodeView {
 
   /** Opens the linked page: Ctrl or Cmd for a new tab, Shift for the side
    * stack, Alt for a split. */
-  private follow(event: MouseEvent): void {
+  private follow(event: ClickKeys): void {
     const links = linksOf(this.ctx);
     const { title, heading } = parseWikiTarget(String(this.node.attrs.value));
     const how = linkHowOf(event);
@@ -248,6 +251,9 @@ class WikiLinkView implements NodeView {
     if (kind !== "mention") {
       this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
       this.dom.title = "";
+      // What is shown in place has buttons and a name of its own.
+      this.dom.removeAttribute("role");
+      this.dom.removeAttribute("aria-label");
       this.dom.dataset.wikiLink = value;
     }
     if (kind === "board") {
@@ -285,11 +291,13 @@ class WikiLinkView implements NodeView {
     this.dom.className = `kasten-mention${block ? " is-block" : ""}${found ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
     this.dom.title = page ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     this.dom.dataset.wikiLink = value;
+    this.dom.setAttribute("role", "link");
+    this.dom.setAttribute("aria-label", label);
     const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
     if (!block) return void this.dom.replaceChildren(icon, title);
-    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "A new page. Click to start it" })];
-    this.dom.replaceChildren(icon, title, ...hint, withGlyph(el("span", "kasten-page-block-open"), "icon:arrow-up-right", 15));
+    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "New page" })];
+    this.dom.replaceChildren(icon, title, ...hint);
   }
 }
 
