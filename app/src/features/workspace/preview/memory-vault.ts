@@ -169,11 +169,11 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
   }
 
-  // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.
   async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
     return changeTasksIn(this, todos, pages, isoDay(new Date(this.now())));
   }
 
+  // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.
   async runBatch(_changes: BatchChange[], _reason?: string): Promise<BatchRun> {
     throw new Error(PREVIEW_BATCH);
   }
