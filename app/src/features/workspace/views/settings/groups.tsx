@@ -1,7 +1,7 @@
 // What each group of Settings draws: its parts, one after the other. The index
 // (places.ts) says which groups there are; this says how to draw them.
 
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, Suspense } from "react";
 
 import { BoardsSettings } from "../../../boards/BoardsSettings";
 import { BrowserSettings } from "../../../browser/BrowserSettings";
@@ -52,13 +52,17 @@ function PluginSection({ plugin, title, fallback: Fallback, off }: { plugin: str
   return <Section />;
 }
 
-/** The settings of every other plugin that is on and has some. */
+/** The settings of every other plugin that is on and has some. Each waits for its own code, not the whole page for it. */
 function OtherPlugins() {
   usePluginsVersion();
   const drawnElsewhere = ["diagrams", "browser"];
   return settingsSections()
     .filter((s) => !drawnElsewhere.includes(s.plugin))
-    .map(({ plugin, render: Section }) => <Section key={plugin} />);
+    .map(({ plugin, render: Section }) => (
+      <Suspense key={plugin} fallback={null}>
+        <Section />
+      </Suspense>
+    ));
 }
 
 export const GROUP_VIEWS: Record<GroupId, ComponentType> = {
