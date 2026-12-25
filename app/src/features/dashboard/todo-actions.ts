@@ -4,7 +4,7 @@
 
 import { loadReader } from "../../capture/reader";
 import { dayFrom, shortDay } from "../../lib/dates";
-import { withDay, withoutDay } from "../../lib/repeat";
+import { todoName, withDay, withoutDay } from "../../lib/repeat";
 import { appendTodos } from "../../lib/todo-section";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
@@ -53,7 +53,7 @@ export async function tickTask(row: TaskRow): Promise<void> {
   const told = await flip(row, undefined, true);
   if (told === null) return;
   const { now, next } = told;
-  remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
+  remember(`${row.done ? "Unticked" : "Ticked"} “${todoName(row.text)}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
   // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
   if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
@@ -88,7 +88,7 @@ export function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, sti
 /** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
 export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
   const put = await writeDay(row, day);
-  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put.back, again: put.again });
+  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${todoName(row.text)}”`, { run: put.back, again: put.again });
 }
 
 /** Writes the day, and gives the ways back and forth; null when nothing was changed. */
