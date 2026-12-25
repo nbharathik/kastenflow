@@ -39,6 +39,8 @@ pub use check::{Changed, Findings, findings};
 pub use cuts::{Cut, MAX_CUTS, cuts};
 pub(crate) use cuts::{heading_key, headings_at, section_titles, top_level};
 pub(crate) use labels::{along, kept_apart};
+pub(crate) use lines::{indent, is_blank, strip_cols, with_eol};
+pub(crate) use scan_list::list_marker;
 pub use steps::{BlockRef, PageStep, STEP_NAMES};
 pub use todo::Todo;
 
