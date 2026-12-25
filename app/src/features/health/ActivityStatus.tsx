@@ -1,5 +1,5 @@
 // The status area's one indicator: Saved, Saving, Indexing, External changes,
-// Proposed, Stale or Failed (activity.ts says which). Beside "Saved" it keeps
+// Needs a look, Proposed, Stale or Failed (activity.ts says which). Beside "Saved" it keeps
 // saying how fresh the backup is, as the backup dot did. A click goes to what
 // needs a look: Review for proposals, otherwise the health page in Settings.
 
@@ -13,6 +13,7 @@ const DOT: Record<ActivityState, string> = {
   saved: "bg-success",
   saving: "animate-pulse bg-warning",
   indexing: "animate-pulse bg-warning",
+  look: "bg-warning",
   external: "bg-warning",
   proposed: "bg-warning",
   stale: "bg-warning",

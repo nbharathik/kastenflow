@@ -61,6 +61,10 @@ pub struct BackupRecord {
     pub fetched: Option<String>,
     #[serde(default)]
     pub fetched_from: Option<String>,
+    /// The backup holds the history from before a new one was started here,
+    /// and is not joined with it yet (engine/backup_join.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restarted: Option<super::Restarted>,
     /// When the backup was last looked at for changes from other computers.
     /// Not kept: a new run looks at once.
     #[serde(skip)]
@@ -278,9 +282,20 @@ impl Kasten {
         if lost == Some(true) || stays_lost {
             return Err(self.stop_for_lost_history(now));
         }
-        let result = history
-            .push_as(&url, token.as_ref())
-            .map_err(|err| crate::history::redacted(err, token.as_ref()));
+        let send = || {
+            self.join_after_new_start(&url, token.as_ref())?;
+            history.push_as(&url, token.as_ref())
+        };
+        let mut result = send();
+        if let Err(Error::Git(_)) = &result {
+            // Not the network: something in the history itself cannot be read.
+            let sent = self.state().backup.pushed_head.clone();
+            let again = self.lock.hold(|| history.put_unsent_right(sent.as_deref()));
+            if again.unwrap_or(false) {
+                result = send();
+            }
+        }
+        let result = result.map_err(|err| crate::history::redacted(err, token.as_ref()));
         let mut record = self.state().backup.clone();
         record.last_attempt = Some(now);
         if lost == Some(false) {
@@ -288,6 +303,7 @@ impl Kasten {
         }
         match &result {
             Ok(sent) => {
+                history.was_sent();
                 record.last_push = Some(now);
                 record.pushed_head.clone_from(sent);
                 record.pushed_to = Some(url);

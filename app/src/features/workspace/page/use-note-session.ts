@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { mark } from "../../../lib/trace";
 import { useGone } from "../../../lib/use-kept";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
+import { historyHas } from "../../health/history-has";
 import { editorSoon } from "../../pages/editor/ready";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
@@ -187,7 +188,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           workspace.noteChanged(saved.meta);
           shareSaved(next, saved);
           if (other && !saved.encoding) {
-            useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page. The file as it was is in the history`);
+            useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page${historyHas(base.meta.path) ? ". The file as it was is in the history" : ""}`);
             other = null;
           }
         },

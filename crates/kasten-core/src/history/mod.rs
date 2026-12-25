@@ -9,12 +9,15 @@ mod auth;
 mod bundle;
 mod changes;
 mod copying;
+mod damage;
 mod fetch;
 mod folder;
 mod guarding;
+mod heal;
 mod held;
 mod locks;
 mod log;
+mod loose;
 mod mend;
 pub(crate) mod merging;
 mod named;
@@ -32,6 +35,7 @@ mod untrash;
 mod waiting;
 mod worktree;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -59,7 +63,7 @@ pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
 pub use renew::HistorySource;
-pub(crate) use renew::{fetch_whole, put_in_place, start_again};
+pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
 pub(crate) use shelter::{bring_back, is_gone};
 pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
@@ -109,6 +113,8 @@ pub struct History {
     root: PathBuf,
     /// The files no entry could take in, and why (history/adding.rs).
     left_out: Mutex<BTreeMap<String, String>>,
+    /// What is damaged in it, or was (history/damage.rs).
+    damage: Mutex<damage::Damage>,
 }
 
 impl std::fmt::Debug for History {
@@ -138,6 +144,7 @@ impl History {
             repo: Mutex::new(repo),
             root: root.to_owned(),
             left_out: Mutex::default(),
+            damage: Mutex::default(),
         }
     }
 
@@ -193,6 +200,23 @@ impl History {
         op: &str,
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
+        let was = RefCell::default();
+        self.mending(&was, paths, || {
+            self.commit_once(paths, message, actor, op, trailers, &was)
+        })
+    }
+
+    /// One try of `commit_told`. Notes in `was` what git's list had for the
+    /// paths, the first time.
+    fn commit_once(
+        &self,
+        paths: &[String],
+        message: &dyn Fn(&[String]) -> String,
+        actor: &Actor,
+        op: &str,
+        trailers: &[(&str, String)],
+        was: &RefCell<Vec<heal::Before>>,
+    ) -> Result<Option<String>> {
         self.clear_stale_locks();
         self.guard_mend()?;
         let _writing = Writing::start(&self.root);
@@ -206,6 +230,15 @@ impl History {
         {
             let repo = self.repo();
             let mut index = Self::fresh_index(&repo)?;
+            let mut was = was.borrow_mut();
+            if was.is_empty() {
+                was.extend(paths.iter().map(|path| {
+                    let held = index.get_path(Path::new(path), 0);
+                    (path.clone(), held.map(|entry| (entry.mode, entry.id)))
+                }));
+            }
+            drop(was);
+            self.folders_were_read()?;
             self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
@@ -241,10 +274,12 @@ impl History {
         op: &str,
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
-        self.clear_stale_locks();
-        self.guard_mend()?;
-        let _writing = Writing::start(&self.root);
-        self.write_commit(message, actor, op, trailers, true)
+        self.mending(&RefCell::default(), &[], || {
+            self.clear_stale_locks();
+            self.guard_mend()?;
+            let _writing = Writing::start(&self.root);
+            self.write_commit(message, actor, op, trailers, true)
+        })
     }
 
     fn commit_index(
@@ -268,7 +303,12 @@ impl History {
         let repo = self.repo();
         let mut index = Self::fresh_index(&repo)?;
         let tree_id = index.write_tree()?;
-        let head = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
+        let head = match mend::newest(&repo) {
+            Ok(id) => id.map(|id| repo.find_commit(id)).transpose()?,
+            Err(_) if repo.head().is_err() => None,
+            // Never an entry that seems to be the first one.
+            Err(err) => return Err(err),
+        };
         if !empty && head.as_ref().is_some_and(|h| h.tree_id() == tree_id) {
             return Ok(None);
         }

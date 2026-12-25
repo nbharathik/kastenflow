@@ -9,7 +9,7 @@ use std::path::Path;
 
 use git2::{Index, ObjectType, Oid, Repository, StatusOptions};
 
-use super::adding::GITLINK;
+use super::adding::{GITLINK, SUBMODULE};
 use super::{History, local_only};
 use crate::error::Result;
 
@@ -126,10 +126,14 @@ impl History {
         let repo = self.repo();
         let index = Self::fresh_index(&repo)?;
         let mut out = BTreeSet::new();
-        let (told, unnamed) = match told_by_git(&repo) {
-            Ok(told) => told,
-            Err(_) => (by_hand(&repo, &self.root, &index), Vec::new()),
-        };
+        let (told, unnamed) =
+            match super::heal::folders_read(&repo).and_then(|()| Ok(told_by_git(&repo)?)) {
+                Ok(told) => told,
+                Err(_) => {
+                    self.note_unread_folders(&repo);
+                    (by_hand(&repo, &self.root, &index), Vec::new())
+                }
+            };
         for path in unnamed {
             self.note_left_out(&path, Some("its name is not Unicode text".to_owned()));
         }
@@ -150,10 +154,7 @@ impl History {
         }
         for folder in pointers {
             if chosen.contains(&folder) {
-                self.note_left_out(
-                    &folder,
-                    Some("it is a Git submodule, with a history of its own".to_owned()),
-                );
+                self.note_left_out(&folder, Some(SUBMODULE.to_owned()));
             } else {
                 files_below(&repo, &self.root, &folder, &mut out);
             }

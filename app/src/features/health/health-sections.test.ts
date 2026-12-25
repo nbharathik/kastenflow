@@ -123,6 +123,8 @@ describe("the health page's sections", () => {
     expect(backup.level).toBe("warn");
     expect(backup.summary).toContain("History is off: its files are damaged.");
     expect(backup.summary).toContain("Your pages open and save as always");
+    const unsent = section(sectionsOf(input({ health: report({ history: { ...off, on: true, trouble: { what: "a version is damaged", off: false } } }) })), "backup");
+    expect(unsent.summary).toBe("Nothing is backed up: a version is damaged. New versions are kept on this computer only.");
   });
 
   it("names what is in no backup, even when the backup is fine", () => {

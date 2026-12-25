@@ -5,7 +5,7 @@
 // is given and changes nothing.
 
 import { relativeTime } from "../../lib/dates";
-import type { Health, SecondCopy } from "../../lib/vault/health-types";
+import type { Health, HistoryTrouble, SecondCopy } from "../../lib/vault/health-types";
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
@@ -21,7 +21,7 @@ export type Repair =
   | { kind: "trash-copy"; copy: string; original: string | null }
   | { kind: "create-page"; title: string; project: string | null }
   | { kind: "redraw-picture"; diagram: string; title: string }
-  | { kind: "start-history" }
+  | { kind: "start-history"; backedUp?: boolean }
   | { kind: "history-from-backup" }
   | { kind: "history-from-file" }
   | { kind: "write-settings" };
@@ -77,7 +77,7 @@ function saving({ health, saves, commitError }: HealthInput): Section {
   if (failed !== undefined) {
     level = "fail";
     summary = `${failed} could not be saved. Your edits are still in the window.`;
-  } else if (commitError) {
+  } else if (commitError && !health.history.trouble) {
     level = "fail";
     summary = `History could not be updated: ${commitError}`;
   } else if (health.configProblem) {
@@ -101,17 +101,17 @@ function saving({ health, saves, commitError }: HealthInput): Section {
 }
 
 /** The ways back to a history, when the vault's own cannot be used. */
-function damagedHistory(what: string, inBackup: boolean): Section {
+function damagedHistory({ what, off }: HistoryTrouble, inBackup: boolean): Section {
   const issues: Issue[] = [
-    ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", repair: { kind: "history-from-backup" } as const }] : []),
+    ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", detail: "The best way: every version it holds is there at once.", repair: { kind: "history-from-backup" } as const }] : []),
     { id: "history-from-file", text: "Bring the history back from a backup file", repair: { kind: "history-from-file" } },
-    { id: "start-history", text: "Start a new history", repair: { kind: "start-history" } },
+    { id: "start-history", text: "Start a new history", repair: { kind: "start-history", backedUp: inBackup } },
   ];
-  return { id: "backup", title: "History and backup", level: "warn", summary: `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
+  return { id: "backup", title: "History and backup", level: "warn", summary: off === false ? `Nothing is backed up: ${what}. New versions are kept on this computer only.` : `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
 }
 
 function backup({ health, now }: HealthInput): Section {
-  if (health.history.trouble) return damagedHistory(health.history.trouble.what, health.history.inBackup ?? false);
+  if (health.history.trouble) return damagedHistory(health.history.trouble, health.history.inBackup ?? false);
   const when = (time: number | null) => (time ? relativeTime(time, now) : "never");
   const history = health.history.on ? "History is on." : "History is off. Turn it on in Settings to keep every version.";
   let level: Level = health.history.on ? "ok" : "info";
