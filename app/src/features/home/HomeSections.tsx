@@ -1,7 +1,7 @@
 // The sections of Home, by id. A section with nothing to show renders nothing
 // and its cell folds away (home.css). The ones that are heavy, or turned on by
 // few, load when Home asks for them: Today (the calendar's code) and the
-// whiteboard, deck, week and journal cards.
+// whiteboard, deck, week, journal and From earlier cards.
 
 import { lazy, Suspense } from "react";
 
@@ -17,6 +17,7 @@ import { HOME_SECTIONS, type HomeSection } from "./sections";
 const Schedule = lazy(() => import("./Schedule").then((m) => ({ default: m.Schedule })));
 const ExtraCard = lazy(() => import("./ExtraCards").then((m) => ({ default: m.ExtraCard })));
 const AgentsToday = lazy(() => import("./AgentsToday").then((m) => ({ default: m.AgentsToday })));
+const FromEarlier = lazy(() => import("./FromEarlier").then((m) => ({ default: m.FromEarlier })));
 /** Apart from the others: their pictures bring the Slides package with them. */
 const ThumbCard = lazy(() => import("./ThumbCards").then((m) => ({ default: m.ThumbCard })));
 
@@ -57,6 +58,15 @@ export function HomeSectionView({ id, withToday = false }: { id: HomeSection; wi
         <CardBoundary name="Agents today">
           <Suspense fallback={<CardPlace id="agents" />}>
             <AgentsToday />
+          </Suspense>
+        </CardBoundary>
+      );
+    case "earlier":
+      // No place is held: most of the wait is short, and there may be nothing to show.
+      return (
+        <CardBoundary name="From earlier">
+          <Suspense fallback={null}>
+            <FromEarlier />
           </Suspense>
         </CardBoundary>
       );

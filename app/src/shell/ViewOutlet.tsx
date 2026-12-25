@@ -139,7 +139,7 @@ function View({ place }: { place: Place }) {
     case "published":
       return <PublishedView />;
     case "reviews":
-      // The path is the kind of review: "daily" (the default) or "weekly".
+      // The path is the kind of review: "daily" (the default), "weekly" or `project:<folder>`.
       return <ReviewScreens path={place.path} />;
     default:
       return <Home />;

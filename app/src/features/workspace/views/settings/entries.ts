@@ -70,6 +70,7 @@ export const ENTRIES: SettingEntry[] = [
       ["pageWidth", "Page width", "How wide page text runs: the usual column, a wider one, or the whole window.", "full width wide normal column margins"],
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
+      ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
     ],
   ),
   ...make(
