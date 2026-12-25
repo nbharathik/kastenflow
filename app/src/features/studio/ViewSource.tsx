@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 
 import { studioReadFile, type StudioFile } from "./studio-backend";
 
-/** What a person reads before they allow code to run: the Studio's files, each as plain text. Nothing here runs. */
-export function ViewSource({ project, files }: { project: string; files: StudioFile[] }) {
+/** What a person reads before they allow code to run: the Studio's files, each as plain text. Nothing here runs. `version` is the code the question is about: when it is another, the files are read again, so nobody allows code while looking at older code. */
+export function ViewSource({ project, files, version }: { project: string; files: StudioFile[]; version: string }) {
   const readable = files.filter((f) => !f.path.startsWith("data/") || f.path.endsWith(".json"));
   const [path, setPath] = useState<string | null>(readable[0]?.path ?? null);
   const [text, setText] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function ViewSource({ project, files }: { project: string; files: StudioF
     return () => {
       live = false;
     };
-  }, [project, path]);
+  }, [project, path, version]);
 
   if (readable.length === 0) return <p className="kasten-studio-note">This Studio has no files yet.</p>;
   return (

@@ -274,7 +274,7 @@ function StudioPage({ project }: { project: NoteMeta }) {
         )}
       </header>
       {body()}
-      {source && info && <ViewSource project={project.path} files={info.files} />}
+      {source && info && <ViewSource project={project.path} files={info.files} version={info.hash} />}
     </div>
   );
 }
