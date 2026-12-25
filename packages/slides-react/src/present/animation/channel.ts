@@ -94,12 +94,19 @@ export interface AnimationChannel {
   trouble(key: string, words: string): void;
 }
 
+/** A word as it came from the other window: nobody has looked at it yet. */
+export interface Unread {
+  unread: unknown;
+}
+
 export interface AnimationLink {
   channel: AnimationChannel;
-  /** The other window said something. */
-  receive(word: AnimationWord): void;
+  /** The other window said something; what is not a word of this list is nothing. */
+  receive(word: AnimationWord | Unread): void;
   /** The animations of a slide begin again, in both windows. */
   again(slide: string): void;
+  /** What is written in a file, for its still. Fails when it cannot be opened. */
+  text(path: string): Promise<string>;
   /** Lets go of the host. */
   close(): void;
 }
@@ -181,7 +188,9 @@ export function createAnimationLink({ post, host, leads, onTrouble }: AnimationL
   };
   return {
     channel,
-    receive(word) {
+    receive(came) {
+      const word = "unread" in came ? readAnimationWord(came.unread) : came;
+      if (!word) return;
       if (word.kind === "want") {
         if (leads) void open(word.path).then((file) => post({ kind: "file", path: word.path, file }));
       } else if (word.kind === "file") {
@@ -200,6 +209,7 @@ export function createAnimationLink({ post, host, leads, onTrouble }: AnimationL
       tell(word);
       post(word);
     },
+    text: (path) => open(path).then((file) => file?.text ?? Promise.reject(new Error("The show has no such file."))),
     close: () => unwatch?.(),
   };
 }
