@@ -208,11 +208,11 @@ pub fn set_items(yaml: &str, key: &str, old: &[Value], new: &[Value]) -> Option<
     let placed = |i: usize, j: usize| i == j && old.len() == new.len();
     let ways: [&dyn Fn(usize, usize) -> bool; 3] = [&same, &named, &placed];
     for way in ways {
-        for i in 0..new.len() {
-            if from_old[i].is_none()
+        for (i, was) in from_old.iter_mut().enumerate() {
+            if was.is_none()
                 && let Some(j) = (0..old.len()).find(|&j| free[j] && way(i, j))
             {
-                from_old[i] = Some(j);
+                *was = Some(j);
                 free[j] = false;
             }
         }

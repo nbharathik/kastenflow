@@ -77,9 +77,12 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
         .and_then(|rest| rest.strip_suffix("/_project.md"))
         .map(|folder| Some(folder.to_owned()))
         .ok_or_else(|| {
-            Error::Invalid(format!(
-                "No project called {name}; list_projects names them"
-            ))
+            // The names that come close, unless one of them is hidden from AI.
+            let close = match k.kasten().project_folder(named) {
+                Err(Error::Invalid(why)) if !veil.names_hidden(&why) => why,
+                _ => format!("No project called {name}"),
+            };
+            Error::Invalid(format!("{close}; list_projects names them"))
         })
 }
 
