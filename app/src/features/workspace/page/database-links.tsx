@@ -5,15 +5,19 @@
 
 import { createRoot } from "react-dom/client";
 
+import { laterPart } from "../../../lib/later";
 import type { PropDef } from "../../../lib/vault/types";
 import { schemaOf } from "../../panel/properties/schemas";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
-import { EmbeddedDatabase } from "../../tags/EmbeddedDatabase";
 import { newView, notesWith, projectFolderOf, scoped, viewsOf } from "../../tags/model";
 import { tagPlace } from "../../tags/place";
 import { useTags } from "../../tags/store";
+import { heightOf, keepHeight } from "../../pages/editor/blocks/embed-heights";
 import { tagFrom, type DatabaseLink, type LinkProvider } from "../../pages/editor/links";
 import { useWorkspace } from "../store";
+
+/** A database in a page: its tables, boards and calendars load with the first one shown. Its room is kept as tall as it was last. */
+const EmbeddedDatabase = laterPart(() => import("../../tags/EmbeddedDatabase").then((m) => m.EmbeddedDatabase));
 
 type DatabaseLinks = Required<Pick<LinkProvider, "databases" | "mountDatabase" | "openDatabase" | "createDatabase" | "viewOf">>;
 
@@ -43,12 +47,16 @@ export function databaseLinks(page: () => string | null = () => null): DatabaseL
     },
     mountDatabase: (host, tag, view) => {
       const root = createRoot(host);
+      const place = `${tag}#${view}`;
       root.render(
-        <ViewBoundary place={`${tag}#${view}`}>
-          <EmbeddedDatabase tag={tag} initial={view} page={page} />
+        <ViewBoundary place={place}>
+          <EmbeddedDatabase tag={tag} initial={view} page={page} waiting={<div style={{ height: heightOf(place) }} aria-hidden="true" />} />
         </ViewBoundary>,
       );
-      return () => root.unmount();
+      return () => {
+        if (host.offsetHeight > 0) keepHeight(place, host.offsetHeight);
+        root.unmount();
+      };
     },
     openDatabase: (tag, how) => useWorkspace.getState().go(tagPlace(tag), how),
     createDatabase: async (name, kind) => {
