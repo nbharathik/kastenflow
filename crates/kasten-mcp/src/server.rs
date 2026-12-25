@@ -544,14 +544,16 @@ impl ServerHandler for KastenServer {
         )
     }
 
-    /// The skills in use, which clients show as commands.
+    /// What the server itself offers to ask, then the skills in use: clients show them as commands.
     async fn list_prompts(
         &self,
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
         self.may_read(&context)?;
-        crate::mcp_prompts::listed(&self.kasten)
+        let mut list = crate::mcp_prompts::listed(&self.kasten)?;
+        list.prompts.insert(0, crate::organise_prompt::prompt());
+        Ok(list)
     }
 
     async fn get_prompt(
@@ -560,6 +562,9 @@ impl ServerHandler for KastenServer {
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
         self.may_read(&context)?;
+        if let Some(own) = crate::organise_prompt::answer(&self.kasten, &request) {
+            return Ok(own.into());
+        }
         Ok(crate::mcp_prompts::read(&request, &self.kasten)?.into())
     }
 

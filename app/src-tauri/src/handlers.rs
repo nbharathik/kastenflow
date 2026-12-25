@@ -251,6 +251,9 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agent_modes::restore_to_checkpoint,
         // --- a batch the person runs (1.2.2)
         commands::batch::batch_run,
+        commands::plans::check_plan,
+        commands::plans::tidy_project,
+        commands::plans::apply_plan,
         commands::batch::page_blocks,
         commands::batch::new_tag_file,
         commands::marks::agent_marks,

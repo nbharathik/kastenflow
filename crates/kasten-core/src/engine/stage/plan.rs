@@ -47,6 +47,7 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::CiteReference { .. } => "A citation in a LaTeX file",
         AgentOp::ExportLatexPdf { .. } => "Keeping a LaTeX document's PDF",
         AgentOp::SendPageToLatex { .. } => "Sending a page to LaTeX",
+        AgentOp::Organise { .. } => "A plan for a project",
         AgentOp::SaveProjectSetup { .. } => "Saving a project as a setup",
         AgentOp::RequestSmartPages { .. } => "A request to turn on smart pages",
         AgentOp::StudioCreate { .. } => "A new Studio",

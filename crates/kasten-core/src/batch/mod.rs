@@ -39,6 +39,10 @@ pub const BATCHABLE: &[&str] = &[
     "edit_page",
     "set_parent",
     "reorder_children",
+    // What is merged goes to the trash, where the limit on that counts it
+    // over the whole batch (engine/batch_decide.rs).
+    "merge_notes",
+    "split_page",
     "set_tag_views",
     "set_view_order",
     "set_note_meta",
@@ -107,7 +111,7 @@ fn check_kinds(ops: &[AgentOp]) -> Result<()> {
     for (index, op) in ops.iter().enumerate() {
         if !BATCHABLE.contains(&op.name()) {
             return Err(Error::Invalid(format!(
-                "{} cannot be part of a batch: only changes that take nothing away can. Nothing in the batch was changed.",
+                "{} cannot be part of a batch: it is a change of its own. Nothing in the batch was changed.",
                 position(index, ops.len(), op)
             )));
         }

@@ -1,13 +1,15 @@
 // What is folded on the page: toggles, and callouts that fold. Folding is view
-// state only, so reading a note never changes it. The views that fold are kept
-// here, so that keys and find can open the one at a place.
+// state only, so reading a note never changes it: what stands otherwise than the
+// file says is kept in this browser, per page, as the sections' folds are. The
+// views that fold are kept here, so that keys and find can open the one at a place.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { glideFold } from "../../../../lib/fold-glide";
-import { titleIn } from "./titles";
+import { BLOCKS, readFolds, writeFolds, type FoldName } from "../sections/folds";
+import { isBlankBody, titleIn } from "./titles";
 
 /** Where a fold is on the page: its block, and what holds its title and lines. */
 interface FoldDom {
@@ -37,6 +39,13 @@ export class Fold {
 
   get isOpen(): boolean {
     return this.expanded;
+  }
+
+  /** Its title, whether it stands otherwise than its file says, and how it stands when it is first shown. */
+  get kept(): { title: string; other: boolean; first: boolean } {
+    const { type, attrs } = this.node;
+    const written = type.name === "toggle" ? Boolean(attrs.open) : attrs.fold !== "-";
+    return { title: titleIn(this.node)?.textContent.slice(0, 80) ?? "", other: this.expanded !== written && (type.name === "toggle" || attrs.fold !== ""), first: written || (type.name === "toggle" && isBlankBody(this.node)) };
   }
 
   /** False when the block is another one now, of the page just loaded: its view is drawn anew, as that file
@@ -81,6 +90,7 @@ export class Fold {
     const change = () => {
       for (const fold of beside) fold.set(open);
       this.set(open);
+      keepFolds(this.editor);
     };
     if (!this.dom) return change();
     const { block, body } = this.dom;
@@ -111,6 +121,46 @@ export class Fold {
 }
 
 const folds = new Set<Fold>();
+/** Which page an editor shows, for the folds kept for it. */
+const pages = new WeakMap<EditorView, () => string | null>();
+/** Which page it showed last. */
+const shown = new WeakMap<EditorView, string | null>();
+
+/** The folds of `editor` in the order of the page, each with the name it is kept by: its title, how it stands, and which of that title it is. */
+function named(editor: EditorView): { fold: Fold; other: boolean; name: FoldName }[] {
+  const count = new Map<string, number>();
+  return [...folds]
+    .filter((fold) => fold.editor === editor)
+    .map((fold) => ({ fold, pos: fold.position() ?? -1 }))
+    .sort((a, b) => a.pos - b.pos)
+    .map(({ fold }) => {
+      const { title, other } = fold.kept;
+      const nth = count.get(title) ?? 0;
+      count.set(title, nth + 1);
+      return { fold, other, name: { title: `${fold.isOpen ? "open" : "closed"}: ${title}`, nth } };
+    });
+}
+
+/** Keeps how the blocks of the page in `editor` are folded, for the next time it is opened. */
+export function keepFolds(editor: EditorView, page = pages.get(editor)?.() ?? null): void {
+  const kept = named(editor);
+  if (kept.length > 0) writeFolds(page, kept.filter((one) => one.other).map((one) => one.name), BLOCKS);
+}
+
+/** Folds the blocks of the page just loaded into `editor` as they were left. */
+export function restoreFolds(editor: EditorView, page: () => string | null): void {
+  const last = shown.get(editor);
+  const now = page();
+  pages.set(editor, page);
+  shown.set(editor, now);
+  const here = named(editor);
+  if (here.length === 0) return;
+  const kept = new Map(readFolds(now, BLOCKS).map(({ title, nth }) => [`${nth} ${title.replace(/^(open|closed): /, "")}`, title.startsWith("open: ")]));
+  // A block with the same title in the page shown before has left its own fold here.
+  const start = (fold: Fold) => (last === now ? fold.isOpen : fold.kept.first);
+  for (const { fold, name } of here) fold.set(kept.get(`${name.nth} ${fold.kept.title}`) ?? start(fold));
+}
+
 /** Folds kept for blocks drawn anew by a move, by node: a moved block is the same node. */
 const carried = new WeakMap<Node, boolean>();
 
