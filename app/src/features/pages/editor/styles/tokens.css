@@ -21,8 +21,12 @@
   --notion-line: var(--color-line-strong);
   --notion-line-soft: var(--color-line);
   --notion-accent: var(--color-accent);
-  --notion-selection: color-mix(in srgb, var(--color-accent) 28%, transparent);
-  --notion-block-selection: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  /* Picked words, as everywhere in the window (styles.css), and picked blocks:
+     7% of the accent over a touch of the text's grey. */
+  --notion-selection: var(--picked-words);
+  --notion-picked-mix: color-mix(in srgb, var(--color-accent) 75%, var(--color-ink));
+  --notion-block-share: 9.5%;
+  --notion-block-selection: color-mix(in srgb, var(--notion-picked-mix) var(--notion-block-share), transparent);
   --notion-code-bg: var(--color-panel);
   --notion-inline-code: var(--color-danger);
   --notion-inline-code-bg: color-mix(in srgb, var(--color-muted) 15%, transparent);
@@ -61,8 +65,8 @@
 }
 
 :root[data-theme="dark"] {
-  --notion-selection: color-mix(in srgb, var(--color-accent) 35%, transparent);
-  --notion-block-selection: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  /* 11% of the accent. */
+  --notion-block-share: 14.5%;
 
   --notion-gray: rgb(155 155 155);
   --notion-brown: rgb(197 152 133);
@@ -84,6 +88,10 @@
   --notion-red-bg: rgb(82 46 42);
   --notion-teal: rgb(79 172 164);
   --notion-teal-bg: rgb(27 57 55);
+}
+
+:root[data-contrast="more"] {
+  --notion-block-share: 24%;
 }
 
 /* Text and background colours: the editor's marks and the menus' swatches.
