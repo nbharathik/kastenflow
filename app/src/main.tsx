@@ -7,6 +7,7 @@ import { usePrefs } from "./features/workspace/prefs";
 import { keepWindow } from "./features/workspace/earlier";
 import { useWorkspace } from "./features/workspace/store";
 import { forgetTabs } from "./features/workspace/vault-window";
+import { watchContrast } from "./features/workspace/easy-read";
 import { applyMotion, watchHidden, watchSystemMotion } from "./lib/motion";
 import { startZoom } from "./lib/zoom";
 import { watchWake } from "./lib/wake";
@@ -24,6 +25,7 @@ applyAccent(usePrefs.getState().accent);
 watchSystemTheme(() => usePrefs.getState().theme);
 applyMotion(usePrefs.getState().motion);
 watchSystemMotion(() => usePrefs.getState().motion);
+watchContrast(() => usePrefs.getState());
 // Animations rest while the window is hidden.
 watchHidden();
 // A sleep or a clock change tells the polls and the day to look again.

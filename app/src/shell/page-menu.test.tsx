@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../features/workspace/overlays/commands";
+import { usePrefs } from "../features/workspace/prefs";
 import type { NoteMeta } from "../lib/vault/types";
 import { Menu } from "./Menu";
 import type { MenuEntry } from "./menu-types";
@@ -85,6 +86,7 @@ describe("the page menu's structure", () => {
   });
 
   it("offers Fold or Unfold properties only on a page that has some", () => {
+    usePrefs.setState({ propsFold: "auto", propsFolded: {} });
     expect(labels(entries(note({})))).not.toContain("Fold properties");
     expect(labels(entries(note({ tags: ["paper"] })))).toContain("Fold properties");
     const many = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };
