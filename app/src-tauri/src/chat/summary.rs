@@ -3,6 +3,7 @@
 //! tool returned (the same JSON an MCP client reads).
 
 use kasten_core::Kasten;
+use kasten_mcp::tool_words::action;
 use serde_json::Value;
 
 /// How a tool call went, for the `toolResult` event.
@@ -60,86 +61,6 @@ fn clip(words: &str, max: usize) -> String {
     match line.char_indices().nth(max) {
         Some((at, _)) => format!("{}…", &line[..at]),
         None => line.to_owned(),
-    }
-}
-
-/// What the call set out to do: "create card “X”".
-fn action(name: &str, input: &Value) -> String {
-    if let Some(words) = kasten_mcp::decks::words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::diagram_words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::latex_words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::smart_words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::studio_words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::animation_words::action(name, input) {
-        return words;
-    }
-    if let Some(words) = kasten_mcp::widget_words::action(name, input) {
-        return words;
-    }
-    // The structure, page-block and parity tools.
-    if let Some(words) = kasten_mcp::parity_words::action(name, input) {
-        return words;
-    }
-    let note = quoted(text(input, "note"));
-    let board = quoted(text(input, "board"));
-    let or = |key: &str, default: &str| match text(input, key) {
-        "" => default.to_owned(),
-        given => given.to_owned(),
-    };
-    match name {
-        "search" => format!("search for {}", quoted(text(input, "query"))),
-        "read_note" => format!("read {note}"),
-        "query_tag" => format!("read #{}", text(input, "tag").trim_start_matches('#')),
-        "get_journal" => format!("read the journal for {}", or("date", "today")),
-        "get_history" => format!("read the history of {note}"),
-        "read_board" => format!("read the board {board}"),
-        "capture" => format!("capture {}", quoted(&clip(text(input, "markdown"), 60))),
-        "create_note" => format!(
-            "create {} {}",
-            or("type", "note"),
-            quoted(text(input, "title"))
-        ),
-        "append" => format!("add to {note}"),
-        "replace_section" => format!("replace “{}” in {note}", text(input, "heading")),
-        "update_props" => format!("set properties of {note}"),
-        "add_tags" => format!("tag {note} {}", tags(input)),
-        "remove_tags" => format!("remove {} from {note}", tags(input)),
-        "rename_note" => format!("rename {note} to {}", quoted(text(input, "title"))),
-        "move_note" => format!("move {note} to {}", or("project", "the library")),
-        "journal_append" => match text(input, "project") {
-            "" => format!("add to the journal for {}", or("date", "today")),
-            project => format!(
-                "add to the journal of {project} for {}",
-                or("date", "today")
-            ),
-        },
-        "batch" => format!("make {} as one batch", count(len(&input["ops"]), "change")),
-        "trash_note" => format!("move {note} to the trash"),
-        "propose_edit" => format!("rewrite {note}"),
-        "update_tag_schema" => format!(
-            "change the schema of #{}",
-            text(input, "tag").trim_start_matches('#')
-        ),
-        "create_board" => format!("create the board {}", quoted(text(input, "title"))),
-        "add_to_board" => format!("put {} on {board}", count(len(&input["notes"]), "card")),
-        "connect" => format!(
-            "connect {} to {} on {board}",
-            quoted(text(input, "from")),
-            quoted(text(input, "to"))
-        ),
-        "group_on_board" => format!("group nodes as {} on {board}", quoted(text(input, "title"))),
-        // list_notes, list_tags, list_boards.
-        other => other.replace('_', " "),
     }
 }
 

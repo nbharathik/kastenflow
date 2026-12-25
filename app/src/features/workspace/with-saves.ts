@@ -30,7 +30,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes",
 ] as const satisfies readonly MethodName[];
 
@@ -45,7 +45,7 @@ const SAVES = [
   "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",
-  "rejectProposal", "setAgentPolicy", "renameSetup", "trashSetup",
+  "rejectProposal", "setAgentPolicy", "setAgentAccess", "setAgentOwnMode", "renameSetup", "trashSetup",
   "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation",
 ] as const satisfies readonly MethodName[];
 
@@ -64,6 +64,7 @@ type Left = Names<
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource" | "fetchPicture"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved"
+  | "agentsNow" | "untrustSession" | "testAgentServer"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
   | "animations" | "animation" | "animationKnown" | "allowAnimation" | "animationsToDraw"

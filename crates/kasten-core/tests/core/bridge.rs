@@ -119,7 +119,7 @@ fn every_kind_has_its_params_and_comes_back_typed() {
             page: None,
         },
         Call::WatchSelection {},
-        Call::AnimationCheck {
+        Call::LookAtAnimation {
             from: Some("a".repeat(64)),
             step: Some(1),
             time_ms: None,

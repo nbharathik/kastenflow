@@ -4,6 +4,8 @@
 // below are Kasten's own; a person's changes go on top. Pure functions:
 // the store keeps the changes and the window's handler looks keys up here.
 
+import { isMac } from "./is-mac";
+
 export type Keymap = Readonly<Record<string, readonly string[]>>;
 
 /** Keys that start each command, by command id. */
@@ -52,7 +54,7 @@ export const DEFAULT_KEYS: Keymap = {
   "zoom-reset": ["Mod+0"],
 };
 
-export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export { isMac };
 
 const MODS = ["Mod", "Ctrl", "Alt", "Shift"] as const;
 

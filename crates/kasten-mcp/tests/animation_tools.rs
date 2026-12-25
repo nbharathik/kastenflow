@@ -54,7 +54,7 @@ fn app(root: &Path, seen: &Seen) -> Server {
     let (seen, at) = (Arc::clone(seen), root.to_owned());
     let mailbox = kasten_mcp::bridge::mailbox(root).unwrap();
     let handler: Handler = Arc::new(move |request, call| {
-        let Call::AnimationCheck {
+        let Call::LookAtAnimation {
             from,
             step,
             time_ms,

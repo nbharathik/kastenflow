@@ -229,6 +229,8 @@ pub fn call_full(
 ) -> Result<Called, String> {
     let k = kasten;
     let s = session;
+    // An agent a person turned off gets nothing, whichever tool it asks.
+    k.agent_may_read(&s.client).map_err(|e| e.to_string())?;
     if name == "use_tool" {
         let (name, args) = asked_for(k, parse(args)?)?;
         return call_full(k, s, writes, cancel, &name, Value::Object(args)).map_err(|why| {

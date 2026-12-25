@@ -111,15 +111,27 @@ pub enum Call {
     ///
     /// `from` is there when the program is not all the agent's own words: the
     /// `code_hash` of the program in the vault that it is, or was changed
-    /// from. The app runs it only when that one is known on this computer; of
-    /// any other it shows the still. Nothing is written.
-    AnimationCheck {
+    /// from. A program not known on this computer waits for a person's
+    /// "Allow to run"; of one that came from elsewhere the app shows the
+    /// still. Nothing is written.
+    LookAtAnimation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         step: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         time_ms: Option<u32>,
+    },
+    /// Run an animation once out of sight in the window's sandbox and say what
+    /// is right and wrong with it: the words of its check, a still, its steps
+    /// and one sheet of small pictures. The file's text and the values of its
+    /// inputs travel beside the request (see
+    /// [`super::animation::AnimationPayload`]). `place` is the page or deck it
+    /// is for (a vault path), which the person is told when they are asked to
+    /// allow a program an agent wrote.
+    CheckAnimation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
     },
 }
 
@@ -163,7 +175,7 @@ fn check_scale(percent: u32) -> Result<()> {
 
 impl Call {
     /// Every kind there is, as written in a request.
-    pub const KINDS: [&'static str; 10] = [
+    pub const KINDS: [&'static str; 11] = [
         "latex_build",
         "latex_export_pdf",
         "diagram_png",
@@ -173,7 +185,8 @@ impl Call {
         "slide_diff",
         "slide_measure",
         "run_generator",
-        "animation_check",
+        "look_at_animation",
+        "check_animation",
     ];
 
     /// The kind, as written in a request.
@@ -188,7 +201,8 @@ impl Call {
             Call::SlideDiff { .. } => "slide_diff",
             Call::SlideMeasure {} => "slide_measure",
             Call::RunGenerator { .. } => "run_generator",
-            Call::AnimationCheck { .. } => "animation_check",
+            Call::LookAtAnimation { .. } => "look_at_animation",
+            Call::CheckAnimation { .. } => "check_animation",
         }
     }
 
@@ -199,12 +213,13 @@ impl Call {
             Call::LatexBuild { doc, .. } | Call::LatexExportPdf { doc, .. } => doc,
             Call::DiagramPng { diagram, .. } => diagram,
             Call::RunGenerator { deck, .. } => deck.as_deref().unwrap_or(""),
+            Call::CheckAnimation { place } => place.as_deref().unwrap_or(""),
             Call::WatchSelection {}
             | Call::SlidePng { .. }
             | Call::SlideGrid {}
             | Call::SlideDiff { .. }
             | Call::SlideMeasure {}
-            | Call::AnimationCheck { .. } => "",
+            | Call::LookAtAnimation { .. } => "",
         }
     }
 
@@ -233,7 +248,7 @@ impl Call {
     pub fn check(&self) -> Result<()> {
         match self {
             Call::WatchSelection {} | Call::SlideGrid {} | Call::SlideMeasure {} => Ok(()),
-            Call::AnimationCheck { from, .. } => match from {
+            Call::LookAtAnimation { from, .. } => match from {
                 Some(hash) if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
                     Err(Error::Invalid("That names no program".to_owned()))
                 }
@@ -268,6 +283,10 @@ impl Call {
                 }
                 Ok(())
             }
+            Call::CheckAnimation { place } => match place {
+                Some(place) => inside_the_vault(place),
+                None => Ok(()),
+            },
             Call::DiagramPng { diagram, page } => {
                 inside_the_vault(diagram)?;
                 match page {

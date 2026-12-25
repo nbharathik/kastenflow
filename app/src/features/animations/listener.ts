@@ -9,7 +9,7 @@ import type { VaultClient } from "../../lib/vault/types";
 import type { CheckJob } from "./answer";
 
 /** The event the app asks for an animation to be looked at with. */
-export const CHECK_EVENT = "kasten://check-animation";
+export const CHECK_EVENT = "kasten://look-at-animation";
 
 /** Answers the app's requests to look at an animation, for as long as the window is there. */
 export function useCheckAnimationsForAgents(): void {

@@ -4,6 +4,7 @@
 
 import { inDemo } from "../../../demo/flag";
 import type { Connection } from "../vault";
+import { sampleWork, standInsFor } from "./agents-at-work";
 import { bigBoard, bigBoardSize } from "./big-board";
 import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
@@ -56,6 +57,9 @@ export async function connectPreview(): Promise<Connection> {
   const animations = await loadAnimations();
   const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
   const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage);
+  client.atWork = standInsFor(samples);
+  // Only the vault that is gone on a reload gets changes nobody made.
+  if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
   // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
   for (const [name, text] of animations.files) {

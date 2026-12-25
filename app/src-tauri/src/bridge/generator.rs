@@ -43,7 +43,7 @@ const MAX_PREVIEW: usize = 1024 * 1024;
 const PNG_HEAD: usize = 24;
 
 /// One program at a time: the window runs them in turn.
-static ONE: Mutex<()> = Mutex::new(());
+pub(super) static ONE: Mutex<()> = Mutex::new(());
 
 /// The PNG's width and height, if these bytes are one.
 fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {

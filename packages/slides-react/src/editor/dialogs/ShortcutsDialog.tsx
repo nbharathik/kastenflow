@@ -15,6 +15,8 @@ const AREAS: [prefix: string, name: string][] = [
   ["slide", "Slides"],
   ["steps", "Steps"],
   ["arrange", "Arrange"],
+  ["part", "Parts"],
+  ["chart", "Charts"],
   ["view", "View"],
   ["embed", "Embedded page"],
   ["file", "File"],

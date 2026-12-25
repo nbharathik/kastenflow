@@ -11,7 +11,10 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import { DiagramBeforeAfter } from "../../diagrams/ai/BeforeAfter";
+import { BoardChange } from "../../review/DiagramChange";
 import { diffLines } from "../../review/diff";
+import { bodyOf } from "../../review/page-blocks";
+import { PageChange } from "../../review/PageChange";
 import { DiffStats, DiffView } from "../../review/DiffView";
 import { BUTTON, Callout, Pill } from "../../review/ui";
 import { count } from "../../review/words";
@@ -148,11 +151,15 @@ function File({ file }: { file: FileChange }) {
         <span className="kasten-changes-path">{file.path}</span>
         <Pill tone={file.new ? "ok" : "plain"}>{file.new ? `New ${KIND_WORDS[file.kind].toLowerCase()}` : KIND_WORDS[file.kind]}</Pill>
         {file.stale && <Pill tone="warn">Changed since</Pill>}
-        {lines && <DiffStats lines={lines} />}
+        {lines && file.kind !== "board" && <DiffStats lines={lines} />}
       </header>
       {open &&
         (file.kind === "diagram" ? (
           <DiagramBeforeAfter file={file} lines={lines} />
+        ) : file.kind === "board" ? (
+          <BoardChange path={file.path} before={file.before} after={file.after} />
+        ) : lines && file.kind === "note" ? (
+          <PageChange title={file.title} before={bodyOf(file.before)} after={bodyOf(file.after)} lines={lines} />
         ) : lines ? (
           <div className="kasten-changes-diff">
             {file.kind === "animation" && file.afterSvg && (

@@ -15,7 +15,7 @@ import { useBackupPopover } from "./popover-state";
 
 const StatusPopover = laterPart(() => import("./StatusPopover").then((m) => m.StatusPopover));
 
-const DOT: Record<Tone, string> = { off: "bg-muted/50", ok: "bg-success", stale: "bg-warning", failing: "bg-danger" };
+export const DOT: Record<Tone, string> = { off: "bg-muted/50", ok: "bg-success", stale: "bg-warning", failing: "bg-danger" };
 
 export function BackupStatusButton() {
   const client = useWorkspace((s) => s.client);

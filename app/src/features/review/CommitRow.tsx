@@ -4,44 +4,27 @@
 // opens it while it still exists. In the desktop app an opened change can be
 // undone as a new commit, or the whole vault put back to it.
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
+import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
-import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { takeBack } from "../workspace/take-back";
-import { describeChange, noteDiff } from "./change-words";
-import { DiagramChange, PictureChange } from "./DiagramChange";
-import { DiffStats, DiffView } from "./DiffView";
+import { describeChange, whoAndWhy } from "./change-words";
+import { filesOf, knownFiles } from "./changed-files";
+import { FileChange } from "./FileChange";
 import { clock } from "./group";
+import { showSession } from "./session-request";
 import { message } from "./store";
 import { ClientBadge, Pill, QUIET } from "./ui";
 import { clientOf, count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
-import { isPagePath } from "../../lib/vault/note-name";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
-
-/** A deck a commit changed is drawn as slides. The slides code is large, so it loads with the first one shown. */
-const DeckVersions = lazy(() => import("./deck/DeckChange").then((loaded) => ({ default: loaded.DeckVersions })));
-
-/** What each commit changed, per client: commits never change, so once is enough. */
-const changesCache = new WeakMap<VaultClient, Map<string, ChangedFile[]>>();
-
-function cached(client: VaultClient | null, id: string): ChangedFile[] | null {
-  return (client && changesCache.get(client)?.get(id)) ?? null;
-}
-
-function remember(client: VaultClient, id: string, files: ChangedFile[]): void {
-  const map = changesCache.get(client) ?? new Map<string, ChangedFile[]>();
-  map.set(id, files);
-  changesCache.set(client, map);
-}
 
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
@@ -77,9 +60,24 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         </span>
         <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
+      {open && <WhoAndWhy commit={commit} />}
       {open && <CommitFiles id={commit.id} />}
       {open && !undone && !commit.undoes && <UndoChange commit={commit} />}
     </li>
+  );
+}
+
+/** Who made it and why, in a sentence, with a way to the rest of an agent's session. */
+function WhoAndWhy({ commit }: { commit: CommitInfo }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 pb-1.5 pl-2 pr-1 text-13 text-muted sm:pl-[5.25rem]">
+      <span>{whoAndWhy(commit)}</span>
+      {commit.agent && commit.session && (
+        <button type="button" className="ui-btn is-quiet is-sm" onClick={() => showSession(commit.session!)}>
+          See all it did
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -158,18 +156,15 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
 export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5.25rem]" }: { id: string; className?: string }) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
-  const [files, setFiles] = useState<ChangedFile[] | null>(() => cached(client, id));
+  const [files, setFiles] = useState<ChangedFile[] | null>(() => knownFiles(client, id));
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (!client || files) return;
     let live = true;
-    client.commitChanges(id).then(
-      (found) => {
-        remember(client, id, found);
-        if (live) setFiles(found);
-      },
+    filesOf(client, id).then(
+      (found) => live && setFiles(found),
       (err: unknown) => live && setError(message(err)),
     );
     return () => {
@@ -185,66 +180,12 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   return (
     <div className={className}>
       {shown.map((file) => (
-        <FileDiff key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
+        <FileChange key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}
       {files.length > shown.length && (
         <button type="button" className={QUIET} onClick={() => setAll(true)}>
           Show {count(files.length - shown.length, "more file")}
         </button>
-      )}
-    </div>
-  );
-}
-
-/** `withSource`: a picture (`x.drawio.svg`) whose diagram (`x.drawio`) changed in the same commit. */
-function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMeta | undefined; withSource: boolean }) {
-  const openPath = useWorkspace((s) => s.openPath);
-  const { lines, details } = useMemo(() => noteDiff(file.path, file.before, file.after), [file]);
-  const binary = file.before === null && file.after === null;
-  const deck = !binary && file.path.endsWith(".deck");
-  // A diagram is told in words, its picture in a line: neither is read as lines of XML.
-  const diagram = !binary && file.path.endsWith(".drawio");
-  const picture = !binary && file.path.endsWith(".drawio.svg");
-  const status = binary ? null : file.before === null ? "added" : file.after === null ? "removed" : null;
-  const textChanged = lines.some((l) => l.kind !== "same");
-  return (
-    <div className="overflow-hidden rounded-md border border-line bg-canvas">
-      <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-1 text-12">
-        {note ? (
-          <button type="button" onClick={() => openPath(file.path)} title={`${file.path}\nOpen this note`} className="min-w-0 truncate font-medium text-accent hover:underline">
-            {titleOf(note)}
-          </button>
-        ) : (
-          <span className="min-w-0 truncate font-mono text-muted" title={isPagePath(file.path) ? "This note is no longer here" : undefined}>
-            {file.path}
-          </span>
-        )}
-        {status && <Pill>{status}</Pill>}
-        <span className="ml-auto" />
-        {textChanged && !deck && !diagram && !picture && <DiffStats lines={lines} />}
-      </div>
-      {details.length > 0 && (
-        <p className="border-b border-line px-3 py-1.5 text-13 text-muted last:border-b-0">
-          {textChanged ? "Also changed: " : "Changed: "}
-          {details.join(", ")}
-        </p>
-      )}
-      {binary ? (
-        <p className="px-3 py-2 text-13 text-muted">No text to show for this file.</p>
-      ) : diagram ? (
-        <DiagramChange path={file.path} before={file.before} after={file.after} />
-      ) : picture ? (
-        <PictureChange withSource={withSource} />
-      ) : deck ? (
-        <Suspense fallback={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>}>
-          <DeckVersions before={file.before} after={file.after} gone="The deck that was removed" bare />
-        </Suspense>
-      ) : textChanged ? (
-        <div className="max-h-80 overflow-auto">
-          <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${file.path}`} />
-        </div>
-      ) : (
-        details.length === 0 && <p className="px-3 py-2 text-13 text-muted">The text did not change.</p>
       )}
     </div>
   );

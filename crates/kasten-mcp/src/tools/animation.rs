@@ -23,7 +23,7 @@ use crate::params_animation::{AnimationAction, AnimationArgs, CodeEdit};
 use crate::sent;
 
 /// How long the app gets to run a program and draw its pictures.
-const CHECK_WAIT: Duration = Duration::from_secs(90);
+const CHECK_WAIT: Duration = Duration::from_secs(190);
 /// A still larger than this is left out of the file: the plain picture stands in for it.
 const MOST_STILL: usize = 1_000_000;
 
@@ -61,9 +61,9 @@ examples!(
     "water-cycle",
 );
 
-const APP_CLOSED: &str = "The app is closed, so the program was not run. It will be drawn and checked when KastenFlow opens this vault next; use look then to see mistakes and pictures.";
-const NOT_CHECKED: &str = "The program was not checked. It will be drawn when KastenFlow opens this vault next; use look to try again.";
-const WAITS_FOR_PLAY: &str = "Nobody here has run this program yet, so it is not run for you: a person has to press Play on it first. The picture is the one in the file.";
+const APP_CLOSED: &str = "The app is closed, so the program was not run. Use look once KastenFlow is open to have it checked and see its pictures.";
+const NOT_CHECKED: &str = "The program was not checked. Use look to try again.";
+const WAITS_FOR_PLAY: &str = "Nobody here has allowed this program yet, so it was not run and not checked: a person has to press Play on it first. Do not ask again.";
 const LOOK_CLOSED: &str =
     "The app is closed, so there are no pictures. Open KastenFlow on this vault and ask again.";
 
@@ -130,7 +130,7 @@ fn check(
     from: Option<String>,
     moment: (Option<u32>, Option<u32>),
 ) -> Result<Checked> {
-    let call = Call::AnimationCheck {
+    let call = Call::LookAtAnimation {
         from,
         step: moment.0,
         time_ms: moment.1,

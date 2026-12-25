@@ -78,7 +78,8 @@ mod tests {
 
     #[test]
     fn the_prompt_of_a_thread_does_not_carry_the_help() {
-        let prompt = crate::chat::prompt::system("2026-10-22");
+        let v = crate::chat::tests::vault();
+        let prompt = crate::chat::prompt::system(&v.kasten, "2026-10-22", Default::default());
         assert!(!prompt.contains(HELP.trim()) && !prompt.contains("```animation"));
     }
 }

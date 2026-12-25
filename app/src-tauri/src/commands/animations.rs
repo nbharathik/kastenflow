@@ -7,8 +7,11 @@ use kasten_core::animation::{AnimationDoc, AnimationEdit, AnimationInfo, NewAnim
 use tauri::{AppHandle, State};
 
 use super::notes::{HUMAN, OpenVault};
-use crate::bridge::animation::SCOPE;
 use crate::smart::settings;
+
+/// Programs are known by what they say, wherever the file lies: a copy or a
+/// renamed file needs no second question. No deck has this name.
+pub(crate) const SCOPE: &str = "animations";
 
 #[tauri::command(async)]
 pub fn list_animations(state: State<'_, OpenVault>) -> Result<Vec<AnimationInfo>, String> {
@@ -80,10 +83,22 @@ pub fn animation_allow(app: AppHandle, hash: String) -> Result<(), String> {
 }
 
 /// The animations an agent of this computer wrote while the app was closed,
-/// for the window to draw. Any other that is not drawn waits for Play.
+/// for the window to draw, once a person has allowed the program. Any other
+/// that is not drawn waits for Play.
 #[tauri::command(async)]
-pub fn animations_to_draw(state: State<'_, OpenVault>) -> Result<Vec<String>, String> {
-    state.run(|k| Ok(kasten_mcp::sent::to_draw(k)))
+pub fn animations_to_draw(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<Vec<String>, String> {
+    let dir = settings::dir_for(&app);
+    state.run(|k| {
+        let mut paths = kasten_mcp::sent::to_draw(k);
+        paths.retain(|path| {
+            k.animation(path)
+                .is_ok_and(|doc| settings::generator_allowed(dir.as_deref(), SCOPE, &doc.code_hash))
+        });
+        Ok(paths)
+    })
 }
 
 /// Not being able to note it costs a click on Play, not the change.

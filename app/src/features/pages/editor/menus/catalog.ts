@@ -36,6 +36,8 @@ export type ChoiceAction =
   | { type: "cite" }
   /** Shows an animation in the page: one that is there, one asked for in words, or one written by hand. */
   | { type: "animation"; how: "pick" | "ask" | "write" }
+  /** Opens the menu of smart blocks: the starters, the smart pages there are, and the gallery. */
+  | { type: "smart-block" }
   /** Starts two sections and draws the page as slide-like cards (`layout: sections`). */
   | { type: "smart" }
   /** Puts blocks side by side: a columns block with this many columns. */
@@ -102,7 +104,7 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "todo", label: "To-do list", icon: "icon:todo", hint: "[]", description: "Track tasks with a to-do list.", keywords: ["todo", "task", "checkbox", "check", "[]"], section: BASIC, action: turn("todo") },
   { key: "toggle", label: "Toggle list", icon: "icon:toggle", hint: ">", description: "Toggles can hide and show content inside.", keywords: ["toggle", "collapse", "details", "fold", "expand"], section: BASIC, action: turn("toggle") },
   { key: "page", label: "Page", icon: "icon:page", description: "Add a sub-page inside this page.", keywords: ["subpage", "sub-page", "new page", "child", "nest"], section: BASIC, action: { type: "link", mode: "page" } },
-  { key: "quote", label: "Quote", icon: "icon:quote", hint: "\"", description: "Capture a quote.", keywords: ["blockquote", "citation", ">", "\""], section: BASIC, action: turn("quote") },
+  { key: "quote", label: "Quote", icon: "icon:quote", hint: "\"", description: "Quote someone's words.", keywords: ["blockquote", "citation", ">", "\""], section: BASIC, action: turn("quote") },
   { key: "divider", label: "Divider", icon: "icon:divider", hint: "---", description: "Visually divide blocks.", keywords: ["hr", "rule", "line", "separator", "---"], section: BASIC, action: insert("divider") },
   { key: "callout", label: "Callout", icon: "icon:bulb", hint: "> [!tip]", description: "Make writing stand out.", keywords: ["note", "tip", "warning", "info", "admonition", "aside"], section: BASIC, action: turn("callout") },
   { key: "link", label: "Link to page", icon: "icon:link", hint: "[[", description: "Link to an existing page.", keywords: ["mention", "reference", "wiki", "[["], section: BASIC, action: { type: "link", mode: "link" } },
@@ -112,7 +114,7 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "write-animation", label: "Write an animation", icon: "icon:code", description: "Write the program of an animation yourself.", keywords: ["animate", "animation", "manim", "moving", "interactive", "simulation", "chart"], section: MEDIA, action: { type: "animation", how: "write" } },
   { key: "embed", label: "Embed a page", icon: "icon:layers", hint: "![[", description: "Show another page's text here, kept up to date.", keywords: ["embed", "transclude", "include", "show", "page", "![["], section: MEDIA, action: { type: "link", mode: "embed" } },
   { key: "file", label: "File", icon: "icon:attach", description: "Attach a file from your computer.", keywords: ["attachment", "attach", "upload", "pdf", "document", "spreadsheet"], section: MEDIA, action: { type: "files" } },
-  { key: "code", label: "Code", icon: "icon:code", hint: "```", description: "Capture a code snippet.", keywords: ["codeblock", "snippet", "pre", "```"], section: MEDIA, action: turn("code") },
+  { key: "code", label: "Code", icon: "icon:code", hint: "```", description: "Add a code snippet.", keywords: ["codeblock", "snippet", "pre", "```"], section: MEDIA, action: turn("code") },
   { key: "columns-2", label: "2 columns", icon: "icon:split", description: "Put blocks side by side in two columns.", keywords: ["columns", "columns 2", "column", "2 columns", "side by side", "layout", "split"], section: ADVANCED, action: { type: "columns", count: 2 } },
   { key: "columns-3", label: "3 columns", icon: "icon:split", description: "Put blocks side by side in three columns.", keywords: ["columns", "columns 3", "column", "3 columns", "side by side", "layout", "split"], section: ADVANCED, action: { type: "columns", count: 3 } },
   { key: "table", label: "Table", icon: "icon:table", hint: "|3x3|", description: "Add a simple table.", keywords: ["grid", "rows", "columns"], section: ADVANCED, action: insert("table") },
@@ -132,6 +134,7 @@ export const BLOCK_CHOICES: Choice[] = [
   // The diagrams plugin adds its choice right before this one, which also answers to "diagram" and "draw".
   { key: "board", label: "Whiteboard", icon: "icon:board", description: "Embed a whiteboard to work on in the page.", keywords: ["board", "canvas", "whiteboard", "embed", "diagram", "draw"], section: ADVANCED, action: { type: "link", mode: "board" } },
   { key: "deck", label: "Deck", icon: "icon:present", description: "Show a slide deck in the page, slide by slide.", keywords: ["deck", "slides", "slideshow", "presentation", "powerpoint", "talk"], section: ADVANCED, action: { type: "deck" } },
+  { key: "smart-block", label: "Smart block", icon: "icon:code", description: "A small live block, such as a tracker, a countdown or a dashboard.", keywords: ["smart", "widget", "tracker", "dashboard", "habit", "countdown", "progress", "timer", "app", "live"], section: ADVANCED, action: { type: "smart-block" } },
   { key: "citation", label: "Citation", icon: "icon:book", hint: "[@", description: "Cite a paper from your references, such as [@key].", keywords: ["citation", "cite", "reference", "bibliography", "paper", "source", "pandoc", "bibtex", "[@"], section: ADVANCED, action: { type: "cite" } },
   { key: "smart-page", label: "Sections layout", icon: "icon:layout", description: "Cut the page into sections you can present, one slide each.", keywords: ["sections", "cards", "frames", "layout", "present", "slides", "talk"], section: ADVANCED, action: { type: "smart" } },
   ...WIDGET_CHOICES,

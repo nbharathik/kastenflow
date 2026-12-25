@@ -112,6 +112,7 @@ impl Kasten {
             .agent_turn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.agent_may_write(&session.client)?;
         let mut work = set.clone();
         let (provisional, new) = self.hold_asset(&mut work, &session.actor(), name, bytes, now)?;
         if !new {

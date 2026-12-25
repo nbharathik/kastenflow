@@ -176,6 +176,7 @@ impl Kasten {
                 ))
             })?);
         }
+        let _named = self.names_paths(set.files.keys().cloned().collect());
         let trailers = [("Kasten-Change-Set", set.id.clone())];
         let applied = self.apply_committing(
             &actor,

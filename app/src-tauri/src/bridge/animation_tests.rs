@@ -1,160 +1,133 @@
-//! What the app runs for an agent that asks to look at an animation, and what it believes of the window's answer.
+//! The app's side of checking an animation: who must allow its program first, what the window is asked,
+//! and what is believed of its answer.
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
+use kasten_core::Instant;
 use kasten_core::agent::Session;
 use kasten_core::animation::{self, NewAnimation};
-use kasten_core::bridge::{Call, Request};
-use kasten_core::latex::LatexDoc;
-use kasten_core::{Instant, Kasten};
+use kasten_core::bridge::{Call, MAX_ANIMATION_STILL, Request};
 use serde_json::{Value, json};
 
-use super::animation::{CHECK_EVENT, SCOPE, handle};
-use super::generator_tests::png;
-use super::side::Side;
-use super::window::Failed;
-use crate::plugins::latex::service::Outcome;
+use super::animation::{CHECK_EVENT, handle};
+use super::generator::ASK_EVENT;
+use super::generator_tests::{Window, png, said, window};
 
-/// A window that answers with `says` and keeps what it was asked; `known` and `sent` are the hashes of programs a
-/// person started and an agent wrote here.
-struct Window {
-    known: Option<String>,
-    sent: Option<String>,
-    says: Value,
-    asked: Mutex<Vec<Value>>,
+fn call() -> Call {
+    Call::CheckAnimation {
+        place: Some("library/talk.deck".to_owned()),
+    }
 }
 
-const CODE: &str = "play(create(circle()));";
+fn answer() -> Value {
+    json!({
+        "ok": true,
+        "words": "It runs.",
+        "still": "<g/>",
+        "settings": {
+            "still": { "of": "a1", "step": 0, "time": 1.5, "more": 1 },
+            "steps": [{ "name": "Fall", "at": 0, "seconds": 2, "auto": true }, { "name": "no numbers" }],
+            "description": "A ball falls.",
+            "title": "Not for the window to say",
+        },
+        "sheet_png_base64": png(40, 30),
+    })
+}
 
-fn file() -> String {
-    animation::write(&NewAnimation {
-        settings: json!({ "title": "T" }).as_object().unwrap().clone(),
-        code: CODE.into(),
+fn with(allowed: bool, permission: &str, run: &Value) -> Window {
+    let text = animation::write(&NewAnimation {
+        settings: json!({ "title": "Falling ball" })
+            .as_object()
+            .unwrap()
+            .clone(),
+        code: "play(create(circle()));".to_owned(),
         still: None,
     })
-    .unwrap()
-}
-
-impl Side for Window {
-    fn kasten(&self) -> Result<Arc<Kasten>, String> {
-        Err("no vault".to_owned())
-    }
-    fn latex_on(&self) -> Result<(), String> {
-        Ok(())
-    }
-    fn diagrams_on(&self) -> Result<(), String> {
-        Ok(())
-    }
-    fn build(&self, _doc: &LatexDoc, _wait: Duration) -> Result<Outcome, String> {
-        Err("no engine".to_owned())
-    }
-    fn draw_png(&self, _svg: &str, _background: &str, _wait: Duration) -> Result<String, Failed> {
-        unreachable!("the still is drawn by the same event")
-    }
-    fn payload(&self, _id: &str) -> Result<Vec<u8>, String> {
-        Ok(file().into_bytes())
-    }
-    fn ask_generator(&self, event: &str, job: Value, _wait: Duration) -> Result<String, Failed> {
-        assert_eq!(event, CHECK_EVENT);
-        self.asked.lock().unwrap().push(job);
-        Ok(self.says.to_string())
-    }
-    fn generator_allowed(&self, deck: &str, hash: &str) -> bool {
-        deck == SCOPE && self.known.as_deref() == Some(hash)
-    }
-    fn agent_wrote(&self, hash: &str) -> bool {
-        self.sent.as_deref() == Some(hash)
-    }
-    fn share_selection(&self, _now: u64) -> Result<(), String> {
-        Ok(())
-    }
-    fn selection_published_since(&self, _since: u64) -> bool {
-        false
-    }
-}
-
-fn window(says: Value) -> Window {
-    Window {
-        known: None,
-        sent: None,
-        says,
-        asked: Mutex::default(),
-    }
-}
-
-fn request(session: bool) -> Request {
-    let session = session.then(|| Session::start("claude-code", Instant::now()));
-    serde_json::from_value(json!({
-        "id": "a".repeat(32),
-        "kind": "animation_check",
-        "params": {},
-        "session": session,
-        "created": 1,
-    }))
-    .unwrap()
-}
-
-fn check(from: Option<String>) -> Call {
-    Call::AnimationCheck {
-        from,
-        step: Some(1),
-        time_ms: Some(1500),
-    }
-}
-
-#[test]
-fn a_strangers_program_is_not_run_and_a_known_one_is() {
-    let hash = animation::code_hash(CODE);
-    let mut w =
-        window(json!({ "png_base64": png(16, 9), "still": "<g/>", "settings": {}, "error": null }));
-    let run = |w: &Window, from: Option<String>| {
-        let told = handle(w, &request(true), &check(from)).unwrap();
-        let asked = w.asked.lock().unwrap().pop().unwrap();
-        assert_eq!(asked["run"], told["known"]);
-        assert_eq!(asked["time"], 1.5);
-        told
-    };
-    // From elsewhere: the still, and nothing the window may have said of a run.
-    let told = run(&w, Some(hash.clone()));
-    assert_eq!(told["known"], false);
-    assert!(told["png_base64"].is_string() && told.get("still").is_none());
-    // The agent sent all of it.
-    assert_eq!(run(&w, None)["known"], true);
-    // A person started it, or an agent of this computer wrote it.
-    w.known = Some(hash.clone());
-    assert_eq!(run(&w, Some(hash.clone()))["still"], "<g/>");
-    (w.known, w.sent) = (None, Some(hash.clone()));
-    assert_eq!(run(&w, Some(hash))["known"], true);
-    // Another program is not known by that.
-    assert_eq!(run(&w, Some("0".repeat(64)))["known"], false);
-}
-
-#[test]
-fn nothing_is_run_for_a_request_that_is_nobodys() {
-    let w = window(json!({}));
-    assert!(handle(&w, &request(false), &check(None)).is_err());
-    assert!(w.asked.lock().unwrap().is_empty());
-}
-
-#[test]
-fn the_answer_is_checked_before_it_is_told() {
-    let told = handle(
-        &window(json!({
-            "error": { "message": "x".repeat(5000), "line": 3, "other": { "deep": 1 } },
-            "warnings": [{ "message": "Too small", "line": null }, "odd"],
-            "settings": { "steps": [], "title": "Mine", "still": { "of": "a" } },
-            "still": "<g/>",
-        })),
-        &request(true),
-        &check(None),
-    )
     .unwrap();
-    assert_eq!(told["error"]["message"].as_str().unwrap().len(), 600);
-    assert_eq!(told["error"]["line"], 3);
-    assert!(told["error"].get("other").is_none());
-    assert_eq!(told["warnings"], json!([{ "message": "Too small" }]));
-    assert!(told["settings"].get("title").is_none());
-    let bad = window(json!({ "png_base64": "aGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8=" }));
-    assert!(handle(&bad, &request(true), &check(None)).is_err());
+    let mut it = window(allowed, Ok(permission.to_owned()), Ok(run.to_string()));
+    it.payload = Some(
+        json!({ "text": text, "inputs": [] })
+            .to_string()
+            .into_bytes(),
+    );
+    it
+}
+
+fn ask(side: &Window, by_agent: bool) -> Result<Value, String> {
+    let session = Session::start("claude-code", Instant::now());
+    let request = Request::new("a".repeat(32), &call(), by_agent.then_some(&session), 0);
+    handle(side, &request, &call())
+}
+
+fn events(side: &Window) -> Vec<String> {
+    let asked = side.asked.lock().unwrap();
+    asked.iter().map(|(event, _, _)| event.clone()).collect()
+}
+
+#[test]
+fn a_program_an_agent_wrote_waits_for_the_person() {
+    let no = with(false, "deny", &answer());
+    assert!(ask(&no, true).unwrap_err().contains("did not allow"));
+    assert_eq!(events(&no), [ASK_EVENT], "it was never run");
+    let asked = no.asked.lock().unwrap()[0].1.clone();
+    assert_eq!(
+        (&asked["kind"], &asked["title"], &asked["code"]),
+        (
+            &json!("animation"),
+            &json!("Falling ball"),
+            &json!("play(create(circle()));")
+        )
+    );
+
+    let yes = with(false, "allow", &answer());
+    assert!(ask(&yes, true).is_ok());
+    assert_eq!(events(&yes), [ASK_EVENT, CHECK_EVENT]);
+    // One that is known here, or that no agent asked for, is run at once.
+    for (known, by_agent) in [(true, true), (false, false)] {
+        let side = with(known, "deny", &answer());
+        assert!(ask(&side, by_agent).is_ok());
+        assert_eq!(events(&side), [CHECK_EVENT]);
+    }
+}
+
+#[test]
+fn only_what_a_run_can_say_is_passed_on() {
+    let told = ask(&with(true, "", &answer()), true).unwrap();
+    assert_eq!(told["still"], "<g/>");
+    assert_eq!(
+        told["settings"],
+        json!({
+            "still": { "of": "a1", "step": 0, "time": 1.5 },
+            "steps": [{ "name": "Fall", "at": 0.0, "seconds": 2.0, "auto": true }],
+            "description": "A ball falls.",
+        })
+    );
+    assert!(told["sheet_png_base64"].is_string());
+
+    let broken = json!({ "ok": false, "words": "It does not run.\n  line 3", "still": "<g/>" });
+    assert_eq!(
+        ask(&with(true, "", &broken), true).unwrap(),
+        json!({ "ok": false, "words": "It does not run.\n  line 3" })
+    );
+}
+
+#[test]
+fn an_answer_that_is_odd_or_too_large_is_not_passed_on() {
+    let change = |key: &str, value: Value| {
+        let mut it = answer();
+        it[key] = value;
+        ask(&with(true, "", &it), true)
+    };
+    assert!(change("settings", json!({})).is_err());
+    assert!(change("words", json!(null)).is_err());
+    let large = "x".repeat(MAX_ANIMATION_STILL + 1);
+    assert!(
+        change("still", json!(large))
+            .unwrap_err()
+            .contains("too large")
+    );
+    let told = change("sheet_png_base64", json!("bm90IGEgcG5n")).unwrap();
+    assert!(told.get("sheet_png_base64").is_none());
+
+    let mut silent = with(true, "", &answer());
+    silent.run = Err(said("The window was closed"));
+    assert_eq!(ask(&silent, true).unwrap_err(), "The window was closed");
 }

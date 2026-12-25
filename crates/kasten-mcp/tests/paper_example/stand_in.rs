@@ -107,8 +107,9 @@ pub fn app(root: &Path, asked: &Arc<Mutex<Vec<String>>>, selected: Snippet) -> S
             | Call::SlideGrid {}
             | Call::SlideDiff { .. }
             | Call::SlideMeasure {}
-            | Call::RunGenerator { .. }
-            | Call::AnimationCheck { .. } => Err("not asked in this test".to_owned()),
+            | Call::CheckAnimation { .. }
+            | Call::LookAtAnimation { .. }
+            | Call::RunGenerator { .. } => Err("not asked in this test".to_owned()),
         }
     });
     serve(mailbox, "1.2.2", handler).unwrap()

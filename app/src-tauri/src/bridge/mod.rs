@@ -11,7 +11,8 @@
 //! What the handler needs of the app is the `Side` trait, so it is tested with
 //! a stand-in that builds with the tests' fake engine and draws with a fake window.
 
-pub(crate) mod animation;
+mod animation;
+mod animation_look;
 mod diagram;
 mod generator;
 mod handle;
@@ -30,6 +31,8 @@ use tauri::{AppHandle, Manager};
 
 pub use side::{AppSide, Side};
 
+#[cfg(test)]
+mod animation_look_tests;
 #[cfg(test)]
 mod animation_tests;
 #[cfg(test)]
