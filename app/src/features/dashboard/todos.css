@@ -61,7 +61,7 @@
   background: none;
   opacity: 0;
 }
-:is(.kasten-todo, .kasten-tasks-row):is(:hover, :focus-within) .kasten-task-day.is-none {
+.kasten-todo:is(:hover, :focus-within) .kasten-task-day.is-none {
   opacity: 1;
 }
 .kasten-task-day-field {

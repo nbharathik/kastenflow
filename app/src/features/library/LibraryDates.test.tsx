@@ -1,13 +1,17 @@
 // The Library's date filters, groups and themed drop-downs, in the view itself.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fetchPutOff } from "../../lib/later";
 import { useOpenMenu } from "../../shell/open-menu/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { LibraryView } from "./LibraryView";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/old.md": "---\ntitle: Old note\ncreated: 2026-08-15\nupdated: 2026-08-16\ntags: [alpha]\n---\nFrom August.\n",
