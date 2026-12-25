@@ -60,8 +60,24 @@ export interface PlanWords {
   groups: Group[];
   /** What the bundle leaves out of the project's reach, as the core says it. */
   outside: string[];
+  /** The project's files nothing links to, for a tick: how many and how big; none when there are none. */
+  unlinked: { label: string; names: string[] } | null;
   /** Citation keys that go without an entry, in a sentence; none when there are none. */
   missing: string | null;
+}
+
+/** A file the app keeps beside another one (a picture's card, a PDF's highlights): not told as a file of its own. */
+const beside = (path: string) => path.includes("/.meta/") || path.endsWith(".highlights.json");
+
+/** The plan with the project's files that nothing links to among the rest. */
+export const withUnlinked = (plan: BundlePlan): BundlePlan => ({ ...plan, files: [...plan.files, ...plan.unlinked], bytes: plan.bytes + bytesOf(plan.unlinked) });
+
+const bytesOf = (files: readonly BundleFile[]) => files.reduce((sum, f) => sum + f.bytes, 0);
+
+function unlinkedWords(plan: BundlePlan): PlanWords["unlinked"] {
+  const names = plan.unlinked.map((f) => f.path).filter((path) => !beside(path));
+  if (names.length === 0) return null;
+  return { label: `Take along ${names.length === 1 ? "1 file" : `${names.length} files`} of the project that no page links to (${megabytes(bytesOf(plan.unlinked))})`, names };
 }
 
 export function planWords(plan: BundlePlan): PlanWords {
@@ -72,6 +88,7 @@ export function planWords(plan: BundlePlan): PlanWords {
     summary: `${listed} · ${megabytes(plan.bytes)}`,
     groups,
     outside: plan.outside,
+    unlinked: unlinkedWords(plan),
     missing: plan.missingReferences.length > 0 ? `Cited in the project but in no bibliography file, so they go without an entry: ${plan.missingReferences.join(", ")}.` : null,
   };
 }

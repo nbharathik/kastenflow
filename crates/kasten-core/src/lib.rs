@@ -108,6 +108,7 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::SkillChoice;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
@@ -119,7 +120,7 @@ pub use engine::{
 };
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
-    setups,
+    SetupThing, setups,
 };
 pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};

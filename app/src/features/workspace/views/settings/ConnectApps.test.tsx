@@ -16,11 +16,13 @@ const apps: SetupApp[] = [
 
 const status = vi.fn(async () => apps);
 const connect = vi.fn(async (id: string) => `Connected ${id}`);
+const disconnect = vi.fn(async (id: string) => `Disconnected ${id}`);
 
 vi.mock("../../../../lib/api", async (original) => ({
   ...(await original<object>()),
   mcpSetupStatus: () => status(),
   mcpSetupConnect: (id: string) => connect(id),
+  mcpSetupDisconnect: (id: string) => disconnect(id),
 }));
 
 beforeEach(() => {
@@ -55,6 +57,15 @@ describe("Connect an app", () => {
     expect(connect).toHaveBeenCalledWith("cursor");
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Connected cursor");
     // Asked again how things stand.
+    expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes a connected app off again, and offers that only where there is an entry", async () => {
+    render(<ConnectApps />);
+    await screen.findByRole("list", { name: "Apps to connect" });
+    expect(screen.queryByRole("button", { name: /^Disconnect Claude Code/ })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude Desktop (chat)" })));
+    expect(disconnect).toHaveBeenCalledWith("claude-desktop");
     expect(status).toHaveBeenCalledTimes(2);
   });
 

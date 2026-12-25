@@ -28,11 +28,17 @@ export interface MarkdownCodec<N> {
    * editor adds to a document that would otherwise be empty. Defaults to
    * serializing it. */
   isBlank?(node: N): boolean;
-  /** Whether an empty line after the node ends it, whatever comes next: then the two never run into each other, and a long one (a
-   * table) need not be read again with every change beside it. Optional. */
-  ends?(node: N): boolean;
+  /** Whether an empty line after the node ends it, whatever comes next, or before `next` when that is given (its text begins at the start
+   * of its line): then the two never run into each other, and a long one (a table, a list) need not be read again with every change
+   * beside it. Optional. */
+  ends?(node: N, next?: N): boolean;
+  /** Whether what the serializer writes for the node is sure to read back as it: a long one is then not read to find out. Optional. */
+  sure?(node: N): boolean;
   /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */
   contentOf?(node: N): string;
+  /** Offered what the serializer wrote for some nodes, and `parse` to read it with. Returns a text that reads back as the same blocks,
+   * also those that stand in others; null when there is nothing in them to look at, or no such text. Optional. */
+  holding?(nodes: readonly N[], written: string, parse: (markdown: string) => N[]): string | null;
   /** Offered a block the editor changed. Returns what `written` says in the old source's own bytes, once it has
    * read that back and found it says the same; else null to keep the serializer's. Optional. */
   refine?(change: Change<N>): string | null;

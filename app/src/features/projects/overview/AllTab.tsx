@@ -1,11 +1,11 @@
 // The overview's All tab: everything in the project (pages, cards and
-// captures, whiteboards, decks) as a table or a gallery, found as you type
+// captures, whiteboards, decks, diagrams) as a table or a gallery, found as you type
 // with the Library's search words (`tag:`, `type:`, `on:`, `created:`,
 // `updated:`) and narrowed by type, tag and dates.
 
 import "../../dashboard/dashboard.css";
 
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo } from "react";
 
 import { relativeTime, stampDay } from "../../../lib/dates";
 import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
@@ -14,6 +14,7 @@ import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Segmented } from "../../../ui/Segmented";
 import { BoardTile, DeckTile, NoteTile } from "../../dashboard/NoteTiles";
+import { useDiagrams } from "../../diagrams/store";
 import { DateFilterField } from "../../library/DateFilterField";
 import { Dropdown } from "../../library/Dropdown";
 import { useDayQuery, useFullText } from "../../library/data";
@@ -21,6 +22,7 @@ import { parseQuery } from "../../library/filters";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { howFromView, useWorkspace } from "../../workspace/store";
+import { DiagramItemTile } from "./DiagramItemTile";
 import { NO_FILTERS, filterItems, firstDir, hasFilters, itemsOf, sortItems, tagCounts, typeLabel, type Item, type ItemFilters, type SortKey } from "./items";
 import { useOverviewPrefs, type Mode } from "./overview-prefs";
 
@@ -43,7 +45,13 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
   const typed = useDeferredValue(text);
   const [limit, setLimit] = usePlaceState("all limit", PAGE);
 
-  const items = useMemo(() => itemsOf(notes, boards, decks, folder), [notes, boards, decks, folder]);
+  const diagrams = useDiagrams((s) => s.list);
+  // The list is read again by itself when a diagram changes; here it is asked for the first time.
+  useEffect(() => {
+    if (!useDiagrams.getState().loaded) void useDiagrams.getState().load();
+  }, [client]);
+
+  const items = useMemo(() => itemsOf(notes, boards, decks, folder, diagrams), [notes, boards, decks, folder, diagrams]);
   const asked = useDayQuery(typed);
   const query = useMemo(() => parseQuery(asked), [asked]);
   // The core's search is told the project, so the full text it finds is this project's.
@@ -91,6 +99,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
             { value: "card", label: "Cards" },
             { value: "board", label: "Boards" },
             { value: "deck", label: "Decks" },
+            { value: "diagram", label: "Diagrams" },
           ]}
           onChange={(kind) => setFilters({ kind })}
         />
@@ -132,14 +141,14 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
       </p>
 
       {items.length === 0 ? (
-        <p className="kasten-overview-empty">Nothing in this project yet. The + New menu makes a page, card, whiteboard or deck here.</p>
+        <p className="kasten-overview-empty">Nothing in this project yet. The + New menu makes a page, card, whiteboard, deck or diagram here.</p>
       ) : shown.length === 0 ? (
         <p className="kasten-overview-empty">Nothing matches. Try fewer filters.</p>
       ) : mode === "gallery" ? (
         <div className="kasten-tiles is-three" role="list" aria-label="Everything in this project">
           {drawn.map((item) => (
             <div key={item.key} role="listitem" className="contents">
-              {item.note ? <NoteTile note={item.note} peek /> : item.board ? <BoardTile board={item.board} /> : item.deck ? <DeckTile deck={item.deck} /> : null}
+              {item.note ? <NoteTile note={item.note} peek /> : item.board ? <BoardTile board={item.board} /> : item.deck ? <DeckTile deck={item.deck} /> : item.diagram ? <DiagramItemTile diagram={item.diagram} /> : null}
             </div>
           ))}
         </div>

@@ -3,7 +3,7 @@
 //! drawn (composites expanded) and report in plain words, each with the fix.
 //!
 //! [`lint_deck`] checks every slide and [`lint_slide`] one; a slide's issues
-//! are the same in either. Two rules need something the deck cannot say. Text
+//! are the same in either, what is found by comparing slides included. Two rules need something the deck cannot say. Text
 //! that overflows its box can only be found where the words are laid out, so
 //! a host that draws them (a browser) passes [`Measures`]; one that does not
 //! may pass an estimate. A citation key can only be checked against a
@@ -13,6 +13,7 @@
 pub(crate) mod brand;
 pub(crate) mod color;
 pub mod estimate;
+mod extent;
 mod fonts;
 mod geometry;
 mod model;
@@ -30,7 +31,7 @@ pub use brand::{Brand, OFF_BRAND, off_brand};
 pub(crate) use fonts::BUNDLED;
 pub use model::{Issue, Measure, Measures, Options, Refs, Report, Severity, SkippedRule};
 pub use probes::{Probe, ProbePart, probes, probes_with};
-pub use rules::{RULES, RuleInfo};
+pub use rules::{DESIGN, RULES, RuleInfo};
 pub use scene::is_blank;
 pub use text::{View, summary, to_text};
 
@@ -43,11 +44,17 @@ pub fn rules() -> &'static [RuleInfo] {
 }
 
 /// The issues of one slide, and how many text elements had no measure.
-fn slide_issues(deck: &Deck, slide: &Slide, options: &Options) -> (Vec<Issue>, usize) {
+fn slide_issues(
+    deck: &Deck,
+    slide: &Slide,
+    flow: &rules::Flow,
+    options: &Options,
+) -> (Vec<Issue>, usize) {
     let expanded = scene::expanded_with(deck, slide, options.refs);
     let scene = scene::Scene::new(deck, slide, &expanded);
     let mut sink = rules::Sink::new(&slide.id);
     let outcome = rules::run(&scene, options, &mut sink);
+    flow.say(slide, &mut sink);
     (sink.finish(), outcome.unmeasured)
 }
 
@@ -86,8 +93,9 @@ fn skipped(options: &Options, unmeasured: usize) -> Vec<SkippedRule> {
 pub fn lint_deck_with(deck: &Deck, options: &Options) -> Report {
     let mut issues = Vec::new();
     let mut unmeasured = 0;
+    let flow = rules::Flow::of(deck);
     for slide in &deck.slides {
-        let (found, missing) = slide_issues(deck, slide, options);
+        let (found, missing) = slide_issues(deck, slide, &flow, options);
         issues.extend(found);
         unmeasured += missing;
     }
@@ -111,7 +119,7 @@ pub fn lint_deck(deck: &Deck, measures: Option<&Measures>) -> Report {
 /// Lints one slide; its issues are those the deck's report holds for it.
 pub fn lint_slide_with(deck: &Deck, slide: &str, options: &Options) -> Result<Report> {
     let slide = deck.slide(slide).ok_or_else(|| Error::no_slide(slide))?;
-    let (issues, unmeasured) = slide_issues(deck, slide, options);
+    let (issues, unmeasured) = slide_issues(deck, slide, &rules::Flow::of(deck), options);
     Ok(Report {
         issues,
         skipped: skipped(options, unmeasured),

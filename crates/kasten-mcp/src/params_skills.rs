@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 pub enum SkillsKind {
-    /// The active skills, styles and memory (filter with `skill_kind`, `for`, `active_only`).
+    /// The active skills, styles and memory (filter with `skill_kind`, `for`).
     List,
     /// One skill's text and fields (needs `title`: its title or id).
     Read,
@@ -29,7 +29,9 @@ pub struct SkillsArgs {
     /// What it is for, from pages, slides, boards, diagrams, any. `list`: skills for any of these (those for any come too). `save`: where it applies; an old skill keeps its own when left out, a new one is for any.
     #[serde(rename = "for")]
     pub for_: Option<Vec<String>>,
-    /// `list`: leave out drafts.
+    /// Drafts are always left out.
+    // Taken for the agents that learnt to send it; there is nothing left to choose.
+    #[allow(dead_code)]
     pub active_only: Option<bool>,
     /// `save`: the skill's whole text, a few plain lines.
     pub body: Option<String>,
@@ -37,4 +39,6 @@ pub struct SkillsArgs {
     pub status: Option<String>,
     /// `save`: a [[link]] to a page, deck or board that shows it at work.
     pub example: Option<String>,
+    /// `save`: when to use it, one line.
+    pub when: Option<String>,
 }

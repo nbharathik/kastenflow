@@ -9,8 +9,11 @@ use super::arrange::held;
 use super::geometry::Rect;
 use super::view::{BoardView, NodeView};
 
-/// The longest a name is kept.
+/// The longest a name is kept, where an arrow says it again.
 const LONGEST: usize = 80;
+/// The longest line of a sticky, and the most lines of one; what is left out is counted.
+const LONGEST_LINE: usize = 500;
+const MOST_LINES: usize = 60;
 
 fn rect(node: &NodeView) -> Rect {
     Rect::at((node.x, node.y), (node.width, node.height))
@@ -20,8 +23,16 @@ fn area(node: &NodeView) -> i64 {
     node.width.saturating_mul(node.height)
 }
 
+fn cut(text: &str, longest: usize) -> String {
+    let mut out: String = text.chars().take(longest).collect();
+    if text.chars().count() > longest {
+        out.push('…');
+    }
+    out
+}
+
 /// What the node says or shows, first line only.
-fn name(node: &NodeView) -> String {
+fn name(node: &NodeView, longest: usize) -> String {
     let said = node
         .title
         .as_deref()
@@ -29,14 +40,10 @@ fn name(node: &NodeView) -> String {
         .or(node.text.as_deref())
         .or(node.url.as_deref())
         .or(node.file.as_deref())
-        .map(|text| text.lines().next().unwrap_or("").trim())
+        .map(|text| text.trim().lines().next().unwrap_or("").trim())
         .filter(|text| !text.is_empty())
         .unwrap_or("(empty)");
-    let mut out: String = said.chars().take(LONGEST).collect();
-    if said.chars().count() > LONGEST {
-        out.push('…');
-    }
-    out
+    cut(said, longest)
 }
 
 fn bullet(node: &NodeView) -> String {
@@ -48,7 +55,31 @@ fn bullet(node: &NodeView) -> String {
         (kind, _, _) => kind.to_owned(),
     };
     let lock = if node.locked { ", locked" } else { "" };
-    format!("- {} ({what}{lock}) [{}]", name(node), node.id)
+    let mut out = format!(
+        "- {} ({what}{lock}) [{}]",
+        name(node, LONGEST_LINE),
+        node.id
+    );
+    // The other lines of a sticky or a shape, under it.
+    if node.kind == "text" && node.title.is_none() {
+        let words = node.text.as_deref().unwrap_or("").trim();
+        let more: Vec<&str> = words
+            .lines()
+            .skip(1)
+            .filter(|line| !line.trim().is_empty())
+            .collect();
+        for line in more.iter().take(MOST_LINES) {
+            out.push_str("\n  ");
+            out.push_str(&cut(line.trim_end(), LONGEST_LINE));
+        }
+        if more.len() > MOST_LINES {
+            out.push_str(&format!(
+                "\n  … {} more lines, in the board itself",
+                more.len() - MOST_LINES
+            ));
+        }
+    }
+    out
 }
 
 /// The board as Markdown.
@@ -107,7 +138,7 @@ pub fn outline(view: &BoardView) -> String {
         out.push_str("\n## Arrows\n");
         let called: HashMap<&str, String> = nodes
             .iter()
-            .map(|node| (node.id.as_str(), name(node)))
+            .map(|node| (node.id.as_str(), name(node, LONGEST)))
             .collect();
         let of = |id: &str| called.get(id).cloned().unwrap_or_else(|| id.to_owned());
         for edge in &view.edges {
@@ -137,7 +168,7 @@ fn write_section(
     let lock = if section.locked { ", locked" } else { "" };
     out.push_str(&format!(
         "\n{marks} {} (section{fold}{lock}) [{}]\n",
-        name(section),
+        name(section, LONGEST),
         section.id
     ));
     let inside = children
@@ -207,5 +238,20 @@ mod tests {
         assert!(first < text.find("Second").unwrap());
         assert!(text.find("## Not in a section").unwrap() > text.find("Second").unwrap());
         assert!(text.ends_with("- First -> Second: then [e]\n"), "{text}");
+    }
+
+    #[test]
+    fn every_line_of_a_sticky_is_there() {
+        let view = BoardView {
+            path: "library/t.canvas".into(),
+            title: "Plan".into(),
+            nodes: vec![node("s", "text", (0, 0), (9, 9), "One\n\n- two\n  - three")],
+            edges: Vec::new(),
+            source: None,
+        };
+        assert_eq!(
+            outline(&view),
+            "# Plan\n\n- One (sticky) [s]\n  - two\n    - three\n"
+        );
     }
 }

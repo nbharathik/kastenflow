@@ -143,7 +143,7 @@ refused if any part is not allowed. A page waiting for **Allow to run** cannot b
 saved as a template.
 
 Projects have templates of their own too: **Save as a setup…** in a project's menu keeps its
-structure for new projects.
+pages, whiteboards, decks and diagrams, the ones you tick, for new projects.
 
 ## Smart pages and AI agents
 

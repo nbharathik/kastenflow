@@ -230,7 +230,7 @@ Every tool and resource goes through one check, so the same holds for all of the
 | `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
 | `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
-| `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
+| `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
 | `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |
@@ -341,16 +341,23 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 
 ## Skills, styles and memory
 
-Skills are pages you keep for your AI: how you want pages written (a skill), how slides should look
-(a style) and what it should know about you (memory). They are pages tagged `#skill` in a project
-called Skills, with a Kind, what they are For and a Status, so you edit them like any other page.
-"Set up Skills" (the command palette, or the Projects view) makes the project and three starter pages.
-An agent is told to list the active ones before it writes pages, slides or boards, and the resource
-`kasten://skills` has all their text. One tool, with a `kind`:
+Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
+sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
+Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
+them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+that is switched off, or in the trash, is not listed and its text is not given.
+
+An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:
+
+- the `skills` tool, below;
+- the resource `kasten://skills`, with all their text;
+- **MCP prompts**, one for each skill, named by its title (`meeting-notes`), with one optional
+  argument, `about`: what to use it on. Claude Code shows them as commands,
+  `/mcp__kasten__meeting-notes`. The list follows as you switch skills on and off.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `skills` | yes | `list` (the skills; narrow by `skill_kind`, `for` and `active_only`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in Review and Balanced mode, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a new skill, or switching a draft to active); in Autonomous mode it is made at once and `undo_session` takes it back. A kind or place left out keeps the skill's own. It does not make the project or the tag: until you set up Skills there are none. Refused for a locked page. |
+| `skills` | yes | `list` (the skills in use; narrow by `skill_kind` and `for`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in **every** mode, Autonomous too, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a copy, a template with the tag, an undo, or switching one on). A kind or place left out keeps the skill's own. Until you have added a skill, `save` says so and changes nothing. Refused for a locked page. |
 
 ## Slide decks
 
@@ -359,10 +366,13 @@ server offers them; each has its own description in the server's list.
 
 - **Look:** `list_decks`, `get_deck`, `get_slide`, `get_outline`, `list_layouts`, `get_theme`,
   `search_assets`, `lint_deck`
-- **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
-  elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
-  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
+- **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
+  spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  every slide when something can draw it (`picture: false` turns it off) and with what the check
+  found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`

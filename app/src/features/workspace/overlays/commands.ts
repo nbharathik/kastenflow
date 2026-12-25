@@ -41,7 +41,8 @@ import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
-import { openCurrentOverview } from "../../projects/overview/open";
+import { openProjectHere } from "../../projects/panel/open";
+import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
@@ -111,12 +112,19 @@ export const COMMANDS: Command[] = [
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
+  { id: "skills", label: "Go to Skills", words: "skill style memory assistant ai agent instructions how i write preferences", run: () => workspace().go({ view: "skills" }) },
+  { id: "new-skill", label: "New skill…", words: "style memory assistant ai agent instructions teach create", run: () => newSkill() },
+  { id: "ready-skills", label: "Add a ready skill…", words: "style assistant ai agent instructions gallery meeting proofread slides", run: () => newSkill("ready") },
   { id: "setup-skills", label: "Set up Skills", words: "skill style memory assistant ai agent instructions how i write preferences notion project", run: () => void setUpSkills() },
   { id: "triage", label: "Triage captures", words: "inbox captures clip sort process keys later archive defer reading one at a time", run: () => workspace().go({ view: "inbox", path: "triage" }) },
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
   { id: "review-weekly", label: "Weekly review", words: "week routine decisions completed projects reminder look back", run: () => workspace().go({ view: "reviews", path: "weekly" }) },
   { id: "calendar-subscribe", label: "Subscribe to a calendar…", words: "calendar ics ical google outlook icloud webcal feed url add events", run: () => openSettingsAt({ group: "calendar", row: "calendar.subscribe" }) },
-  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openCurrentOverview() },
+  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere() },
+  { id: "project-panel", label: "Open project overview in the panel", words: "project tab right status progress pinned page tree quick add", run: () => openProjectHere("panel") },
+  { id: "project-side", label: "Open project overview in a side peek", words: "project look over beside status progress", run: () => openProjectHere("side") },
+  { id: "project-full", label: "Open project overview full size", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere("full") },
+  { id: "project-layout", label: "Change project layout", words: "project page columns board notes timeline tasks sub-pages arrange", run: () => void import("../../projects/layouts/request").then((m) => m.changeCurrentLayout()) },
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
@@ -281,7 +289,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
       ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
-      ["Alt+Shift+← / →", "Move into the column on the left / right"],
+      ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],
   },

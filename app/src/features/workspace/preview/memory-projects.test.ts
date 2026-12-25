@@ -38,6 +38,14 @@ describe("project summaries in the preview", () => {
     expect(trip.latest).not.toBeNull();
   });
 
+  it("counts a project's diagrams, and one can be the newest thing in it", async () => {
+    const v = vault();
+    const path = await v.createDiagram("Route", "trip");
+    const trip = (await v.projectSummaries("2026-01-10")).find((p) => p.folder === "trip")!;
+    expect(trip.diagrams).toBe(1);
+    expect(trip.latest).toMatchObject({ path, title: "Route", kind: "diagram" });
+  });
+
   it("reads archived pages and calls an unknown status or health Other", async () => {
     const all = await vault().projectSummaries("2026-01-10");
     expect(all.find((p) => p.folder === "old")).toMatchObject({ archived: true, status: "Done" });

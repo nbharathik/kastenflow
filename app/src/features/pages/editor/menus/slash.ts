@@ -20,10 +20,10 @@ import { onlySlash, templatePickerOf } from "../template-pick";
 import { askForBlock } from "../widgets/ask-place";
 import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
-import { matchChoices, slashChoices, type Choice } from "./catalog";
+import { matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
-import { startLink } from "./mention";
+import { placeEmbed, startLink } from "./mention";
 import { isFixedText } from "./places";
 import { recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
@@ -56,7 +56,7 @@ export function slashAllowed(state: EditorState, pos: number): boolean {
   return before === "" || /\s/.test(before);
 }
 
-function nextState(tr: Transaction, prev: SlashState, state: EditorState): SlashState {
+function nextState(tr: Transaction, prev: SlashState, state: EditorState, choices: () => readonly Choice[]): SlashState {
   const meta = tr.getMeta(slashKey) as SlashMeta | undefined;
   if (meta && "close" in meta) return CLOSED;
   if (meta && "open" in meta) return { from: meta.open };
@@ -69,7 +69,7 @@ function nextState(tr: Transaction, prev: SlashState, state: EditorState): Slash
   const query = doc.textBetween(from + 1, selection.head, "\n", "￼");
   // A space right after "/", or one after a query that finds nothing, means plain text.
   if (/^\s/.test(query) || query.length > MAX_QUERY) return CLOSED;
-  if (/\s$/.test(query) && matchChoices(slashChoices(), query).length === 0) return CLOSED;
+  if (/\s$/.test(query) && matchChoices(choices(), query).length === 0) return CLOSED;
   return { from };
 }
 
@@ -107,6 +107,12 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "smart") return smartPage(ctx);
   if (action.type === "columns") return insertColumns(action.count);
+  if (action.type === "project-view") {
+    return (state, _dispatch, view) => {
+      if (view) placeEmbed(view, state.selection.from, action.value);
+      return Boolean(view);
+    };
+  }
   if (action.type === "widget") {
     if ("ask" in action) return (_state, _dispatch, view) => Boolean(view && askForBlock(view, ctx));
     return insertWidget(action.source(), action.open ? "settings" : undefined);
@@ -140,11 +146,14 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   return colorBlocks(action.mark, action.color);
 }
 
+/** What the menu has on this page: with the views of its project, when it is in one. */
+const choicesOf = (ctx: Ctx): Choice[] => [...slashChoices(), ...projectChoices(linksOf(ctx).projectViews?.() ?? [])];
+
 /** Menu sections for a query: Notion's sections when empty, best matches
  * first otherwise. "Template…" only when the page can offer templates, "Ask for a block" only when a model may be asked. */
-function sections(query: string, pick: (choice: Choice) => void, templates: boolean, nested = false, asks = true): MenuSection[] {
+function sections(query: string, pick: (choice: Choice) => void, templates: boolean, nested: boolean, choices: readonly Choice[], asks: boolean): MenuSection[] {
   // Columns do not nest, so the entries are not offered inside one.
-  const found = matchChoices(slashChoices(), query).filter(
+  const found = matchChoices(choices, query).filter(
     (choice) => (templates || choice.action.type !== "template") && (asks || choice.key !== "ask-block") && !(nested && choice.action.type === "columns"),
   );
   const toItem = (choice: Choice) => ({ ...choice, boxed: true, onPick: () => pick(choice) });
@@ -176,13 +185,13 @@ class SlashMenuView {
     const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
     const asks = linksOf(this.ctx).canAskForBlock?.() ?? false;
     if (!this.popover) {
-      this.popover = new Popover(sections(query, this.pick, templates, nested, asks), {
+      this.popover = new Popover(sections(query, this.pick, templates, nested, choicesOf(this.ctx), asks), {
         anchor: () => this.caretRect(),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
     } else if (query !== this.query) {
-      this.popover.setSections(sections(query, this.pick, templates, nested, asks));
+      this.popover.setSections(sections(query, this.pick, templates, nested, choicesOf(this.ctx), asks));
     } else {
       this.popover.position();
     }
@@ -257,7 +266,7 @@ export const slashMenu = $prose((ctx) => {
     key: slashKey,
     state: {
       init: () => CLOSED,
-      apply: (tr, prev, _old, state) => nextState(tr, prev, state),
+      apply: (tr, prev, _old, state) => nextState(tr, prev, state, () => choicesOf(ctx)),
     },
     props: {
       handleTextInput(view, from, to, text) {

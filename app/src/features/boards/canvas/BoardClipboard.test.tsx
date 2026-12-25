@@ -51,6 +51,20 @@ async function open(path: string, count: number) {
 const onBoard = async (path: string) => vault.board(path);
 const key = (board: HTMLElement, k: string) => act(async () => fireEvent.keyDown(board, { key: k, ctrlKey: true }));
 
+/** The system's clipboard, as the browser hands it to the events of copy, cut and paste. */
+class Clipboard {
+  private data = new Map<string, string>();
+  files: File[] = [];
+  setData = (type: string, text: string) => void this.data.set(type, text);
+  getData = (type: string) => this.data.get(type) ?? "";
+}
+const clip = async (kind: "copy" | "cut" | "paste", board: HTMLElement, data: Clipboard) => {
+  board.focus();
+  const event = Object.assign(new Event(kind, { bubbles: true, cancelable: true }), { clipboardData: data });
+  await act(async () => void document.body.dispatchEvent(event));
+  return event.defaultPrevented;
+};
+
 describe("the board's clipboard", () => {
   it("duplicates the selection beside itself, but not a note's card, and undoes it in one step", async () => {
     const { board } = await open(MAIN, 2);
@@ -67,10 +81,12 @@ describe("the board's clipboard", () => {
   it("copies onto another board with the lines between the copied things", async () => {
     const first = await open(MAIN, 2);
     await key(first.board, "a");
-    await key(first.board, "c");
+    const system = new Clipboard();
+    await clip("copy", first.board, system);
+    expect(system.getData("text/plain")).toBe("A sticky\nIdea");
     cleanup();
     const second = await open(OTHER, 0);
-    await key(second.board, "v");
+    await clip("paste", second.board, system);
     await waitFor(async () => expect((await onBoard(OTHER)).nodes).toHaveLength(2));
     const pasted = await onBoard(OTHER);
     expect(pasted.nodes.map((n) => n.kind).sort()).toEqual(["file", "text"]);
@@ -82,9 +98,50 @@ describe("the board's clipboard", () => {
   it("cuts the selection off the board, and the note stays", async () => {
     const { board } = await open(MAIN, 2);
     await key(board, "a");
-    await key(board, "x");
+    await clip("cut", board, new Clipboard());
     await waitFor(async () => expect((await onBoard(MAIN)).nodes).toHaveLength(0));
     expect((await vault.list()).some((n) => n.path === "library/idea.md")).toBe(true);
+  });
+});
+
+describe("pasting what was copied elsewhere", () => {
+  const words = (text: string) => {
+    const system = new Clipboard();
+    system.setData("text/plain", text);
+    return system;
+  };
+
+  it("takes the newest copy, not the board's own older one", async () => {
+    const { board } = await open(MAIN, 2);
+    await key(board, "a");
+    await clip("copy", board, new Clipboard());
+    await clip("paste", board, words("https://example.com/new"));
+    await waitFor(async () => expect((await onBoard(MAIN)).nodes).toHaveLength(3));
+    expect((await onBoard(MAIN)).nodes.at(-1)).toMatchObject({ kind: "link", url: "https://example.com/new" });
+  });
+
+  it("puts words on one sticky and splits it when asked, each one step to undo", async () => {
+    const { board } = await open(OTHER, 0);
+    await clip("paste", board, words("- one\n- two\n- three"));
+    await waitFor(async () => expect((await onBoard(OTHER)).nodes.map((n) => n.text)).toEqual(["- one\n- two\n- three"]));
+    const offer = useWorkspace.getState().toasts.at(-1)!;
+    expect(offer.action?.label).toBe("Split into 3 stickies");
+    await act(async () => void offer.action!.run());
+    await waitFor(async () => expect((await onBoard(OTHER)).nodes.map((n) => n.text)).toEqual(["one", "two", "three"]));
+    await key(board, "z");
+    await waitFor(async () => expect((await onBoard(OTHER)).nodes.map((n) => n.text)).toEqual(["- one\n- two\n- three"]));
+  });
+
+  it("leaves the paste to a field being written in", async () => {
+    const { view, board } = await open(MAIN, 2);
+    await act(async () => fireEvent.doubleClick(view.container.querySelector('.react-flow__node[data-id="s1"]')!));
+    const field = await screen.findByLabelText("Sticky text");
+    field.focus();
+    const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: words("https://example.com") });
+    field.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect((await onBoard(MAIN)).nodes).toHaveLength(2);
+    board.focus();
   });
 });
 

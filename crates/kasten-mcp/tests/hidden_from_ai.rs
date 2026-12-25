@@ -124,6 +124,11 @@ fn fill(v: &TempDir, trash_hides: bool) -> (Kasten, Session, Hidden) {
         &format!("{PROJECT}/pages/numbat-manner.md"),
         "---\nid: 01NUMBAT000000000000000007\ntype: page\ntitle: Numbat manner\ntags: [skill]\ncreated: 2026-09-23\nstatus: active\n---\nWrite as zanzibar does.\n",
     );
+    write(
+        v,
+        "library/open-manner.md",
+        "---\nid: 01OPENPAGE0000000000000002\ntype: page\ntitle: Open manner\ntags: [skill]\ncreated: 2026-09-23\nstatus: active\n---\nWrite plainly, not as in [[Quokka ledger]].\n",
+    );
     let k = Kasten::open(&v.0).unwrap();
     k.reindex().unwrap();
     let now = Instant::now();
@@ -534,6 +539,24 @@ fn a_program_over_mcp_is_told_nothing_when_it_connects_reads_or_errs() {
             told(&text)
         );
     }
+    let prompts = client.request("prompts/list", json!({}));
+    assert!(told(&prompts.to_string()).is_empty(), "{prompts}");
+    for prompt in prompts["prompts"].as_array().unwrap() {
+        let text = client
+            .request("prompts/get", json!({"name": prompt["name"]}))
+            .to_string();
+        assert!(told(&text).is_empty(), "{text}");
+    }
+    let shown = "open-manner";
+    assert!(prompts.to_string().contains(shown), "{prompts}");
+    // The one in the hidden project is as one that is not there: only the name asked for comes back.
+    let refused = client
+        .request("prompts/get", json!({"name": "numbat-manner"}))
+        .to_string();
+    assert!(
+        !refused.contains("zanzibar") && !refused.contains("Write as"),
+        "{refused}"
+    );
     let tools = client.request("tools/list", json!({})).to_string();
     assert!(told(&tools).is_empty());
     for (tool, args) in [
@@ -630,5 +653,28 @@ fn work_for_an_ai_starts_only_behind_the_door() {
     }
     starts.sort();
     assert_eq!(starts, ["decks/routes.rs", "server.rs"]);
-    assert!(read("server.rs").contains("crate::door::responded("));
+    let server = read("server.rs");
+    assert!(server.contains("crate::door::responded("));
+    // All that a program can ask the server for: whatever is new here answers
+    // through the door too, and is tried in the test above.
+    let from = server.find("impl ServerHandler for KastenServer").unwrap();
+    let to = from + server[from..].find("\n}\n").unwrap();
+    let asked: Vec<&str> = server[from..to]
+        .lines()
+        .filter(|line| line.starts_with("    fn ") || line.starts_with("    async fn "))
+        .map(|line| line.split("fn ").nth(1).unwrap().split('(').next().unwrap())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            "call_tool",
+            "list_tools",
+            "list_resources",
+            "read_resource",
+            "list_prompts",
+            "get_prompt",
+            "on_initialized",
+            "get_info",
+        ]
+    );
 }
