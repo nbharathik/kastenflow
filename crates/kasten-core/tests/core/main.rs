@@ -200,6 +200,7 @@ mod old_text;
 mod ops;
 mod page_layout;
 mod page_lock;
+mod page_opens;
 mod parity;
 mod parity_more;
 mod parity_stress;

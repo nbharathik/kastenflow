@@ -20,6 +20,7 @@ import { whereChanged } from "../own-window";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { takeAhead } from "./ahead";
+import { carriedView } from "./carry";
 import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt } from "./left-at";
 import { flushOpenPage, heldOpen, leftOn, pageView, passTyping, registerPage, shareSaved, showInPage, type PageView } from "./open-page";
@@ -326,7 +327,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     const closed = closing.get(path);
     const ahead = closed || leftOn(path) || editorSoon() ? null : takeAhead(client, path);
     if (ahead) {
-      start(ahead, leftAt(tab, path), null, true);
+      start(ahead, carriedView(path) ?? leftAt(tab, path), null, true);
       return () => void (cancelled = true);
     }
     const openNow = () => {
@@ -340,7 +341,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           // The page that is open stays until an editor is ready for the new one, so that nothing empty is ever between them.
           const soon = editorSoon();
           if (soon) await soon.catch(() => {}); // The page's own editor tries again, and says what is wrong.
-          if (!stale()) start(note, leftAt(tab, path));
+          if (!stale()) start(note, carriedView(path) ?? leftAt(tab, path));
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
       );
