@@ -18,8 +18,8 @@ mod held;
 mod kept_log;
 mod locks;
 mod log;
-mod loose;
 mod log_walk;
+mod loose;
 mod mend;
 pub(crate) mod merging;
 mod moved;
@@ -38,6 +38,7 @@ mod trail;
 mod twice;
 mod untrash;
 mod waiting;
+mod walk;
 mod worktree;
 
 use std::cell::RefCell;
