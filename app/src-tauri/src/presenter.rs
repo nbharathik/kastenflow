@@ -33,8 +33,7 @@ const HEIGHT: f64 = 780.0;
 /// that a message was too large.
 const KINDS: [&str; 20] = [
     "hello", "deck", "state", "rehearse", "beat", "end", "screen", "bye", "edit", "media",
-    "pointer", "ink", "cursor", "click", "zoom", "look", "note", "toolarge",
-    "magnify", "question",
+    "pointer", "ink", "cursor", "click", "zoom", "look", "note", "toolarge", "magnify", "question",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.

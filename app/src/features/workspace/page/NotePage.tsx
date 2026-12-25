@@ -12,7 +12,6 @@ import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
-import { CommentsColumn } from "../../pages/comments/CommentsColumn";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
 import { PageHeader } from "../../pages/page/PageHeader";
@@ -20,7 +19,6 @@ import { PagePresenter } from "../../pages/present/PagePresenter";
 import { SectionStrip } from "../../pages/present/SectionStrip";
 import { usePresenting } from "../../pages/present/use-presenting";
 import { useTags } from "../../tags/store";
-import { RightPanel } from "../../panel/RightPanel";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
 import { titleOf } from "../names";
@@ -49,7 +47,7 @@ import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
-import { SourcePanel } from "./SourcePanel";
+import { CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
@@ -68,6 +66,7 @@ const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ d
 
 // What is read ahead of a click is sorted out ahead of it too.
 onAhead(parseAhead);
+fetchPageParts();
 // What is remembered of pages is of the vault they are in.
 useWorkspace.subscribe((now, was) => now.client !== was.client && forgetPages());
 

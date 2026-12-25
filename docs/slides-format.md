@@ -97,7 +97,7 @@ makes the show go back to the first slide after the last. `autoAdvance` is a
 number of seconds after which the show moves on by itself, as a kiosk does.
 `shows` is a list of custom shows, each `{ "id", "name", "slides": [slide ids] }`:
 a named subset of the slides, played in the order given, chosen from the
-Slideshow menu. A slide id the deck no longer has is skipped when the show plays.
+menu beside Present. A slide id the deck no longer has is skipped when the show plays.
 
 Two more optional lists belong to the deck itself. `dictionary` is the words the
 spelling check leaves alone (one word each, at most 2000). `fonts` lists font files

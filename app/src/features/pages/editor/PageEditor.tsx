@@ -17,10 +17,10 @@ import { mark, painted } from "../../../lib/trace";
 import { useGone } from "../../../lib/use-kept";
 import type { AgentMark } from "../../../lib/vault/types";
 import { closeAi, onAiOpen, type AiOpen } from "./ai/ai";
-import { AiPanel } from "./ai/AiPanel";
 import type { AgentActions } from "./blocks/agent-marks";
+import { AiPanel, FindBar } from "./editor-parts";
 import type { FileProvider } from "./files";
-import { FindBar, useFindKeys, type FindOpen } from "./find/FindBar";
+import { useFindKeys, type FindOpen } from "./find/find-keys";
 import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
@@ -198,7 +198,7 @@ export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, 
     <>
       {find && view && (
         <div className="kasten-find-dock">
-          <FindBar view={view} find={find} onClose={() => setFind(null)} subPages={subPageFind} />
+          <FindBar view={view} find={find} onFind={setFind} onClose={() => setFind(null)} subPages={subPageFind} />
         </div>
       )}
       <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />

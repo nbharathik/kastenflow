@@ -173,11 +173,14 @@ function show(view: EditorView, tr: Transaction): void {
 }
 
 /** Looks for `query`, from the match nearest the caret. */
-export function setQuery(view: EditorView, query: string): void {
+export function setQuery(view: EditorView, query: string, stay = false): void {
   const from = view.state.selection.from;
   const matches = findMatches(view.state.doc, query, findState(view.state).options);
   const index = Math.max(0, matches.findIndex((m) => m.to >= from));
-  show(view, view.state.tr.setMeta(key, { query, index, matches }));
+  const tr = view.state.tr.setMeta(key, { query, index, matches });
+  // Only marked: the person is writing somewhere else in the page.
+  if (stay) view.dispatch(tr);
+  else show(view, tr);
 }
 
 /** Changes what counts as a match (case, whole words), keeping the query. */
