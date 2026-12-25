@@ -64,8 +64,8 @@ pub fn latex_send(
             }
         };
         let person = Actor::Human;
-        match request.append_to.as_deref() {
-            Some(path) => k.send_to_latex_doc(&person, material, path, Instant::now()),
+        let sent = match request.append_to.as_deref() {
+            Some(path) => k.send_to_latex_doc(&person, material, path, Instant::now())?,
             None => {
                 let title = request.title.as_deref().unwrap_or("Untitled document");
                 k.send_to_new_latex_doc(
@@ -75,9 +75,12 @@ pub fn latex_send(
                     template,
                     request.project.as_deref(),
                     Instant::now(),
-                )
+                )?
             }
-        }
+        };
+        // The text is there whatever comes of its bibliography, and the build names a citation without an entry.
+        let _ = k.keep_sent_references(&person, &sent, Instant::now());
+        Ok(sent)
     })
 }
 

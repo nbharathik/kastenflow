@@ -42,6 +42,32 @@ describe("a LaTeX session", () => {
     off.session.dispose();
   });
 
+  it("keeps the entry of a cited reference with the document, and shows the new file", async () => {
+    const t = await started();
+    const bib = `${FOLDER}/references.bib`;
+    t.backend.keepReferences.mockImplementationOnce((_folder, keys) => {
+      t.disk[bib] = `@misc{${keys[0]}}`;
+      return Promise.resolve({ added: bib, loads: true });
+    });
+    await t.session.cited(["knuth84"], true);
+    expect(t.backend.keepReferences).toHaveBeenCalledWith(FOLDER, ["knuth84"]);
+    expect(t.session.snapshot().files.map((f) => f.path)).toContain(bib);
+    expect(t.session.snapshot().notice).toBeNull();
+    t.backend.keepReferences.mockResolvedValueOnce({ added: null, loads: false });
+    await t.session.cited(["knuth84"], false);
+    expect(t.session.snapshot().notice?.text).toContain("no list of references");
+    t.session.dispose();
+  });
+
+  it("says when a file cannot be opened, and stays on the one shown", async () => {
+    const t = await started();
+    t.backend.source.mockRejectedValueOnce("It is not there any more");
+    await t.session.openFile(INTRO);
+    expect(t.session.snapshot().open).toBe(MAIN);
+    expect(t.session.snapshot().notice?.text).toContain("intro.tex could not be opened");
+    t.session.dispose();
+  });
+
   it("says a build was asked for at once, before any event", async () => {
     useLatexPrefs.getState().set({ autoBuild: false });
     const t = await started();
