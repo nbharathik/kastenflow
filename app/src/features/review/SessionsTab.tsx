@@ -91,7 +91,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
     void useReview.getState().refresh();
   };
   const trust = () =>
-    setTrust((client) => client.trustSession(session.id, TRUST_MINUTES), `Trusted this ${session.client} session for an hour: its soft limits are lifted, the refusals still apply`);
+    setTrust((client) => client.trustSession(session.id, TRUST_MINUTES), `Trusted this ${session.client} session for an hour: its big changes no longer wait for you`);
   const untrust = () => setTrust((client) => client.untrustSession(session.id), `This ${session.client} session is no longer trusted`);
 
   return (
@@ -126,8 +126,8 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
           {checkpoints.length > 0 && <RestorePoints points={checkpoints} onChanged={onChanged} />}
           {!session.undone && (
             <p className="mt-2 text-12 leading-snug text-muted">
-              Trusting lifts this session's soft limits for an hour: how much of a note one edit may remove, how many notes it may change in 10 minutes and how many it may
-              trash. The refusals stay: locked notes, templates, hidden folders and oversized writes.
+              For the hour you trust it, this session's changes do not wait for you when they take much out of a note, change many notes in 10 minutes or move many to the trash.
+              Locked notes, templates, hidden folders and very large writes stay protected.
             </p>
           )}
         </div>
