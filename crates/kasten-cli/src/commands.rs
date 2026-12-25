@@ -325,12 +325,13 @@ pub fn reindex(args: &Args) -> Outcome {
     Ok(0)
 }
 
-/// `kasten dev-generate DIR [--notes N] [--boards N]`: the big vault for
-/// performance checks. Never a real vault.
+/// `kasten dev-generate DIR [--notes N] [--boards N] [--tagged N] [--pictures N]`:
+/// the big vault for performance checks; `--tagged` of its notes are one
+/// database (`#work`), `--pictures` of those with a cover. Never a real vault.
 pub fn generate(args: &Args) -> Outcome {
     let dir = args.positional.get(1).ok_or_else(|| {
         format!(
-            "Usage: {} dev-generate DIR [--notes N] [--boards N]",
+            "Usage: {} dev-generate DIR [--notes N] [--boards N] [--tagged N] [--pictures N]",
             crate::program()
         )
     })?;
@@ -345,7 +346,13 @@ pub fn generate(args: &Args) -> Outcome {
     }
     let notes = args.number("--notes", 10_000)?;
     let boards = args.number("--boards", 50)?;
+    let tagged = args.number("--tagged", 0)?;
+    let pictures = args.number("--pictures", tagged * 2 / 15)?;
     kasten_core::generate::generate_vault(&dir, notes, boards, 42).map_err(|e| e.to_string())?;
+    if tagged > 0 {
+        kasten_core::generate::generate_database(&dir, notes, tagged, pictures, 42)
+            .map_err(|e| e.to_string())?;
+    }
     let started = std::time::Instant::now();
     let kasten = Kasten::open(&dir).map_err(|e| e.to_string())?;
     say!(
