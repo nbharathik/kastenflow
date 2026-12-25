@@ -122,7 +122,7 @@ fn a_damaged_history_is_set_aside_and_starts_again() {
     assert!(k.start_history().is_err(), "never written over");
 
     let aside = k.start_history_again(NOW).unwrap().expect("set aside");
-    assert_eq!(named(root, ".git-damaged"), [aside.clone()]);
+    assert_eq!(named(root, ".git-damaged"), std::slice::from_ref(&aside));
     assert_eq!(named(&root.join(&aside).join("objects"), "").len(), before);
     assert!(k.has_history() && k.history_trouble().is_none());
     assert_eq!(entries(&k), 1);

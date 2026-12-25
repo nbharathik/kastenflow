@@ -112,15 +112,12 @@ fn check_below(dir: &Path) -> io::Result<()> {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) => {
-                plain(&path, &metadata)?;
-                if metadata.is_dir() {
-                    check_below(&path)?;
-                }
+        // Without an answer it is gone meanwhile, or not for this account to see.
+        if let Ok(metadata) = fs::symlink_metadata(&path) {
+            plain(&path, &metadata)?;
+            if metadata.is_dir() {
+                check_below(&path)?;
             }
-            // Gone meanwhile, or not for this account to see.
-            Err(_) => {}
         }
     }
     Ok(())
