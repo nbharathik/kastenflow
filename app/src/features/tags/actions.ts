@@ -6,6 +6,7 @@ import type { NoteFile } from "../../lib/vault/types";
 import { writeProps } from "../calendar/write";
 import { namedByPath } from "../panel/links/related";
 import { titleOf } from "../workspace/names";
+import { track } from "../workspace/page/open-page";
 import { rememberValues } from "../workspace/page/value-steps";
 import { useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
@@ -21,7 +22,7 @@ const queues = new Map<string, Promise<NoteFile | null>>();
 /** Sets one property of a note (null clears it); the list follows at once.
  * Null when the core refused, which is toasted. */
 export function setValue(path: string, key: string, value: unknown, say: Say = useWorkspace.getState().toast): Promise<NoteFile | null> {
-  const next = (queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value, say));
+  const next = track((queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value, say)));
   queues.set(path, next);
   void next.then(() => {
     if (queues.get(path) === next) queues.delete(path);
