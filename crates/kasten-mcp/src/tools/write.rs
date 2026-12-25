@@ -91,7 +91,8 @@ pub(crate) fn create_note(k: &dyn Lookup, a: CreateNoteArgs) -> Result<AgentOp> 
         note_type: a.note_type,
         title: a.title,
         body: a.body,
-        project: a.project,
+        // An empty name is none: some programs fill in every field.
+        project: a.project.filter(|name| !name.trim().is_empty()),
         tags: a.tags,
         props: a.props,
         parent,

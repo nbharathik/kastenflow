@@ -70,6 +70,7 @@ mod ops;
 pub mod pages;
 pub mod policy;
 mod preimage;
+mod project_names;
 pub mod props;
 pub mod publish;
 mod readable;

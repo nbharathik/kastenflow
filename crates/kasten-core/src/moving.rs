@@ -14,6 +14,7 @@ use crate::id::ulid_at;
 use crate::in_use::{self, Patience};
 use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path, free_path_besides};
+use crate::project_names::project_folder_in;
 use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::time::Instant;
@@ -24,12 +25,7 @@ fn destination(vault: &Vault, kind: &str, project: Option<&str>) -> Result<Strin
     let Some(project) = project else {
         return Ok("library".to_owned());
     };
-    if project.is_empty() || slugify(project) != project {
-        return Err(Error::Invalid(format!("Not a project folder: {project}")));
-    }
-    if !vault.root().join("projects").join(project).is_dir() {
-        return Err(Error::Invalid(format!("No project called {project}")));
-    }
+    let project = project_folder_in(vault, project)?;
     let sub = if matches!(kind, "card" | "highlight") {
         "cards"
     } else {
