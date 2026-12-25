@@ -49,6 +49,7 @@ pub fn action(name: &str, input: &Value) -> String {
         .or_else(|| crate::smart_words::action(name, input))
         .or_else(|| crate::studio_words::action(name, input))
         .or_else(|| crate::widget_words::action(name, input))
+        .or_else(|| crate::animation_words::action(name, input))
         .or_else(|| crate::parity_words::action(name, input));
     if let Some(words) = own {
         return words;
@@ -202,7 +203,7 @@ pub fn doing(kasten: &Kasten, name: &str, input: &Value) -> Doing {
     let mut names = names_only(input);
     let found = file_of(kasten, input);
     if let Some((key, path)) = &found
-        && path.ends_with(".md")
+        && kasten_core::note_name::is_note(path)
         && let Ok(note) = kasten.read(path)
     {
         names[*key] = clip(&note.meta.title, 80).into();

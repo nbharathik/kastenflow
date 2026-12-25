@@ -6,7 +6,9 @@
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
+import { organiseItems } from "../../organise/menu";
 import { publishItem } from "../../publish/request";
+import { backItem } from "../back/request";
 import { askToExport } from "../export/request";
 import { saveSetupItem, talkItem } from "../home-menu";
 import { changeProjectState } from "../state/state-actions";
@@ -53,9 +55,11 @@ export function cardMenu({ s, pinned, earlier, later, list, onShift, onNextActio
     // The next action, the review days and a new update: the review pieces' own items.
     ...reviewItems(refOfSummary(s), () => onNextAction(s)),
     "divider",
+    ...organiseItems(page),
     talkItem(page),
     // A copy of the project as a folder outside the vault: shown in a dialog before anything is written.
     publishItem(page, icon("globe")),
+    ...backItem(s.folder),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(s.folder) },
     saveSetupItem(s.folder),
     s.archived

@@ -15,9 +15,9 @@ pub(crate) fn window(text: &str, max: usize) -> &str {
 }
 
 /// A Markdown line as a reader sees it: no block marks, link brackets,
-/// emphasis marks or HTML tags.
+/// emphasis marks or HTML tags, and not the name it ends in (`^name`).
 pub fn readable(line: &str) -> String {
-    inline_text(strip_block_marks(line))
+    inline_text(crate::pages::without_name(strip_block_marks(line)))
 }
 
 /// The line without its quote, callout, heading, list and task marks.
@@ -123,12 +123,13 @@ pub(crate) fn inline_text(t: &str) -> String {
             rest = &rest[end + 1..];
             continue;
         }
-        if rest.starts_with('[')
-            && let Some(close) = window(rest, 300).find("](")
-            && let Some(end) = window(&rest[close..], 500).find(')')
+        // A picture reads as its caption, as a link does as its words.
+        if let Some(after) = rest.strip_prefix("![").or_else(|| rest.strip_prefix('['))
+            && let Some(close) = window(after, 300).find("](")
+            && let Some(end) = window(&after[close..], 500).find(')')
         {
-            out.push_str(&rest[1..close]);
-            rest = &rest[close + end + 1..];
+            out.push_str(&after[..close]);
+            rest = &after[close + end + 1..];
             continue;
         }
         // An escaped punctuation mark stands for itself; any other backslash,

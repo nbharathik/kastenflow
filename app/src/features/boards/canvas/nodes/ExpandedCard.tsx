@@ -4,14 +4,17 @@
 // typed in: a scroll area is a layer of its own for the browser, and a
 // board of them costs every frame. Otherwise the wheel pans the board.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "../../../../ui/Icon";
+import { LEAVE_EDITOR } from "../../../pages/leave-editor";
 import { LazyNotePage } from "../../../workspace/page/LazyNotePage";
 import { useWorkspace } from "../../../workspace/store";
 import { useBoard, useBoardState } from "../context";
+import { takeAhead } from "../state/by-keys";
 import { setCardSize } from "../state/gestures";
-import { openFile } from "../state/making";
+import { openBeside } from "../state/making";
+import { select } from "../state/store";
 
 /** Puts the caret end of the note's text. */
 function caretAtEnd(editor: HTMLElement): void {
@@ -36,10 +39,14 @@ function useFocusCard(id: string, root: React.RefObject<HTMLDivElement | null>) 
     const attempt = () => {
       const title = root.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page title"]');
       const text = root.current?.querySelector<HTMLElement>('[contenteditable="true"]');
-      if (at === "title" && title) title.focus({ preventScroll: true });
-      else if (at === "end" && text) caretAtEnd(text);
+      if (at === "title" && title) {
+        title.focus({ preventScroll: true });
+      } else if (at === "end" && text) caretAtEnd(text);
       else if (tries++ < 240) return void (frame = requestAnimationFrame(attempt));
-      board.store.setState({ focusCard: null });
+      // Typed before the card was there: put in as typing, so the page hears of it.
+      const ahead = takeAhead(board);
+      if (ahead) document.execCommand("insertText", false, ahead);
+      board.store.setState({ focusCard: null, ahead: null });
     };
     frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
@@ -52,14 +59,31 @@ export function ExpandedCard({ id, path, active }: { id: string; path: string; a
   const root = useRef<HTMLDivElement>(null);
   useFocusCard(id, root);
   const [focused, setFocused] = useState(false);
+  // Escape that closes nothing in the note goes back to the board, the card
+  // still chosen. The editor keeps the key to itself and asks with an event;
+  // the title's Escape comes as a key.
+  const leave = useCallback(() => {
+    const canvas = root.current?.closest<HTMLElement>(".kasten-board");
+    select(board.store, [id]);
+    canvas?.focus({ preventScroll: true });
+  }, [board, id]);
+  useEffect(() => {
+    const page = root.current;
+    const onLeave = (event: Event) => {
+      event.preventDefault();
+      leave();
+    };
+    page?.addEventListener(LEAVE_EDITOR, onLeave);
+    return () => page?.removeEventListener(LEAVE_EDITOR, onLeave);
+  }, [leave]);
   const scrolls = active || focused;
   return (
     <div className="kasten-card-expanded">
       <div className="kasten-card-bar" title="Drag to move">
         <span className="kasten-card-grip" aria-hidden="true" />
         <span className="flex-1" />
-        <button type="button" className="nodrag" aria-label="Open in the side stack" title="Open in the side stack" onClick={() => openFile(board, path, "stack")}>
-          <Icon name="stack" className="size-3.5" />
+        <button type="button" className="nodrag" aria-label="Open beside the board" title="Open beside the board (Space)" onClick={() => openBeside(board, path)}>
+          <Icon name="peek-side" className="size-3.5" />
         </button>
         <button type="button" className="nodrag" aria-label="Show the first lines only" title="Show the first lines only" onClick={() => setCardSize(board, [id], null)}>
           <Icon name="close" className="size-3.5" />
@@ -71,12 +95,9 @@ export function ExpandedCard({ id, path, active }: { id: string; path: string; a
         onFocus={() => setFocused(true)}
         onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setFocused(false)}
         onKeyDown={(event) => {
-          // Escape the editor did not use leaves the note for the board,
-          // the card still selected.
           if (event.key !== "Escape" || event.defaultPrevented) return;
           event.preventDefault();
-          (event.target as HTMLElement).blur?.();
-          root.current?.closest<HTMLElement>(".kasten-board")?.focus();
+          leave();
         }}
       >
         {client && <LazyNotePage client={client} path={path} compact />}

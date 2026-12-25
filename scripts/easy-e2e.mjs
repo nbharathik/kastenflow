@@ -1,10 +1,10 @@
 // Whether everybody can use it: a real Chromium opens every view of the browser
-// preview in light, dark and forced colours (Windows High Contrast), in a usual
-// window and in one at 200%, and lists what somebody who sees little, listens or
+// preview in light, dark, forced colours (Windows High Contrast) and with all of
+// "Easy to read" on, in a usual window and in one at 200%, and lists what somebody who sees little, listens or
 // uses no mouse would stumble over. Start a preview first:
 //
 //   pnpm -C app dev --port 1420
-//   node scripts/easy-e2e.mjs [http://localhost:1420] [--only light,dark,forced] [--size wide|half] [--screen "Go to Tasks"] [--save]
+//   node scripts/easy-e2e.mjs [http://localhost:1420] [--only light,dark,forced,easy] [--size wide|half] [--screen "Go to Tasks"] [--save]
 //
 // The counts are kept in scripts/easy-e2e/counts.json and may only go down: the
 // exit code is 1 when a kind has more than before, and --save writes the new
@@ -36,10 +36,13 @@ const KINDS = {
 };
 const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
 
+/** Settings → Appearance → Easy to read, with everything as far as it goes. */
+const EASY = { contrast: "more", lineSpacing: "most", letterSpacing: "most", underlineLinks: true, roomyButtons: true };
+
 const args = process.argv.slice(2);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const base = args.find((a) => a.startsWith("http")) ?? "http://localhost:1420";
-const only = value("--only")?.split(",") ?? ["light", "dark", "forced"];
+const only = value("--only")?.split(",") ?? ["light", "dark", "forced", "easy"];
 const sizes = { wide: { width: 1366, height: 768 }, half: { width: 683, height: 384 } };
 const screens = value("--screen") ? [value("--screen")] : SCREENS;
 const runs = only.flatMap((theme) => Object.keys(sizes).filter((s) => !value("--size") || s === value("--size")).map((size) => ({ theme, size })));
@@ -58,11 +61,14 @@ let farthest = 0;
 
 async function walk({ theme, size }) {
   const context = await browser.newContext({ viewport: sizes[size], colorScheme: theme === "dark" ? "dark" : "light", forcedColors: theme === "forced" ? "active" : "none", reducedMotion: "reduce" });
+  if (theme === "easy") await context.addInitScript((all) => localStorage.setItem("kasten.prefs", JSON.stringify({ ...JSON.parse(localStorage.getItem("kasten.prefs") ?? "{}"), ...all })), EASY);
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   const cdp = await context.newCDPSession(page);
   await page.goto(`${base}/?samples=dev`, { timeout: 120_000 });
   await page.waitForSelector(".ProseMirror", { timeout: 120_000 });
+  // Left at 0, 0 the pointer rests at the edge where a folded sidebar comes out, and that would cover half of each view.
+  await page.mouse.move(sizes[size].width - 4, sizes[size].height - 4);
   await page.waitForTimeout(1500);
   for (const screen of screens) {
     const seen = `${screen}, ${theme}, ${size}`;
@@ -81,6 +87,8 @@ async function walk({ theme, size }) {
           await page.waitForTimeout(1200);
         }
       }
+      // A view whose code or lists are still coming has its heading in a moment; one that never gets one is counted.
+      await page.waitForFunction(() => [...document.querySelectorAll("h1")].some((h) => h.checkVisibility()), undefined, { timeout: 8000 }).catch(() => {});
       for (const line of [...(await lookOver(page, theme === "forced")), ...(await nameless(page, cdp))]) note(line, seen);
       await page.screenshot({ path: join(shots, `${theme}-${size}-${screen.replace(/\W+/g, "-")}.png`) });
       // The rings are the same in every size.
@@ -113,7 +121,7 @@ for (const [kind, count] of Object.entries(counts)) {
   console.log(`${String(count).padStart(4)}  ${kind}: ${KINDS[kind]}${was === undefined ? "" : was === count ? "" : ` (was ${was})`}`);
 }
 console.log(`\nPictures: ${shots}`);
-const whole = runs.length === 6 && screens === SCREENS;
+const whole = runs.length === 8 && screens === SCREENS;
 if (more) {
   console.log("More than before.");
   process.exitCode = 1;

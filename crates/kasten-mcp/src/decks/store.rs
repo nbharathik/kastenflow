@@ -164,6 +164,10 @@ impl Store for KastenStore<'_> {
             .collect())
     }
 
+    fn own_name(&mut self, name: &str) -> String {
+        self.resolve(name).unwrap_or_else(|_| name.to_owned())
+    }
+
     fn read(&mut self, name: &str) -> StoreResult<DeckText> {
         let path = self.resolve(name)?;
         let text = self.fetch(&path)?;

@@ -11,6 +11,7 @@ import type { PngScale } from "@kasten-slides/react/render-host";
 import { ensureMathCommands } from "../maths/commands";
 import { useWorkspace } from "../workspace/store";
 import type { Shots, SlidesJob } from "./draw-slides";
+import { kindOf, smallRaster } from "./cards/small-raster";
 import { composeDiff, composeGrid, diffLayout, gridLayout } from "./slide-compose";
 
 /** How many times the words are measured again because a font arrived in the meantime. */
@@ -52,6 +53,18 @@ async function slideOf(deck: Deck, index: number, step: number | null, scale: nu
   const picture = each ? pictures.find((p) => p.name.endsWith(`-step-${step}.png`)) : pictures[0];
   if (!picture) throw new Error(`The window could not draw slide ${index + 1}`);
   return picture.bytes;
+}
+
+/** A slide as a small picture for a card, `width` pixels wide, or null where the window cannot draw one. The deck is drawn as it is given. */
+export async function slidePicture(deck: Deck, index: number, width: number): Promise<Blob | null> {
+  const slide = deck.slides[index];
+  if (!slide) return null;
+  await ensureMathCommands();
+  const client = useWorkspace.getState().client;
+  const read = async (path: string) => client?.readAsset(path).catch(() => undefined);
+  const { pictures } = await slidePictures(deck, { scope: "current", scale: (width / deck.size.w) as PngScale, steps: "final" }, { read, current: slide.id, raster: smallRaster });
+  const bytes = pictures[0]?.bytes;
+  return bytes ? new Blob([bytes as BlobPart], { type: kindOf(bytes) }) : null;
 }
 
 /** Opens a deck, does `work` with it, and lets it go. */

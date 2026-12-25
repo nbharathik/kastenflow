@@ -24,3 +24,23 @@ it("takes the cursor out of the page in the same moment, and hands the words typ
   expect(page.value).toBe("");
   expect(boxIsWanted()).toBe(false);
 });
+
+it("keeps the words when the key is pressed again before the box is there", () => {
+  useShell.setState({ chatOpen: false });
+  runFor("chat-dock")!();
+  fireEvent.change(document.activeElement!, { target: { value: "first" } });
+  runFor("chat-dock")!();
+  expect(useShell.getState().chatOpen).toBe(false);
+  // The next opening goes on from them.
+  runFor("chat-dock")!();
+  expect((document.activeElement as HTMLTextAreaElement).value).toBe("first");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+  // A box that comes while nobody waits has them too, and leaves the cursor where it is.
+  const box = document.body.appendChild(document.createElement("textarea"));
+  const given: string[] = [];
+  takeWantedBox(box, (words) => given.push(words));
+  takeWantedBox(box, (words) => given.push(words));
+  expect(given).toEqual(["first"]);
+  expect(document.activeElement).not.toBe(box);
+});

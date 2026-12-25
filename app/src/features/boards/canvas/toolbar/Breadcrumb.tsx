@@ -38,7 +38,7 @@ export function Breadcrumb() {
       <span className="kasten-crumb-sep" aria-hidden="true">
         /
       </span>
-      <h1 className="contents" aria-current="page">
+      <h1 className="flex min-w-0" aria-current="page">
         <Menu label={`${title}: rename, copy or move`} align="left" wrapClass="kasten-crumb-menu" buttonClass="kasten-crumb is-current" items={items}>
           {title}
           <Icon name="chevron-down" className="size-3" />

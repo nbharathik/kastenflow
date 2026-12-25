@@ -3,15 +3,16 @@
 // card sizes and folds), what a batch made goes with `remove` or `unlink`,
 // and every other change is set back to its old value.
 
-import type { BoardChange, BoardNode, RawItems } from "../../../../lib/vault/types";
+import type { BoardApplied, BoardChange, BoardNode, RawItems } from "../../../../lib/vault/types";
 import { applyChange, madeByIndex, type BoardDoc } from "./apply";
 import { asInFile, rawEdge, rawNode } from "./raw";
 
 /** The changes that undo `changes`, which turned `before` into a board
  * after the core made `made`. Applied as one batch. `taken` is what the core
  * took off, as the file had it: it comes back with whatever another app keeps
- * on it. */
-export function invert(before: BoardDoc, changes: readonly BoardChange[], made: readonly string[], taken?: RawItems): BoardChange[] {
+ * on it. `turned` is what became something else, which a step of such changes
+ * alone takes back. */
+export function invert(before: BoardDoc, changes: readonly BoardChange[], made: readonly string[], taken?: RawItems, turned?: BoardApplied["turned"]): BoardChange[] {
   const ids = madeByIndex(changes, made);
   const steps: BoardChange[][] = [];
   let doc = before;
@@ -20,10 +21,28 @@ export function invert(before: BoardDoc, changes: readonly BoardChange[], made: 
     doc = applyChange(doc, change, ids[i]);
   });
   const back = steps.reverse().flat();
+  for (const change of changes) {
+    if (change.kind === "note" && turned) back.push({ kind: "swap", nodes: turned.nodes, made: turned.notes, ...(change.todo ? { todo: true } : {}) });
+    // Whatever it was, it is that again; a note that was renamed since is the card's as before.
+    if (change.kind === "unnote" && turned) back.push({ kind: "swap", nodes: turned.nodes });
+    if (change.kind === "swap" && turned) back.push(...againOf(change, turned));
+  }
   if (!taken) return back;
   const inFile = new Map([...taken.nodes, ...taken.edges].map((item) => [item.id, item]));
   const whole = (item: Record<string, unknown>) => asInFile(item, inFile.get(item.id));
   return back.map((change) => (change.kind === "restore" ? { ...change, nodes: change.nodes.map(whole), edges: change.edges.map(whole) } : change));
+}
+
+/** Doing a swap over: what became a note is one again, a new one for a note that went to the trash and the same one for a note that stayed. */
+function againOf(change: Extract<BoardChange, { kind: "swap" }>, turned: NonNullable<BoardApplied["turned"]>): BoardChange[] {
+  const stayed = new Set(turned.notes.map((note) => note.path));
+  const trashed = new Set((change.made ?? []).map((note) => note.path).filter((path) => !stayed.has(path)));
+  const ids = turned.nodes.filter((node) => trashed.has(String(node.file))).map((node) => String(node.id));
+  const same = turned.nodes.filter((node) => !trashed.has(String(node.file)));
+  const out: BoardChange[] = [];
+  if (same.length > 0) out.push({ kind: "swap", nodes: same });
+  if (ids.length > 0) out.push({ kind: "note", ids, ...(change.todo ? { todo: true } : {}) });
+  return out;
 }
 
 /** Puts back nodes as `doc` has them, with their edges, sizes and folds. */
@@ -31,7 +50,7 @@ export function restoreNodes(doc: BoardDoc, nodes: readonly BoardNode[]): BoardC
   if (nodes.length === 0) return [];
   const gone = new Set(nodes.map((n) => n.id));
   const edges = doc.edges.filter((e) => gone.has(e.from) || gone.has(e.to));
-  const out: BoardChange[] = [{ kind: "restore", nodes: nodes.map(rawNode), edges: edges.map(rawEdge) }];
+  const out: BoardChange[] = [{ kind: "restore", nodes: nodes.map(rawNode), edges: edges.map(rawEdge), order: doc.nodes.map((n) => n.id) }];
   for (const node of nodes) {
     if (node.kind === "file" && node.size) out.push({ kind: "card_size", id: node.id, size: node.size });
     if (node.kind === "group" && node.collapsed) out.push({ kind: "collapse", id: node.id, collapsed: true });
@@ -127,6 +146,13 @@ function inverseOf(doc: BoardDoc, change: BoardChange, made: string | undefined)
       const wasNot = there.filter((n) => !n.locked).map((n) => n.id);
       return [...(was.length ? [{ kind: "lock" as const, ids: was, locked: true }] : []), ...(wasNot.length ? [{ kind: "lock" as const, ids: wasNot, locked: false }] : [])];
     }
+    // What it was before is in the core's answer (`turned`).
+    case "note":
+    case "unnote":
+    case "swap":
+      return [];
+    case "stack":
+      return doc.nodes.some((n) => change.ids.includes(n.id)) ? [{ kind: "stack", ids: doc.nodes.map((n) => n.id), to: "order" }] : [];
     case "source":
       return [{ kind: "source", source: doc.source ?? null }];
     case "restore": {

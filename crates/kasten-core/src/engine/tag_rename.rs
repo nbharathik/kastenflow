@@ -13,6 +13,7 @@ mod text;
 
 use serde::Serialize;
 
+use super::automations::Followed;
 use super::file_edits::FileEdits;
 use super::{Change, Kasten};
 use crate::error::Result;
@@ -38,6 +39,8 @@ pub struct TagRename {
     /// Projects whose tables name the tag, and the Studios that read it.
     pub projects: Vec<String>,
     pub smart_pages: Vec<String>,
+    /// The automations that start with the tag, give it or take it.
+    pub automations: Vec<String>,
     /// The tag's own file, when it has one and where it is afterwards.
     pub database: Option<String>,
     /// What the staying tag gets from the other one.
@@ -48,6 +51,9 @@ pub struct TagRename {
     pub differs: Vec<String>,
     /// The one commit, for Undo; none for a plan or without history.
     pub commit: Option<String>,
+    /// What `undo_kept_change` takes it back by, in a vault without history.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
 }
 
 /// What happens to the tag's own file besides the edits.
@@ -70,6 +76,7 @@ struct Worked {
     report: TagRename,
     edits: FileEdits,
     step: FileStep,
+    followed: Vec<Followed>,
 }
 
 impl Kasten {
@@ -95,14 +102,18 @@ impl Kasten {
         self.rescan(now.millis)?;
         let (mut report, commit) =
             self.apply_committing(actor, "rename_tag", false, now.millis, &[], |vault| {
-                let worked = self.work_out_tag_rename(from, to)?;
+                let mut worked = self.work_out_tag_rename(from, to)?;
                 let mut done = Rollback::default();
                 match self.make_tag_rename(vault, &worked, now, &mut done) {
-                    Ok(paths) => Ok(Change {
-                        message: message(&worked.report),
-                        paths,
-                        value: worked.report,
-                    }),
+                    Ok(paths) => {
+                        self.note_followed(&worked.followed);
+                        worked.report.undo = self.keep_change(actor, done, &paths, now);
+                        Ok(Change {
+                            message: message(&worked.report),
+                            paths,
+                            value: worked.report,
+                        })
+                    }
                     Err(err) => {
                         done.put_back();
                         Err(err)

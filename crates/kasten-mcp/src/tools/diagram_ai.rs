@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use super::as_json;
 use super::lookup::{Writes, locked};
+use super::structure::project_folder;
 use super::write::agent_in;
 use crate::params_diagram::*;
 
@@ -202,10 +203,10 @@ pub(crate) fn diagram_new(
     let built = spec::build(Input::Spec(description), &a.title)?;
     let report = lint(&built.xml, None)?;
     let (title, project, xml) = (a.title.clone(), a.project.clone(), built.xml.clone());
-    let out = agent_in(k, s, writes, |_| {
+    let out = agent_in(k, s, writes, |l| {
         Ok(AgentOp::CreateDiagram {
             title,
-            project,
+            project: project_folder(l, project)?,
             xml,
         })
     })?;

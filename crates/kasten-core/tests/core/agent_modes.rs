@@ -30,7 +30,7 @@ fn set_mode(k: &Kasten, mode: AgentMode) {
     set_modes(k, mode, &[]);
 }
 
-fn set_modes(k: &Kasten, mode: AgentMode, projects: &[(&str, AgentMode)]) {
+pub fn set_modes(k: &Kasten, mode: AgentMode, projects: &[(&str, AgentMode)]) {
     let mut config = k.config();
     config.agents = Some(AgentsConfig {
         mode: Some(mode),

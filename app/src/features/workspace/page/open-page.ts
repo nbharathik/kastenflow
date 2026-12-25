@@ -17,6 +17,10 @@ import { keepUnsaved, keepWords } from "./unsaved";
 export interface PageView extends PageSpot {
   /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
+  /** The heading the caret is under. */
+  heading?: string | null;
+  /** The words of the line the caret is in. */
+  line?: string | null;
   /** The text gets the focus back with the caret, unless something else has it by then. */
   focused?: boolean;
 }
@@ -305,6 +309,15 @@ export function checkOpenPages(): void {
 export function setPageView(session: PageSession, read: (() => PageView) | null): void {
   const entry = entryOf(session);
   if (entry) entry.view = read;
+}
+
+/** The page whose text has the focus, wherever it is shown (a tab, a peek, a card), and its caret. */
+export function typedPage(): { path: string; caret: number | null } | null {
+  for (const { session, view } of open) {
+    const now = view?.();
+    if (now?.focused) return { path: nowAt(session.path), caret: now.caret };
+  }
+  return null;
 }
 
 /** Registers the undo of a page's editor. */

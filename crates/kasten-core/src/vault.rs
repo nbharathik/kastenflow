@@ -47,15 +47,25 @@ fn within(prefix: &str, name: &str) -> String {
 }
 
 /// Folders Kasten never lists or writes notes into.
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
 }
 
 /// Whether a vault path is in `templates/`, however its folder is spelled:
 /// on macOS and Windows `Templates/` and `TEMPLATEſ/` are the same folder.
 pub(crate) fn in_templates(rel: &str) -> bool {
+    first_is(rel, "templates")
+}
+
+/// The same for `automations/`.
+pub(crate) fn in_automations(rel: &str) -> bool {
+    first_is(rel, crate::automation::FOLDER)
+}
+
+/// Whether the first folder of `rel` is `folder` (lower case) in any spelling.
+fn first_is(rel: &str, folder: &str) -> bool {
     let first = rel.split('/').next().unwrap_or(rel);
-    first.to_lowercase() == "templates" || first.to_uppercase() == "TEMPLATES"
+    first.to_lowercase() == folder || first.to_uppercase() == folder.to_uppercase()
 }
 
 /// A name Windows reads as another: it drops trailing dots and spaces
@@ -133,6 +143,15 @@ impl Vault {
         self.committed_file(rel)
     }
 
+    /// The file a path in the vault's own files names (a board's card, a note
+    /// of work under way), if it is there. Anybody can have written such a
+    /// path, so it is held to the vault before the disk is asked: another
+    /// computer's share would be given this person's sign-in, and a pipe
+    /// never answers.
+    pub fn named_file(&self, rel: &str) -> Option<PathBuf> {
+        self.committed_file(rel).ok().filter(|file| file.is_file())
+    }
+
     /// `tracked_file` for a file that history says this vault had, under
     /// whatever name the system lets a file have: outside Windows a name may
     /// hold a `:` ("Screenshot 10:30.png") or a backslash.
@@ -187,6 +206,28 @@ impl Vault {
     /// looking on disk: for sorting paths out before any is read.
     pub fn is_note_path(&self, rel: &str) -> bool {
         self.named(rel, &[".md"]).is_ok()
+    }
+
+    /// The note a path without its ending names, as links write it: the `.md`
+    /// file when there is one, else the one with another ending of a note.
+    pub(crate) fn note_at(&self, stem: &str) -> Option<String> {
+        let usual = format!("{stem}{}", crate::note_name::NOTE_EXT);
+        if self.exists(&usual) {
+            return Some(usual);
+        }
+        let (dir, name) = stem.rsplit_once('/').unwrap_or(("", stem));
+        // Refuses what is not a plain path before any folder is read.
+        self.path_of(&usual).ok()?;
+        let mut found: Vec<String> = fs::read_dir(self.root.join(dir))
+            .ok()?
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|file| crate::note_name::note_stem(file) == Some(name))
+            .map(|file| within(dir, &file))
+            .filter(|path| self.exists(path))
+            .collect();
+        found.sort();
+        found.into_iter().next()
     }
 
     /// The file `rel` names, checked by its form: forward slashes, no `.`

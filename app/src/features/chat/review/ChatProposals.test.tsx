@@ -1,12 +1,13 @@
 // Proposals inside the conversation: the cards of this chat's session, deciding
-// there with the same operations as Review, hunk by hunk for a longer change,
+// there with the same operations as Review, one change at a time for a longer one,
 // and a page that moved on since the agent read it (never applied).
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Proposal } from "../../../lib/vault/types";
 import { useReview } from "../../review/store";
+import { useSuggestionStore } from "../../suggestions/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
@@ -99,17 +100,32 @@ beforeEach(() => {
   useReview.setState({ proposals: [], loaded: false, error: null });
   useWorkspace.setState({ toasts: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("proposals in the conversation", () => {
   it("draws this chat's proposals as cards, and counts the other agents' without drawing them", async () => {
+    // Every card is in view here.
+    vi.stubGlobal("IntersectionObserver", undefined);
     await show([proposal("mine"), proposal("theirs", { session: "someone-else", client: "claude-code" })]);
     const found = await screen.findAllByRole("article", { name: /Paper draft, proposed by kasten-chat/ });
     expect(found).toHaveLength(1);
     expect(cards()).toHaveLength(1);
     expect(screen.getByText(/1 change from other agents waits in/)).toBeTruthy();
-    // The same drawing as Review: the change as a diff.
-    expect(within(found[0]!).getByRole("table").textContent).toContain("We match by date.");
+    // The same drawing as Review: the change in the page's own look, with the words that go marked in it.
+    const page = await within(found[0]!).findByRole("document", { name: "Changes to Paper draft" }, { timeout: 30_000 });
+    await waitFor(() => expect(page.querySelector(".change-words.is-removed")?.textContent).toContain("photos"), { timeout: 30_000 });
+    expect(page.textContent).toContain("date.");
+  }, 60_000);
+
+  it("leads into the page, with the change to be shown there", async () => {
+    await show([proposal("mine")]);
+    const card = await screen.findByRole("article", { name: /proposed by kasten-chat/ });
+    await press("Show in the page", card);
+    expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "library/paper.md" });
+    expect(useSuggestionStore.getState().reveal).toBe("mine");
   });
 
   it("accepts with the Review operation, and the card goes", async () => {

@@ -12,5 +12,6 @@ export const tauriAnimations: AnimationOps = {
   trashAnimation: (path) => invoke<string>("trash_animation", { path }),
   restoreAnimation: (trashed) => invoke<string>("restore_animation", { trashed }),
   animationKnown: (hash) => invoke<boolean>("animation_known", { hash }),
+  animationsToDraw: () => invoke<string[]>("animations_to_draw"),
   allowAnimation: (hash) => invoke<void>("animation_allow", { hash }),
 };

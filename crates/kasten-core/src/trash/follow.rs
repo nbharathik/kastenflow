@@ -44,7 +44,7 @@ fn text_of(vault: &Vault, path: &str) -> Option<String> {
 /// The text of the file at `path` with the new places written in; None when it
 /// names nothing that moved.
 fn rewritten(places: &Places, path: &str, text: &str) -> Option<String> {
-    if path.ends_with(".md") {
+    if crate::note_name::is_note(path) {
         places.in_page(text)
     } else {
         places.in_json(text)
@@ -115,6 +115,10 @@ pub(super) fn elsewhere(
             continue;
         };
         if !before.contains(&plain) && !before.contains(&coded) {
+            continue;
+        }
+        // An automation runs only as the person last looked at it.
+        if crate::note::is_automation(&path, &before) {
             continue;
         }
         if let Some(text) = rewritten(&places, &path, &before)

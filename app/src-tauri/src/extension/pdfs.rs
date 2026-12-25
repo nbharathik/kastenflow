@@ -101,9 +101,7 @@ pub(super) async fn keep(shared: &Arc<Shared>, clip: Option<&str>, body: &[u8]) 
             Some(heard) => heard,
             None => {
                 if asked.running() >= AT_ONCE {
-                    // Said of PDFs alone: the browser goes on with its other clips.
-                    return Reply::no(
-                        StatusCode::CONFLICT,
+                    return Reply::keeping(
                         "KastenFlow is fetching other PDFs. Try again in a minute",
                     );
                 }

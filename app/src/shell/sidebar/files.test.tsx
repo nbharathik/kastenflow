@@ -122,15 +122,13 @@ describe("whiteboards in the sidebar", () => {
     expect(await screen.findByRole("form", { name: "New whiteboard" })).toBeTruthy();
   });
 
-  it("shows a board opened lately on Home, with the pages to jump back to", async () => {
+  it("shows a board opened lately on Home, among what to go on with", async () => {
     await renderShell();
     await act(async () => useBoards.getState().load());
     await act(async () => useWorkspace.getState().openPath(BOARD));
     await act(async () => useWorkspace.getState().go({ view: "home" }));
-    const jump = await screen.findByRole("region", { name: "Recent" });
-    const tile = within(jump).getByRole("button", { name: /Launch plan/ });
-    expect(tile.textContent).toContain("Whiteboard");
-    await act(async () => fireEvent.click(tile));
+    const goOn = await screen.findByRole("region", { name: "Go on with" });
+    await act(async () => fireEvent.click(await within(goOn).findByRole("button", { name: /^Launch plan/ })));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: BOARD });
   });
 

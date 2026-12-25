@@ -79,7 +79,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "create_deck",
             false,
-            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; the blocks under it, separated by blank lines, choose its layout (a list of dates: a timeline; a numbered list of short points: steps; a table; a `>` quote; a title that is a figure, such as `73%`; a picture `![alt](assets/x.png)`; a fenced block: code; two lists: two columns; nothing: a section). `<!-- layout: name -->` after a title names a layout or a design (see build_deck); `Notes:` starts speaker notes. Answers with a picture of every slide. A deck is never replaced.",
+            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; the blocks under it, separated by blank lines, choose its layout (a list of dates: a timeline; a numbered list of short points: steps; a table; a `>` quote; a title that is a figure, such as `73%`; a picture `![alt](assets/x.png)`; a fenced block: code; two lists: two columns; nothing: a section). `<!-- layout: name -->` after a title names a layout or a design (see build_deck); a line with only `Notes:` starts speaker notes. Answers with a picture of every slide. A deck is never replaced.",
             object(
                 json!({
                     "outline": { "type": "string", "description": "The deck as Markdown." },
@@ -145,9 +145,9 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "duplicate_slide",
             false,
-            "Copies a slide right after itself, `count` times (1 to 10). A copy keeps its elements' ids, so a copy changed a little is ready for a Morph transition (set_morph).",
+            "Copies a slide right after itself, `count` times (1 to 10), or the slide of the deck `from` to the end of this one. Copies keep element ids, ready for set_morph.",
             object(
-                json!({ "deck": deck_property(), "slide": slide_property(), "count": { "type": "integer", "minimum": 1, "maximum": 10 } }),
+                json!({ "deck": deck_property(), "slide": slide_property(), "from": { "type": "string" }, "count": { "type": "integer", "minimum": 1, "maximum": 10 } }),
                 &["slide"],
             ),
         ),

@@ -189,24 +189,3 @@ fn again_must_be_true_or_false() {
     }
     assert_eq!(door.commits(), commits);
 }
-
-#[test]
-fn a_clip_that_is_still_being_kept_is_no_reason_to_hold_the_others_back() {
-    let door = Door::new();
-    let token = door.pair();
-    let named = format!("{} stuck-1", super::ORIGIN);
-    super::held(&door.shared.repeats).begin(&named);
-    let send = |id: &str| {
-        door.authed("POST", "/v1/capture", &token)
-            .header("X-Kasten-Clip", id)
-            .json(FIRST)
-            .send()
-    };
-    // The browser reads 429 as "ask nothing more for now", and 409 without
-    // cards as a word on this one clip.
-    let stuck = send("stuck-1");
-    assert_eq!(stuck.status, 409, "{}", stuck.body);
-    assert!(stuck.error().contains("still keeping"), "{}", stuck.body);
-    assert!(stuck.json().get("existing").is_none(), "{}", stuck.body);
-    assert_eq!(send("next-1").status, 200);
-}

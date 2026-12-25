@@ -6,7 +6,7 @@
 //! vault: builds live in the vault's cache folder, and Export PDF is a
 //! kasten-core op the window calls itself.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -19,8 +19,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::build::{Job, built_places, execute, stem_of};
 use super::collect::{pdf_path, pdf_stamp};
 use super::ended::EndedLog;
+use super::engine_choice;
 use super::engines::{
     Engine, Found, Next, NoEngine, Origin, Resolved, choose, find_program, payload_program,
+    search_path,
 };
 use super::paths::{clean_rel, plain_folders_below, really_inside};
 use super::service::{BuildError, EVENT, Event, Host, Outcome, Service};
@@ -120,8 +122,50 @@ fn detect(app: &AppHandle) -> Found {
         .ok()
         .zip(pins::current("latex"))
         .and_then(|(local, (version, _))| payload_program(&payload_root(&local, "latex"), version));
-    let latexmk = std::env::var_os("PATH").and_then(|path| find_program("latexmk", &path));
+    let latexmk = search_path().and_then(|path| find_program("latexmk", &path));
     Found { payload, latexmk }
+}
+
+/// The file with the documents that may build with an engine that reaches outside their folder.
+fn allowed_file(app: &AppHandle) -> Result<PathBuf, BuildError> {
+    let local = app.path().app_local_data_dir().map_err(|err| {
+        let why = format!("KastenFlow has no folder for it: {err}");
+        BuildError::new("internal", why)
+    })?;
+    Ok(local.join(engine_choice::FILE))
+}
+
+/// Notes that the person lets the document in `folder` build with `engine`.
+pub(super) fn allow(
+    app: &AppHandle,
+    vault: &OpenVault,
+    folder: &str,
+    engine: Engine,
+) -> Result<(), String> {
+    let file = allowed_file(app).map_err(|e| e.message)?;
+    engine_choice::allow(&file, vault.require()?.root(), folder, engine)
+}
+
+/// Whether a document whose settings name `named` builds with `engine` as it is.
+pub(super) fn builds_with(app: &AppHandle, named: Option<&str>, engine: Engine) -> bool {
+    choose(named, &detect(app)).is_ok_and(|found| found.engine == engine)
+}
+
+/// The engine a document (the vault's folder and its own) builds with here.
+fn resolve(
+    app: &AppHandle,
+    named: Option<&str>,
+    of: Option<(&Path, &str)>,
+) -> Result<Resolved, BuildError> {
+    let found = detect(app);
+    let engine = choose(named, &found).map_err(no_engine)?;
+    match of {
+        Some((root, folder)) => {
+            let other = found.latexmk.is_some();
+            engine_choice::checked(engine, &allowed_file(app)?, root, folder, other)
+        }
+        None => Ok(engine),
+    }
 }
 
 /// The typed answer for a document that has no engine to build with.
@@ -193,7 +237,7 @@ pub(crate) fn prepare(
     })?;
     check_buffers(&doc.folder, &request.buffers)
         .map_err(|why| BuildError::new("bad-request", why.to_string()))?;
-    let resolved: Resolved = choose(config.engine.as_deref(), &detect(app)).map_err(no_engine)?;
+    let resolved = resolve(app, config.engine.as_deref(), Some((&root, &doc.folder)))?;
     let package_cache = app
         .path()
         .app_local_data_dir()
@@ -281,12 +325,18 @@ pub fn latex_engines(
     plugins::require(&app, "latex")?;
     let found = detect(&app);
     let named = match folder {
-        Some(folder) => document(&vault, &folder).map_err(|e| e.message)?.1.engine,
+        Some(folder) => Some(document(&vault, &folder).map_err(|e| e.message)?),
         None => None,
     };
-    let (chosen, error) = match choose(named.as_deref(), &found) {
+    let engine = named
+        .as_ref()
+        .and_then(|(_, config, _)| config.engine.as_deref());
+    let of = named
+        .as_ref()
+        .map(|(doc, _, root)| (root.as_path(), doc.folder.as_str()));
+    let (chosen, error) = match resolve(&app, engine, of) {
         Ok(resolved) => (Some(resolved.engine.id()), None),
-        Err(missing) => (None, Some(no_engine(missing))),
+        Err(missing) => (None, Some(missing)),
     };
     let view = |engine: Engine, label: &'static str| {
         let (available, origin) = if engine.is_latexmk() {

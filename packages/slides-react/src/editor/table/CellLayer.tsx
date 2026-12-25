@@ -1,20 +1,29 @@
+import type { TableEl, Text, Theme } from "@kasten-slides/wasm";
 import { type JSX, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Upright } from "../../render/elements/Upright.tsx";
 import { frameStyle } from "../../render/frame.ts";
 import { drawnTable } from "../../render/table-fit.ts";
-import { type Place, cellAt, cellRect } from "../../render/table-layout.ts";
+import { type LaidCell, type Place, cellAt, cellRect } from "../../render/table-layout.ts";
 import { cellInsets, cellStyleOf, cellValignOf, lookAt } from "../../render/table-style.ts";
 import { TextEditor, type TextEditorHandle } from "../../text/index.ts";
-import { boxOf } from "../../theme/index.ts";
+import { type Box, boxOf } from "../../theme/index.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
+import { useSlash } from "../slash/useSlash.tsx";
 import { useOpenWords } from "../text-ui/open-words.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { below, selectionAt, tabTarget } from "./cells.ts";
 import "./cells.css";
 import { takeTyped } from "./typing.ts";
+
+/** Whether the rows of a table are drawn in other heights once `cell` says `text`. */
+function outgrown(theme: Theme, table: TableEl, box: Box, rows: readonly number[], cell: LaidCell, text: Text): boolean {
+  const cells = table.rows.map((row, at) => (at === cell.row ? { ...row, cells: row.cells.map((one) => (one === cell.cell ? { ...one, text } : one)) } : row));
+  const next = drawnTable(theme, { ...table, rows: cells }, box.w, box.h).rows;
+  return next.some((height, at) => Math.abs(height - (rows[at] ?? 0)) > 0.5);
+}
 
 /**
  * The cell of a table that is open for writing, edited in place over the slide: the editor of a text box, sized to the cell, with the same
@@ -50,6 +59,7 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
 
   // Where the caret goes as the cell opens: where the click that opened it was, else at the end of the words. Read once for each cell.
   const from = useMemo(() => session.state.editFrom, [session, id, at.row, at.col]);
+  const slash = useSlash({ session, ui, id, handle, words: typing, place: "cell" });
   const element = findElement(session.slide.elements, id);
   const theme = state.deck.theme;
   const layout = session.slide.layout;
@@ -83,7 +93,7 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
   };
 
   return (
-    <div className="ks-text-layer ks-cell-layer" style={frameStyle(box, element, 1)} data-editing={id} data-cell={`${cell.row},${cell.col}`}>
+    <div className="ks-text-layer ks-cell-layer" style={frameStyle(box, element, 1)} data-editing={id} data-cell={`${cell.row},${cell.col}`} onKeyDownCapture={slash.onKeyDownCapture} onKeyUp={(event) => !["ArrowUp", "ArrowDown", "Escape"].includes(event.key) && slash.look()} onMouseUp={slash.look}>
       <Upright flipH={element.flipH} flipV={element.flipV}>
         {/* Only the cell takes the pointer: the layer is as big as the table, and a press on another cell is that cell's. */}
         <div className="ks-cell-editor" style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h }}>
@@ -102,7 +112,12 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
             {...(className ? { className } : {})}
             autoFocus={from ?? "end"}
             cellKeys={{ tab: (back) => go(back ? "back" : "next"), enter: () => go("down") }}
-            onChange={(text) => typing.type(text)}
+            onChange={(text) => {
+              typing.type(text);
+              slash.look();
+              // Words that need another line make the row taller now, not when the typing rests: they would stand over the cells round it.
+              if (!handle.current?.composing() && outgrown(theme, element, box, laid.rows, cell, text)) typing.write();
+            }}
             onDone={() => {
               // Whatever ends the edit keeps the words, Escape too: undo takes them back.
               typing.write();
@@ -111,6 +126,7 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
           />
         </div>
       </Upright>
+      {slash.list}
     </div>
   );
 }

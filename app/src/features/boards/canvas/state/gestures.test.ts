@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isoDay } from "../../../../lib/dates";
 import { MemoryVault } from "../../../workspace/preview/memory-vault";
 import { BoardController, type BoardDeps } from "./controller";
+import { announceIn } from "../../../../lib/say";
 import { EXPANDED, layout, nudge, removeSelection, setCardSize, setText } from "./gestures";
 import { addLink, addNotes, newCard, projectOf } from "./making";
 import { select } from "./store";
@@ -83,6 +84,22 @@ describe("board gestures", () => {
     expect(disk.edges).toEqual([]);
   });
 
+  it("says what went and that it is back, and keeps the focus on the board", async () => {
+    const region = document.createElement("div");
+    announceIn("polite", region);
+    document.body.innerHTML = '<div class="kasten-board" tabindex="0"><div class="react-flow__node"><button></button></div></div>';
+    document.querySelector("button")!.focus();
+    const { board } = await setup();
+    select(board.store, ["t"]);
+    removeSelection(board);
+    expect(document.activeElement?.className).toBe("kasten-board");
+    expect(region.textContent).toMatch(/^Removed /);
+    await board.undo();
+    expect(region.lastChild?.textContent).toBe("Undone");
+    announceIn("polite", null);
+    document.body.innerHTML = "";
+  });
+
   it("reads a typed address as a web address", async () => {
     const { board, node } = await setup();
     setText(board, "l", "kasten.app/docs");
@@ -118,11 +135,11 @@ describe("making things on a board", () => {
     expect(projectOf(BOARD)).toBe("demo");
     expect(projectOf("library/x.canvas")).toBeNull();
     const { board, node } = await setup();
-    const id = await newCard(board, { x: 100, y: 700 });
+    const id = await newCard(board, { x: 100, y: 700 }, { exact: true });
     expect(node(id!)).toMatchObject({ size: "expanded", x: 100, y: 700 });
     expect(node(id!)!.file).toMatch(/^projects\/demo\/cards\//);
     expect(board.store.getState().focusCard).toEqual({ id, at: "title" });
-    // Undoing the new card takes it off in one step; the note stays.
+    // Undoing the new card takes it off in one step (its note: FreshCard.test.tsx).
     await board.undo();
     expect(node(id!)).toBeUndefined();
     const loose = await setup("library/loose.canvas");

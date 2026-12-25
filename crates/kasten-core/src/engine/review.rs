@@ -59,6 +59,9 @@ impl Kasten {
         if let Some(file) = self.studio_op_preview(op)? {
             return Ok(file);
         }
+        if let Some(animation) = self.animation_preview(op)? {
+            return Ok(animation);
+        }
         if let Some(page) = self.page_op_preview(op)? {
             return Ok(page);
         }
@@ -185,6 +188,7 @@ impl Kasten {
                     project.as_deref().unwrap_or("the library")
                 ),
             ),
+            AgentOp::ToInbox { .. } => (None, None, format!("Move “{title}” to the Inbox")),
             AgentOp::Trash { path, .. } if path.ends_with(".canvas") => {
                 let text = std::fs::read_to_string(self.vault.file_of(path, &[".canvas"])?).ok();
                 (text, None, format!("Move the board {path} to the trash"))
@@ -209,6 +213,8 @@ impl Kasten {
             | AgentOp::SmartWrite { .. }
             | AgentOp::SmartDelete { .. }
             | AgentOp::DeckScript { .. }
+            | AgentOp::MakeAnimation { .. }
+            | AgentOp::EditAnimation { .. }
             | AgentOp::StudioWrite { .. }
             | AgentOp::StudioCreate { .. }
             | AgentOp::EditPage { .. }
@@ -243,6 +249,7 @@ impl Kasten {
                 (None, None, self.reshape_words(op, &title))
             }
             AgentOp::SaveProjectSetup { .. } => (None, None, self.setup_save_words(op)),
+            AgentOp::Organise { plan } => (None, None, self.organise_words(plan)?),
             AgentOp::CreateBoard { title, .. } => {
                 (None, None, format!("Create the board “{title}”"))
             }
@@ -326,6 +333,14 @@ impl Kasten {
         reason: &str,
         now: Instant,
     ) -> Result<String> {
+        let checked;
+        let op = match op {
+            AgentOp::Organise { plan } => {
+                checked = self.organise_kept(plan)?;
+                &checked
+            }
+            other => other,
+        };
         let Preview {
             target,
             before,
@@ -348,11 +363,14 @@ impl Kasten {
             | AgentOp::SmartWrite { reason, .. }
             | AgentOp::SmartDelete { reason, .. }
             | AgentOp::DeckScript { reason, .. }
+            | AgentOp::MakeAnimation { reason, .. }
+            | AgentOp::EditAnimation { reason, .. }
             | AgentOp::StudioWrite { reason, .. }
             | AgentOp::StudioCreate { reason, .. }
             | AgentOp::EditPage { reason, .. }
             | AgentOp::UpdateDiagram { reason, .. } => reason.clone(),
             AgentOp::RequestSmartPages { reason, .. } => Some(reason.trim().to_owned()),
+            AgentOp::Organise { plan } => plan.note.clone(),
             _ => None,
         };
         let proposal = Proposal {
@@ -370,6 +388,7 @@ impl Kasten {
             after,
             decided: None,
             decided_by: None,
+            kept: false,
         };
         let rel = Proposal::pending_path(&proposal.id);
         self.apply(&session.actor(), "propose", false, now.millis, |vault| {
@@ -387,7 +406,8 @@ impl Kasten {
         Proposal::pending(self.vault.root())
     }
 
-    /// Applies a proposal as its agent's change, approved by `by`.
+    /// Applies a proposal as its agent's change, approved by `by`. A plan for
+    /// a project is refused here and keeps waiting (`accept_plan`).
     pub fn accept_proposal(&self, id: &str, by: &str, now: Instant) -> Result<Value> {
         // One decision at a time: a proposal decided twice at once is found
         // pending only once.
@@ -396,6 +416,9 @@ impl Kasten {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut proposal = Proposal::read(self.vault.root(), id)?;
+        if matches!(proposal.op, AgentOp::Organise { .. }) {
+            return Err(super::plan_review::only_ticked());
+        }
         self.refusals(&proposal.op)?;
         let actor = Actor::Approved {
             client: proposal.client.clone(),
@@ -423,9 +446,11 @@ impl Kasten {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut proposal = Proposal::read(self.vault.root(), id)?;
         proposal.status = ProposalStatus::Rejected;
-        self.archive(&Actor::Human, proposal, by, "reject", now)
+        self.archive(&Actor::Human, proposal, by, "reject", now)?;
+        Ok(())
     }
 
+    /// Moves a decided proposal to the archive; answers the commit that did.
     pub(super) fn archive(
         &self,
         actor: &Actor,
@@ -433,27 +458,37 @@ impl Kasten {
         by: &str,
         verb: &str,
         now: Instant,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         proposal.decided = Some(now.rfc3339());
         proposal.decided_by = Some(by.to_owned());
         let from = Proposal::pending_path(&proposal.id);
         let to = Proposal::archive_path(&proposal.id);
-        self.apply(actor, verb, false, now.millis, |vault| {
+        self.apply_committing(actor, verb, false, now.millis, &[], |vault| {
             let root = vault.root();
             // A move, then the decision written into the moved file. Without
             // the second the proposal goes back: it would be gone from Review
             // and undecided.
             let mut done = Rollback::default();
-            done.rename(&root.join(&from), &root.join(&to))?;
+            // An accepted undo of the session that asked for it has taken the
+            // waiting file out already: only the decision is left to write.
+            let waits = root.join(&from).exists();
+            if waits {
+                done.rename(&root.join(&from), &root.join(&to))?;
+            }
             if let Err(err) = proposal.write(root, &to) {
                 done.put_back();
                 return Err(err);
             }
             Ok(Change {
                 message: format!("{verb}: {}", proposal.summary()),
-                paths: vec![from.clone(), to.clone()],
+                paths: waits
+                    .then(|| from.clone())
+                    .into_iter()
+                    .chain([to.clone()])
+                    .collect(),
                 value: (),
             })
         })
+        .map(|((), commit)| commit)
     }
 }

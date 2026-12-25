@@ -2,12 +2,13 @@
 // another type in every note of the tag, and a tag renamed or made one with
 // another. It covers the notes, the tag's own file and the collections; the
 // core (`tag_props`, `tag_rename`) also follows projects' tables, smart pages,
-// boards and links. There is no commit here, so an Undo makes the change the
-// other way round.
+// boards and links. There is no commit here, so the last change is kept as it
+// found the files, for its Undo.
 
 import { dayOf } from "../../../lib/dates";
 import type { NoteMeta, PropDef, PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagRename, TagView, VaultClient } from "../../../lib/vault/types";
 import { titleOf } from "../names";
+import { setList } from "./tag-yaml";
 
 type Ops = Pick<VaultClient, "list" | "tagSchemas" | "setTagProperties" | "setTagViews" | "setTags">;
 
@@ -22,7 +23,20 @@ interface TagHost extends Ops {
   writeProps(path: string, values: Record<string, unknown>): Promise<unknown>;
 }
 
-export function memoryTags(vault: Ops, tagFiles: TagHost["tagFiles"], collectionFiles: TagHost["collectionFiles"], persist: () => void, writeProps: TagHost["writeProps"]): TagChangeOps {
+/** The notes' texts, for taking a change back. */
+interface Texts {
+  read(path: string): string | null;
+  write(path: string, text: string): void;
+}
+
+/** What the tags', the collections' and the changed notes' files say. */
+interface Held {
+  tags: Record<string, string>;
+  collections: Record<string, string>;
+  notes: Record<string, string | null>;
+}
+
+export function memoryTags(vault: Ops, tagFiles: TagHost["tagFiles"], collectionFiles: TagHost["collectionFiles"], persist: () => void, writeProps: TagHost["writeProps"], texts: Texts): TagChangeOps {
   const host: TagHost = {
     list: () => vault.list(),
     tagSchemas: () => vault.tagSchemas(),
@@ -34,11 +48,36 @@ export function memoryTags(vault: Ops, tagFiles: TagHost["tagFiles"], collection
     persist,
     writeProps,
   };
+  const hold = (paths: readonly string[]): Held => ({ tags: { ...tagFiles() }, collections: { ...collectionFiles() }, notes: Object.fromEntries(paths.map((path) => [path, texts.read(path)])) });
+  const puts = (files: Record<string, string>, held: Record<string, string>) => {
+    for (const path of Object.keys(files)) if (!(path in held)) delete files[path];
+    Object.assign(files, held);
+  };
+  let kept: { id: string; before: Held; after: Held } | null = null;
+  let made = 0;
+  /** Makes a change of the notes that carry the tag, and keeps how it found them. */
+  const keeping = async <T extends object>(tag: string, run: () => Promise<T>): Promise<T & { undo: string }> => {
+    const paths = (await vault.list()).filter((n) => has(n, clean(tag))).map((n) => n.path);
+    const before = hold(paths);
+    const done = await run();
+    kept = { id: `kept-${++made}`, before, after: hold(paths) };
+    return { ...done, undo: kept.id };
+  };
   return {
     planTagProperties: async (tag, change) => (await workOut(host, tag, change)).report,
-    changeTagProperties: (tag, change) => changeProperties(host, tag, change),
+    changeTagProperties: (tag, change) => keeping(tag, () => changeProperties(host, tag, change)),
     planTagRename: (from, to) => planRename(host, from, to),
-    renameTag: (from, to) => renameTagIn(host, from, to),
+    renameTag: (from, to) => keeping(from, () => renameTagIn(host, from, to)),
+    async undoTagChange(id) {
+      if (kept?.id !== id) throw new Error("It can no longer be undone");
+      const { before, after } = kept;
+      if (JSON.stringify(hold(Object.keys(after.notes))) !== JSON.stringify(after)) throw new Error("Not undone: its files changed since");
+      kept = null;
+      puts(tagFiles(), before.tags);
+      puts(collectionFiles(), before.collections);
+      for (const [path, text] of Object.entries(before.notes)) if (text !== null) texts.write(path, text);
+      persist();
+    },
   };
 }
 
@@ -219,6 +258,7 @@ async function planRename(host: TagHost, from: string, to: string): Promise<TagR
       .map(([path, text]) => collectionName(path, text)),
     projects: [],
     smartPages: [],
+    automations: [],
     database: mine ? (theirs?.path ?? mine.path) : null,
     properties: theirs ? (mine?.properties ?? []).filter((p) => !known.has(p.key)).map((p) => p.key) : [],
     views: theirs ? (mine?.views ?? []).map((v) => String(v.name)) : [],
@@ -247,7 +287,8 @@ async function renameTagIn(host: TagHost, from: string, to: string): Promise<Tag
       return named;
     };
     await host.setTagProperties(plan.to, [...(theirs?.properties ?? []), ...mine.properties.filter((p) => !known.has(p.key))]);
-    await host.setTagViews(plan.to, [...(theirs?.views ?? []), ...mine.views.map((v) => ({ ...v, name: fresh(String(v.name)) }))] as unknown as TagView[]);
+    const into = (await host.tagSchemas()).find((s) => lower(s.name) === lower(plan.to))!;
+    files[into.path] = setList(files[into.path]!, "views", [...into.views, ...mine.views.map((v) => ({ ...v, name: fresh(String(v.name)) }))]);
     delete files[mine.path];
   } else if (mine) {
     files[mine.path] = files[mine.path]!.replace(/^name:.*$/m, `name: ${plan.to}`);

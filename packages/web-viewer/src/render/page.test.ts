@@ -73,6 +73,8 @@ describe("links", () => {
       "list",
     ]);
     expect(first('![0.50](a.png "Caption")')).toEqual({ type: "figure", picture: { from: "vault", path: "a.png" }, alt: "", caption: "Caption", scale: 0.5 });
+    expect(first("![A ball|0.75](ball.animation.svg)")).toMatchObject({ type: "figure", alt: "A ball", scale: 0.75 });
+    expect(first("![A ball|0.75](ball.png)")).toMatchObject({ type: "figure", alt: "A ball|0.75", scale: 1 });
     expect(first("![[photo.png]]")).toMatchObject({ type: "figure", picture: { path: "assets/photo.png" } });
     expect(first("![[scan.pdf]]").type).toBe("paragraph");
     expect(first("![[talk.deck]]")).toMatchObject({ type: "embed", target: { kind: "deck" } });
@@ -175,6 +177,7 @@ describe("a widget", () => {
   const widget = (source: string) => pageToHtml(page("```widget\n" + source + "\n```"));
 
   it("is the text it stands for", () => {
+    expect(widget("form: New book\ntag: book\nask: author (required)\nask: rating\nhelp: One each")).toBe("<p>New book<br>One each<br>author, rating</p>");
     expect(widget("counter: Glasses of water\nvalue: 3\ngoal: 8")).toBe("<p>Glasses of water: 3 of 8</p>");
     expect(page("```widget\nbox: Trip\n- steps: Pack\n  step: Tent\n  step: Stove\n  done: 2\n- table\n  columns: What | Cost\n  row: Tent | 120\n- field: Nights\n  value: 3\n```").blocks).toMatchObject([
       { type: "paragraph", children: [{ text: "Trip" }] },

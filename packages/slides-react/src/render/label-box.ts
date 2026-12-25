@@ -15,7 +15,8 @@ export const LABEL_STYLE = "caption";
 const CHAR_WIDTH = 0.55;
 const LINE_HEIGHT = 1.25;
 const MIN_WIDTH = 24;
-const MAX_WIDTH = 320;
+/** The widest a label is; a longer one takes several lines. A narrower one is a guess, so its words must not break to fit it. */
+export const MAX_WIDTH = 320;
 
 export function labelBox(theme: Theme, text: Text, insets: Insets = text.insets ?? DEFAULT_INSETS): { w: number; h: number } {
   const sizes = text.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.size ?? 0));

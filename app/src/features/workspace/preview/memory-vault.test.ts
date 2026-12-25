@@ -77,6 +77,20 @@ describe("preview vault", () => {
     expect((await v.restore(trashed)).meta.path).toBe("library/a.md");
   });
 
+  it("searches by the filters and phrases of the search box, as the core does", async () => {
+    const v = vault({
+      "library/a.md": "---\ntitle: A\ntags: [idea]\ncreated: 2026-09-23T23:30:00-07:00\n---\nFirst steps in the snow\n",
+      "library/b.md": "---\ntitle: B\ncreated: 2026-09-24T09:00:00+02:00\n---\nSteps, first of all\n",
+    });
+    const found = async (query: string) => (await v.search(query)).map((hit) => hit.title).sort();
+    expect(await found('"first steps"')).toEqual(["A"]);
+    expect(await found("steps first")).toEqual(["A", "B"]);
+    expect(await found("#idea snow")).toEqual(["A"]);
+    // The day it was where it was written.
+    expect(await found("created:2026-09-23..2026-09-23")).toEqual(["A"]);
+    expect(await found("after:2026-09-23")).toEqual(["B"]);
+  });
+
   it("keeps its notes in the given storage", async () => {
     let saved: string | null = null;
     const storage = { load: () => saved, save: (data: string) => void (saved = data) };
@@ -216,5 +230,48 @@ describe("preview vault", () => {
     expect((await v.tasks()).map((t) => `${t.title}: ${t.text} ${t.done}`).sort()).toEqual(["A: One false", "B: Two true"]);
     await v.rename("library/a.md", "Alpha");
     expect((await v.tasks()).find((t) => t.text === "One")?.title).toBe("Alpha");
+  });
+});
+
+describe("versions in the preview", () => {
+  const PATH = "library/a.md";
+  const text = "---\r\ntitle:   A  # mine\r\nx-unknown: [ a,b ]\r\n---\r\nOne \r\n\r\n\r\n%% kept %%";
+
+  it("gives exact bytes back when a restore is undone, and refuses once the page changed", async () => {
+    let now = NOW;
+    const v = new MemoryVault({}, undefined, () => (now += 60_000));
+    await v.create({ kind: "page", title: "A", date: "2026-09-24" });
+    const first = (await v.history(PATH))[0]!.id;
+    const loaded = await v.read(PATH);
+    // As another program would write it: through a restore of a version that says so.
+    await v.saveBody(PATH, "Later words\n", loaded.hash);
+    const second = (await v.history(PATH))[0]!;
+    (v as unknown as { data: { versions: Record<string, { text: string }[]>; files: Record<string, { text: string }> } }).data.versions[PATH]!.at(-1)!.text = text;
+    await v.restoreVersion(PATH, second.id);
+    expect((await v.read(PATH)).text).toBe(text);
+
+    await v.restoreVersion(PATH, first);
+    const restored = (await v.history(PATH))[0]!;
+    expect(await v.undoCommit(restored.id)).toEqual({ reverted: [restored.id], conflict: null });
+    expect((await v.read(PATH)).text).toBe(text);
+    // Undone once, it is not undone again over what the page says now.
+    expect((await v.undoCommit(restored.id)).conflict?.path).toBe(PATH);
+    expect((await v.read(PATH)).text).toBe(text);
+  });
+
+  it("names a version, older or as it stands, and does not write over a named one", async () => {
+    let now = NOW;
+    const v = new MemoryVault({}, undefined, () => now);
+    const made = await v.create({ kind: "page", title: "A", date: "2026-09-24" });
+    now += 60_000;
+    const saved = await v.saveBody(PATH, "One\n", made.hash);
+    const [newest, oldest] = await v.history(PATH);
+    await v.nameVersion(PATH, "  The\n start ", oldest!.id);
+    await v.nameVersion(PATH, "One");
+    now += 1000;
+    await v.saveBody(PATH, "Two\n", saved.note.hash);
+    expect((await v.history(PATH)).map((c) => c.label)).toEqual([null, "One", "The start"]);
+    expect(await v.version(newest!.id, PATH)).toContain("One\n");
+    await expect(v.nameVersion(PATH, " ")).rejects.toThrow("needs a name");
   });
 });

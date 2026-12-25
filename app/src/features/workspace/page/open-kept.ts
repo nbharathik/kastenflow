@@ -17,6 +17,13 @@ import { forgetLeft, toRestore, type Left } from "./unsaved";
 
 /** Makes a page of the words. Its project or the page above it may be gone since: then it goes in the library. */
 async function intoNewPage(client: VaultClient, left: Left, title: string): Promise<string> {
+  const day = left.draft?.day;
+  if (day) {
+    // A journal day has one page: the words go into it, with what it says by now.
+    const { meta } = await (await import("../../journal/day-draft")).wordsIntoDay(client, day, left.body);
+    useWorkspace.getState().noteChanged(meta);
+    return meta.path;
+  }
   const plain: NewNote = { kind: "page", title, body: left.body, date: localStamp() };
   const as = left.draft && { ...left.draft, ...plain, kind: left.draft.kind };
   const made = await (as ? client.create(as).catch((err: unknown) => (as.project || as.parent ? client.create(plain) : Promise.reject(err))) : client.create(plain));
@@ -44,8 +51,11 @@ async function intoPage(client: VaultClient, left: Left): Promise<string | null>
     toast(`“${nameOf(left)}” changed since, so the words are in a copy of it`);
     return saved.copy;
   }
-  if (left.retitled !== undefined) await rename(path, left.retitled);
-  return path;
+  if (left.retitled === undefined) return path;
+  if (!(await rename(path, left.retitled))) throw new Error("its new title could not be saved");
+  // The file goes by its title, so it may have another name now.
+  const { id } = saved.note.meta;
+  return useWorkspace.getState().notes.find((note) => id !== null && note.id === id)?.path ?? path;
 }
 
 /** Puts the words where they belong; answers what to open. What has an editor of its own takes them up as it opens, and lets them go itself. */

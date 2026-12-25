@@ -4,14 +4,17 @@
 // fades in when it comes back. The colours show only when the dot is pressed.
 
 import { NodeToolbar, Position, useStore, type ReactFlowState } from "@xyflow/react";
-import { useCallback, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { shallow } from "zustand/shallow";
 
 import type { BoardNode } from "../../../../lib/vault/types";
 import { useBoard, useBoardState } from "../context";
+import { makeNotes } from "../state/convert";
 import { removeFromBoard, setCardSize, setColor, toggleFold, wrapInSection } from "../state/gestures";
-import { openFile } from "../state/making";
+import { openBeside, openFile } from "../state/making";
 import { ColorDot } from "./ColorDot";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { closeOnEscape, focusBoard, focusFirst, inBar, moveAlong, useDismiss } from "./dismiss";
+import { FloatingPanel } from "./FloatingPanel";
 import { ToolIcon, type ToolIconName } from "./icons";
 import { LayoutMenu } from "./LayoutMenu";
 import { barActions, isNoteCard } from "./selection-actions";
@@ -36,21 +39,32 @@ function selectedKey(nodes: readonly { id: string; selected?: boolean; hidden?: 
   return ids.join(" ");
 }
 
-/** Whether the selection's top is too near the top of the view for the
- * bar and its panels to fit above it. */
-function useNearTop(ids: readonly string[]): boolean {
+/** What the bar needs above or below the selection, and its own height. */
+const ROOM = 52;
+const BAR = 34;
+
+/** Where the bar goes: above the selection, below it when there is no room above, and inside the view's top when what is selected fills the view. */
+function useBarPlace(ids: readonly string[]): { below: boolean; offset: number } {
   return useStore(
     useCallback(
       (s: ReactFlowState) => {
         let top = Infinity;
+        let bottom = -Infinity;
         for (const id of ids) {
           const node = s.nodeLookup.get(id);
-          if (node) top = Math.min(top, node.internals.positionAbsolute.y);
+          if (!node) continue;
+          const { y } = node.internals.positionAbsolute;
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y + (node.measured.height ?? node.height ?? 0));
         }
-        return top * s.transform[2] + s.transform[1] < 96;
+        const at = (y: number) => y * s.transform[2] + s.transform[1];
+        if (at(top) >= ROOM) return { below: false, offset: 10 };
+        if (!s.height || at(bottom) <= s.height - ROOM) return { below: true, offset: 10 };
+        return { below: false, offset: Math.round(at(top)) - BAR - 10 };
       },
       [ids],
     ),
+    shallow,
   );
 }
 
@@ -73,13 +87,39 @@ function BarButton({ icon, label, title, expanded, turned, onClick }: BarButtonP
   );
 }
 
+interface WithPanelProps {
+  open: boolean;
+  close: () => void;
+  side: "above" | "below";
+  button: ReactNode;
+  /** The panel's own class, name and role, when it is itself the menu. */
+  className?: string;
+  role?: string;
+  label?: string;
+  children: ReactNode;
+}
+
 /** A button with a small panel beside it, closed by a press elsewhere or Escape. */
-function WithPanel({ open, close, children }: { open: boolean; close: () => void; children: ReactNode }) {
+function WithPanel({ open, close, side, button, className, role, label, children }: WithPanelProps) {
   const root = useRef<HTMLSpanElement>(null);
-  useDismiss(open, root, close);
+  const panel = useRef<HTMLDivElement>(null);
+  useDismiss(open, root, close, panel);
+  // Its first button has the focus as it opens, so the keys work in it at once.
+  useEffect(() => {
+    if (open) focusFirst(panel.current);
+  }, [open]);
+  const leave = () => {
+    close();
+    root.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  };
   return (
-    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, close)}>
-      {children}
+    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, leave)}>
+      {button}
+      {open && (
+        <FloatingPanel anchor={root} side={side} panel={panel} className={className} role={role} aria-label={label} onKeyDown={moveAlong}>
+          {children}
+        </FloatingPanel>
+      )}
     </span>
   );
 }
@@ -90,16 +130,22 @@ export function SelectionBar() {
   const key = useBoardState((s) => (s.moving ? "" : selectedKey(s.nodes)));
   const busy = useBoardState((s) => s.moving || s.menu !== null || s.editing !== null);
   const doc = useBoardState((s) => s.doc);
+  const bar = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<"size" | "align" | null>(null);
   const ids = useMemo(() => (key ? key.split(" ") : []), [key]);
   const byId = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc]);
-  const nearTop = useNearTop(ids);
+  const { below, offset } = useBarPlace(ids);
   const close = useCallback(() => setPanel(null), []);
   /** A choice in a panel closes it and hands the keys back to the board. */
   const choose = useCallback(() => {
-    focusBoard(document.activeElement);
+    focusBoard(bar.current);
     setPanel(null);
   }, []);
+  /** What takes the bar away hands the keys back first. */
+  const last = (action: () => unknown) => () => {
+    focusBoard(bar.current);
+    void action();
+  };
   if (!key || busy) return null;
   const nodes = ids.map((id) => byId.get(id)).filter((n): n is BoardNode => Boolean(n));
   const actions = barActions(nodes);
@@ -107,7 +153,7 @@ export function SelectionBar() {
   const cards = nodes.filter(isNoteCard);
   const size = shared(cards, (n) => n.size ?? null);
   const colours = new Set(nodes.map((n) => n.color ?? ""));
-  const side = nearTop ? "below" : "above";
+  const side = below || offset < 10 ? "below" : "above";
   const section = nodes.length === 1 && nodes[0]!.kind === "group" ? nodes[0]! : null;
   const toggle = (which: "size" | "align") => setPanel((now) => (now === which ? null : which));
 
@@ -117,50 +163,55 @@ export function SelectionBar() {
         return <ColorDot key={action} value={colours.size === 1 ? ([...colours][0] || null) : null} mixed={colours.size > 1} placement={side} onPick={(color) => setColor(board, ids, color)} />;
       case "size":
         return (
-          <WithPanel key={action} open={panel === "size"} close={close}>
-            <BarButton icon="size" label="Card size" title="How much of the note shows (E)" expanded={panel === "size"} onClick={() => toggle("size")} />
-            {panel === "size" && (
-              <div ref={focusFirst} className={`kasten-pop kasten-mini-menu is-${side}`} role="menu" aria-label="Card size" onKeyDown={moveAlong}>
-                {SIZES.map(([value, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={size === value}
-                    className="kasten-board-menu-item"
-                    onClick={() => {
-                      setCardSize(board, cards.map((c) => c.id), value);
-                      choose();
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
+          <WithPanel
+            key={action}
+            open={panel === "size"}
+            close={close}
+            side={side}
+            className="kasten-mini-menu"
+            role="menu"
+            label="Card size"
+            button={<BarButton icon="size" label="Card size" title="How much of the note shows (E)" expanded={panel === "size"} onClick={() => toggle("size")} />}
+          >
+            {SIZES.map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitemradio"
+                aria-checked={size === value}
+                className="kasten-board-menu-item"
+                onClick={() => {
+                  setCardSize(board, cards.map((c) => c.id), value);
+                  choose();
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </WithPanel>
         );
       case "open":
-        return <BarButton key={action} icon="open" label="Open in the side stack" title="Open in the side stack (Enter)" onClick={() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack"))} />;
+        return cards.length === 1 ? (
+          <BarButton key={action} icon="open" label="Open beside the board" title="Open beside the board (Space)" onClick={() => openBeside(board, cards[0]!.file!)} />
+        ) : (
+          <BarButton key={action} icon="open" label="Open in the side stack" title="Open in the side stack (Enter)" onClick={() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack"))} />
+        );
       case "fold":
         return <BarButton key={action} icon="fold" label={section?.collapsed ? "Unfold section" : "Fold section"} turned={Boolean(section?.collapsed)} onClick={() => toggleFold(board, section!.id)} />;
       case "ungroup":
-        return <BarButton key={action} icon="section" label="Ungroup section" title="Take the section away; what is inside stays" onClick={() => removeFromBoard(board, [section!.id])} />;
+        return <BarButton key={action} icon="section" label="Ungroup section" title="Take the section away; what is inside stays" onClick={last(() => removeFromBoard(board, [section!.id]))} />;
       case "align":
         return (
-          <WithPanel key={action} open={panel === "align"} close={close}>
-            <BarButton icon="layout" label="Align and arrange" expanded={panel === "align"} onClick={() => toggle("align")} />
-            {panel === "align" && (
-              <div ref={focusFirst} className={`kasten-pop is-${side}`} onKeyDown={moveAlong}>
-                <LayoutMenu onDone={choose} />
-              </div>
-            )}
+          <WithPanel key={action} open={panel === "align"} close={close} side={side} button={<BarButton icon="layout" label="Align and arrange" expanded={panel === "align"} onClick={() => toggle("align")} />}>
+            <LayoutMenu onDone={choose} />
           </WithPanel>
         );
       case "group":
-        return <BarButton key={action} icon="wrap" label="Wrap in a section" title="Wrap in a section (G)" onClick={() => void wrapInSection(board, ids)} />;
+        return <BarButton key={action} icon="wrap" label="Wrap in a section" title="Wrap in a section (G)" onClick={last(() => wrapInSection(board, ids))} />;
+      case "note":
+        return <BarButton key={action} icon="card" label={nodes.length > 1 ? "Turn into notes" : "Turn into a note"} title={nodes.length > 1 ? "Turn the stickies into notes (N)" : "Turn into a note (N)"} onClick={last(() => makeNotes(board, ids))} />;
       case "remove":
-        return <BarButton key={action} icon="remove" label="Remove from board" title="Remove from board (Delete). Notes stay in the vault." onClick={() => removeFromBoard(board, ids)} />;
+        return <BarButton key={action} icon="remove" label="Remove from board" title="Remove from board (Delete). Notes stay in the vault." onClick={last(() => removeFromBoard(board, ids))} />;
       case "more":
         return (
           <BarButton
@@ -178,8 +229,8 @@ export function SelectionBar() {
   };
 
   return (
-    <NodeToolbar nodeId={ids} isVisible position={nearTop ? Position.Bottom : Position.Top} offset={10}>
-      <div className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
+    <NodeToolbar nodeId={ids} isVisible position={below ? Position.Bottom : Position.Top} offset={offset}>
+      <div ref={bar} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" onKeyDown={inBar} data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
         {actions.map(render)}
       </div>
     </NodeToolbar>

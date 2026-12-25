@@ -3,11 +3,10 @@
 // every other byte of the file stays.
 
 import { readFlow, writeFlow } from "../../../lib/flow-yaml";
-import type { PropDef } from "../../../lib/vault/types";
+import type { PropDef, TagViewKind } from "../../../lib/vault/types";
+import { VIEW_KINDS } from "../../../lib/vault/unshown-views";
 
 const KINDS = ["text", "number", "select", "multi_select", "date", "checkbox", "url", "relation", "formula"];
-// As kasten-core's VIEW_KINDS (engine/tag_lists.rs).
-const VIEW_KINDS = ["table", "kanban", "list", "calendar", "gallery", "timeline"];
 
 /** A byte-order mark, which may begin a file's first line. */
 const BOM = String.fromCharCode(0xfeff);
@@ -94,14 +93,32 @@ export function checkViews(tag: string, views: readonly unknown[], properties: r
     const name = textOf(view, "name");
     if (!name) throw bad("each view needs a name");
     const kind = typeof view.type === "string" ? view.type : "";
-    if (!VIEW_KINDS.includes(kind)) throw bad(`“${name}” has an unknown type “${kind}”`);
+    if (!VIEW_KINDS.includes(kind as TagViewKind)) throw bad(`“${name}” has an unknown type “${kind}”`);
     if (names.includes(name.toLowerCase())) throw bad(`two views are called “${name}”`);
     names.push(name.toLowerCase());
     if (kind === "timeline") {
       const why = timelineProblem(view, name, (key) => properties.find((p) => p.key === key)?.type);
       if (why) throw bad(why);
     }
+    if (kind === "chart") {
+      const why = chartProblem(view, name, (key) => properties.find((p) => p.key === key)?.type);
+      if (why) throw bad(why);
+    }
   }
+}
+
+/** What is wrong with a chart's settings, as kasten-core's tags/chart.rs says it, or null. */
+function chartProblem(view: Record<string, unknown>, name: string, kindOf: (key: string) => string | undefined): string | null {
+  const built = ["created", "updated", "project", "type", "tags"];
+  for (const [key, verb] of [["group_by", "groups"], ["color_by", "colours"]] as const) {
+    const property = textOf(view, key);
+    if (property && !kindOf(property) && !built.includes(property)) return `The chart “${name}” ${verb} by “${property}”, which is not a property of this tag`;
+  }
+  const value = textOf(view, "value");
+  if (!value) return view.measure !== undefined && view.measure !== "count" ? `The chart “${name}” needs a value: the number property its ${String(view.measure)} is taken of` : null;
+  const kind = kindOf(value);
+  if (kind === undefined) return `The chart “${name}” measures “${value}”, which is not a property of this tag`;
+  return kind === "number" || kind === "formula" ? null : `The chart “${name}” measures “${value}”, which is a ${kind.replace("_", " ")} property; a value must be a number`;
 }
 
 const DATE_KINDS = ["date", "formula"];

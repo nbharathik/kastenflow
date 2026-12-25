@@ -29,14 +29,21 @@ const areaOf = (id: string): string => {
   return AREAS.find(([known]) => known === prefix)?.[1] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
 };
 
-/** Every command that has keys, in groups by area. */
+/** Whether a combination is one to press, not the character a Mac makes of a key that is held with Option (`≠` for `=`). */
+const isKey = (combo: string): boolean => /^[ -~]+$/.test(combo);
+
+/** Keys that are no command's: the part of the window they go to listens for them itself. */
+const OTHER_KEYS: readonly { area: string; id: string; label: string; keys: string }[] = [{ area: "View", id: "keys.pick-bar", label: "Go to the bar at what is picked", keys: "Alt+F10" }];
+
+/** Every command that has keys, and the keys that are no command's, in groups by area. */
 export function shortcutGroups(): { area: string; rows: { id: string; label: string; combos: string[] }[] }[] {
   const groups = new Map<string, { id: string; label: string; combos: string[] }[]>();
   for (const command of COMMANDS.values()) {
     if (!command.keys?.length) continue;
     const area = areaOf(command.id);
-    groups.set(area, [...(groups.get(area) ?? []), { id: command.id, label: command.label, combos: command.keys.map((combo) => showCombo(combo)) }]);
+    groups.set(area, [...(groups.get(area) ?? []), { id: command.id, label: command.label, combos: command.keys.filter(isKey).map((combo) => showCombo(combo)) }]);
   }
+  for (const { area, id, label, keys } of OTHER_KEYS) groups.set(area, [...(groups.get(area) ?? []), { id, label, combos: [showCombo(keys)] }]);
   const order = AREAS.map(([, name]) => name);
   return [...groups]
     .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
@@ -55,7 +62,7 @@ export function ShortcutsDialog({ onClose }: DialogProps): JSX.Element {
   return (
     <Dialog title="Keyboard shortcuts" width={560} onClose={onClose} footer={<TextButton onClick={onClose}>Close</TextButton>}>
       <input className="ks-input" type="search" aria-label="Search shortcuts" placeholder="Search shortcuts" data-autofocus="" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <p className="ks-dg-note">{`Drag the move handle to move a block; arrow keys nudge by ${NUDGE}, Shift+arrow by ${BIG_NUDGE}`}</p>
+      <p className="ks-dg-note">{`Drag the move handle to move a block; hold Alt to leave a copy; arrow keys nudge by ${NUDGE}, Shift+arrow by ${BIG_NUDGE}`}</p>
       <div className="ks-dg-keys">
         {shown.length === 0 && showKeys.length === 0 ? <p className="ks-dg-note">No shortcut has that name.</p> : null}
         {shown.map((group) => (

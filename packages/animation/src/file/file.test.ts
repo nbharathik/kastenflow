@@ -25,6 +25,12 @@ describe("an animation's file", () => {
   it.each(cases.read)("is read: $name", ({ file: name, settings, code, still, width, height }) => {
     expect(readAnimation(file(name))).toEqual({ settings, code, still, width, height });
   });
+  it("is as fresh with the source of a table as without it", async () => {
+    const read = readAnimation(file("from-page.animation.svg"));
+    expect(await stillIsFresh(read)).toBe(true);
+    const inputs = read.settings.inputs!.map(({ from: _, ...input }) => input);
+    expect(await drawnFrom({ ...read, settings: { ...read.settings, inputs } })).toBe(await drawnFrom(read));
+  });
   it.each(cases.edits)("is changed: $name", ({ file: name, edit, gives }) => {
     expect(editAnimation(file(name), edit)).toBe(file(gives));
   });

@@ -7,7 +7,7 @@ import type { PropDef } from "../../../lib/vault/types";
 import { DateField } from "../../../ui/DateField";
 import { MultiSelectField, RelationField } from "./list-fields";
 import { chipStyle, optionSwatch } from "./schemas";
-import { asText, isChecked, openableUrl } from "./values";
+import { asText, isChecked, linkFrom, openableUrl } from "./values";
 
 export interface FieldProps {
   def: PropDef;
@@ -109,8 +109,12 @@ export function InlineInput({ value, label, onCommit, type = "text", placeholder
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          // The focus stays: Tab goes on from here.
-          commit();
+          // The focus stays: Tab goes on from here. The key does nothing more: a value read as a day now
+          // has another field here, and Enter would press whatever took the focus from this one.
+          e.preventDefault();
+          // Nothing to save, Enter selects the value to write over it.
+          if (draft === value) e.currentTarget.select();
+          else commit();
         } else if (e.key === "Escape") {
           cancelled.current = true;
           setDraft(value);
@@ -146,7 +150,7 @@ function SelectField({ value, options, label, onSave }: { value: unknown; option
 function UrlField({ value, label, onSave }: { value: string; label: string; onSave(value: unknown): void }) {
   return (
     <span className="kasten-url">
-      <InlineInput type="url" value={value} label={label} placeholder="https://" onCommit={(text) => onSave(text.trim() || null)} />
+      <InlineInput type="url" value={value} label={label} onCommit={(text) => onSave(linkFrom(text))} />
       {openableUrl(value) && (
         <a className="kasten-url-open" href={value.trim()} target="_blank" rel="noopener noreferrer" aria-label={`Open ${value}`} title={`Open ${value}`}>
           <OpenIcon />

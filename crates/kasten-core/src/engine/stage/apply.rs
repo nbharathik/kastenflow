@@ -42,21 +42,32 @@ fn extension(kind: FileKind) -> &'static str {
         FileKind::Deck => ".deck",
         FileKind::Diagram => crate::diagrams::EXT,
         FileKind::Board => ".canvas",
+        FileKind::Animation => crate::animation::EXT,
     }
 }
 
+/// Whether `c` can go on a file's name, so a path beside it is part of a longer one.
+fn in_name(c: char) -> bool {
+    c.is_alphanumeric() || c == '-' || c == '_'
+}
+
 /// `text` with the path `old` named `new` instead, where `old` is a whole
-/// path and not the start of a longer name.
-fn renamed(text: &str, old: &str, new: &str) -> String {
+/// path: not a part of a longer name, and not another file's (a deck beside a
+/// note of the same name, or a folder).
+pub(crate) fn renamed(text: &str, old: &str, new: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(old) {
         let after = &rest[at + old.len()..];
-        let longer = after
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_');
+        let mut next = after.chars();
+        let goes_on = match next.next() {
+            Some('/') => true,
+            Some('.') => next.next().is_some_and(in_name),
+            Some(c) => in_name(c),
+            None => false,
+        };
         out.push_str(&rest[..at]);
+        let longer = goes_on || out.chars().next_back().is_some_and(in_name);
         out.push_str(if longer { old } else { new });
         rest = after;
     }
@@ -93,6 +104,8 @@ impl Kasten {
                     FileKind::Deck => applied(&file.base, &file.text, &now.text).ok(),
                     FileKind::Diagram => super::apply_diagrams::replayed(set, path, &now.text),
                     FileKind::Board => None,
+                    FileKind::Animation => crate::animation::only_drawn(&file.base, &now.text)
+                        .then(|| file.text.clone()),
                 };
                 match merged {
                     Some(text) => text,
@@ -240,6 +253,17 @@ impl Kasten {
                         self.may_fail_changes_write(done)?;
                         let file = vault.file_of(&write.path, &[extension(write.kind)])?;
                         let text = fixed(&write.text);
+                        if write.kind == FileKind::Animation {
+                            paths.extend(super::super::animations::write_with(
+                                vault,
+                                &mut undo,
+                                &write.path,
+                                &write.before,
+                                &text,
+                            )?);
+                            done += 1;
+                            continue;
+                        }
                         undo.write(
                             &file,
                             text.as_bytes(),
@@ -327,7 +351,17 @@ impl Kasten {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut fresh = ChangeSet::new(set.id.clone(), &set.session, &set.client, set.created);
-        fresh.assets = set.assets.clone();
+        // The pictures; a new animation is held again by the step that makes it.
+        let made = |path: &String| {
+            let mut steps = set.steps.iter().filter(|step| step.op.is_some());
+            steps.any(|step| step.name == "make_animation" && step.paths.contains(path))
+        };
+        fresh.assets = set
+            .assets
+            .iter()
+            .filter(|asset| !made(&asset.provisional))
+            .cloned()
+            .collect();
         let mut dropped = Vec::new();
         for step in &set.steps {
             let Some(op) = &step.op else {
@@ -399,6 +433,11 @@ mod tests {
         assert_eq!(
             renamed(text, "assets/a.png", "assets/b.png"),
             "![](assets/b.png) ![](assets/a.png2) [x](assets/a-2.png) assets/b.png"
+        );
+        let text = "[[library/plan]] library/plan. [[library/plan.deck]] library/plan/x.md old-library/plan";
+        assert_eq!(
+            renamed(text, "library/plan", "library/plan-2"),
+            "[[library/plan-2]] library/plan-2. [[library/plan.deck]] library/plan/x.md old-library/plan"
         );
     }
 }

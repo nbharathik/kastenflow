@@ -66,35 +66,38 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
       </button>
       {open && (
         <Popup label="Provider and model" anchor={button} onClose={() => setOpen(false)} className="kasten-chat-model-menu">
-          <div role="radiogroup" aria-label="Provider">
-            {providers.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                role="radio"
-                aria-checked={p.name === choice.provider}
-                onClick={() => useChat.getState().choose(thread.id, p.name, null)}
-              >
-                <span className="kasten-chat-model-provider">{p.name}</span>
-                <small>{isAgentProvider(p.name) ? (p.hasKey ? "Coding agent · your own account" : "Coding agent · not installed") : `${KIND_LABELS[p.kind]} · ${p.model}`}</small>
-              </button>
-            ))}
+          {/* This part scrolls; what the chat may change stays in sight under it. */}
+          <div className="kasten-chat-model-scroll">
+            <div role="radiogroup" aria-label="Provider">
+              {providers.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  role="radio"
+                  aria-checked={p.name === choice.provider}
+                  onClick={() => useChat.getState().choose(thread.id, p.name, null)}
+                >
+                  <span className="kasten-chat-model-provider">{p.name}</span>
+                  <small>{isAgentProvider(p.name) ? (p.hasKey ? "Coding agent · your own account" : "Coding agent · not installed") : `${KIND_LABELS[p.kind]} · ${p.model}`}</small>
+                </button>
+              ))}
+            </div>
+            {agent ? (
+              <p className="kasten-chat-agent-note">{provider.hasKey ? "Answers with the program on this computer, using its own account, model and limits. It asks before it does anything but use your notes." : "Not found on this computer. Open AI agents in Settings for how to install it."}</p>
+            ) : (
+              <ModelList
+                key={`${choice.provider}|${choice.model}`}
+                provider={provider}
+                value={choice.model}
+                fallback={provider.model}
+                onPick={(model) => {
+                  useChat.getState().choose(thread.id, choice.provider, model);
+                  setOpen(false);
+                }}
+              />
+            )}
+            <AdvancedPopover thread={thread} choice={choice} agent={agent} />
           </div>
-          {agent ? (
-            <p className="kasten-chat-agent-note">{provider.hasKey ? "Answers with the program on this computer, using its own account, model and limits. It asks before it does anything but use your notes." : "Not found on this computer. Open Agents in Settings for how to install it."}</p>
-          ) : (
-            <ModelList
-              key={`${choice.provider}|${choice.model}`}
-              provider={provider}
-              value={choice.model}
-              fallback={provider.model}
-              onPick={(model) => {
-                useChat.getState().choose(thread.id, choice.provider, model);
-                setOpen(false);
-              }}
-            />
-          )}
-          <AdvancedPopover thread={thread} choice={choice} agent={agent} />
           <ChangesChoice thread={thread} held={held} agent={agent} />
           <button
             type="button"

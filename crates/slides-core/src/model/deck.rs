@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::PageTalk;
 use super::{
     ArchivedSlide, DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter,
-    MotionDirection, SlideAccess, Theme, is_false, is_zero,
+    MotionDirection, SlideAccess, TalkDay, Theme, is_false, is_zero,
 };
 
 model! {
@@ -136,6 +136,9 @@ model! {
         /// The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub language: Option<String>,
+        /// The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub talk_day: Option<TalkDay>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -251,6 +254,7 @@ impl Default for Present {
             dictionary: Vec::new(),
             fonts: Vec::new(),
             language: None,
+            talk_day: None,
             extra: Extra::new(),
         }
     }

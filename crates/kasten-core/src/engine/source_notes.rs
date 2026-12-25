@@ -9,6 +9,8 @@
 
 mod body;
 
+pub(super) use body::plain;
+
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Read;
@@ -210,7 +212,7 @@ impl Kasten {
     /// several (a copy of it was made) the first one made.
     fn notes_page(&self, vault: &Vault, source: &str) -> Result<Option<String>> {
         let mut all = self.index().notes()?;
-        all.retain(|n| n.kind != "template" && n.kind != crate::note::AI_ACTION);
+        all.retain(|n| !crate::note::is_aside(&n.kind));
         all.sort_by(|a, b| {
             let at = |n: &NoteMeta| (n.created.clone(), n.path.len(), n.path.clone());
             at(a).cmp(&at(b))

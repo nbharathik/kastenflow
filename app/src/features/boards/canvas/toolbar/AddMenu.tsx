@@ -1,6 +1,7 @@
-// The "+" at the foot of the tool strip: what else goes on a board. A new
-// card, a link, a note that already exists, a board inside this one, and what
-// a double-click on empty space makes (a card or a sticky, remembered).
+// "More" at the foot of the tool strip: the tools that are not used on every
+// board (the pen, the eraser, the hand), what else goes on one (a link, a
+// note that already exists, a board inside this one), and what a double-click
+// on empty space makes (a card or a sticky, remembered).
 
 import { useCallback, useRef, useState } from "react";
 
@@ -8,12 +9,12 @@ import { Segmented } from "../../../../ui/Segmented";
 import { NoteFinder } from "../../../stack/NoteFinder";
 import { useBoardPrefs, type DoubleClickMakes } from "../../board-prefs";
 import { useBoard } from "../context";
-import { centredAt, type Point } from "../model/placement";
-import { EXPANDED } from "../state/gestures";
-import { addLink, addNotes, newCard } from "../state/making";
+import type { Point } from "../model/placement";
+import { addLink, addNotes } from "../state/making";
+import type { Tool } from "../state/tools";
 import { BoardPicker } from "./BoardPicker";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
-import { ToolIcon, type ToolIconName } from "./icons";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { ERASER, Glyph, HAND, PEN, ToolIcon, type ToolIconName } from "./icons";
 
 type View = "list" | "link" | "note" | "board";
 
@@ -22,17 +23,24 @@ const CHOICES: { value: DoubleClickMakes; label: string }[] = [
   { value: "sticky", label: "Sticky" },
 ];
 
-function Row({ icon, label, hint, onClick }: { icon: ToolIconName; label: string; hint?: string; onClick: () => void }) {
+function Row({ icon, label, hint, onClick }: { icon: ToolIconName | { d: string }; label: string; hint?: string; onClick: () => void }) {
   return (
     <button type="button" role="menuitem" className="kasten-board-menu-item" onClick={onClick}>
-      <ToolIcon name={icon} className="size-4" />
+      {typeof icon === "string" ? <ToolIcon name={icon} className="size-4" /> : <Glyph d={icon.d} className="size-4" />}
       <span className="flex-1">{label}</span>
       {hint && <span className="kasten-board-menu-hint">{hint}</span>}
     </button>
   );
 }
 
-export function AddMenu({ centre }: { centre: () => Point }) {
+/** The tools kept here, with their keys. */
+const TOOLS = [
+  { tool: "draw", label: "Pen", hint: "D", d: PEN },
+  { tool: "erase", label: "Eraser", hint: "X", d: ERASER },
+  { tool: "hand", label: "Hand", hint: "H", d: HAND },
+] as const;
+
+export function AddMenu({ centre, tool, onTool }: { centre: () => Point; tool: Tool; onTool: (tool: Tool) => void }) {
   const board = useBoard();
   const doubleClick = useBoardPrefs((s) => s.doubleClick);
   const [open, setOpen] = useState(false);
@@ -48,21 +56,28 @@ export function AddMenu({ centre }: { centre: () => Point }) {
     focusBoard(root.current);
   };
   return (
-    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, close)}>
-      <button type="button" className="kasten-tool" aria-label="Add" aria-haspopup="menu" aria-expanded={open} title="Add a card, link, note or board" onClick={() => (open ? close() : setOpen(true))}>
-        <ToolIcon name="plus" />
+    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, () => backToButton(root.current, close))}>
+      <button type="button" className="kasten-tool has-word" aria-label="More tools" aria-haspopup="menu" aria-expanded={open} aria-pressed={TOOLS.some((t) => t.tool === tool)} title="Pen, hand, link, note, board and more" onClick={() => (open ? close() : setOpen(true))}>
+        <ToolIcon name="more" />
+        <span className="kasten-tool-word" aria-hidden="true">
+          More
+        </span>
       </button>
       {open && view === "list" && (
-        <div ref={focusFirst} className="kasten-pop kasten-beside kasten-add" role="menu" aria-label="Add to the board" onKeyDown={moveAlong}>
-          <Row
-            icon="card"
-            label="New card"
-            hint="C"
-            onClick={() => {
-              done();
-              void newCard(board, centredAt(centre(), EXPANDED));
-            }}
-          />
+        <div ref={focusFirst} className="kasten-pop kasten-beside kasten-add" role="menu" aria-label="More tools" onKeyDown={moveAlong}>
+          {TOOLS.map(({ tool: next, label, hint, d }) => (
+            <Row
+              key={next}
+              icon={{ d }}
+              label={label}
+              hint={hint}
+              onClick={() => {
+                done();
+                onTool(next);
+              }}
+            />
+          ))}
+          <hr className="kasten-board-menu-divider" />
           <Row icon="link" label="Link…" onClick={() => setView("link")} />
           <Row icon="note" label="Note…" hint="or drag notes in" onClick={() => setView("note")} />
           <Row icon="board" label="Board inside this board…" onClick={() => setView("board")} />

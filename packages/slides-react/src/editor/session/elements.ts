@@ -2,10 +2,14 @@
 // the elements on the slide. Each is one engine operation, so each is one step
 // of undo.
 
+import { boundsOf } from "@kasten-slides/canvas";
 import type { AlignMode, Arrange, Axis, Element, JsonValue, Text, Transform } from "@kasten-slides/wasm";
 
 import { boxOf } from "../../theme/index.ts";
+import { noCrop } from "../aids/crop.ts";
+import { type Placed, type Places, cutFor, swapped } from "../commands/tidy.ts";
 import { STEP } from "./clipboard.ts";
+import { refit } from "./refit.ts";
 import { findElement } from "./scope.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
@@ -32,6 +36,9 @@ export const BURST_MS = 800;
 export class ElementCommands {
   /** The last nudge: which elements, the revision it made and when, for joining the next tap to it. */
   private burst: { key: string; revision: number; at: number } | null = null;
+
+  /** What was last copied beside itself, and its copies: copying those again repeats the step they were moved by. */
+  private copied: { slide: string; from: readonly string[]; to: readonly string[] } | null = null;
 
   constructor(private readonly s: EditorSession) {}
 
@@ -92,6 +99,7 @@ export class ElementCommands {
   place(placements: ReadonlyMap<string, Placement>): void {
     // A group is turned by a number of degrees, where other elements are set to an angle.
     const before = new Map(this.find([...placements.keys()]).map((e) => [e.id, e.type === "group" ? (e.rotation ?? 0) : null]));
+    const widened = this.find([...placements.keys()]).flatMap((e) => (Math.abs((this.boxOf(e)?.w ?? 0) - (placements.get(e.id)?.w ?? 0)) > 0.01 ? [e.id] : []));
     this.transform(
       [...placements].map(([id, p]) => ({
         id,
@@ -104,6 +112,8 @@ export class ElementCommands {
         ...(p.flipV === undefined ? {} : { flipV: p.flipV }),
       })),
     );
+    // Words in a box made narrower or wider wrap anew.
+    void refit(this.s, widened);
   }
 
   /**
@@ -150,6 +160,11 @@ export class ElementCommands {
     if (freed.length > 0) this.s.select(freed);
   }
 
+  /** The elements that may be moved and turned: not the locked ones. */
+  private free(ids: readonly string[]): Element[] {
+    return this.find(ids).filter((e) => !e.locked);
+  }
+
   /** Aligns the elements to each other; one element aligns to the slide. */
   align(mode: AlignMode, ids: readonly string[] = this.chosen): void {
     if (ids.length > 0) this.s.glide(() => this.s.run(() => this.s.core.apply("align_elements", { slide: this.slideId, ids: [...ids], mode })));
@@ -159,23 +174,110 @@ export class ElementCommands {
     if (ids.length > 2) this.s.glide(() => this.s.run(() => this.s.core.apply("distribute_elements", { slide: this.slideId, ids: [...ids], axis })));
   }
 
-  /** Copies the elements 16 units down and right (as a paste is), or `dx` and `dy` away (a drag that copies), and selects the copies. */
+  /**
+   * Makes the others as wide, as tall or as big as the first one picked. Each keeps its top left corner, and a picture is cut to the new
+   * shape and never squashed; as wide or as tall alone, it keeps its shape.
+   */
+  sameSize(what: "width" | "height" | "size", ids: readonly string[] = this.chosen): void {
+    const [first, ...others] = ids.flatMap((id) => this.sized(id));
+    if (!first) return;
+    const items: Transform[] = [];
+    const cuts: { id: string; patch: Patch }[] = [];
+    for (const { element, box } of others) {
+      let w = what === "height" ? box.w : first.box.w;
+      let h = what === "width" ? box.h : first.box.h;
+      if (element.type === "image" && what === "width") h = (box.h * w) / box.w;
+      if (element.type === "image" && what === "height") w = (box.w * h) / box.h;
+      if (element.type === "image" && what === "size" && element.src !== "") {
+        const crop = noCrop(element.crop);
+        const cut = cutFor(crop, box, { w, h });
+        if (cut !== crop) cuts.push({ id: element.id, patch: { crop: { ...cut } } });
+      }
+      if (Math.abs(w - box.w) > 0.01 || Math.abs(h - box.h) > 0.01) items.push({ id: element.id, x: box.x, y: box.y, w: round(w), h: round(h) });
+    }
+    if (items.length === 0) return;
+    const slide = this.slideId;
+    this.s.glide(() => this.s.run(() => this.s.core.applyBatch([["transform_elements", { slide, items }], ...(cuts.length > 0 ? [["patch_elements", { slide, patches: cuts }] as ["patch_elements", { slide: string; patches: typeof cuts }]] : [])])));
+  }
+
+  /** The element and its box when its size can be set: not a locked one, nor a line, whose box is where its ends are. */
+  private sized(id: string): { element: Element; box: Box }[] {
+    const element = this.find([id])[0];
+    const box = element && this.boxOf(element);
+    return element && box && !element.locked && element.type !== "line" && element.type !== "connector" ? [{ element, box }] : [];
+  }
+
+  /** The chosen things that can be moved, each with the upright box round it. */
+  private movable(ids: readonly string[]): Placed[] {
+    return this.find(ids).flatMap((element) => {
+      const box = this.boxOf(element);
+      return box && !element.locked ? [{ id: element.id, ...boundsOf({ ...box, rotation: element.rotation ?? 0 }) }] : [];
+    });
+  }
+
+  /** Moves things so that the box round each begins at its new place. */
+  private moveTo(things: readonly Placed[], places: Places): void {
+    const items = things.flatMap((thing) => {
+      const to = places.get(thing.id);
+      const element = this.find([thing.id])[0];
+      const box = element && this.boxOf(element);
+      if (!to || !box || (Math.abs(to.x - thing.x) < 0.01 && Math.abs(to.y - thing.y) < 0.01)) return [];
+      return [{ id: thing.id, x: round(box.x + to.x - thing.x), y: round(box.y + to.y - thing.y) }];
+    });
+    this.s.glide(() => this.transform(items));
+  }
+
+  /** Two things change places. */
+  swap(ids: readonly string[] = this.chosen): void {
+    const things = this.movable(ids);
+    const [a, b] = things;
+    if (a && b && things.length === 2) this.moveTo(things, swapped(a, b));
+  }
+
+  /**
+   * Copies the elements 16 units down and right (as a paste is), or `dx` and `dy` away (a drag that copies), and selects the copies.
+   * Copying the copies again repeats the step they are from what they were copied from, however they were moved there.
+   */
   duplicate(ids: readonly string[] = this.chosen, dx?: number, dy?: number): void {
     if (ids.length === 0) return;
-    const offset = dx === undefined && dy === undefined ? { dx: STEP, dy: STEP } : { dx: round(dx ?? 0), dy: round(dy ?? 0) };
-    const done = this.s.run(() => this.s.core.apply("duplicate_elements", { slide: this.slideId, ids: [...ids], ...offset }));
-    if (done) this.s.select(done.output.ids);
+    const offset = dx === undefined && dy === undefined ? this.nextStep(ids) : { dx: round(dx ?? 0), dy: round(dy ?? 0) };
+    const slide = this.slideId;
+    const done = this.s.run(() => this.s.core.apply("duplicate_elements", { slide, ids: [...ids], ...offset }));
+    if (!done) return;
+    this.copied = { slide, from: this.find(ids).map((e) => e.id), to: this.find(done.output.ids).map((e) => e.id) };
+    this.s.select(done.output.ids);
+  }
+
+  /** How far the next copies of `ids` go: as far as `ids` are from what they were copied from, when all are as far; else the usual step. */
+  private nextStep(ids: readonly string[]): { dx: number; dy: number } {
+    const usual = { dx: STEP, dy: STEP };
+    const { copied } = this;
+    if (!copied || copied.slide !== this.slideId || copied.to.length !== ids.length || !copied.to.every((id) => ids.includes(id))) return usual;
+    const boxes = (some: readonly string[]) => some.map((id) => this.find([id])[0]).map((element) => (element ? this.boxOf(element) : null));
+    const [from, to] = [boxes(copied.from), boxes(copied.to)];
+    const [first, now] = [from[0], to[0]];
+    if (!first || !now) return usual;
+    const step = { dx: round(now.x - first.x), dy: round(now.y - first.y) };
+    const together = to.every((box, i) => {
+      const was = from[i];
+      return box && was && Math.abs(box.x - was.x - step.dx) < 0.5 && Math.abs(box.y - was.y - step.dy) < 0.5;
+    });
+    if (!together || (step.dx === 0 && step.dy === 0)) return usual;
+    // A step that would leave the slide altogether is not repeated: the copy would be made where nobody sees it.
+    const { w, h } = this.s.deck.size;
+    const seen = to.some((box) => box && box.x + step.dx < w && box.x + step.dx + box.w > 0 && box.y + step.dy < h && box.y + step.dy + box.h > 0);
+    return seen ? step : usual;
   }
 
   flip(axis: "horizontal" | "vertical", ids: readonly string[] = this.chosen): void {
     this.transform(
-      this.find(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
+      this.free(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
     );
   }
 
   /** Turns each element by `degrees` clockwise. */
   rotateBy(degrees: number, ids: readonly string[] = this.chosen): void {
-    this.s.glide(() => this.transform(this.find(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
+    this.s.glide(() => this.transform(this.free(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
   }
 
   lock(locked: boolean, ids: readonly string[] = this.chosen): void {

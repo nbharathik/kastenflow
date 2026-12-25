@@ -11,7 +11,8 @@ use crate::board::BoardChange;
 use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
-use crate::pages::PageStep;
+use crate::pages::{BlockRef, PageStep};
+use crate::plan::Plan;
 
 mod meta;
 #[cfg(test)]
@@ -84,6 +85,11 @@ pub enum AgentOp {
         path: String,
         #[serde(default)]
         project: Option<String>,
+    },
+    /// Back into the Inbox, where `Move` without a project goes to the
+    /// library. Only an automation's own steps make it: no tool does.
+    ToInbox {
+        path: String,
     },
     JournalAppend {
         date: String,
@@ -406,6 +412,38 @@ pub enum AgentOp {
         #[serde(default)]
         reason: Option<String>,
     },
+    /// A new animation in `assets/` and, with `place`, where it is shown: words added to a page
+    /// (`append`) or a picture put on a slide (`edit_deck`). `asset` is the path the file would get;
+    /// `place` names it by that, and is told the real one when the name is taken meanwhile. The file
+    /// and its place are one change, which one undo takes back.
+    MakeAnimation {
+        /// `title`, and whatever else is set (`description`, `inputs`, the steps of a run).
+        settings: Map<String, Value>,
+        code: String,
+        /// The picture a run of the program drew; without it the file says it is not drawn yet.
+        #[serde(default)]
+        still: Option<String>,
+        asset: String,
+        #[serde(default)]
+        place: Option<Box<AgentOp>>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A change to an animation: each part that is given takes the old one's place (settings key by
+    /// key, null takes one out). `base` is what the agent read (`animation::version`): a file that
+    /// somebody wrote in since is left as it is.
+    EditAnimation {
+        path: String,
+        base: String,
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        settings: Option<Map<String, Value>>,
+        #[serde(default)]
+        still: Option<String>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
     /// A text file of a Studio written whole (`app/index.html`, `app/app.js`, the manifest, a mini
     /// app's file, a `data/<key>.json`). `page` is the Studio's project page
     /// (`projects/<name>/_project.md`) and `path` the file inside the project's folder. `base` is
@@ -548,11 +586,14 @@ pub enum AgentOp {
         done: bool,
         base: String,
     },
-    /// A comment on a page, signed by the agent.
+    /// A comment on a page, signed by the agent. With `reply_to`, the id of
+    /// a comment there, it is an answer to that one and stands where it does.
     AddComment {
         path: String,
         anchor: Anchor,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_to: Option<String>,
     },
     /// A comment resolved, or opened again.
     ResolveComment {
@@ -641,6 +682,21 @@ pub enum AgentOp {
         headings: Vec<String>,
         #[serde(default)]
         level: Option<u8>,
+        /// Instead of sections: these neighbouring blocks become one page
+        /// called `title`, or go to the end of the page `into`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        blocks: Vec<BlockRef>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
+    },
+    /// A plan for a whole project (the `plan` module). It is always kept for
+    /// the person, in every mode: they tick what they want, and only that is
+    /// made, as one change.
+    #[serde(rename = "organise_project")]
+    Organise {
+        plan: Plan,
     },
 }
 

@@ -24,6 +24,7 @@ import { PointMenu } from "../../../shell/PointMenu";
 import { PagesBar } from "../../pick/PagesBar";
 import { usePageActions } from "../../pick/use-page-actions";
 import { useWorkspace } from "../../workspace/store";
+import { useUnsent, useUnsentAt } from "../../workspace/unsent";
 import { useFrontActions } from "../in-front";
 import { MadeContext } from "../use-membership";
 import { addSubItem } from "./table/sub-moves";
@@ -169,6 +170,8 @@ function Table(props: ViewProps) {
   // With no sort, rows go in order by hand: a drag by the grip, or Alt+↑/↓ on the active row.
   const ordering = canOrder(view, { grouped: grouped !== null, subItems: view.sub_items === true, custom: add !== undefined && !reorder });
   const order = useManualOrder(tag, view, schema, notes, props);
+  /** The row, or the picked rows when it is one of them. */
+  const together = useLatest((path: string): string[] => (selection.picked.paths.has(path) ? selection.chosen.map((n) => n.path) : [path]));
 
   // What is done with a row: its keys, its menu and the bar for picked ones share one set of actions.
   const properties = schema?.properties ?? NO_PROPERTIES;
@@ -185,21 +188,21 @@ function Table(props: ViewProps) {
       pick: selection.api.pick,
       ordering,
       startDrag(event, note) {
-        event.dataTransfer.setData(ORDER_TYPE, note.path);
+        event.dataTransfer.setData(ORDER_TYPE, together.current(note.path).join("\n"));
         event.dataTransfer.effectAllowed = "move";
       },
-      dropRow: order.dropRow,
+      dropRows: order.dropRows,
       openSide: openBeside,
       menu: rowMenu.open,
     }),
-    [selection.api, ordering, order.dropRow, rowMenu.open],
+    [selection.api, ordering, order.dropRows, rowMenu.open, together],
   );
   // The palette's way to the same actions (see tags/commands.ts).
   const activeNote = at ? notes[at.row] : undefined;
   useFrontActions("table", scroller, {
     selectAll: selection.api.selectAll,
     selectGroup: grouped && at && grouped.groupOf[at.row] !== undefined ? () => pickGroup(grouped.groupOf[at.row]!) : undefined,
-    moveRow: ordering && activeNote ? (delta) => order.move(activeNote, delta) : undefined,
+    moveRow: ordering && activeNote ? (delta) => order.move(together.current(activeNote.path), delta) : undefined,
   });
   // A block copied from a spreadsheet pastes at the active cell.
   const onPaste = usePaste({ tag, view, schema, columns, rows: notes, box: grid.box, editing: editing !== null, add });
@@ -207,11 +210,13 @@ function Table(props: ViewProps) {
   const cellDrag = useCellDrag(scroller, grid, range.fillTo);
 
   // The field of the last row: closed, open, or open for one group.
-  const [adding, setAdding] = useState<{ group: string | null; label: string } | true | null>(null);
+  const words = `row ${tag.toLowerCase()} ${view.name}`;
+  const [title, setTitle] = useUnsent(words);
+  const [adding, setAdding, back] = useUnsentAt<{ group: string | null; label: string } | true>(words, title);
   const newPage = useNewPage(props);
   const told = useContext(MadeContext);
   const canAdd = (id: string | null) => groupSpec !== null && groupValues(groupSpec, id, today()) !== null;
-  const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest]);
+  const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest, setAdding]);
   const onNew = (near: number | null) => {
     const id = grouped && near !== null ? grouped.groupOf[near] : undefined;
     if (id !== undefined && canAdd(id)) addTo(id);
@@ -259,9 +264,9 @@ function Table(props: ViewProps) {
     const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
     const note = onGrid && at ? notes[at.row] : undefined;
     if (note && (event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && ordering) {
-      // Alt+↑/↓ moves the row one place; the active cell goes with it.
+      // Alt+↑/↓ moves the row one place, picked rows together; the active cell goes with it.
       event.preventDefault();
-      order.move(note, event.key === "ArrowDown" ? 1 : -1);
+      order.move(together.current(note.path), event.key === "ArrowDown" ? 1 : -1);
       return;
     }
     if (note && ctrl && event.key.toLowerCase() === "d") {
@@ -321,7 +326,7 @@ function Table(props: ViewProps) {
         >
           <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} drag={columnDrag} />
           {itemCount === 0 ? (
-            <Empty filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
+            <Empty tag={tag} filtered={(view.filter?.length ?? 0) > 0} searched={props.searched === true} custom={label !== undefined} />
           ) : (
             <Body
               notes={notes}
@@ -349,6 +354,9 @@ function Table(props: ViewProps) {
             />
           )}
           <NewRow
+            title={title}
+            setTitle={setTitle}
+            back={back}
             footRef={foot}
             into={add ? (label ?? tag) : `#${tag}`}
             tagged={!add}
@@ -373,7 +381,7 @@ function Table(props: ViewProps) {
             label="Options for the groups"
             onClose={() => setMenuAt(null)}
             items={[
-              { label: "Collapse all groups", hint: "Ctrl+Shift+↑", onSelect: () => grouped.setAll(true) },
+              { label: "Collapse all groups", onSelect: () => grouped.setAll(true) },
               { label: "Expand all groups", hint: "Ctrl+Shift+↓", onSelect: () => grouped.setAll(false) },
             ]}
           />

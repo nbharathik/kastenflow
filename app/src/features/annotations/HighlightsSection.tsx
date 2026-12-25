@@ -11,7 +11,9 @@ import type { HighlightColor } from "../../lib/vault/source-types";
 import { giveFocus } from "../../ui/place";
 import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
+import { ErrorLine } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
+import { Wait } from "../../ui/Wait";
 import { colorOf } from "../sources/colors";
 import { brief } from "./brief";
 import { ColorFilter, HighlightRow, LONG_ROW, MANY_ROWS } from "./HighlightRow";
@@ -26,7 +28,7 @@ interface Props {
 
 const NO_COLORS: ReadonlySet<HighlightColor> = new Set();
 
-export function HighlightsSection({ model, editor, ready }: Props) {
+export function HighlightsList({ model, editor, ready }: Props) {
   const words = useSelectedWords(editor, ready, MOST_HIGHLIGHT);
   const { placed, error } = model;
   const [only, setOnly] = useState(NO_COLORS);
@@ -68,17 +70,14 @@ export function HighlightsSection({ model, editor, ready }: Props) {
   const long = ids.length > MANY_ROWS;
 
   return (
-    <section className="kasten-panel-section" aria-label="Highlights">
-      <h3 className="kasten-panel-label">
-        <span>
-          Highlights <span className="kasten-panel-count">{all.length}</span>
-        </span>
+    <>
+      <div className="kasten-text-hl-filter">
         <ColorFilter colors={colors} only={only} onOnly={setOnly} />
-      </h3>
+      </div>
       {error ? (
-        <p className="kasten-panel-empty">The highlights could not be read: {error}</p>
+        <ErrorLine message={`The highlights could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />
       ) : !placed ? (
-        <p className="kasten-panel-empty">Reading the highlights…</p>
+        <Wait className="kasten-panel-empty" label="Reading the highlights" />
       ) : all.length === 0 ? (
         <p className="kasten-panel-empty">Select words on this page to highlight them.</p>
       ) : ids.length === 0 ? (
@@ -94,6 +93,6 @@ export function HighlightsSection({ model, editor, ready }: Props) {
           )}
         </RowList>
       )}
-    </section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 // What the hub's component tests share: a fake vault client that answers with
 // a list of project summaries, and the window's stores put back to a clean start.
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import type { ProjectStateChange, ProjectSummary } from "../../../lib/vault/project-types";
@@ -79,6 +79,19 @@ export async function mountHub(name: "Project gallery" | "Project list" = "Proje
 export const cardOf = (title: string): HTMLElement => screen.getByRole("button", { name: `Open ${title}` }).closest("li")!;
 /** The titles of the cards shown, in order. */
 export const titles = (): string[] => screen.getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label")!.slice("Open ".length));
+
+/** Opens the filter button's menu. */
+export function openFilters(): HTMLElement {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  return screen.getByRole("menu", { name: "Filter" });
+}
+/** Turns a filter on as a person does: the button, the filter, the choice. */
+export function filterBy(filter: string, choice: string | RegExp): void {
+  fireEvent.click(within(openFilters()).getByRole("menuitem", { name: new RegExp(`^${filter}`) }));
+  fireEvent.click(within(screen.getByRole("listbox", { name: filter })).getByRole("option", { name: choice }));
+}
+/** Turns the archive on or off, which is a switch in the menu. */
+export const switchArchived = (): void => void fireEvent.click(within(openFilters()).getByRole("menuitemcheckbox", { name: /^Archived/ }));
 
 /** The list, its rows (not the headers of its groups) and their titles, in order. */
 export const theList = (): HTMLElement => screen.getByRole("grid", { name: "Project list" });

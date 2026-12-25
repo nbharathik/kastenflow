@@ -2,7 +2,7 @@
 //! told to list the skills and follow the active ones. So what an agent does
 //! to one waits for the person in every mode, Autonomous too, whichever tool
 //! makes the change (an append, a block edit, a property, a tag, a new page, a
-//! copy, a template that carries the tag, an undo). Nothing an agent wrote is
+//! copy, a template that carries the tag, the trash, an undo). Nothing an agent wrote is
 //! followed as a skill until a person has said yes to it. The same change on
 //! an ordinary page is judged as it always was.
 
@@ -31,6 +31,16 @@ impl Kasten {
         self.vault.read(path).is_ok_and(|note| {
             note.meta.kind != "template" && note.meta.tags.iter().any(|t| is_skill_tag(t))
         })
+    }
+
+    /// Whether the note at `path` or a sub-page of it, which goes where it goes, is a skill.
+    fn holds_a_skill(&self, path: &str) -> Result<bool> {
+        let notes = self.list()?;
+        Ok(notes.iter().find(|n| n.path == path).is_some_and(|root| {
+            crate::moving::subtree(&notes, root)
+                .iter()
+                .any(|n| self.is_skill_page(&n.path))
+        }))
     }
 
     /// Whether what starts from the template `name` is a skill.
@@ -90,6 +100,7 @@ impl Kasten {
                 crate::journal_path::journal_path_in(&self.vault, project.as_deref(), date)
                     .is_ok_and(|path| self.is_skill_page(&path))
             }
+            AgentOp::Trash { path, .. } => self.holds_a_skill(path)?,
             AgentOp::UndoSession { session } => self.undo_changes_a_skill(session)?,
             AgentOp::CreateProject {
                 title,
@@ -104,8 +115,10 @@ impl Kasten {
             | AgentOp::SetProjectState { path, .. }
             | AgentOp::SetTask { path, .. }
             | AgentOp::DuplicateNote { path }
-            | AgentOp::Rename { path, .. }
-            | AgentOp::SplitPage { path, .. } => self.is_skill_page(path),
+            | AgentOp::Rename { path, .. } => self.is_skill_page(path),
+            AgentOp::SplitPage { path, into, .. } => {
+                self.is_skill_page(path) || into.as_ref().is_some_and(|p| self.is_skill_page(p))
+            }
             AgentOp::MergeNotes { into, from } => {
                 self.is_skill_page(into) || from.iter().any(|path| self.is_skill_page(path))
             }

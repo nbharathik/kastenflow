@@ -1573,6 +1573,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -7852,6 +7859,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -13083,6 +13097,17 @@
                 "string",
                 "null"
               ]
+            },
+            "talkDay": {
+              "description": "The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TalkDay"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -13213,6 +13238,94 @@
           "required": [
             "family",
             "src"
+          ]
+        },
+        "TalkDay": {
+          "description": "The day the deck is given as a talk.",
+          "type": "object",
+          "properties": {
+            "day": {
+              "description": "`YYYY-MM-DD`, as the calendar of the place says.",
+              "type": "string"
+            },
+            "time": {
+              "description": "When it starts, `HH:MM` on 24 hours.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "description": "How many minutes there are for it.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "place": {
+              "description": "Where it is given: a room, a town, a link.",
+              "type": "string"
+            },
+            "audience": {
+              "description": "Whom it is given to.",
+              "type": "string"
+            },
+            "first": {
+              "description": "For a talk that is given again: the id of the deck it was given from first. The decks that name one id are one talk.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handIn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandIn"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "day"
+          ]
+        },
+        "HandIn": {
+          "description": "A file of the deck that somebody asked for, and what became of it.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "description": "The name asked for, with its ending: `.pdf` or `.pptx`.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The last day to hand it in, `YYYY-MM-DD`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "at": {
+              "description": "When the file was made, as an ISO time in UTC; absent until it was.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mark": {
+              "description": "What the deck was when the file was made, to tell later whether it changed. The host's own words.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "file"
           ]
         },
         "ArchivedSlide": {
@@ -14407,6 +14520,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -21425,6 +21545,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -27413,6 +27540,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -33589,6 +33723,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -39280,6 +39421,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -44921,6 +45069,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -46862,6 +47017,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -52386,7 +52548,7 @@
   },
   {
     "name": "set_cells",
-    "about": "Put words in a block of cells of a table. `cells` is a list of rows, each a list of {text} or {markdown} values, and `at` is the row and column of the first, counted from 0. Markdown keeps the cell's alignment and insets; a value with neither is skipped. When the values reach past the table, rows and columns are added at the bottom and right (`grow`, on by default) as big as the last ones, and the box grows with them while it stays on the slide. A value on a place a merged cell covers is refused unless empty, and so is a block that takes in only part of a merged cell. Returns the table's rows and columns.",
+    "about": "Put words in a block of cells of a table. `cells` is a list of rows, each a list of {text} or {markdown} values, and `at` is the row and column of the first, counted from 0. Markdown keeps the cell's alignment and insets; a value with neither is skipped. When the values reach past the table, rows and columns are added at the bottom and right (`grow`, on by default) as big as the last ones, and the box grows with them while it stays on the slide; it also grows when the words need more room than its rows have. A value on a place a merged cell covers is refused unless empty, and so is a block that takes in only part of a merged cell. Returns the table's rows and columns.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SetCells",

@@ -51,10 +51,12 @@ export interface PageHeaderProps {
   onDate?: (day: string | null) => void;
   /** The day weeks start on, for dates such as "next week". */
   weekStart?: () => number;
+  /** Whether wrong words are marked in the title, as they are in the text. */
+  spellCheck?: boolean;
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, mayFocusTitle, customize, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
+export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, mayFocusTitle, customize, place, onAddProperty, fresh, files, date, onDate, weekStart, spellCheck = true }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
   const [customizing, setCustomizing] = useState(false);
@@ -64,17 +66,30 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
   const glyph = iconGlyph(meta.icon);
   // One of the app's line icons ("icon:project"), drawn; else the emoji.
   const line = lineIconName(glyph);
+  // A button that goes as it is pressed hands the focus to the one that takes its place.
+  const header = useRef<HTMLElement>(null);
+  const next = useRef<string | null>(null);
+  const swap = (key: "icon" | "cover", value: string | null, to: string) => {
+    next.current = to;
+    onChange(key, value);
+  };
+  useLayoutEffect(() => {
+    const button = next.current && header.current?.querySelector<HTMLElement>(`[aria-label="${next.current}"]`);
+    if (!button) return;
+    next.current = null;
+    button.focus({ preventScroll: true });
+  });
   const classes = ["kasten-page-header", background ? "has-cover" : "", glyph ? "has-icon" : "", fresh ? "is-fresh" : ""].filter(Boolean);
 
   return (
-    <header className={classes.join(" ")}>
+    <header ref={header} className={classes.join(" ")}>
       {background && (
         <div className="kasten-page-cover" style={{ background }}>
           <div className="kasten-page-cover-actions">
             <button type="button" aria-label="Change cover" title="Change cover" onClick={() => setPicker("cover")}>
               <Icon name="image" className="size-4" />
             </button>
-            <button type="button" aria-label="Remove cover" title="Remove cover" onClick={() => onChange("cover", null)}>
+            <button type="button" aria-label="Remove cover" title="Remove cover" onClick={() => swap("cover", null, "Add cover")}>
               <Icon name="close" className="size-4" />
             </button>
           </div>
@@ -85,7 +100,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
                 setPicker(null);
               }}
               onRemove={() => {
-                onChange("cover", null);
+                swap("cover", null, "Add cover");
                 setPicker(null);
               }}
               onClose={() => setPicker(null)}
@@ -107,7 +122,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
                   setPicker(null);
                 }}
                 onRemove={() => {
-                  onChange("icon", null);
+                  swap("icon", null, "Add icon");
                   setPicker(null);
                 }}
                 onClose={() => setPicker(null)}
@@ -117,12 +132,12 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
         )}
         <div className={`kasten-page-controls${customizing ? " is-open" : ""}`}>
           {!glyph && (
-            <button type="button" onClick={() => onChange("icon", randomEmoji())}>
+            <button type="button" aria-label="Add icon" onClick={() => swap("icon", randomEmoji(), "Change icon")}>
               <Icon name="smile" className="size-3.5" /> Add icon
             </button>
           )}
           {!background && (
-            <button type="button" onClick={() => onChange("cover", randomCover())}>
+            <button type="button" aria-label="Add cover" onClick={() => swap("cover", randomCover(), "Change cover")}>
               <Icon name="image" className="size-3.5" /> Add cover
             </button>
           )}
@@ -157,6 +172,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
               mayFocus={mayFocusTitle}
               onDate={onDate}
               weekStart={weekStart}
+              spellCheck={spellCheck}
             />
           </h1>
           {date && (
@@ -190,13 +206,14 @@ interface TitleFieldProps {
   mayFocus?: (title: HTMLElement) => boolean;
   onDate?: (day: string | null) => void;
   weekStart?: () => number;
+  spellCheck?: boolean;
 }
 
 /** Webviews that size a text area to its text themselves (CSS
  * `field-sizing: content`), with no layout forced from script. */
 const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
-function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, mayFocus, onDate, weekStart }: TitleFieldProps) {
+function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, mayFocus, onDate, weekStart, spellCheck }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const opening = useNews();
   useEffect(() => {
@@ -257,7 +274,7 @@ function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoF
       className="kasten-page-title"
       placeholder="Untitled"
       aria-label="Page title"
-      spellCheck
+      spellCheck={spellCheck}
       readOnly={readOnly}
       value={value}
       onChange={(event) => {

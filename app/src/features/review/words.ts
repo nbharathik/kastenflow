@@ -2,12 +2,13 @@
 // wrote for it, and a steady colour for each agent client.
 
 import type { AgentOp, Proposal } from "../../lib/vault/types";
+import { count } from "../../lib/count";
+import { planFacts } from "../organise/proposal";
 
 const quote = (value: unknown) => `“${String(value ?? "")}”`;
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-/** "1 change", "3 changes". */
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export { count };
 
 /** "a", "a and b", "a, b and c". */
 function joinAnd(items: string[]): string {
@@ -79,6 +80,12 @@ export function opWords(op: AgentOp): string {
       return sentence(String(op.summary ?? "")) || "Change the diagram";
     case "edit_deck":
       return sentence(String(op.summary ?? "")) || "Change the deck";
+    case "make_animation": {
+      const title = quote((op.settings as { title?: unknown } | undefined)?.title);
+      return op.place ? `Make the animation ${title} and place it` : `Make the animation ${title}`;
+    }
+    case "edit_animation":
+      return op.code ? "Change the program of the animation" : "Change the animation";
     case "create_deck":
       return `Create the deck ${quote(op.title)}`;
     case "edit":
@@ -100,6 +107,10 @@ export function opWords(op: AgentOp): string {
       return `Make a section ${quote(op.label)}`;
     case "batch":
       return `Make ${count(Array.isArray(op.ops) ? op.ops.length : 0, "change")} together, or none`;
+    case "organise_project": {
+      const { project, changes } = planFacts(op);
+      return `A plan for the project ${quote(project)}: ${count(changes, "change")}`;
+    }
     case "set_parent":
       return op.parent ? "Put inside another page" : "Take out of its page";
     case "reorder_children":
@@ -130,6 +141,8 @@ export function opWords(op: AgentOp): string {
     case "merge_notes":
       return `Merge ${count(strings(op.from).length, "note")} into this one`;
     case "split_page": {
+      const n = Array.isArray(op.blocks) ? op.blocks.length : 0;
+      if (n) return op.into ? `Move ${count(n, "block")} to the end of another page` : `Move ${count(n, "block")} to a new page ${quote(op.title)}`;
       const headings = strings(op.headings);
       return headings.length ? `Split off ${joinAnd(headings.map(quote))} as sub-pages` : "Split into sub-pages at its headings";
     }
@@ -146,7 +159,7 @@ export function opWords(op: AgentOp): string {
     case "set_task":
       return op.done === false ? "Untick a to-do" : "Tick a to-do";
     case "add_comment":
-      return `Comment: ${quote(op.text)}`;
+      return `${op.reply_to ? "Answer a comment" : "Comment"}: ${quote(op.text)}`;
     case "resolve_comment":
       return op.resolved === false ? "Open a comment again" : "Resolve a comment";
     case "create_collection":

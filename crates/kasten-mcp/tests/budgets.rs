@@ -20,7 +20,7 @@ const TOOL_SCHEMA_BUDGET: usize = 9_000;
 const SCHEMA_SUM_BUDGET: usize = 61_900;
 /// The tools that are not slide tools, as the list is pinned: the slide tools and the one that makes a deck from a note
 /// come on top.
-const PINNED_TOOLS: usize = 113;
+const PINNED_TOOLS: usize = 115;
 
 /// A server for a vault with every plugin on, and the answer of its `tools/list`.
 fn everything_on() -> (common::TempDir, Client, Value) {
@@ -74,7 +74,9 @@ fn the_whole_tool_list_does_not_grow() {
 #[test]
 fn the_note_tool_schemas_stay_inside_their_budgets_and_the_tool_count_is_pinned() {
     let all = specs();
-    let decks = slides_core::agent::tools();
+    // An animation is put on a slide with `animation`, so that deck tool is not listed.
+    let mut decks = slides_core::agent::tools();
+    decks.retain(|tool| tool.name != "place_animation");
     assert_eq!(
         all.len(),
         PINNED_TOOLS + decks.len() + 1,

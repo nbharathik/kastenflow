@@ -54,6 +54,15 @@ impl Reply {
         }))
     }
 
+    /// Not now: KastenFlow is busy with this clip or with others like it. The
+    /// extension keeps it, and need not hold back the clips behind it.
+    pub fn keeping(why: &str) -> Reply {
+        Reply {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            body: json!({ "error": why, "keeping": true }),
+        }
+    }
+
     pub fn no(status: StatusCode, why: impl Into<String>) -> Reply {
         Reply {
             status,
@@ -161,7 +170,7 @@ pub(super) fn target_of(body: Option<TargetBody>) -> Result<Target, Reply> {
         },
         "page" if wants(&[&body.project]) => match body.path {
             Some(path)
-                if path.ends_with(".md")
+                if kasten_core::note_name::is_note(&path)
                     && !path.contains(['\\', '\0'])
                     && !path.contains("..") =>
             {
@@ -237,8 +246,9 @@ pub(super) fn vault(shared: &Shared) -> Result<std::sync::Arc<Kasten>, Reply> {
 }
 
 /// Where a capture can go: the inbox, the projects and the pages touched
-/// lately, by name and path only (never a word of a note's text).
-pub(super) fn targets(shared: &Shared) -> Reply {
+/// lately, by name and path only (never a word of a note's text). With
+/// `wanted`, the pages whose title has all of its words, or the one at that path.
+pub(super) fn targets(shared: &Shared, wanted: Option<&str>) -> Reply {
     let kasten = match vault(shared) {
         Ok(kasten) => kasten,
         Err(reply) => return reply,
@@ -259,6 +269,13 @@ pub(super) fn targets(shared: &Shared) -> Reply {
         .iter()
         .filter(|n| matches!(n.kind.as_str(), "page" | "card"))
         .collect();
+    if let Some(wanted) = wanted {
+        let words = wanted.to_lowercase();
+        pages.retain(|n| {
+            let title = n.title.to_lowercase();
+            n.path == wanted || words.split_whitespace().all(|word| title.contains(word))
+        });
+    }
     pages.sort_by(|a, b| {
         b.modified
             .cmp(&a.modified)
@@ -376,12 +393,7 @@ pub(super) fn capture(shared: &Shared, clip: Option<&str>, body: &[u8], keep: Ke
         Seen::New => {}
         Seen::Kept(answer) => return Reply::ok(answer),
         Seen::Now => {
-            // Said of this clip alone: "too many requests" would have the
-            // browser hold back the clips after it as well.
-            return Reply::no(
-                StatusCode::CONFLICT,
-                "KastenFlow is still keeping that. Try again in a minute",
-            );
+            return Reply::keeping("KastenFlow is still keeping that. Try again in a minute");
         }
     }
     // Whatever goes wrong inside, the clip is not taken for one that is still being kept.

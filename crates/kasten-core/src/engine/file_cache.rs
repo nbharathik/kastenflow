@@ -51,10 +51,20 @@ pub(crate) struct DeckFacts {
     /// The deck's title, else the file's name without `.deck`.
     pub title: String,
     pub slides: usize,
+    /// It is the deck of kept slides.
+    pub kept: bool,
     /// Why the deck cannot be opened, when it cannot.
     pub problem: Option<String>,
     /// The pictures of each slide and of the theme; none when the text could not be read.
     pub images: Option<DeckImages>,
+}
+
+/// What picture usage needs to know about an animation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AnimationFacts {
+    pub title: String,
+    /// The files of `assets/` its inputs name, sorted and without repeats.
+    pub files: Vec<String>,
 }
 
 pub(super) struct Entry<T> {
@@ -76,6 +86,8 @@ pub(super) struct FileCache {
     decks: HashMap<String, Entry<DeckFacts>>,
     notes: HashMap<String, Entry<NoteRefs>>,
     latex: HashMap<String, Entry<LatexFacts>>,
+    /// The animations of `assets/` (engine/asset_usage.rs).
+    pub(super) animations: HashMap<String, Entry<AnimationFacts>>,
     /// The tags' files (engine/schema_cache.rs).
     pub(super) schemas: HashMap<String, Entry<TagSchema>>,
     /// Counts the changes that forgot paths, so a parse that raced one is not kept.
@@ -130,6 +142,7 @@ fn parse_deck(kasten: &Kasten, path: &str) -> DeckFacts {
             return DeckFacts {
                 title: stem(path, ".deck"),
                 slides: 0,
+                kept: false,
                 problem: Some(err.to_string()),
                 images: None,
             };
@@ -143,12 +156,14 @@ fn parse_deck(kasten: &Kasten, path: &str) -> DeckFacts {
                 .filter(|t| !t.trim().is_empty())
                 .unwrap_or_else(|| stem(path, ".deck")),
             slides: head.slides,
+            kept: head.kept,
             problem: None,
             images,
         },
         Err(err) => DeckFacts {
             title: stem(path, ".deck"),
             slides: 0,
+            kept: false,
             problem: Some(err.to_string()),
             images,
         },
@@ -182,6 +197,7 @@ impl Kasten {
             cache.decks.remove(path);
             cache.notes.remove(path);
             cache.latex.remove(path);
+            cache.animations.remove(path);
             cache.schemas.remove(path);
         }
     }
@@ -195,6 +211,7 @@ impl Kasten {
         cache.decks.clear();
         cache.notes.clear();
         cache.latex.clear();
+        cache.animations.clear();
         cache.schemas.clear();
     }
 

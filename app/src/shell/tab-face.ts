@@ -14,6 +14,7 @@ import { whereIfShared } from "../features/workspace/where";
 import { withoutPageEnding } from "../lib/vault/note-name";
 import type { BoardInfo, DeckInfo, NoteMeta, SourceInfo } from "../lib/vault/types";
 import { viewById } from "../plugins/contributions";
+import { faceWithout } from "../plugins/off";
 import { lineIcon } from "../ui/glyph";
 import { findNav } from "./nav";
 
@@ -61,6 +62,8 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   }
   if (place.view === "reviews") return { icon: lineIcon("calendar-check"), title: place.path ? reviewName(place.path, notes) : "Reviews" };
   const nav = findNav(place.view);
+  const without = nav ? null : faceWithout(place.view, place.path);
+  if (without) return { icon: lineIcon(without.icon), title: without.title };
   return { icon: lineIcon(nav?.icon ?? "page"), title: nav?.label ?? place.view };
 }
 

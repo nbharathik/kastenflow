@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../../ui/Button";
 import { useDelayed } from "../../../ui/useDelayed";
+import { Words } from "../../../ui/Words";
 import { openChatGptSignIn } from "../actions";
 import { useChat } from "../store";
 import type { FoundHere as Found } from "../types";
@@ -53,7 +54,7 @@ async function use(one: Found, thread: string): Promise<void> {
   const agent = one.provider ?? "";
   // An agent installed since the list was read is not known as such yet.
   if (!chat.providers?.some((p) => p.name === agent && p.hasKey)) await chat.loadProviders();
-  if (!useChat.getState().providers?.some((p) => p.name === agent && p.hasKey)) throw new Error(`${one.label} was found, but could not be used. Look under Agents in Settings.`);
+  if (!useChat.getState().providers?.some((p) => p.name === agent && p.hasKey)) throw new Error(`${one.label} was found, but could not be used. Look under AI agents in Settings.`);
   chat.choose(thread, agent, null);
 }
 
@@ -107,7 +108,7 @@ function FoundRow({ one, thread, onUsed, again }: { one: Found; thread: string; 
       </span>
       {!empty && (
         <Button size="sm" disabled={busy} aria-label={`Use ${name}`} onClick={() => void press()}>
-          {busy ? "Setting up…" : "Use this"}
+          <Words room="Setting up…">{busy ? "Setting up…" : "Use this"}</Words>
         </Button>
       )}
       {empty && <NoModelYet one={one} again={again} />}

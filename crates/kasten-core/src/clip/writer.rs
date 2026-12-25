@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 
-use super::escape::{BREAK, code_block, code_span, line, paragraph, target, text as words};
+use super::escape::{BREAK, EDGE, code_block, code_span, line, paragraph, target, text as words};
 use super::html::{Element, Node};
 use super::one_line;
 
@@ -29,6 +29,26 @@ pub(crate) struct Writer<'a> {
     full: Cell<bool>,
     /// How many quotes are around what is written now.
     quotes: Cell<usize>,
+    /// And how many lists.
+    lists: Cell<usize>,
+}
+
+/// Kept as blocks of their own inside a list's item.
+const IN_ITEM: [&str; 6] = ["ul", "ol", "pre", "blockquote", "table", "figure"];
+
+/// Where the parts of a list's item go.
+struct Item {
+    /// What stands before the item, and before what is in it.
+    indent: String,
+    deeper: String,
+    /// How long the start of the line was before the item's own marker.
+    before: usize,
+    /// The last part was a block: a blank line comes after it.
+    after_block: bool,
+}
+
+fn holds(e: &Element, wanted: &dyn Fn(&str) -> bool) -> bool {
+    e.find(&|inside| wanted(&inside.name)).is_some()
 }
 
 fn is_block(name: &str) -> bool {
@@ -74,6 +94,7 @@ impl<'a> Writer<'a> {
             room: Cell::new(most),
             full: Cell::new(false),
             quotes: Cell::new(0),
+            lists: Cell::new(0),
         }
     }
 
@@ -122,6 +143,11 @@ impl<'a> Writer<'a> {
                     flush(&mut run, &mut out);
                     out.extend(self.block(e));
                 }
+                // An element of the site's own around whole paragraphs.
+                Node::Element(e) if e.name != "a" && holds(e, &is_block) => {
+                    flush(&mut run, &mut out);
+                    out.extend(self.blocks(&e.children));
+                }
                 other => run.push(other),
             }
         }
@@ -149,7 +175,7 @@ impl<'a> Writer<'a> {
             }
             "ul" | "ol" => {
                 let mut lines = Vec::new();
-                self.list(e, "", 1, &mut String::new(), &mut lines);
+                self.list(e, "", &mut String::new(), &mut lines);
                 if lines.is_empty() {
                     Vec::new()
                 } else {
@@ -192,7 +218,7 @@ impl<'a> Writer<'a> {
                 self.kept(code_block(code, lang))
             }
             "hr" => self.kept("---".to_owned()),
-            "table" => self.table(e).into_iter().collect(),
+            "table" => self.table(e),
             "figcaption" => self.wrapped(e, "*"),
             "dt" => self.wrapped(e, "**"),
             _ => self.blocks(&e.children),
@@ -215,126 +241,237 @@ impl<'a> Writer<'a> {
 
     /// Inline content on one line, for a heading or a table's cell.
     fn one_line(&self, nodes: &[Node]) -> String {
-        line(&tidy(&self.inline(nodes)).replace('\n', " "))
+        line(&one_line(&tidy(&self.inline(nodes))))
+    }
+
+    /// Writes what the item of a list holds: its text, and the lists, code and
+    /// tables in it, however many elements are around them. `lead` is what the
+    /// next line starts with while the item has none yet.
+    fn item(&self, nodes: &[Node], at: &mut Item, lead: &mut String, out: &mut Vec<String>) {
+        let mut run: Vec<&Node> = Vec::new();
+        for node in nodes {
+            match node {
+                Node::Element(e) if self.skipped(e) => {}
+                Node::Element(e) if matches!(e.name.as_str(), "ul" | "ol") => {
+                    self.words_in_item(&mut run, at, lead, out);
+                    self.list_in_item(e, at, lead, out);
+                }
+                Node::Element(e) if IN_ITEM.contains(&e.name.as_str()) => {
+                    self.words_in_item(&mut run, at, lead, out);
+                    for block in self.block(e) {
+                        self.part(&block, true, at, lead, out);
+                    }
+                }
+                Node::Element(e) if e.name != "a" && holds(e, &|name| IN_ITEM.contains(&name)) => {
+                    self.words_in_item(&mut run, at, lead, out);
+                    self.item(&e.children, at, lead, out);
+                }
+                other => run.push(other),
+            }
+        }
+        self.words_in_item(&mut run, at, lead, out);
+    }
+
+    fn words_in_item(
+        &self,
+        run: &mut Vec<&Node>,
+        at: &mut Item,
+        lead: &mut String,
+        out: &mut Vec<String>,
+    ) {
+        let text = self.paragraph(run);
+        run.clear();
+        if !text.is_empty() {
+            self.part(&text, false, at, lead, out);
+        }
+    }
+
+    /// Adds the text or the block `text` to an item, when there is room.
+    fn part(
+        &self,
+        text: &str,
+        is_block: bool,
+        at: &mut Item,
+        lead: &mut String,
+        out: &mut Vec<String>,
+    ) {
+        let deeper = &at.deeper;
+        let breaks = text.matches('\n').count();
+        // A block took the room for itself already.
+        let size = if is_block { 0 } else { text.len() };
+        if !self.takes(size + lead.len() + deeper.len() * (breaks + 1), breaks + 2) {
+            return;
+        }
+        if lead.is_empty() {
+            // Without a line between, the words beside code, a quote or a table would belong to it.
+            if is_block || at.after_block {
+                out.push(String::new());
+            }
+            lead.push_str(deeper);
+        }
+        let text = text.replace('\n', &format!("\n{deeper}"));
+        out.push(format!("{}{text}", std::mem::take(lead)));
+        at.after_block = is_block;
+    }
+
+    fn list_in_item(
+        &self,
+        list: &Element,
+        at: &mut Item,
+        lead: &mut String,
+        out: &mut Vec<String>,
+    ) {
+        let apart = lead.is_empty() && at.after_block;
+        if apart {
+            out.push(String::new());
+        }
+        let had = out.len();
+        if self.lists.get() < DEEPEST {
+            self.list(list, &at.deeper, lead, out);
+        } else {
+            // Its items go on as items of the list it is in.
+            lead.truncate(at.before);
+            self.list(list, &at.indent, lead, out);
+        }
+        if out.len() > had {
+            at.after_block = false;
+        } else if apart {
+            out.pop();
+        }
     }
 
     /// The lines of a list, each item on one with its nested lists indented
     /// under it, added to `out`. `lead` is what the next line starts with when
     /// it already starts an item: a list can be the first thing in one.
-    fn list(
-        &self,
-        list: &Element,
-        indent: &str,
-        level: usize,
-        lead: &mut String,
-        out: &mut Vec<String>,
-    ) {
-        let mut n = 0;
-        for item in list.children.iter().filter_map(|c| match c {
+    fn list(&self, list: &Element, indent: &str, lead: &mut String, out: &mut Vec<String>) {
+        let ordered = list.name == "ol";
+        // Markdown counts from 0 up to nine digits.
+        let first = list
+            .attr("start")
+            .and_then(|start| start.trim().parse::<u32>().ok())
+            .filter(|start| *start < 100_000_000)
+            .unwrap_or(1);
+        let items = list.children.iter().filter_map(|c| match c {
             Node::Element(e) if e.name == "li" => Some(e),
             _ => None,
-        }) {
+        });
+        self.lists.set(self.lists.get() + 1);
+        for (n, item) in (first..).zip(items) {
             if self.is_full() {
-                return;
+                break;
             }
-            n += 1;
-            let marker = if list.name == "ol" {
+            let marker = if ordered {
                 format!("{n}. ")
             } else {
                 "- ".to_owned()
             };
-            let before = lead.len();
+            let mut at = Item {
+                indent: indent.to_owned(),
+                deeper: format!("{indent}{}", " ".repeat(marker.len())),
+                before: lead.len(),
+                after_block: false,
+            };
             if lead.is_empty() {
                 lead.push_str(indent);
             }
             lead.push_str(&marker);
-            let deeper = format!("{indent}{}", " ".repeat(marker.len()));
-            let mut inline: Vec<&Node> = Vec::new();
-            let write = |inline: &mut Vec<&Node>, lead: &mut String, out: &mut Vec<String>| {
-                let text = self.paragraph(inline);
-                inline.clear();
-                if text.is_empty() {
-                    return;
-                }
-                let start = if lead.is_empty() {
-                    deeper.clone()
-                } else {
-                    std::mem::take(lead)
-                };
-                let line = format!("{start}{}", text.replace('\n', &format!("\n{deeper}")));
-                if self.fits(&line) {
-                    out.push(line);
-                }
-            };
-            for child in &item.children {
-                match child {
-                    Node::Element(e) if matches!(e.name.as_str(), "ul" | "ol") => {
-                        write(&mut inline, lead, out);
-                        if level < DEEPEST {
-                            self.list(e, &deeper, level + 1, lead, out);
-                        } else {
-                            // Its items go on as items of this list.
-                            lead.truncate(before);
-                            self.list(e, indent, level, lead, out);
-                        }
-                    }
-                    Node::Element(e) if self.skipped(e) => {}
-                    other => inline.push(other),
-                }
-            }
-            write(&mut inline, lead, out);
+            self.item(&item.children, &mut at, lead, out);
             // An item with nothing in it is left out.
-            lead.truncate(before);
+            lead.truncate(at.before);
         }
+        self.lists.set(self.lists.get() - 1);
     }
 
-    fn table(&self, table: &Element) -> Option<String> {
-        let mut rows: Vec<Vec<String>> = Vec::new();
-        let mut collect = |e: &Element| {
-            let cells: Vec<String> = e
-                .children
-                .iter()
-                .filter_map(|c| match c {
-                    Node::Element(cell) if matches!(cell.name.as_str(), "td" | "th") => {
-                        Some(in_cell(&self.one_line(&cell.children)))
-                    }
-                    _ => None,
-                })
-                .collect();
-            if !cells.is_empty() {
-                rows.push(cells);
-            }
-        };
+    /// The rows of a table, not those of a table in one of its cells.
+    fn rows(table: &Element) -> Vec<&Element> {
+        let mut rows = Vec::new();
         for child in &table.children {
             if let Node::Element(e) = child {
                 match e.name.as_str() {
-                    "tr" => collect(e),
-                    "thead" | "tbody" | "tfoot" => e.children.iter().for_each(|c| {
-                        if let Node::Element(r) = c
-                            && r.name == "tr"
-                        {
-                            collect(r);
-                        }
-                    }),
+                    "tr" => rows.push(e),
+                    "thead" | "tbody" | "tfoot" => {
+                        rows.extend(e.children.iter().filter_map(|c| match c {
+                            Node::Element(r) if r.name == "tr" => Some(r),
+                            _ => None,
+                        }));
+                    }
                     _ => {}
                 }
             }
         }
-        let width = rows.iter().map(Vec::len).max()?;
+        rows
+    }
+
+    fn table(&self, table: &Element) -> Vec<String> {
+        let rows: Vec<Vec<&Element>> = Self::rows(table)
+            .into_iter()
+            .map(|row| {
+                row.children
+                    .iter()
+                    .filter_map(|c| match c {
+                        Node::Element(e) if matches!(e.name.as_str(), "td" | "th") => Some(e),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .collect();
+        // Older pages are laid out with tables: what is in those is the page.
+        let layout = table.attr("role") == Some("presentation")
+            || rows
+                .iter()
+                .flatten()
+                .any(|cell| holds(cell, &|name| name == "table"));
+        if layout {
+            return rows
+                .iter()
+                .flatten()
+                .flat_map(|cell| self.blocks(&cell.children))
+                .collect();
+        }
+        let mut lines: Vec<Vec<String>> = Vec::new();
+        for row in &rows {
+            let mut line = Vec::new();
+            for cell in row {
+                // A cell over several columns keeps those after it in their own.
+                let wide = cell
+                    .attr("colspan")
+                    .and_then(|n| n.trim().parse::<usize>().ok());
+                let text = in_cell(&self.one_line(&cell.children));
+                if !self.takes(text.len() + 3 * wide.unwrap_or(1).clamp(1, 50), 0) {
+                    return Vec::new();
+                }
+                line.push(text);
+                line.resize(
+                    line.len() + wide.unwrap_or(1).clamp(1, 50) - 1,
+                    String::new(),
+                );
+            }
+            if !line.is_empty() {
+                lines.push(line);
+            }
+        }
+        let caption = table.children.iter().find_map(|c| match c {
+            Node::Element(e) if e.name == "caption" => Some(self.wrapped(e, "*")),
+            _ => None,
+        });
+        let mut out = caption.unwrap_or_default();
+        let Some(width) = lines.iter().map(Vec::len).max() else {
+            return out;
+        };
         let line = |cells: &[String]| {
             let mut all: Vec<&str> = cells.iter().map(String::as_str).collect();
             all.resize(width, "");
             format!("| {} |", all.join(" | "))
         };
         // Short rows are filled up: asked before they are written.
-        let fits =
-            |r: &[String]| self.takes(r.iter().map(String::len).sum::<usize>() + 3 * width, 1);
-        if !fits(&rows[0]) || !self.takes(6 * width, 1) {
-            return None;
+        let fits = |r: &[String]| self.takes(3 * (width - r.len()), 1);
+        if !fits(&lines[0]) || !self.takes(6 * width, 1) {
+            return out;
         }
-        let mut out = vec![line(&rows[0]), format!("|{}", " --- |".repeat(width))];
-        out.extend(rows[1..].iter().take_while(|r| fits(r)).map(|r| line(r)));
-        Some(out.join("\n"))
+        let mut text = vec![line(&lines[0]), format!("|{}", " --- |".repeat(width))];
+        text.extend(lines[1..].iter().take_while(|r| fits(r)).map(|r| line(r)));
+        out.push(text.join("\n"));
+        out
     }
 
     fn inline(&self, nodes: &[Node]) -> String {
@@ -366,12 +503,13 @@ impl<'a> Writer<'a> {
         let inner = || self.inline(&e.children);
         let wrap = |mark: &str| {
             let text = inner();
-            let trimmed = text.trim();
+            let blank = |c: char| c.is_whitespace() || matches!(c, BREAK | EDGE);
+            let trimmed = text.trim_matches(blank);
             if trimmed.is_empty() {
                 text
             } else {
-                let lead = &text[..text.len() - text.trim_start().len()];
-                let tail = &text[text.trim_end().len()..];
+                let lead = &text[..text.len() - text.trim_start_matches(blank).len()];
+                let tail = &text[text.trim_end_matches(blank).len()..];
                 format!("{lead}{mark}{trimmed}{mark}{tail}")
             }
         };
@@ -413,6 +551,8 @@ impl<'a> Writer<'a> {
                     None => inner,
                 }
             }
+            name if is_block(name) || name == "tr" => format!("{EDGE}{}{EDGE}", inner()),
+            "td" | "th" => format!("{} ", inner()),
             _ => inner(),
         }
     }
@@ -420,6 +560,11 @@ impl<'a> Writer<'a> {
 
 /// Spaces tidied: one between words, none around line breaks or at the ends.
 fn tidy(text: &str) -> String {
+    let text = text
+        .split(EDGE)
+        .filter(|part| !part.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(&BREAK.to_string());
     let lines: Vec<String> = text.split(BREAK).map(one_line).collect();
     let joined = lines.join("  \n");
     joined

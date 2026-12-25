@@ -40,6 +40,7 @@ pub fn describe(ops: &[AgentOp]) -> String {
     }
     let words = |name: &str, n: usize| -> String {
         let (one, many) = match name {
+            "make_animation" => ("new animation", "new animations"),
             "create_note" | "capture" => ("new note", "new notes"),
             "append" | "journal_append" => ("addition", "additions"),
             "replace_section" => ("section replaced", "sections replaced"),
@@ -52,6 +53,8 @@ pub fn describe(ops: &[AgentOp]) -> String {
                 "page put in or out of another",
                 "pages put in or out of another",
             ),
+            "merge_notes" => ("merge", "merges"),
+            "split_page" => ("page split", "pages split"),
             "reorder_children" => ("sub-page order", "sub-page orders"),
             "set_tag_views" => ("view change", "view changes"),
             "set_view_order" => ("row order", "row orders"),

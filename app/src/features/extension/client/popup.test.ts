@@ -10,9 +10,8 @@ import { MAX_NOTE } from "../../../../../browser-extension/src/capture";
 import type { PageRead, Tab } from "../../../../../browser-extension/src/env";
 import { startPopup, type PopupEnv } from "../../../../../browser-extension/src/popup";
 import { FULL, type Clip } from "../../../../../browser-extension/src/waiting";
-import { READ, TAB, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
+import { PLACES, READ, TAB, TOKEN, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
 
-const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
 let root: HTMLElement;
 
 beforeEach(() => {
@@ -126,10 +125,35 @@ describe("a paired browser", () => {
       ["project:trip", "Trip"],
       ["project:work", "Work"],
       ["page:library/reading.md", "Reading list"],
+      ["find", "Another page…"],
     ]);
     expect(where.value).toBe("inbox");
     expect(within_().getByText(/Connected to Notes/)).toBeTruthy();
     expect(within_().getByText(/The selection · /)).toBeTruthy();
+  });
+
+  it("finds a page that was changed long ago, and offers it again the next time", async () => {
+    const garden = { path: "library/garden.md", title: "Garden" };
+    const answer = ({ url }: Call) => (/targets\?page=(gar|library%2Fgarden\.md)$/.test(url) ? { body: { ...PLACES, pages: [garden] } } : undefined);
+    const { started, fake, storage } = open(undefined, answer);
+    await started;
+    const where = () => within_().getByLabelText("Send to") as HTMLSelectElement;
+    fireEvent.change(where(), { target: { value: "find" } });
+    expect(document.activeElement).toBe(within_().getByLabelText("Find a page"));
+    // Nothing goes while no page is chosen.
+    fireEvent.submit(root.querySelector("form")!);
+    expect(within_().getByRole("alert").textContent).toBe("Find the page it goes to, or pick another place.");
+    type("Find a page", "gar");
+    await within_().findByRole("button", { name: "Garden" });
+    fireEvent.keyDown(within_().getByLabelText("Find a page"), { key: "Enter" });
+    expect(where().value).toBe("page:library/garden.md");
+    await send();
+    expect(captured(fake)).toMatchObject({ target: { kind: "page", path: "library/garden.md" } });
+    root.replaceChildren();
+    const next = open({ ...storage.data }, answer);
+    await next.started;
+    expect(where().value).toBe("page:library/garden.md");
+    expect(where().selectedOptions[0]!.textContent).toBe("Garden");
   });
 
   it("sends the selection to the inbox, then says so and offers Done", async () => {
@@ -290,6 +314,11 @@ describe("a paired browser", () => {
       await without.started;
       expect(button().hidden).toBe(true);
       root.replaceChildren();
+      // Tags that say nothing of a paper are no reason to offer it.
+      const ordinary = open(undefined, undefined, { page: { ...READ, paper: { meta: [["viewport", "width=device-width"]], ld: ['{"@type":"WebSite","name":"A site"}'] } } });
+      await ordinary.started;
+      expect(button().hidden).toBe(true);
+      root.replaceChildren();
       const offered = open(undefined, undefined, { page: { ...READ, paper } });
       await offered.started;
       expect(button().hidden).toBe(false);
@@ -360,7 +389,7 @@ describe("a paired browser", () => {
     closed = false;
     press("Try again");
     expect(await within_().findByRole("button", { name: "Send to KastenFlow" })).toBeTruthy();
-    expect(fake.calls.filter((c) => c.path === "/v1/targets")).toHaveLength(2);
+    expect([fake.hellos.length, fake.calls.length]).toEqual([2, 1]);
   });
 
   it("keeps a clip while Kasten is closed, for the place that was used last, and sends it when it opens next", async () => {

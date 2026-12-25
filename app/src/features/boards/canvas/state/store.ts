@@ -6,7 +6,7 @@
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange, type XYPosition } from "@xyflow/react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import type { BoardNode } from "../../../../lib/vault/types";
+import type { BoardEdge, BoardNode, NoteFile } from "../../../../lib/vault/types";
 import type { BoardDoc } from "../model/apply";
 import { Z, resized, toFlowEdges, toFlowNodes, type FlowEdge, type FlowNode } from "../model/flow";
 import { carried, hiddenIds } from "../model/sections";
@@ -32,9 +32,15 @@ export interface BoardState {
   editing: string | null;
   /** What was being written on when somebody else took it off the board. */
   lost: BoardNode | null;
+  /** The connection whose label was being written when it was taken off the board from elsewhere. */
+  lostEdge: BoardEdge | null;
   /** An expanded card whose editor takes the focus once it shows: in its
    * title (a new card) or at the end of its text. */
   focusCard: { id: string; at: "title" | "end" } | null;
+  /** A new card nobody wrote on yet, and its step in the undo history: it goes when it is left like that (fresh-card.ts). */
+  fresh: { id: string; note: NoteFile; group: string } | null;
+  /** What was just added and may be out of view: the board moves to show it. */
+  reveal: string | null;
   /** More than one node is selected: no resize handles. */
   multi: boolean;
   menu: Menu | null;
@@ -46,6 +52,19 @@ export interface BoardState {
    * they show their side handles. */
   hovered: string | null;
   linking: string | null;
+  /** The thing the keys are on (by-keys.ts), and whether they chose last: it then has the focus ring. */
+  cursor: string | null;
+  /** After a delete by the keys: the thing before it, from which Tab goes on. */
+  resume: string | null;
+  byKeys: boolean;
+  /** A connection being made with the keys: where it starts, and the end chosen so far. */
+  link: { from: string; to: string | null } | null;
+  /** The thing whose other end is being picked by its name. */
+  joining: string | null;
+  /** What is typed while the field it is meant for is still being made. */
+  ahead: string | null;
+  /** A sticky made to go on writing: the one before it, and its step in the undo history. */
+  nextSticky: { id: string; after: string; group: string } | null;
   /** The view is being panned or zoomed: heavy things wait. */
   viewMoving: boolean;
   /** Notes on the board with agent writing not yet edited or accepted. */
@@ -72,7 +91,10 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     hidden,
     editing: null,
     lost: null,
+    lostEdge: null,
     focusCard: null,
+    fresh: null,
+    reveal: null,
     multi: false,
     menu: null,
     canUndo: false,
@@ -80,6 +102,13 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     moving: false,
     hovered: null,
     linking: null,
+    cursor: null,
+    resume: null,
+    byKeys: false,
+    link: null,
+    joining: null,
+    ahead: null,
+    nextSticky: null,
     viewMoving: false,
     marked: new Set(),
     unsaved: new Set(),
@@ -103,7 +132,8 @@ export function showDoc(store: BoardStore, doc: BoardDoc): void {
   });
   const editing = state.editing && (doc.nodes.some((n) => n.id === state.editing) || doc.edges.some((e) => e.id === state.editing)) ? state.editing : null;
   const lost = state.editing && !editing ? (state.doc.nodes.find((n) => n.id === state.editing) ?? null) : state.lost;
-  store.setState({ doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing, lost });
+  const lostEdge = state.editing && !editing ? (state.doc.edges.find((e) => e.id === state.editing) ?? null) : state.lostEdge;
+  store.setState({ lostEdge, doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing, lost });
 }
 
 /** A drag in progress: where each moving node started, and the nodes the

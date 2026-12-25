@@ -72,7 +72,7 @@ describe("Context chips", () => {
     await vault.addToBoard(board, ["library/plan.md"]);
     const chips = await showPanel();
 
-    add(/A board/);
+    add(/A whiteboard/);
     fireEvent.click(await screen.findByRole("option", { name: /Trip/ }));
     await expect.poll(() => chipLabels(chips)).toEqual(["Plan", "Trip"]);
 
@@ -84,8 +84,11 @@ describe("Context chips", () => {
     add(/Search results/);
     const search = screen.getByRole("dialog", { name: "Add search results" });
     fireEvent.change(within(search).getByRole("textbox", { name: "Search for" }), { target: { value: "draft" } });
-    fireEvent.click(within(search).getByRole("button", { name: "Add results" }));
+    // Enter adds the results; it stands in the message's own form, which must not go.
+    expect(search.querySelector("form")).toBeNull();
+    expect(fireEvent.keyDown(within(search).getByRole("textbox", { name: "Search for" }), { key: "Enter" })).toBe(false);
     expect(chipLabels(chips)).toContain("“draft”");
+    expect(chat.requests).toEqual([]);
 
     add(/A page or card/);
     const find = screen.getByRole("textbox", { name: "Find a page or card" });

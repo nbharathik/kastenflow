@@ -8,7 +8,7 @@
 
 import "./find.css";
 
-import { undo } from "@milkdown/kit/prose/history";
+import { redo, undo } from "@milkdown/kit/prose/history";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
@@ -17,6 +17,7 @@ import { Segmented } from "../../../../ui/Segmented";
 import { clearFind, findState, onFindChange, replaceAll, replaceCurrent, setFindBar, setOptions, setQuery, showMatch, step, type FindOptions } from "./find";
 import { FindResults } from "./FindResults";
 import type { FindOpen } from "./find-keys";
+import { OptionButtons, optionsAfter } from "./OptionButtons";
 import { readFindOptions, writeFindOptions } from "./options";
 import type { SubPageFind } from "./sub-pages";
 import { replaceable, summary, useSubPageReplace, useSubPageResults } from "./use-sub-page-find";
@@ -33,8 +34,8 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  /** Whether a replace was the last thing done here, with nothing typed since. */
-  const replaced = useRef(false);
+  /** Where a replace was the last thing done here, with nothing typed since. */
+  const replaced = useRef<Scope | null>(null);
   const under = scope === "sub" && subPages !== undefined;
   const results = useSubPageResults(subPages, under, query, options.matchCase, options.wholeWord);
   const sub = useSubPageReplace(subPages, query, options.matchCase, options.wholeWord, results);
@@ -89,26 +90,34 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const replace = (all: boolean, stay: boolean) => {
     if (all) replaceAll(view, replacement);
     else replaceCurrent(view, replacement);
-    replaced.current = true;
+    replaced.current = "page";
     if (!stay) input.current?.focus({ preventScroll: true });
+  };
+  const replaceUnder = () => {
+    replaced.current = "sub";
+    void sub.replaceAll(replacement);
+  };
+  /** Undo and redo in the bar, right after a replace. False when there was none to take back. */
+  const back = (again: boolean): boolean => {
+    if (replaced.current === "sub") return !again && (subPages?.undo?.() ?? false);
+    return (again ? redo : undo)(view.state, view.dispatch);
   };
   const keys = (event: ReactKeyboardEvent, enter: () => void) => {
     // Right after a replace, undo is for the page and not for the words in the field.
-    if (replaced.current && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "z") {
+    if (replaced.current && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z") {
       event.preventDefault();
-      if (!undo(view.state, view.dispatch)) replaced.current = false;
+      if (!back(event.shiftKey) && !event.shiftKey) replaced.current = null;
     } else if (event.key === "Escape") {
       event.preventDefault();
       close();
     } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
       enter();
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyC") {
+    } else {
+      const next = optionsAfter(event, options);
+      if (!next) return;
       event.preventDefault();
-      choose({ ...options, matchCase: !options.matchCase });
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyW") {
-      event.preventDefault();
-      choose({ ...options, wholeWord: !options.wholeWord });
+      choose(next);
     }
   };
   const going = replaceable(results.pages);
@@ -124,7 +133,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
           placeholder="Find in page"
           value={query}
           onChange={(e) => {
-            replaced.current = false;
+            replaced.current = null;
             setText(e.target.value);
             setQuery(view, e.target.value);
           }}
@@ -133,14 +142,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
         <Said about="find" className="kasten-find-count">
           {here}
         </Said>
-        <button type="button" className="ui-icon-btn is-sm kasten-find-option" aria-pressed={options.matchCase} aria-label="Match case" title="Match case (Alt+C)" onClick={() => choose({ ...options, matchCase: !options.matchCase })}>
-          <span aria-hidden="true">Aa</span>
-        </button>
-        <button type="button" className="ui-icon-btn is-sm kasten-find-option" aria-pressed={options.wholeWord} aria-label="Whole word" title="Whole word (Alt+W)" onClick={() => choose({ ...options, wholeWord: !options.wholeWord })}>
-          <span aria-hidden="true" className="kasten-find-word">
-            ab
-          </span>
-        </button>
+        <OptionButtons options={options} onChoose={choose} />
         <IconButton icon="chevron-up" size="sm" label="Previous match" disabled={matches.length === 0} onClick={() => step(view, -1)} />
         <IconButton icon="chevron-down" size="sm" label="Next match" disabled={matches.length === 0} onClick={() => step(view, 1)} />
         <IconButton icon="close" size="sm" label="Close find" onClick={close} />
@@ -169,11 +171,11 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
             placeholder="Replace with"
             value={replacement}
             onChange={(e) => {
-              replaced.current = false;
+              replaced.current = null;
               setReplacement(e.target.value);
               sub.clearNote();
             }}
-            onKeyDown={(e) => keys(e, () => (under ? void sub.replaceAll(replacement) : replace(false, true)))}
+            onKeyDown={(e) => keys(e, () => (under ? replaceUnder() : replace(false, true)))}
           />
           {under ? (
             <button
@@ -181,7 +183,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
               className="ui-btn is-sm"
               disabled={going.length === 0 || results.more || results.searching || sub.busy}
               title="Replaces in every page listed with a count; titles are left alone"
-              onClick={() => void sub.replaceAll(replacement)}
+              onClick={replaceUnder}
             >
               {sub.busy ? "Replacing…" : going.length > 0 ? `Replace all in ${going.length} ${going.length === 1 ? "page" : "pages"}` : "Replace all"}
             </button>

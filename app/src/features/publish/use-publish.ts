@@ -82,6 +82,12 @@ async function built(read: Omit<Ready, "build">, choices: Choices): Promise<Read
     readAsset: (path) => bytesAt(client, path),
     files: [...assets.map((a) => a.path), ...diagrams.map((d) => d.path)],
     ...(cite ? { cite } : {}),
+    chart: async (tag, view) => {
+      const [{ savedChart }, { chartPicture }, { numbersOf }] = await Promise.all([import("../tags/views/chart/saved"), import("../tags/views/chart/picture"), import("../tags/views/chart/data")]);
+      const found = await savedChart(client, tag, view);
+      const svg = found && chartPicture(found.data, found.view.name);
+      return found && svg ? { name: `${found.view.name} of #${found.tag}`, svg, numbers: numbersOf(found.data) } : null;
+    },
   });
   return { ...read, build };
 }

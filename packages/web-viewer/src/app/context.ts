@@ -6,11 +6,13 @@ import { dayOf, msToMidnight } from "../core/dates";
 import type { Nav } from "./nav";
 import type { Prefs } from "./prefs";
 import type { Session, Snapshot } from "./session";
+import type { Shared } from "./shared";
 
 export interface App {
   session: Session;
   nav: Nav;
   prefs: Prefs;
+  shared: Shared;
   /** The address of the note shown beside the lists in a wide window, or "". */
   open: string;
 }

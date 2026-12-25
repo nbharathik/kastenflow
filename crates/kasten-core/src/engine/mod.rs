@@ -17,14 +17,18 @@ mod agent_removed;
 mod agent_review;
 mod agents;
 mod ai_actions;
+mod animation_agent;
 mod animations;
 mod annotations;
 pub(crate) mod asset_add;
 mod asset_files;
 mod asset_meta;
+mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod automation_steps;
+mod automations;
 mod away;
 mod backup_check;
 mod backup_extra;
@@ -33,12 +37,17 @@ mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
+mod backup_trial;
 mod base_hash;
 mod batch_apply;
 mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod block_names;
+mod board_notes;
+pub use board_notes::{MadeNote, Turned};
+pub(crate) use stage::renamed;
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -56,6 +65,7 @@ mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
+mod desk;
 mod diagram_agent;
 mod diagram_edit;
 mod diagram_picture;
@@ -81,6 +91,7 @@ mod init;
 mod journals;
 mod keep_one;
 mod keep_pictures;
+mod kept_change;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -105,6 +116,7 @@ mod live_config;
 mod marks;
 mod math_macros;
 mod merge_along;
+mod move_blocks;
 mod old_text;
 mod ops;
 mod packing;
@@ -113,6 +125,12 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plain_copy;
+mod plan_apply;
+mod plan_check;
+mod plan_review;
+mod plan_rules;
+mod plan_text;
 mod plugin_state;
 mod project_summaries;
 mod projects;
@@ -126,6 +144,7 @@ mod rescan;
 mod reshape;
 mod reshape_agent;
 mod restore;
+mod restore_project;
 mod review;
 mod review_hunks;
 mod revision;
@@ -143,6 +162,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;
@@ -150,6 +170,7 @@ mod smart_author;
 mod smart_create;
 mod smart_history;
 mod smart_into;
+mod smart_origin;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -177,7 +198,10 @@ mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
+mod task_many;
+mod tidy;
 pub use tag_rename::TagRename;
+mod things_search;
 mod thoughts;
 mod trash_agent;
 mod trashing;
@@ -216,13 +240,16 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use backup_join::Restarted;
+pub use backup_trial::{BackupTrial, TriedFrom};
 pub use batch_person::PersonBatch;
+pub use block_names::NamedBlock;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
@@ -240,7 +267,9 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
+pub use move_blocks::{MoveTo, MoveWhat, MovedBlocks};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -251,7 +280,10 @@ pub use replace::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
     Replaced, WideReplace,
 };
+pub use reshape::Merged;
 pub use restore::VaultRestore;
+pub use restore_project::ProjectBack;
+pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
@@ -261,6 +293,9 @@ pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use task_many::{
+    DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
+};
 pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
@@ -282,6 +317,21 @@ const OWN_FOLDERS: [&str; 4] = [".kasten", ".kasten/cache", ".kasten/proposals",
 fn own_folders_in_place(root: &Path) -> Result<()> {
     for folder in OWN_FOLDERS {
         crate::local_paths::check_tree(&root.join(folder))?;
+    }
+    Ok(())
+}
+
+/// Refuses a vault in a newer format, before anything is written in it. It is
+/// left as it is also when its `settings` do not read here.
+fn refuse_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
+    let format = match settings {
+        Ok(config) => config.format,
+        Err(_) => Config::named_format(root).unwrap_or(FORMAT),
+    };
+    if format > FORMAT {
+        return Err(Error::Invalid(format!(
+            "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
+        )));
     }
     Ok(())
 }
@@ -333,6 +383,11 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// Automations whose files followed a tag's new name, until the ledger
+    /// takes them (engine/automations.rs).
+    followed: Mutex<Vec<automations::Followed>>,
+    /// The last change of a tag in a vault without history (engine/kept_change.rs).
+    kept_change: Mutex<Option<kept_change::KeptChange>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -370,22 +425,12 @@ impl Kasten {
     pub fn open(root: impl Into<PathBuf>) -> Result<Kasten> {
         let vault = Vault::open(crate::local_paths::resolve_root(&root.into())?)?;
         own_folders_in_place(vault.root())?;
+        let settings = Config::load(vault.root());
+        refuse_newer(vault.root(), &settings)?;
         // Before anything else is written: new files are placed with hard
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = Config::load(vault.root());
-        // Before anything is written: a newer format is left as it is, also
-        // when its settings do not read here.
-        let format = match &settings {
-            Ok(config) => config.format,
-            Err(_) => Config::named_format(vault.root()).unwrap_or(FORMAT),
-        };
-        if format > FORMAT {
-            return Err(Error::Invalid(format!(
-                "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
-            )));
-        }
         let lock = WriteLock::new(vault.root());
         // A change that was cut short is put back before the index reads the
         // files. What is being made this moment, another program finishes; and
@@ -432,6 +477,8 @@ impl Kasten {
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            followed: Mutex::default(),
+            kept_change: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();
@@ -610,9 +657,10 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's. So does a move of a
-                // deck: its undo gives back the bytes that were moved.
-                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
+                // for a person's batch (and to-dos changed together) as for an
+                // agent's. So does a move of a deck: its undo gives back the
+                // bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

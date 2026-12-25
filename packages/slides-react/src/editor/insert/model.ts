@@ -62,6 +62,8 @@ export const INSERT_ENTRIES: readonly InsertEntry[] = [
   { command: "insert.token-probs", group: "data", description: "The next-word odds of a language model, as bars", keywords: ["tokens", "next word", "logits", "llm", "bars", "chart"] },
 
   { command: "insert.page", group: "pages", description: "A page of the vault: embedded, as text, a section, or a link", keywords: ["note", "vault", "embed", "section", "kasten", "kastenflow"], hostOnly: true },
+  { command: "insert.reuse-slide", group: "pages", description: "Slides found by their words in your other decks", keywords: ["reuse", "copy", "import", "deck", "find", "presentation"], hostOnly: true },
+  { command: "insert.kept-slide", group: "pages", description: "A slide you kept for use again, from any deck", keywords: ["reuse", "saved", "library", "favourite", "copy", "deck"], hostOnly: true },
   { command: "insert.embed", group: "pages", description: "A live web page, scaled to fit its box", keywords: ["web page", "website", "iframe", "url", "live", "browser"], alsoIn: ["media"] },
   { command: "text.link", group: "pages", description: "Make the selected words or boxes open a page, slide or address", keywords: ["hyperlink", "url", "address", "anchor"] },
   { command: "insert.qr", group: "pages", description: "A code a phone can scan, from the slide's link or any words", keywords: ["barcode", "scan", "link", "url", "phone"] },

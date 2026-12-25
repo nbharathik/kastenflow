@@ -1,6 +1,6 @@
 A block of code starts with three backticks:
 
-\`\`\`
+\```
 
 ```
 - [ ] A plain box
@@ -9,7 +9,7 @@ A block of code starts with three backticks:
 [[Another]]
 ```
 
-\`\`\`
+\```
 
 ````
 ```

@@ -327,6 +327,10 @@ pub struct Saved {
     pub title: String,
     /// Where it went, in words.
     pub place: String,
+    /// It was added to a page as a quote, not made a card of its own.
+    pub quoted: bool,
+    /// The commit it is, to undo a quote with.
+    pub commit: Option<String>,
 }
 
 /// Keeps the capture held under `token`, once, as a card or a quote. A title
@@ -356,7 +360,7 @@ pub async fn browser_capture_confirm(
     let mut keep = capture.clone();
     let keeper = Arc::clone(&kasten);
     let again = again.unwrap_or(false);
-    let written: Result<(NoteFile, Vec<String>), String> =
+    let written: Result<(NoteFile, Option<String>, Vec<String>), String> =
         tauri::async_runtime::spawn_blocking(move || {
             crate::crash::caught(|| {
                 if !matches!(target, Target::Page { .. }) {
@@ -369,15 +373,15 @@ pub async fn browser_capture_confirm(
                     }
                 }
                 keeper
-                    .capture_web(&HUMAN, &keep, &target, kasten_core::Instant::now())
-                    .map(|note| (note, keep.pictures()))
+                    .capture_web_committing(&HUMAN, &keep, &target, kasten_core::Instant::now())
+                    .map(|(note, commit)| (note, commit, keep.pictures()))
                     .map_err(|e| e.to_string())
             })
         })
         .await
         .map_err(crate::crash::joined)?;
     match written {
-        Ok((note, pictures)) => {
+        Ok((note, commit, pictures)) => {
             keep_pictures_later(&app, kasten, &note.meta.path, &capture.url, pictures);
             Ok(Saved {
                 place: match &place {
@@ -387,6 +391,8 @@ pub async fn browser_capture_confirm(
                 },
                 path: note.meta.path,
                 title: note.meta.title,
+                quoted: matches!(place, Where::Page { .. }),
+                commit,
             })
         }
         Err(why) => {

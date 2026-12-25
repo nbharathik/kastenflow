@@ -28,9 +28,11 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The properties a view needs and does not have yet; none when it can be drawn. */
 export function missingFor(view: TagView, properties: readonly PropDef[]): PropDef[] {
-  if (view.type === "kanban") return has(properties, "select") ? [] : [STATUS];
+  // Tasks are charted by their status; pages can always be charted by when they were made.
+  if (view.type === "kanban" || (view.type === "chart" && view.group_by === STATUS.key)) return has(properties, "select") ? [] : [STATUS];
   if (view.type === "timeline") return has(properties, "date") ? [] : [START, DUE];
-  if (view.type === "calendar") return has(properties, "date") ? [] : [DUE];
+  // A calendar of pages shows every day they hold, whichever property says it.
+  if (view.type === "calendar") return ofView(view) === "pages" || has(properties, "date") ? [] : [DUE];
   return [];
 }
 
@@ -49,7 +51,7 @@ export const joined = (have: readonly PropDef[], more: readonly PropDef[]): Prop
 /** The view showing the other thing. What it said of properties the other does not have goes. */
 export function showing(view: TagView, of: ViewOf): TagView {
   if (ofView(view) === of) return view;
-  const { group_by: _g, start: _s, end: _e, date: _d, color_by: _c, columns: _cols, ...rest } = view;
+  const { group_by: _g, start: _s, end: _e, date: _d, color_by: _c, value: _v, measure: _m, columns: _cols, ...rest } = view;
   const kept = ({ key }: { key: string }) => key in BUILT_IN || key in ROW_LABELS;
-  return { ...rest, of, ...(view.filter ? { filter: view.filter.filter(kept) } : {}), ...(view.sort ? { sort: view.sort.filter(kept) } : {}) };
+  return { ...rest, of, ...(view.type === "chart" ? { group_by: of === "tasks" ? STATUS.key : "created" } : {}), ...(view.filter ? { filter: view.filter.filter(kept) } : {}), ...(view.sort ? { sort: view.sort.filter(kept) } : {}) };
 }

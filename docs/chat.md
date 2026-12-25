@@ -1,136 +1,229 @@
-# The chat panel
+# AI and the chat
 
-The chat panel is where you talk to the AI model you connected. With none
-connected, it offers what is already on this computer, such as a running Ollama
-or an installed Claude Code (see [AI in KastenFlow](guide.md#ai-in-kastenflow)).
-It knows the page, deck, whiteboard,
-diagram or LaTeX document you have open. This page covers how it picks up your
-selected text, how chats are kept, what happens when you switch pages, how many
-can work at once, and where links in its answers open.
+AI in KastenFlow is optional, and you bring the model. It can answer questions about your notes, help you
+write, and make pages, slides and whiteboards. What it changes waits for you, or can be undone.
 
+- [Choose an AI](#choose-an-ai)
 - [Open, fold and move the chat](#open-fold-and-move-the-chat)
+- [Ask about a page](#ask-about-a-page)
 - [Ask about the text you selected](#ask-about-the-text-you-selected)
+- [Write with AI in a page](#write-with-ai-in-a-page)
+- [Attach text, pictures and files](#attach-text-pictures-and-files)
+- [What happens to your notes](#what-happens-to-your-notes)
+- [Long jobs](#long-jobs)
 - [Your chats and the archive](#your-chats-and-the-archive)
 - [When you switch pages](#when-you-switch-pages)
 - [Several chats at once](#several-chats-at-once)
-- [Links from the assistant](#links-from-the-assistant)
-- [Settings → AI → Chat panel](#settings--ai--chat-panel)
+- [Your own actions](#your-own-actions)
+- [When something goes wrong](#when-something-goes-wrong)
+- [The chat's settings](#the-chats-settings)
+
+![The chat over a page, with the page as a chip above the message box](screenshots/chat-over-page.webp)
+
+## Choose an AI
+
+Open the chat. When no AI is set up, it looks for one on this computer: Ollama or LM Studio when it is running,
+Claude Code or OpenCode when it is installed. Press **Use this** beside the one you want.
+
+Or open Settings → AI:
+
+- **Add an AI** takes a service (Anthropic, OpenAI, OpenRouter, Ollama, LM Studio, vLLM or another server),
+  its key and a model. **Get a key** opens the page where the key is made. A program on this computer needs none.
+  Keys go to your system's keychain, never into the vault.
+- **Continue with ChatGPT** uses your ChatGPT plan instead of a key. You sign in through your browser, and what you
+  do counts against the plan. Making pictures and some tools are not available this way. **Sign out** forgets the sign-in on this computer.
+- **Test** sends a small question and says what came back.
+
+Your notes stay in your folder. What a question needs goes to the AI you chose, and only there.
+
+The model's name in the message box opens a panel where you change the model for this chat. **Generation settings** there
+shows what the model takes, such as reasoning effort or the longest answer. A model that cannot use tools can still
+answer from what you attach, but it cannot change your notes, and the panel says so.
+
+Claude Code and OpenCode answer with the program on your computer and your own account. For running Claude Code
+or Codex in a terminal, see [AI agents](agents.md#claude-code-and-codex-in-kastenflow).
 
 ## Open, fold and move the chat
 
-The round button with the star at the lower right opens the chat over the page.
-The page does not move, and you can go on writing in it or go to another one: the
-chat stays, with the conversation, the words you have not sent and the answer that
-is being written.
+The round button at the lower right opens the chat over the page. The page does not move, and you can go on
+writing in it or go to another one. The chat stays, with the words you have not sent and the answer being written.
 
-- **Ctrl+Shift+A** (Cmd+Shift+A on a Mac) opens the chat with the cursor in its
-  box. Pressed in the box, it folds the chat. You can start typing at once, also
-  while the chat is still opening.
-- **Esc** stops an answer that is being written; the next Esc folds the chat. A
-  folded chat goes on with its answer.
-- **The button** shows a dot while an answer is written, and a number when chats
-  have finished or need you.
-- **Move and resize.** Drag the chat by its top to another corner, or choose **Move
-  to the left** or **Move to the top** in its ••• menu, and drag its
-  edges to change its size (the arrow keys work on an edge too). Both are
-  remembered.
-- **Open at the side** and **Open in the Chat view** at the top of the chat change
-  where it stands and keep the conversation. In a narrow window the chat always opens over the page.
-- The button moves up when a bar needs its corner, and is hidden while you present
-  and in focus mode. In a deck, the deck's own assistant takes its place.
+- `Ctrl+Shift+A` (`Cmd+Shift+A` on a Mac) opens the chat with the cursor in its box. Pressed in the box, it folds the chat.
+  You can start typing at once, also while the chat is still opening.
+- `Esc` stops an answer that is being written; the next `Esc` folds the chat. A folded chat goes on with its answer.
+- The button shows a dot while an answer is written, and a number when chats have finished or need you.
+- Drag the chat by its top to another corner, or choose **Move to the left** or **Move to the top** in its ••• menu.
+  Drag an edge to change its size.
+- **Open at the side** and **Open in the Chat view** change where it stands and keep the conversation.
+  In a narrow window it always opens over the page.
 
-Settings → AI → Chat panel → *Show the AI button* takes the button away; the chat
-then has a button at the top right. *Open the chat* chooses between over the page
-and at the side.
+In a deck, the deck's own assistant takes the button's place: press **Assistant** at the top right. It knows the slide you are on.
+
+## Ask about a page
+
+A new chat reads the page you are on. The chip above the message box names it, and follows you as you go to another page.
+Pin the chip to keep it, or remove it to ask without the page.
+
+Add more with **+**: another page, a whiteboard, a diagram, or every open page. Typing `@` or `[[` in the box finds pages too,
+and also decks and days. The chips show what goes with your question.
+
+Type `/` for things the chat can do, such as **Outline**, **Extract action items** or **Draw a diagram**, and for
+[your skills](agents.md#skills).
+
+**Ask AI about this page** in a page's ••• menu starts a chat about it. The **AI panel** button at the top of a page opens
+a chat beside that page, so two open pages can each have their own.
+
+Under an answer you can **Copy** it or **Try again**. Its **More** menu has **Insert in page** and **Pin as card**, which keeps the answer as a card.
+**Edit and resend** changes a question you sent. When an answer links to a page that is not in your notes, or that was
+not opened for it, a line under the answer names the page.
+
+In the PDF reader, **Ask AI about these pages…** sends up to 10 pages that you choose.
 
 ## Ask about the text you selected
 
-Select some words in a page, a PDF, a slide's text box or a LaTeX document. About
-a quarter of a second later a chip appears above the message box: *Selection ·
-“the first words…” · Page title*. Ask your question and it is sent with those
-words, so "tighten this" means what you selected. Sending drops the chip.
+Select some words in a page, a PDF, a slide's text box or a LaTeX document. A chip with their first words appears
+above the message box. Ask your question and it is sent with those words, so "tighten this" means what you
+selected. Sending drops the chip.
 
-- The chip stays after you click elsewhere, so you can ask more than one thing
-  about the same words.
-- A new selection replaces the automatic chip.
-- To keep a selection while you select something else, choose **Add to chat**: it
-  is on the selection toolbar, on the right-click menu of selected text, in the
-  command palette and on **Ctrl+Alt+L** (Cmd+Alt+L on a Mac). A chat holds up to
-  five kept snippets; it tells you when it is full.
-- Each chip has a button to remove it.
+- The chip stays after you click elsewhere. A new selection replaces it.
+- To keep a selection while you select something else, choose **Add to chat** on the selection toolbar or
+  the right-click menu, or press `Ctrl+Alt+L` (`Cmd+Alt+L` on a Mac). A chat holds up to five kept pieces.
 
-If you would rather decide yourself, Settings → AI → Chat panel → *Selected text*
-can be *Add automatically* (the default), *Only with “Add to chat”* or *Never*.
+If you would rather decide yourself, set **Selected text** in Settings → AI to *Only with “Add to chat”* or *Never*.
+
+## Write with AI in a page
+
+Select text and choose **Ask AI** in the toolbar: **Make it shorter**, **Make it clearer**, **Fix spelling and grammar**,
+**Turn into a list**, **Translate to…**, **Find related notes**, one of your actions or skills, or a question of your own.
+The answer comes in the chat with **Replace**, **Insert below** and **Copy**. Nothing enters the page until you take it, and
+`Ctrl+Z` takes it back. If the text has changed since you asked, nothing is replaced and you are told so.
+
+**Explain** in the same toolbar says in the chat what the words mean. The chat has the page to read as well; take the page's
+chip away to send the selected words alone.
+
+With nothing selected, type `/` and pick **Ask AI…**, **Continue writing**, **Summarize page** or one of the actions.
+**Insert** under the answer puts it where the cursor was.
+
+## Attach text, pictures and files
+
+Paste into the message box, drop a file on it, or choose **+ → Attach a file…**. At most five go with one message.
+
+| What | How it is read |
+| --- | --- |
+| Text and code files | Up to 1 MB, cut at 200,000 characters |
+| Pictures (PNG, JPEG, GIF, WebP) | Made smaller when over 2048 pixels or 5 MB |
+| PDF | Its text, the first 10 pages and at most 30,000 characters |
+
+A long paste becomes a chip instead of filling the box; **Insert as text instead** puts it back. A scanned PDF has no
+text, so attach its pages as pictures. When a model cannot read pictures, the chip says so and none is sent.
+
+## What happens to your notes
+
+When a chat changes your notes, nothing is written yet. A bar above the message box says how many changes wait:
+
+- **Review** shows each file before and after.
+- **Apply** writes them all as one change.
+- **Discard** throws them away. It asks first.
+
+If a file changed in the meantime, KastenFlow joins both where it can. Where it cannot, nothing is written, and
+**Recalculate** works the changes out again on the files as they are now. A rename, a move, the trash or a rewrite of
+a whole note goes to **Review** as a proposal.
+
+Under *Changes to your notes* in the model's panel you choose this for each chat:
+
+| Choice | What it does |
+| --- | --- |
+| **Ask first** | Every change waits for you |
+| **Apply directly** | Changes are saved as the chat makes them |
+| **Auto** | Small changes to the page you are on are saved; the rest waits |
+| **Look only** | The chat reads your notes and changes nothing |
+
+Your [agent mode](agents.md#the-three-modes) comes first: under *Review everything* or *Autonomous* the first three make
+no difference. **Undo this chat's changes** in the chat's ••• menu takes back all that was applied. Everything is in
+History too, and pages you lock with **Lock for agents** are read-only to the AI.
+
+## Long jobs
+
+For a job with many parts the chat keeps a short plan above its answer and ticks it off. You can send another message
+while it works: it is read at the next step. **Stop** ends the work.
+
+One answer may take 80 steps, 250 tool calls and 30 minutes. At a limit the chat pauses and says why; **Continue** lets it go on, and
+nothing is lost. Change the numbers in Settings → AI → *Limits of one answer*.
+
+When a conversation outgrows what the model can read, older steps are replaced by a short summary, and the chat tells you.
+
+A chat goes on working when you fold it, go to another view or close the window to the tray. Quitting KastenFlow stops it.
+Such a chat is marked *Interrupted*: open it and press **Continue**.
 
 ## Your chats and the archive
 
-Chats are saved on your computer, one for each thing you worked on, and are not
-part of your vault or its backup.
+Chats are saved on your computer. They are not part of your vault or its backup, and they hold what the chat read from
+your notes. **Save as a note** in a chat's ••• menu keeps one in the vault.
 
-- **New chat** starts a fresh one and keeps the old one. In a deck's assistant tab
-  too: the old chat is not lost.
-- **All your chats** are one click away: press the chat's name at its top. The
-  search there looks at the names and at what was said, also in archived chats.
-  Each chat can be renamed, pinned to the top and saved as a note.
-- **Delete** moves a chat to *Archived*, and the notice has **Undo**. Nothing is
-  ever deleted for you by a timer: when the list grows past its size (30 chats by
-  default) the oldest ones move to *Archived* too, which keeps them saved,
-  searchable and reopenable.
-- **Archived** is a fold at the end of the chat list. It shows how many there
-  are, has its own search, and a click reopens a chat. **Move back to the list**
-  returns one.
-- **Delete this chat…** in the menu of an archived chat deletes that one, and
-  **Delete archived chats…** deletes all of them. Both ask first, and only archived
-  chats can be deleted: nothing else makes a chat go away. A chat that is working,
-  or that has changes waiting for you, is left alone and you are told so. What the
-  chat changed in your notes stays, with its history.
-- If a chat cannot be reopened you see "Couldn’t reopen this chat" with **Retry**
-  and **Start a new one**. You never get an empty chat in its place.
+- **New chat** starts a fresh one and keeps the old one.
+- Press the chat's name at its top to see all of them. The search there looks at names and at what was said. Each chat can
+  be renamed and pinned to the top.
+- **Delete** moves a chat to *Archived*, and the notice has **Undo**. When the list grows past its size, the oldest
+  ones move there too. **Archived** is at the end of the list; **Move back to the list** returns a chat.
+- **Delete this chat…** in the menu of an archived chat, and **Delete archived chats…**, delete for good. Both ask first.
+  A chat that is working, or has changes waiting for you, is left alone. What a chat changed in your notes stays.
+
+The attachments of all chats share 200 MB. When that is full, delete old chats to make room.
 
 ## When you switch pages
 
-Settings → AI → Chat panel → *When I switch pages* chooses what the panel does when
-you go to another page, deck or board:
+**When I switch pages** in Settings → AI chooses what the chat does when you go to another page, deck or whiteboard:
 
-- **Keep this chat and follow the page** (the default): the same chat goes on, and
-  its page chip changes to the page you are on.
-- **Use that page’s chat:** each page keeps its own chat. Going to a page opens the
-  chat tied to it; if it has none, the first message you send there ties a new one.
+- **Keep this chat and follow the page** (the default): the same chat goes on, and its chip changes to the new page.
+- **Use that page’s chat:** each page keeps its own. If it has none, your first message there starts one.
 - **Start a new chat** every time you switch.
 
-A chat can also be tied by hand: the ••• menu at the top of the chat has **Tie to
-this page** and **Untie from** the page it is tied to. A tie follows the page
-when you rename or move it. Decks and their assistant tabs work the same way, and
-a deck's chat is tied to the deck.
+You can also tie a chat by hand: **Tie to this page** in the chat's ••• menu, and **Untie from** to undo it. The tie
+follows the page when you rename or move it.
 
 ## Several chats at once
 
-Chats keep working while you are somewhere else. Settings → AI → Chat panel →
-*Agents working at once* (3 by default, from 1 to 8) says how many may run at the
-same time. A chat that has to wait says "Waiting for another chat to finish", with
-how many are in line, and the list marks it *Waiting*. **Stop** takes it out of the
-line. A busy chat shows a dot where you can see it, and the **Running chats**
-button lists them so you can jump to one.
+Chats keep working while you are somewhere else, three at a time unless you change **Agents working at once**. A chat that
+has to wait says "Waiting for another chat to finish"; **Stop** takes it out of the line. While any chat is busy, the
+**Running chats** button at the top right lists them, and a click takes you to one.
 
-## Links from the assistant
+## Your own actions
 
-When the assistant in a deck's assistant tab gives you a link to a page, a slide
-or a note, Settings → AI → Chat panel → *Links from the assistant open* chooses
-where it opens: **Beside the deck** (the default, in the pane to its right), **In a
-new tab**, or **In the deck’s tab**. Holding Ctrl, Shift or Alt on a link still
-picks a tab, a stack or a split as everywhere else.
+When a question worked well, point at it in the chat and press **Save as action**. Give it a name, select any words that
+change each time and choose **Make a field**. The action is then behind `/` in the chat and in a page, and under **Ask AI**
+for selected text. One with fields asks for them first.
 
-## Settings → AI → Chat panel
+Actions are short Markdown files. To change one or write one by hand, put a file in the vault's `templates/ai/` folder. One
+named like a built-in, such as `Compare sources.md`, replaces it. Agents can only propose changes to these files.
+
+## When something goes wrong
+
+The chat says what happened and offers what helps, such as **Open Settings** for a key that was not accepted. A dropped
+connection or a busy server is tried again by itself, up to four times.
+
+If it keeps failing:
+
+1. Press **Test** beside the provider in Settings → AI. It names what failed.
+2. If the ChatGPT row offers **Sign in again**, use it. If the browser says the sign-in could not be verified, check the
+   computer's date and time.
+3. Open Settings → Advanced → **Connection report**. It lists the last requests and how each ended. It holds no keys, prompts
+   or answers, so you can use **Copy report** and send it to somebody who helps you.
+
+If you see "Couldn’t reopen this chat", choose **Retry** or **Start a new one**.
+
+## The chat's settings
+
+These are in Settings → AI.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| Show the AI button | On, Off | On |
+| Show the AI button | On, Off (the chat then has a button at the top right) | On |
 | Open the chat | Over the page, At the side | Over the page |
 | Selected text | Add automatically, Only with “Add to chat”, Never | Add automatically |
-| When I switch pages | Keep this chat and follow the page, Use that page’s chat, Start a new chat | Keep |
-| Links from the assistant open | Beside the deck, In a new tab, In the deck’s tab | Beside the deck |
+| When I switch pages | Keep this chat and follow the page, Use that page’s chat, Start a new chat | Keep this chat |
+| Live blocks in answers | Automatic, Fewer (only when you ask), Off | Automatic |
 | Chats in the list | 10 to 200 | 30 |
 | Agents working at once | 1 to 8 | 3 |
 
-A number outside its range is refused with a sentence, and the old value stays.
-The arrow beside a setting puts it back to its usual value.
+**Links from the assistant open**, in Settings → Slides and whiteboards, says where a link in a deck's assistant opens:
+**Beside the deck** (the default), **In a new tab** or **In the deck’s tab**.

@@ -5,6 +5,7 @@
 
 use serde_json::{Map, Value};
 
+use super::pages::joined;
 use super::warnings::{Warn, Warnings};
 use crate::frontmatter::{Front, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok};
 use crate::props::set_props;
@@ -56,14 +57,10 @@ pub(crate) fn own_title(prefix: &str) -> Option<String> {
 
 /// Tags as written, split into single tags without `#`.
 fn clean_tags(tags: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for tag in tags.iter().flat_map(|t| t.split([',', ' '])) {
-        let tag = tag.trim().trim_start_matches('#');
-        if !tag.is_empty() && !out.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
-            out.push(tag.to_owned());
-        }
-    }
-    out
+    let single = tags.iter().flat_map(|t| t.split([',', ' ']));
+    let bare = single.map(|tag| tag.trim().trim_start_matches('#'));
+    let bare: Vec<String> = bare.filter(|t| !t.is_empty()).map(str::to_owned).collect();
+    joined(Vec::new(), &bare)
 }
 
 /// The note as Kasten keeps it: `text`'s frontmatter with `keys`, and its
@@ -113,12 +110,7 @@ pub(crate) fn with_keys(
         Some(tags) => tags.0.clone(),
         None => Vec::new(),
     };
-    let mut tags = clean_tags(&own_tags);
-    for tag in clean_tags(keys.tags) {
-        if !tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
-            tags.push(tag);
-        }
-    }
+    let tags = joined(clean_tags(&own_tags), &clean_tags(keys.tags));
 
     let read = Front::read(&prefix);
     if Front::text(&read.id).as_deref() != Some(keys.id) {

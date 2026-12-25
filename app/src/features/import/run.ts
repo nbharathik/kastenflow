@@ -33,15 +33,16 @@ async function attempt<T>(run: () => Promise<T>): Promise<Outcome<T>> {
 
 export const planImport = (source: string, options: ImportOptions): Promise<Outcome<ImportSummary>> => attempt(() => client().planImport(source, options));
 
-/** Stops the look or import under way; it then fails, with nothing written. */
+/** Stops the look, the import or its undo under way; it then fails, with nothing changed. */
 export async function cancelImport(): Promise<void> {
   await attempt(() => client().cancelImport());
 }
 
-/** Hears how far a look or an import is, until the returned function is called. */
+/** Hears how far a look, an import or its undo is, until the returned function is called. */
 export const hearProgress = (heard: (progress: ImportProgress) => void): (() => void) => useWorkspace.getState().client?.onImportProgress(heard) ?? (() => {});
 
-export async function runImport(source: string, options: ImportOptions): Promise<Outcome<Imported>> {
+/** Imports, and says so in one notice, whose Undo is `undo`. */
+export async function runImport(source: string, options: ImportOptions, undo: (commit: string, say: Say) => Promise<true>): Promise<Outcome<Imported>> {
   const done = await attempt(() => client().importNotes(source, options));
   if (done.ok) {
     await reload();
@@ -54,10 +55,7 @@ export async function runImport(source: string, options: ImportOptions): Promise
       commit
         ? {
             label: "Undo",
-            run: async (say) => {
-              await takeOut(commit, say);
-              return true;
-            },
+            run: (say) => undo(commit, say),
           }
         : undefined,
     );
@@ -66,18 +64,9 @@ export async function runImport(source: string, options: ImportOptions): Promise
 }
 
 /** Takes the import back; its error says what stopped it. */
-export async function undoImport(commit: string): Promise<Outcome<null>> {
+export async function takeOut(commit: string, say: Say): Promise<void> {
   try {
-    await takeOut(commit, useWorkspace.getState().toast);
-    return { ok: true, value: null };
-  } catch (err) {
-    return { ok: false, error: message(err) };
-  }
-}
-
-async function takeOut(commit: string, say: Say): Promise<void> {
-  try {
-    await takeBack(client(), commit);
+    await takeBack(client(), commit, true);
   } catch (err) {
     if (!(err instanceof NotUndone)) throw err;
     throw new NoLongerFits(`${err.path} changed since the import (${err.how}), so nothing was undone. Undo that change first, or trash what you no longer want.`);

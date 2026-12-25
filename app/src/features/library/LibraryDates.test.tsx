@@ -3,12 +3,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useOpenMenu } from "../../shell/open-menu/store";
+import { fetchPutOff } from "../../lib/later";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/old.md": "---\ntitle: Old note\ncreated: 2026-08-15\nupdated: 2026-08-16\ntags: [alpha]\n---\nFrom August.\n",
@@ -34,24 +37,52 @@ afterEach(() => {
 });
 
 // Plain DOM queries, as the view's other tests do.
-const titles = () => [...document.querySelectorAll('[data-library-item]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
+const titles = () => [...document.querySelectorAll("[data-row][aria-label]")].map((row) => row.getAttribute("aria-label"));
 const choose = (control: string, option: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${control}:`) }));
   fireEvent.click(within(screen.getByRole("listbox", { name: control })).getByRole("option", { name: option }));
 };
+/** Turns a filter on as a person does: the filter button, the filter, the choice. */
+const openFilter = (filter: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${filter}`) }));
+};
+const filterBy = (filter: string, option: string | RegExp) => {
+  openFilter(filter);
+  fireEvent.click(within(screen.getByRole("listbox", { name: filter })).getByRole("option", { name: option }));
+};
+const flip = (name: RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name }));
+};
 const stored = () => JSON.parse(localStorage.getItem("kasten.library")!);
 
-describe("themed drop-downs", () => {
-  it("replace the browser's selects", () => {
+describe("filters behind one button", () => {
+  it("are all in its menu, and none stands on the page while it is off", () => {
     expect(document.querySelectorAll("select")).toHaveLength(0);
-    for (const name of ["Project", "Tag", "Updated", "Created", "Sort", "Group by"]) expect(screen.getByRole("button", { name: new RegExp(`^${name}:`) })).toBeTruthy();
+    for (const name of ["Sort", "Group by"]) expect(screen.getByRole("button", { name: new RegExp(`^${name}:`) })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const rows = [...screen.getByRole("menu", { name: "Filter" }).querySelectorAll("[data-menu-label]")].map((row) => row.textContent);
+    expect(rows).toEqual(["Type", "Project", "Tag", "Updated", "Created", "On no whiteboard", "Not linked"]);
+  });
+
+  it("turn the board switches on and off from the menu, and show them as chips", () => {
+    flip(/^On no whiteboard/);
+    flip(/^Not linked/);
+    expect(stored().filters).toMatchObject({ noBoard: true, orphans: true });
+    expect(within(screen.getByRole("group", { name: "Filters that are on" })).getByText("Not linked")).toBeTruthy();
+    flip(/^Not linked/);
+    expect(stored().filters).toMatchObject({ noBoard: true, orphans: false });
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: On no whiteboard" }));
+    expect(stored().filters.noBoard).toBe(false);
   });
 
   it("filter by project and tag, and remember them", () => {
-    choose("Project", "Pages (no project)");
+    filterBy("Project", "Pages (no project)");
     expect(titles().sort()).toEqual(["Old note", "Sunday note", "Wednesday note"]);
     // Each tag shows how many notes carry it, after its name.
-    choose("Tag", /^#beta/);
+    filterBy("Tag", /^#beta/);
     expect(titles()).toEqual(["Wednesday note"]);
     expect(stored().filters).toMatchObject({ place: ":pages", tag: "beta" });
   });
@@ -59,18 +90,18 @@ describe("themed drop-downs", () => {
 
 describe("date filters", () => {
   it("show who was made or changed last month", () => {
-    choose("Created", "Last month");
+    filterBy("Created", "Last month");
     expect(titles()).toEqual(["Old note"]);
-    expect(screen.getByRole("button", { name: "Created: Created last month" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Created: Last month" })).toBeTruthy();
     expect(stored().filters.created).toBe("last-month");
-    choose("Created", "Any time");
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Created" }));
     expect(titles()).toHaveLength(4);
-    choose("Updated", "Last month");
+    filterBy("Updated", "Last month");
     expect(titles()).toEqual(["Old note"]);
   });
 
   it("start this week on the day Settings says", () => {
-    choose("Updated", "This week");
+    filterBy("Updated", "This week");
     expect(titles().sort()).toEqual(["Wednesday note"]);
     cleanup();
     usePrefs.setState({ weekStart: 0 });
@@ -80,15 +111,15 @@ describe("date filters", () => {
   });
 
   it("take a month, stepping back from this one", () => {
-    fireEvent.click(screen.getByRole("button", { name: /^Created:/ }));
+    openFilter("Created");
     fireEvent.click(within(screen.getByRole("group", { name: "Created: a month" })).getByRole("button", { name: "Month before" }));
     expect(titles()).toEqual(["Old note"]);
     expect(stored().filters.created).toBe("month:2026-08");
-    expect(screen.getByRole("button", { name: /^Created: Created: / }).textContent).toMatch(/2026/);
+    expect(screen.getByRole("button", { name: /^Created: / }).textContent).toMatch(/2026/);
   });
 
   it("take a custom range, waiting while it is backwards", () => {
-    fireEvent.click(screen.getByRole("button", { name: /^Updated:/ }));
+    openFilter("Updated");
     const group = screen.getByRole("group", { name: "Updated: a range" });
     const type = (field: "from" | "to", text: string) => {
       const input = within(group).getByRole("combobox", { name: `Updated ${field}` });
@@ -108,7 +139,7 @@ describe("date filters", () => {
   });
 
   it("clear with the Clear button", () => {
-    choose("Created", "Today");
+    filterBy("Created", "Today");
     expect(titles()).toEqual(["Wednesday note"]);
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(titles()).toHaveLength(4);
@@ -124,30 +155,31 @@ describe("date filters", () => {
   });
 });
 
-describe("the Open menu", () => {
-  it("shows for a card and a table row on a right-click", () => {
-    const card = within(screen.getByRole("listbox", { name: "Cards" })).getByRole("option", { name: "Wednesday note" });
-    expect(fireEvent.contextMenu(card, { clientX: 40, clientY: 50 })).toBe(false);
-    expect(useOpenMenu.getState().menu).toEqual({ x: 40, y: 50, target: "library/wed.md" });
-    useOpenMenu.getState().close();
+describe("a card's menu", () => {
+  it("shows for a card and a table row on a right-click, with the ways to open it and what the bar can do", async () => {
+    const grid = () => screen.getByRole("grid", { name: "Cards" });
+    const names = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent);
+    expect(fireEvent.contextMenu(within(grid()).getByRole("row", { name: "Wednesday note" }), { clientX: 40, clientY: 50 })).toBe(false);
+    expect(names()).toEqual(expect.arrayContaining(["New tab", expect.stringMatching(/^Add a tag/), expect.stringMatching(/^Move to trash/)]));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const row = within(screen.getByRole("table", { name: "Cards" })).getByRole("button", { name: /Sunday note/ }).closest("tr")!;
-    expect(fireEvent.contextMenu(row, { clientX: 7, clientY: 9 })).toBe(false);
-    expect(useOpenMenu.getState().menu).toEqual({ x: 7, y: 9, target: "library/sun.md" });
-    useOpenMenu.getState().close();
+    expect(fireEvent.contextMenu(within(grid()).getByText("Sunday note"), { clientX: 7, clientY: 9 })).toBe(false);
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /^Add a tag/ }));
+    // The bar stands for that one card.
+    expect((await screen.findByRole("toolbar", { name: "Picked cards" })).textContent).toContain("“Sunday note”");
   });
 });
 
 describe("groups", () => {
   it("head the cards by month, newest first, with counts", () => {
     choose("Group by", "Month");
-    const headings = [...document.querySelectorAll("section[aria-label] button[aria-expanded]")].map((b) => b.textContent);
+    const headings = [...document.querySelectorAll("[role=rowgroup] button[aria-expanded]")].map((b) => b.textContent);
     expect(headings).toHaveLength(2);
     expect(headings[0]).toMatch(/2026.*3$/);
     expect(headings[1]).toMatch(/2026.*1$/);
     expect(stored().group).toBe("month");
-    // Each group's cards sit in a list of their own.
-    expect(screen.getAllByRole("listbox")).toHaveLength(2);
+    // Each group's cards sit under their heading.
+    expect(document.querySelectorAll("[role=rowgroup][aria-label]")).toHaveLength(2);
   });
 
   it("fold and unfold a group, keeping its heading and count", () => {
@@ -166,18 +198,18 @@ describe("groups", () => {
   it("group the table too, and select only what is on show", () => {
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     choose("Group by", "Type");
-    const table = screen.getByRole("table", { name: "Cards" });
+    const table = screen.getByRole("grid", { name: "Cards" });
     expect(within(table).getByRole("button", { name: /^Projects/ })).toBeTruthy();
     fireEvent.click(within(table).getByRole("button", { name: /^Pages/ }));
     expect(within(table).queryByText("Old note")).toBeNull();
-    fireEvent.click(within(table).getByRole("checkbox", { name: "Select all shown" }));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Pick all shown" }));
     expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("1 picked");
   });
 
   it("go back to one list with no groups", () => {
     choose("Group by", "Month");
     choose("Group by", "No groups");
-    expect(screen.getByRole("listbox", { name: "Cards" })).toBeTruthy();
-    expect(document.querySelectorAll("section[aria-label] button[aria-expanded]")).toHaveLength(0);
+    expect(screen.getByRole("grid", { name: "Cards" })).toBeTruthy();
+    expect(document.querySelectorAll("[role=rowgroup] button[aria-expanded]")).toHaveLength(0);
   });
 });

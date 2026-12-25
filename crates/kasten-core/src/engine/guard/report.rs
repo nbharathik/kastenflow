@@ -64,7 +64,7 @@ impl Kasten {
 
     fn guard_changes(&self, history: &History, session: &GuardSession) -> Result<Vec<GuardChange>> {
         let log = history.since(&session.before, MOST_COMMITS)?;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let by_git = history.made_with_git();
         let others: Vec<GuardSession> = self
             .all_guards()
@@ -116,7 +116,7 @@ impl Kasten {
             .flatten()
             .unwrap_or_else(|| {
                 let name = path.rsplit('/').next().unwrap_or(path);
-                name.strip_suffix(".md").unwrap_or(name).to_owned()
+                crate::note_name::without_ending(name).to_owned()
             })
     }
 

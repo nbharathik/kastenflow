@@ -8,9 +8,12 @@ import "../attachments.css";
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "../../../ui/Icon";
+import { ErrorLine } from "../../../ui/States";
+import { Wait } from "../../../ui/Wait";
 import { Popup } from "../../pages/page/Popup";
 import type { AttachKind } from "../agent-types";
 import { useChat } from "../store";
+import { mimeOf } from "../thumbs";
 
 /** What the viewer needs of an attachment, pending or sent. */
 export interface Viewed {
@@ -62,7 +65,7 @@ export function AttachmentViewer({ item, anchor, onClose, children }: { item: Vi
           if (!live) return;
           if (item.kind === "text") return setContent({ text: new TextDecoder().decode(bytes) });
           try {
-            url = URL.createObjectURL(new Blob([bytes.slice()]));
+            url = URL.createObjectURL(new Blob([bytes.slice()], { type: mimeOf(item.name) }));
             setContent({ url });
           } catch {
             setContent({ failed: true });
@@ -74,7 +77,7 @@ export function AttachmentViewer({ item, anchor, onClose, children }: { item: Vi
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [content, item.id, item.kind]);
+  }, [content, item.id, item.kind, item.name]);
 
   const text = content?.text;
   return (
@@ -92,8 +95,8 @@ export function AttachmentViewer({ item, anchor, onClose, children }: { item: Vi
         <div className="kasten-chat-viewer-body">
           {content?.url && <img src={content.url} alt={item.name} />}
           {text !== undefined && <pre>{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n…` : text}</pre>}
-          {content?.failed && <p className="kasten-chat-viewer-note">It could not be opened.</p>}
-          {!content && <p className="kasten-chat-viewer-note">Opening…</p>}
+          {content?.failed && <ErrorLine className="kasten-chat-viewer-note" message="It could not be opened." onRetry={item.id ? () => setContent(null) : undefined} />}
+          {!content && <Wait label="Opening it" />}
         </div>
         {text !== undefined && text.length > SHOWN && <p className="kasten-chat-viewer-note">Showing the first {SHOWN.toLocaleString("en-US")} of {text.length.toLocaleString("en-US")} characters; the assistant gets all that was kept.</p>}
         {item.note && <p className="kasten-chat-viewer-note">{item.note}</p>}

@@ -179,11 +179,12 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 6;
+  /* Under the toolbar and the strip of the pens, which are what puts it away with the mouse. */
+  z-index: 4;
   display: flex;
   max-height: 38vh;
   /* Room for the toolbar, which comes with the pointer. */
-  padding: 16px clamp(20px, 8vw, 120px) 44px;
+  padding: 16px clamp(20px, 8vw, 120px) calc(56 * var(--ks-ui, 1px));
   border-top: 1px solid var(--ks-pv-line);
   background: rgb(15 16 17 / 0.94);
   transition: opacity 90ms;

@@ -22,8 +22,8 @@ export function FieldRow({ spec, value, guessed, missing, onChange }: { spec: Fi
     <div className={spec.narrow ? "" : "col-span-2"}>
       <label htmlFor={id} className="mb-1 flex items-baseline gap-2 text-12 font-medium">
         {spec.label}
-        {guessed && <span className="rounded bg-soft px-1.5 text-11 font-normal text-ink">Check this</span>}
-        {missing && !guessed && <span className="text-11 font-normal text-warning">Missing</span>}
+        {guessed && <span className="rounded bg-soft px-1.5 text-12 font-normal text-ink">Check this</span>}
+        {missing && !guessed && <span className="text-12 font-normal text-warning">Missing</span>}
       </label>
       {spec.long ? (
         <textarea id={id} aria-describedby={note ? noteId : undefined} rows={3} className="ui-field h-auto resize-y py-2" value={value} onChange={(event) => onChange(event.target.value)} />
@@ -31,7 +31,7 @@ export function FieldRow({ spec, value, guessed, missing, onChange }: { spec: Fi
         <input id={id} type="text" aria-describedby={note ? noteId : undefined} className="ui-field" value={value} onChange={(event) => onChange(event.target.value)} />
       )}
       {note && (
-        <p id={noteId} className="mt-1 text-11 text-muted">
+        <p id={noteId} className="mt-1 text-12 text-muted">
           {note}
         </p>
       )}

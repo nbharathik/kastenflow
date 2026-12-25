@@ -275,6 +275,19 @@ impl Kasten {
         target: &Target,
         now: Instant,
     ) -> Result<NoteFile> {
+        self.capture_web_committing(actor, capture, target, now)
+            .map(|(note, _)| note)
+    }
+
+    /// `capture_web`, also giving the commit it made, to undo it with; none
+    /// when the vault keeps no history.
+    pub fn capture_web_committing(
+        &self,
+        actor: &Actor,
+        capture: &WebCapture,
+        target: &Target,
+        now: Instant,
+    ) -> Result<(NoteFile, Option<String>)> {
         let mut checked = capture.check()?;
         let day = &now.day();
         let card = !matches!(target, Target::Page { .. });
@@ -298,7 +311,9 @@ impl Kasten {
                 if heading.is_some() {
                     text.insert(0, '\n');
                 }
-                return self.append(actor, path, &text, heading, now);
+                return self.append_committing(actor, path, now, |body| {
+                    crate::sections::append_under(body, &text, heading)
+                });
             }
             Target::Inbox => None,
             Target::Project(name) => Some(self.project_for(name)?),
@@ -322,7 +337,7 @@ impl Kasten {
                 (false, None) => format!("{own}\n\n{body}"),
             })
         };
-        self.apply(actor, "capture_web", false, now.millis, |vault| {
+        let run = |vault: &Vault| {
             self.capture_card(
                 vault,
                 &checked,
@@ -332,7 +347,8 @@ impl Kasten {
                 &mut body,
                 now,
             )
-        })
+        };
+        self.apply_committing(actor, "capture_web", false, now.millis, &[], run)
     }
 
     /// `name` when it is a project's folder, for a card to go into.

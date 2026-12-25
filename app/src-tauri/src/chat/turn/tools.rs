@@ -11,12 +11,13 @@ use std::time::Duration;
 use kasten_core::agent::Via;
 use kasten_mcp::presence;
 use kasten_mcp::tools::{Called, Writes, call_full, told_arguments, unwrapped};
+use kasten_mcp::unattended::{self, call_unattended};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
 use super::{Turn, changes_info};
 use crate::chat::budget::{LoopGuard, Meter, Pause};
-use crate::chat::model::{Image, ToolCall, ToolOutput};
+use crate::chat::model::{Image, Message, ToolCall, ToolOutput};
 use crate::chat::plan::{self, PlanItem};
 use crate::chat::summary::{Described, describe};
 use crate::chat::{EventKind, ToolResultInfo, ToolUse};
@@ -135,8 +136,11 @@ impl Turn<'_> {
 
     /// Runs `calls` in order, reads together. Each gets a result. The pause
     /// is the budget that ran out, if one did: the calls after it did not run.
+    /// `messages` is the thread so far. It is saved with the results after each
+    /// call that may write, so a chat the app closes on never does one twice.
     pub(super) async fn run_calls(
         &self,
+        messages: &[Message],
         calls: &[ToolCall],
         meter: &mut Meter,
         watch: &mut LoopGuard,
@@ -160,7 +164,11 @@ impl Turn<'_> {
             if self.tools.get(&call.name).is_none() {
                 let output = ToolOutput {
                     id: call.id.clone(),
-                    content: self.tools.refusal(&call.name),
+                    content: if self.unattended {
+                        unattended::refusal(&call.name)
+                    } else {
+                        self.tools.refusal(&call.name)
+                    },
                     is_error: true,
                     images: Vec::new(),
                 };
@@ -200,6 +208,12 @@ impl Turn<'_> {
                 watch.saw(call, &output);
                 outputs.push(output);
             }
+            // The last call's result is saved with the whole step.
+            if !self.reads(call) && end < calls.len() {
+                let mut so_far = messages.to_vec();
+                so_far.push(Message::Results(outputs.clone()));
+                self.checkpoint(&so_far, plan);
+            }
             at = end;
         }
         (outputs, pause)
@@ -238,21 +252,31 @@ impl Turn<'_> {
         let name = call.name.clone();
         let staging = self.changes.map(Arc::clone);
         let withdrawn = Arc::clone(stop);
+        let unattended = self.unattended;
         tokio::task::spawn_blocking(move || {
-            let writes = match &staging {
-                Some(set) => Writes::Staged(set.as_ref()),
-                None => Writes::Direct,
-            };
             presence::here(&kasten, &session, Via::App);
             presence::begins(&kasten, &session, &name, &input);
-            let called = call_full(
-                &kasten,
-                &session,
-                writes,
-                Some(withdrawn.as_ref()),
-                &name,
-                input.clone(),
-            );
+            let called = match &staging {
+                Some(set) if unattended => {
+                    call_unattended(&kasten, &session, set.as_ref(), &name, input.clone())
+                }
+                // Without a set to hold its writes, a run nobody watches does nothing.
+                None if unattended => Err("This run has nowhere to keep its changes".to_owned()),
+                staging => {
+                    let writes = match staging {
+                        Some(set) => Writes::Staged(set.as_ref()),
+                        None => Writes::Direct,
+                    };
+                    call_full(
+                        &kasten,
+                        &session,
+                        writes,
+                        Some(withdrawn.as_ref()),
+                        &name,
+                        input.clone(),
+                    )
+                }
+            };
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
             if let Ok(answer) = &result {

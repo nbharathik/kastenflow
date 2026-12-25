@@ -4,7 +4,7 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
-import { addColumn, addRow, isInTable, selectedRect, TableMap, type TableRect } from "@milkdown/kit/prose/tables";
+import { addColumn, addRow, CellSelection, isInTable, selectedRect, TableMap, type TableRect } from "@milkdown/kit/prose/tables";
 
 import type { Align } from "./cells";
 
@@ -111,7 +111,7 @@ export function insertColumn(where: "right" | "left") {
 /** Tab in the last cell of a table adds a row and goes into it, as a spreadsheet does. */
 export const tabPastEnd = (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
   const at = tableAround(state);
-  if (!at || !(state.selection instanceof TextSelection)) return false;
+  if (!at || !(state.selection instanceof TextSelection || state.selection instanceof CellSelection)) return false;
   if (at.rect.bottom !== at.rect.map.height || at.rect.right !== at.rect.map.width) return false;
   const first = insertRow("below");
   if (!dispatch) return true;

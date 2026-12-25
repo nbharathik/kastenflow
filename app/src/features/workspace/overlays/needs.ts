@@ -3,6 +3,7 @@
 // says what is missing, so no key is silent.
 
 import type { NoteMeta } from "../../../lib/vault/types";
+import { isDraft } from "../drafts";
 import { useWorkspace } from "../store";
 import { movable, noteAt } from "../tree";
 
@@ -23,17 +24,22 @@ const NEEDS = {
   /** A page or a card, which can be moved and copied (a journal day and a project page cannot). */
   movable: { met: canMove, say: "Open a page or a card first" },
   /** Something in front that has a file: a page, a whiteboard, a deck. */
-  place: { met: () => Boolean(useWorkspace.getState().place.path), say: "Open a page, a whiteboard or a deck first" },
+  place: { met: () => /\.\w+$/.test(useWorkspace.getState().place.path ?? ""), say: "Open a page, a whiteboard or a deck first" },
   project: { met: () => openNote()?.kind === "project", say: "Open a project's page first" },
 } as const;
 
 export type Need = keyof typeof NEEDS;
 
 /** What is missing for a command to do anything now, as a sentence; null when nothing is. */
-export function missing(command: { needs?: Need }): string | null {
+export function missing(command: { needs?: Need; when?(): boolean; why?: string }): string | null {
   const need = command.needs && NEEDS[command.needs];
-  return need && !need.met() ? need.say : null;
+  if (need && !need.met()) {
+    const { place } = useWorkspace.getState();
+    // A new page is open, but it is no page before something is in it.
+    return place.view === "page" && isDraft(place.path) ? "Write something on this page first" : need.say;
+  }
+  return command.when && !command.when() ? (command.why ?? "There is nothing here for this command to work on") : null;
 }
 
 /** Whether the palette offers a command here. */
-export const fitsHere = (command: { needs?: Need; when?(): boolean }): boolean => missing(command) === null && (!command.when || command.when());
+export const fitsHere = (command: { needs?: Need; when?(): boolean }): boolean => missing(command) === null;

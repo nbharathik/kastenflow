@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
 use crate::id::ulid_at;
 use crate::journal_path::journal_path_in;
+use crate::project_names::project_folder_in;
 use crate::slug::slugify;
 use crate::template_vars::{day_and_time, fill};
 use crate::time::Instant;
@@ -71,7 +72,14 @@ pub(crate) fn plan_note(
             "A title is one line of text, without tabs or control characters".to_owned(),
         ));
     }
-    let project = new.project.as_deref().map(slugify);
+    // A note that goes into a project's own folder needs the project to be
+    // there; elsewhere the name only words the template.
+    let in_project =
+        new.parent.is_none() && !matches!(new.kind, Kind::Journal | Kind::Chat | Kind::Project);
+    let project = match new.project.as_deref() {
+        Some(name) if in_project => Some(project_folder_in(vault, name)?),
+        other => other.map(slugify),
+    };
     let free = |dir: &str, name: &str| free_path_besides(vault, dir, name, taken);
     // A journal day is in the vault's journal, or in its project's.
     let journal = match new.kind {

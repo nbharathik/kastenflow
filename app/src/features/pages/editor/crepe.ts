@@ -16,7 +16,10 @@ import { keepTableAlignPlugin } from "@milkdown/kit/preset/gfm";
 import type { Node } from "@milkdown/kit/prose/model";
 import { EditorView } from "@milkdown/kit/prose/view";
 
+import { aloudPlugin } from "../../aloud/mark";
 import { annotationPaint } from "../../annotations/paint";
+import { commentMarks } from "../comments/comment-marks";
+import { changeDrawing } from "../../changes/draw-plugin";
 import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
 import { trackedPlugin } from "./ai/tracked";
@@ -24,6 +27,7 @@ import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
 import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
 import { calloutView } from "./blocks/callout-view";
+import { animationBlock } from "./blocks/animation-block";
 import { imageBlock } from "./blocks/image-block";
 import { mathBlockInputRule, mathBlockSchema, mathInlineInputRule, mathInlineSchema, mathKeymap } from "./blocks/math";
 import { remarkKastenMath, remarkMathSyntax } from "./blocks/math-remark";
@@ -39,16 +43,21 @@ import { aloneLinks } from "./blocks/alone";
 import { pickLinks } from "./pick-links/plugin";
 import { dividerView } from "./blocks/divider-view";
 import { codeView } from "./blocks/code-view";
+import { blockNameLineSchema, blockNameSchema, remarkBlockName } from "./blocks/block-name";
+import { keepBlockNames } from "./blocks/block-name-keep";
 import { typeAfterPicked } from "./blocks/inline-picked";
 import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { openLinkKeys } from "./blocks/open-link";
+import { pictureFields } from "./blocks/picture-fields";
+import { typedAddress } from "./blocks/typed-address";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
 import { atDateInputRule, atDatesPlugin } from "./blocks/at-dates";
 import { wikiLinkView } from "./blocks/wikilink-view";
+import { freshWords } from "./fresh-words";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
@@ -65,12 +74,15 @@ import { blockHandle } from "./menus/handle";
 import { notionKeymap } from "./menus/keymap";
 import { embedSpots } from "./menus/embed-spot";
 import { setBlockAsker } from "./menus/block-ask";
+import { setBlockLinkCopier } from "./menus/block-link";
 import { setLocationCopier } from "./menus/location-link";
+import { setBlockMover } from "./move-out/mover";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
 import { repeatTodo } from "./repeat-todo";
 import { bigPasteBusy, onBigPaste, pasteBig } from "./paste-big";
+import { dropPages } from "./drop-pages";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { configurePageHistory } from "./page-history";
@@ -87,6 +99,7 @@ import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
 import { talk } from "./talk";
+import { shallowBlocks } from "./too-deep";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
 import { widgetKeys, widgetView } from "./widgets/view";
@@ -118,6 +131,8 @@ export interface KastenCrepeOptions {
   smart?: boolean;
   /** Called when "/smart page" turns the sections layout on, so the page can keep it. */
   onSmartPage?: () => void;
+  /** A page only to read: nothing in it can be written, from its first frame on, and no menu offers to. */
+  readOnly?: boolean;
 }
 
 const noUploads = () => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
@@ -173,9 +188,12 @@ function followPage(crepe: CrepeBuilder, view: EditorView, { links, onUpdate, on
   onPictures(view, pasting);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(view, links?.copyLocation);
+  setBlockLinkCopier(view, links?.copyBlock);
   // So does "Ask AI": it opens the page's AI panel with the block as context.
   setBlockAsker(view, links?.askAbout);
   setTableLinks(view, links);
+  // And "Page" under Turn into and "Move to page…", which write two pages.
+  setBlockMover(view, ctx, links?.moveBlocks);
 }
 
 /**
@@ -211,6 +229,7 @@ export function openIn(crepe: CrepeBuilder, options: KastenCrepeOptions = {}): E
 /** Creates and mounts the editor under `root`. With `shared`, its pages are of the schema all such editors share, so what one has read
  * another can show. */
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}, shared = false): Promise<CrepeBuilder> {
+  const { readOnly = false } = options;
   const page = () => {
     try {
       return viewOf(crepe);
@@ -224,15 +243,17 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     // The native caret, as in Notion. The virtual one measures the page on
     // every keystroke, which shows on long notes.
     .addFeature(cursor, { virtual: false })
-    .addFeature(linkTooltip)
     // Crepe's default keeps uploads as blob: URLs, which would be saved
     // into the note. Kasten keeps them in assets/ and links them relatively.
     .addFeature(crepeImageBlock, {
       onUpload: (file) => filesOf(crepe.editor.ctx)?.save(file) ?? noUploads(),
       proxyDomURL: (src) => filesOf(crepe.editor.ctx)?.url(src) ?? src,
+      blockCaptionPlaceholderText: "Write a caption…",
       blockUploadPlaceholderText: "or paste an image link…",
       inlineUploadPlaceholderText: "or paste an image link…",
     });
+  // Both this and the bar over picked words only offer to change the words they stand at.
+  if (!readOnly) crepe.addFeature(linkTooltip);
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
@@ -254,22 +275,27 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
-    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(!readOnly && page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
     .config((ctx) => setPage(ctx, options))
+    .use(shallowBlocks)
     .use(linkProviderCtx)
     .use(fileProviderCtx)
     .use(templatePickerCtx)
     .use(foldKeyCtx)
     .use(smartCtx)
     .use(smartPageCtx)
-    .use([agentActionsCtx, agentMarks])
+    .use([agentActionsCtx, agentMarks, freshWords].flat())
     .use(annotationPaint)
+    .use(changeDrawing)
     .use(pageChanges)
+    .use(commentMarks)
     .use(findPlugin)
     .use(citePlugin)
+    .use(aloudPlugin)
     .use([aiPlugin, trackedPlugin])
-    .use([imageBlock, webPictures].flat())
-    .use(pasteFiles)
+    .use([imageBlock, webPictures, animationBlock].flat())
+    .use(pictureFields)
+    .use([pasteFiles, dropPages])
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
@@ -279,8 +305,10 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
+    // Its keys come before the Notion keymap's: a name is not seen, so no key stops at it.
+    .use([remarkBlockName, blockNameSchema, blockNameLineSchema, keepBlockNames].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
-    .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
+    .use([linkEndsAtItsEnd, linkInputRule, addresses, typedAddress].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
     .use(codeView)
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
@@ -295,9 +323,10 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
     // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first; so do the picked links.
     .use(pickLinks)
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, readOnly ? [] : selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+  if (readOnly) crepe.setReadonly(true);
   await crepe.create();
   const view = viewOf(crepe);
   madeAs.set(crepe, { root, props: view.props });

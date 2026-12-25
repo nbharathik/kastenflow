@@ -14,6 +14,7 @@ use crate::config_keys::AgentMode;
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::policy::{self, AUTONOMOUS_APPROVER, AgentPolicy, Commit, Decision};
+use crate::project_names::project_folder_in;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
@@ -36,6 +37,12 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             all.push(project_of(into));
             all
         }
+        // Blocks can go to a page of another project.
+        AgentOp::SplitPage {
+            path,
+            into: Some(into),
+            ..
+        } => vec![project_of(path), project_of(into)],
         AgentOp::Move { path, project } => vec![project_of(path), project.clone()],
         // The page stays in the stricter of where it is and where it goes.
         AgentOp::SetParent {
@@ -121,6 +128,7 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
         AgentOp::SaveProjectSetup { project, .. } => {
             vec![super::setup_agent::project_for_mode(project)]
         }
+        AgentOp::Organise { plan } => vec![Some(plan.project.clone())],
         other => vec![other.path().and_then(project_of)],
     }
 }
@@ -176,6 +184,10 @@ impl Kasten {
         if matches!(op, AgentOp::RequestSmartPages { .. }) {
             return self.decide_smart_request(op);
         }
+        // So is a plan for a project: the person ticks what is made of it.
+        if let AgentOp::Organise { plan } = op {
+            return self.decide_organise(op, plan);
+        }
         if let Err(err) = self.refusals(op) {
             return Ok(Decision::Refuse(err));
         }
@@ -219,8 +231,22 @@ impl Kasten {
                     out.extend(self.parity_projects(each)?);
                 }
             }
+            // It changes what the pages, boards and decks that show it look like.
+            AgentOp::EditAnimation { path, .. } => {
+                out.extend(self.animation_projects(path)?);
+            }
             other => out.extend(self.parity_projects(other)?),
         }
+        // A folder named by hand is found under other spellings of its name:
+        // the mode set for the folder itself holds as well.
+        let on_disk: Vec<_> = out
+            .iter()
+            .flatten()
+            .filter_map(|name| project_folder_in(&self.vault, name).ok())
+            .map(Some)
+            .filter(|folder| !out.contains(folder))
+            .collect();
+        out.extend(on_disk);
         Ok(out)
     }
 

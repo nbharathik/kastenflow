@@ -86,6 +86,22 @@ describe("a deck in a page", () => {
     expect(deck).toHaveBeenCalledTimes(2);
   });
 
+  it("begins at the slide the page names, and keeps another in its place", async () => {
+    const { client } = vault(3);
+    useWorkspace.setState({ client });
+    const choose = vi.fn(() => true);
+    render(<DeckEmbedView path="talks/pitch.deck" slide={{ id: "s2", choose }} />);
+    await screen.findByTestId("slide");
+    expect(shown()).toBe("s2 2/3");
+    fireEvent.click(button("Next slide"));
+    fireEvent.click(button("Always show this slide here"));
+    expect(choose).toHaveBeenCalledWith("s3");
+    fireEvent.click(button("Begin at the first slide again"));
+    expect(choose).toHaveBeenLastCalledWith(null);
+    // The slide on the screen is still the one that was looked at.
+    expect(shown()).toBe("s3 3/3");
+  });
+
   it("opens the deck, and presents it from the slide on show", async () => {
     const { client } = vault(3);
     const openPath = vi.fn();

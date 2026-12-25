@@ -26,7 +26,7 @@ const APP_ID: &str = "io.github.nbharathik.kasten";
 
 /// The app's settings folder on this computer, outside every vault: the
 /// one the desktop app keeps its own settings in.
-fn settings_dir() -> Option<PathBuf> {
+pub(crate) fn settings_dir() -> Option<PathBuf> {
     let var = |name: &str| {
         std::env::var_os(name)
             .filter(|v| !v.is_empty())

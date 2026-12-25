@@ -3,23 +3,25 @@
 //! once. If a step fails, the earlier ones are put back. (One page made
 //! several is in split_up.rs.)
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
 use super::edit::tags_text;
 use super::merge_along::{Renamed, Sections, comments_along};
+use super::reshape_agent::{merge_kinds, merge_shape};
 use super::trashing::with_companions;
 use super::{Change, Kasten};
 use crate::error::{Error, Result};
-use crate::frontmatter::{join, split};
+use crate::frontmatter::{join, read_map, split};
 use crate::history::Actor;
 use crate::links::redirect::{Goes, Sides, redirect};
-use crate::links::{Directory, Place};
+use crate::links::{Directory, Place, relative};
 use crate::note::{NoteFile, NoteMeta};
-use crate::ops::{eol_of, save_body};
-use crate::pages::{kept_apart, top_level};
+use crate::ops::{Saved, eol_of, save_body};
+use crate::pages::{kept_apart, renamed as names_apart, top_level};
 use crate::rollback::Rollback;
+use crate::skills::{Skill, is_skill_tag};
 use crate::time::Instant;
 use crate::vault::Vault;
 
@@ -37,6 +39,8 @@ pub struct Merged {
     /// What reads otherwise than before: links that go to a page's section
     /// and not to the heading they name, footnotes with another number.
     pub warnings: Vec<String>,
+    /// The one commit of the change; None when none was made.
+    pub commit: Option<String>,
 }
 
 /// Runs the steps of an op; when one fails, those before it are put back.
@@ -69,12 +73,29 @@ pub(super) fn with_after(body: &str, section: &str, eol: &str) -> String {
     }
 }
 
+/// Whether the page runs code of its own and is not kept as text.
+pub(super) fn is_smart(note: &NoteFile) -> bool {
+    read_map(split(&note.text).prefix).is_ok_and(|keys| {
+        keys.get("layout").and_then(|v| v.as_str()) == Some(crate::smart::SMART_LAYOUT)
+    })
+}
+
 /// A title as a heading: one line.
 fn heading_words(title: &str) -> String {
     title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Saves `body` in the note, noting what the file held.
+/// Whether the text of `source` is, word for word, the text `own` of the page
+/// at `here`, once its links lead from there to where they led.
+fn says_the_same(sides: &Sides, own: &str, here: Place, source: &NoteFile) -> bool {
+    let text = split(&source.text).body;
+    let moved = redirect(text, sides, Place::of(&source.meta), here, &|_, _| None);
+    let plain = |text: &str| ended_as(text, "\n").trim().to_owned();
+    plain(moved.as_deref().unwrap_or(text)) == plain(own)
+}
+
+/// Saves `body` in the note, noting what the file held. When another program
+/// wrote the file since it was read, the op stops and the file is left to it.
 pub(super) fn put_body(
     vault: &Vault,
     note: &NoteFile,
@@ -83,10 +104,20 @@ pub(super) fn put_body(
     done: &mut Rollback,
 ) -> Result<NoteFile> {
     let path = &note.meta.path;
-    done.replaced(&vault.path_of(path)?, note.text.clone().into_bytes());
-    Ok(save_body(vault, path, body, &note.hash, now)?
-        .note()
-        .clone())
+    let file = vault.path_of(path)?;
+    let saved = save_body(vault, path, body, &note.hash, now)?;
+    match &saved {
+        Saved::Conflict { copy, .. } => {
+            // The copy holds only what is on the pages already.
+            done.made(&vault.path_of(copy)?);
+            return Err(Error::Invalid(format!(
+                "“{}” changed meanwhile, so nothing was changed. Try again",
+                note.meta.title
+            )));
+        }
+        _ => done.replaced(&file, note.text.clone().into_bytes()),
+    }
+    Ok(saved.note().clone())
 }
 
 /// Rewrites the links in the notes at `paths`, all but those in `besides`.
@@ -104,6 +135,10 @@ pub(super) fn relink(
             continue;
         }
         let note = vault.read(path)?;
+        // An automation runs only as the person last looked at it.
+        if note.meta.kind == crate::note::AUTOMATION {
+            continue;
+        }
         let parts = split(&note.text);
         let place = Place::of(&note.meta);
         if let Some(body) = redirect(parts.body, sides, place, place, route) {
@@ -132,9 +167,11 @@ impl Kasten {
         from: &[String],
         now: Instant,
     ) -> Result<Merged> {
-        let merged = self.apply(actor, "merge_notes", false, now.millis, |vault| {
-            all_or_nothing(|done| self.merge_steps(vault, into, from, now, done))
-        })?;
+        let (mut merged, commit) =
+            self.apply_committing(actor, "merge_notes", false, now.millis, &[], |vault| {
+                all_or_nothing(|done| self.merge_steps(vault, into, from, now, done))
+            })?;
+        merged.commit = commit;
         self.remember(&merged.note.hash, &merged.note.text);
         Ok(merged)
     }
@@ -147,12 +184,14 @@ impl Kasten {
         now: Instant,
         done: &mut Rollback,
     ) -> Result<Change<Merged>> {
+        merge_shape(into, from)?;
         let target = vault.read(into)?;
         let sources = from
             .iter()
             .map(|path| vault.read(path))
             .collect::<Result<Vec<_>>>()?;
         let notes = self.index().notes()?;
+        merge_kinds(&notes, &target, &sources)?;
         let after: Vec<NoteMeta> = notes
             .iter()
             .filter(|n| !from.contains(&n.path))
@@ -164,29 +203,63 @@ impl Kasten {
             after: &is,
         };
         let own = split(&target.text).body;
+        let here = Place::of(&target.meta);
+        // A second copy of the page adds nothing: its text is not put in again.
+        let (same, more): (Vec<&NoteFile>, Vec<&NoteFile>) = sources
+            .iter()
+            .partition(|s| says_the_same(&sides, own, here, s));
+        let copies: HashSet<&str> = same.iter().map(|s| s.meta.path.as_str()).collect();
+        // Names of blocks that are on the page already get another one.
+        let mut named = own.to_owned();
+        let mut texts = Vec::with_capacity(more.len());
+        let mut names = HashMap::new();
+        for source in &more {
+            let (text, now_named) = names_apart(split(&source.text).body, &named);
+            named = format!("{named}\n\n{text}");
+            texts.push(text);
+            names.insert(source.meta.path.as_str(), now_named);
+        }
         let sections = Sections::new(
             into,
             own,
-            sources.iter().map(|s| {
+            more.iter().zip(&texts).map(|(s, text)| {
                 let title = heading_words(&s.meta.title);
-                (s.meta.path.as_str(), title, split(&s.text).body)
+                (s.meta.path.as_str(), title, text.as_str())
             }),
         );
-        let route = |note: &NoteMeta, heading: Option<&str>| sections.route(note, heading);
+        let route = |note: &NoteMeta, heading: Option<&str>| {
+            if copies.contains(note.path.as_str()) {
+                return Some((into.to_owned(), heading.map(str::to_owned)));
+            }
+            let block = heading.and_then(|h| h.trim().strip_prefix('^'));
+            let (Some(name), Some(new)) = (block, names.get(note.path.as_str())) else {
+                return sections.route(note, heading);
+            };
+            let name = new
+                .get(&name.to_ascii_lowercase())
+                .map_or(name, String::as_str);
+            Some((into.to_owned(), Some(format!("^{name}"))))
+        };
 
         let eol = eol_of(&target.text);
-        let here = Place::of(&target.meta);
         let mut body = redirect(own, &sides, here, here, &route).unwrap_or_else(|| own.to_owned());
-        let mut tags = Vec::new();
+        let tags: Vec<String> = sources.iter().flat_map(|s| tags_along(&s.meta)).collect();
         let mut renamed = Vec::with_capacity(sources.len());
-        for source in &sources {
-            let was = split(&source.text).body;
+        for copy in &same {
+            let was = split(&copy.text).body;
+            renamed.push((copy.meta.path.clone(), Renamed::new(was, &body)));
+        }
+        for (source, was) in more.iter().zip(&texts) {
             let text = redirect(was, &sides, Place::of(&source.meta), here, &route)
                 .unwrap_or_else(|| was.to_owned());
             let (text, footnotes) = kept_apart(&text, &body);
             if !footnotes.is_empty() {
                 sections.tell(new_marks(&source.meta.title, &footnotes));
             }
+            // Its files are its own, on the new page too.
+            let text = relative::from_new_place(&text, &source.meta.path, into, &|file| {
+                vault.root().join(file).exists()
+            });
             // One above the source's own headings, so they stay under it.
             let level = top_level(&text).map_or(2, |top| top.saturating_sub(1).max(1));
             let marks = "#".repeat(usize::from(level));
@@ -196,7 +269,6 @@ impl Kasten {
             let section = format!("{marks} {title}{eol}{eol}{text}");
             body = with_after(&body, &section, eol);
             renamed.push((path.clone(), Renamed::new(was, &body)));
-            tags.extend(source.meta.tags.iter().cloned());
         }
 
         let file = vault.path_of(into)?;
@@ -241,9 +313,18 @@ impl Kasten {
                 relinked,
                 comments,
                 warnings: sections.told(),
+                commit: None,
             },
         })
     }
+}
+
+/// The tags a page brings into the one it is merged into. A skill that is switched off leaves its tag behind: its
+/// Status does not come along, so the tag alone would switch it on.
+fn tags_along(source: &NoteMeta) -> Vec<String> {
+    let off = !Skill::of(source).active;
+    let comes = |tag: &&String| !(off && is_skill_tag(tag));
+    source.tags.iter().filter(comes).cloned().collect()
 }
 
 /// Says that footnotes of a merged page have other marks now.
@@ -261,24 +342,4 @@ fn new_marks(title: &str, footnotes: &[(String, String)]) -> String {
         "Footnotes of “{title}” have a new mark, as the page had one of the same name: {}",
         pairs.join(", ")
     )
-}
-
-/// Refuses a merge of nothing, of a page into itself, or of too many pages.
-pub(super) fn merge_shape(into: &str, from: &[String]) -> Result<()> {
-    const MOST: usize = 20;
-    let bad = |message: String| Err(Error::Invalid(message));
-    if from.is_empty() {
-        return bad("Name at least one page to merge into this one".to_owned());
-    }
-    if from.len() > MOST {
-        return bad(format!("One merge takes at most {MOST} pages"));
-    }
-    if from.iter().any(|path| path == into) {
-        return bad("A page cannot be merged into itself".to_owned());
-    }
-    let mut seen = HashSet::new();
-    match from.iter().find(|path| !seen.insert(path.as_str())) {
-        Some(twice) => bad(format!("{twice} is named twice")),
-        None => Ok(()),
-    }
 }

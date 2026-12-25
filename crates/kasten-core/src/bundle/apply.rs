@@ -7,23 +7,50 @@
 use std::fs;
 use std::io::ErrorKind;
 
+use serde_json::{Map, Value};
 use slides_assets::{Sidecar, sha256_hex};
 
 use super::import::Prepared;
 use super::places::{How, Move};
 use super::rewrite;
+use crate::animation::{self, AnimationEdit};
 use crate::bib::{MANAGED, edit};
 use crate::cite;
 use crate::deck;
+use crate::engine::SMART_PROJECT_KEY;
 use crate::error::{Error, Result};
+use crate::frontmatter::{join, read_map, set_key, split};
 use crate::import::unfinished::{self, Coming, Mark};
+use crate::import::watch::{ImportStage, Watch};
 use crate::note::content_hash;
+use crate::ops::eol_of;
 use crate::rollback::Rollback;
 use crate::trash::naming::Places;
 use crate::vault::Vault;
 
 fn stale() -> Error {
     Error::Invalid("The vault changed while the import was being prepared; import again".to_owned())
+}
+
+/// An animation whose inputs name the files that came in under another name; none
+/// when it names none of them. The program itself is never touched.
+fn inputs_renamed(text: &str, files: &[(String, String)]) -> Option<String> {
+    let mut inputs = animation::read(text).ok()?.settings.remove("inputs")?;
+    let mut changed = false;
+    for input in inputs.as_array_mut()? {
+        let Some(Value::String(asset)) = input.get_mut("asset") else {
+            continue;
+        };
+        if let Some((_, new)) = files.iter().find(|(old, _)| old == asset) {
+            asset.clone_from(new);
+            changed = true;
+        }
+    }
+    let edit = AnimationEdit {
+        settings: Some(Map::from_iter([("inputs".to_owned(), inputs)])),
+        ..AnimationEdit::default()
+    };
+    changed.then(|| animation::edit(text, &edit).ok())?
 }
 
 /// Where the project's folder and the files that had to be renamed are now.
@@ -41,8 +68,14 @@ fn places(prepared: &Prepared) -> Places {
 
 /// The text of a file with what the import settled written in it. A skill arrives switched off: what another person
 /// wrote instructs an assistant only once this one has switched it on.
+/// A project's own word on smart pages stays behind too: whether pages run code here is for the person here to say.
 fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
     let out = settled(prepared, file, bytes);
+    let out = if file.to == format!("projects/{}/_project.md", prepared.slug) {
+        without_smart_switch(out)
+    } else {
+        out
+    };
     if !crate::note_name::is_note(&file.to) {
         return out;
     }
@@ -53,6 +86,24 @@ fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
         }
         None => out,
     }
+}
+
+/// A project page without the key that turns smart pages on or off for it; every other byte stays.
+fn without_smart_switch(bytes: Vec<u8>) -> Vec<u8> {
+    let Some((text, _)) = crate::note_text::decode(bytes.clone()) else {
+        return bytes;
+    };
+    let parts = split(&text);
+    if !read_map(parts.prefix).is_ok_and(|keys| keys.contains_key(SMART_PROJECT_KEY)) {
+        return bytes;
+    }
+    let eol = eol_of(&text);
+    join(
+        &set_key(parts.prefix, SMART_PROJECT_KEY, None, eol),
+        parts.body,
+        eol,
+    )
+    .into_bytes()
 }
 
 fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
@@ -71,6 +122,10 @@ fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
                 card.set_citation_key(Some(new));
                 out = card.to_text();
             }
+        }
+    } else if file.how == How::Animation {
+        if let Some(next) = inputs_renamed(text, &prepared.files) {
+            out = next;
         }
     } else {
         out = rewrite::ids(&out, &prepared.ids);
@@ -103,8 +158,8 @@ fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
     }
 }
 
-/// Writes the import; gives the paths written. All of it or none.
-pub(crate) fn write(vault: &Vault, prepared: &Prepared) -> Result<Vec<String>> {
+/// Writes the import; gives the paths written. All of it or none, also when `watch` stops it.
+pub(crate) fn write(vault: &Vault, prepared: &Prepared, watch: &Watch) -> Result<Vec<String>> {
     let root = vault.root();
     if root.join("projects").join(&prepared.slug).exists() {
         return Err(stale());
@@ -115,14 +170,25 @@ pub(crate) fn write(vault: &Vault, prepared: &Prepared) -> Result<Vec<String>> {
         }
     }
     let works = works(vault, prepared)?;
+    if let Some((path, _)) = &prepared.report
+        && root.join(path).exists()
+    {
+        return Err(stale());
+    }
     let mut coming = Vec::new();
-    for file in &prepared.moves {
+    for (i, file) in prepared.moves.iter().enumerate() {
+        watch.step(ImportStage::Preparing, i, prepared.moves.len())?;
         coming.push(Coming {
             path: file.to.clone(),
             mark: Mark::of(&bytes_of(prepared, file)?),
             before: None,
         });
     }
+    coming.extend(prepared.report.iter().map(|(path, text)| Coming {
+        path: path.clone(),
+        mark: Mark::of(text.as_bytes()),
+        before: None,
+    }));
     coming.extend(works.iter().map(|(before, text)| Coming {
         path: MANAGED.to_owned(),
         mark: Mark::of(text.as_bytes()),
@@ -130,7 +196,7 @@ pub(crate) fn write(vault: &Vault, prepared: &Prepared) -> Result<Vec<String>> {
     }));
     unfinished::begin(vault, &prepared.summary.project, coming)?;
     let mut done = Rollback::default();
-    let written = write_all(vault, prepared, works, &mut done);
+    let written = write_all(vault, prepared, works, watch, &mut done);
     if written.is_err() {
         done.put_back();
     }
@@ -179,22 +245,32 @@ fn write_all(
     vault: &Vault,
     prepared: &Prepared,
     works: Option<(Option<String>, String)>,
+    watch: &Watch,
     done: &mut Rollback,
 ) -> Result<Vec<String>> {
     let mut paths = Vec::new();
-    for file in &prepared.moves {
+    let total = prepared.moves.len();
+    let taken = |err: std::io::Error| match err.kind() {
+        ErrorKind::AlreadyExists => stale(),
+        _ => err.into(),
+    };
+    for (i, file) in prepared.moves.iter().enumerate() {
+        watch.step(ImportStage::Writing, i, total)?;
         let bytes = bytes_of(prepared, file)?;
         done.create(&vault.file_of(&file.to, &[""])?, &bytes)
-            .map_err(|err| match err.kind() {
-                ErrorKind::AlreadyExists => stale(),
-                _ => err.into(),
-            })?;
+            .map_err(taken)?;
         paths.push(file.to.clone());
+    }
+    if let Some((path, text)) = &prepared.report {
+        done.create(&vault.file_of(path, &[".md"])?, text.as_bytes())
+            .map_err(taken)?;
+        paths.push(path.clone());
     }
     if let Some((before, text)) = works {
         let file = vault.file_of(MANAGED, &[".bib"])?;
         done.write(&file, text.as_bytes(), before.map(String::into_bytes))?;
         paths.push(MANAGED.to_owned());
     }
+    watch.step(ImportStage::Saving, total, total)?;
     Ok(paths)
 }

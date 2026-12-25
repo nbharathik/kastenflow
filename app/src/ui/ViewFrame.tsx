@@ -11,8 +11,10 @@ import "./kit.css";
 
 import type { ReactNode } from "react";
 
+import { Menu } from "../shell/Menu";
 import { usePaneBar, type PaneBarParts } from "../shell/pane-bar";
 import { Button, IconButton } from "./Button";
+import { Icon } from "./Icon";
 
 export type FrameWidth = "page" | "view" | "full";
 
@@ -34,7 +36,7 @@ export function ViewFrame({ title, width = "view", className = "", children, ...
   );
 }
 
-function Heading({ title, count, middle, aside, actions = [] }: PaneBarParts & { title: string }) {
+function Heading({ title, count, middle, aside, actions = [], more = [] }: PaneBarParts & { title: string }) {
   return (
     <header className="ui-frame-head">
       <h1>{title}</h1>
@@ -50,6 +52,11 @@ function Heading({ title, count, middle, aside, actions = [] }: PaneBarParts & {
         ) : (
           <IconButton key={id} icon={icon} label={label} active={active} disabled={disabled} onClick={onSelect} />
         ),
+      )}
+      {more.length > 0 && (
+        <Menu label="More" items={more} buttonClass="ui-icon-btn">
+          <Icon name="more" className="size-[17px]" />
+        </Menu>
       )}
     </header>
   );

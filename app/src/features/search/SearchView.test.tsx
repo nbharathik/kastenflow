@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FoundNotes } from "../../lib/vault/search-types";
 import { usePeek } from "../peek/store";
 import { usePageJump } from "../workspace/page/jump";
+import { usePlaceRequests } from "../workspace/place-requests";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { SearchView } from "./SearchView";
@@ -57,6 +58,15 @@ describe("searching everything", () => {
     type("");
     expect(await screen.findByText("Searched lately")).toBeTruthy();
     expect(rows()).toEqual(["tent"]);
+  });
+
+  it("replaces what is looked for in a dialog of its own, without the filters", async () => {
+    render(<SearchView />);
+    type("tag:gear tent");
+    await expect.poll(() => rows().length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace in many pages" });
+    expect(dialog.querySelector<HTMLInputElement>("input[aria-label=Find]")?.value).toBe("tent");
   });
 
   it("goes from hit to hit with F3", async () => {
@@ -131,5 +141,28 @@ describe("searching everything", () => {
     expect(create).toHaveBeenCalledWith({ kind: "page", title: "zebra" });
     fireEvent.click(screen.getByRole("button", { name: "Take out the filters" }));
     expect(field().value).toBe("zebra");
+  });
+});
+
+describe("what is on whiteboards and in diagrams", () => {
+  const board = JSON.stringify({ nodes: [{ id: "s1", type: "text", text: "Marmot burrow", x: 0, y: 0, width: 200, height: 100 }], edges: [] });
+  const cell = '<mxCell id="b1" value="Marmot box" vertex="1" parent="1"><mxGeometry x="40" y="60" width="120" height="50" as="geometry"/></mxCell>';
+  const drawing = `<mxfile><diagram id="p" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cell}</root></mxGraphModel></diagram></mxfile>`;
+
+  it("comes below the pages, and opens at the very thing", async () => {
+    vault = new MemoryVault({ ...SEED, "library/burrows.canvas": board });
+    const drawn = await vault.createDiagram("Burrows", null, drawing);
+    await useWorkspace.getState().connect({ client: vault });
+    render(<SearchView />);
+    type("marmot");
+    const list = await screen.findByRole("region", { name: "On whiteboards and in diagrams" });
+    expect(screen.queryByText(/Nothing found/)).toBeNull();
+    const openPath = vi.spyOn(useWorkspace.getState(), "openPath").mockImplementation(() => {});
+    fireEvent.click(await within(list).findByText("Marmot burrow"));
+    expect(openPath).toHaveBeenLastCalledWith("library/burrows.canvas", "here");
+    expect(usePlaceRequests.getState().board).toMatchObject({ path: "library/burrows.canvas", node: "s1" });
+    fireEvent.click(within(list).getByText("Marmot box"));
+    expect(openPath).toHaveBeenLastCalledWith(drawn, "here");
+    expect(usePlaceRequests.getState().diagram).toMatchObject({ path: drawn, place: { page: 0, x: 40, y: 60 } });
   });
 });

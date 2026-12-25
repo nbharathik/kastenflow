@@ -133,6 +133,7 @@
 
 .kasten-tagdb-new {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 
@@ -168,20 +169,13 @@
   flex-direction: column;
   gap: 2px;
 
-  & button {
+  & > li {
     display: flex;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 9px 12px;
+    padding: 0 12px 0 0;
     border-radius: var(--radius-xl);
-    text-align: left;
     font-size: var(--text-14);
     transition: background-color var(--motion-fast);
-
-    &:hover {
-      background: var(--color-hover);
-    }
   }
 }
 
@@ -189,6 +183,12 @@
   width: 22px;
   font-size: var(--text-16);
   text-align: center;
+}
+
+.kasten-tagdb-new-why {
+  flex-basis: 100%;
+  color: var(--color-danger);
+  font-size: var(--text-13);
 }
 
 .kasten-tag-empty {

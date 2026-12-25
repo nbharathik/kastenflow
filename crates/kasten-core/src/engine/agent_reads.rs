@@ -51,6 +51,7 @@ fn named_by(op: &AgentOp, into: &mut HashSet<String>) {
     match op {
         AgentOp::Batch { ops, .. } => ops.iter().for_each(|op| named_by(op, into)),
         AgentOp::MergeNotes { from, .. } => into.extend(from.iter().cloned()),
+        AgentOp::SplitPage { into: page, .. } => into.extend(page.iter().cloned()),
         _ => {}
     }
 }
@@ -238,6 +239,9 @@ impl Kasten {
             for (path, hash) in known {
                 if self.vault.exists(path) {
                     seen.wrote(path, now.millis);
+                } else {
+                    // Trashed or renamed: a page made here later is another one.
+                    seen.forgets(path);
                 }
                 if let Some(hash) = hash {
                     seen.knows(path, &hash);

@@ -20,6 +20,19 @@ pub struct SmartPageInfo {
     pub title: String,
 }
 
+/// The path of every page with a code folder beside it.
+pub fn every(kasten: &Kasten) -> Vec<String> {
+    let root = kasten.root();
+    let notes = kasten.list().unwrap_or_default();
+    notes
+        .into_iter()
+        .map(|note| note.path)
+        .filter(|path| {
+            kasten_core::smart::sidecar_dir(path).is_some_and(|dir| root.join(dir).is_dir())
+        })
+        .collect()
+}
+
 /// The smart pages, the last changed first.
 pub fn pages(kasten: &Kasten) -> Result<Vec<SmartPageInfo>, String> {
     let mut notes = kasten.list().map_err(|e| e.to_string())?;

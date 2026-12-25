@@ -14,9 +14,10 @@ import { relinkBoards } from "./board-extras";
 import { isOldJournalTemplate } from "./journal-template";
 import { merge3 } from "./merge";
 import { metaFor } from "./note-meta";
+import { fold, readQuery } from "./read-query";
 import { readStored, type PreviewStorage, type Stored } from "./stored";
 import { dayFrom } from "../../../lib/dates";
-import { tickBody } from "../../../lib/repeat";
+import { tickBody } from "../../../lib/repeat-tick";
 import { titleKey } from "../links";
 import { tasksIn } from "../tasks";
 import { backlinksIn, keepInFiles } from "./keep-links";
@@ -70,9 +71,14 @@ export class MemoryNotes {
     };
   }
 
+  /** Whether this browser kept the preview from an earlier visit. */
+  protected keptBefore(): boolean {
+    return readStored(this.storage?.load()) !== null;
+  }
+
   /** Dates the samples by what they say themselves (`updated`), so that a list of what is recent has an order. Notes kept from an earlier visit stay as they are. */
   datedAsWritten(): this {
-    if (readStored(this.storage?.load())) return this;
+    if (this.keptBefore()) return this;
     for (const [path, file] of Object.entries(this.data.files)) {
       const at = Date.parse(metaFor(path, file.text, file.modified).updated ?? "");
       if (at < file.modified) file.modified = at;
@@ -364,23 +370,27 @@ export class MemoryNotes {
   }
 
   async search(query: string, limit = 20): Promise<Hit[]> {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [];
+    if (!query.trim()) return [];
+    const { words, fits } = readQuery(query);
+    const needle = words.join(" ");
     const hits: Hit[] = [];
     for (const meta of await this.list()) {
-      if (meta.kind === "template") continue;
-      const title = meta.title.toLowerCase();
-      let score = title === needle ? 300 : title.startsWith(needle) ? 200 : title.includes(needle) ? 100 : 0;
+      if (meta.kind === "template" || !fits(meta)) continue;
+      const title = fold(meta.title);
       const body = splitFrontmatter(this.data.files[meta.path]!.text).body;
-      const at = body.toLowerCase().indexOf(needle);
+      const text = fold(body);
+      if (!words.every((w) => title.includes(w) || text.includes(w))) continue;
+      let score = title === needle ? 300 : title.startsWith(needle) ? 200 : title.includes(needle) ? 100 : 1;
+      const word = words.find((w) => text.includes(w));
       let snippet = "";
-      if (at >= 0) {
-        score += Math.min(50, body.toLowerCase().split(needle).length - 1);
+      if (word !== undefined) {
+        const at = text.indexOf(word);
+        score += Math.min(50, text.split(word).length - 1);
         const start = Math.max(0, at - 60);
-        const end = Math.min(body.length, at + needle.length + 60);
+        const end = Math.min(body.length, at + word.length + 60);
         snippet = `${start > 0 ? "…" : ""}${body.slice(start, end).split(/\s+/).join(" ").trim()}${end < body.length ? "…" : ""}`;
       }
-      if (score > 0) hits.push({ path: meta.path, title: meta.title, icon: meta.icon, snippet, score });
+      hits.push({ path: meta.path, title: meta.title, icon: meta.icon, snippet, score });
     }
     return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit);
   }

@@ -4,6 +4,7 @@ import { isRealDay } from "../../../lib/due";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { EXAMPLE_DAY, moveDays } from "./example-days";
 import { MemoryVault } from "./memory-vault";
+import { LEFT_AT } from "./sample-decks";
 import { loadSamples } from "./samples";
 
 const JOURNAL = "journal/2026/2026-10-07.md";
@@ -46,12 +47,38 @@ describe("the example vault", () => {
     expect(await at("library/welcome-to-kasten.md")).toBe(now);
   });
 
-  it("holds a board, a deck and a table of its own, and every link and file in it is there", async () => {
+  it("holds eight decks in eight designs, of many lengths, edited over some weeks and none of them in the future", async () => {
+    const now = new Date(2027, 2, 10, 7).getTime();
+    const vault = new MemoryVault(await loadSamples("2027-03-10"), undefined, () => now).datedAsWritten();
+    const decks = await vault.decks();
+    expect(decks.filter(({ project }) => project === "reading-room")).toHaveLength(2);
+    const texts = await Promise.all(decks.map(async ({ path }) => JSON.parse((await vault.deck(path)).text) as { theme: { name: string }; slides: { id: string }[] }));
+    expect(new Set(texts.map(({ theme }) => theme.name)).size).toBe(8);
+    const lengths = decks.map(({ slides }) => slides);
+    expect([Math.min(...lengths), Math.max(...lengths)]).toEqual([3, 15]);
+    const times = decks.map(({ modified }) => modified).sort((a, b) => b - a);
+    expect(new Set(times).size).toBe(8);
+    expect(times[0]).toBeLessThan(now);
+    expect(now - times.at(-1)!).toBeGreaterThan(30 * 86_400_000);
+    // One was left in the middle.
+    expect(texts[decks.findIndex(({ path }) => path === LEFT_AT.path)]!.slides[LEFT_AT.at]!.id).toBe(LEFT_AT.slide);
+  });
+
+  it("holds a board, decks and a table of its own, and every link and file in it is there", async () => {
     const files = await loadSamples("2027-03-10");
     const vault = new MemoryVault(files);
     const notes = await vault.list();
     expect((await vault.boards()).map((b) => b.title)).toEqual(["Room plan"]);
-    expect((await vault.decks()).map((d) => [d.title, d.slides, d.problem])).toEqual([["A reading room for the hall", 7, null]]);
+    expect((await vault.decks()).map((d) => [d.title, d.slides, d.problem])).toEqual([
+      ["A reading room for the hall", 7, null],
+      ["A short history of the pencil", 7, null],
+      ["A walk along the old line", 3, null],
+      ["Do seedlings lean to the light?", 11, null],
+      ["How streets were lit", 15, null],
+      ["The opening evening", 6, null],
+      ["The sky in one night", 5, null],
+      ["Why bread rises", 9, null],
+    ]);
     expect(notes.filter((n) => n.tags.includes("furniture"))).toHaveLength(7);
     const ids = notes.flatMap((n) => (n.id ? [n.id] : []));
     expect(new Set(ids).size).toBe(ids.length);

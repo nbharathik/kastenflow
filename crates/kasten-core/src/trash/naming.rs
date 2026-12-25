@@ -12,6 +12,7 @@ use crate::cite::scan::code_spans;
 use crate::extract::fence_after;
 use crate::frontmatter::split;
 use crate::import::link_path;
+use crate::note_name::note_stem;
 
 /// Where the files that a text may name are now.
 #[derive(Default)]
@@ -43,7 +44,7 @@ impl Places {
         for (old, new) in files {
             out.files.insert(old.clone(), new.clone());
             // `[[path]]` names a note without its ending.
-            if let (Some(old), Some(new)) = (old.strip_suffix(".md"), new.strip_suffix(".md")) {
+            if let (Some(old), Some(new)) = (note_stem(old), note_stem(new)) {
                 out.files.insert(old.to_owned(), new.to_owned());
             }
         }
@@ -199,29 +200,7 @@ impl Places {
     /// The targets of `[text](target)`, of `[label]: target` and of the tags
     /// in a line.
     fn links(&self, line: &str, start: usize, code: &[Range<usize>], edits: &mut Vec<Edit>) {
-        let mut found: Vec<&str> = line
-            .match_indices("](")
-            .filter(|(at, _)| !in_code(code, *at))
-            .filter_map(|(at, _)| destination(&line[at + 2..]))
-            .collect();
-        let label = line.trim_start().strip_prefix('[');
-        found.extend(label.and_then(|rest| {
-            let target = rest.split_once("]:")?.1.trim_start();
-            let target = target.strip_prefix('<').unwrap_or(target);
-            target.split([' ', '\t', '>']).next()
-        }));
-        for name in [" src=", " href=", " poster="] {
-            found.extend(
-                line.match_indices(name)
-                    .filter(|(at, _)| !in_code(code, *at) && line[..*at].contains('<'))
-                    .filter_map(|(at, _)| {
-                        let value = &line[at + name.len()..];
-                        let quote = value.chars().next().filter(|q| matches!(q, '"' | '\''))?;
-                        value[1..].split_once(quote).map(|(target, _)| target)
-                    }),
-            );
-        }
-        for target in found {
+        for target in link_targets(line, code) {
             let from = offset(line, target);
             if let Some((at, new)) = self.at(line, from..from + target.len()) {
                 edits.push((at.start + start..at.end + start, new));
@@ -315,6 +294,34 @@ fn lines(text: &str, base: usize) -> impl Iterator<Item = (usize, &str)> {
         *next += raw.len();
         Some((start, raw.trim_end_matches(['\n', '\r'])))
     })
+}
+
+/// The targets of `[text](target)`, of `[label]: target` and of the tags in a
+/// line, code left out: each a piece of `line`.
+pub(crate) fn link_targets<'a>(line: &'a str, code: &[Range<usize>]) -> Vec<&'a str> {
+    let mut found: Vec<&str> = line
+        .match_indices("](")
+        .filter(|(at, _)| !in_code(code, *at))
+        .filter_map(|(at, _)| destination(&line[at + 2..]))
+        .collect();
+    let label = line.trim_start().strip_prefix('[');
+    found.extend(label.and_then(|rest| {
+        let target = rest.split_once("]:")?.1.trim_start();
+        let target = target.strip_prefix('<').unwrap_or(target);
+        target.split([' ', '\t', '>']).next()
+    }));
+    for name in [" src=", " href=", " poster="] {
+        found.extend(
+            line.match_indices(name)
+                .filter(|(at, _)| !in_code(code, *at) && line[..*at].contains('<'))
+                .filter_map(|(at, _)| {
+                    let value = &line[at + name.len()..];
+                    let quote = value.chars().next().filter(|q| matches!(q, '"' | '\''))?;
+                    value[1..].split_once(quote).map(|(target, _)| target)
+                }),
+        );
+    }
+    found
 }
 
 fn in_code(code: &[Range<usize>], at: usize) -> bool {

@@ -16,9 +16,11 @@ use slides_assets::sha256_hex;
 
 use super::manifest::{MANIFEST_FILE, Manifest};
 use super::places::{How, Move, Outside, conflict, owner_of};
+use super::report;
 use super::works::{self, Bib};
 use crate::engine::Kasten;
 use crate::error::{Error, Result};
+use crate::import::watch::{ImportStage, Watch};
 use crate::import::{ImportConflictKind, ImportKind, ImportSummary};
 use crate::note::meta_for;
 use crate::time::Instant;
@@ -42,6 +44,8 @@ pub(crate) struct Prepared {
     /// Keys that came in under another key.
     pub keys: Vec<(String, String)>,
     pub bib: Option<Bib>,
+    /// The page that says what was settled and what is missing: its path and text.
+    pub report: Option<(String, String)>,
     pub summary: ImportSummary,
     pub message: String,
 }
@@ -57,10 +61,15 @@ fn ext(path: &str) -> String {
 /// Checks the bundle's files are really there as the manifest says, and gives the texts of
 /// the project's pages, whiteboards and decks. Anything missing, changed, linked or not a
 /// file is refused, so nothing is imported from a bundle that was altered or damaged.
-fn read_verified(root: &Path, manifest: &Manifest) -> Result<HashMap<String, String>> {
+fn read_verified(
+    root: &Path,
+    manifest: &Manifest,
+    watch: &Watch,
+) -> Result<HashMap<String, String>> {
     let own = format!("projects/{}/", manifest.project.folder);
     let mut texts = HashMap::new();
-    for file in &manifest.files {
+    for (i, file) in manifest.files.iter().enumerate() {
+        watch.step(ImportStage::Reading, i, manifest.files.len())?;
         let changed = || {
             refuse(format!(
                 "{} does not match the bundle's manifest: the bundle was changed or damaged after it was made. Nothing was imported",
@@ -88,7 +97,10 @@ fn read_verified(root: &Path, manifest: &Manifest) -> Result<HashMap<String, Str
             return Err(changed());
         }
         if file.path.starts_with(&own)
-            && matches!(ext(&file.path).as_str(), "md" | "canvas" | "deck")
+            && matches!(
+                ext(&file.path).as_str(),
+                "md" | "markdown" | "canvas" | "deck"
+            )
             && let Ok(text) = String::from_utf8(bytes)
         {
             texts.insert(file.path.clone(), text);
@@ -132,6 +144,28 @@ fn unlisted(root: &Path, manifest: &Manifest) -> usize {
     count
 }
 
+/// What is said of the skills in the bundle, which come in switched off (`apply`).
+fn skills_off(texts: &HashMap<String, String>) -> Vec<String> {
+    let mut names: Vec<String> = texts
+        .iter()
+        .filter(|(path, text)| {
+            crate::note_name::is_note(path)
+                && crate::skills::switched_off((*text).clone()) != **text
+        })
+        .map(|(path, text)| meta_for(path, text, 0).title)
+        .collect();
+    names.sort();
+    let (skills, them) = match names.len() {
+        0 => return Vec::new(),
+        1 => ("1 skill is".to_owned(), "it"),
+        n => (format!("{n} skills are"), "them"),
+    };
+    vec![format!(
+        "{skills} switched off, as somebody else's words would instruct your assistant. Read {them} first, then switch {them} on: {}.",
+        names.join(", ")
+    )]
+}
+
 /// "8 notes, 1 board, 3 files", leaving out what is none.
 fn counts(summary: &ImportSummary) -> String {
     let parts: Vec<String> = [
@@ -152,14 +186,19 @@ fn counts(summary: &ImportSummary) -> String {
 }
 
 /// Works out the import of the bundle in `root`: it is verified, then planned.
-pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prepared> {
+pub(crate) fn prepare(
+    kasten: &Kasten,
+    root: &Path,
+    now: Instant,
+    watch: &Watch,
+) -> Result<Prepared> {
     let text = fs::read_to_string(root.join(MANIFEST_FILE)).map_err(|_| {
         refuse(format!(
             "This folder is not a KastenFlow bundle: it has no {MANIFEST_FILE}"
         ))
     })?;
     let manifest = Manifest::parse(&text)?;
-    let texts = read_verified(root, &manifest)?;
+    let texts = read_verified(root, &manifest, watch)?;
     let old = manifest.project.folder.clone();
     let own = format!("projects/{old}/");
     let slug = kasten.free_project_slug(&old);
@@ -174,7 +213,10 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
 
     // Notes whose ids the vault has get new ones.
     let mut ids: Vec<(String, String)> = Vec::new();
-    let mut pages: Vec<&String> = texts.keys().filter(|p| ext(p) == "md").collect();
+    let mut pages: Vec<&String> = texts
+        .keys()
+        .filter(|p| crate::note_name::is_note(p))
+        .collect();
     pages.sort();
     for path in pages {
         if let Some(id) = meta_for(path, &texts[path], 0).id
@@ -211,13 +253,14 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
     let mut outside = Outside::new(kasten);
     let mut moves = Vec::new();
     let (mut notes, mut boards, mut other) = (0usize, 0usize, 0usize);
-    for file in &manifest.files {
+    for (i, file) in manifest.files.iter().enumerate() {
+        watch.step(ImportStage::Preparing, i, manifest.files.len())?;
         let path = file.path.as_str();
         if let Some(rest) = path.strip_prefix(&own) {
             let how = match ext(path).as_str() {
                 // A smart page's code and data come in exactly as they are.
                 _ if crate::companions::in_folder(path) => How::Plain,
-                "md" => How::Note,
+                "md" | "markdown" => How::Note,
                 "canvas" => How::Board,
                 "deck" => How::Deck,
                 "json" => How::Json,
@@ -281,7 +324,8 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
             if loose == 1 { "was" } else { "were" },
         ));
     }
-    let summary = ImportSummary {
+    let mut summary = ImportSummary {
+        changes: skills_off(&texts),
         notes,
         boards,
         files: other + outside.written,
@@ -294,6 +338,8 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
             format!("projects/{slug}/_project.md"),
         )
     };
+    let report = report::page(&summary, &slug, &moves, now);
+    summary.report_path = report.as_ref().map(|(path, _)| path.clone());
     let message = format!(
         "import: KastenFlow bundle “{}” ({})",
         summary.project,
@@ -308,6 +354,7 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
         files: outside.files,
         keys: works.keys,
         bib: works.bib,
+        report,
         summary,
         message,
     })

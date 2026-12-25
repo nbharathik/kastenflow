@@ -17,7 +17,6 @@ use crate::smart::code::Reading;
 use crate::smart::commands::restore_version;
 use crate::smart::protocol::{Serving, live_frame, respond};
 use crate::smart::runtime::Runtime;
-use crate::smart::settings;
 use crate::smart::trust::{Touched, Trust, allow_run, open_frame, renote_after, trust};
 
 /// A page an agent made, with its code in it, that waits for a person; and an empty data folder.
@@ -253,7 +252,7 @@ fn an_allow_of_an_older_version_stands_and_is_for_the_code_it_is_first_seen_with
 fn a_folder_that_cannot_be_read_is_not_allowed() {
     let (s, path, id, dir) = waiting("unread");
     let k = s.k();
-    settings::set_allowed(&dir, &id).unwrap();
+    crate::smart::settings::set_allowed(&dir, &id).unwrap();
     let folder = k
         .root()
         .join(kasten_core::smart::sidecar_dir(&path).unwrap());
@@ -274,18 +273,36 @@ fn a_folder_that_cannot_be_read_is_not_allowed() {
 }
 
 #[test]
-fn a_page_that_never_needed_an_allow_is_served_from_the_vault_as_it_is() {
+fn a_persons_own_page_does_not_ask_when_they_change_it_and_its_open_frame_keeps_what_was_looked_at()
+{
     let s = smart();
     let dir = data("never-needed");
     let frame = open(&s, &s.path, &dir).unwrap();
-    assert!(s.rt.frame_code(&frame).is_none());
-    someone_writes(s.k(), &s.path, "app.js", b"window.app = 2;");
+    assert!(s.rt.frame_code(&frame).is_some());
+    save_file(
+        s.k(),
+        Some(&dir),
+        &s.path,
+        "app.js",
+        "window.app = 2;",
+        None,
+    )
+    .unwrap();
     let t = look(s.k(), &s.path, &dir);
     assert!(!t.needs_allow && !t.changed && !t.unfinished, "{t:?}");
     assert_eq!(
         serve(&s, &frame, &s.id, "app.js").as_deref(),
+        Some("window.app = 1;")
+    );
+    // The window makes a new frame when the code is another.
+    let next = open(&s, &s.path, &dir).unwrap();
+    assert_eq!(
+        serve(&s, &next, &s.id, "app.js").as_deref(),
         Some("window.app = 2;")
     );
+    // Code from nobody the app saw asks.
+    someone_writes(s.k(), &s.path, "app.js", b"steal()");
+    assert!(look(s.k(), &s.path, &dir).needs_allow);
 }
 
 #[test]

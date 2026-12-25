@@ -11,9 +11,12 @@ Everything tests read lives here. Tests never touch a real vault.
   preview loads it with `?samples=dev`. A new real vault starts blank.
 - `preview-vault/`: what the browser preview adds to a new vault's templates,
   tags and Welcome page, and what somebody sees who looks around before making a
-  vault: one small project with its pages, whiteboard, table and deck, a few notes
-  and a week of the journal. It is written as if today were 2026-10-07, and its days
+  vault: one small project with its pages, whiteboard, table and two decks, six more
+  decks in the library, each of the eight in a design of its own, a few notes and a
+  week of the journal. A deck does not say when it was edited: that stands in
+  `app/src/features/workspace/preview/sample-decks.ts`. It is written as if today were 2026-10-07, and its days
   are moved when it opens (`app/src/features/workspace/preview/example-days.ts`).
+  A page shows two animations; their files come from `packages/animation/gallery/`.
 - `vault-1.2.5/`: a vault made and used with version 1.2.5's own programs, and partly
   written by hand: its history, settings, trash, waiting proposals and comments are
   part of it. The tests open it with today's version, which must write nothing by
@@ -31,6 +34,8 @@ Everything tests read lives here. Tests never touch a real vault.
   and write. The tests of the Slides packages open them and re-save them
   unchanged; `cargo test -p slides-core write_fixtures -- --ignored` writes
   them again when the format changes on purpose.
+- `automations/starters.json`: the automations to start from. The window and the program each have
+  them, and both are tested against this file, so the two cannot drift.
 - `mcp-setup.json`: the lines that point an agent at a vault (the Claude Code command,
   the `mcpServers` entry, the HTTP command, the address and the token's place), for a
   few programs and vaults. `kasten-mcp --setup` and Settings → AI agents are both

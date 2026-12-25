@@ -3,17 +3,21 @@
 //! undo and is reported, never overwritten.
 //! One commit, such as an import, is undone the same way.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
+use super::restore::no_change;
 use super::undo_projects::ProjectMove;
 use super::undo_steps::{Stop, in_order, plan, write_one};
 use super::{Change, Kasten};
 use crate::agent::Session;
 use crate::config::CONFIG_PATH;
+use crate::desk::DESK_PATH;
 use crate::error::{Error, Result};
-use crate::history::{Actor, CommitInfo, History};
+use crate::history::{Actor, CommitInfo, FileChange, History};
+use crate::import::ImportProgress;
+use crate::import::watch::{ImportStage, Watch};
 use crate::publish::RECORD_PATH;
 use crate::rollback::Rollback;
 use crate::time::Instant;
@@ -107,7 +111,7 @@ impl Kasten {
         let log = self.log(None, LOOK_BACK)?;
         let trust = crate::agent::load_trust(self.vault.root());
         let now = Instant::now().millis;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
             let Some(id) = commit.session.as_deref() else {
@@ -185,22 +189,22 @@ impl Kasten {
     ) -> Result<Undone> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
-        let done: HashSet<String> = log.iter().filter_map(|c| c.undoes.clone()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let commits: Vec<_> = log
-            .into_iter()
+            .iter()
             // Only an agent's commit belongs to a session, as in the digest: a
             // trailer in a person's commit never makes it one to take back.
-            .filter(|c| c.agent && ours(c) && !done.contains(&c.id))
+            .filter(|c| c.agent && ours(c) && !undone.contains(c.id.as_str()))
             .collect();
         let mut reverted = Vec::new();
         for commit in commits {
-            if let Some(conflict) = self.revert(history, &commit, now, by)? {
+            if let Some(conflict) = self.revert(history, commit, now, by)? {
                 return Ok(Undone {
                     reverted,
                     conflict: Some(conflict),
                 });
             }
-            reverted.push(commit.id);
+            reverted.push(commit.id.clone());
         }
         Ok(Undone {
             reverted,
@@ -210,10 +214,30 @@ impl Kasten {
 
     /// Reverts one commit, such as an import, as a new commit.
     pub fn undo_commit(&self, rev: &str, now: Instant) -> Result<Undone> {
+        self.undo_commit_watched(rev, now, &|_| true)
+    }
+
+    /// `undo_commit`, telling `go_on` how far it is, as an import does; false
+    /// stops it with nothing changed, until the last file is written.
+    pub fn undo_commit_watched(
+        &self,
+        rev: &str,
+        now: Instant,
+        go_on: &dyn Fn(ImportProgress) -> bool,
+    ) -> Result<Undone> {
+        let watch = Watch {
+            what: "undo",
+            go_on,
+        };
         let history = self.history_for_undo()?;
-        let commit = history
-            .commit_info(rev)
-            .map_err(|_| Error::Invalid(format!("No change {rev} in this vault's history")))?;
+        let commit = history.commit_info(rev).map_err(|_| no_change(rev))?;
+        // Taking out the first one would take away all the vault began with.
+        if history.is_first(&commit.id)? {
+            return Err(Error::Invalid(format!(
+                "“{}” is where this vault's history begins, so there is nothing before it to go back to",
+                commit.summary
+            )));
+        }
         // Its changes against one side are the other side's whole history.
         if commit.merge {
             return Err(Error::Invalid(format!(
@@ -222,15 +246,13 @@ impl Kasten {
             )));
         }
         let log = self.log(None, LOOK_BACK)?;
-        if log
-            .iter()
-            .any(|c| c.undoes.as_deref() == Some(commit.id.as_str()))
-        {
+        if CommitInfo::taken_back(&log).contains(commit.id.as_str()) {
             return Err(Error::Invalid(format!(
                 "“{}” is already undone",
                 commit.summary
             )));
         }
+        watch.step(ImportStage::Reading, 0, 0)?;
         let changes = history.changes(&commit.id)?;
         if !changes.is_empty() && changes.iter().all(|c| c.path == RECORD_PATH) {
             return Err(Error::Invalid(
@@ -238,7 +260,13 @@ impl Kasten {
                     .to_owned(),
             ));
         }
-        if let Some(conflict) = self.revert(history, &commit, now, &[])? {
+        if !changes.is_empty() && changes.iter().all(|c| c.path == DESK_PATH) {
+            return Err(Error::Invalid(
+                "This is where you keep your favourites, pins and tab sets. Change them where they are shown"
+                    .to_owned(),
+            ));
+        }
+        if let Some(conflict) = self.revert_watched(history, &commit, changes, now, &[], &watch)? {
             return Ok(Undone {
                 reverted: Vec::new(),
                 conflict: Some(conflict),
@@ -266,10 +294,28 @@ impl Kasten {
         now: Instant,
         by: &[(&str, String)],
     ) -> Result<Option<UndoConflict>> {
-        let mut changes = history.changes(&commit.id)?;
+        let watch = Watch {
+            what: "undo",
+            go_on: &|_| true,
+        };
+        let changes = history.changes(&commit.id)?;
+        self.revert_watched(history, commit, changes, now, by, &watch)
+    }
+
+    /// `revert`, with what the commit changed read already, and how far it is told to `watch`.
+    fn revert_watched(
+        &self,
+        history: &History,
+        commit: &CommitInfo,
+        mut changes: Vec<FileChange>,
+        now: Instant,
+        by: &[(&str, String)],
+        watch: &Watch,
+    ) -> Result<Option<UndoConflict>> {
         // What is on the web does not change by an undo here, so the record
         // of it stays, also when a commit of outside changes holds it.
-        changes.retain(|change| change.path != RECORD_PATH);
+        // Neither do favourites and pins, which went in with somebody's typing.
+        changes.retain(|change| change.path != RECORD_PATH && change.path != DESK_PATH);
         let mut trailers = vec![("Kasten-Undo", commit.id.clone())];
         trailers.extend(by.iter().cloned());
         // Files that went along with a project and that History does not hold.
@@ -281,6 +327,7 @@ impl Kasten {
             now.millis,
             &trailers,
             |vault| {
+                let changes = self.as_drawn_since(vault, &changes);
                 let moved = ProjectMove::of(&changes);
                 let from_trash = moved.as_ref().is_some_and(ProjectMove::out_of_trash);
                 let stops = |path: &str, detail: &str| -> Result<Change<Option<UndoConflict>>> {
@@ -305,7 +352,7 @@ impl Kasten {
                 let whole = moved.as_ref().filter(|moved| moved.can_go_whole(vault));
                 let planned = match whole {
                     Some(moved) => moved.plan(vault, &changes),
-                    None => plan(vault, &changes),
+                    None => plan(vault, &changes, watch),
                 };
                 let writes = match planned {
                     Ok(writes) => writes,
@@ -334,7 +381,8 @@ impl Kasten {
                         }
                         None => Vec::new(),
                     };
-                    for (path, bytes, current) in in_order(&writes) {
+                    for (i, (path, bytes, current)) in in_order(&writes).enumerate() {
+                        watch.step(ImportStage::Writing, i, writes.len())?;
                         // It went with the folder, and is as it should be.
                         if bytes == current || whole.is_some_and(|m| m.has_left(path)) {
                             continue;
@@ -345,6 +393,7 @@ impl Kasten {
                         unnamed = self.rest_goes_along(vault, moved, &mut done)?;
                     }
                     named.extend(writes.iter().map(|(path, _, _)| path.clone()));
+                    watch.step(ImportStage::Saving, writes.len(), writes.len())?;
                     Ok(named)
                 })();
                 let paths = match written {

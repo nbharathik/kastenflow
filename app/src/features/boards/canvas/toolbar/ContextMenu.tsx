@@ -4,7 +4,7 @@
 
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import { boardLink } from "../../../../lib/kasten-links";
 import { motionMs } from "../../../../lib/motion";
@@ -15,16 +15,22 @@ import { askToTrash } from "../../../projects/trash/request";
 import { linkFor } from "../../../workspace/links";
 import { titleOf } from "../../../workspace/names";
 import { noteAt, projectFolder } from "../../../workspace/tree";
+import { FIT } from "../fit";
 import { useBoard, useBoardState } from "../context";
-import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
+import { layout, removeFromBoard, restyleEdge, restyleLine, setCardSize, setColor, stackNodes, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
+import { makeNotes, makeStickies, makeTodos, stickiesOf } from "../state/convert";
+import { openExport } from "../state/picture/open";
 import { copySelection, duplicateSelection } from "../state/clipboard";
 import { setFocus } from "../state/focus";
-import { addSection, addSticky, newCard, openFile } from "../state/making";
+import { addNext, joinByName, writeIn } from "../state/by-keys";
+import { addChild, addSection, addSticky, newCard, openBeside, openFile } from "../state/making";
 import { pasteHere } from "../state/paste";
 import { present } from "../state/present";
 import { select, type Menu } from "../state/store";
 import { ColorSwatches } from "./ColorSwatches";
+import { focusBoard, focusFirst } from "./dismiss";
 import { LayoutMenu } from "./LayoutMenu";
+import { LINES } from "./lines";
 import { isPagePath, withoutPageEnding } from "../../../../lib/vault/note-name";
 
 function Item({ label, hint, danger, onSelect }: { label: string; hint?: string; danger?: boolean; onSelect: () => void }) {
@@ -49,6 +55,14 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
  * ends, with a row of colours as one stop; left and right go along the
  * colours. Tab closes the menu. */
 function moveFocus(event: ReactKeyboardEvent<HTMLElement>, close: () => void): void {
+  const asks = event.currentTarget.querySelector(".kasten-board-menu-confirm");
+  if (asks) {
+    // A question with two answers: every key that goes somewhere goes to the other one.
+    if (event.key !== "Tab" && !event.key.startsWith("Arrow")) return;
+    event.preventDefault();
+    const answers = [...asks.querySelectorAll<HTMLElement>("button")];
+    return answers.find((answer) => answer !== document.activeElement)?.focus({ preventScroll: true });
+  }
   if (event.key === "Tab") {
     event.preventDefault();
     close();
@@ -84,6 +98,8 @@ export function ContextMenu(view: ViewActions) {
   const board = useBoard();
   const menu = useBoardState((s) => s.menu);
   const panel = useRef<HTMLDivElement>(null);
+  /** Says which board the menu is of. */
+  const here = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const close = () => board.store.setState({ menu: null });
 
@@ -135,14 +151,18 @@ export function ContextMenu(view: ViewActions) {
     const before = document.activeElement as HTMLElement | null;
     panel.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
     return () => {
-      if (!document.activeElement || document.activeElement === document.body) before?.focus({ preventScroll: true });
+      if (document.activeElement && document.activeElement !== document.body) return;
+      // The bar it was opened from may be gone, or drawn anew: the board has the keys then.
+      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+      else focusBoard(here.current);
     };
   }, [open]);
 
-  if (!menu) return null;
+  const mark = <span ref={here} hidden />;
+  if (!menu) return mark;
   // On the page's body: the board contains its layout, which would make
   // it the frame for a fixed menu and clip it.
-  return createPortal(
+  const drawn = createPortal(
     <div
       ref={panel}
       role="menu"
@@ -159,6 +179,12 @@ export function ContextMenu(view: ViewActions) {
       <MenuItems menu={menu} close={close} view={view} />
     </div>,
     document.body,
+  );
+  return (
+    <>
+      {mark}
+      {drawn}
+    </>
   );
 }
 
@@ -192,16 +218,16 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   if (target.kind === "pane") {
     return (
       <>
-        <Item label="New card here" hint="C" onSelect={run(() => newCard(board, target.at))} />
-        <Item label="Sticky here" hint="S" onSelect={run(() => addSticky(board, target.at))} />
-        <Item label="Section here" onSelect={run(() => addSection(board, target.at))} />
+        <Item label="New card here" hint="C" onSelect={run(() => newCard(board, target.at, { exact: true }))} />
+        <Item label="Sticky here" hint="S" onSelect={run(() => addSticky(board, target.at, { exact: true }))} />
+        <Item label="Section here" onSelect={run(() => addSection(board, target.at, { exact: true }))} />
         <Item label="Paste here" hint="Ctrl+V" onSelect={run(() => pasteHere(board, target.at))} />
         <Divider />
         <Item label="Select all" hint="Ctrl+A" onSelect={run(() => select(board.store, board.store.getState().nodes.filter((n) => !n.hidden).map((n) => n.id)))} />
         <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy"))} />
         <Item label="Cluster cards by tag" onSelect={run(() => layout(board, "cluster"))} />
         <Divider />
-        <Item label="Fit everything in view" hint="F" onSelect={run(() => flow.fitView({ padding: 0.12, duration: motionMs(240), maxZoom: 1 }))} />
+        <Item label="Fit everything in view" hint="F" onSelect={run(() => flow.fitView({ ...FIT, duration: motionMs(240) }))} />
         <Item label="Back to 100%" hint="Shift+0" onSelect={run(() => flow.zoomTo(1, { duration: motionMs(200) }))} />
         <Item label={view.minimap ? "Hide the minimap" : "Show the minimap"} hint="M" onSelect={run(view.onMinimap)} />
         <Item label="Present" hint="P" onSelect={run(() => present(board))} />
@@ -226,6 +252,10 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
             <ColorSwatches value={edge.color ?? null} onPick={(color) => run(() => restyleEdge(board, edge.id, { color: color ?? "" }))()} />
           </div>
         )}
+        {LINES.filter(({ line }) => line !== (edge.line ?? "curve")).map(({ line, name }) => (
+          <Item key={line} label={name} onSelect={run(() => restyleLine(board, edge.id, { line: line === "curve" ? "" : line }))} />
+        ))}
+        <Item label={edge.dash ? "Solid line" : "Dashed line"} onSelect={run(() => restyleLine(board, edge.id, { dash: !edge.dash }))} />
         <Divider />
         <Item label="Delete connection" hint="Del" danger onSelect={run(() => removeFromBoard(board, [], [edge.id]))} />
       </>
@@ -234,6 +264,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
 
   const nodes = target.ids.map((id) => board.node(id)).filter((n): n is BoardNode => Boolean(n));
   const cards = nodes.filter((n) => n.kind === "file" && isPagePath(n.file ?? "") && !n.missing);
+  const stickies = stickiesOf(board, target.ids);
   const single = nodes.length === 1 ? nodes[0]! : null;
   if (confirm) {
     return (
@@ -242,7 +273,16 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           Move “{confirm.title}” to the trash? Its cards stay on their boards, marked missing, until you restore it from the Trash or take them off.
         </p>
         <div className="flex justify-end gap-2">
-          <button type="button" className="kasten-button" onClick={() => setConfirm(null)} autoFocus>
+          <button
+            type="button"
+            className="kasten-button"
+            onClick={(event) => {
+              const list = event.currentTarget.closest<HTMLElement>("[role='menu']");
+              flushSync(() => setConfirm(null));
+              focusFirst(list);
+            }}
+            autoFocus
+          >
             Cancel
           </button>
           <button type="button" className="kasten-button is-danger" onClick={run(() => board.deps.trash(confirm.path).then(() => board.refresh()))}>
@@ -254,7 +294,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   }
   return (
     <>
-      {cards.length > 0 && <Item label="Open in the side stack" hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
+      {cards.length > 0 && <Item label={cards.length > 1 ? "Open in the side stack" : "Open beside the board"} hint={cards.length > 1 ? "Enter" : "Space"} onSelect={run(() => (cards.length === 1 ? openBeside(board, cards[0]!.file!) : [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack"))))} />}
       {single?.kind === "file" && single.file && !single.missing && <Item label="Open in a new tab" hint="Ctrl+click" onSelect={run(() => openFile(board, single.file!, "tab"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && <Item label="Open in split view" hint="Alt+click" onSelect={run(() => openFile(board, single.file!, "split"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && (
@@ -287,6 +327,12 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           <ColorSwatches value={nodes.length === 1 ? (nodes[0]!.color ?? null) : null} onPick={(color) => run(() => setColor(board, target.ids, color))()} />
         </div>
       )}
+      {single && <Item label="Connect to…" onSelect={run(() => joinByName(board, single.id))} />}
+      {single && !single.draw && single.kind !== "group" && <Item label="Next sticky" hint="Ctrl+Enter" onSelect={run(() => writeIn(board, () => addNext(board, single.id)))} />}
+      {single && !single.draw && single.kind !== "group" && <Item label="Add a joined sticky" hint="Ctrl+Shift+Enter" onSelect={run(() => writeIn(board, () => addChild(board, single.id)))} />}
+      {stickies.length > 0 && <Item label={stickies.length > 1 ? "Turn into notes" : "Turn into a note"} hint="N" onSelect={run(() => makeNotes(board, stickies))} />}
+      {stickies.length > 0 && <Item label={stickies.length > 1 ? "Turn into to-dos" : "Turn into a to-do"} hint="T" onSelect={run(() => makeTodos(board, stickies))} />}
+      {cards.length > 0 && stickies.length === 0 && <Item label={cards.length > 1 ? "Turn into stickies" : "Turn into a sticky"} hint="N" onSelect={run(() => makeStickies(board, target.ids))} />}
       <Item label="Wrap in a section" hint="G" onSelect={run(() => wrapInSection(board, target.ids))} />
       <Item
         label="Duplicate"
@@ -305,12 +351,14 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
         })}
       />
       {single?.kind === "group" && <Item label={single.collapsed ? "Unfold section" : "Fold section"} onSelect={run(() => toggleFold(board, single.id))} />}
+      <Item label="To front" hint="]" onSelect={run(() => stackNodes(board, target.ids, "front"))} />
+      <Item label="To back" hint="[" onSelect={run(() => stackNodes(board, target.ids, "back"))} />
       {/* A lock keeps an assistant's hands off; the person can still change what is locked. */}
       <Item label={nodes.length > 0 && nodes.every((n) => n.locked) ? "Unlock from assistants" : "Lock against assistants"} onSelect={run(() => toggleLock(board, target.ids))} />
-
       {single?.kind === "group" && <Item label="Present from here" hint="P" onSelect={run(() => present(board))} />}
       {nodes.length > 1 && <Item label={layoutOpen ? "Hide layout" : "Align and arrange…"} onSelect={() => setLayoutOpen((o) => !o)} />}
       {layoutOpen && <LayoutMenu onDone={close} />}
+      <Item label="Save as a picture or PDF…" onSelect={run(() => openExport(board))} />
       <Divider />
       <Item label="Remove from board" hint="Del" onSelect={run(() => removeFromBoard(board, target.ids))} />
       {cards.length === 1 && single && (

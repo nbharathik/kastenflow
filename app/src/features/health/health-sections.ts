@@ -10,14 +10,15 @@ import type { Health, HistoryTrouble, SecondCopy } from "../../lib/vault/health-
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import { fromOtherComputer, originalOf } from "../backup/copies";
 import { syncStateOf } from "../backup/sync-state";
+import { triedWords } from "../backup/trial";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
 
 export type Level = "ok" | "info" | "warn" | "fail";
-export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "references" | "linked" | "meaning" | "capability";
+export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "automations" | "references" | "linked" | "meaning" | "capability";
 
-/** Where an issue opens: a note, board, deck or diagram; the Review view; or a place in Settings. */
-export type Goto = { path: string } | { view: "review" } | { settings: GroupId | PartId; row?: string };
+/** Where an issue opens: a note, board, deck or diagram; the Review or Automations view; or a place in Settings. */
+export type Goto = { path: string } | { view: "review" | "automations" } | { settings: GroupId | PartId; row?: string };
 
 /** A repair on offer. Each is an operation the app already has; the page shows what it would do before it does it. */
 export type Repair =
@@ -143,6 +144,21 @@ function sync({ health, notes, remote = null, backup = null, clashes, now }: Hea
     issues.push(...left.map(({ path, why }) => ({ id: `left:${path}`, text: `Not in the history or the backup: ${path}`, detail: `${capital(why)}. It is tried again every ten minutes.`, go: { path } })));
     issues.push(...big.map(({ path }) => ({ id: `big:${path}`, text: `Too big for the backup: ${path}`, detail: "GitHub takes files up to 100 MB. Move it out of the vault, or shrink it.", go: { path } })));
   }
+  // A rule of the person's own, so nothing is wrong: said, and no warning.
+  const own = health.keptOut ?? [];
+  if (own.length > 0) {
+    if (level === "ok") level = "info";
+    summary = `${summary} Your .gitignore keeps ${plural(own.length, "page", "pages")} out of the history and the backup.`;
+    issues.push(...own.map((path) => ({ id: `ignored:${path}`, text: `Kept out by your .gitignore: ${path}`, detail: "Only this computer has it, and no earlier version of it is kept.", go: { path } })));
+  }
+  const { trial } = health;
+  if (trial) {
+    summary = `${summary} ${triedWords(trial, now)}`;
+    if (trial.problems.length > 0) {
+      level = "fail";
+      issues.push(...trial.problems.map((text) => ({ id: `trial:${text}`, text, detail: "Found when the backup was tried. Back up now, then try it again.", go: { settings: "backup", row: "backup.trial" } as const })));
+    }
+  }
   return { id: "backup", title: "Sync", level, summary, issues };
 }
 
@@ -201,6 +217,19 @@ function proposals({ health }: HealthInput): Section {
   const n = health.proposals;
   const issues: Issue[] = n > 0 ? [{ id: "proposals", text: "Review the proposed changes", go: { view: "review" } }] : [];
   return { id: "proposals", title: "Proposed changes", level: n > 0 ? "info" : "ok", summary: n > 0 ? `${plural(n, "change is", "changes are")} waiting for your review.` : "Nothing is waiting for review.", issues };
+}
+
+/** Automations whose last run failed: shown only when there is one. */
+function automations({ health, now }: HealthInput): Section[] {
+  const failed = health.automations ?? [];
+  if (failed.length === 0) return [];
+  const issues: Issue[] = failed.map(({ path, title, problem, when }) => ({
+    id: `automation:${path}`,
+    text: title,
+    detail: `${problem ? `${capital(problem.replace(/\.$/, ""))}. ` : ""}Last run ${relativeTime(when, now)}.`,
+    go: { view: "automations" },
+  }));
+  return [{ id: "automations", title: "Automations", level: "warn", summary: `${plural(issues.length, "automation", "automations")} could not finish the last run. Nothing of it was written.`, issues }];
 }
 
 /** The file named by a link that points to no file, or the note it points to no note. */
@@ -280,5 +309,5 @@ function capability({ editorInstalled, browser }: HealthInput): Section {
 
 /** The sections of the health page, in the order the page shows them. */
 export function sectionsOf(input: HealthInput): Section[] {
-  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
+  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), ...automations(input), references(input), linked(input), meaning(input), capability(input)];
 }

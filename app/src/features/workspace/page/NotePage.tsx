@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useShallow } from "zustand/shallow";
 
 import { lazyNow } from "../../../lib/lazy-now";
+import { ErrorState } from "../../../ui/States";
 import { useShell } from "../../../lib/store";
 import { useOverWindow } from "../../../lib/use-over-window";
 import type { VaultClient } from "../../../lib/vault/types";
@@ -17,6 +18,7 @@ import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
+import { PageComments } from "../../pages/comments/PageComments";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
 import { PageHeader } from "../../pages/page/PageHeader";
@@ -24,6 +26,8 @@ import { PagePresenter } from "../../pages/present/PagePresenter";
 import { SectionStrip } from "../../pages/present/SectionStrip";
 import { usePresenting } from "../../pages/present/use-presenting";
 import { hasSkillTag } from "../../skills/page";
+import { useLive } from "../../live/store";
+import { useHasSuggestions } from "../../suggestions/store";
 import { useTags } from "../../tags/store";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
@@ -62,6 +66,7 @@ import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
 import { SmartNotesBar, SmartOffLine } from "../../smart/SmartTabs";
 import { useSmartSide } from "../../smart/use-smart-side";
+import { useLook, useLookEnds, useLookPlace } from "../../history/looking";
 import { useStudios } from "../../studio/studios";
 
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
@@ -76,6 +81,11 @@ const ProjectTabs = lazyNow(() => import("../../projects/views/ProjectTabs").the
 const ProjectStart = lazyNow(() => import("../../projects/ProjectStart").then((m) => m.ProjectStart));
 /** A smart page's view loads when the first one is opened. */
 const SmartPage = lazyNow(() => import("../../smart/SmartPage").then((m) => m.SmartPage));
+/** Tells of a change that came into the open page; it loads with the first one. */
+const LiveBar = lazyNow(() => import("../../live/LiveBar").then((m) => m.default));
+const SuggestionBar = lazyNow(() => import("../../suggestions/SuggestionBar").then((m) => m.default));
+/** The page as it was, over the page; it loads when a version is first looked at. */
+const LookingLayer = lazyNow(() => import("../../history/LookingLayer").then((m) => m.default));
 /** The slides beside a talk; the slide engine comes with them. */
 const TalkSide = lazyNow(() => import("../../talk/TalkSide").then((m) => m.default));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
@@ -116,10 +126,14 @@ export function NotePage({
   const own = useTabId();
   /** The tab whose page this is; a page in a peek, a card or a feed is not a place of its own. */
   const tab = compact || headless || peek ? null : own;
+  const place = useLookPlace();
+  useLookEnds(compact || headless || peek ? null : place, path);
   const movedOn = useMovedOn(path);
-  const { loaded, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
-  if (error) return <p className="kasten-note-message">This page could not be opened: {error}</p>;
-  if (!loaded || !session.current) return <Wait view label="Opening the page" />;
+  const { loaded, restart, error, again, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
+  // A long wait can be left for the place before, in a tab that has one.
+  const canLeave = useWorkspace((s) => tab !== null && s.back.length > 0);
+  if (error) return <ErrorState title="This page could not be opened" message={error} safe="Nothing in the vault was changed." onRetry={again} />;
+  if (!loaded || !session.current) return <Wait view label="Opening the page" onCancel={canLeave ? () => useWorkspace.getState().goBack() : undefined} />;
   return (
     <LoadedPage
       key={loaded.version}
@@ -129,6 +143,7 @@ export function NotePage({
       conflict={conflict}
       onDismissConflict={dismissConflict}
       onReload={reload}
+      onRestart={restart}
       compact={compact}
       headless={headless}
       peek={peek}
@@ -146,6 +161,7 @@ interface LoadedPageProps {
   conflict: string | null;
   onDismissConflict: () => void;
   onReload: LoadedNoteReload;
+  onRestart: (session: PageSession, body: string) => void;
   compact: boolean;
   headless: boolean;
   peek: boolean;
@@ -155,7 +171,7 @@ interface LoadedPageProps {
 }
 type LoadedNoteReload = ReturnType<typeof useNoteSession>["reload"];
 
-function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen, tab, movedOn }: LoadedPageProps) {
+function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, onRestart, compact, headless, peek, linksOpen, tab, movedOn }: LoadedPageProps) {
   const { note } = loaded;
   /** As the page started: a change to its file goes into the running editor, which is not made again for it. */
   const [first] = useState(loaded);
@@ -175,6 +191,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   }, [session, opened]);
   useEffect(() => () => keepLayout(session, null), [session]);
   const paneId = usePaneId();
+  const lookPlace = useLookPlace();
+  const looked = useLook(lookPlace, session.path);
+  const look = compact || headless || peek ? null : looked;
   const panelOpen = useShell((s) => s.panels.includes(paneId));
   const sourceOpen = useShell((s) => s.sourceOpen);
   // This note's own metadata only (compared field by field): a save of any other note does not draw this page.
@@ -222,7 +241,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const hasProps = live.tags.length > 0 || propertyCount(live) > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
-  const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId, onRestart });
   const { header, freshPage, onEnterBody, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor, editorReady);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
@@ -232,6 +251,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const body = useBody(typed, captured);
   const highlights = useTextHighlights({ client, path: session.path, editor, ready: editorReady, body, enabled: captured });
   useHighlighter(highlights, editor, frame, captured);
+  const suggested = useHasSuggestions(session.path) && editorReady > 0;
+  const came = useLive((s) => !!s.came[session.path]) && !suggested;
   const pickTemplate = useTemplateFill(client, session, reloadHere, live);
   const blank = useBlank(typed, !journal && !compact);
   // Where a blank page can be filed, named by its parent or project: a string, so the page is drawn again only when the name changes.
@@ -255,6 +276,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   if (smartOn && !smartOff && side !== "notes") {
     return (
       <div ref={frame} className={`kasten-page is-smart-view${layout.width === "full" ? " is-full-width" : ""}`} style={style}>
+        <ClashLine path={session.path} />
         <SmartPage waiting={<Wait view label="Opening the page" />} pagePath={session.path} pageId={live.id ?? ""} title={titleOf(live)} side={side} onSide={setSide} />
       </div>
     );
@@ -298,6 +320,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}
             files={files}
+            spellCheck={spellcheck}
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
         )}
@@ -322,6 +345,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
+        {!compact && !session.path.startsWith("templates/") && <PageComments client={client} path={session.path} pageKey={pageKey} editor={editor} ready={editorReady} />}
+        {suggested && (
+          <SuggestionBar path={session.path} editor={editor} ready={editorReady} typed={typed} />
+        )}
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}
       {talkOn && !presenting && (
@@ -339,6 +366,12 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
       {captured && <HighlightPopHost model={highlights} page={frame} />}
+      {came && editorReady > 0 && (
+        <LiveBar client={client} session={session} editor={editor} text={typed} />
+      )}
+      {look && (
+        <LookingLayer look={look} place={lookPlace} page={panelPage} frame={frame} files={files} links={links} pageKey={pageKey} />
+      )}
       <PagePresenter root={frame} scroller={scroller} place={tab === null ? null : `${tab}:${live.id || live.path}`} />
     </div>
   );

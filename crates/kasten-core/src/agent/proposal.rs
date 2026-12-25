@@ -54,6 +54,10 @@ pub struct Proposal {
     pub decided: Option<String>,
     #[serde(default)]
     pub decided_by: Option<String>,
+    /// Some of the change was kept already and the rest still waits: once the
+    /// last of it is decided, the proposal counts as accepted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
 }
 
 impl Proposal {
@@ -71,6 +75,13 @@ impl Proposal {
     pub fn summary(&self) -> String {
         if let AgentOp::Batch { ops, .. } = &self.op {
             return format!("batch of {} changes", ops.len());
+        }
+        if let AgentOp::Organise { plan } = &self.op {
+            return format!(
+                "plan of {} changes for {}",
+                plan.changes.len(),
+                plan.project
+            );
         }
         let what = self.op.name().replace('_', " ");
         match &self.target {
@@ -97,7 +108,10 @@ impl Proposal {
             return Err(Error::Invalid(format!("Not a proposal id: {id}")));
         }
         let rel = Proposal::pending_path(id);
-        let text = fs::read_to_string(root.join(&rel)).map_err(|_| Error::NotFound(rel.clone()))?;
+        // Decided in another window or on the command line, most likely.
+        let text = fs::read_to_string(root.join(&rel)).map_err(|_| {
+            Error::Invalid("This change does not wait for review any more".to_owned())
+        })?;
         let proposal: Proposal =
             serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("{rel}: {e}")))?;
         // Deciding moves the file by the id inside it, so it must be the

@@ -5,11 +5,13 @@ import { dayFrom } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
 import { journalPath } from "../journal/feed";
+import { usePeek } from "../peek/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { derive } from "../workspace/store-layout";
 import { useWorkspace } from "../workspace/store";
 import { initialLayout } from "../workspace/tabs";
+import { forgetWorked, workedOn } from "../workspace/worked";
 
 const TEMPLATES = {
   "templates/page.md": '---\ntitle: "{{title}}"\ntype: page\n---\n',
@@ -26,6 +28,7 @@ async function home(files: Record<string, string>) {
 
 beforeEach(() => {
   localStorage.clear();
+  forgetWorked();
   usePrefs.setState({ homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list" });
   useShell.setState({ namingProject: false });
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], navigated: false });
@@ -45,40 +48,94 @@ describe("Home", () => {
 
   it("leaves the blank-vault welcome out once there is writing", async () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n" });
-    await screen.findByRole("region", { name: "Recent" });
+    await screen.findByRole("region", { name: "Today" });
     expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
   });
 
-  it("is short by default: the list, today, the to-dos and the Inbox, and nothing else", async () => {
-    await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n", "inbox/note.md": "---\ntitle: A note\ntype: card\n---\nText.\n" });
+  it("is short by default: what you were on, today, what needs you and the projects, and nothing else", async () => {
+    await home({
+      ...TEMPLATES,
+      "library/idea.md": "---\ntitle: An idea\n---\nText.\n",
+      "inbox/note.md": "---\ntitle: A note\ntype: card\n---\nText.\n",
+      "projects/p/_project.md": "---\ntitle: Trip\ntype: project\n---\n",
+    });
+    await act(async () => useWorkspace.getState().openPath("library/idea.md"));
+    await act(async () => useWorkspace.getState().go({ view: "home" }));
     const pane = screen.getByRole("region", { name: "Pane" });
-    for (const name of ["Recent", "Today", "To-dos", "Inbox"]) expect(await within(pane).findByRole("region", { name })).toBeTruthy();
-    for (const name of ["Projects", "Pages", "Whiteboards", "Decks", "Journal", "This week"]) expect(within(pane).queryByRole("region", { name })).toBeNull();
-    // One line at the top: the greeting, the capture field, one New button. No row of buttons.
-    expect(within(pane).getByRole("heading", { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    for (const name of ["Go on with", "Today", "Needs you", "Projects"]) expect(await within(pane).findByRole("region", { name })).toBeTruthy();
+    for (const name of ["Recent", "Next dates", "To-dos", "Journal", "Pages", "Whiteboards", "Decks", "Inbox", "This week"]) expect(within(pane).queryByRole("region", { name })).toBeNull();
+    // What waits is said once, a line and a button.
+    expect(within(await within(pane).findByRole("region", { name: "Needs you" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["1 note waits in the InboxSort"]);
+    // Its name is in the pane's row, with the date, one New button and Customize. No greeting, no row of buttons.
+    expect(within(pane).getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(within(pane).queryByText(/Good (morning|afternoon|evening)/)).toBeNull();
     expect(within(pane).getByRole("textbox", { name: "Quick note" })).toBeTruthy();
     expect(within(pane).getByRole("button", { name: "New" })).toBeTruthy();
     for (const old of ["Quick note", "Today's journal", "From a template", "New deck", "Search"]) expect(within(pane).queryByRole("button", { name: old })).toBeNull();
   });
 
-  it("keeps the sections chosen with Customize, in their order, and puts the simple layout back", async () => {
+  it("goes with the arrows from the line at the top through every part and back, and opens beside with Space", async () => {
+    await home({
+      ...TEMPLATES,
+      "library/idea.md": "---\ntitle: An idea\n---\nText.\n",
+      "inbox/note.md": "---\ntitle: A note\ntype: card\n---\nText.\n",
+      "projects/p/_project.md": "---\ntitle: Trip\ntype: project\n---\n",
+    });
+    await act(async () => useWorkspace.getState().openPath("library/idea.md"));
+    await act(async () => useWorkspace.getState().go({ view: "home" }));
+    const pane = screen.getByRole("region", { name: "Pane" });
+    for (const name of ["Go on with", "Needs you", "Projects"]) await within(pane).findByRole("region", { name });
+    const line = within(pane).getByRole("textbox", { name: "Quick note" });
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    line.focus();
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      press("ArrowDown");
+      const part = document.activeElement!.closest("section")?.getAttribute("aria-label") ?? "";
+      if (seen.at(-1) !== part) seen.push(part);
+    }
+    expect(seen.filter((part) => ["Go on with", "Needs you", "Projects"].includes(part))).toEqual(["Go on with", "Needs you", "Projects"]);
+    for (let i = 0; i < 14; i++) press("ArrowUp");
+    expect(document.activeElement).toBe(line);
+    // Each part is one stop for Tab.
+    for (const part of pane.querySelectorAll("[data-section]")) expect([...part.querySelectorAll<HTMLElement>("button")].filter((b) => b.tabIndex === 0).length).toBeLessThanOrEqual(1);
+    act(() => within(pane).getByRole("button", { name: /^An idea/ }).focus());
+    press(" ");
+    await expect.poll(() => usePeek.getState().peek?.path).toBe("library/idea.md");
+    act(() => usePeek.setState({ peek: null }));
+  });
+
+  it("puts a card away with “Not now”, and Undo brings it back", async () => {
+    await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n", "library/other.md": "---\ntitle: Another\n---\nText.\n" });
+    act(() => workedOn("library/other.md", "wrote"));
+    act(() => workedOn("library/idea.md", "wrote"));
+    const part = await screen.findByRole("region", { name: "Go on with" });
+    fireEvent.click(await within(part).findByRole("button", { name: "Not now: An idea" }));
+    await expect.poll(() => within(part).queryByRole("button", { name: /^An idea/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await within(part).findByRole("button", { name: /^An idea/ })).toBeTruthy();
+  });
+
+  it("keeps the sections chosen with Customize, in their order, and puts the usual layout back", async () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n" });
-    expect(screen.queryByRole("region", { name: "Journal" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Customize home" }));
-    const menu = screen.getByRole("dialog", { name: "Customize home" });
-    const reset = within(menu).getByRole("button", { name: "Reset to the simple layout" }) as HTMLButtonElement;
+    const menu = await screen.findByRole("dialog", { name: "Customize home" });
+    const reset = within(menu).getByRole("button", { name: "Reset to the usual layout" }) as HTMLButtonElement;
     expect(reset.disabled).toBe(true);
-    fireEvent.click(within(menu).getByRole("checkbox", { name: /Journal/ }));
+    fireEvent.click(within(menu).getByRole("checkbox", { name: /This week/ }));
     // The card's code loads when it is first asked for (the whiteboard and deck thumbnails come with it).
-    expect(await screen.findByRole("region", { name: "Journal" }, { timeout: 20_000 })).toBeTruthy();
-    expect(usePrefs.getState().homeSections).toEqual(["favourites", "recent", "schedule", "todo", "inbox", "journal", "earlier"]);
-    fireEvent.click(within(menu).getByRole("checkbox", { name: /Favourites/ }));
-    expect(usePrefs.getState().homeSections).toEqual(["recent", "schedule", "todo", "inbox", "journal", "earlier"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeSections).toContain("journal");
+    expect(await screen.findByRole("region", { name: "This week" }, { timeout: 20_000 })).toBeTruthy();
+    expect(usePrefs.getState().homeSections).toEqual(["needs", "schedule", "goon", "projects", "week", "earlier"]);
+    fireEvent.click(within(menu).getByRole("checkbox", { name: /Projects/ }));
+    expect(usePrefs.getState().homeSections).toEqual(["needs", "schedule", "goon", "week", "earlier"]);
+    fireEvent.click(within(menu).getByRole("button", { name: "Put This week in the narrow column" }));
+    expect(usePrefs.getState().homeSections).toEqual(["needs", "schedule", "goon", "week", "earlier", "side:week"]);
+    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeSections).toContain("week");
     expect(reset.disabled).toBe(false);
     fireEvent.click(reset);
     expect(usePrefs.getState().homeSections).toBeNull();
-    await expect.poll(() => screen.queryByRole("region", { name: "Journal" })).toBeNull();
+    await expect.poll(() => screen.queryByRole("region", { name: "This week" })).toBeNull();
   });
 
   it("lists every project's pages, and the rest, each a click away, when Pages is turned on", async () => {
@@ -94,8 +151,9 @@ describe("Home", () => {
       "library/idea.md": "---\ntitle: An idea\n---\nText.\n",
     });
     const pane = screen.getByRole("region", { name: "Pane" });
-    const pages = await within(pane).findByRole("region", { name: "Pages" });
-    const trip = within(pages).getByRole("group", { name: "Trip" });
+    // The section's code is fetched when it is turned on.
+    const trip = await within(pane).findByRole("group", { name: "Trip" }, { timeout: 10_000 });
+    const pages = within(pane).getByRole("region", { name: "Pages" });
     // The project's pages, sub-pages under their page; cards stay in the library.
     const names = within(trip)
       .getAllByRole("button")
@@ -118,6 +176,7 @@ describe("Home", () => {
   });
 
   it("adds a to-do from Home to today's journal and lists it as written", async () => {
+    usePrefs.setState({ homeSections: ["todo"] });
     const vault = await home({ ...TEMPLATES, "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n' });
     const todos = await screen.findByRole("region", { name: "To-dos" });
     const field = within(todos).getByRole("textbox", { name: "Add a to-do" });
@@ -127,18 +186,19 @@ describe("Home", () => {
     expect(await within(todos).findByRole("checkbox", { name: "Pack snacks - fruit + nuts" })).toBeTruthy();
   });
 
-  it("starts a new project in the sidebar's name field from the projects row", async () => {
+  it("starts a new project in the sidebar's name field from “New”, beside the projects", async () => {
     usePrefs.setState({ homeSections: ["projects", "recent"] });
     await home({ ...TEMPLATES, "projects/p/_project.md": "---\ntitle: Existing\ntype: project\n---\n" });
     const pane = screen.getByRole("region", { name: "Pane" });
-    const projects = await within(pane).findByRole("group", { name: "Projects" });
+    const projects = await within(pane).findByRole("region", { name: "Projects" });
     expect(within(projects).getByRole("button", { name: /Existing/ })).toBeTruthy();
-    await act(async () => fireEvent.click(within(projects).getByRole("button", { name: "New project" })));
+    fireEvent.click(within(pane).getByRole("button", { name: "New" }));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: /New project|Project/ })));
     expect(await screen.findByRole("textbox", { name: "Project name" })).toBeTruthy();
   });
 
   it("shows the favourites as a thin row, and nothing while there are none", async () => {
-    usePrefs.setState({ favourites: [] });
+    usePrefs.setState({ favourites: [], homeSections: ["favourites", "recent"] });
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n" });
     const pane = screen.getByRole("region", { name: "Pane" });
     await within(pane).findByRole("region", { name: "Recent" });

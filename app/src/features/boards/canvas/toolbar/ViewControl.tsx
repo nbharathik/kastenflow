@@ -6,8 +6,9 @@ import { useReactFlow, useStore } from "@xyflow/react";
 import { useCallback, useRef, useState } from "react";
 
 import { motionMs } from "../../../../lib/motion";
+import { FIT } from "../fit";
 import { useBoard, useBoardState } from "../context";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ToolIcon } from "./icons";
 
 const percent = (s: { transform: [number, number, number] }) => Math.round(s.transform[2] * 100);
@@ -27,7 +28,7 @@ export function ViewControl({ minimap, onMinimap }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, root, close);
-  const fit = () => void flow.fitView({ padding: 0.12, duration: motionMs(260), maxZoom: 1 });
+  const fit = () => void flow.fitView({ ...FIT, duration: motionMs(260) });
   const zoomTo = (level: number) => void flow.zoomTo(level, { duration: motionMs(180) });
   const choose = (action: () => void) => () => {
     focusBoard(root.current);
@@ -35,7 +36,7 @@ export function ViewControl({ minimap, onMinimap }: Props) {
     action();
   };
   return (
-    <div ref={root} className="kasten-chrome kasten-view" role="toolbar" aria-label="View" onKeyDown={closeOnEscape(open, close)}>
+    <div ref={root} className="kasten-chrome kasten-view" role="toolbar" aria-label="View" onKeyDown={closeOnEscape(open, () => backToButton(root.current, close))}>
       <button type="button" className="kasten-tool" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => void board.undo()}>
         <ToolIcon name="undo" />
       </button>

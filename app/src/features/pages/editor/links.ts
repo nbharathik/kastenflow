@@ -5,7 +5,7 @@
 import type { Ctx } from "@milkdown/kit/ctx";
 import { $ctx } from "@milkdown/kit/utils";
 
-import type { TagViewKind } from "../../../lib/vault/types";
+import type { BlockLines, TagViewKind } from "../../../lib/vault/types";
 import type { DatabasePlan, TableSpot } from "./tables/database";
 
 export interface PageLink {
@@ -38,6 +38,14 @@ export function linkHowOf(event: { button?: number; ctrlKey?: boolean; metaKey?:
 /** Where a link goes: a page, pages to choose from, or none. */
 export type LinkFound = { page: PageLink } | { choices: PageLink[] } | null;
 
+/** The slide of a deck that a page shows first (`![[talk.deck#slide]]`), by its id. */
+export interface DeckSlide {
+  /** The first one of the deck when null. */
+  id: string | null;
+  /** Writes another into the page, or none; false when the page cannot be written in. */
+  choose(id: string | null): boolean;
+}
+
 export interface LinkProvider {
   /** Every page a link can point at, in the order the menu offers them. */
   pages(): PageLink[];
@@ -54,6 +62,14 @@ export interface LinkProvider {
   /** The headings of `page`, for `[[Title#`: null while they are read,
    * and `then` is called once they are. */
   headings?(page: PageLink, then: () => void): readonly string[] | null;
+  /** The blocks of `page`, for `[[Title#^`: "own" for the page being written, null while they are read, and `then` is called once they are. */
+  blocks?(page: PageLink, then: () => void): PageBlockList | "own" | null;
+  /** Gives the block on `line` of a saved page a name and resolves to it; null when that was refused, which the host says. */
+  nameBlock?(page: PageLink, base: string, line: number): Promise<string | null>;
+  /** The first words of the block called `name` on the page `target` names, when they are known already; nothing is read for them. */
+  blockWords?(target: string, name: string): string | null;
+  /** Copies a link to the block of this page called `name`. */
+  copyBlock?(name: string): void;
   /** Creates a page called `title`, and opens it when `open` is set;
    * resolves to the page, or null when it was not made. */
   create?(title: string, open?: boolean): Promise<PageLink | null> | void;
@@ -86,7 +102,7 @@ export interface LinkProvider {
   createDeck?(title: string): Promise<string | null>;
   /** Draws the deck at `path` into `host`, slide by slide, and returns how
    * to take it away again. */
-  mountDeck?(host: HTMLElement, path: string): () => void;
+  mountDeck?(host: HTMLElement, path: string, slide?: DeckSlide): () => void;
   /** Opens the deck at `path`. */
   openDeck?(path: string, how?: LinkHow): void;
   /** Diagrams a page can show (`![[Flow.drawio]]`), newest first. */
@@ -98,6 +114,8 @@ export interface LinkProvider {
   mountDiagram?(host: HTMLElement, path: string): () => void;
   /** Opens the diagram at `path` in a tab (or as `how` says). */
   openDiagram?(path: string, how?: LinkHow): void;
+  /** Draws the animation at `path` into `host`, alive, with its small bar; returns how to take it away. */
+  mountAnimation?(host: HTMLElement, path: string, how?: AnimationMount): () => void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
   /** Why no smart page can be made on this page now, with what turns them on; null when they are on. */
@@ -162,6 +180,33 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+  /** Moves blocks of this page to a new page (`new`) or to one the person chooses, with a link in their place: one commit that one Undo
+   * takes back. The host does it all, as for a table: it saves what was typed, has the core write both pages, shows the saved page again
+   * and says what was done or why not. Without it the block menu offers nothing. */
+  moveBlocks?(blocks: PickedBlocks, to: "new" | "choose"): Promise<void> | void;
+}
+
+/** A block a link can go to. */
+export interface BlockChoice {
+  /** The line it starts on in the page's body, from 0. */
+  line: number;
+  name: string | null;
+  words: string;
+}
+
+export interface PageBlockList {
+  /** The version of the page they were read in. */
+  base: string;
+  blocks: readonly BlockChoice[];
+}
+
+/** Blocks picked in the editor, to be moved. */
+export interface PickedBlocks {
+  /** What a new page of them is called. */
+  title: string;
+  count: number;
+  /** The lines they stand on in `body`, the page as saved, or the sentence saying why they cannot be told. */
+  lines(body: string): { lines: BlockLines } | { error: string };
 }
 
 /** A view of picked pages in the page, for what draws it: its text (features/pages-view/form.ts) and how to change it. */
@@ -348,6 +393,16 @@ export function isFileTarget(target: string): boolean {
   return extension !== undefined && FILE_EXTENSIONS.has(extension.toLowerCase());
 }
 
+/** What the place an animation stands in can do with it; an embed of another page gives none of it. */
+export interface AnimationMount {
+  /** Rows for the menu of its bar, such as its caption. */
+  actions?: { label: string; onSelect(): void }[];
+  /** Takes it out of the page; its file stays. */
+  onRemove?(): void;
+  /** Escape was pressed in the living picture: the page has the keys again. */
+  onLeave?(): void;
+}
+
 export interface EmbedSource {
   stamp: string;
   load(): Promise<EmbeddedPage>;
@@ -412,6 +467,8 @@ export interface EmbeddedPage {
   markdown: string;
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
+  /** The vault path of a file the page links to; null for the web. */
+  fileOf?(src: string): string | null;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };
@@ -437,7 +494,8 @@ export interface WikiTarget {
 /** Splits `Title#Heading|alias` into its parts. */
 export function parseWikiTarget(value: string): WikiTarget {
   const bar = value.indexOf("|");
-  const target = bar < 0 ? value : value.slice(0, bar);
+  // In a table the bar before the alias is written `\|`.
+  const target = bar < 0 ? value : value.slice(0, bar).replace(/\\$/, "");
   const alias = bar < 0 ? "" : value.slice(bar + 1);
   const hash = target.indexOf("#");
   return {

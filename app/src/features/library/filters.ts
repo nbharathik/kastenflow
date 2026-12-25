@@ -12,7 +12,7 @@ import { dateFilterSpan, spanOfValue, type DateFilter } from "./date-filter";
 
 export { updatedSince } from "./date-filter";
 
-export type Kind = "all" | "card" | "page" | "project" | "journal";
+export type Kind = "all" | "card" | "page" | "project" | "journal" | "animation";
 export type SortKey = "updated" | "created" | "title" | "type" | "place" | "tags" | "boards" | "backlinks";
 export type SortDir = "asc" | "desc";
 
@@ -45,6 +45,8 @@ export const KINDS: readonly { id: Kind; label: string }[] = [
   { id: "page", label: "Pages" },
   { id: "project", label: "Projects" },
   { id: "journal", label: "Journal" },
+  // Not notes but files of assets/: the Library shows a list of its own for them.
+  { id: "animation", label: "Animations" },
 ];
 
 /** The sort menu's presets; table headers can sort by the other keys too. */
@@ -62,7 +64,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   type: "Type",
   place: "Project",
   tags: "Tags",
-  boards: "Boards",
+  boards: "Whiteboards",
   backlinks: "Most linked",
 };
 
@@ -243,7 +245,7 @@ export function filterRows(rows: readonly Row[], filters: Filters, { stats, quer
     }
     if (query.tags.some((t) => !row.tags.includes(t))) return false;
     if (query.types.some((t) => row.note.kind !== t)) return false;
-    if (query.projects.some((p) => p !== row.place && p !== row.placeLabel.toLowerCase())) return false;
+    if (query.projects.some((p) => p !== row.place.toLowerCase() && p !== row.placeLabel.toLowerCase())) return false;
     return matchesWords(row, query.words) || Boolean(hits?.has(row.path));
   });
 }

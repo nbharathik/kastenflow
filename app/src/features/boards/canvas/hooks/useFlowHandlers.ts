@@ -1,7 +1,7 @@
-// What pointer gestures do on the board. A click on a card opens it beside
-// the board in the side stack (Heptabase's side pane) unless it was a drag
-// or a Shift selection; Ctrl or the middle button open a tab, Alt a split.
-// A double-click edits in place: a card expands with its note ready to
+// What pointer gestures do on the board. A click picks what it lands on, and
+// only that: one of several picked things is then picked alone. With Shift it
+// joins or leaves the selection; Ctrl or the middle button open a card in a
+// tab, Alt in a split. A double-click edits in place: a card expands with its note ready to
 // type in, a sticky, section or link takes its text, a nested board opens.
 
 import { useStoreApi, type Connection, type FinalConnectionState, type OnConnectEnd, type ReactFlowProps } from "@xyflow/react";
@@ -13,7 +13,7 @@ import type { FlowEdge, FlowNode } from "../model/flow";
 import type { BoardController } from "../state/controller";
 import { connect, setCardSize } from "../state/gestures";
 import { openFile } from "../state/making";
-import { edgesChanged, nodesChanged, select, type MenuTarget } from "../state/store";
+import { edgesChanged, select, type MenuTarget } from "../state/store";
 import { setTool } from "../state/tools";
 
 /** Clicks inside these belong to what is there (buttons, fields, the note editor). */
@@ -28,13 +28,13 @@ function leaveConnector(board: BoardController): void {
   if (board.store.getState().tool === "connect") setTool(board, "select");
 }
 
-/** Opens a card's note (or a board) the way the click asks. */
+/** Opens a card's note (or a board) when the click asks for it: a plain one does not. */
 export function openFromClick(board: BoardController, node: FlowNode, event: ReactMouseEvent): void {
   const file = node.data.node.file;
   if (!file || node.data.node.missing) return;
   const how = howFrom(event);
-  if (node.type === "card") openFile(board, file, how === "here" ? "stack" : how);
-  else if ((node.type === "board" || node.type === "diagram") && (how === "tab" || how === "split")) openFile(board, file, how);
+  if (how === "here" || how === "stack") return;
+  if (node.type === "card" || node.type === "board" || node.type === "diagram") openFile(board, file, how);
 }
 
 export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<FlowNode, FlowEdge>> {
@@ -45,15 +45,16 @@ export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<
       board.store.setState({ menu: { x: event.clientX, y: event.clientY, target } });
     };
     return {
-      onNodesChange: (changes) => nodesChanged(board.store, changes, board.dragging),
+      onNodesChange: (changes) => board.nodesChanged(changes),
       onEdgesChange: (changes) => edgesChanged(board.store, changes),
       onNodeDragStart: (_, __, nodes) => board.dragStart(nodes.map((n) => n.id)),
       onNodeDragStop: () => board.dragStop(),
       onSelectionDragStart: (_, nodes) => board.dragStart(nodes.map((n) => n.id)),
       onSelectionDragStop: () => board.dragStop(),
       // Grabbing any selected node moves the whole selection; no extra
-      // rectangle over a box selection.
-      onSelectionEnd: () => flowStore.setState({ nodesSelectionActive: false }),
+      // rectangle over a box selection. React Flow puts its own up right after
+      // this, so it is taken away once that is done.
+      onSelectionEnd: () => queueMicrotask(() => flowStore.setState({ nodesSelectionActive: false })),
       onNodeMouseEnter: (_, node) => board.store.setState({ hovered: node.id }),
       onNodeMouseLeave: (_, node) => board.store.getState().hovered === node.id && board.store.setState({ hovered: null }),
       onConnectStart: (_, { nodeId }) => board.store.setState({ linking: nodeId }),
@@ -74,10 +75,13 @@ export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<
         }
       }) as OnConnectEnd,
       onNodeClick: (event, node) => {
-        // Joining things, a click opens nothing.
-        if (board.store.getState().tool === "connect") return;
-        if (event.shiftKey || event.detail > 1 || ownClick(event)) return;
-        openFromClick(board, node, event);
+        if (board.store.getState().tool !== "select" || event.shiftKey || event.detail > 1) return;
+        const inText = Boolean((event.target as Element).closest?.(".kasten-card-page"));
+        if (ownClick(event) && !inText) return;
+        if (howFrom(event) !== "here" && !inText) return openFromClick(board, node, event);
+        // React Flow leaves a selection alone when the click is on part of it.
+        const { nodes, edges } = board.store.getState();
+        if (nodes.some((n) => n.selected !== (n.id === node.id) && (n.selected || n.id === node.id)) || edges.some((e) => e.selected)) select(board.store, [node.id]);
       },
       onNodeDoubleClick: (event, node) => {
         if (ownClick(event)) return;
@@ -86,8 +90,8 @@ export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<
           if (data.size !== "expanded") setCardSize(board, [node.id], "expanded");
           board.store.setState({ focusCard: { id: node.id, at: "end" } });
         } else if (node.type === "board" && data.file && !data.missing) board.deps.enter(data.file);
-        // A diagram is edited over the board, where it is.
-        else if (node.type === "diagram" && data.file && !data.missing) openFile(board, data.file, "here");
+        // A diagram is edited over the board, where it is; a PDF is read beside it.
+        else if ((node.type === "diagram" || node.type === "file") && data.file && !data.missing) openFile(board, data.file, "here");
         else if (node.type === "sticky" || node.type === "shape" || node.type === "section" || node.type === "link") board.store.setState({ editing: node.id });
       },
       onEdgeDoubleClick: (_, edge) => board.store.setState({ editing: edge.id }),

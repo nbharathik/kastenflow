@@ -4,6 +4,7 @@
 
 import { useCallback, useState, type ReactNode, type RefObject } from "react";
 
+import { useLocalVoices } from "../features/aloud/local-voices";
 import { lazyNow } from "../lib/lazy-now";
 import { mapKey } from "../features/boards/map-key";
 import { useBoards } from "../features/boards/store";
@@ -52,7 +53,7 @@ const NONE: BarParts = {};
 /** The star, the same for whatever can be starred. */
 function star(path: string, on: boolean): PaneAction {
   const label = on ? "Remove from Favourites" : "Add to Favourites";
-  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, onSelect: () => usePrefs.getState().toggleFavourite(path) };
+  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, keys: path.endsWith(".md") ? keyHint("favourite-page") : undefined, onSelect: () => usePrefs.getState().toggleFavourite(path) };
 }
 
 /** Saving is quick: only work that waits longer than this is said to be unsaved. */
@@ -91,6 +92,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
+  // The menu offers Read aloud from the moment a voice is found.
+  useLocalVoices((s) => s.any);
   const menu = pageMenu.useCode(note !== undefined);
   if (!note) return NONE;
 
@@ -122,9 +125,10 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   };
 }
 
-/** A whiteboard's: its star and menu, and on a page's map what brings it in step with the page. */
-export function useBoardParts(path: string | null): BarParts {
+/** A whiteboard's: its star and menu, its right panel where it stands in a pane, and on a page's map what brings it in step with the page. */
+export function useBoardParts(path: string | null, paneId: string | null): BarParts {
   const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  const panelOpen = useShell((s) => paneId !== null && s.panels.includes(paneId));
   if (path === null) return NONE;
   const { go, openPath, trash } = useWorkspace.getState();
   return {
@@ -132,6 +136,7 @@ export function useBoardParts(path: string | null): BarParts {
       <MapChip path={path} />
     ),
     actions: [star(path, favourite)],
+    ...(paneId === null ? {} : { panel: { open: panelOpen, onToggle: () => useShell.getState().togglePanel(paneId), keys: keyHint("panel") } }),
     more: [
       { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
       { label: "All whiteboards", command: "boards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },

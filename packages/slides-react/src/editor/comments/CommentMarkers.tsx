@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
-import { focusComment, stopPinning, useFocusedComment, usePinning } from "./pinning.ts";
+import { endPinning, focusComment, stopPinning, useFocusedComment, usePinning } from "./pinning.ts";
 import "./comments.css";
 
 /** The size of a marker in pixels on screen, and the gap between those of the slide as a whole. */
@@ -53,8 +53,9 @@ export function CommentMarkers({ session, ui, zoom, hidden = false }: { session:
             const x = Math.round((event.clientX - rect.left) / zoom);
             const y = Math.round((event.clientY - rect.top) / zoom);
             const made = session.review.add(pinning, { pin: { x, y } }, slide.id);
-            stopPinning(session);
-            if (made) focusComment(session, made);
+            if (made === undefined) return stopPinning(session);
+            endPinning(session);
+            focusComment(session, made);
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") stopPinning(session);
@@ -72,7 +73,8 @@ export function CommentMarkers({ session, ui, zoom, hidden = false }: { session:
           left = comment.pin.x * zoom - MARKER / 2;
           top = comment.pin.y * zoom - MARKER / 2;
         } else if (box) {
-          left = (box.x + box.w) * zoom - MARKER / 2;
+          // Beside the corner, where the handle of a selected block is; on the slide when the block ends at its edge.
+          left = Math.min((box.x + box.w) * zoom + GAP, width - MARKER);
           top = box.y * zoom - MARKER / 2;
         } else {
           left = width - MARKER - GAP;

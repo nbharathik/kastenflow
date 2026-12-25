@@ -44,6 +44,20 @@ fn own_box(e: &Element) -> Option<Rect> {
     e.base().rect().map(|(x, y, w, h)| Rect { x, y, w, h })
 }
 
+/// Whether an element that fills no slot has just the box of the slot at `slot`, and is not turned.
+pub(super) fn lies_in(e: &Element, slot: Rect) -> bool {
+    let sides = |r: Rect| [r.x, r.y, r.w, r.h];
+    let base = e.base();
+    base.placeholder.is_none()
+        && base.rotation.is_none_or(|turn| turn == 0.0)
+        && own_box(e).is_some_and(|r| {
+            sides(r)
+                .iter()
+                .zip(sides(slot))
+                .all(|(a, b)| (a - b).abs() < 0.1)
+        })
+}
+
 pub(super) fn slot_rect(def: &PlaceholderDef) -> Rect {
     Rect {
         x: def.x,

@@ -5,7 +5,7 @@
 // renamed meanwhile. Pure.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./tabs";
+import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./layout";
 import { isPagePath } from "../../lib/vault/note-name";
 
 /** A tab in a set: where it was, whether it was pinned and, for a page, its id (so it is found if it moves). */
@@ -38,7 +38,7 @@ export interface TabSet {
   project?: string;
 }
 
-const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "published", "skills", "agents", "search", "web"]);
+const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "published", "skills", "agents", "automations", "search", "web"]);
 
 /** The most tabs one set keeps, so a stored set stays small. */
 export const MAX_SET_TABS = 60;

@@ -5,6 +5,9 @@ import { dayFrom, longDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { COMMANDS } from "../workspace/overlays/commands";
+import { dayDraft } from "../workspace/drafts";
+import { sessionsOn } from "../workspace/page/open-page";
 import { loadNotePage } from "../workspace/page/LazyNotePage";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
@@ -46,17 +49,55 @@ const exists = async (day: string) => (await vault.list()).some((n) => n.path ==
 const row = (days: HTMLElement, day: string) => days.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)!;
 
 describe("journal", () => {
-  it("shows today as a full page, with every earlier day listed beside it", async () => {
+  it("shows today as a full page, with the days that have something in them beside it, and makes no file", async () => {
     const days = await openJournal();
     const title = (await screen.findByRole("textbox", { name: "Page title" }, { timeout: 20_000 })) as HTMLTextAreaElement;
     expect(title.value).toBe(longDay(today));
-    // Today's page is made on opening the journal; other days are not.
-    await expect.poll(() => exists(today)).toBe(true);
+    // Looking makes no file, of today or another day.
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect(await exists(today)).toBe(false);
     expect(await exists(yesterday)).toBe(false);
     expect(row(days, today).getAttribute("aria-current")).toBe("date");
     expect(row(days, yesterday).querySelector(".sr-only")?.textContent).toBe("Nothing written");
     expect(row(days, yesterday).classList.contains("is-empty")).toBe(true);
     expect(row(days, twoDaysAgo).textContent).toContain("Walked by the river.");
+    expect([...days.querySelectorAll<HTMLElement>("[data-day]")].map((el) => el.dataset.day)).toEqual([today, yesterday, twoDaysAgo]);
+  });
+
+  it("makes no file by any way of looking at a day", async () => {
+    const journal = vi.spyOn(vault, "journal");
+    const create = vi.spyOn(vault, "create");
+    await openJournal();
+    const ways = [...["journal", "prev-day", "next-day", "next-day"].map((id) => () => COMMANDS.find((c) => c.id === id)!.run()), () => useWorkspace.getState().openJournal(dayFrom(-9)), () => useWorkspace.getState().openJournal()];
+    for (const look of ways) await act(async () => void look());
+    await screen.findByRole("textbox", { name: "Page title" }, { timeout: 20_000 });
+    expect(journal).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("makes today's file at the first input, with it, and the editor goes on", async () => {
+    await openJournal();
+    await screen.findByRole("textbox", { name: "Page title" }, { timeout: 20_000 });
+    const editor = await vi.waitFor(() => document.querySelector<HTMLElement>(".kasten-journal .ProseMirror") ?? Promise.reject(new Error("no editor")), { timeout: 20_000 });
+    const session = sessionsOn(dayDraft(today))[0]!;
+    await act(async () => session.editBody("First thought"));
+    await expect.poll(() => exists(today)).toBe(true);
+    await expect.poll(async () => (await vault.read(journalPath(today))).text).toContain("First thought");
+    // The same editor, so the caret and the key being pressed are where they were.
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(document.querySelector(".kasten-journal .ProseMirror")).toBe(editor);
+    await act(async () => session.editBody("First thought, and the next"));
+    await expect.poll(async () => (await vault.read(journalPath(today))).text).toContain("First thought, and the next");
+  });
+
+  it("puts the cursor below what today's template wrote, not among its words", async () => {
+    vault = new MemoryVault({ ...SEED, "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n# Morning\n\n## Evening\n' });
+    await openJournal();
+    await expect.poll(() => document.activeElement?.classList.contains("ProseMirror"), { timeout: 20_000 }).toBe(true);
+    const at = document.getSelection()?.anchorNode;
+    const block = (at instanceof Element ? at : at?.parentElement)?.closest("p, h1, h2");
+    expect(block?.tagName).toBe("P");
+    expect(block?.textContent).toBe("");
   });
 
   it("opens an earlier day from the list, makes its page only on writing, and goes back", async () => {
@@ -154,7 +195,7 @@ describe("the journal past midnight", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "journal", path: journalPath(eve) });
     const sidebar = screen.getByRole("navigation", { name: "Sidebar" });
     await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: /^Journal/ })));
-    await expect.poll(() => exists(next)).toBe(true);
+    // To look at the new day makes no file either.
     await expect.poll(() => (screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement).value).toBe(longDay(next));
     await act(async () => useWorkspace.getState().goBack());
     expect(useWorkspace.getState().place.path).toBe(journalPath(eve));

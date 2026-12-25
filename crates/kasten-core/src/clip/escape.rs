@@ -15,6 +15,11 @@ use super::{is_invisible, one_line, resolve};
 /// Stands for a line break inside a paragraph, until spaces are tidied.
 pub(super) const BREAK: char = '\u{1}';
 
+/// The edge of a paragraph or another block where only inline text fits, as in
+/// a table's cell: its words must not run into those beside it. One break, or
+/// none at the start and the end.
+pub(super) const EDGE: char = '\u{8}';
+
 /// The signs that wait for the rest of their paragraph, and their stand-ins:
 /// control characters, which no text keeps.
 const WAITING: [(char, char); 6] = [
@@ -226,6 +231,10 @@ pub(super) fn paragraph(text: &str) -> String {
     let lines: Vec<String> = settled
         .split('\n')
         .map(|line| match starts_block(line) {
+            // Three backticks and no other: the first is enough.
+            _ if line.trim_end() == "\\`\\`\\`" && settled.matches('`').count() == 3 => {
+                format!("\\```{}", &line[line.trim_end().len()..])
+            }
             Some(at) => format!("{}\\{}", &line[..at], &line[at..]),
             None => line.to_owned(),
         })

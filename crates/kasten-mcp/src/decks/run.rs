@@ -6,11 +6,11 @@ use std::sync::atomic::AtomicBool;
 use kasten_core::Kasten;
 use kasten_core::agent::Session;
 use serde_json::{Value, json};
-use slides_core::agent::{self, Image, ToolOutput};
+use slides_core::agent::{self, Image, ToolOutput, ToolSpec};
 
 use super::adapt;
 use super::store::{KastenStore, Request, Review, recorded_as};
-use crate::tools::{STAGED_NOTE, Writes};
+use crate::tools::{STAGED_NOTE, Staged, Writes, locked, project_folder};
 
 /// The most operations named in the words for a batch.
 const OPERATIONS_NAMED: usize = 3;
@@ -152,9 +152,34 @@ pub(crate) fn call_in(
     writes: Writes,
     cancel: Option<&AtomicBool>,
     name: &str,
-    mut args: Value,
+    args: Value,
 ) -> Result<Reply, String> {
     let spec = adapt::find(name).ok_or_else(|| format!("tool not found: {name}"))?;
+    run(kasten, session, writes, cancel, spec, args)
+}
+
+/// Puts an animation on a slide or changes the one that is there, for the `animation` tool: `args` are those of
+/// slides-core's `place_animation`.
+pub(crate) fn place_animation(
+    kasten: &Kasten,
+    session: &Session,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    args: Value,
+) -> Result<Reply, String> {
+    let spec = adapt::place_animation();
+    run(kasten, Some(session), writes, cancel, spec, args)
+}
+
+fn run(
+    kasten: &Kasten,
+    session: Option<&Session>,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    spec: &ToolSpec,
+    mut args: Value,
+) -> Result<Reply, String> {
+    let name = spec.name.as_str();
     // Before anything is read or written: an argument the tool does not take would be dropped, and the call would do
     // something other than what was asked.
     if let Some(message) = unknown_argument(&spec.input_schema, &args) {
@@ -172,8 +197,15 @@ pub(crate) fn call_in(
         }
         _ => None,
     }
-    .and_then(|p| p.as_str().map(|p| p.trim().to_owned()))
-    .filter(|p| !p.is_empty());
+    .and_then(|p| p.as_str().map(str::to_owned));
+    let project = match writes {
+        Writes::Direct => project_folder(kasten, project),
+        Writes::Staged(set) => {
+            let set = &*locked(set);
+            project_folder(&Staged { kasten, set }, project)
+        }
+    }
+    .map_err(|e| e.to_string())?;
     let request = Request {
         tool: recorded_as(name, &args),
         summary: summary_of(name, &args),

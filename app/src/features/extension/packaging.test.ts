@@ -5,6 +5,7 @@
 // installer, a clean install and an in-place update are not run here.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -26,6 +27,12 @@ const manifest = JSON.parse(read("browser-extension/manifest.json")) as {
   icons: Record<string, string>;
 };
 const conf = JSON.parse(read("app/src-tauri/tauri.conf.json")) as { bundle: { resources?: Record<string, string> } };
+
+/** What is used of the TypeScript package, whose types here are those of the app's version. */
+interface Compiler {
+  convertCompilerOptionsFromJson(options: object, folder: string): { options: object };
+  transpileModule(source: string, how: { compilerOptions: object; fileName: string }): { outputText: string };
+}
 
 /** Every file the resources put in the installed app, as paths inside the extension folder: `dir/*` takes the files directly in `dir`. */
 function packed(): Set<string> {
@@ -77,12 +84,20 @@ describe("the browser extension in the installer", () => {
     for (const name of readdirSync(join(ROOT, "browser-extension", "dist"))) expect(files.has(`dist/${name}`), name).toBe(true);
   });
 
-  it("has been compiled: every source file has its compiled file beside the others (a release carries dist/ as it is)", () => {
-    const sources = readdirSync(join(ROOT, "browser-extension", "src")).filter((name) => name.endsWith(".ts") && !name.endsWith(".d.ts"));
-    const compiled = new Set(readdirSync(join(ROOT, "browser-extension", "dist")));
+  it("has been compiled from the sources as they are now: a release carries dist/ as it is", () => {
+    const folder = join(ROOT, "browser-extension");
+    // The repository's own TypeScript: the app's newer one compiles only from its command.
+    const ts = createRequire(join(ROOT, "package.json"))("typescript") as Compiler;
+    const { compilerOptions } = JSON.parse(readFileSync(join(folder, "tsconfig.json"), "utf8")) as { compilerOptions: object };
+    const { options } = ts.convertCompilerOptionsFromJson(compilerOptions, folder);
+    const text = (path: string) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+    const sources = readdirSync(join(folder, "src")).filter((name) => name.endsWith(".ts") && !name.endsWith(".d.ts"));
+    const made = Object.fromEntries(sources.map((name) => [name.replace(/\.ts$/, ".js"), ts.transpileModule(text(join(folder, "src", name)), { compilerOptions: options, fileName: name }).outputText]));
+    const kept = Object.fromEntries(readdirSync(join(folder, "dist")).map((name) => [name, text(join(folder, "dist", name))]));
     expect(sources.length).toBeGreaterThan(0);
-    for (const name of sources) expect(compiled.has(name.replace(/\.ts$/, ".js")), name).toBe(true);
-  });
+    const stale = [...new Set([...Object.keys(made), ...Object.keys(kept)])].filter((name) => made[name] !== kept[name]);
+    expect(stale, "build it again: pnpm -C app exec tsc -p ../browser-extension/tsconfig.json").toEqual([]);
+  }, 60_000);
 
   it("leaves the sources and build files out: only what the browser loads travels", () => {
     const files = [...packed()];

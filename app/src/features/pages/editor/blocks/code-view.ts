@@ -4,11 +4,12 @@
 
 import { codeBlockSchema } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
-import type { EditorView, NodeView } from "@milkdown/kit/prose/view";
+import type { Decoration, DecorationSource, EditorView, NodeView } from "@milkdown/kit/prose/view";
 import { $view } from "@milkdown/kit/utils";
 
 import { later } from "../../../../lib/later";
 import { said } from "../../../../lib/said";
+import { codePlaces, matchesIn } from "../find/find";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
 import type { CodeBlockView } from "./code-editor";
@@ -44,7 +45,9 @@ class CodeView implements NodeView {
     private node: Node,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
+    private marks: DecorationSource,
   ) {
+    codePlaces.set(this.dom, (at) => this.inner?.place(at) ?? null);
     this.arrive();
     if (this.inner) return;
     const place = el("pre", "milkdown-code-block-placeholder");
@@ -70,6 +73,7 @@ class CodeView implements NodeView {
     // This element is the block; the editor's own stands plainly in it.
     this.inner.dom.className = "";
     this.dom.replaceChildren(this.inner.dom);
+    this.inner.mark(matchesIn(this.marks));
     if (this.dom.classList.contains("selected")) this.inner.selectNode();
     if (!writing) return;
     const pos = this.getPos();
@@ -86,10 +90,15 @@ class CodeView implements NodeView {
     this.view.dispatch(this.view.state.tr.insertText(text));
   };
 
-  update(node: Node): boolean {
+  update(node: Node, _around: readonly Decoration[], marks: DecorationSource): boolean {
     if (node.type !== this.node.type) return false;
     this.node = node;
-    if (this.inner) return this.inner.update(node);
+    this.marks = marks;
+    if (this.inner) {
+      const taken = this.inner.update(node);
+      if (taken) this.inner.mark(matchesIn(marks));
+      return taken;
+    }
     this.text.textContent = node.textContent;
     return true;
   }
@@ -119,4 +128,4 @@ class CodeView implements NodeView {
   }
 }
 
-export const codeView = $view(codeBlockSchema.node, () => (node, view, getPos) => new CodeView(node, view, getPos));
+export const codeView = $view(codeBlockSchema.node, () => (node, view, getPos, _around, marks) => new CodeView(node, view, getPos, marks));

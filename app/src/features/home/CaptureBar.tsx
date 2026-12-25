@@ -1,24 +1,44 @@
-// Home's field for a quick note: the one control Home leads with. Enter keeps
-// what you typed in the Inbox, Shift+Enter starts a new line, and
-// Ctrl+Enter keeps it and opens it, to go on writing. A web address is clipped
-// as a page. A "/" at the start lists the things Home can start instead.
+// Home's one line to write, find or ask. Enter keeps what you typed in the
+// Inbox, or, behind "[]", as a to-do in today's journal; what is understood of
+// it shows below. What has such a name in the vault is listed under it: ↓ and
+// Enter open that instead. Ctrl+Enter asks the assistant, Ctrl+Shift+Enter
+// keeps it and opens it, to go on writing, Shift+Enter starts a new line. The
+// right end always says what Enter will do. A web address is clipped as a
+// page. A "/" at the start lists the things Home can start instead, and ↓ on
+// the last line goes on into the lists.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ThoughtRow } from "../../capture/ThoughtRow";
+import { INBOX, JOURNAL } from "../../capture/targets";
 import { useThought } from "../../capture/use-thought";
 import { isAddress } from "../../lib/address";
+import { lazyNow } from "../../lib/lazy-now";
+import { useShell } from "../../lib/store";
+import { openMenuHandlers } from "../../shell/open-menu";
 import { Icon } from "../../ui/Icon";
+import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Kbd } from "../../ui/Kbd";
 import { Words } from "../../ui/Words";
 import { editorKeys } from "../shortcuts/editor-keys";
 import { useReading } from "../workspace/reading";
-import { useWorkspace } from "../workspace/store";
+import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
+import { undoStep, useUndo } from "../workspace/undo";
 import { useUnsent } from "../workspace/unsent";
 import { matchingActions, slashActions, type HomeAction } from "./actions";
+import type { Found } from "./find";
+import { intoLists } from "./roving";
+
+/** Looks as something is typed; what it needs for that is fetched with the first letter. */
+const Finder = lazyNow(() => import("./Finder").then((m) => m.Finder));
 
 /** The most lines the field grows to before it scrolls. */
 const MAX_ROWS = 6;
+
+const NOTHING: readonly Found[] = [];
+
+/** Something kept that may have been meant as a search: few words, and no to-do. */
+const mayBeSearch = (text: string) => !text.includes("\n") && text.split(/\s+/).length <= 4 && !isAddress(text);
 
 export function CaptureBar() {
   const [text, setText] = useUnsent("capture home");
@@ -32,7 +52,16 @@ export function CaptureBar() {
   const options = useMemo(() => (slash === null ? [] : matchingActions(slashActions(), slash)), [slash]);
   const reading = useReading();
   const field = useThought({ text, setText, box, reading });
+  const todo = field.thought?.todo ?? false;
   const current = Math.max(0, Math.min(asked, options.length - 1));
+  const lookable = slash === null && !todo && !isAddress(text) && field.suggestions.length === 0;
+  const [all, setAll] = useState(NOTHING);
+  const found = lookable && text.trim() !== "" ? all : NOTHING;
+  /** The one the arrows are on; -1 while Enter keeps what was typed. */
+  const [on, setOn] = useState(-1);
+  const picked = found[on] ?? null;
+  /** What was just kept, as long as it can be looked for instead. */
+  const [kept, setKept] = useState<{ text: string; step: number } | null>(null);
 
   // The field grows with its text, up to MAX_ROWS lines.
   useLayoutEffect(() => {
@@ -47,11 +76,14 @@ export function CaptureBar() {
     const markdown = text.trim();
     if (!markdown || busy) return;
     setBusy(true);
+    const thoughtIsTodo = todo;
     void Promise.all([import("../workspace/keep-thought"), field.read()])
-      .then(([{ keepRead }, thought]) => keepRead(thought, { open }))
+      .then(([{ keepRead }, thought]) => keepRead(thought, { open, target: thought.todo ? JOURNAL : INBOX }))
       .then((kept) => {
         // A note not kept stays in the field to try again (the notice says why).
         if (!kept) return;
+        const step = useUndo.getState().done.at(-1);
+        if (!open && !thoughtIsTodo && mayBeSearch(markdown) && step) setKept({ text: markdown, step: step.id });
         setText((now) => (now.trim() === markdown ? "" : now));
         field.reset();
       })
@@ -60,6 +92,25 @@ export function CaptureBar() {
         box.current?.focus();
       });
   };
+
+  const ask = () => {
+    const question = text.trim();
+    if (!question || busy) return;
+    setText("");
+    field.reset();
+    void import("./ask").then((m) => m.askAssistant(question)).catch(() => {
+      setText((now) => now || question);
+      useWorkspace.getState().toast("The assistant could not be opened. Try again", "failed");
+    });
+  };
+
+  const openFound = (one: Found, how: OpenHow) => {
+    setText("");
+    setOn(-1);
+    useWorkspace.getState().openPath(one.path, how);
+  };
+
+  const search = (words: string) => useShell.getState().setPalette(true, words);
 
   const run = (action: HomeAction) => {
     setText("");
@@ -76,7 +127,7 @@ export function CaptureBar() {
           save(false);
         }}
       >
-        <Icon name="bulb" className="kasten-home-capture-icon size-4" />
+        <Icon name={todo ? "todo" : "compose"} className="kasten-home-capture-icon size-4" />
         <textarea
           ref={box}
           rows={1}
@@ -84,6 +135,8 @@ export function CaptureBar() {
           onChange={(event) => {
             setText(event.target.value);
             setAsked(0);
+            setOn(-1);
+            setKept(null);
             field.moved();
           }}
           onSelect={field.moved}
@@ -103,15 +156,40 @@ export function CaptureBar() {
               }
               return;
             }
-            if (field.onKeyDown(event) || event.key !== "Enter" || event.shiftKey) return;
+            // The places it offers and then the lines below come first; on the last line ↓ goes on into the lists.
+            if (field.onKeyDown(event)) return;
+            const plain = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+            if (found.length > 0 && plain && (event.key === "ArrowDown" ? on < found.length - 1 && !text.slice(event.currentTarget.selectionEnd).includes("\n") : event.key === "ArrowUp" && on >= 0)) {
+              event.preventDefault();
+              setOn(on + (event.key === "ArrowDown" ? 1 : -1));
+              return;
+            }
+            if (picked && event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              setOn(-1);
+              return;
+            }
+            if (picked && event.key === "Enter") {
+              event.preventDefault();
+              openFound(picked, howFrom(event));
+              return;
+            }
+            if (event.key === "ArrowDown" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !text.slice(event.currentTarget.selectionEnd).includes("\n")) {
+              if (intoLists(event.currentTarget)) event.preventDefault();
+              return;
+            }
+            const strong = event.ctrlKey || event.metaKey;
+            if (event.key !== "Enter" || (event.shiftKey && !strong)) return;
             event.preventDefault();
-            save(event.ctrlKey || event.metaKey);
+            if (strong && !event.shiftKey) ask();
+            else save(strong);
           }}
-          placeholder="Write a note, or / for actions"
+          placeholder="Write, find or ask. [] makes a to-do, / lists actions"
           aria-label="Quick note"
           aria-autocomplete="list"
-          aria-controls={options.length > 0 ? list : undefined}
-          aria-activedescendant={options.length > 0 ? `${list}-${current}` : undefined}
+          aria-controls={options.length > 0 ? list : found.length > 0 ? `${list}-found` : undefined}
+          aria-activedescendant={options.length > 0 ? `${list}-${current}` : picked ? `${list}-found-${on}` : undefined}
           data-capture-box=""
           disabled={busy}
           className="kasten-home-capture-text"
@@ -123,14 +201,59 @@ export function CaptureBar() {
         ) : (
           text.trim() !== "" &&
           options.length === 0 && (
-            <span className="kasten-home-capture-hint" aria-hidden="true">
-              <Kbd keys="Enter" /> save
-              <Kbd keys={editorKeys("Ctrl+Enter")} /> open
-            </span>
+              <span className="kasten-home-capture-hint" aria-hidden="true">
+                <Kbd keys="Enter" /> {picked ? "opens it" : todo ? "to-do for today's journal" : "to the Inbox"}
+                {!picked && (
+                  <span className="kasten-home-capture-open">
+                    <Kbd keys={editorKeys("Ctrl+Enter")} /> asks
+                  </span>
+                )}
+              </span>
           )
         )}
       </form>
       {options.length === 0 && <ThoughtRow field={field} clips={clip} className="kasten-home-capture-row" />}
+      {lookable && text.trim() !== "" && <Finder text={text} onFound={setAll} />}
+      {found.length > 0 && (
+        <ul id={`${list}-found`} role="listbox" aria-label="In your notes" className="kasten-home-slash">
+          {found.map((one, i) => (
+            <li
+              key={one.path}
+              id={`${list}-found-${i}`}
+              role="option"
+              aria-selected={i === on}
+              // The press, not the click: the field keeps its focus until it opens.
+              onMouseDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                openFound(one, howFrom(event));
+              }}
+              className="kasten-home-slash-item"
+              {...openMenuHandlers(one.path)}
+            >
+              <IconOrEmoji icon={one.icon} />
+              <span className="min-w-0 flex-1 truncate">{one.title}</span>
+              {one.kind && <span className="text-12 text-muted">{one.kind}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {kept && text === "" && (
+        <p className="kasten-home-instead" role="status">
+          Looking for something?{" "}
+          <button
+            type="button"
+            className="kasten-dash-link"
+            onClick={() => {
+              setKept(null);
+              void undoStep(kept.step);
+              search(kept.text);
+            }}
+          >
+            Search for “{kept.text}” instead
+          </button>
+        </p>
+      )}
       {options.length > 0 && (
         <ul id={list} role="listbox" aria-label="Actions" className="kasten-home-slash">
           {options.map((action, i) => (

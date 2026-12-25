@@ -27,6 +27,8 @@ export interface Choice {
   text?: string;
   chip?: Chip;
   run?: "new" | "clear";
+  /** An action with fields, which are asked for first; its words come after. */
+  action?: AiAction;
 }
 
 export interface BoxItem {
@@ -60,14 +62,14 @@ export function triggerAt(text: string, caret: number): Trigger | null {
 const has = (label: string, query: string) => label.toLowerCase().includes(query.trim().toLowerCase());
 const filled = (groups: BoxGroup[]) => groups.filter((g) => g.items.length > 0);
 
-/** The rows of "/": the AI actions, the person's skills, and what the chat itself does. */
+/** The rows of "/": the AI actions, the person's skills, and what the chat itself does. A space ends their words, so an "@" can follow at once. */
 export function thingsToDo(query: string, actions: readonly AiAction[], skills: readonly ChatSkill[], canClear: boolean): BoxGroup[] {
   const chat: BoxItem[] = [
     { key: "chat:new", label: "New chat", icon: lineIcon("compose"), choice: { text: "", run: "new" } },
     ...(canClear ? [{ key: "chat:clear", label: "Clear context", detail: "Takes every chip off", icon: lineIcon("close"), choice: { text: "", run: "clear" as const } }] : []),
   ];
   return filled([
-    { label: "What can be done", items: actions.filter((a) => has(a.title, query)).map((a) => ({ key: `action:${a.slug}`, label: a.title, icon: lineIcon("sparkle"), choice: { text: a.instruction } })) },
+    { label: "What can be done", items: actions.filter((a) => has(a.title, query)).map((a) => ({ key: `action:${a.slug}`, label: a.title, icon: lineIcon("sparkle"), choice: a.fields?.length ? { action: a } : { text: `${a.instruction} ` } })) },
     {
       label: "Skills",
       items: skills

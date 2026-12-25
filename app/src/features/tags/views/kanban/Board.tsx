@@ -29,6 +29,7 @@ import type { CardLook } from "./Card";
 import { BoardColumn } from "./Column";
 import { BoardContext, type BoardShared } from "./context";
 import type { Spot } from "./gap";
+import { ghostOf, type Ghost } from "./ghost";
 import { columnMenu } from "./menu";
 import { colorDef, columnKey, fromValue, labelOf, NO_VALUE, stepColumn, steadyColumns, takesCards, withPending, type Pending } from "./model";
 import { canPlace, inOrder, placeBySort, placed } from "./place";
@@ -189,6 +190,10 @@ export function Board(props: ViewProps & { def: PropDef }) {
 
   // A card moved by the keys is looked after: it stays in view.
   const shown = useRef<string | null>(null);
+  /** Its copy, which glides over to the next column: a column shows nothing beyond its own edge. */
+  const gliding = useRef<Ghost | null>(null);
+  useLayoutEffect(() => () => gliding.current?.drop(), []);
+  const cardAt = (path: string) => root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(path)}"]`) ?? null;
   /** Alt with an arrow moves the current card: to the next column, or one place in its own. */
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const dir = /^Arrow(Left|Right|Up|Down)$/.exec(event.key)?.[1];
@@ -210,14 +215,27 @@ export function Board(props: ViewProps & { def: PropDef }) {
       const to = stepColumn(columns, columns.indexOf(here), dir === "Left" ? -1 : 1, def);
       if (to === null) return;
       const { value, label } = columns[to]!;
+      gliding.current?.drop();
+      const card = cardAt(path);
+      gliding.current = card && ghostOf(card, 1);
       move(targetOf(here.notes[at]!), { value, label }, true);
     }
     shown.current = path;
   };
   useLayoutEffect(() => {
     if (shown.current === null) return;
-    keys.reveal(shown.current);
+    const path = shown.current;
     shown.current = null;
+    keys.reveal(path);
+    const ghost = gliding.current;
+    if (!ghost) return;
+    const card = cardAt(path);
+    const slot = card?.closest<HTMLElement>("[data-flip]");
+    slot?.setAttribute("data-landing", "");
+    ghost.settle(card, () => {
+      slot?.removeAttribute("data-landing");
+      if (gliding.current === ghost) gliding.current = null;
+    });
   });
 
   const shared = useMemo<BoardShared>(() => ({ keys, press, redrawn, still: () => root.current?.hasAttribute("data-dropping") === true }), [keys, press, redrawn]);

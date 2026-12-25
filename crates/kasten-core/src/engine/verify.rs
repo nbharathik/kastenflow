@@ -105,7 +105,7 @@ impl Kasten {
             }
             let meta = meta_for(&file.path, &text, file.modified);
             titles.insert(meta.title.trim().to_lowercase());
-            let loose = meta.kind == "template" || meta.kind == crate::note::AI_ACTION;
+            let loose = crate::note::is_aside(&meta.kind);
             if let Some(id) = meta.id.clone().filter(|_| !loose) {
                 if let Some(first) = ids.get(&id) {
                     report.problems.push(problem(
@@ -228,7 +228,7 @@ impl Kasten {
                 .filter(|n| n.get("type").and_then(|t| t.as_str()) == Some("file"))
             {
                 let file = node.get("file").and_then(|f| f.as_str()).unwrap_or("");
-                if file.is_empty() || !root.join(file).exists() {
+                if self.vault.named_file(file).is_none() {
                     report.problems.push(problem(
                         "board-node",
                         Some(&board.path),
@@ -316,6 +316,7 @@ impl Kasten {
             self.comment_problems(),
             self.collection_problems(),
             self.kasten_link_problems(),
+            self.block_link_problems(),
             self.bibliography_problems(),
         ] {
             report.problems.extend(found?);

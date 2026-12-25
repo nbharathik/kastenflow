@@ -16,7 +16,7 @@ import { Wait } from "../../../../ui/Wait";
 import { useWorkspace } from "../../store";
 import { currentTab } from "../../tabs";
 import { closeSettings, useSettingsJump } from "./jump";
-import { leave, useDrafts } from "./leaving";
+import { leaveSettings, useDrafts } from "./leaving";
 import { useNarrow } from "./useNarrow";
 
 /** What the window holds, once it was fetched. */
@@ -25,13 +25,7 @@ let Loaded: ComponentType<{ onClose(): void }> | null = null;
 /** Fetches it: when the window first opens, or before that in idle time (shell/lazy-views.tsx). */
 export const loadSettings = (): Promise<void> => import("./Settings").then((m) => void (Loaded = m.Settings));
 
-/** A number typed a moment ago is saved as its box is left, which closing the window does too. */
-function close(): void {
-  leave(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    closeSettings();
-  });
-}
+const close = (): void => leaveSettings();
 
 /** The two panes while the settings load: the search takes what is typed, so none of it goes to the page behind. */
 function Opening() {

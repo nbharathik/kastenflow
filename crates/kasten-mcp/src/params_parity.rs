@@ -60,7 +60,7 @@ pub struct ApplyTemplateArgs {
 pub struct JournalDayArgs {
     /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
-    /// A project's folder name or title: its own journal, not the vault's.
+    /// A project's folder name or title: its own journal.
     pub project: Option<String>,
 }
 
@@ -122,6 +122,8 @@ pub struct AddCommentArgs {
     pub nth: Option<u32>,
     /// The words in that section the comment is about.
     pub quote: Option<String>,
+    /// The comment this answers.
+    pub reply_to: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -213,13 +215,12 @@ pub struct AddReferenceArgs {
     pub allow_duplicate: bool,
 }
 
-/// One step on a whiteboard.
+// One step on a whiteboard.
 #[derive(Debug, Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
+#[schemars(crate = "rmcp::schemars", inline)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum BoardStep {
-    /// A sticky (260 by 120) at x, y (0 if left out: use `arrange`). Later
-    /// steps may name it by its words.
+    /// A sticky (260 by 120) at x, y (0 if left out: use `arrange`).
     AddSticky {
         text: String,
         #[serde(default)]
@@ -227,8 +228,7 @@ pub enum BoardStep {
         #[serde(default)]
         y: i64,
     },
-    /// Moves a node's top-left corner to x, y. A node is named by its id or
-    /// its words (a card's title, a section's label, a sticky's text).
+    /// Moves a node's top-left corner to x, y.
     Move { id: String, x: i64, y: i64 },
     /// Sizes a node; x and y, if given, are its new top-left corner.
     Resize {
@@ -238,8 +238,8 @@ pub enum BoardStep {
         width: i64,
         height: i64,
     },
-    /// An arrow between two nodes (ids or words), from the facing sides unless
-    /// sides are given. Joined nodes keep their arrow.
+    /// An arrow between two nodes, from the facing sides unless sides are
+    /// given. Joined nodes keep their arrow.
     Connect {
         from: String,
         to: String,
@@ -247,7 +247,7 @@ pub enum BoardStep {
         from_side: Option<String>,
         to_side: Option<String>,
     },
-    /// A titled section around nodes (ids or words), as group_on_board does.
+    /// A titled section around nodes.
     Group { ids: Vec<String>, label: String },
     /// Lines nodes up: `how` is left, centre, right, top, middle or bottom.
     Align { ids: Vec<String>, how: String },
@@ -335,6 +335,8 @@ pub enum BoardStep {
     CardSize { id: String, size: Option<String> },
     /// Folds a section to its label (true) or opens it again (false).
     Collapse { id: String, collapsed: bool },
+    /// Moves nodes to the `front` or the `back` of what overlaps them.
+    Stack { ids: Vec<String>, to: String },
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -343,9 +345,8 @@ pub enum BoardStep {
 pub struct BoardEditArgs {
     /// The board's title or vault path (`.canvas`).
     pub board: String,
-    /// The steps, in order (at most 200), all made or none. Name a node by its
-    /// id (from read_board) or its words, also one a step above made. Layout
-    /// rules: `read_board` with kind `help`.
+    /// At most 200. A node's words are a card's title, a section's label or a
+    /// sticky's text. Layout rules: `read_board` with kind `help`.
     pub steps: Vec<BoardStep>,
 }
 
@@ -417,9 +418,8 @@ pub struct ListSessionsArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ActivityDigestArgs {
-    /// How far back to look: a span like `24h` or `3d`, `today`, a day like
-    /// `2026-10-23`, or a time like `2026-10-23T08:00:00Z` (a day as on this computer).
-    /// Left out, the last 24 hours.
+    /// A span like `24h` or `3d`, `today`, a day (`2026-10-23`, as on this
+    /// computer) or a time (`2026-10-23T08:00:00Z`); else the last 24 hours.
     pub since: Option<String>,
 }
 
@@ -427,8 +427,7 @@ pub struct ActivityDigestArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct UndoSessionArgs {
-    /// The session to take back, from list_sessions. Left out takes back
-    /// your own. Another session's changes wait for the user's review unless
+    /// From list_sessions; else your own. Another session's changes wait for the user's review unless
     /// the user lets you work on your own.
     pub session: Option<String>,
 }

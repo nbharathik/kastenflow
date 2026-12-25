@@ -8,8 +8,10 @@
 
 mod plan;
 pub mod refs;
+mod renamed;
 
 pub use plan::{describe, worst};
+pub(crate) use renamed::Renamed;
 
 use crate::agent::AgentOp;
 use crate::error::{Error, Result};
@@ -39,6 +41,10 @@ pub const BATCHABLE: &[&str] = &[
     "edit_page",
     "set_parent",
     "reorder_children",
+    // What is merged goes to the trash, where the limit on that counts it
+    // over the whole batch (engine/batch_decide.rs).
+    "merge_notes",
+    "split_page",
     "set_tag_views",
     "set_view_order",
     "set_note_meta",
@@ -46,6 +52,8 @@ pub const BATCHABLE: &[&str] = &[
     "set_project_state",
     "add_comment",
     "resolve_comment",
+    // A new animation, which later changes may show by its file (`renamed`).
+    "make_animation",
     // Only the schema of a tag that has none yet (engine/batch_person.rs).
     "update_tag_schema",
 ];
@@ -107,7 +115,7 @@ fn check_kinds(ops: &[AgentOp]) -> Result<()> {
     for (index, op) in ops.iter().enumerate() {
         if !BATCHABLE.contains(&op.name()) {
             return Err(Error::Invalid(format!(
-                "{} cannot be part of a batch: only changes that take nothing away can. Nothing in the batch was changed.",
+                "{} cannot be part of a batch: it is a change of its own. Nothing in the batch was changed.",
                 position(index, ops.len(), op)
             )));
         }

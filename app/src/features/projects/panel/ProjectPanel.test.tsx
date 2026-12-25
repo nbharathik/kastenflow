@@ -53,7 +53,7 @@ afterEach(cleanup);
 describe("the Project tab of the panel", () => {
   it("is there on a page of a project, and stays from page to page", async () => {
     await openWithPanel(vault, PLAN, "project");
-    expect(tabNames()).toEqual(["Details", "History", "Comments", "Project"]);
+    expect(tabNames()).toEqual(["Project", "Details", "History", "Comments"]);
     for (const name of ["Status", "Progress", "Pinned pages", "Page tree", "Quick add"]) expect(await section(name)).toBeTruthy();
     cleanup();
     act(() => state().openPath(ROUTE));
@@ -112,7 +112,7 @@ describe("the Project tab of the panel", () => {
     await openWithPanel(vault, PLAN, "project");
     await section("Status");
     fireEvent.click(screen.getByRole("button", { name: "Customize project overview" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Status" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Status" }));
     await waitFor(() => expect(project().props.panel_sections).toEqual(["progress", "pinned", "tree", "add"]));
     expect(project().props.home).toBeUndefined();
     expect(screen.queryByRole("region", { name: "Status" })).toBeNull();

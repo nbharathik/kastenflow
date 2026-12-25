@@ -1,10 +1,12 @@
 // Words begun and not sent are there again when their box is.
 
 import { act, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it } from "vitest";
 
+import { PlaceContext } from "./place-state";
 import { useWorkspace } from "./store";
-import { useUnsent } from "./unsent";
+import { useUnsent, useUnsentAt } from "./unsent";
 
 const first = useWorkspace.getState().client;
 afterEach(() => useWorkspace.setState({ client: first }));
@@ -42,4 +44,20 @@ it("shows no words of one vault in another", () => {
   box.unmount();
   useWorkspace.setState({ client: {} as never });
   expect(renderHook(() => useUnsent("secret")).result.current[0]).toBe("");
+});
+
+it("opens the field again for a title half written, and not for an empty one", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => <PlaceContext value="a view">{children}</PlaceContext>;
+  const field = (words: string) => renderHook(() => useUnsentAt<string>("field", words), { wrapper });
+  const first = field("");
+  act(() => first.result.current[1]("a group"));
+  expect(first.result.current).toMatchObject(["a group", expect.any(Function), false]);
+  first.unmount();
+  const empty = field("");
+  expect(empty.result.current[0]).toBeNull();
+  empty.unmount();
+  const half = field("half a");
+  expect(half.result.current).toMatchObject(["a group", expect.any(Function), true]);
+  act(() => half.result.current[1](null));
+  expect(half.result.current[0]).toBeNull();
 });

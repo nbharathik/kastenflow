@@ -8,6 +8,8 @@ your text. Everything stays plain files: a LaTeX document is a folder of `.tex`,
 - [Start a document](#start-a-document)
 - [Write, build and preview](#write-build-and-preview)
 - [Errors](#errors)
+- [Fix problems with the assistant](#fix-problems-with-the-assistant)
+- [Ask AI in the editor](#ask-ai-in-the-editor)
 - [Jump between the text and the PDF](#jump-between-the-text-and-the-pdf)
 - [Citations and the bibliography](#citations-and-the-bibliography)
 - [Your own maths commands](#your-own-maths-commands)
@@ -24,24 +26,25 @@ Plugins**. Turning it off later never hides or deletes your files.
 
 ## Start a document
 
-- **+ New → New LaTeX document** on Home, the **+** menu of a tab, or **New LaTeX
+- **New → New LaTeX document** on Home, the arrow beside the **+** of the tabs, or **New LaTeX
   document** in the command palette. Two more starting points are listed beside
   it: **New LaTeX report** (with chapters and a table of contents) and **New LaTeX
   slides** (a Beamer presentation).
 - The document opens at once as "Untitled document" with a small article to start
   from, and its first PDF builds by itself. If you are in a project, the document
-  goes into that project's `latex` folder; otherwise into the library's.
+  goes into that project's `latex` folder; otherwise into `library/latex` in your vault.
 - Open an existing LaTeX folder by opening its `.tex` file. A folder counts as a
   document when it holds a main file: one with `\documentclass`, one named in a
   `% !TEX root = ...` line of another file, or the `main` named in
   `kasten-latex.yaml`.
-- **Go to LaTeX documents** in the palette lists them all.
+- **LaTeX** in **All views**, at the foot of the sidebar, lists them all.
 
 ## Write, build and preview
 
 The document opens in three parts: the files (and an outline) on the left, the
 text in the middle and the PDF on the right. The dividers can be dragged, and
-**Files** in the toolbar hides the file list.
+**Files** in the toolbar hides the file list. In a narrow window the files make way first, and then
+**Text** and **PDF** in the toolbar switch between the two.
 
 - **It builds as you type.** A moment after you stop typing (half a second by
   default; in Settings → Plugins, under LaTeX, *Wait after typing* sets 300 to 2000 milliseconds
@@ -140,12 +143,13 @@ without moving your cursor.
 
 ## Citations and the bibliography
 
-Your references (see [References and papers](guide.md#references-and-papers)) can
+Your references (see [Papers and references](papers.md#keep-a-list-of-your-papers)) can
 be cited in a LaTeX document.
 
 - **Insert a citation:** the **Cite** button in the toolbar, or *LaTeX: insert a
   citation* in the palette. Type to narrow the list and press Enter. A second
-  pick inside `\cite{...}` adds to it.
+  pick inside `\cite{...}` adds to it. The entry is copied once into the document's own bibliography
+  (`references.bib`, or the `.bib` file it loads), and a main file without a list of references gets one.
 - **Completion** also offers the keys when you type `\cite{`, from the document's
   own `.bib` files and from your vault's References.
 - **Which bibliography:** a document uses the `.bib` file in its own folder by
@@ -203,7 +207,8 @@ Turn what you wrote in KastenFlow into LaTeX:
   choose **A new document** or an existing one.
 
 What comes across: headings, lists, bold and italic, links, tables, code (as
-plain verbatim text), maths, quotes and citations (`[@key]` becomes `\cite{key}`).
+plain verbatim text), maths, quotes and citations (`[@key]` becomes `\cite{key}`, and
+the entry of a paper in your References goes into the document's bibliography).
 What does not: pictures and embeds become a comment line so you can place them,
 footnotes and highlights become plain text, and a link to another page keeps only
 its words. After sending, a notice lists what was left as plain text. Text from
@@ -219,15 +224,26 @@ LaTeX needs a TeX program. KastenFlow supports two:
   its progress and can be cancelled. When a build starts it downloads the TeX
   packages it needs.
 - **Your own TeX** (MiKTeX, MacTeX or TeX Live): choose **Use my TeX** on the card.
-  KastenFlow runs `latexmk` from your PATH with pdfLaTeX. **Check again** looks
+  KastenFlow runs `latexmk` from your PATH (on a Mac also from MacTeX's own folder) with pdfLaTeX. **Check again** looks
   once more after you install one.
 
 If the Tectonic download is not offered by your version, the card says "The
 Tectonic download is not available in this version" and gives you **Use my TeX**.
 
-Builds run with the limits a TeX program from your computer should have: a time
-limit (2 minutes by default), no access outside the document's own folder, and no
-special files such as `latexmkrc` or programs copied into the build.
+Builds run with limits: a time limit (2 minutes by default), no other programs
+started by the document, and no special files such as `latexmkrc`.
+
+Which files a document can reach depends on the engine:
+
+- **pdfLaTeX and XeLaTeX** from your own TeX stay inside the document's own folder.
+- **Tectonic and LuaLaTeX** do not keep it there: a document can read and change files
+  anywhere your account can.
+
+So KastenFlow asks you before the first build with one of those two, once for each
+document on each computer. A document you make in the app builds with Tectonic without
+the question. One that came with a vault, a sync or an import, or that an agent made,
+asks first. Allow it only for a document you trust; for any other choose pdfLaTeX. An
+agent cannot answer the question for you.
 
 ## Settings for one document
 

@@ -1,12 +1,16 @@
 // How far the AI button moves up so that it covers nothing: a bar over a
 // list's picked rows, or what stands at the foot of the graph. Anything else
-// that stands in the window's lower right corner says so with `data-corner-bar`.
+// that stands in the window's lower right corner says so with `data-corner-bar`,
+// and one that comes or goes by itself with `cornerChanged`. The bar for picked
+// rows sends the same event (ui/PickBar.tsx).
 
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 
-const IN_THE_CORNER = ".ui-pickbar, .kasten-graph-foot > *, [data-corner-bar]";
+/** Not the copy of a bar that is fading out: its place is free. */
+const IN_THE_CORNER = ".ui-pickbar:not([data-ghost]), .kasten-graph-foot > *, [data-corner-bar]";
+export const CORNER_CHANGED = "kasten-corner";
 const SIZE = 40;
 const EDGE = 16;
 const APART = 8;
@@ -17,6 +21,9 @@ interface Box {
   top: number;
   bottom: number;
 }
+
+/** Something came into the lower right corner, or left it, without a press or a key. */
+export const cornerChanged = (): void => void window.dispatchEvent(new Event(CORNER_CHANGED));
 
 /** How far up the button goes when these boxes stand in an area that ends at `right` and `bottom`. */
 export function liftOver(boxes: readonly Box[], right: number, bottom: number): number {
@@ -33,9 +40,12 @@ export function useButtonSpot(on: boolean): number {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const area = document.querySelector(".kasten-ai-corner")?.parentElement?.getBoundingClientRect();
-      if (!area) return;
-      setUp(liftOver([...document.querySelectorAll(IN_THE_CORNER)].map((el) => el.getBoundingClientRect()), area.right, area.bottom));
+      const corner = document.querySelector(".kasten-ai-corner");
+      const area = corner?.parentElement?.getBoundingClientRect();
+      if (!corner || !area) return;
+      // Beside the AI panels the button is not at the area's edge.
+      const right = corner.getBoundingClientRect().right + EDGE;
+      setUp(liftOver([...document.querySelectorAll(IN_THE_CORNER)].map((el) => el.getBoundingClientRect()), right, area.bottom));
     };
     const soon = () => (frame ||= requestAnimationFrame(measure));
     soon();
@@ -47,11 +57,13 @@ export function useButtonSpot(on: boolean): number {
       if (!(writes && target instanceof HTMLElement && target.isContentEditable)) later();
     };
     window.addEventListener("resize", soon);
+    window.addEventListener(CORNER_CHANGED, soon);
     window.addEventListener("click", later);
     window.addEventListener("keyup", afterKey);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", soon);
+      window.removeEventListener(CORNER_CHANGED, soon);
       window.removeEventListener("click", later);
       window.removeEventListener("keyup", afterKey);
     };

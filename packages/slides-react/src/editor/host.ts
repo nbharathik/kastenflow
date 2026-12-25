@@ -16,6 +16,7 @@ import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, Generator
 import type { ChartTagsHost } from "./chart-sheet/source-host.ts";
 import type { DecksHost } from "./decks-host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
+import type { KeepHost } from "./keep/keep-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
 import type { ScriptsHost } from "./scripts/types.ts";
@@ -81,6 +82,8 @@ export interface ImageUse {
   boards: { path: string; title: string }[];
   /** Decks that show it: the slides (from 1) and whether the deck's theme does. */
   decks: { path: string; title: string; slides: { number: number; id: string }[]; theme: boolean }[];
+  /** Animations that are given it as an input. */
+  animations?: { path: string; title: string }[];
 }
 
 /**
@@ -201,6 +204,25 @@ export interface BlockTarget {
   leave(): void;
   /** They were let go; false when that was not over the slide. */
   drop(blocks: PageBlocks, x: number, y: number): boolean;
+}
+
+/** A slide's speaker notes, to be read aloud. */
+export interface NotesToRead {
+  /** The slide, in words ("Slide 3"). */
+  label: string;
+  markdown: string;
+}
+
+export interface AloudHost {
+  /** Whether there is a voice to read with now. */
+  ready(): boolean;
+  /** Whether this deck's notes are being read. */
+  reading(): boolean;
+  /** Hears when either changes; returns how to stop. */
+  watch(onChange: () => void): () => void;
+  /** Reads notes, and asks `next` for more when they are done; null ends the reading. */
+  read(notes: NotesToRead, next: () => NotesToRead | null): void;
+  stop(): void;
 }
 
 export interface SlidesHost {
@@ -419,6 +441,10 @@ export interface SlidesHost {
   templates?: TemplatesHost;
   /** The other decks the host keeps, so that layouts can be brought in from one of them. A host without them leaves this out, and the editor offers no import of layouts. */
   decks?: DecksHost;
+  /** Lets the person find slides in the host's other decks and puts what they choose after the slide `after`, as one step of undo. A host with one deck leaves it out, and the editor does not offer Insert → Slides from another deck. */
+  insertSlides?(after: string): void;
+  /** Copying slides to another deck, slides kept for use again, and versions kept by name. A host with one deck (the standalone page) leaves it out, and the editor offers none of it. */
+  keep?: KeepHost;
   /**
    * The layouts the host keeps for every deck ("My layouts"): saved from any deck, offered in the layout picker of all of them, and
    * copied into a deck when used, so the deck stays self-contained. A host without a library (the standalone page) leaves this out,
@@ -444,6 +470,8 @@ export interface SlidesHost {
   rehearsals?: RehearsalStore;
   /** Where what the person says on each slide is kept. Left out, a rehearsal records no voice and "Your voice" is not offered. */
   voice?: VoiceHost;
+  /** Reads speaker notes aloud with a voice of this computer. Left out, the notes have no "Read aloud". */
+  aloud?: AloudHost;
   /**
    * Whether the deck is a favourite of the host's (a star beside its name), and how to change that. A host without favourites leaves
    * this out, and the title bar shows no star.

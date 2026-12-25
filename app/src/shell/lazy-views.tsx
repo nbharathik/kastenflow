@@ -1,7 +1,7 @@
-// Views that are not on the first screen load when first opened, and in
-// idle time once the vault is open, one at a time, so the window starts
-// with less code to parse, stays quick while the rest loads, and opening a
-// view later is still instant.
+// Views load when first opened (what the window starts with is asked for at
+// its very start, by main.tsx), and in idle time once the vault is open, one
+// at a time, so the window starts with less code to parse, stays quick while
+// the rest loads, and opening a view later is still instant.
 
 import { useDecks } from "../features/slides/store";
 import type { Place } from "../features/workspace/tabs";
@@ -13,6 +13,7 @@ import { usedViews } from "./used-views";
 
 import { loadSettings } from "../features/workspace/views/settings/SettingsWindow";
 
+const home = () => import("../features/home/Home");
 const inbox = () => import("../features/inbox/Inbox");
 const journal = () => import("../features/journal/JournalView");
 const calendar = () => import("../features/calendar/CalendarView");
@@ -39,10 +40,12 @@ const references = () => import("../features/references/ReferencesView");
 const reviewScreens = () => import("../features/review-screens/ReviewScreens");
 const skills = () => import("../features/skills/SkillsView");
 const published = () => import("../features/publish/PublishedView");
+const automations = () => import("../features/automations/AutomationsView");
 const agents = () => import("../features/agents/view/AgentsView");
 /** A project page's home; the page loads it itself, this only fetches it early. */
 const projectHome = () => import("../features/projects/ProjectHome");
 
+export const Home = lazyNow(() => home().then((m) => m.Home));
 export const Inbox = lazyNow(() => inbox().then((m) => m.Inbox));
 export const JournalView = lazyNow(() => journal().then((m) => m.JournalView));
 export const CalendarView = lazyNow(() => calendar().then((m) => m.CalendarView));
@@ -77,6 +80,8 @@ export const ReferencesView = lazyNow(() => references().then((m) => m.Reference
 export const ReviewScreens = lazyNow(() => reviewScreens().then((m) => m.ReviewScreens));
 /** What is on the web, with its links, what changed since and the way to take it back. */
 export const PublishedView = lazyNow(() => published().then((m) => m.PublishedView));
+/** What happens by itself: the automations, their results and their history. */
+export const AutomationsView = lazyNow(() => automations().then((m) => m.AutomationsView));
 /** Who is at work in the vault, what each does and did, and the way to hold one back. */
 export const AgentsView = lazyNow(() => agents().then((m) => m.default));
 
@@ -87,6 +92,7 @@ type Code = Pick<LazyNow<never>, "load" | "ready">;
 
 /** The code a view is drawn with, by the view's name; for those that open a file, `file` is what the file is drawn with. */
 const CODE: Partial<Record<string, { home: Code; file?: Code }>> = {
+  home: { home: Home },
   inbox: { home: Inbox },
   journal: { home: JournalView },
   calendar: { home: CalendarView },
@@ -109,6 +115,7 @@ const CODE: Partial<Record<string, { home: Code; file?: Code }>> = {
   references: { home: ReferencesView },
   reviews: { home: ReviewScreens },
   published: { home: PublishedView },
+  automations: { home: AutomationsView },
   agents: { home: AgentsView },
   skills: { home: SkillsView },
   search: { home: SearchView },
@@ -128,7 +135,7 @@ async function slides(): Promise<void> {
 }
 
 /** The views that are fetched ahead, in the usual order: most used first. */
-const AHEAD = ["inbox", "journal", "library", "search", "tasks", "calendar", "boards", "tags", "chat", "highlights", "review", "history", "trash"];
+const AHEAD = ["home", "inbox", "journal", "library", "search", "tasks", "calendar", "boards", "tags", "chat", "highlights", "review", "history", "trash"];
 
 /** What is preloaded: first what a press in the window itself opens (its menus and small panels), then the views this person used last,
  * then the usual ones. */

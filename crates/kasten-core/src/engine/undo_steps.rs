@@ -3,13 +3,16 @@
 //! stops the undo. The files that come back are written before any goes, so a
 //! program that stops half way leaves a file twice and never nowhere.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 
 use crate::deck;
 use crate::error::{Error, Result};
+use crate::frontmatter::{Front, split};
 use crate::history::FileChange;
+use crate::import::watch::{ImportStage, Watch};
 use crate::merge::merge3;
+use crate::merge_note::{updated, with_updated};
 use crate::rollback::Rollback;
 use crate::vault::Vault;
 
@@ -79,7 +82,24 @@ pub(super) fn taken_out(before: &[u8], after: &[u8], now: &[u8]) -> Option<Vec<u
     if same_words(now, after) {
         return Some(with_ends_of(before, now));
     }
-    merge3(text(after)?, text(now)?, text(before)?).map(String::into_bytes)
+    let (before, after, now) = (text(before)?, text(after)?, text(now)?);
+    merge3(after, now, before)
+        .or_else(|| {
+            // Every edit touches a note's `updated`, so that line never says two
+            // edits met: the time of the later one stands.
+            let when = updated(now)?;
+            merge3(
+                &with_updated(after, &when),
+                now,
+                &with_updated(before, &when),
+            )
+        })
+        .map(String::into_bytes)
+}
+
+/// Whether `path` is a proposal that is not decided yet.
+fn is_waiting_proposal(path: &str) -> bool {
+    path.starts_with(crate::agent::PROPOSALS) && !path.contains("/archive/")
 }
 
 /// The write that takes `change` out of the file at its path, if one is
@@ -96,6 +116,10 @@ pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Wri
     // Edited since: take the commit's change out, keep the later edit.
     match (&change.before, &change.after, &current) {
         (_, _, None) => stop("It was moved or trashed after this change"),
+        // A proposal some of which was decided says less than it did, and goes
+        // with the session that made it all the same. What it said stays in
+        // the commits of those decisions.
+        (None, Some(_), Some(_)) if is_waiting_proposal(&change.path) => write(None, current),
         (_, None, Some(_)) => stop("Another file has taken its place after this change"),
         (None, Some(after), Some(now)) if same_words(now, after) => write(None, current),
         (Some(before), Some(after), Some(now)) => match taken_out(before, after, now) {
@@ -118,17 +142,61 @@ pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Wri
 }
 
 /// What undoing `changes` writes. Every path is checked before anything is
-/// read or written.
-pub(super) fn plan(vault: &Vault, changes: &[FileChange]) -> Planned<Vec<Write>> {
+/// read or written; `watch` can stop it.
+pub(super) fn plan(vault: &Vault, changes: &[FileChange], watch: &Watch) -> Planned<Vec<Write>> {
     let files = changes
         .iter()
         .map(|c| vault.committed_file(&c.path))
         .collect::<Result<Vec<_>>>()?;
+    let mut now = files
+        .iter()
+        .map(|file| Ok(crate::atomic::read_if_there(file)?))
+        .collect::<Result<Vec<Held>>>()?;
     let mut writes = Vec::new();
-    for (change, file) in changes.iter().zip(&files) {
-        writes.extend(take_out(change, crate::atomic::read_if_there(file)?)?);
+    let mut done = HashSet::new();
+    for (from, to) in moves(changes) {
+        // A note edited where it was moved to goes back with that edit.
+        let (old, new) = (&changes[from], &changes[to]);
+        let (Some(before), Some(after), Some(edited)) = (&old.before, &new.after, &now[to]) else {
+            continue;
+        };
+        if edited == after || now[from].is_some() {
+            continue;
+        }
+        if let Some(bytes) = taken_out(before, after, edited) {
+            writes.push((old.path.clone(), Some(bytes), None));
+            writes.push((new.path.clone(), None, now[to].take()));
+            done.extend([from, to]);
+        }
+    }
+    for (at, (change, current)) in changes.iter().zip(now).enumerate() {
+        watch.step(ImportStage::Preparing, at, changes.len())?;
+        if !done.contains(&at) {
+            writes.extend(take_out(change, current)?);
+        }
     }
     Ok(writes)
+}
+
+/// The notes a commit moved or renamed, known by their id: where each one's
+/// old place and its new one stand in `changes`.
+fn moves(changes: &[FileChange]) -> Vec<(usize, usize)> {
+    let id = |bytes: &Held| Some(Front::read(split(text(bytes.as_deref()?)?).prefix).id?.0);
+    let mut came: HashMap<String, usize> = HashMap::new();
+    for (at, change) in changes.iter().enumerate() {
+        if change.before.is_none()
+            && crate::note_name::is_note(&change.path)
+            && let Some(id) = id(&change.after)
+        {
+            came.insert(id, at);
+        }
+    }
+    changes
+        .iter()
+        .enumerate()
+        .filter(|(_, change)| change.after.is_none() && crate::note_name::is_note(&change.path))
+        .filter_map(|(at, change)| Some((at, came.remove(&id(&change.before)?)?)))
+        .collect()
 }
 
 /// The folders on the way to `path`.

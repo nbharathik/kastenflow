@@ -9,12 +9,18 @@ use kasten_core::thought::{Meaning, Thought};
 use kasten_core::{Instant, Kasten};
 
 use crate::args::Args;
-use crate::show::say;
+use crate::show::{say, say_err};
 
 pub type Outcome = Result<i32, String>;
 
+/// Opens the vault, and says beside the answer what is wrong with it: its
+/// settings, its history, or an import that was cut short and taken back.
 pub fn open(args: &Args) -> Result<Kasten, String> {
-    Kasten::open(args.vault()?).map_err(|e| e.to_string())
+    let kasten = Kasten::open(args.vault()?).map_err(|e| e.to_string())?;
+    for notice in kasten.notices() {
+        say_err!("{notice}.");
+    }
+    Ok(kasten)
 }
 
 pub fn json_text(value: serde_json::Value) -> String {
@@ -42,10 +48,17 @@ pub fn init(args: &Args) -> Outcome {
             .map_or_else(|| "Kasten".to_owned(), |n| n.to_string_lossy().into_owned())
     });
     let kasten = Kasten::init(&dir, &name).map_err(|e| e.to_string())?;
+    // A new vault has templates and no note yet.
+    let notes = kasten.list().map_or(0, |all| {
+        all.iter().filter(|note| note.kind != "template").count()
+    });
     say!(
-        "Vault ready at {} ({} notes, history on).",
+        "Vault ready at {} ({}, history on).",
         dir.display(),
-        kasten.list().map(|l| l.len()).unwrap_or(0)
+        match notes {
+            1 => "1 note".to_owned(),
+            n => format!("{n} notes"),
+        }
     );
     Ok(0)
 }
@@ -233,7 +246,7 @@ pub fn verify(args: &Args) -> Outcome {
 
 /// A note named by path or by title.
 fn note_path(kasten: &Kasten, name: &str) -> Result<String, String> {
-    if name.ends_with(".md") && kasten.vault().exists(name) {
+    if kasten_core::note_name::is_note(name) && kasten.vault().exists(name) {
         return Ok(name.to_owned());
     }
     kasten
@@ -246,10 +259,14 @@ fn note_path(kasten: &Kasten, name: &str) -> Result<String, String> {
 pub fn history(args: &Args) -> Outcome {
     let kasten = open(args)?;
     if !kasten.has_history() {
-        return Err(format!(
-            "This vault has no history yet (run {} init in it)",
-            crate::program()
-        ));
+        // One that is damaged was just said to be, and is not to be started over.
+        return Err(match kasten.history_trouble() {
+            Some(_) => "There is no history to show".to_owned(),
+            None => format!(
+                "This vault has no history yet (run {} start-history in it)",
+                crate::program()
+            ),
+        });
     }
     let path = match args.positional.get(1) {
         Some(name) => Some(

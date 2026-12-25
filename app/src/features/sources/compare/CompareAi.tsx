@@ -4,7 +4,7 @@
 // what it writes is a draft for a person to check against the papers, never
 // the finished comparison.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
@@ -18,7 +18,7 @@ import type { Excerpt } from "../../chat/types";
 import { useAnswer } from "../../pages/editor/ai/useAnswer";
 import { pdfChip } from "../reader/ai-context";
 import { AnswerView } from "./AnswerView";
-import { checkAnswer, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
+import { checkAnswer, draftOf, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
 import type { ComparePaper } from "./papers";
 
 interface Props {
@@ -33,6 +33,8 @@ interface Props {
   readExcerpts?: (chips: readonly Chip[]) => Promise<Excerpt[]>;
   /** The draft to put in the page, or null for none. */
   onDraft(text: string | null): void;
+  /** Told whether an answer is being written, or is there and was neither taken nor left out. */
+  onWaiting?(waiting: boolean): void;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -52,17 +54,26 @@ async function passagesFor(papers: readonly ComparePaper[], off: ReadonlySet<str
   return out;
 }
 
-export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsFor, onDraft }: Props) {
+export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsFor, onDraft, onWaiting }: Props) {
   const providers = useChat((s) => s.providers);
-  const [passages, setPassages] = useState<Passage[] | null>(null);
+  const [read, setRead] = useState<{ of: string; passages: Passage[] } | null>(null);
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sentText, setSentText] = useState("");
   const [sentKeys, setSentKeys] = useState<ReadonlySet<string>>(new Set());
   const answer = useAnswer("asking");
+  // The answer that was taken or left out; a new one is open again.
+  const [settled, setSettled] = useState<string | null>(null);
+  const waiting = answer.phase === "writing" || (answer.phase === "done" && answer.text !== "" && settled !== answer.text);
+  useEffect(() => {
+    onWaiting?.(waiting);
+  }, [waiting, onWaiting]);
   const pick = modelFor({ provider: null, model: null }, providers);
 
+  // What was read for other papers or highlights than the ones ticked now is not shown, and so not sent.
+  const of = JSON.stringify(papers.map((p) => [p.id, p.highlights.filter((h) => !off.has(h.id)).map((h) => h.id)]));
+  const passages = read?.of === of ? read.passages : null;
   const sending = useMemo(() => (passages ?? []).filter((_, i) => !skipped.has(i)), [passages, skipped]);
   const selection = selectionOf(sending);
   const lines = useMemo(() => checkAnswer(answer.text, sentText, keys, sentKeys), [answer.text, sentText, keys, sentKeys]);
@@ -76,7 +87,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
     try {
       if (useChat.getState().providers === null) await useChat.getState().loadProviders();
       const found = await passagesFor(papers, off, readExcerpts);
-      setPassages(found);
+      setRead({ of, passages: found });
       if (found.length === 0) setProblem("There are no pages to send: the papers have no PDF and no abstract. Import the PDFs, or add abstracts to the references.");
     } catch (err) {
       setProblem(`The pages could not be read: ${message(err)}`);
@@ -95,6 +106,11 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
     await answer.start((id, onText) =>
       useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: instructionFor(sentPapers, columns), title: "Comparison", selection, before: "", after: "" }, onText),
     );
+  };
+
+  const settle = (draft: string | null) => {
+    setSettled(answer.text);
+    onDraft(draft);
   };
 
   return (
@@ -179,10 +195,10 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
                 {problems === 0 ? "Every quotation was found in the passages and every key is one of the papers sent. That does not make the claims right: read the sources." : `${problems} ${problems === 1 ? "line has" : "lines have"} something to check, marked above.`}
               </p>
               <div className="flex gap-2">
-                <Button size="sm" tone="primary" onClick={() => onDraft(answer.text)}>
+                <Button size="sm" tone="primary" onClick={() => settle(draftOf(answer.text, lines))}>
                   Put the draft under the table
                 </Button>
-                <Button size="sm" onClick={() => onDraft(null)}>
+                <Button size="sm" onClick={() => settle(null)}>
                   Leave it out
                 </Button>
               </div>

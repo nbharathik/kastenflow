@@ -73,7 +73,7 @@ export class Session {
 
   constructor(
     private readonly backend: LatexBackend,
-    readonly doc: LatexDoc,
+    public doc: LatexDoc,
   ) {
     this.snap = this.make();
   }
@@ -105,7 +105,7 @@ export class Session {
       this.files = await this.backend.files(this.doc.folder);
       // The file the tab names (a section file opened from a link), else the root.
       const wanted = this.files.find((f) => f.path === file && f.editable) ? file! : this.doc.mainPath;
-      await this.openFile(wanted);
+      await this.show(wanted);
     } catch (err) {
       this.loadProblem = sentence(err);
     }
@@ -160,7 +160,18 @@ export class Session {
     return this.savers.get(path)?.current ?? "";
   }
 
+  /** Shows a file. One that cannot be read (it was just removed) is said, and the file on screen stays. */
   async openFile(path: string): Promise<void> {
+    try {
+      await this.show(path);
+    } catch (err) {
+      this.say(`${nameOf(path)} could not be opened: ${sentence(err)}`);
+      this.emit();
+      void this.refreshFiles();
+    }
+  }
+
+  private async show(path: string): Promise<void> {
     if (!this.savers.has(path)) {
       let loading = this.opening.get(path);
       if (!loading) {
@@ -285,7 +296,22 @@ export class Session {
       this.emit();
       return;
     }
+    this.doc = { ...this.doc, engine };
     await this.buildNow();
+  }
+
+  /** The entries of the vault's references cited in the text just now, kept in the document's own bibliography. */
+  async cited(keys: string[], shown: boolean): Promise<void> {
+    try {
+      const { added, loads } = await this.backend.keepReferences(this.doc.folder, keys);
+      if (this.gone) return;
+      if (!loads && !shown) this.say(`${this.doc.main} has no list of references yet. Add \\bibliography{references} before \\end{document} to show them.`);
+      if (added) await this.catchUp();
+      else this.emit();
+    } catch (err) {
+      this.say(`The reference could not be added to the document: ${sentence(err)}`);
+      this.emit();
+    }
   }
 
   /** Where line `line` of `path` is in the PDF; the first box, or null. */

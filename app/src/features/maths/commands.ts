@@ -3,15 +3,10 @@
 // formulas are drawn without them.
 
 import { setMathCommands } from "@kasten-slides/animation/maths";
-import { create } from "zustand";
 
 import type { VaultClient } from "../../lib/vault/types";
 import { useRevision } from "../workspace/revision";
 import { useWorkspace } from "../workspace/store";
-
-/** Whether the dialog with the commands is open. */
-export const useMathsDialog = create<{ open: boolean }>()(() => ({ open: false }));
-export const openMathsDialog = (): void => useMathsDialog.setState({ open: true });
 
 let watching = false;
 let asked: VaultClient | null = null;

@@ -15,12 +15,13 @@ and once your notes are on the phone they open without a connection too.
 - [Sign out](#sign-out)
 - [When something does not work](#when-something-does-not-work)
 
-To see it first, open the page and choose **Look around with sample notes**. That needs no
-account.
+The page is at [nbharathik.github.io/kastenflow/app](https://nbharathik.github.io/kastenflow/app/).
+To see it first, choose **Look around with sample notes** there. That needs no account.
 
 ## What you need
 
-On your computer, turn on GitHub sync in KastenFlow's Settings. It keeps a copy of your notes
+On your computer, turn on GitHub sync in KastenFlow under Settings → Backup and sync
+([how](backup.md#set-it-up)). It keeps a copy of your notes
 in a private repository of your own and brings in what you write on your phone.
 
 A repository is a folder on GitHub. A private one is seen only by you and by people you invite.
@@ -73,7 +74,8 @@ It then opens like an app, full screen and without a connection.
 - **Android:** in Chrome, open the menu, then **Add to Home screen** or **Install app**.
 
 On Android you can then share a link or a text from any app: tap Share and choose
-KastenFlow. It waits in the note box until you save it.
+KastenFlow. It waits above the note box under **Shared with you**: **Add** puts it into the box,
+**Discard** removes it.
 
 When there is a new version, the page says so at the top and waits for your tap.
 
@@ -118,7 +120,10 @@ is then there without a connection.
 
 ## What opens only on your computer
 
-- Slides are shown by the titles of their slides. Whiteboards, diagrams, LaTeX documents and
+- Slides are drawn as on your computer: swipe through them, or make one as large as the screen.
+  Under them stand their words and your notes. The part that draws them (about 4 MB) is loaded the
+  first time you open slides. You change them on your computer.
+- Whiteboards, diagrams, LaTeX documents and
   smart pages are shown by name, in the library, the project or the folder they lie in. A LaTeX
   document lists its files, so a PDF kept with it can be saved to your phone.
 - A table, board or calendar of a tag is shown as a list of its notes.
@@ -126,6 +131,7 @@ is then there without a connection.
 - Pictures from other websites are not loaded, because that would tell those websites what you
   read. You see their name instead.
 - The trash, templates, the history of a note and your settings are not shown and not fetched.
+  Only [your own maths commands](latex.md#your-own-maths-commands) are, for the formulas.
 
 ## Your privacy
 
@@ -142,9 +148,14 @@ is then there without a connection.
 
 Open Settings (the gear) → **Sign out and forget this device**. It deletes the token, the notes,
 the pictures and the search index from the device. Notes on GitHub and on your computer stay.
+The names of notes you opened may stay in your browser's history; clear it in the browser if you
+like.
 
-If something is still waiting to be sent, it says so first: signing out would lose it. Connect to
-the internet and let it be sent, then sign out.
+If something is still waiting to be sent, typed and not saved, or shared and not added, it says so
+first: signing out would lose it. Connect to the internet and let it be sent, then sign out.
+
+If it says that not everything could be deleted, close the other tabs with your notes and try
+again.
 
 If you do not need the token any more, delete it on GitHub as well.
 

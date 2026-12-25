@@ -11,7 +11,7 @@ import { howFromName, useWorkspace } from "../store";
 import { writeEverything } from "./before-exit";
 import { openAt } from "./jump";
 import { flushOpenPage, reloadOpenPage } from "./open-page";
-import { undoCommitted } from "../undo";
+import { canUndo, nextSteps, undoCommitted, undoStep } from "../undo";
 
 const noun = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -33,6 +33,9 @@ export async function replaceAsOne(run: () => Promise<Replaced>): Promise<Replac
   return done;
 }
 
+/** The latest replace, as a step of the window's undo: also once the page that asked for it was read again. */
+let last: number | undefined;
+
 /** `path()` is the page the find bar is on, which the search roots at. */
 export function subPageFind(client: VaultClient, path: () => string): SubPageFind {
   return {
@@ -42,7 +45,21 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       return client.findUnder(path(), spec, max);
     },
 
-    replace: (request) => replaceAsOne(() => client.replaceUnder({ root: path(), ...request })),
+    replace: async (request) => {
+      last = undefined;
+      const before = nextSteps().undo?.id;
+      const done = await replaceAsOne(() => client.replaceUnder({ root: path(), ...request }));
+      // Without a history there is no step for it, and the last one is of something else.
+      const step = nextSteps().undo?.id;
+      last = step === before ? undefined : step;
+      return done;
+    },
+
+    undo: () => {
+      if (!canUndo(last)) return false;
+      void undoStep(last!);
+      return true;
+    },
 
     open: (target, query, how) => openAt(target, { find: [query] }, how && how !== "here" ? howFromName(how) : linkOpens(path())),
 
@@ -51,6 +68,6 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       return true;
     },
 
-    rename: (target, title) => void useWorkspace.getState().rename(target, title),
+    rename: (target, title) => useWorkspace.getState().rename(target, title),
   };
 }

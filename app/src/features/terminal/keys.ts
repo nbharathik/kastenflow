@@ -15,11 +15,19 @@ export interface KeyNow {
   picked: boolean;
   /** An agent runs, which takes a new line from Shift+Enter. */
   agent: boolean;
+  /** Nothing runs any more. */
+  ended?: boolean;
 }
 
 const SIZES: Record<string, KeyAct> = { "=": "larger", "+": "larger", "-": "smaller", _: "smaller", "0": "usual" };
 
-export function keyFor(event: Press, { mac, picked, agent }: KeyNow): KeyFor {
+export function keyFor(event: Press, now: KeyNow): KeyFor {
+  const whose = keyWhileRunning(event, now);
+  // With no program left, its combinations are the window's again.
+  return now.ended && whose === "program" && (event.ctrlKey || event.altKey) ? "window" : whose;
+}
+
+function keyWhileRunning(event: Press, { mac, picked, agent }: KeyNow): KeyFor {
   const { ctrlKey: ctrl, metaKey: meta, altKey: alt, shiftKey: shift } = event;
   const key = event.key.toLowerCase();
   // F6 and Shift+F6 go through the parts of the window: the way out, wherever you are.
@@ -62,5 +70,9 @@ function withCommand(key: string, alt: boolean, shift: boolean): KeyFor {
   return "window";
 }
 
-/** Whether pasting this deserves a question first: several lines into a shell that would run each as it comes. */
-export const pasteAsks = (text: string, bracketed: boolean): boolean => !bracketed && /[\r\n]/.test(text.replace(/[\r\n]+$/, ""));
+/** Text as it may be pasted: without control characters, save tabs and line breaks. One that ends the
+ * paste early (`ESC [201~`) would have the rest count as typed, and web pages can put it on the clipboard. */
+export const pasteable = (text: string): string => text.replace(/(?![\t\r\n])\p{Cc}/gu, "");
+
+/** Whether pasting this deserves a question first: a line break, into a program that would run each line as it comes. */
+export const pasteAsks = (text: string, bracketed: boolean): boolean => !bracketed && /[\r\n]/.test(text);

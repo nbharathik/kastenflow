@@ -2,20 +2,23 @@
 // while working: layout, a mind map, an AI brainstorm, find, focus mode, a
 // copy of the board as an outline, the board's keys and its settings.
 
-import { useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 
 import { Icon } from "../../../../ui/Icon";
 import { openSettingsAt } from "../../../workspace/views/settings/jump";
 import { BrainstormForm } from "../../brainstorm/BrainstormForm";
 import { useBrainstorms } from "../../brainstorm/run";
-import { askBoardTitle } from "../../rename-request";
+import { askBoardTitle, askTemplateTitle } from "../../rename-request";
 import { useBoard } from "../context";
 import { copyOutline } from "../state/export";
 import { layout } from "../state/gestures";
+import { openExport, usePictureDialog } from "../state/picture/open";
 import { present } from "../state/present";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ToolIcon, type ToolIconName } from "./icons";
 import { LayoutMenu } from "./LayoutMenu";
+
+const PictureDialog = lazy(() => import("./PictureDialog"));
 
 interface Props {
   /** Shown inside a page, whose own header presents the board. */
@@ -41,6 +44,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
   const board = useBoard();
   const thinking = useBrainstorms((s) => Boolean(s.running[board.path]));
   const [panel, setPanel] = useState<Panel | null>(null);
+  const drawing = usePictureDialog((s) => s.asked?.board === board);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setPanel(null), []);
   useDismiss(panel !== null, root, close);
@@ -51,7 +55,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
     void action();
   };
   return (
-    <div ref={root} className="kasten-chrome kasten-actions" role="toolbar" aria-label="Whiteboard actions" onKeyDown={closeOnEscape(panel !== null, close)}>
+    <div ref={root} className="kasten-chrome kasten-actions" role="toolbar" aria-label="Whiteboard actions" onKeyDown={closeOnEscape(panel !== null, () => backToButton(root.current, close))}>
       {!embedded && (
         <button type="button" className="kasten-tool" aria-label="Present" title="Present the sections as slides (P)" onClick={() => present(board)}>
           <ToolIcon name="present" className="size-4" />
@@ -70,6 +74,8 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
             <Item icon="search" label="Find on this board" hint="Ctrl+F" onClick={run(onFind)} />
             <Item icon="eye-off" label="Focus mode" hint="\" onClick={run(onFocus)} />
             <Item icon="edit" label="Rename…" onClick={run(() => askBoardTitle(board.path, board.title))} />
+            <Item icon="section" label="Save as a template…" onClick={run(() => askTemplateTitle(board.path, board.title))} />
+            <Item icon="download" label="Save as a picture or PDF…" onClick={run(() => openExport(board))} />
             <Item icon="copy" label="Export as an outline" hint="as Markdown" onClick={run(() => copyOutline(board))} />
             <hr className="kasten-board-menu-divider" />
             <Item icon="keyboard" label="Board keys" hint="?" onClick={run(onHelp)} />
@@ -87,6 +93,11 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
           </div>
         )}
       </span>
+      {drawing && (
+        <Suspense fallback={null}>
+          <PictureDialog board={board} />
+        </Suspense>
+      )}
     </div>
   );
 }

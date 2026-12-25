@@ -18,6 +18,7 @@ import { type ThemeChoice, isChosen, knownThemeChoices, themeChoices, themeGroup
 import type { PanelProps } from "../format/types.ts";
 import { Wireframe } from "../format/Wireframe.tsx";
 import { ColorSets } from "./ColorSets.tsx";
+import { ProjectLook } from "./ProjectLook.tsx";
 import "./themes.css";
 
 /** A theme's sample slides carry no pictures. */
@@ -118,6 +119,7 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
         </div>
         {/* The deck's look as a template of your own, and a template put on this deck. */}
         <PanelCommands session={session} ui={ui} ids={["deck.save-template", "deck.apply-template"]} />
+        <ProjectLook session={session} />
       </PanelSection>
 
       <PanelSection id="layouts" title="Layouts">

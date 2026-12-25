@@ -2,15 +2,19 @@
 // section to show, how to find a word. The editor gives it to the page once
 // it is ready.
 
+import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { scrollMotion } from "../../../lib/motion";
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import { findNamed } from "./blocks/block-names";
+import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
-import { findMatches, setQuery } from "./find/find";
+import { findMatches, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
@@ -18,6 +22,7 @@ import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
 import { insertPagesView, type NewPagesView } from "./pages-view/ops";
 import { historyOf, type PageHistory } from "./page-history";
+import type { Writer } from "./take-in-motion";
 import { moveSection } from "./sections/reorder";
 import { talkEditorOf, type TalkEditor } from "./talk/api";
 
@@ -35,6 +40,10 @@ export interface PageEditorHandle {
   pasteAtStart(clip: Clip): void;
   /** Where the caret is, or was last; null when nobody has put it in the page yet. */
   caret(): number | null;
+  /** The heading the caret is under; null when there is none, or nobody has put the caret in the page yet. */
+  heading(): string | null;
+  /** The words of the line the caret is in, or of the last line with words before it; null when nobody has put the caret in the page yet. */
+  line(): string | null;
   /** Whether the text has the focus now. */
   focused(): boolean;
   /** Puts the caret back near `pos` when the page comes back, without
@@ -42,8 +51,11 @@ export interface PageEditorHandle {
   placeCaret(pos: number, focus: boolean): void;
   /** Scrolls to the heading with this text (the `nth` such heading, from 1;
    * the first by default) and puts the caret in it, unfolding the section it
-   * is in; false when the page has none. */
-  showHeading(text: string, nth?: number): boolean;
+   * is in; false when the page has none. With `smooth` it moves there, unless
+   * motion is off. */
+  showHeading(text: string, nth?: number, smooth?: boolean): boolean;
+  /** The same for the block called `name` (`^name` in the file). */
+  showBlock(name: string): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
@@ -69,6 +81,15 @@ export interface PageEditorHandle {
   /** Shows `body`, the page's text as it is now elsewhere, by changing only what differs: the caret, the page's undo and the keys
    * being pressed stay with the text. It is not handed to `onChange`. False when it cannot now (a large paste is going in). */
   show(body: string): boolean;
+  /** The same while somebody looks at it: what is new fades in, what moved glides, and nothing in view jumps. `by` says who wrote
+   * it, once that is known. */
+  takeIn(body: string, by: Promise<Writer | null>): boolean;
+  /** The block the caret is in, as a stretch of the page's text; null in an empty line. */
+  caretBlock(): { from: number; to: number } | null;
+  /** The elements that show the blocks at these places of the page's text. */
+  blocksAt(offsets: readonly number[]): HTMLElement[];
+  /** The editor itself, for what is drawn over the page and loads only then (changes/draw.ts). */
+  inside(): { view: EditorView; ctx: Ctx };
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
@@ -91,7 +112,12 @@ export interface PageEditorHandle {
   paint(list: readonly Painted[]): void;
   /** The page as a talk: where the caret is in its sections, and what is chosen for their slides. */
   talk(): TalkEditor;
+  /** The lines under the words that open comments are about. */
+  comments: CommentMarks;
 }
+
+/** The most of a line that is kept to know it by. */
+const MOST_LINE = 200;
 
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
 export function headingAt(doc: ProseNode, text: string, nth = 1): number | null {
@@ -120,7 +146,8 @@ export function headingNumber(doc: ProseNode, pos: number): number {
 }
 
 /** What the page's own side of the handle does. */
-export interface PageWays {
+export interface PageWays extends Pick<PageEditorHandle, "takeIn" | "caretBlock" | "blocksAt"> {
+  ctx: Ctx;
   flush(): void;
   words(): string;
   show(body: string): boolean;
@@ -128,7 +155,7 @@ export interface PageWays {
 }
 
 /** The handle of the page shown in `view`: of that view and no other, for its editor goes on to other pages. */
-export function handleFor(view: EditorView, { flush, words, show, openFind }: PageWays): PageEditorHandle {
+export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays): PageEditorHandle {
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
   view.dom.addEventListener("focus", () => (put = true));
@@ -152,6 +179,22 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     focusAt: (x, y) => focusAt(view, x, y),
     pasteAtStart: (clip) => pasteAtStart(view, clip),
     caret: () => (put ? view.state.selection.head : null),
+    heading: () => {
+      const { doc, selection } = view.state;
+      let over: string | null = null;
+      if (put) doc.forEach((node, at) => void (node.type.name === "heading" && at < selection.head && (over = node.textContent.trim() || null)));
+      return over;
+    },
+    line: () => {
+      if (!put) return null;
+      const { doc, selection } = view.state;
+      let last: string | null = null;
+      doc.nodesBetween(0, Math.min(selection.head, doc.content.size), (node) => {
+        if (node.isTextblock) last = node.textContent.trim().slice(0, MOST_LINE) || last;
+        return !node.isTextblock;
+      });
+      return last;
+    },
     focused: () => view.hasFocus(),
     placeCaret: (pos, focus) => {
       const { state } = view;
@@ -162,11 +205,20 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
       // The editor's own focus does not scroll: the reader's place is put back by the page, not moved to the caret.
       if (focus) view.focus();
     },
-    showHeading: (text, nth) => {
+    showHeading: (text, nth, smooth = false) => {
       const at = headingAt(view.state.doc, text, nth);
       if (at === null) return false;
-      revealPos(view, at);
+      reveal(view, at + 1);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
+      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ behavior: smooth ? scrollMotion() : "auto", block: "start" });
+      view.focus();
+      return true;
+    },
+    showBlock: (name) => {
+      const at = findNamed(view.state.doc, name);
+      if (at === null) return false;
+      revealPos(view, at);
+      select((now) => TextSelection.near(now.doc.resolve(Math.min(at + 1, now.doc.content.size))));
       (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
       view.focus();
       return true;
@@ -188,9 +240,8 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     moveSection: (from, to) => moveSection(view, from, to),
     insertView: (request) => insertPagesView(view, request),
     history: historyOf(view),
-    flush,
-    words,
-    show,
+    ...ways,
+    inside: () => ({ view, ctx }),
     annotationText: () => editorText(view.state.doc),
     selectedWords: (most) => {
       const { from, to, empty } = view.state.selection;
@@ -210,7 +261,7 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
       const found = text.full.slice(range.from, range.to) === quote ? range : locate(text.full, quote);
       const at = found && positionsOf(text, found);
       if (!at) return false;
-      revealPos(view, at.from);
+      reveal(view, at.from);
       const { state } = view;
       view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at.from, at.to)).scrollIntoView());
       view.focus();
@@ -218,5 +269,6 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     },
     paint: (list) => setPainted(view, list),
     talk: () => talkEditorOf(view.dom)!,
+    comments: commentMarksOf(() => view),
   };
 }
