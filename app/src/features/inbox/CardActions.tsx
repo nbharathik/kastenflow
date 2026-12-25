@@ -32,7 +32,7 @@ interface ActionProps {
 function Opener({ label, icon, open, hint, compact, onClick }: { label: string; icon: "tag" | "board"; open: boolean; hint?: string; compact?: boolean; onClick(): void }) {
   if (compact) {
     return (
-      <button type="button" className={TOOL} aria-label={label} title={label === "Tag" ? "Add a tag" : "Put on a board"} aria-expanded={open} onClick={onClick}>
+      <button type="button" className={TOOL} aria-label={label} title={label === "Tag" ? "Add a tag" : "Put on a whiteboard"} aria-expanded={open} onClick={onClick}>
         <Icon name={icon} className="size-4" />
       </button>
     );
@@ -133,14 +133,14 @@ export function BoardAction({ path, open, onOpen, onClose, hint, compact }: Acti
       <Opener label="Board" icon="board" open={open} hint={hint} compact={compact} onClick={open ? onClose : onOpen} />
       {open && (
         <Picker
-          label="Add to board"
-          placeholder="Find a board…"
+          label="Add to whiteboard"
+          placeholder="Find a whiteboard…"
           options={boards?.map((b) => ({ key: b.path, label: b.title, icon: lineIcon("board"), detail: String(b.nodes) })) ?? null}
-          empty="No boards yet"
+          empty="No whiteboards yet"
           onPick={(board) => void put(board, boards?.find((b) => b.path === board)?.title ?? board)}
           create={{
-            label: (text) => (text.trim() ? `New board “${text.trim()}”` : "New board…"),
-            prompt: "Name the new board",
+            label: (text) => (text.trim() ? `New whiteboard “${text.trim()}”` : "New whiteboard…"),
+            prompt: "Name the new whiteboard",
             run: (text) => {
               const title = text.trim();
               if (!title || !client) return;

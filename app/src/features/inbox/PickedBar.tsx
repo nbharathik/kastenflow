@@ -13,18 +13,22 @@ import { isArchived } from "../workspace/project-order";
 import { useWorkspace } from "../workspace/store";
 import { projects, tagCounts } from "../workspace/tree";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
-import { IconButton } from "../../ui/Button";
+import { PickAction, PickBar } from "../../ui/PickBar";
 
 type Menu = "tag" | "project" | "board";
 
 /** Past this many, Done asks first, as the Card Library does. */
 const ASK_OVER = 5;
 
+/** Room for each notice under the bar, so that neither hides the other. */
+const TOAST_ROOM = 44;
+
 const cards = (n: number) => `${n} ${n === 1 ? "note" : "notes"}`;
 
 export function PickedBar({ picked, onClear }: { picked: readonly string[]; onClear(): void }) {
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
+  const toasts = useWorkspace((s) => s.toasts.length);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -81,60 +85,63 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
   const boardOptions: PickerOption[] = boards.map((b) => ({ key: b.path, label: b.title }));
   const done = () => run("Marking done", (deps) => trashAll(deps, chosen));
 
+  const toggle = (which: Menu) => setMenu(menu === which ? null : which);
+
   return (
-    <div ref={bar} role="toolbar" aria-label="Picked notes" className="sticky top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
-      <span className="min-w-0 flex-1 truncate px-2 text-13 font-medium" aria-live="polite">
-        {busy ?? `${cards(chosen.length)} picked`}
-      </span>
-      <IconButton icon="tag" size="sm" label="Add a tag" active={menu === "tag"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "tag" ? null : "tag")} />
-      <IconButton icon="move-to" size="sm" label="Move to a project" active={menu === "project"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "project" ? null : "project")} />
-      <IconButton icon="board" size="sm" label="Add to a whiteboard" active={menu === "board"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "board" ? null : "board")} />
-      <IconButton icon="check" size="sm" label="Done: move to the trash" disabled={Boolean(busy)} onClick={() => (chosen.length > ASK_OVER ? setAsking(true) : void done())} />
-      <IconButton icon="close" size="sm" label="Done picking" onClick={onClear} />
-      {menu === "tag" && (
-        <Picker
-          label="Add tag"
-          placeholder="Find or type a tag…"
-          options={tagOptions}
-          within={bar}
-          onClose={() => setMenu(null)}
-          onPick={(tag) => void run("Tagging", (deps) => addTag(deps, chosen, tag))}
-          create={{
-            label: (text) => (cleanTag(text) ? `New tag #${cleanTag(text)}` : null),
-            prompt: "Type the new tag's name",
-            run: (text) => {
-              const tag = cleanTag(text);
-              if (tag) void run("Tagging", (deps) => addTag(deps, chosen, tag));
-            },
-          }}
-        />
-      )}
-      {menu === "project" && (
-        <Picker
-          label="Move to"
-          placeholder="Find a project…"
-          options={projectOptions}
-          within={bar}
-          onClose={() => setMenu(null)}
-          onPick={(key) => void run("Moving", (deps) => moveTo(deps, chosen, key || null, projectOptions.find((o) => o.key === key)?.label ?? "Pages"))}
-        />
-      )}
-      {menu === "board" && (
-        <Picker
-          label="Add to whiteboard"
-          placeholder="Find a whiteboard…"
-          options={boardOptions}
-          empty="No whiteboards yet"
-          within={bar}
-          onClose={() => setMenu(null)}
-          onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }))}
-        />
-      )}
+    <>
+      <PickBar label="Picked notes" count={chosen.length} says={busy ?? `${cards(chosen.length)} picked`} busy={Boolean(busy)} onClear={onClear} clearLabel="Done picking" lift={toasts * TOAST_ROOM} bar={bar}>
+        <PickAction icon="tag" label="Add a tag" disabled={Boolean(busy)} open={menu === "tag"} onPress={() => toggle("tag")}>
+          {menu === "tag" && (
+            <Picker
+              label="Add tag"
+              placeholder="Find or type a tag…"
+              options={tagOptions}
+              within={bar}
+              onClose={() => setMenu(null)}
+              onPick={(tag) => void run("Tagging", (deps) => addTag(deps, chosen, tag))}
+              create={{
+                label: (text) => (cleanTag(text) ? `New tag #${cleanTag(text)}` : null),
+                prompt: "Type the new tag's name",
+                run: (text) => {
+                  const tag = cleanTag(text);
+                  if (tag) void run("Tagging", (deps) => addTag(deps, chosen, tag));
+                },
+              }}
+            />
+          )}
+        </PickAction>
+        <PickAction icon="move-to" label="Move to a project" disabled={Boolean(busy)} open={menu === "project"} onPress={() => toggle("project")}>
+          {menu === "project" && (
+            <Picker
+              label="Move to"
+              placeholder="Find a project…"
+              options={projectOptions}
+              within={bar}
+              onClose={() => setMenu(null)}
+              onPick={(key) => void run("Moving", (deps) => moveTo(deps, chosen, key || null, projectOptions.find((o) => o.key === key)?.label ?? "Pages"))}
+            />
+          )}
+        </PickAction>
+        <PickAction icon="board" label="Add to a whiteboard" disabled={Boolean(busy)} open={menu === "board"} onPress={() => toggle("board")}>
+          {menu === "board" && (
+            <Picker
+              label="Add to whiteboard"
+              placeholder="Find a whiteboard…"
+              options={boardOptions}
+              empty="No whiteboards yet"
+              within={bar}
+              onClose={() => setMenu(null)}
+              onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }))}
+            />
+          )}
+        </PickAction>
+        <PickAction icon="check" label="Done: move to the trash" disabled={Boolean(busy)} onPress={() => (chosen.length > ASK_OVER ? setAsking(true) : void done())} />
+      </PickBar>
       {asking && (
         <ConfirmDialog title={`Mark ${cards(chosen.length)} done?`} confirm="Move to trash" danger alert onConfirm={() => void done()} onClose={() => setAsking(false)}>
           They go to the vault's .trash folder, and each one can come back from Trash.
         </ConfirmDialog>
       )}
-    </div>
+    </>
   );
 }

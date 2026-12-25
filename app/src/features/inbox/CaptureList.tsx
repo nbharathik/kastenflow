@@ -94,7 +94,6 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const shown = cards.slice(0, limit);
   return (
     <div ref={list} className="group/list mt-8 flex flex-col gap-6" onKeyDown={onKeyDown}>
-      {live.length > 0 && <PickedBar picked={live} onClear={clear} />}
       {byDay(shown).map((day) => (
         <section key={day.label} aria-label={day.label}>
           <h2 className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>
@@ -105,14 +104,17 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
           </ul>
         </section>
       ))}
-      <p className="-mt-3 hidden text-center text-12 text-muted group-focus-within/list:block" aria-hidden="true">
-        ↑ ↓ move · X pick · T tag · B board · M move · P page · D done
-      </p>
+      {live.length === 0 && (
+        <p className="-mt-3 hidden text-center text-12 text-muted group-focus-within/list:block" aria-hidden="true">
+          ↑ ↓ move · X pick · T tag · B whiteboard · M move · P page · D done
+        </p>
+      )}
       {cards.length > limit && (
         <button type="button" className="self-center text-13 text-accent hover:underline" onClick={() => setLimit((n) => n + 200)}>
           Show {Math.min(200, cards.length - limit)} more of {cards.length.toLocaleString()}
         </button>
       )}
+      {live.length > 0 && <PickedBar picked={live} onClear={clear} />}
     </div>
   );
 }

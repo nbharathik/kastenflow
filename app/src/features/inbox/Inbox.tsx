@@ -60,7 +60,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
         )}
       </div>
       <p className="mt-1 text-14 text-muted">
-        Quick notes land here. Then give each a home: a project, a board, a tag, or the trash when it is done.
+        Quick notes land here. Then give each a home: a project, a whiteboard, a tag, or the trash when it is done.
         {later > 0 && !triage ? ` ${later} put off until later.` : ""}
       </p>
       {triage ? (
