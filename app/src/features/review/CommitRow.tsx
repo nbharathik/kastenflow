@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 
 import { FoldBox } from "../../lib/FoldBox";
-import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
+import type { ChangedFile, CommitInfo, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
 import { Words } from "../../ui/Words";
@@ -25,6 +25,7 @@ import { filesOf, knownFiles } from "./changed-files";
 import { FileChange } from "./FileChange";
 import { clock } from "./group";
 import { showSession } from "./session-request";
+import { undoTheUndo } from "./session-undo";
 import { message } from "./store";
 import { Pill, QUIET } from "./ui";
 import { count, splitSummary } from "./words";
@@ -111,15 +112,15 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         <span className="flex shrink-0 items-center gap-1.5">
           {commit.approvedBy && commit.approvedBy !== "autonomous-mode" && <Pill tone="ok">approved by {commit.approvedBy}</Pill>}
           {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were set to Autonomous">autonomous</Pill>}
-          {commit.undoes && <Pill title="Reverts an agent's change">undo</Pill>}
-          {undone && <Pill title="A later commit undid this one">undone</Pill>}
+          {commit.undoes && <Pill title="Takes an earlier change back">undo</Pill>}
+          {undone && <Pill title="A later change undid this one">undone</Pill>}
           {author && <MadeBy commit={commit} />}
         </span>
         <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && <WhoAndWhy commit={commit} />}
       {open && <CommitFiles id={commit.id} />}
-      {open && !undone && !commit.undoes && <UndoChange commit={commit} />}
+      {open && <GoBack commit={commit} undone={undone} />}
     </FoldBox>
   );
 }
@@ -138,12 +139,27 @@ function WhoAndWhy({ commit }: { commit: CommitInfo }) {
   );
 }
 
-/** Takes one change back as a new commit, as an import's own Undo does. */
-function UndoChange({ commit }: { commit: CommitInfo }) {
+/** Puts back what the undo of `commit` took, from its notice, which outlives the row. */
+async function putBack(vault: VaultClient, commit: CommitInfo): Promise<void> {
+  const { client, toast } = useWorkspace.getState();
+  if (client !== vault) return;
+  try {
+    const { conflict } = await undoTheUndo(vault, [commit.id]);
+    if (conflict) toast(`Not put back: ${conflict.path} changed since`, "failed");
+    else toast(`Put back “${splitSummary(commit.summary).text}”`);
+  } catch (err) {
+    toast(message(err), "failed");
+  }
+  await reloadLists();
+}
+
+/** The ways back from a change: taking it out alone, as a new commit, and putting the whole vault back to it. One that is
+ * undone, or is itself an undo, has only the second. */
+function GoBack({ commit, undone }: { commit: CommitInfo; undone: boolean }) {
   const desktop = useWorkspace((s) => s.client?.kind === "vault");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!desktop) return null;
+  if (!desktop || commit.merge) return null;
   const undo = async () => {
     const { client, toast } = useWorkspace.getState();
     if (!client) return;
@@ -157,7 +173,7 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
         return;
       }
       await takeBack(client, commit.id);
-      toast(`Undid “${splitSummary(commit.summary).text}”`);
+      toast(`Undid “${splitSummary(commit.summary).text}”`, { label: "Undo the undo", run: () => void putBack(client, commit) });
       await reloadLists();
     } catch (err) {
       setProblem(message(err));
@@ -166,10 +182,12 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
-      <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-        <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
-      </button>
-      {!commit.merge && <RestoreVault commit={commit} />}
+      {!undone && !commit.undoes && commit.op !== "init" && (
+        <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
+          <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
+        </button>
+      )}
+      <RestoreVault commit={commit} />
       {problem && (
         <span role="alert" className="text-13 text-(--kr-bad-ink)">
           {problem}
@@ -237,7 +255,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
 
   if (error) return <p className={`${className} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
   if (!files) return <p className={`${className} text-13 text-muted`}>Reading the change…</p>;
-  if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed in this commit.</p>;
+  if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed.</p>;
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (

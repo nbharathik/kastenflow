@@ -18,6 +18,7 @@ const PARTS: Readonly<Record<string, string>> = {
   slider: "Slider",
   choice: "Choice",
   field: "Field",
+  form: "Form",
   steps: "Steps",
   sum: "Sum",
 };
@@ -25,6 +26,7 @@ const PARTS: Readonly<Record<string, string>> = {
 const SETTINGS: Readonly<Record<string, string>> = {
   as: "Shown as",
   ask: "Ask for the words",
+  body: "Ask for the text",
   by: "Grouped by",
   calc: "Worked-out columns",
   columns: "Columns",
@@ -37,6 +39,7 @@ const SETTINGS: Readonly<Record<string, string>> = {
   formula: "Formula",
   from: "Worked out from",
   goal: "Goal",
+  help: "Help",
   hint: "Hint",
   hours: "Hours",
   limit: "At most",
@@ -84,6 +87,7 @@ const IN_PART: Readonly<Record<string, string>> = {
   "countdown.to": "Counts to",
   "countdown.done": "Words at the end",
   "choice.value": "Picked",
+  "form.ask": "Asks for",
   "habit.goal": "Days a week",
   "habit.done": "Days done",
   "steps.done": "Ticked",

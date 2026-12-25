@@ -30,6 +30,8 @@ const waiting = new Map<HTMLElement, { tex: string; displayMode: boolean }>();
 function drawWaiting(): void {
   const all = [...waiting];
   waiting.clear();
+  // The window can close, or a test end, while KaTeX is on its way.
+  if (typeof document === "undefined") return;
   for (const [host, { tex, displayMode }] of all) draw(host, tex, displayMode);
 }
 
@@ -109,6 +111,7 @@ class MathInlineView implements NodeView {
 
   destroy(): void {
     this.unwatch();
+    waiting.delete(this.dom);
     this.close(false);
   }
 
@@ -222,6 +225,7 @@ class MathBlockView implements NodeView {
 
   destroy(): void {
     this.unwatch();
+    waiting.delete(this.preview);
   }
 
   ignoreMutation(mutation: { target: globalThis.Node }): boolean {

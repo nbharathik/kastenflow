@@ -47,6 +47,9 @@
   .kasten-chart-part:is(:hover, [aria-expanded="true"]) {
     background: var(--color-hover);
   }
+  .kasten-chart-take {
+    margin-left: auto;
+  }
   .kasten-chart-both {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

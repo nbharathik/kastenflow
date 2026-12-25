@@ -12,6 +12,7 @@ import { useWorkspace } from "../workspace/store";
 import { resetPreviews } from "./previews";
 import { SlidesHome } from "./SlidesHome";
 import { useDecks } from "./store";
+import { type DeckFacts, useTalkFacts } from "./talk-day/facts";
 
 let text = "";
 
@@ -40,8 +41,8 @@ const openPath = vi.fn();
 const trash = vi.fn();
 const toast = vi.fn();
 
-async function open(list: DeckInfo[] = DECKS) {
-  const client = fakeVault(list);
+async function open(list: DeckInfo[] = DECKS, label?: string) {
+  const client = Object.assign(fakeVault(list), label ? { label } : {});
   useWorkspace.setState({ client, openPath, trash, toast, notes: NOTES, recent: [] });
   render(<SlidesHome />);
   // By attribute, not by role: many cards make the accessible-name search slow.
@@ -64,7 +65,7 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
-const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
+const cards = () => [...document.querySelectorAll<HTMLElement>(".sh-decks [data-row]")];
 const card = (title: string) => cards().find((each) => each.dataset.row === deck(title, 0).path)!;
 const grid = () => screen.getByRole("grid", { name: "Decks" });
 const press = (key: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(grid(), { key, ...more });
@@ -165,14 +166,18 @@ describe("the keys", () => {
     expect(current()).toBe("Q3 review");
   });
 
-  it("open the deck on Enter, beside on Space, and go to the search field on /", async () => {
+  it("open the deck on Enter, show it large on Space, and go to the search field on /", async () => {
     await open();
     press("ArrowDown");
     press("ArrowDown");
     press("Enter");
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
+    openPath.mockClear();
     press(" ");
-    expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "right");
+    const large = await screen.findByRole("dialog", { name: /Lecture/ });
+    expect(openPath).not.toHaveBeenCalled();
+    fireEvent.keyDown(large, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /Lecture/ })).toBeNull();
     press("/");
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Find a deck" }));
   });
@@ -226,7 +231,7 @@ describe("the menu on a deck", () => {
   it("opens on a right-click with all that can be done with it", async () => {
     await open();
     const menu = await menuOf("Lecture");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/(?:Enter|Ctrl\+click|Space|Del)$/, ""))).toEqual(["Open", "Open in new tab", "Open beside", "Start deck notes", "Add to Favourites", "Rename", "Duplicate", "Publish to the web…", "Move to project", "Move to Trash"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/(?:Enter|Ctrl\+click|P|R|Del)$/, ""))).toEqual(["Open", "Open in new tab", "Open beside", "Start deck notes", "Present", "Rehearse", "Export", "Add to Favourites", "Rename", "Duplicate", "Set the day of the talk…", "Publish to the web…", "Move to project", "Move to Trash"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: /^Open Enter|^Open$|^OpenEnter/ }));
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
   });
@@ -286,7 +291,10 @@ describe("a long list", () => {
 
   it("draws the cards in view only, reads a deck when its card comes near, and still reaches the last one", async () => {
     const watching = stubWindow();
-    const client = await open(MANY);
+    // The days of the talks are known from before: only cards read decks here.
+    const known = new Map(MANY.map(({ path, modified }) => [path, { id: path, talk: null, modified } as unknown as DeckFacts]));
+    useTalkFacts.setState({ vault: "many", facts: known });
+    const client = await open(MANY, "many");
     expect(cards().length).toBeLessThan(100);
     expect(client.deck).not.toHaveBeenCalled();
     expect(drawn()).toBe(0);
