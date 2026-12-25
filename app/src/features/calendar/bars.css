@@ -71,7 +71,7 @@
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
+    box-shadow: 0 0 0 2px var(--color-accent);
   }
 }
 

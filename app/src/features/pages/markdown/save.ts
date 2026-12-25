@@ -4,6 +4,7 @@
 
 import { alignSequences } from "./align";
 import { contextualParser, isBlank, type MarkdownCodec, type Snapshot, type Unit } from "./codec";
+import { SaveMemory } from "./memory";
 
 /** A stretch of the saved text: a block copied from the source, or current
  * nodes written by the editor's serializer. `from`/`to` index `current`. */
@@ -36,18 +37,18 @@ const MAX_MOVE_WORK = 1_000_000;
  * merges segments, so this terminates; the cap only bounds pathological notes. */
 const MAX_WIDENING_PASSES = 64;
 
-/** Writes `current` back, copying every unchanged block from the source. */
-export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, current: readonly N[]): string {
-  const parse = contextualParser(codec, snapshot.context);
+/** Writes `current` back, copying every unchanged block from the source. `memory` is that of the note's saves, when there are more. */
+export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, current: readonly N[], memory = new SaveMemory<N>()): string {
+  const parse = memory.reading(snapshot.context, contextualParser(codec, snapshot.context));
   const planned = plan(codec, snapshot, current);
   const order = numbered(snapshot.units);
   // With blocks moved, a block's own gap is right only after the block it followed.
   const gaps = planned.moved ? order : null;
-  let { segments } = planned;
+  let segments = planned.segments.flatMap((seg) => (seg.kind === "fresh" ? longApart(codec, seg, current) : [seg]));
   const written = new Map<Segment<N>, Written>();
   const write = (seg: Fresh<N>) => {
     let piece = written.get(seg);
-    if (!piece) written.set(seg, (piece = writeFresh(codec, seg, current, snapshot.eol, parse)));
+    if (!piece) written.set(seg, (piece = memory.writing(seg.was?.src, current.slice(seg.from, seg.to), () => writeFresh(codec, seg, current, snapshot.eol, parse))));
     return piece;
   };
   for (let pass = 0; pass < MAX_WIDENING_PASSES; pass++) {
@@ -56,6 +57,21 @@ export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, 
     segments = widen(segments, broken);
   }
   return render(snapshot, segments, true, gaps, write);
+}
+
+/** `seg` with its long blocks as pieces of their own: what is typed beside one is then written without it. */
+function longApart<N>(codec: MarkdownCodec<N>, seg: Fresh<N>, current: readonly N[]): Segment<N>[] {
+  const nodes = current.slice(seg.from, seg.to);
+  const old = seg.was?.nodes[0];
+  // The source of an edited block goes with the block that is still of its kind.
+  if (nodes.length < 2 || !nodes.some((node) => codec.long?.(node)) || (old && codec.typeOf(old) !== codec.typeOf(nodes[0]!))) return [seg];
+  const pieces: Fresh<N>[] = [];
+  nodes.forEach((node, i) => {
+    const last = pieces.at(-1);
+    if (last && !codec.long!(node) && !codec.long!(nodes[i - 1]!)) last.to++;
+    else pieces.push(last ? { kind: "fresh", gap: null, from: seg.from + i, to: seg.from + i + 1 } : { ...seg, to: seg.from + 1 });
+  });
+  return pieces;
 }
 
 /** Each block's number in the source: one more than the block it was read after, two more when it did not stand beside the one
@@ -191,10 +207,12 @@ function writeFresh<N>(codec: MarkdownCodec<N>, seg: Fresh<N>, current: readonly
     (own ??= codec
       .serialize(nodes)
       .replace(/^(?:[ \t]*\r?\n)+/, "")
-      .replace(/\s+$/, "")
+      // Not `/\s+$/`: it tries again from every space of a table's columns.
+      .trimEnd()
       .replace(/\r\n/g, "\n"));
   const refined = seg.was && codec.refine?.({ source: seg.was.src.replace(/\r\n/g, "\n"), was: seg.was.nodes, now: nodes, written, parse });
-  return { text: (refined ?? written()).replace(/\n/g, eol), checked: typeof refined === "string" };
+  const text = refined ?? codec.holding?.(nodes, written(), parse) ?? null;
+  return { text: (text ?? written()).replace(/\n/g, eol), checked: text !== null };
 }
 
 function render<N>(
@@ -274,10 +292,20 @@ function brokenRegions<N>(
   const isVisibleVerbatim = (s: Segment<N> | undefined): s is Extract<Segment<N>, { kind: "verbatim" }> => s?.kind === "verbatim" && s.unit.nodes.length > 0;
   /** An empty line left where a block was taken away, or nothing at all: the blocks on both sides of it stand together. */
   const isNothing = (s: Segment<N>) => s.kind === "fresh" && write(s).text === "";
-  /** Whether an empty line after the pieces up to `b` ends them, so that what follows it cannot run into them. */
-  const ended = (a: number, b: number) => {
-    const last = current.slice(segments[a]!.from, segments[b]!.to).findLast((n) => !isBlank(codec, n));
-    return last !== undefined && codec.ends?.(last) === true;
+  const shown = (a: number, b: number) => current.slice(segments[a]!.from, segments[b]!.to).filter((n) => !isBlank(codec, n));
+  /** Where the text of a piece begins: at the start of its line, or further in, where a list above would take it in. */
+  const inset = (i: number) => {
+    const seg = segments[i]!;
+    const [gap, text] = seg.kind === "verbatim" ? [seg.unit.gap, seg.unit.src] : [seg.gap ?? "", write(seg).text];
+    return /[ \t]$/.test(gap) || /^\s/.test(text);
+  };
+  /** Whether an empty line after the pieces up to `b` ends them, so that what follows it, from piece `c` on, cannot run into them. */
+  const ended = (a: number, b: number, c: number) => {
+    const last = shown(a, b).at(-1);
+    let first = c;
+    while (first < segments.length - 1 && isNothing(segments[first]!)) first++;
+    const next = inset(first) ? undefined : shown(first, first)[0];
+    return last !== undefined && codec.ends?.(last, next) === true;
   };
 
   const broken: [number, number][] = [];
@@ -293,15 +321,24 @@ function brokenRegions<N>(
     const sure = only !== null && write(only).checked;
     /** Beside the block it always stood beside, with the same line there: nothing new can fuse. */
     const settled = (beside: Unit<N>, by: 1 | -1) => sure && only.was !== undefined && order.get(beside) === (order.get(only.was) ?? NaN) + by && sameEdge(only.was.src, write(only).text, by);
-    if (!sure && !reopensSame(i, j)) {
+    // The run in stretches, each ended by the empty line after it: only what is in one can run together.
+    const stretches: [number, number][] = [[i, i]];
+    for (let k = i + 1; k <= j; k++) {
+      const last = stretches[stretches.length - 1]!;
+      if (ended(last[0], k - 1, k)) stretches.push([k, k]);
+      else last[1] = k;
+    }
+    const failed = stretches.filter(([a, b]) => !(a === b && write(segments[a] as Fresh<N>).checked) && !reopensSame(a, b));
+    if (failed.length > 0) {
       // Pieces of the run, written separately, may fuse with each other: write
       // them as one. A single piece that fails on its own is the editor's
       // limit, not a fusion, and re-writing neighbours would only spread it.
-      if (j > i) broken.push([i, j]);
+      broken.push(...failed.filter(([a, b]) => b > a));
     } else {
       const [before, after] = [segments[i - 1], segments[j + 1]];
-      if (isVisibleVerbatim(before) && !ended(i - 1, i - 1) && !settled(before.unit, -1) && !reopensSame(i - 1, j)) broken.push([i - 1, j]);
-      if (isVisibleVerbatim(after) && !ended(i, j) && !settled(after.unit, 1) && !reopensSame(i, j + 1)) broken.push([i, j + 1]);
+      const [first, last] = [stretches[0]![1], stretches[stretches.length - 1]![0]];
+      if (isVisibleVerbatim(before) && !ended(i - 1, i - 1, i) && !settled(before.unit, -1) && !reopensSame(i - 1, first)) broken.push([i - 1, first]);
+      if (isVisibleVerbatim(after) && !ended(last, j, j + 1) && !settled(after.unit, 1) && !reopensSame(last, j + 1)) broken.push([last, j + 1]);
     }
     i = j;
   }
@@ -318,7 +355,7 @@ function brokenRegions<N>(
     const prev = segments[before];
     if (prev && isVisibleVerbatim(prev) && order.get(seg.unit) !== (order.get(prev.unit) ?? -2) + 1) {
       const apart = prev.unit.from !== seg.unit.from || ensureBlankLine(seg.unit.gap, snapshot.eol) === seg.unit.gap;
-      if (!(apart && ended(before, before)) && !reopensSame(before, i)) broken.push([before, i]);
+      if (!(apart && ended(before, before, i)) && !reopensSame(before, i)) broken.push([before, i]);
     }
     before = i;
   }

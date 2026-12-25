@@ -22,6 +22,9 @@ kasten-core.workspace = true
 # `kasten-mcp` draws them. To turn it on here: `kasten-mcp = { workspace = true, features = ["render"] }`,
 # and build the render page first (`just render-page`).
 kasten-mcp.workspace = true
+# Web pages that are not in UTF-8, read as the browser reads them. Already in
+# the tree through the web view.
+encoding_rs = "0.8.41"
 # API keys in the OS keychain: Keychain on macOS, Credential Manager on
 # Windows, the Secret Service on Linux.
 keyring = "4.2.0"
@@ -74,6 +77,10 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 # LaTeX: reads the `.synctex.gz` a build writes. Already in the tree (the
 # lock file has it), so no new package comes with it.
 flate2 = "1.1.10"
+# The terminal: a pseudo terminal on every system (ConPTY on Windows).
+portable-pty = "0.9.0"
+# The `kasten` command inside the app, for the agents that work in its terminal.
+kasten-cli = { path = "../../crates/kasten-cli" }
 
 
 [lints]

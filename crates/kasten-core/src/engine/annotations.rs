@@ -5,9 +5,11 @@
 //! writes only the page's `.comments.json` and is one commit that Undo takes
 //! back. The page must be in the vault (not in the trash), and an agent may
 //! comment only where it may write (not on a locked page or a template).
-//! Highlights on captured pages are in `annotations/highlights.rs`.
+//! Highlights on captured pages are in `annotations/highlights.rs`, the list of
+//! all of them in `annotations/gathered.rs`.
 
-mod highlights;
+mod gathered;
+pub(super) mod highlights;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -20,6 +22,7 @@ use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::id::ulid_at;
 use crate::note::NoteFile;
+use crate::rollback::Rollback;
 use crate::text_highlights::TextHighlights;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -41,10 +44,27 @@ pub(super) fn read_sidecar(vault: &Vault, rel: &str, suffix: &str) -> Result<Opt
     }
 }
 
-fn read_comments(vault: &Vault, page: &str) -> Result<Comments> {
+pub(super) fn read_comments(vault: &Vault, page: &str) -> Result<Comments> {
     let rel = comments::sidecar_of(page)?;
     read_sidecar(vault, &rel, COMMENTS)?
         .map_or_else(|| Ok(Comments::new()), |t| Comments::parse(&t))
+}
+
+/// Writes `page`'s comments as a step of a larger op, which `done` can put back.
+pub(super) fn write_comments(
+    vault: &Vault,
+    page: &str,
+    file: &Comments,
+    done: &mut Rollback,
+) -> Result<()> {
+    let rel = comments::sidecar_of(page)?;
+    let was = read_sidecar(vault, &rel, COMMENTS)?.map(String::into_bytes);
+    let path = vault.file_of(&rel, &[COMMENTS])?;
+    match was {
+        Some(was) => done.write(&path, file.to_text().as_bytes(), Some(was))?,
+        None => done.create(&path, file.to_text().as_bytes())?,
+    }
+    Ok(())
 }
 
 impl Kasten {
@@ -170,7 +190,7 @@ impl Kasten {
     /// What is wrong with the sidecar files of pages, for `verify`: a comments
     /// or highlights file whose page is not in the vault any more (`comments-orphan`,
     /// `highlights-orphan`), and one that cannot be read (`comments`, `highlights`).
-    /// A PDF's own highlights file under `sources/` is not looked at.
+    /// A PDF's own highlights file under `sources/` is read as the reader does.
     pub fn comment_problems(&self) -> Result<Vec<Problem>> {
         let mut out = Vec::new();
         let problem = |kind: &str, path: &str, detail: String| Problem {
@@ -188,6 +208,13 @@ impl Kasten {
             let Some(note) = companions::note_of(&path) else {
                 continue;
             };
+            if path.ends_with(HIGHLIGHTS) && companions::pdf_owns_highlights(&self.vault, &note) {
+                let pdf = format!("{}.pdf", &path[..path.len() - HIGHLIGHTS.len()]);
+                if let Err(err) = super::sources::read_sidecar(&self.vault, &pdf) {
+                    out.push(problem(kind, &path, super::sources::unreadable(&pdf, &err)));
+                }
+                continue;
+            }
             if !self.vault.exists(&note) {
                 // A PDF's file keeps its name when the PDF is gone; that is not a page's.
                 if path.starts_with("sources/") && path.ends_with(HIGHLIGHTS) {
@@ -198,9 +225,6 @@ impl Kasten {
                     &path,
                     format!("These {kind} belong to {note}, which is not in the vault. If the page was renamed or moved outside KastenFlow, rename this file to follow it"),
                 ));
-                continue;
-            }
-            if path.ends_with(HIGHLIGHTS) && companions::pdf_owns_highlights(&self.vault, &note) {
                 continue;
             }
             let readable = fs::read_to_string(self.vault.root().join(&path))

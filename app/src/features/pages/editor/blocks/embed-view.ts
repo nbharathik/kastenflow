@@ -7,19 +7,51 @@
 import { parserCtx, schemaCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, type Node as DocNode } from "@milkdown/kit/prose/model";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { isDay, linkWords } from "../../../../lib/dates";
 import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
 import { freshHost } from "./embed-host";
 import { embedTool } from "./embed-tools";
+import { isAnimationLink, LivingPicture } from "./animation-live";
 import { SmartEmbed } from "./smart-embed";
+import { embeddedBox } from "../web-pictures";
+import { describe, PICTURES, siteOf, webAddress } from "../web-pictures/address";
 
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
 
-/** The embedded page's content as DOM, or a line saying why there is none. */
-export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Node {
+/** Puts the living animation in the place of its picture on a line of its own; null when the window cannot show it. */
+function living(ctx: Ctx, page: EmbeddedPage, img: Element): LivingPicture | null {
+  const src = img.getAttribute("src") ?? "";
+  const path = img.getAttribute("data-type") === "image-block" && isAnimationLink(src) ? page.fileOf?.(src) : null;
+  if (!path || !linksOf(ctx).mountAnimation) return null;
+  const picture = new LivingPicture(ctx);
+  const caption = img.getAttribute("caption");
+  const block = el("div", "kasten-animation-block");
+  block.append(picture.dom);
+  if (caption) block.append(el("p", "kasten-animation-caption", { textContent: caption }));
+  img.replaceWith(block);
+  picture.show(path, page.url(src), img.getAttribute("alt") ?? "", Number(img.getAttribute("ratio")) || 1);
+  return picture;
+}
+
+/** Draws the page's blocks, with a box in the place of a picture that is on the web. */
+function drawBlocks(ctx: Ctx, blocks: Fragment, view?: EditorView): HTMLElement | DocumentFragment {
+  const schema = ctx.get(schemaCtx);
+  const nodes = DOMSerializer.nodesFromSchema(schema);
+  for (const name of PICTURES) {
+    const own = nodes[name];
+    if (own && view) nodes[name] = (node) => embeddedBox(ctx, view, node) ?? own(node);
+  }
+  return new DOMSerializer(nodes, DOMSerializer.marksFromSchema(schema)).serializeFragment(blocks);
+}
+
+/** The embedded page's content as DOM, or a line saying why there is none. The animations that live in it are added to `alive`,
+ * and whoever draws the content lets go of them. */
+export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view?: EditorView, alive: LivingPicture[] = []): Node {
   const markdown = heading ? sectionOf(page.markdown, heading) : page.markdown;
   if (markdown === null) return el("p", "kasten-embed-note", { textContent: `“${page.title}” has no section “${heading}”.` });
   if (!markdown.trim()) return el("p", "kasten-embed-note", { textContent: "An empty page." });
@@ -32,16 +64,33 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Nod
   } catch {
     return el("p", "kasten-embed-note", { textContent: markdown.slice(0, 2000) });
   }
-  const dom = DOMSerializer.fromSchema(ctx.get(schemaCtx)).serializeFragment(blocks);
+  const dom = drawBlocks(ctx, blocks, view);
   // Pictures are linked relative to the embedded page, not this one.
-  for (const img of dom.querySelectorAll("img")) img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
+  for (const img of [...dom.querySelectorAll("img")]) {
+    const src = img.getAttribute("src") ?? "";
+    // One on the web is never loaded from here: it is said in words.
+    if (webAddress(src)) img.replaceWith(el("span", "kasten-web-picture-said", { textContent: `Picture: ${describe(img.alt, img.getAttribute("caption") ?? img.title)} (${siteOf(webAddress(src)!)})` }));
+    else {
+      const picture = living(ctx, page, img);
+      if (picture) alive.push(picture);
+      else img.setAttribute("src", page.url(src));
+    }
+  }
   // Links inside read as page names, not as `[[brackets]]`.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {
     const target = parseWikiTarget(link.dataset.wikiLink ?? "");
-    link.textContent = target.alias || target.title;
+    link.textContent = linkWords(target.title, target.alias);
     link.className = "kasten-embed-link";
   }
   return dom;
+}
+
+/** Writes the days an embedded page links again, as another day has begun. */
+export function redrawDays(embed: HTMLElement): void {
+  for (const link of embed.querySelectorAll<HTMLElement>(".kasten-embed-link")) {
+    const target = parseWikiTarget(link.dataset.wikiLink ?? "");
+    if (isDay(target.title)) link.textContent = linkWords(target.title, target.alias);
+  }
 }
 
 /** Draws an embed into `dom`, which the link's node view owns. */
@@ -51,12 +100,15 @@ export class EmbedCard {
   private drawn: string | null = null;
   private ticket = 0;
   private smart: SmartEmbed | null = null;
+  private animations: LivingPicture[] = [];
   /** The widgets drawn live in the content, to take away with it. */
   private widgets: (() => void)[] = [];
 
   constructor(
     private readonly dom: HTMLElement,
     private readonly ctx: Ctx,
+    /** The page it is shown in, which holds the web pictures shown for now. */
+    private readonly view?: EditorView,
   ) {}
 
   render(value: string): void {
@@ -91,13 +143,19 @@ export class EmbedCard {
     this.drawn = null;
     this.ticket++;
     this.smart?.unmount();
-    this.dropWidgets();
+    this.letGo();
   }
 
-  /** Whether an event belongs to a smart page's live view or a widget in this embed, so the page around it leaves it alone. */
+  /** Whether an event belongs to something live in this embed (a smart page's view, an animation, a widget), so the page around it leaves it alone. */
   owns(target: EventTarget | null): boolean {
     if (this.widgets.length > 0 && target instanceof Element && this.dom.contains(target.closest("[data-widget]"))) return true;
-    return this.smart?.owns(target) ?? false;
+    return (this.smart?.owns(target) ?? false) || this.animations.some((picture) => picture.owns(target));
+  }
+
+  /** Lets go of the animations and widgets that lived in what was drawn. */
+  private letGo(): void {
+    for (const picture of this.animations.splice(0)) picture.unmount();
+    for (const unmount of this.widgets.splice(0)) queueMicrotask(unmount);
   }
 
   /** A page's content: a smart page as its live view (its `#view` named), any other as its Markdown. */
@@ -109,8 +167,10 @@ export class EmbedCard {
       this.smart ??= new SmartEmbed(this.ctx);
       if (this.smart.mount(body, page, heading)) return;
     }
-    const content = embedContent(this.ctx, page, heading);
+    const alive: LivingPicture[] = [];
+    const content = embedContent(this.ctx, page, heading, this.view, alive);
     this.draw(label, page.icon, content);
+    this.animations = alive;
     this.drawWidgets(page);
   }
 
@@ -126,12 +186,8 @@ export class EmbedCard {
     }
   }
 
-  private dropWidgets(): void {
-    for (const unmount of this.widgets.splice(0)) queueMicrotask(unmount);
-  }
-
   private draw(label: string, icon: string | undefined, content: Node): void {
-    this.dropWidgets();
+    this.letGo();
     const head = el("span", "kasten-embed-head");
     head.append(
       withGlyph(el("span", "kasten-embed-icon"), icon ?? "icon:page", 16),

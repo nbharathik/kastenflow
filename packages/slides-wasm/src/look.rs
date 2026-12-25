@@ -17,6 +17,16 @@ pub fn theme_cards() -> Result<String, JsValue> {
     json(&themes::cards())
 }
 
+/// What a new deck can be for, as JSON: `[{"name": "lecture", "label": "Lecture"}, ...]`. `startFor` takes the name.
+#[wasm_bindgen]
+pub fn purposes() -> Result<String, JsValue> {
+    let list: Vec<serde_json::Value> = themes::purposes::PURPOSES
+        .iter()
+        .map(|p| serde_json::json!({ "name": p.name, "label": p.label }))
+        .collect();
+    json(&list)
+}
+
 /// A colour as an accent of these colours (the theme's, as JSON): itself, or the nearest one that
 /// reads well on both backgrounds; null when it is no `#rrggbb`.
 #[wasm_bindgen(js_name = readableAccent)]

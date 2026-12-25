@@ -2,7 +2,7 @@
 // first window's sidebar and Home need it, and not the list of every command
 // that catalog.ts reads.
 
-import { isMac } from "./keymap";
+import { isMac } from "./is-mac";
 
 /** Keys the page editor uses, written for this system: ⌘ and ⌥ on macOS. */
 export function editorKeys(text: string): string {

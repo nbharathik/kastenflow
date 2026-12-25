@@ -1,12 +1,13 @@
 // Under an item's title: how it was caught and when, as it was written then
 // (sorting changes neither). What was kept from a web page names the site and
 // links to it. A `source` or `via` property says when it came another way:
-// "from the phone".
+// "from your phone".
 
 import { openUrl } from "../../lib/api";
 import { CLOCK_STYLE, dayFrom, dayOf, momentOf, nearDay, soonDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { caughtDay } from "../workspace/capture";
+import { isFromPhone } from "./from-phone";
 import { deferredUntil, readingOf } from "./queue";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
@@ -48,7 +49,7 @@ export function SourceLine({ card }: { card: NoteMeta }) {
   // A month keeps its capital; "today" stands inside a sentence here.
   const day = /\d/.test(near) ? near : near.toLowerCase();
   const until = deferredUntil(card);
-  const way = wayOf(card);
+  const way = wayOf(card) ?? (isFromPhone(card) ? "from your phone" : null);
   const reading = readingOf(card);
   return (
     <p className="inbox-source">

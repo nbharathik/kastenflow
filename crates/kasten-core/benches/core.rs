@@ -12,22 +12,35 @@ use kasten_core::index::Index;
 use kasten_core::vectors::Embedded;
 use kasten_core::{Instant, Kasten, Outcome, frontmatter};
 
+#[path = "core/actions.rs"]
+mod actions;
 #[path = "core/diagrams.rs"]
 mod diagrams;
 #[path = "core/files.rs"]
 mod files;
+#[path = "core/finding.rs"]
+mod finding;
 #[path = "core/saves.rs"]
 mod saves;
 
-const NOTES: usize = 10_000;
+/// Notes in the generated vault: 10,000, or what KASTEN_BENCH_NOTES says.
+fn notes() -> usize {
+    static NOTES: OnceLock<usize> = OnceLock::new();
+    *NOTES.get_or_init(|| {
+        std::env::var("KASTEN_BENCH_NOTES")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(10_000)
+    })
+}
 
 fn big_vault() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("kasten-bench-{NOTES}"));
+        let dir = std::env::temp_dir().join(format!("kasten-bench-{}", notes()));
         if !dir.join(".kasten/cache/index.sqlite").exists() {
             let _ = std::fs::remove_dir_all(&dir);
-            kasten_core::generate::generate_vault(&dir, NOTES, 50, 42).unwrap();
+            kasten_core::generate::generate_vault(&dir, notes(), 50, 42).unwrap();
             Kasten::open(&dir).unwrap();
         }
         // Earlier runs' saves are merged, as the app's clock does between edits.
@@ -342,6 +355,8 @@ criterion_group!(
     files::facts,
     diagrams::group,
     saves::group,
+    actions::group,
+    finding::group,
     rebuild,
     marks,
     long_history

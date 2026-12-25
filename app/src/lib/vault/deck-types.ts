@@ -34,6 +34,18 @@ export interface SaveDecksRequest {
   edits: DeckEdit[];
 }
 
+/** What moving a deck did. */
+export interface DeckMoved {
+  /** Where the deck is now. */
+  path: string;
+  /** Every file that moved, old and new path: the deck, then the scripts beside it. Empty when it was there already. */
+  moves: [string, string][];
+  /** The pages and boards whose links were rewritten. */
+  relinked: string[];
+  /** The commit it made: Undo takes it back whole (`undoCommit`). Null in the browser preview, and when nothing moved. */
+  commit: string | null;
+}
+
 /** What saving several decks did. */
 export interface DecksSaved {
   /** The commit it made: Undo takes it back whole (`undoCommit`). Null in the browser preview, and when no deck changed. */
@@ -81,6 +93,21 @@ export interface BrandKitFile {
   text: string;
   hash: string;
   modified: number;
+}
+
+/** The person's own maths commands (`\newcommand` lines) as they are on disk; both are empty while there is no file. */
+export interface MathMacros {
+  text: string;
+  /** What a save is written against. */
+  hash: string;
+}
+
+/** `changed`: the file was changed since it was read, so nothing was written; `file` is what it says now. */
+export type MathMacrosSaved = { kind: "saved" | "changed"; file: MathMacros };
+
+/** What was said on each slide of a deck, by the slide's id: the sound's file, its length and when the clicks came, in milliseconds. */
+export interface DeckVoice {
+  slides: Record<string, { file: string; ms: number; clicks?: number[] }>;
 }
 
 /** What keeping a brand kit did. */

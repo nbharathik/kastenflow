@@ -30,6 +30,12 @@ const SELECTION_WAIT: Duration = Duration::from_millis(2_500);
 
 /// The answer to `call` from `request`: a result, or one sentence for why not.
 pub fn handle(side: &dyn Side, request: Request, call: Call) -> Result<Value, String> {
+    // An agent a person turned off gets nothing by this door either.
+    if let Some(session) = &request.session {
+        side.kasten()?
+            .agent_may_read(&session.client)
+            .map_err(|refused| refused.to_string())?;
+    }
     match call {
         Call::DiagramPng { diagram, page } => super::diagram::png(side, &diagram, page.as_deref()),
         Call::WatchSelection {} => watch_selection(side),
@@ -37,7 +43,9 @@ pub fn handle(side: &dyn Side, request: Request, call: Call) -> Result<Value, St
         | Call::SlideGrid {}
         | Call::SlideDiff { .. }
         | Call::SlideMeasure {} => super::slides::handle(side, &request, &call),
+        Call::CheckAnimation { .. } => super::animation::handle(side, &request, &call),
         Call::RunGenerator { .. } => super::generator::handle(side, &request, &call),
+        Call::LookAtAnimation { .. } => super::animation_look::handle(side, &request, &call),
         call => latex(side, request, call),
     }
 }

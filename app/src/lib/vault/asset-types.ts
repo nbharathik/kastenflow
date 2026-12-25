@@ -61,6 +61,14 @@ export interface NewAsset {
   deck?: string | null;
 }
 
+/** A CSV file in assets/ (kasten-core `TableFile`). */
+export interface TableFile {
+  path: string;
+  bytes: number;
+  /** When it last changed, in milliseconds since the Unix epoch. */
+  modified: number;
+}
+
 /** Each field given replaces the old value; an empty caption or key clears it. */
 export interface AssetEdit {
   tags?: string[];
@@ -96,19 +104,27 @@ export interface DeckUse {
   theme: boolean;
 }
 
-/** Where a picture is used. */
+/** Where a file of assets/ is used. */
 export interface AssetUsage {
   notes: UsePlace[];
   boards: UsePlace[];
   decks: DeckUse[];
+  /** The animations that are given it as an input. */
+  animations?: UsePlace[];
 }
 
 /** The vault client's part for the gallery (commands/assets.rs). */
 export interface AssetOps {
   /** Keeps a picture in assets/ with its sidecar. The same bytes anywhere in assets/ are the same asset. */
   addAsset(name: string, bytes: Uint8Array, meta?: NewAsset): Promise<AddedAsset>;
+  /** Fetches the picture at a web address into assets/, once a person asked for it. */
+  fetchPicture(url: string): Promise<AddedAsset>;
   /** The pictures in assets/, newest first. */
   assets(): Promise<AssetInfo[]>;
+  /** The CSV files in assets/, the last changed first. */
+  assetTables(): Promise<TableFile[]>;
+  /** The text of one of them. */
+  assetTable(path: string): Promise<string>;
   /** One picture in full, its hash included. */
   asset(path: string): Promise<AssetInfo>;
   setAssetMeta(path: string, edit: AssetEdit): Promise<AssetInfo>;

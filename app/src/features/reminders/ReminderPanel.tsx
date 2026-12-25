@@ -46,7 +46,7 @@ function DueCard({ row, more, giveBack }: { row: TaskRow; more: number; giveBack
   const when = dueWords(row, dayFrom());
 
   // Said once for each to-do as it comes to the front.
-  useEffect(() => say(`Reminder: ${name}. ${when}`), [name, when]);
+  useEffect(() => void say(`Reminder: ${name}. ${when}`), [name, when]);
 
   const press = (act: (row: TaskRow) => Promise<unknown>) => () => {
     // The button goes with the card: the keyboard goes back to where it was.
@@ -123,7 +123,7 @@ function DueCard({ row, more, giveBack }: { row: TaskRow; more: number; giveBack
 const QUESTION = "Be reminded when a to-do with an hour is due?";
 
 function AskCard({ giveBack }: { giveBack: () => void }) {
-  useEffect(() => say(QUESTION), []);
+  useEffect(() => void say(QUESTION), []);
   const press = (yes: boolean) => () => {
     giveBack();
     void answer(yes);

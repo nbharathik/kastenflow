@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kasten_mcp::tools::{Called, Writes, call_full, only_reads, told_arguments, unwrapped};
+use kasten_core::agent::Via;
+use kasten_mcp::presence;
+use kasten_mcp::tools::{Called, Writes, call_full, told_arguments, unwrapped};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -73,9 +75,11 @@ fn thumbnails(images: &[Image]) -> Option<Vec<String>> {
 }
 
 /// A result as the model reads it: compact JSON, cut if it is huge.
-fn content(value: &Value) -> String {
+fn content(value: &Value, window: usize) -> String {
     let text = value.to_string();
-    match text.char_indices().nth(RESULT_LIMIT) {
+    // One result fills at most about a fifth of a small window.
+    let limit = RESULT_LIMIT.min(window.saturating_mul(4) / 5).max(1_000);
+    match text.char_indices().nth(limit) {
         Some((at, _)) => format!(
             "{}\n[Cut: the result had {} characters. Ask for less, such as with a smaller limit.]",
             &text[..at],
@@ -122,7 +126,11 @@ fn invalid(call: &ToolCall) -> Ran {
 impl Turn<'_> {
     /// Whether the call only reads, so it may run beside others.
     fn reads(&self, call: &ToolCall) -> bool {
-        call.name != plan::TOOL && only_reads(&call.name)
+        call.name != plan::TOOL
+            && self
+                .tools
+                .get(&call.name)
+                .is_some_and(|tool| tool.read_only)
     }
 
     /// Runs `calls` in order, reads together. Each gets a result. The pause
@@ -142,6 +150,20 @@ impl Turn<'_> {
             let call = &calls[at];
             if call.name == plan::TOOL {
                 let output = self.plan_call(call, plan);
+                watch.saw(call, &output);
+                outputs.push(output);
+                at += 1;
+                continue;
+            }
+            // Looked up in this chat's own tools, never only in what was sent:
+            // a chat that looks runs nothing that writes, whatever is called.
+            if self.tools.get(&call.name).is_none() {
+                let output = ToolOutput {
+                    id: call.id.clone(),
+                    content: self.tools.refusal(&call.name),
+                    is_error: true,
+                    images: Vec::new(),
+                };
                 watch.saw(call, &output);
                 outputs.push(output);
                 at += 1;
@@ -221,6 +243,8 @@ impl Turn<'_> {
                 Some(set) => Writes::Staged(set.as_ref()),
                 None => Writes::Direct,
             };
+            presence::here(&kasten, &session, Via::App);
+            presence::begins(&kasten, &session, &name, &input);
             let called = call_full(
                 &kasten,
                 &session,
@@ -231,6 +255,9 @@ impl Turn<'_> {
             );
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
+            if let Ok(answer) = &result {
+                presence::has_read(&kasten, &session, &name, answer);
+            }
             let described = describe(&kasten, &name, &input, &result);
             (result, described, images)
         })
@@ -300,7 +327,7 @@ impl Turn<'_> {
     /// The error, with the arguments the tool takes when the ones given could
     /// not be read and the model was never sent them.
     fn with_arguments(&self, call: &ToolCall, error: String) -> String {
-        if self.tools.iter().any(|t| t.name == call.name) {
+        if self.tools.sent().iter().any(|t| t.name == call.name) {
             return error;
         }
         match told_arguments(&call.name, &error) {
@@ -337,7 +364,7 @@ impl Turn<'_> {
         match result {
             Ok(value) => ToolOutput {
                 id: call.id.clone(),
-                content: content(&value),
+                content: content(&value, self.window),
                 is_error: false,
                 images,
             },

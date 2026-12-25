@@ -113,6 +113,7 @@
 
 .kasten-tasks-add:focus-within {
   background: var(--color-hover);
+  transition-duration: 0s;
 }
 
 .kasten-tasks-day {

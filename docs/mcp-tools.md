@@ -6,8 +6,8 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **109 tools** for notes, tags,
-boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
+The list below was taken from the tools the server registers: **115 tools** for notes, tags,
+boards, diagrams, animations, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
@@ -32,6 +32,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [LaTeX](#latex)
 - [Smart pages](#smart-pages)
 - [Studios](#studios)
+- [Animations](#animations)
 - [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
@@ -61,10 +62,11 @@ kasten tools merge two notes       # the tools for a task, with their arguments
 kasten tool append note="Trip plan" markdown="- [ ] Book the ferry"
 ```
 
-KastenFlow knows an agent by `KASTEN_AGENT` or `--agent NAME`, and knows coding agents such as
-Claude Code, Codex, Cursor, Gemini and OpenCode without it. Your own commands (`capture`, `restore`,
-`accept`…) then follow the agent's rules too, and the ones that decide for you, such as `accept` and
-`trust`, are refused. What one agent does in a terminal is one session until it has been quiet for
+KastenFlow knows coding agents such as Claude Code, Codex, Cursor, Gemini and OpenCode by
+themselves, and any other by `KASTEN_AGENT` or `--agent NAME`. One that is known cannot call itself
+another. Your own commands (`capture`, `restore`, `accept`…) then follow the agent's rules too, and
+the ones that decide for you, such as `accept` and `trust`, are refused. It can make a new vault
+only outside of yours. What one agent does in a terminal is one session until it has been quiet for
 30 minutes. For you nothing changes. An agent that hides who it is, or changes the files itself, is
 not held by this: keep a backup, and set your agent's own permissions with care.
 
@@ -75,11 +77,13 @@ through these tools and never by editing your files on its own. What to expect:
 
 - **One visit is one session.** Everything it changes in a visit is one session in
   History, and one **Undo** takes the whole session back, keeping edits you made since. A
-  coding agent in KastenFlow's chat stays in the chat's own session, message after message and
-  after a restart.
+  coding agent in KastenFlow's chat stays in one session for that chat, message after message and
+  after a restart. Undo in the chat takes back all of the chat, also when another model answered
+  in it before.
 - **It hears what its change did.** After a change to a page it gets back the blocks that are
   new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
-  very long paragraph. A block you changed since it read the page is refused, with what it holds now.
+  very long paragraph. A block you changed since it read the page is refused, with
+  what it holds now, and an edit never lands on another block with the same words.
 - **You decide how much it may do alone.** Review everything holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
@@ -154,7 +158,7 @@ have selected in the app right now.
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
-| `get_journal` | no | A day's journal note (today by default); reading never creates it. |
+| `get_journal` | no | A day's journal note (today by default); reading never creates it. With `happened`, what happened instead: `day`, `week` (seven days), `review` with a `project` (since its last review, or a week) or a first day (YYYY-MM-DD), up to `date`, or today. It answers what was written, changed, ticked and moved on, pages begun and left, and which agents did what, for the whole vault or one `project`. `by` is `user`, `agent` or `both`; empty lists are left out, each holds 40 at most, and `more` says how many were cut. |
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
@@ -165,6 +169,7 @@ have selected in the app right now.
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
+| `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
 | `activity_digest` | no | What agents did lately, session by session, read from History; your own edits are never in it. |
 | `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn, what your agent mode lets it do, and what to do about a problem. |
@@ -174,7 +179,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. |
+| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark. So `Call Ana tomorrow 14:00 #work` becomes a to-do with a day, a time and a tag; `>project` stays words, and a longer text is kept as it is. |
 | `create_note` | yes | A new card or page with a body, tags and properties, in a project, the inbox or the library, or under a parent page; optionally from a template. |
 | `append` | yes | Adds Markdown to a note, at its end or under a heading. Never removes text. |
 | `replace_section` | yes | Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review. |
@@ -187,9 +192,9 @@ have selected in the app right now.
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
 | `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
-| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. |
+| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. Comments come along. A link to a heading both pages have goes to the merged page's own section, and a footnote whose number is taken gets the next one; the agent is told of both. |
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
-| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
+| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size, `opens` (where it, the pages inside it and its links open) or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. Agents are told to use it last. |
@@ -209,8 +214,9 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
-| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
-| `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
+| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
+| `project_outline` | no | A whole project in one call: its state, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
+| `organise_project` | yes | Puts a whole project in order by one plan: merge, move, rename, nest, tag, split, link and more. It always waits, and you tick what you want. Without changes it says what simple rules found. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
@@ -220,6 +226,9 @@ have selected in the app right now.
 | `set_view_order` | yes | Puts the rows of one view in the order you give. |
 | `create_template` | yes | Proposes a new template for pages or cards; always waits for review. |
 | `update_template` | yes | Proposes a new body for an existing template; always waits for review. |
+
+In an assistant that shows prompts (such as `/` in Claude Code), pick **Organise a project** and
+name the project: it reads the project and proposes the plan.
 
 ## Comments, saved searches and references
 
@@ -244,6 +253,9 @@ have selected in the app right now.
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
 | `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
+| `rename_board` | yes | Gives a whiteboard a new title; its file, links, embeds and cards follow. |
+| `move_board` | yes | Moves a whiteboard into a project or the library; what links to it keeps working. |
+| `duplicate_board` | yes | Makes a copy of a whiteboard next to it. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
@@ -301,13 +313,22 @@ your list of changes to review, in every mode, and nothing turns on until you ac
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `request_smart_pages` | yes | Asks you to turn smart pages on (for the vault or one project), with a reason. Listed only while they are off. |
-| `smart_create` | yes | Makes a smart page and its files together as one change. |
-| `smart_read` | no | A smart page's files with hashes, its settings, the errors it reported and what its queries return now. |
+| `smart_create` | yes | Makes a smart page and its files together as one change, with settings you can change without code. With `into` (and `after`, a heading or a text there) it is shown in a page you already have, in the same change: one Undo takes back both. A locked page is refused. |
+| `smart_read` | no | A smart page's files with hashes, its settings with the values you chose, the errors it reported and what its queries return now. |
 | `smart_edit` | yes | Changes one file with steps (replace a piece of text, or rewrite the file). |
 | `smart_write_file` | yes | Writes one whole text file of a smart page. |
 | `smart_delete_file` | yes | Takes one file out of a smart page, to the trash. |
-| `smart_check` | no | Checks a smart page's files and says what to fix. |
-| `smart_render` | no | Cannot draw a picture of a smart page yet; says so, after checking the page exists. |
+| `smart_check` | no | Checks a smart page's files, queries and settings and says what to fix. It runs nothing. |
+| `smart_render` | no | Draws a smart page as it looks now, with the text that stood on it and the errors it made (see below). Where it cannot, it says why and describes the page. |
+
+**How `smart_render` draws.** The command-line `kasten-mcp` starts the Chrome, Chromium or Edge
+you already have, for that one picture and with an empty profile that is deleted afterwards. The page runs in a
+sealed frame with no network: its policy allows none, and the browser itself is started with every
+address leading nowhere. It is given only what the agent's own tools can read, and it cannot change
+a note. The browser's own sandbox is always on, so nothing is drawn where it cannot start (as root,
+for example). A page that never stops is ended after a few seconds and the agent is told so. This
+runs the page's code without asking for "Allow to run", which is about running it in KastenFlow.
+Nothing is pressed, so buttons are not tried.
 
 ## Studios
 
@@ -321,18 +342,33 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 | --- | --- | --- |
 | `studio` | yes | `help` (the rules, the bridge and the style kit), `create` (a Studio from a starter), `files` (files with hashes, the manifest, what is wrong and the errors the page reported), `read` (one file), `write` (files whole, each against the hash that was read), `manifest` and `lint` (check the work). Nothing is deleted. Waits for review where you want to review changes; refused for a locked project. |
 
-## Skills, styles and memory
+## Animations
 
-Skills are pages you keep for your AI: how you want pages written (a skill), how slides should look
-(a style) and what it should know about you (memory). They are pages tagged `#skill` in a project
-called Skills, with a Kind, what they are For and a Status, so you edit them like any other page.
-"Set up Skills" (the command palette, or the Projects view) makes the project and three starter pages.
-An agent is told to list the active ones before it writes pages, slides or boards, and the resource
-`kasten://skills` has all their text. One tool, with a `kind`:
+A small program in a picture, for a page or a slide ([Animations](animations.md)). One tool, with an `action`:
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `skills` | yes | `list` (the skills; narrow by `skill_kind`, `for` and `active_only`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in Review and Balanced mode, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a new skill, or switching a draft to active); in Autonomous mode it is made at once and `undo_session` takes it back. A kind or place left out keeps the skill's own. It does not make the project or the tag: until you set up Skills there are none. Refused for a locked page. |
+| `animation` | yes | `help` (how to write one, and finished examples), `make` (writes one and puts it on a page or a slide, as one change), `change` (small exact edits, or new code, inputs or words), `look` (its code, mistakes, steps and pictures, or one moment in full). The app runs the program and draws it once you press Allow to run; without that, or while the app is closed, the file is written with a plain picture and waits for you to press Play. |
+
+## Skills, styles and memory
+
+Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
+sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
+Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
+them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+that is switched off, or in the trash, is not listed and its text is not given.
+
+An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:
+
+- the `skills` tool, below;
+- the resource `kasten://skills`, with all their text;
+- **MCP prompts**, one for each skill, named by its title (`meeting-notes`), with one optional
+  argument, `about`: what to use it on. Claude Code shows them as commands,
+  `/mcp__kasten__meeting-notes`. The list follows as you switch skills on and off.
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `skills` | yes | `list` (the skills in use; narrow by `skill_kind` and `for`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in **every** mode, Autonomous too, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a copy, a template with the tag, an undo, or switching one on). A kind or place left out keeps the skill's own. Until you have added a skill, `save` says so and changes nothing. Refused for a locked page. |
 
 ## Slide decks
 
@@ -341,10 +377,13 @@ server offers them; each has its own description in the server's list.
 
 - **Look:** `list_decks`, `get_deck`, `get_slide`, `get_outline`, `list_layouts`, `get_theme`,
   `search_assets`, `lint_deck`
-- **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
-  elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
-  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
+- **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
+  spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  every slide when something can draw it (`picture: false` turns it off) and with what the check
+  found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`
@@ -386,6 +425,13 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
+- **Animations:** `place_animation` (the assistant writes a small program that people step through and
+  change live, for a slot, a box or in the place of what a slide has, or changes one that is there:
+  its program, its words, when it starts and which steps the slide goes through). KastenFlow must be
+  open on the vault: its window runs the program once, and the assistant gets the steps, each mistake
+  with its line, what to put right and a sheet of small pictures. One that does not run is not placed.
+  A program an assistant wrote waits for Allow to run, once for each program. `get_slide` tells which
+  pictures are animations, with their title, steps and program. See [Animations](animations.md).
 - **Saved scripts:** `deck_script` keeps scripts that build slides, and two short notes (a design
   note and a resume note), as plain files in a folder beside the deck (`talk.scripts/`), so a later
   session can carry on in the same design. It has one `kind` for each job: `list`, `read`, `save`

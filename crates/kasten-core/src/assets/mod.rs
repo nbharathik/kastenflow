@@ -12,6 +12,18 @@ pub(crate) mod refs;
 use serde::{Deserialize, Serialize};
 
 pub use slides_assets::Clip as PdfClip;
+/// What kind of picture some bytes are, told from the bytes alone.
+pub use slides_assets::probe::{Kind as PictureKind, sniff as picture_kind};
+
+/// A CSV file in `assets/`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableFile {
+    pub path: String,
+    pub bytes: u64,
+    /// When it last changed, in milliseconds since the Unix epoch.
+    pub modified: u64,
+}
 
 /// How a picture came into the vault.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +160,8 @@ pub struct AssetUsage {
     pub notes: Vec<Place>,
     pub boards: Vec<Place>,
     pub decks: Vec<DeckUse>,
+    /// The animations that are given it as an input.
+    pub animations: Vec<Place>,
 }
 
 impl AssetUsage {
@@ -155,8 +169,8 @@ impl AssetUsage {
         self.count() == 0
     }
 
-    /// How many notes, boards and decks use it.
+    /// How many notes, boards, decks and animations use it.
     pub fn count(&self) -> usize {
-        self.notes.len() + self.boards.len() + self.decks.len()
+        self.notes.len() + self.boards.len() + self.decks.len() + self.animations.len()
     }
 }

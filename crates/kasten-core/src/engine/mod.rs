@@ -6,19 +6,24 @@
 
 mod activity;
 mod agent;
+mod agent_access;
 mod agent_assets;
 mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
+mod agent_reads;
 mod agent_refusals;
 mod agent_removed;
 mod agent_review;
+mod agents;
 mod ai_actions;
+mod animation_agent;
 mod animations;
 mod annotations;
-mod asset_add;
+pub(crate) mod asset_add;
 mod asset_files;
 mod asset_meta;
+mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
@@ -26,6 +31,7 @@ mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -41,11 +47,15 @@ mod boards;
 mod brainstorm;
 mod brand_kit;
 mod bundles;
+mod captures;
+mod clashes;
 mod collections;
 mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_move;
+mod deck_picture;
 mod deck_scripts;
 mod decks;
 mod diagram_agent;
@@ -54,20 +64,25 @@ mod diagram_picture;
 mod diagrams;
 mod digest;
 mod duplicates;
+mod echoes;
 mod edit;
 mod empty_trash;
 mod execute;
 mod file_cache;
 mod file_edits;
+mod finding;
 mod formula_rows;
 mod generator_library;
 mod graph;
+mod guard;
+mod happened;
 mod health;
 mod highlight_cards;
 mod history_rescue;
 mod init;
 mod journals;
 mod keep_one;
+mod keep_pictures;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -78,6 +93,7 @@ mod latex_export;
 mod latex_figures;
 mod latex_files;
 mod latex_more;
+mod latex_pack;
 mod latex_preview;
 mod latex_send;
 mod latex_send_agent;
@@ -89,6 +105,9 @@ mod link_checks;
 mod links;
 mod live_config;
 mod marks;
+mod math_macros;
+mod merge_along;
+mod old_text;
 mod ops;
 mod packing;
 mod page_edit;
@@ -96,6 +115,11 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plan_apply;
+mod plan_check;
+mod plan_review;
+mod plan_rules;
+mod plan_text;
 mod plugin_state;
 mod project_summaries;
 mod projects;
@@ -125,19 +149,29 @@ mod setup_skeleton;
 mod setup_things;
 mod setups;
 mod skill_review;
+mod skills_add;
 mod smart;
 mod smart_agent;
+mod smart_answers;
 mod smart_author;
 mod smart_create;
 mod smart_history;
+mod smart_into;
 mod smart_request;
 mod smart_search;
+mod smart_settings;
 mod smart_switch;
 mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
 pub use smart_switch::{PROJECT_KEY as SMART_PROJECT_KEY, ProjectSmart, SMART_PLUGIN};
 pub use smart_template::{SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+mod source_files;
+pub use source_files::SourceRenamed;
+mod source_links;
+mod source_marks;
+mod source_notes;
 mod sources;
+mod split_up;
 mod stage;
 mod studio;
 mod studio_agent;
@@ -145,16 +179,20 @@ pub use studio::{NewStudio, StudioInfo};
 mod state;
 mod structure;
 mod structure_agent;
+mod sync;
 mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
 mod task_many;
+mod tidy;
 pub use tag_rename::TagRename;
+mod thoughts;
 mod trash_agent;
 mod trashing;
 mod underway;
 mod undo;
+mod undo_page;
 mod undo_projects;
 mod undo_refusals;
 mod undo_steps;
@@ -165,6 +203,7 @@ mod verify;
 mod verify_names;
 mod versions;
 mod view_order;
+mod voice;
 mod wake;
 mod walk_memo;
 
@@ -185,26 +224,32 @@ use crate::vault::Vault;
 
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
+pub use agents::{AgentNow, AgentState, AgentsNow, Together};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
+pub use captures::TakenIn;
 pub use commits::Tick;
+pub use deck_move::DeckMoved;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
+pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -212,7 +257,8 @@ pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT
 pub use push::BackupRecord;
 pub use references::MAX_BIB_BYTES;
 pub use replace::{
-    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
+    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
+    Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
 pub use revision::{Revision, RevisionArea, area_of};
@@ -220,15 +266,21 @@ pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
 pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
+pub use skills_add::SkillChoice;
+pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use task_many::{
     DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
 };
+pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
+pub use voice::{Voice, VoiceTake};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
 /// How long typing or outside edits must pause before they are committed.
@@ -269,8 +321,13 @@ pub struct Kasten {
     /// Held while a push is under way (engine/push.rs): of two at once, one
     /// would be told that the other moved the backup on.
     push_turn: Mutex<()>,
+    /// Held while a sync is under way (engine/sync.rs), and whether one is.
+    sync_turn: Mutex<()>,
+    syncing: std::sync::atomic::AtomicBool,
     /// Notes' vectors for search by meaning, opened on first use.
     pub(crate) vectors: crate::vectors::Vectors,
+    /// Text that was in a note once (engine/old_text.rs).
+    old_texts: crate::old_text::OldTexts,
     /// The vault's change counters (engine/revision.rs).
     revisions: Mutex<Revision>,
     /// Told of each change once the write lock is free.
@@ -280,6 +337,8 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// What the engine's own writes looked like (engine/echoes.rs).
+    echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
     /// (engine/graph.rs).
     graph_inputs: Mutex<Option<std::sync::Arc<graph::GraphInputs>>>,
@@ -354,6 +413,7 @@ impl Kasten {
         // Settings that do not read keep nobody from their notes.
         let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
+        let old_texts = crate::old_text::OldTexts::new(vault.root());
         let kasten = Kasten {
             lock,
             agents_lock: WriteLock::for_agents(vault.root()),
@@ -370,7 +430,10 @@ impl Kasten {
             agent_turn: Mutex::new(()),
             backup_turn: Mutex::new(()),
             push_turn: Mutex::new(()),
+            sync_turn: Mutex::new(()),
+            syncing: std::sync::atomic::AtomicBool::new(false),
             vectors: crate::vectors::Vectors::new(vectors),
+            old_texts,
             revisions: Mutex::new(Revision {
                 epoch: crate::time::Instant::now().millis,
                 ..Revision::default()
@@ -378,6 +441,7 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             wakes: wake::Wakes::default(),
@@ -472,7 +536,8 @@ impl Kasten {
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        [history, settings, index, import]
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, import, encoding]
             .into_iter()
             .flatten()
             .collect()
@@ -531,6 +596,11 @@ impl Kasten {
         run: impl FnOnce(&Vault) -> Result<Change<T>>,
     ) -> Result<(T, Option<String>)> {
         let mut counted = None;
+        // A person's word on an agent holds on every way into the vault, also
+        // for a write no mode weighs (a picture added, a proposal kept).
+        if let Actor::Agent { client, .. } = actor {
+            self.agent_may_write(client)?;
+        }
         // An op of a batch in this thread (engine/batch_apply.rs): the batch
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
@@ -552,12 +622,22 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch (and to-dos changed together) as for
-                // an agent's.
-                if actor.is_agent() || matches!(op, "batch" | "change_tasks") {
+                // for a person's batch (and to-dos changed together) as for an
+                // agent's. So does a move of a deck: its undo gives back the
+                // bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
+            // Weighed under the lock, once for a batch: what the agent read is
+            // still what it is about to change (engine/agent_reads.rs).
+            let read = if in_batch {
+                None
+            } else {
+                self.pages_read(actor)?
+            };
             // A mode set for a project that is gone is not one for a new
             // project of its name (engine/left_modes.rs).
             let left = self.modes_left_behind(op);
@@ -567,6 +647,7 @@ impl Kasten {
             let mut underway = self.note_change(actor, op);
             let mut change =
                 run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
+            self.expect_echoes(&change.paths);
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -574,6 +655,9 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
+            if let Some(read) = read {
+                self.pages_written(&read, &change.paths, now);
+            }
             if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.

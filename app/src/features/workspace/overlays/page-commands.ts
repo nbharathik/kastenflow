@@ -11,12 +11,15 @@ import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
+import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
 import { askToPublish } from "../../publish/request";
 import { movePageToTrash } from "../../projects/trash/request";
+import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
-import { highlightSelection } from "../../annotations/highlight-registry";
+import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
+import { linkHere } from "../../pages/editor/blocks/link-here";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
@@ -82,6 +85,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
+    },
+  },
+  {
+    id: "page-skill",
+    label: "Use this page as an AI skill, or stop",
+    words: "skill style memory assistant agent instructions follow",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note && movable(note)) toggleSkill(note);
     },
   },
   {
@@ -223,6 +236,7 @@ export const PAGE_COMMANDS: Command[] = [
       if (note) workspace().openPath(note.path, "peek-side");
     },
   },
+  { id: "open-link", label: "Open the link here", words: "follow go to page web address cursor", when: () => linkHere() !== null, run: () => void linkHere()?.open() },
   {
     id: "save-template",
     label: "Save this page as a template",
@@ -265,12 +279,32 @@ export const PAGE_COMMANDS: Command[] = [
   },
   {
     id: "page-opens",
-    label: "Open links from this page in…",
-    words: "links sub-pages click new tab side peek stack right same tab where",
+    label: "Choose where this page opens…",
+    words: "opens in links sub-pages click new tab side center peek stack right full page same as above project inside where",
     needs: "page",
     run: () => {
       const note = openNote();
       if (note) askPageOpens(note.path);
+    },
+  },
+  {
+    id: "project-tidy",
+    label: "Tidy this project…",
+    words: "clean up duplicates broken links empty pages untitled organise order without ai",
+    when: () => projectInFront() !== undefined,
+    run: () => {
+      const project = projectInFront();
+      if (project) tidyProject(project);
+    },
+  },
+  {
+    id: "project-organise",
+    label: "Organise this project with AI…",
+    words: "plan sort tidy merge move rename nest restructure assistant claude",
+    when: () => projectInFront() !== undefined,
+    run: () => {
+      const project = projectInFront();
+      if (project) void organiseWithAi(project);
     },
   },
   {
@@ -353,6 +387,15 @@ export const PAGE_COMMANDS: Command[] = [
     needs: "page",
     run: () => {
       if (openNote()) void highlightSelection();
+    },
+  },
+  {
+    id: "open-highlight",
+    label: "Open the highlight at the caret",
+    words: "mark web clip comment colour color card link remove",
+    needs: "page",
+    run: () => {
+      if (openNote()) openHighlightHere();
     },
   },
 ];

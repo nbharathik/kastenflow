@@ -26,6 +26,7 @@ pub(super) fn ask(
             kasten: Some(s.k()),
             frame_page: &|nonce| s.rt.frame_page(nonce),
             web_images: &|_| web,
+            frame_code: &|_| None,
             studio_code: &|_| None,
         },
         &request,
@@ -58,6 +59,20 @@ pub(super) fn header_of(response: &Response<Vec<u8>>, name: header::HeaderName) 
 
 pub(super) fn text(response: &Response<Vec<u8>>) -> String {
     String::from_utf8_lossy(response.body()).into_owned()
+}
+
+/// The policy of a picture that could also be shown as a page: the page's, with no scripts.
+pub(super) fn svg_policy(policy: &str) -> String {
+    policy.replace("script-src 'self' 'unsafe-inline'", "script-src 'none'")
+}
+
+/// The policy a file with this name is served with.
+fn policy_for(name: &str) -> String {
+    if name.to_ascii_lowercase().ends_with(".svg") {
+        svg_policy(CSP)
+    } else {
+        CSP.to_owned()
+    }
 }
 
 /// What every answer carries, whatever it says.
@@ -104,7 +119,7 @@ fn serves_the_files_of_the_pages_folder_with_the_type_they_have() {
         assert_eq!(response.status(), StatusCode::OK, "{rel}");
         assert_eq!(header_of(&response, header::CONTENT_TYPE), kind, "{rel}");
         // A picture or a script carries the policy too: it may be shown on its own.
-        assert_safe_headers(&response, CSP, rel);
+        assert_safe_headers(&response, &policy_for(rel), rel);
     }
     assert_eq!(get(&s, &format!("/{}/assets/p.png", s.id)).body(), PNG);
     assert_eq!(
@@ -149,7 +164,7 @@ fn the_type_follows_the_ending_and_nothing_is_guessed_from_the_bytes() {
         let response = get_in(&s, &frame, &format!("/{id}/{name}"));
         assert_eq!(response.status(), StatusCode::OK, "{name}");
         assert_eq!(header_of(&response, header::CONTENT_TYPE), kind, "{name}");
-        assert_safe_headers(&response, CSP, name);
+        assert_safe_headers(&response, &policy_for(name), name);
     }
 }
 
@@ -221,6 +236,7 @@ fn pictures_from_the_web_are_allowed_for_the_page_that_was_given_leave_only() {
                 kasten: Some(s.k()),
                 frame_page: &|nonce| s.rt.frame_page(nonce),
                 web_images: &|asked| asked == allowed,
+                frame_code: &|_| None,
                 studio_code: &|_| None,
             },
             &r,
@@ -247,7 +263,7 @@ fn pictures_from_the_web_are_allowed_for_the_page_that_was_given_leave_only() {
             &request(&s.frame, &s.id, "assets/pin.svg"),
             header::CONTENT_SECURITY_POLICY
         ),
-        csp(true)
+        svg_policy(&csp(true))
     );
     // Leave given to one page is not given to another's frame, whoever asks.
     assert_eq!(
@@ -324,6 +340,7 @@ fn nothing_is_served_while_no_vault_is_open() {
                 kasten: None,
                 frame_page: &|nonce| s.rt.frame_page(nonce),
                 web_images: &|_| true,
+                frame_code: &|_| None,
                 studio_code: &|_| None,
             },
             &request,

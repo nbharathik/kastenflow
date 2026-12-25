@@ -39,9 +39,9 @@ describe("the View menu", () => {
     expect(ui.state.view).toBe("grid");
 
     click(bar("View"));
-    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("true");
+    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(row(/^Speaker notes/));
-    expect(ui.state.notesOpen).toBe(false);
+    expect(ui.state.notesOpen).toBe(true);
     click(bar("View"));
     fireEvent.click(row(/^Snap to guides/));
     expect(ui.state.snap).toBe(false);
@@ -91,6 +91,7 @@ describe("the Insert menu", () => {
       "Smart parts",
       "Insert gallery…",
       "New slide",
+      "Slide from another deck…",
     ]);
     fireEvent.click(row(/^Smart parts/));
     // Each item says what it makes.

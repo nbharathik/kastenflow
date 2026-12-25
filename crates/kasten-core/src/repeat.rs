@@ -10,7 +10,7 @@
 //! The app reads the same rules (`app/src/lib/repeat.ts`);
 //! `fixtures/days/repeat.json` holds the cases both are held to.
 
-use crate::dates::{due_at, due_date, is_real_day, time_after};
+use crate::dates::{due_at, due_date, is_real_day};
 use crate::extract::{Task, extract, wiki_refs};
 use crate::tags::formula::Day;
 
@@ -256,23 +256,23 @@ pub fn without_day(text: &str) -> String {
     let Some(old) = due_date(text) else {
         return text.to_owned();
     };
-    let marked = |mark: String| text.find(&mark).map(|at| (at, at + mark.len()));
     let link = wiki_refs(text)
         .into_iter()
         .find(|r| r.target == old)
         .and_then(|link| Some((text[..link.end].rfind("[[")?, link.end)));
-    let (found, timed) = match link.or_else(|| marked(format!("@{old}"))) {
-        Some(found) => (Some(found), true),
-        None => {
-            let sign = marked(format!("📅 {old}")).or_else(|| marked(format!("📅{old}")));
-            (sign, false)
-        }
+    let mark = |sign: &str| {
+        let at = text.find(&format!("{sign}{old}"))?;
+        Some((at, at + sign.len() + old.len()))
     };
-    let Some((from, to)) = found else {
+    let Some((from, to)) = link
+        .or_else(|| mark("@"))
+        .or_else(|| mark("📅 "))
+        .or_else(|| mark("📅"))
+    else {
         return text.to_owned();
     };
     let mut rest = &text[to..];
-    if timed && time_after(rest).is_some() {
+    if !text[from..].starts_with('📅') && crate::dates::time_after(rest).is_some() {
         rest = rest
             .trim_start_matches([' ', '\t'])
             .trim_start_matches(|c: char| c.is_ascii_digit() || c == ':');

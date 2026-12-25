@@ -52,6 +52,9 @@ export function DuplicateNotice({ card }: { card: NoteMeta }) {
       if (outcome.kind === "saved") {
         noteChanged(outcome.note.meta);
         toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: (say) => trash(outcome.note.meta.path, true, say), fits: () => untouched(outcome.note) });
+      } else if (outcome.kind === "pdf") {
+        // The address leads to a PDF by now.
+        await (await import("../sources/keep-pdf")).keepPdf(outcome.url);
       }
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "failed");

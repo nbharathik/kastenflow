@@ -50,6 +50,27 @@ describe("PageSession", () => {
     expect(session.adopt(note)).toBe(true);
   });
 
+  it("is not saved while a large paste is on its way, though what came of it is written", async () => {
+    const { vault, events, open } = setup();
+    const session = await open();
+    session.expect(true);
+    expect(events.onState.mock.calls).toEqual([["edited"]]);
+    session.editBody("First line\n\nPasted so far\n");
+    await session.flush();
+    expect((await vault.read("library/notes.md")).text).toContain("Pasted so far\n");
+    expect(session.unsaved).toBe(false);
+    session.editBody("First line\n\nPasted so far, and the rest\n");
+    session.expect(false);
+    expect(events.onState).not.toHaveBeenCalledWith("saved");
+    await session.flush();
+    expect(events.onState).toHaveBeenLastCalledWith("saved");
+    // Taken back before anything of it was written: there is nothing to save.
+    session.expect(true);
+    expect(events.onState).toHaveBeenLastCalledWith("edited");
+    session.expect(false);
+    expect(events.onState).toHaveBeenLastCalledWith("saved");
+  });
+
   it("writes nothing for an unchanged body", async () => {
     const { vault, events, open } = setup();
     const session = await open();

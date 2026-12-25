@@ -27,10 +27,12 @@ interface Props {
   onCapture(kind: "selection" | "page"): void;
   /** Makes a reference of the page's own tags, to review before it is added; without it the bar has no such button. */
   onSavePaper?(): void;
+  /** The tab shows a PDF: keeps it, in place of the captures. */
+  onKeepPdf?(): void;
   onSendTo(): void;
 }
 
-export function BrowserBar({ url, loading, live, fullScreen, address, target, reading, onGo, onNav, onNewTab, onFull, onSystem, onCapture, onSavePaper, onSendTo }: Props) {
+export function BrowserBar({ url, loading, live, fullScreen, address, target, reading, onGo, onNav, onNewTab, onFull, onSystem, onCapture, onSavePaper, onKeepPdf, onSendTo }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   // What the box shows: what is being typed, else where the page is.
   const shown = draft ?? url ?? "";
@@ -74,17 +76,27 @@ export function BrowserBar({ url, loading, live, fullScreen, address, target, re
         <IconButton icon="external" label="Open in system browser" size="sm" disabled={!url} onClick={onSystem} />
       </div>
       <div className="kasten-browser-bar" role="toolbar" aria-label="Capture">
-        {/* The two captures are icons: their words are their names and tooltips. */}
-        <IconButton icon="bookmark" label="Capture page" title="Capture page: keep this page" disabled={!live || reading} onClick={() => onCapture("page")} />
-        <IconButton icon="quote" label="Capture selection" title="Capture selection: keep what you selected" disabled={!live || reading} onClick={() => onCapture("selection")} />
-        {onSavePaper && (
+        {onKeepPdf ? (
+          <Button size="sm" icon="bookmark" disabled={!live || reading} title="Keep this PDF in your vault and open it, to read and highlight" onClick={onKeepPdf}>
+            Keep this PDF
+          </Button>
+        ) : (
+          <>
+            {/* The two captures are icons: their words are their names and tooltips. */}
+            <IconButton icon="bookmark" label="Capture page" title="Capture page: keep this page" disabled={!live || reading} onClick={() => onCapture("page")} />
+            <IconButton icon="quote" label="Capture selection" title="Capture selection: keep what you selected" disabled={!live || reading} onClick={() => onCapture("selection")} />
+          </>
+        )}
+        {onSavePaper && !onKeepPdf && (
           <Button size="sm" icon="book" disabled={!live || reading} title="Read the page's own citation tags and make a reference of them, to check before it is added" onClick={onSavePaper}>
             Save as paper
           </Button>
         )}
-        <Button size="sm" tone="quiet" icon="send" onClick={onSendTo}>
-          Send to: {placeName(target)}
-        </Button>
+        {!onKeepPdf && (
+          <Button size="sm" tone="quiet" icon="send" onClick={onSendTo}>
+            Send to: {placeName(target)}
+          </Button>
+        )}
       </div>
       {loading && <div className="kasten-browser-loading" role="progressbar" aria-label="Loading" />}
     </>

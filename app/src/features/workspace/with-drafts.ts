@@ -7,6 +7,7 @@
 
 import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
+import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
 import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
@@ -15,10 +16,12 @@ import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import { HEALTH_RULES } from "../../lib/vault/health-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
+import { PLAN_RULES } from "../../lib/vault/plan-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
+import { SEARCH_RULES } from "../../lib/vault/search-types";
 import { TASK_RULES } from "../../lib/vault/task-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
@@ -95,6 +98,9 @@ const RULES = {
   boards: "pass",
   board: "pass",
   createBoard: "pass",
+  renameBoard: "pass",
+  moveBoard: "pass",
+  duplicateBoard: "pass",
   addToBoard: "own",
   addSticky: "pass",
   connect: "pass",
@@ -105,6 +111,7 @@ const RULES = {
   deck: "pass",
   references: "pass",
   createDeck: "pass",
+  moveDeck: "pass",
   saveDeck: "pass",
   saveDecks: "pass",
   deckTemplates: "pass",
@@ -115,6 +122,12 @@ const RULES = {
   removeLibraryLayout: "pass",
   brandKit: "pass",
   saveBrandKit: "pass",
+  mathMacros: "pass",
+  voice: "pass",
+  voiceSound: "pass",
+  saveVoice: "pass",
+  removeVoice: "pass",
+  saveMathMacros: "pass",
   diagrams: "pass",
   diagram: "pass",
   diagramPreview: "pass",
@@ -135,12 +148,14 @@ const RULES = {
   restoreAnimation: "pass",
   animationKnown: "pass",
   allowAnimation: "pass",
+  animationsToDraw: "pass",
   proposals: "pass",
   acceptProposal: "pass",
   acceptProposalHunks: "pass",
   rejectProposal: "pass",
   sessions: "pass",
   activityDigest: "pass",
+  happened: "pass",
   undoSession: "pass",
   clipUrl: "pass",
   trustSession: "pass",
@@ -151,6 +166,8 @@ const RULES = {
   watch: "pass",
   importSource: "pass",
   readAsset: "pass",
+  assetTables: "pass",
+  assetTable: "pass",
   addAsset: "pass",
   assets: "pass",
   asset: "pass",
@@ -167,6 +184,15 @@ const RULES = {
   editHighlight: "pass",
   removeHighlight: "pass",
   highlightCard: "pass",
+  addHighlights: "pass",
+  putBackHighlights: "pass",
+  rereadHighlights: "pass",
+  renameSource: "pass",
+  trashSource: "pass",
+  restoreSource: "pass",
+  sourceNotes: "pass",
+  fetchSource: "pass",
+  fetchPicture: "pass",
   planImport: "pass",
   importNotes: "pass",
   cancelImport: "pass",
@@ -174,6 +200,8 @@ const RULES = {
   undoCommit: "pass",
   findUnder: "pass",
   replaceUnder: "pass",
+  findWithin: "pass",
+  replaceWithin: "pass",
   graph: "pass",
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
@@ -184,11 +212,14 @@ const RULES = {
   ...HEALTH_RULES,
   ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
+  ...AGENTS_NOW_RULES,
   ...BATCH_RULES,
   ...TASK_RULES,
+  ...PLAN_RULES,
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
+  ...SEARCH_RULES,
 } satisfies Record<MethodName, Rule>;
 
 type Own = { [K in MethodName]: (typeof RULES)[K] extends "own" ? K : never }[MethodName];

@@ -93,6 +93,8 @@ function Line({ id, kind, path, label, hint, mark, at, words, meta, span, tone, 
       className={classes}
       style={tone ? toneStyle(tone) : undefined}
       data-task={kind === "task" ? "" : undefined}
+      data-flip={kind === "note" || kind === "task" ? id : undefined}
+      data-opens={path}
       draggable={carry !== undefined}
       onDragStart={carry && ((event) => actions.dragStart(carry, event))}
       onDragEnd={carry && actions.dragEnd}

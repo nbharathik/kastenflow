@@ -1,25 +1,29 @@
 //! The app's side: a loop that takes up the requests in the mailbox and gives
 //! each to a handler, and keeps saying the app is there. It runs on threads of
-//! its own inside the app (a short interval, no new dependency); `stop` ends it.
+//! its own inside the app, asleep until its bell rings; `stop` ends it.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant as Clock};
 
 use serde_json::Value;
 
 use super::ALIVE_EVERY_MS;
+use super::alive::Hold;
+use super::bell::{Bell, Heard};
 use super::call::{Call, Reply, Request};
 use super::files::{Mailbox, Taken};
 use crate::error::{Error, Result};
 use crate::time::Instant;
 
-/// How often the mailbox is looked at.
-const TICK: Duration = Duration::from_millis(100);
-/// How often old files are swept.
-const SWEEP_EVERY_MS: u64 = 30_000;
+/// How often the mailbox is looked at while nothing is known to ring.
+const QUICK: Duration = Duration::from_millis(100);
+/// How often it is looked at all the same with a bell that works.
+const SLOW: Duration = Duration::from_secs(10);
+/// How often the sign of life is written, and old files are swept with it.
+const SAY_EVERY: Duration = Duration::from_millis(ALIVE_EVERY_MS);
 /// The most requests being worked on at once; the rest wait their turn.
 const MAX_PARALLEL: usize = 4;
 
@@ -31,6 +35,7 @@ pub type Handler = Arc<dyn Fn(Request, Call) -> std::result::Result<Value, Strin
 /// A running server. Dropping it stops it.
 pub struct Server {
     stop: Arc<AtomicBool>,
+    bell: Bell,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -39,6 +44,7 @@ impl Server {
     /// finish and answer.
     pub fn stop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.bell.nudge();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -52,38 +58,82 @@ impl Drop for Server {
 }
 
 /// Starts answering requests in `mailbox`, telling `version` as the app's.
+/// Nothing rings, so the mailbox is looked at often.
 pub fn serve(mailbox: Mailbox, version: &str, handler: Handler) -> Result<Server> {
-    mailbox.ensure_dirs()?;
-    mailbox.mark_alive(version, Instant::now().millis)?;
+    serve_with(mailbox, version, handler, Bell::new())
+}
+
+/// `serve`, asleep until `bell` rings: the same bell is given to the vault's
+/// watcher (`watch::watch_with`), before or after.
+pub fn serve_with(mailbox: Mailbox, version: &str, handler: Handler, bell: Bell) -> Result<Server> {
+    let mut hold = None;
+    mailbox.stay_alive(version, Instant::now().millis, &mut hold)?;
     let stop = Arc::new(AtomicBool::new(false));
-    let (flag, version) = (Arc::clone(&stop), version.to_owned());
+    let (flag, version, heard) = (Arc::clone(&stop), version.to_owned(), bell.clone());
     let thread = std::thread::Builder::new()
         .name("kasten-bridge".into())
-        .spawn(move || run(&mailbox, &version, &handler, &flag))
+        .spawn(move || run(&mailbox, &version, &handler, &flag, &heard, hold))
         .map_err(Error::Io)?;
     Ok(Server {
         stop,
+        bell,
         thread: Some(thread),
     })
 }
 
-fn run(mailbox: &Mailbox, version: &str, handler: &Handler, stop: &AtomicBool) {
+/// Whether the bell can be trusted. Each sign of life the server writes is a
+/// change the watcher has to ring for: once it has, the server sleeps, and if
+/// it has not by the next one, the server looks by itself again.
+#[derive(Default)]
+struct Trust {
+    works: bool,
+    /// The rings heard when the last sign of life was written.
+    said_at: u64,
+}
+
+impl Trust {
+    fn heard(&mut self, now: Heard) {
+        self.works |= now.rings > self.said_at;
+    }
+
+    /// A new sign of life is about to be written.
+    fn saying(&mut self, now: Heard) {
+        self.works = now.rings > self.said_at;
+        self.said_at = now.rings;
+    }
+
+    fn sleep(&self) -> Duration {
+        if self.works { SLOW } else { QUICK }
+    }
+}
+
+fn run(
+    mailbox: &Mailbox,
+    version: &str,
+    handler: &Handler,
+    stop: &AtomicBool,
+    bell: &Bell,
+    mut hold: Option<Hold>,
+) {
     let busy = Arc::new(AtomicUsize::new(0));
-    let start = Instant::now().millis;
-    let (mut said, mut swept) = (start, start);
+    let mut trust = Trust::default();
+    let (mut said, mut watchers) = (Clock::now(), 0);
     while !stop.load(Ordering::SeqCst) {
+        // Read before the look, so a ring while it runs ends the sleep at once.
+        let heard = bell.heard();
+        trust.heard(heard);
         let now = Instant::now().millis;
-        if now.saturating_sub(said) >= ALIVE_EVERY_MS {
-            let _ = mailbox.mark_alive(version, now);
-            said = now;
-        }
-        if now.saturating_sub(swept) >= SWEEP_EVERY_MS {
+        // A watcher that has just begun is tried at once.
+        if said.elapsed() >= SAY_EVERY || heard.watchers != watchers {
+            watchers = heard.watchers;
+            trust.saying(heard);
+            // A folder that went is made again; one that is now a link stays refused.
+            let _ = mailbox.stay_alive(version, now, &mut hold);
             mailbox.sweep(now);
-            swept = now;
+            said = Clock::now();
         }
-        // A folder that went is made again; one that is now a link stays refused.
-        let _ = mailbox.ensure_dirs();
         for id in mailbox.waiting() {
+            // The rest wait until one is done, which rings too.
             if busy.load(Ordering::SeqCst) >= MAX_PARALLEL {
                 break;
             }
@@ -92,10 +142,11 @@ fn run(mailbox: &Mailbox, version: &str, handler: &Handler, stop: &AtomicBool) {
                 Taken::Reply(reply) => {
                     let _ = mailbox.put_reply(&reply);
                 }
-                Taken::Request(request) => work(mailbox, handler, &busy, request),
+                Taken::Request(request) => work(mailbox, handler, &busy, bell, request),
             }
         }
-        std::thread::sleep(TICK);
+        let due = SAY_EVERY.saturating_sub(said.elapsed());
+        bell.wait(heard, trust.sleep().min(due));
     }
     // What the person had selected is not left behind for the next reader.
     mailbox.clear_selection();
@@ -104,16 +155,27 @@ fn run(mailbox: &Mailbox, version: &str, handler: &Handler, stop: &AtomicBool) {
 
 /// Works on one request on a thread of its own, so a long build never holds
 /// up the next request.
-fn work(mailbox: &Mailbox, handler: &Handler, busy: &Arc<AtomicUsize>, request: Request) {
+fn work(
+    mailbox: &Mailbox,
+    handler: &Handler,
+    busy: &Arc<AtomicUsize>,
+    bell: &Bell,
+    request: Request,
+) {
     busy.fetch_add(1, Ordering::SeqCst);
     let id = request.id.clone();
-    let (mailbox_for, handler_for, busy_for) =
-        (mailbox.clone(), Arc::clone(handler), Arc::clone(busy));
+    let (mailbox_for, handler_for, busy_for, bell) = (
+        mailbox.clone(),
+        Arc::clone(handler),
+        Arc::clone(busy),
+        bell.clone(),
+    );
     let started = std::thread::Builder::new()
         .name("kasten-bridge-job".into())
         .spawn(move || {
             answer(&mailbox_for, &handler_for, request);
             busy_for.fetch_sub(1, Ordering::SeqCst);
+            bell.nudge();
         });
     if started.is_err() {
         busy.fetch_sub(1, Ordering::SeqCst);

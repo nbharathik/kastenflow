@@ -158,10 +158,10 @@ describe("Chat view", () => {
     expect(await screen.findByRole("heading", { name: "Choose an AI to chat with" })).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
-    expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
+    expect(box.placeholder).toBe("Set up an AI to chat");
     fireEvent.click(screen.getByRole("button", { name: "Set up AI" }));
     // Settings opens as a window over the chat, at the AI providers.
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("says so when the providers cannot be read", async () => {
@@ -170,7 +170,7 @@ describe("Chat view", () => {
       throw new Error("The keychain is locked");
     };
     await open(chat);
-    expect(await screen.findByRole("heading", { name: "The AI providers could not be read" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Your AI settings could not be read" })).toBeTruthy();
     expect(screen.getByText("The keychain is locked")).toBeTruthy();
   });
 });

@@ -4,17 +4,17 @@
 // handles (Ctrl+K without a selection opens search) fall through.
 
 import { useShell } from "../../../../lib/store";
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
-import { toggleMark } from "@milkdown/kit/prose/commands";
+import { chainCommands, toggleMark } from "@milkdown/kit/prose/commands";
 import { keydownHandler } from "@milkdown/kit/prose/keymap";
 import { NodeSelection, Plugin, PluginKey, type Command } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { applyColor, lastColor } from "../blocks/color";
+import { openPickedDay } from "../blocks/date-mention";
 import { openFormula, pickFormula } from "../blocks/inline-picked";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
 import { flipToggleAt } from "../blocks/folds";
@@ -23,9 +23,14 @@ import { openBlockMenu } from "./block-menu";
 import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selectCurrentBlock, stepBlockSelection } from "./block-nav";
 import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
+import { backspaceBetweenLists } from "./join-lists";
+import { backToCaret, lineBelow, passBlock, passBlocks } from "./pass-blocks";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
 import { upToTitle } from "./leave-top";
+import { emptyLinkField, linkPicked } from "./link-keys";
+import { selectMore } from "./select-page";
 import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine, stopAtColumnEdge } from "./structure-keys";
+import { moveLine } from "../tables/move-keys";
 import { composing } from "../ui/ime";
 
 /** Ctrl+Alt+digit turns the block into Notion's kind for that digit. */
@@ -44,6 +49,12 @@ const DIGITS: Record<string, BlockKind> = {
 const underline: Command = (state, dispatch) => {
   const type = state.schema.marks.underline;
   return type ? toggleMark(type)(state, dispatch) : false;
+};
+
+/** Ctrl+E: the picked words as code. The kit's own takes a link and a colour off them. */
+export const inlineCode: Command = (state, dispatch) => {
+  const type = state.schema.marks.inlineCode;
+  return type && !state.selection.empty ? toggleMark(type)(state, dispatch) : false;
 };
 
 /** Ctrl+Shift+H: the last colour picked, on the selection or what is typed next. */
@@ -78,7 +89,7 @@ function guardSelectedBlock(view: EditorView, event: KeyboardEvent): boolean {
   // A formula or a link picked in a line is no block: Enter opens it, and letters go after it (blocks/inline-picked.ts).
   if (view.state.selection instanceof NodeSelection && view.state.selection.node.isInline) return false;
   if (!pickedBlocks(view.state.selection)) return false;
-  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) return editSelectedBlock(view.state, view.dispatch);
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) return lineBelow(view.state, view.dispatch) || editSelectedBlock(view.state, view.dispatch);
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
@@ -91,27 +102,29 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-u": underline,
     "Mod-Shift-s": run(toggleStrikethroughCommand.key),
     "Mod-Shift-x": run(toggleStrikethroughCommand.key),
-    "Mod-k": (state) => !state.selection.empty && !(state.selection instanceof NodeSelection) && ctx.get(commandsCtx).call(toggleLinkCommand.key),
+    "Mod-e": inlineCode,
+    "Mod-k": () => linkPicked(ctx),
     "Mod-Shift-h": highlight,
     "Mod-d": duplicateSelected,
     "Mod-Alt-t": groupSelected,
     "Mod-Shift-ArrowUp": moveBlock(-1),
     "Mod-Shift-ArrowDown": moveBlock(1),
-    "Alt-Shift-ArrowUp": moveBlock(-1),
-    "Alt-Shift-ArrowDown": moveBlock(1),
-    ArrowUp: (state, dispatch, view) => stepBlockSelection(-1)(state, dispatch, view) || upToTitle(state, dispatch, view),
-    ArrowDown: stepBlockSelection(1),
-    ArrowLeft: pickFormula(-1),
-    ArrowRight: pickFormula(1),
+    "Alt-Shift-ArrowUp": chainCommands(moveLine("row", -1), moveBlock(-1)),
+    "Alt-Shift-ArrowDown": chainCommands(moveLine("row", 1), moveBlock(1)),
+    "Mod-a": selectMore,
+    ArrowUp: (state, dispatch, view) => passBlock(-1)(state, dispatch, view) || stepBlockSelection(-1)(state, dispatch, view) || upToTitle(state, dispatch, view),
+    ArrowDown: (state, dispatch, view) => passBlock(1)(state, dispatch, view) || stepBlockSelection(1)(state, dispatch, view),
+    ArrowLeft: (state, dispatch, view) => pickFormula(-1)(state, dispatch, view) || passBlock(-1, true)(state, dispatch, view),
+    ArrowRight: (state, dispatch, view) => pickFormula(1)(state, dispatch, view) || passBlock(1, true)(state, dispatch, view),
     // With blocks selected, Shift and an arrow grow the selection; in text they select text as usual.
     "Shift-ArrowUp": extendBlockSelection(-1),
     "Shift-ArrowDown": extendBlockSelection(1),
     // In focus mode it is the way out, also with the caret in the text.
-    Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
+    Escape: (state, dispatch, view) => backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
+    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
-    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
+    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || backspaceBetweenLists(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
     Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view) || stopAtColumnEdge("end")(state, dispatch, view),
   };
   for (const [digit, kind] of Object.entries(DIGITS)) map[`Mod-Alt-${digit}`] = turnSelected(kind);
@@ -141,7 +154,7 @@ function leaveFocus(run: boolean): boolean {
   return focusMode;
 }
 
-export const notionKeymap = $prose((ctx) => {
+const keys = $prose((ctx) => {
   let handle: ((view: EditorView, event: KeyboardEvent) => boolean) | null = null;
   return new Plugin({
     key: new PluginKey("KASTEN_NOTION_KEYMAP"),
@@ -162,3 +175,6 @@ export const notionKeymap = $prose((ctx) => {
     },
   });
 });
+
+/** The keys, with what they remember (pass-blocks.ts). */
+export const notionKeymap = [passBlocks, keys, emptyLinkField].flat();

@@ -17,6 +17,8 @@ interface Captured {
   path: string;
   title: string;
   place: string;
+  /** It is to be opened at once, to go on writing. */
+  open?: boolean;
 }
 
 /** How "Back up now" in the tray went. `settle`: there is something only the person can decide, and the window was brought forward for it. */
@@ -34,11 +36,12 @@ export function backedUp({ words, ok, settle }: BackedUp): void {
   if (settle) showBackup();
 }
 
-/** Shows what was captured, with a way to open it. */
+/** Shows what was kept, with a way to open it, or opens it. */
 export function captured(item: Captured): void {
   const { filesChanged, toast, openPath } = useWorkspace.getState();
-  void filesChanged([item.path]);
-  toast(`Captured to ${item.place}`, { label: "Open", run: () => openPath(item.path) });
+  const listed = filesChanged([item.path]);
+  if (item.open) return void Promise.resolve(listed).then(() => openPath(item.path));
+  toast(`Saved to ${item.place}`, { label: "Open", run: () => openPath(item.path) });
 }
 
 export function useDesktopEvents(): void {

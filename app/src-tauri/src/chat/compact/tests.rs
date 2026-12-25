@@ -46,7 +46,7 @@ fn the_estimate_is_about_four_characters_a_token() {
 #[test]
 fn only_results_older_than_the_last_six_rounds_are_left_out() {
     let mut thread = rounds(10);
-    let changed = elide_stale(&mut thread);
+    let changed = elide_stale(&mut thread, KEEP_ROUNDS);
     assert_eq!(changed, 4);
     let left: Vec<_> = thread
         .iter()
@@ -69,9 +69,13 @@ fn only_results_older_than_the_last_six_rounds_are_left_out() {
             .count(),
         10
     );
-    assert_eq!(elide_stale(&mut thread), 0);
+    assert_eq!(elide_stale(&mut thread, KEEP_ROUNDS), 0);
     let mut few = rounds(6);
-    assert_eq!(elide_stale(&mut few), 0, "six rounds are all kept");
+    assert_eq!(
+        elide_stale(&mut few, KEEP_ROUNDS),
+        0,
+        "six rounds are all kept"
+    );
 }
 
 #[test]
@@ -86,7 +90,7 @@ fn only_the_two_newest_pictures_stay_and_the_rest_say_they_were_left_out() {
         }],
     };
     let mut thread: Vec<Message> = (0..4).map(picture).collect();
-    assert_eq!(elide_stale(&mut thread), 2);
+    assert_eq!(elide_stale(&mut thread, KEEP_ROUNDS), 2);
     assert_eq!(thread[2], picture(2));
     assert_eq!(thread[3], picture(3));
     let Message::User(text) = &thread[0] else {
@@ -96,7 +100,11 @@ fn only_the_two_newest_pictures_stay_and_the_rest_say_they_were_left_out() {
         text.starts_with("Look at 0\n[picture “shot0.png” left out to save room"),
         "{text}"
     );
-    assert_eq!(elide_stale(&mut thread), 0, "a second pass changes nothing");
+    assert_eq!(
+        elide_stale(&mut thread, KEEP_ROUNDS),
+        0,
+        "a second pass changes nothing"
+    );
 }
 
 #[test]
@@ -106,7 +114,7 @@ fn a_short_result_is_not_worth_a_marker() {
         thread.push(answer(1));
         thread.push(result(40));
     }
-    assert_eq!(elide_stale(&mut thread), 0);
+    assert_eq!(elide_stale(&mut thread, KEEP_ROUNDS), 0);
 }
 
 #[test]
@@ -117,7 +125,7 @@ fn the_summary_takes_the_older_rounds_place_and_keeps_the_latest_request() {
         thread.push(answer(1));
         thread.push(result(10));
     }
-    let cut = tail_start(&thread).unwrap();
+    let cut = tail_start(&thread, KEEP_ROUNDS).unwrap();
     let summary = summary_message("Did the first thing.", &[], "", &[]);
     replace_older(&mut thread, cut, summary);
     assert_eq!(thread[0], Message::User("First question".into()));
@@ -141,7 +149,7 @@ fn the_harness_own_words_are_never_taken_for_the_persons_request() {
     assert!(asked_by_person(&thread[7]));
     assert!(!asked_by_person(&thread[thread.len() - 1]));
     assert!(!asked_by_person(&summary_message("S", &[], "", &[])));
-    let cut = tail_start(&thread).unwrap();
+    let cut = tail_start(&thread, KEEP_ROUNDS).unwrap();
     replace_older(&mut thread, cut, summary_message("S", &[], "", &[]));
     assert_eq!(thread[2], Message::User("The real question".into()));
 }

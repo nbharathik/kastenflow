@@ -9,6 +9,7 @@ import { NodeSelection, Selection, TextSelection, type Command, type Transaction
 import { rememberColor, type NotionColor } from "../blocks/color";
 import { ridersOf } from "../talk/riders";
 import type { BlockKind, InsertKind } from "./catalog";
+import { joinListsAt } from "./join-lists";
 
 /** The position just after what the last replace step inserted. */
 function insertionEnd(tr: Transaction): number | null {
@@ -103,7 +104,10 @@ export function deleteBlock(pos: number): Command {
     ({ from, to } = ridersOf(state.doc, from, to));
     const tr = state.tr;
     if (from === 0 && to === state.doc.content.size) tr.replaceWith(from, to, state.schema.nodes.paragraph!.create());
-    else tr.deleteRange(from, to);
+    else {
+      tr.deleteRange(from, to);
+      joinListsAt(tr, tr.mapping.map(from));
+    }
     tr.setSelection(Selection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
     dispatch?.(tr.scrollIntoView());
     return true;

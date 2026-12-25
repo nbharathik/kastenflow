@@ -1,15 +1,18 @@
 // The in-browser preview's vault: the samples, or a synthetic vault to check
-// speed with, kept in memory and in this browser's storage. Loaded only in a
-// browser, so the desktop app never parses the preview's code or its files.
+// speed with, kept in memory and in this browser's storage; and the example,
+// which the desktop app shows too, in memory only. The desktop app parses this
+// code and its files only for the example.
 
 import { inDemo } from "../../../demo/flag";
+import { exampleOpen } from "../../../lib/example";
 import type { Connection } from "../vault";
+import { sampleWork, standInsFor } from "./agents-at-work";
 import { bigBoard, bigBoardSize } from "./big-board";
 import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
 import { PREVIEW_KEY } from "./fresh-start";
 import { readStored } from "./stored";
-import { devSources, loadDevSamples, loadSamples } from "./samples";
+import { devSources, loadAnimations, loadDevSamples, loadSamples } from "./samples";
 
 /** The preview's notes in this browser's storage, so edits survive reloads. */
 export const browserStorage: PreviewStorage = {
@@ -42,7 +45,19 @@ export function resetPreview(): void {
   }
 }
 
+/** The example: the samples in memory, with no storage behind them, so nothing written there outlives the window. */
+async function connectExample(): Promise<Connection> {
+  const client = new MemoryVault(await loadSamples()).datedAsWritten();
+  await client.setConfig({ ...(await client.getConfig()), name: "Example" });
+  void leaveDeck();
+  return { client };
+}
+
+/** Loaded later: it needs the store, which waits for this vault. */
+const leaveDeck = async () => (await import("./sample-left")).leaveSampleDeck();
+
 export async function connectPreview(): Promise<Connection> {
+  if (exampleOpen()) return connectExample();
   // `?big=10000` swaps in a synthetic vault, `?blocks=5000` adds a page of that
   // many blocks, `?board=500` a synthetic whiteboard and `?samples=dev` the dev vault's fuller samples, all kept
   // in memory only, to check speed, demo and take screenshots.
@@ -50,9 +65,23 @@ export async function connectPreview(): Promise<Connection> {
   const board = bigBoardSize(location.search);
   const blocks = longPageSize(location.search);
   const dev = new URLSearchParams(location.search).get("samples") === "dev";
-  const samples = dev ? await loadDevSamples() : await loadSamples();
-  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }) : new MemoryVault(samples, browserStorage);
+  // `?samples=dev&week` has a week of work in those samples, for the reviews.
+  const week = dev && new URLSearchParams(location.search).has("week") ? await import("./demo-week") : null;
+  const clock = week && new week.SetClock();
+  const animations = await loadAnimations();
+  const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
+  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage).datedAsWritten();
+  client.atWork = standInsFor(samples);
+  if (!dev) void leaveDeck();
+  // Only the vault that is gone on a reload gets changes nobody made.
+  if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
+  // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
+  for (const [name, text] of animations.files) {
+    const { path } = await client.addAsset(name, new TextEncoder().encode(text));
+    await client.allowAnimation((await client.animation(path)).codeHash);
+  }
+  if (week && clock) await week.liveAWeek(client, clock);
   // `?demo=1.2.2` puts canned stand-ins behind the real screens of the 1.2.2 promo video; its code loads only then.
   if (inDemo()) await (await import("../../../demo")).installDemo(client);
   return { client };

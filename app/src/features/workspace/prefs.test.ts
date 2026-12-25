@@ -59,3 +59,25 @@ describe("page text size", () => {
     expect((await open({ textSize: 18 })).getState().textSize).toBe("normal");
   });
 });
+
+describe("how pages open", () => {
+  it("starts with the usual for what settings saved by 1.2.5 do not have, and keeps what they do", async () => {
+    const prefs = await open({ pageLinksOpen: "stack", peekMode: "side", newTabs: true });
+    expect(prefs.getState()).toMatchObject({ pageLinksOpen: "stack", peekMode: "side", newTabs: true, sidebarOpens: null, projectOverview: "panel", openButton: true });
+  });
+
+  it("takes the usual for a value it does not know", async () => {
+    const prefs = await open({ sidebarOpens: "sideways", projectOverview: "attic", openButton: "no" });
+    expect(prefs.getState()).toMatchObject({ sidebarOpens: null, projectOverview: "panel", openButton: true });
+  });
+});
+
+describe("pages that may belong here", () => {
+  it("are offered unless somebody turned them off, whatever else was saved", async () => {
+    for (const [saved, on] of [[undefined, true], [{ font: "serif" }, true], [{ comeBack: "no" }, true], [{ comeBack: false }, false]] as const) {
+      vi.resetModules();
+      localStorage.clear();
+      expect((await open(saved)).getState().comeBack).toBe(on);
+    }
+  });
+});

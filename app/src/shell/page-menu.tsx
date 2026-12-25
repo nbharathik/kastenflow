@@ -8,6 +8,8 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { organiseItems } from "../features/organise/menu";
+import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
@@ -17,6 +19,7 @@ import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
+import { openInOwnWindow } from "../features/workspace/own-window";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
 import { foldKey, foldProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
@@ -31,6 +34,8 @@ import { pageMenuItems } from "../plugins/contributions";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import type { MenuEntry, MenuItem } from "./menu-types";
+import { languageRows } from "./page-language";
+import { opensEntry } from "./PageOpens";
 import { PageStyle } from "./PageStyle";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -43,10 +48,10 @@ export interface PageMenuState {
   smartPage?: boolean;
   /** The page is a talk (`layout: talk`), with its slides beside it. */
   talk?: boolean;
+  /** The language the page says it is in; undefined for a page that is not open. */
+  language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
-  /** Opens "Open links from this page in…". */
-  chooseOpens: () => void;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -57,7 +62,9 @@ export const PALETTE_IDS: Record<string, string> = {
   "New tab": "new-tab",
   "Split view": "split",
   "Side peek": "peek-page",
-  "Open links from this page in…": "page-opens",
+  "Own window": "own-window",
+  "Opens in": "page-opens",
+  "Pages inside open in": "page-opens",
   "Publish to the web…": "publish",
   "Published on the web…": "publish",
   Duplicate: "duplicate",
@@ -95,14 +102,24 @@ export const PALETTE_IDS: Record<string, string> = {
   "Change the template for new pages…": "project-template",
   "New pages start blank": "project-template",
   "Save as a setup…": "save-project-setup",
+  "Tidy this project…": "project-tidy",
+  "Organise with AI…": "project-organise",
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Use as an AI skill": "page-skill",
+  "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
 };
+
+/** Has the assistant follow this page, or no longer; the skills' code loads when it is used. */
+function skillItem(note: NoteMeta): MenuItem {
+  const skill = hasSkillTag(note);
+  return { label: skill ? "Stop using as a skill" : "Use as an AI skill", icon: icon("wand"), onSelect: () => toggleSkill(note) };
+}
 
 const smartFlows = () => import("../features/smart/author/flows");
 
@@ -142,6 +159,8 @@ export async function mapPage(note: NoteMeta): Promise<void> {
 function withKeys(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
     if (entry === "divider" || !("label" in entry)) return entry;
+    // A list with a command of its own opens as a whole: its rows are that command's choices.
+    if ("submenu" in entry && PALETTE_IDS[entry.label]) return entry;
     if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
     const command = PALETTE_IDS[entry.label];
     return command && !entry.hint && !entry.command ? { ...entry, command } : entry;
@@ -154,7 +173,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -184,6 +203,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
         ]
       : []),
     { label: hasMap ? "Open mind map" : "Mind map from this page", icon: icon("board"), onSelect: () => void mapPage(note) },
+    ...languageRows(note.path, language, icon("globe")),
     // Off unless turned on: pages then tint what an agent wrote today, with Keep and Undo on hover.
     { label: "Tint what agents wrote", icon: icon("agent"), checked: agentTint, onSelect: () => usePrefs.getState().set({ agentTint: !agentTint }) },
   ];
@@ -214,13 +234,13 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
-    "divider",
-    { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
+    ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
   ];
 
   return [
     { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
     { label: "Open in", icon: icon("open"), submenu: opens },
+    opensEntry(note),
     publishItem(note, icon("globe")),
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
@@ -228,9 +248,10 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

@@ -17,10 +17,13 @@ const WORDS: Record<string, string> = {
   "off-slide": "things off the slide",
   overlap: "things that overlap",
   "pptx-unsafe": "PowerPoint",
+  "slide-title": "titles of slides",
   "step-orphan": "steps",
+  "table-header": "header rows of tables",
   "text-overflow": "text that does not fit",
   unreachable: "web addresses",
   "unresolved-citation": "citations",
+  "video-captions": "captions of videos",
   "word-count": "slides with much text",
 };
 

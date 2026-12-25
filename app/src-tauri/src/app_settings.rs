@@ -78,6 +78,11 @@ pub struct AppSettings {
     pub extension: Option<bool>,
     /// The port that door listens on, when changed from the default.
     pub extension_port: Option<u16>,
+    /// The terminal is on (the default): the person's own agents and shell on the vault.
+    pub terminal: Option<bool>,
+    /// The vaults the person let agents work in from the terminal, by folder,
+    /// with the version of the terms they said yes to (`terminal::agree`).
+    pub terminal_agreed: BTreeMap<String, u32>,
 }
 
 /// The settings of a damaged file that still read, each on its own: one bad
@@ -195,6 +200,11 @@ impl AppSettings {
     /// Whether the browser extension may reach Kasten: off until turned on.
     pub fn extension_on(&self) -> bool {
         self.extension.unwrap_or(false)
+    }
+
+    /// Whether the terminal may open: on until the person turns it off.
+    pub fn terminal_on(&self) -> bool {
+        self.terminal.unwrap_or(true)
     }
 
     /// The port the extension's door listens on.

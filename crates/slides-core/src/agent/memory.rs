@@ -53,6 +53,14 @@ pub struct MemoryStore {
     pub generator_answers: std::collections::VecDeque<StoreResult<GeneratorDrawn>>,
     /// The programs it was asked to run, in order.
     pub generated: Vec<GeneratorJob>,
+    /// What `run_animation` answers with, one for each call in order; without any, running one is not available.
+    pub animation_answers: std::collections::VecDeque<StoreResult<super::AnimationRan>>,
+    /// The animations it was asked to run, in order.
+    pub animated: Vec<super::AnimationJob>,
+    /// What `animation` answers with, by path.
+    pub animations: BTreeMap<String, super::AnimationFacts>,
+    /// The picture `hold_asset` was given, until the next save.
+    held: Option<(String, Vec<u8>)>,
     /// The pictures `diagram_picture` answers with, by the diagram's path (such as `projects/talk/flow.drawio`).
     pub diagrams: BTreeMap<String, Vec<u8>>,
     /// The scripts and notes saved beside each deck: deck name, then file name, then text.
@@ -143,6 +151,9 @@ impl Store for MemoryStore {
             self.decks.insert(copy.clone(), text.to_owned());
             return Ok(Saved::Conflict { copy, current });
         }
+        if let Some((path, bytes)) = self.held.take() {
+            self.assets.insert(path, bytes);
+        }
         self.decks.insert(name.to_owned(), text.to_owned());
         self.note(name, text);
         Ok(Saved::Written(self.text_of(name)?))
@@ -205,9 +216,29 @@ impl Store for MemoryStore {
         }
     }
 
+    fn hold_asset(&mut self, name: &str, bytes: &[u8]) -> StoreResult<String> {
+        let path = format!("assets/{}-{name}", self.assets.len() + 1);
+        self.held = Some((path.clone(), bytes.to_vec()));
+        Ok(path)
+    }
+
+    fn animation(&mut self, path: &str) -> Option<super::AnimationFacts> {
+        self.animations.get(path).cloned()
+    }
+
+    fn run_animation(&mut self, job: &super::AnimationJob) -> StoreResult<super::AnimationRan> {
+        self.animated.push(job.clone());
+        self.animation_answers.pop_front().unwrap_or_else(|| {
+            Err(StoreError::Unavailable(
+                "Running an animation is not available in this build.".to_owned(),
+            ))
+        })
+    }
+
     fn read_asset(&mut self, path: &str) -> StoreResult<Vec<u8>> {
-        self.assets
-            .get(path)
+        let held = self.held.iter().find(|(at, _)| at == path);
+        held.map(|(_, bytes)| bytes)
+            .or_else(|| self.assets.get(path))
             .cloned()
             .ok_or_else(|| StoreError::NotFound(format!("There is no picture `{path}`.")))
     }
@@ -236,6 +267,15 @@ impl Store for MemoryStore {
         self.picture.clone().ok_or_else(|| {
             StoreError::Unavailable("Drawing a slide is not available in this build.".to_owned())
         })
+    }
+
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        match self.picture {
+            Some(_) => self.draw(deck, Draw::Grid),
+            None => Err(StoreError::Unavailable(
+                "Drawing is not available.".to_owned(),
+            )),
+        }
     }
 
     fn draw_compare(&mut self, compare: &Compare) -> StoreResult<Drawn> {

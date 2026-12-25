@@ -7,9 +7,11 @@ use crate::common;
 use std::fs;
 
 use common::{NOW, TempVault, dev_vault};
+#[cfg(unix)]
+use kasten_core::Instant;
 use kasten_core::backup::BackUpNow;
 use kasten_core::history::Actor;
-use kasten_core::{Instant, Kasten, QUIET_MS, WhileAway};
+use kasten_core::{Kasten, QUIET_MS, WhileAway};
 
 const PAGE: &str = "library/zettelkasten-method.md";
 
@@ -193,7 +195,10 @@ fn without_a_watcher_changes_are_found_by_looking() {
 #[test]
 fn back_up_now_says_when_the_newest_changes_could_not_go_into_history() {
     let (_t, k) = open();
-    let remote = k.root().with_extension("remote");
+    // Beside the vault, by the name a person would write: the vault's own may
+    // start with the marks Windows also puts before a network share.
+    let name = k.root().file_name().unwrap();
+    let remote = std::env::temp_dir().join(name).with_extension("remote");
     git2::Repository::init_bare(&remote).unwrap();
     let url = remote.display().to_string();
     k.update_config(|config| {
@@ -217,4 +222,41 @@ fn back_up_now_says_when_the_newest_changes_could_not_go_into_history() {
     fs::rename(&kept, &objects).unwrap();
     assert!(k.back_up_now(NOW.millis).is_ok());
     fs::remove_dir_all(remote).unwrap();
+}
+
+#[test]
+fn undoing_a_change_never_takes_away_what_another_program_wrote_just_before() {
+    let (_t, k) = open();
+    let new = "library/from-outside.md";
+    let (old, text) = (
+        PAGE,
+        "---\ntitle: From outside\ntags: [idea]\n---\nMy own words.\n",
+    );
+    let before = fs::read_to_string(k.root().join(old)).unwrap();
+    let edited = format!("{before}\nA line written in another editor.\n");
+    fs::write(k.root().join(new), text).unwrap();
+    fs::write(k.root().join(old), &edited).unwrap();
+    k.outside_changes(&[new.to_owned(), old.to_owned()], NOW.millis);
+
+    // At once, long before the quiet spell of the outside change is over.
+    let paths = [new.to_owned(), old.to_owned()];
+    k.add_tag_to_many(&Actor::Human, &paths, "idea-two", NOW)
+        .unwrap();
+    let entry = k.log(None, 1).unwrap().remove(0);
+    assert!(!entry.summary.starts_with("external"), "{}", entry.summary);
+    let undone = k.undo_commit(&entry.id, NOW).unwrap();
+    assert!(undone.conflict.is_none(), "{:?}", undone.conflict);
+    assert_eq!(fs::read_to_string(k.root().join(new)).unwrap(), text);
+    assert_eq!(fs::read_to_string(k.root().join(old)).unwrap(), edited);
+
+    // Nobody is told of changes: they are looked for before a change is made.
+    k.set_watching(false);
+    let quiet = "library/unseen.md";
+    fs::write(k.root().join(quiet), text).unwrap();
+    k.reindex().unwrap();
+    k.add_tag_to_many(&Actor::Human, &[quiet.to_owned()], "idea-two", NOW)
+        .unwrap();
+    let entry = k.log(None, 1).unwrap().remove(0);
+    k.undo_commit(&entry.id, NOW).unwrap();
+    assert_eq!(fs::read_to_string(k.root().join(quiet)).unwrap(), text);
 }

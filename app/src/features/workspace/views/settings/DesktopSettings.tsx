@@ -1,4 +1,4 @@
-// Settings → Capture and notifications: closing the window keeps Kasten running in the tray,
+// Settings → Quick note and notifications: closing the window keeps Kasten running in the tray,
 // the quick capture shortcut, notifications while in the background, and
 // reminders of to-dos with an hour.
 
@@ -28,7 +28,7 @@ export function DesktopSettings() {
 
   if (!desktop) {
     return (
-      <Group title="Capture and notifications">
+      <Group title="Quick note and notifications">
         <Row id="desktop.about">
           <span className="text-13 text-muted">Needs the desktop app</span>
         </Row>
@@ -43,14 +43,14 @@ export function DesktopSettings() {
     setCaptureShortcut(value).then(
       (now) => {
         setShortcut(now);
-        toast(`Quick capture is now ${now.label}`);
+        toast(`The quick note shortcut is now ${now.label}`);
       },
       (err: unknown) => toast(message(err), "failed"),
     );
   };
 
   return (
-    <Group title="Capture and notifications">
+    <Group title="Quick note and notifications">
       {prefs && !prefs.mac && <Switch id="desktop.keepRunning" usual checked={prefs.keepRunning} onChange={(keepRunning) => change({ keepRunning })} />}
       {shortcut && (
         <Row
@@ -67,7 +67,7 @@ export function DesktopSettings() {
             <div className="flex items-center gap-1.5">
               <Button
                 className="min-w-[120px] font-mono"
-                aria-label={recording ? "Press the new shortcut" : `Change the quick capture shortcut, now ${shortcut.label}`}
+                aria-label={recording ? "Press the new shortcut" : `Change the quick note shortcut, now ${shortcut.label}`}
                 onClick={() => setRecording(true)}
                 onBlur={() => setRecording(false)}
                 onKeyDown={(event) => {

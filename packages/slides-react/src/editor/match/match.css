@@ -1,0 +1,127 @@
+/* The list of what steps out of the deck's look, at the side of the slide. */
+
+.ks-match {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ks-match > .ks-segmented {
+  align-self: flex-start;
+}
+.ks-match-note {
+  margin: 0;
+  color: var(--ks-muted);
+}
+.ks-match-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.ks-match-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ks-muted);
+}
+.ks-match-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 4px;
+  border-radius: var(--ks-radius);
+}
+.ks-match-item:hover {
+  background: var(--ks-hover);
+}
+.ks-match-item:focus {
+  outline: none;
+}
+.ks-match-item:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -1px;
+}
+.ks-match-item > input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--ks-accent);
+}
+.ks-match-item.is-level-2 {
+  padding-left: 24px;
+}
+.ks-match-item.is-level-3 {
+  padding-left: 48px;
+}
+.ks-match-item > .ks-text-btn {
+  flex: none;
+}
+.ks-match-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0;
+  text-align: left;
+}
+.ks-match-what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ks-match-change {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ks-match-change > svg {
+  flex: none;
+  color: var(--ks-muted);
+}
+.ks-match-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ks-match-value,
+.ks-match-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-match-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--ks-radius);
+  box-shadow: inset 0 0 0 1px var(--ks-line-strong);
+}
+.ks-match-small {
+  font-size: 12px;
+  color: var(--ks-muted);
+}
+.ks-match-thumb {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--ks-radius);
+  box-shadow: 0 0 0 1px var(--ks-line-strong);
+}
+
+/* A long list scrolls between the title and the buttons, which stay in view. */
+.ks-dialog:has(.ks-match) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ks-dialog:has(.ks-match) > .ks-dialog-body {
+  min-height: 0;
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow: auto;
+}

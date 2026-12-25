@@ -26,6 +26,7 @@ import { HeadNote, PresenterHead } from "./PresenterHead.tsx";
 import { NextPanel } from "./PresenterPanels.tsx";
 import { target, usePresenterKeys } from "./presenter-keys.ts";
 import { PvIcon } from "./PvIcon.tsx";
+import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { ShowLook } from "./show-look.ts";
 import { SlideNow } from "./SlideNow.tsx";
 import { SpokenNotes } from "./SpokenNotes.tsx";
@@ -91,6 +92,9 @@ export interface PresenterProps {
   asked?: number;
   /** Where rehearsals are kept. With it the view can time a run-through; without it there are no rehearsal controls. */
   rehearsal?: RehearsalSetup;
+  /** How the recording of the person's voice stands, and how to ask for something of it; without them there is no switch for it. */
+  voice?: VoiceNow | null;
+  onVoice?: (ask: VoiceAsk) => void;
   /** Where the timer is kept, for a view that is made again in the middle of the talk. */
   kept?: KeptTalk;
   /** Something the presenter should know about the deck, said once and put away with a click. */
@@ -113,7 +117,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
 }
 
 export function Presenter(props: PresenterProps): JSX.Element {
-  const { deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, kept, note, onNoteRead, ink, media, animations } = props;
+  const { deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, voice, onVoice, kept, note, onNoteRead, ink, media, animations } = props;
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -163,6 +167,12 @@ export function Presenter(props: PresenterProps): JSX.Element {
 
   const running = rehearsing?.phase === "running" || rehearsing?.phase === "paused";
   const finish = rehearsing?.finish;
+  // The recording waits while the run does, and ends with it.
+  const phase = rehearsing?.phase;
+  const voiced = voice?.on === true;
+  useEffect(() => {
+    if (voiced) onVoice?.(phase === "paused" ? "pause" : phase === "running" ? "resume" : "off");
+  }, [phase, voiced, onVoice]);
   useEffect(() => {
     if (over) finish?.();
   }, [over, finish]);
@@ -324,7 +334,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
         rehearsal={
           rehearsing && running ? (
             <LaterPart on={[slideId]}>
-              <RehearsalBar rehearsing={rehearsing} />
+              <RehearsalBar rehearsing={rehearsing} voice={voice} onVoice={onVoice} />
             </LaterPart>
           ) : null
         }

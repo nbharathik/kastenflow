@@ -90,9 +90,11 @@ node scripts/build-site.mjs <owner>/<repository> --no-demo
 Leave out `--no-demo` to build the browser demo into `_site/demo/` too.
 
 The product pictures on the website and in this README come from the
-browser preview. `scripts/product-shots.mjs` takes them in light and dark
-and says at its top how to build the preview and turn them into WebP;
-`scripts/screenshots.mjs` takes a before and after of every view when you
+browser preview. `node scripts/product-shots.mjs` takes them all, light and
+dark, and writes them where they belong. `node scripts/site-live.mjs` makes
+what runs on the website (the small talk in `site/talk` and one animation),
+its pictures and the card for links. Each says at its top what to build
+first. `scripts/screenshots.mjs` takes a before and after of every view when you
 change how something looks.
 
 ## How the code is laid out

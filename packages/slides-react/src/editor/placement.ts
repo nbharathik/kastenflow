@@ -158,6 +158,12 @@ function wideBoxFor(size: Size, least: Size, obstacles: readonly Box[], slide: S
   return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
 }
 
+/** The largest free place for something that takes what room there is (words, a table), in line with the title; null when none is as large as `least`. */
+export function freePlace(on: PlaceOn, least: { w: number; h: number }): Box | null {
+  const title = titleBox(on);
+  return wideBoxFor(on.size, least, inTheWay(on, true), on.size, title) ?? wideBoxFor(on.size, least, inTheWay(on, false), on.size, title);
+}
+
 /** Over the middle of the slide: not exactly over something that starts in the same place, or it would be hidden behind it. */
 function middleBox(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }): Box {
   const scale = Math.min(1, slide.w / size.w, slide.h / size.h);
@@ -254,6 +260,29 @@ function slotFor(on: PlaceOn, element: Element): "picture" | "text" | "code" | n
   return kind === "body" || (kind === "text" && /^text\d*$/.test(element.placeholder ?? "")) ? "text" : null;
 }
 
+/** The empty slot for words, pictures or code at a point of the slide, when nothing lies over it there. */
+export function slotAt(on: PlaceOn, at: { x: number; y: number }): Element | undefined {
+  const top = on.elements.findLast((element) => {
+    const box = boxIn(on.theme, on.layout, element);
+    return box !== null && at.x >= box.x && at.x <= box.x + box.w && at.y >= box.y && at.y <= box.y + box.h;
+  });
+  return top && slotFor(on, top) !== null ? top : undefined;
+}
+
+/** The empty slots whose prompt would show behind or through something put at `box`. The title is not one: its place stays. */
+export function promptsUnder(on: PlaceOn, box: Box): Element[] {
+  return on.elements.filter((element) => {
+    const own = slotFor(on, element) === null ? null : boxOf(on.theme, on.layout, element);
+    return own !== null && crosses(promptBox(on, element, own), box);
+  });
+}
+
+/** Where the prompt of an empty slot is drawn: all of a place for a picture, the words of a place for words. */
+function promptBox(on: PlaceOn, element: Element, box: Box): Box {
+  const slot = placeholderOf(on.theme, on.layout, element);
+  return element.type === "image" ? box : wordsBox(on.theme, box, { paragraphs: [{ runs: [{ t: slot?.prompt ?? "" }] }] }, slot ?? {});
+}
+
 const ORDER = { picture: ["picture", "text"], block: ["picture", "text", "code"], code: ["code", "text", "picture"], none: [] } as const;
 
 /** The empty slot a new thing takes: the one picked, else the first that suits it. */
@@ -276,7 +305,7 @@ function inTheWay(on: PlaceOn, prompts: boolean): Box[] {
     if (element.placeholder === "title") return [box];
     if (isEmptyPrompt(element)) {
       if (!prompts) return [];
-      return [element.type === "image" ? box : wordsBox(on.theme, box, { paragraphs: [{ runs: [{ t: slot?.prompt ?? "" }] }] }, slot ?? {})];
+      return [promptBox(on, element, box)];
     }
     if (element.type === "text" && slot && !element.style) return [wordsBox(on.theme, box, element.text, slot)];
     return box.w * box.h < BACKGROUND * on.size.w * on.size.h ? [box] : [];

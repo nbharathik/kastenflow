@@ -8,13 +8,17 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { addColumn, canBeColumns, columnAt, MAX_COLUMNS, removeColumn, turnIntoColumns, withoutColumnsAt } from "../columns/edit";
 import { setColumnsRatio } from "../columns/ops";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
+import { takesAnimations } from "../blocks/animation-block";
 import type { Rect } from "../ui/dom";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
 import { closesWith } from "../ui/close-with-editor";
+import { animateText } from "./animate";
+import { viewFromBlocks } from "../pick-links/plugin";
 import { colorBlocks, deleteBlock, duplicateBlock, kindOfNode } from "./block-ops";
 import { blocksIn, type BlocksAt } from "./block-range";
 import { BLOCK_CHOICES, TURN_INTO, type BlockKind } from "./catalog";
 import { headingNumber } from "../page-handle";
+import { turnIntoLinks } from "../pages-view/ops";
 import { tableMenuItems } from "../tables";
 import { blockAskerFor, spotOf } from "./block-ask";
 import { locationCopierFor } from "./location-link";
@@ -82,6 +86,12 @@ export function turnBlocks(view: EditorView, range: BlocksAt, kind: BlockKind): 
   return true;
 }
 
+/** "Put in a view", for blocks that are links to pages and nothing else. */
+function viewItem(view: EditorView, pos: number, several: boolean): MenuItem[] {
+  const put = viewFromBlocks(view, pos, several);
+  return put ? [{ key: "put-in-view", label: "Put in a view", icon: "icon:list", onPick: put }] : [];
+}
+
 /** "Turn into columns" for blocks of the page; for a block in a column, or the columns themselves, what can be done to them. */
 function columnItems(view: EditorView, range: BlocksAt): MenuItem[] {
   const { doc } = view.state;
@@ -112,6 +122,7 @@ function rangeSections(view: EditorView, range: BlocksAt): MenuSection[] {
   if (blocksIn(state.doc, range).some(hasText)) {
     first.push({ key: "color", label: "Colour", icon: "icon:palette", submenu: () => colorSections((mark, color) => colorBlockRange(view, range, mark, color)) });
   }
+  first.unshift(...viewItem(view, range.from, true));
   if (canGroup(state, range)) first.push({ key: "group", label: "Group into toggle", icon: "icon:toggle", hint: "Ctrl+Alt+T", keys: ["Mod-Alt-t"], onPick: () => groupIntoToggle(range)(view.state, view.dispatch) });
   return [
     { items: first },
@@ -134,13 +145,14 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
     const choice = BLOCK_CHOICES.find((c) => c.key === kind)!;
     return { key: kind, label: choice.label, icon: choice.icon, boxed: true, active: kind === current, onPick: () => turnBlockInto(view, pos, kind) };
   });
-  const first: MenuItem[] = [];
+  const first: MenuItem[] = viewItem(view, pos, false);
   if (current !== null) first.push({ key: "turn-into", label: "Turn into", icon: "icon:refresh", submenu: () => [{ items: turnItems }] });
   first.push(...columnItems(view, { from: pos, to: pos + node.nodeSize, count: 1 }));
   const copy = locationCopierFor(view);
   if (copy && node.type.name === "heading" && node.textContent.trim() !== "") {
     first.push({ key: "copy-location", label: "Copy link to this location", icon: "icon:link", onPick: () => copy({ text: node.textContent.trim(), nth: headingNumber(view.state.doc, pos) }) });
   }
+  if (node.type.name === "pages_view") first.push({ key: "plain-links", label: "Turn into a list of links", icon: "icon:list", onPick: () => turnIntoLinks(view, pos) });
   if (node.type.name === "table") first.push(...tableMenuItems(view, pos, node));
   if (hasText(node)) {
     first.push({
@@ -162,6 +174,9 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
         if (spot) ask(spot);
       },
     });
+  }
+  if (takesAnimations(view) && node.textContent.trim() !== "") {
+    first.push({ key: "animate", label: "Animate this", icon: "icon:zap", onPick: () => animateText(view, pos, pos + node.nodeSize) });
   }
   return [
     { items: first },

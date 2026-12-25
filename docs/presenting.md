@@ -14,6 +14,7 @@ in [Slides](guide.md#slides).
 - [The presenter view](#the-presenter-view)
 - [Questions, and the end of the talk](#questions-and-the-end-of-the-talk)
 - [Rehearse](#rehearse)
+- [A talk with your voice](#a-talk-with-your-voice)
 - [If something goes wrong](#if-something-goes-wrong)
 
 ## Write a talk
@@ -69,7 +70,19 @@ view; press **M** in the show for your notes.
 
 - **A show starts at once.** If a picture is missing, or a page that a slide links to
   is gone, a line at the top of the presenter view says so, where the audience does
-  not see it. To look before the talk, choose **Tools → Check before presenting…**.
+  not see it.
+- **Before the talk:** **Tools → Check before presenting…** opens the panel **Before
+  you present**. It lists what the audience would notice: text too small for the back
+  row, words that do not fit, missing pictures and descriptions, broken links, empty
+  boxes and more. It keeps up while you work, and leaves out hidden slides. Open a
+  line to see its slides. **Show** goes there, **Fix** puts right what is safe to
+  change (Undo takes it back), and **Leave it** stops listing it for this deck on
+  this computer. The panel also says about how long the talk takes, from your last
+  rehearsal or as a guess. Web addresses are tried only when you press **Look**.
+- **See it as others will:** **View → See it as…** shows the slide in greyscale, with
+  green-blind or red-blind eyes, on a pale projector or from the back row. It changes
+  only what you see while you edit, never the deck, the show or an export. The chip
+  above the slide turns it off.
 - **On a call:** **In a window, for a call** keeps the show in the KastenFlow window,
   so that you can share that one window. Your notes are in the presenter view beside
   it, which the others do not see.
@@ -119,7 +132,7 @@ which window is in front.
 | Home and End | First and last slide |
 | O or G | All the slides. Type some words to find one, then Enter |
 | 1 2 … then Enter | Go to a slide by its number, or to the nearest one there is |
-| B or . | Black screen |
+| B or . | Black screen (a video waits until the slide is back) |
 | W or , | White screen |
 | L | Laser pointer |
 | R | Play the slide's animations again (Shift+R in the presenter view) |
@@ -242,6 +255,26 @@ slide and step. Talk the deck through; nothing moves on by itself. **Pause**, **
 and against your last run. A run you keep is the plan for the time in the next talk, and
 the foot of the slide list in the editor says how long the talk is ("About 9 minutes").
 Press that to see the runs. They stay on this computer.
+
+## A talk with your voice
+
+Turn on **Record my voice** while you rehearse, and what you say is kept for each slide. The
+switch is off each time you start. A bar beside it moves with the microphone, so you see that
+it hears you, and **Record this slide again** forgets what you said on the slide in front of you
+and starts it afresh.
+
+**Your voice…** (Slideshow, Options, or the palette) lists the slides with the length of each
+sound. Play one, record one slide again, choose a sound file from your computer, or remove it.
+The sounds are files in your vault and nothing is sent anywhere; an old recording stays in the
+vault's history.
+
+Export the deck as a **web page** to share the talk. The page asks whether to play it with your
+voice, plays each sound with its slide, shows the steps when you clicked them and moves on when
+the sound ends. A slide without a recording stays for five seconds. Leave **Your voice in the
+page** off to share only the slides.
+
+Recording works in KastenFlow on Windows. On a Mac and on Linux KastenFlow has no access to the microphone:
+record with another app and choose the file for its slide.
 
 ## If something goes wrong
 

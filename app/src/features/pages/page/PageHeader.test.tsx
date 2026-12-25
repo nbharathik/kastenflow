@@ -23,6 +23,12 @@ describe("PageHeader", () => {
   });
 });
 
+it("names the page in a level-one heading", () => {
+  render(<PageHeader meta={{ title: "Packing", icon: "", cover: "" }} onChange={() => {}} onEnterBody={() => {}} />);
+  const heading = screen.getByRole("heading", { level: 1, name: "Packing" });
+  expect(heading.contains(screen.getByRole("textbox", { name: "Page title" }))).toBe(true);
+});
+
 describe("a new page's title", () => {
   it("takes the focus as the page opens, not each time its tab is shown again", () => {
     const tab = (mode: "visible" | "hidden") => (
@@ -37,6 +43,22 @@ describe("a new page's title", () => {
     view.rerender(tab("hidden"));
     view.rerender(tab("visible"));
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("the words above the title", () => {
+  it("say what each does, and Customize layout opens at its button and says so", () => {
+    const props = { meta: { title: "Plans", icon: "", cover: "" }, onChange: () => {}, onEnterBody: () => {}, onAddProperty: () => {} };
+    render(<PageHeader {...props} customize={(_anchor, onClose) => <button onClick={onClose}>Done</button>} />);
+    const words = [...document.querySelectorAll(".kasten-page-controls button")].map((b) => b.textContent?.trim());
+    expect(words).toEqual(["Add icon", "Add cover", "Add property", "Customize layout"]);
+    const button = screen.getByRole("button", { name: "Customize layout" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    // The words stay while the popup is open, wherever the pointer is.
+    expect(document.querySelector(".kasten-page-controls")!.classList.contains("is-open")).toBe(true);
+    fireEvent.click(screen.getByText("Done"));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 });
 

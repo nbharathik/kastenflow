@@ -73,6 +73,8 @@ describe("links", () => {
       "list",
     ]);
     expect(first('![0.50](a.png "Caption")')).toEqual({ type: "figure", picture: { from: "vault", path: "a.png" }, alt: "", caption: "Caption", scale: 0.5 });
+    expect(first("![A ball|0.75](ball.animation.svg)")).toMatchObject({ type: "figure", alt: "A ball", scale: 0.75 });
+    expect(first("![A ball|0.75](ball.png)")).toMatchObject({ type: "figure", alt: "A ball|0.75", scale: 1 });
     expect(first("![[photo.png]]")).toMatchObject({ type: "figure", picture: { path: "assets/photo.png" } });
     expect(first("![[scan.pdf]]").type).toBe("paragraph");
     expect(first("![[talk.deck]]")).toMatchObject({ type: "embed", target: { kind: "deck" } });
@@ -119,6 +121,18 @@ describe("blocks Markdown has no words for", () => {
     expect(row[0]).toMatchObject({ type: "columns", widths: [40, 60], columns: [[{ type: "paragraph" }], [{ type: "paragraph" }]] });
     expect(row).toHaveLength(2);
     expect(page("<!-- columns -->\n\nNever closed").blocks.map((b) => b.type)).toEqual(["raw", "paragraph"]);
+  });
+
+  it("reads a view of pages as its name and its list, wherever a page's own blocks are", () => {
+    const view = '<!-- view gallery {"name":"Reading","later":1} -->\n\n- [[Page one]]\n- [[a/plan.md|Plan]] words\n\n<!-- /view -->';
+    for (const text of [view, view.replace(/\n\n/g, "\n")]) {
+      expect(page(text).blocks).toMatchObject([{ type: "paragraph", children: [{ type: "strong", children: [{ text: "Reading" }] }] }, { type: "list", items: [{}, {}] }]);
+    }
+    expect(page(`<details>\n<summary>T</summary>\n\n${view}\n\n</details>`).blocks[0]).toMatchObject({ children: [{ type: "paragraph" }, { type: "list" }] });
+    expect(page("<!-- view list -->\n\n<!-- /view -->").blocks).toEqual([]);
+    // Not a view: nothing written is left out.
+    expect(page(view.replace("<!-- /view -->", "")).blocks.map((b) => b.type)).toEqual(["raw", "list"]);
+    expect(page("<!-- view list -->\n\nWords\n\n<!-- /view -->").blocks.map((b) => b.type)).toEqual(["raw", "paragraph", "raw"]);
   });
 
   it("reads the app's colours and underline, and shows other HTML as it is", () => {

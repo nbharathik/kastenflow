@@ -1,6 +1,8 @@
 // What a paste does with what the clipboard holds, whichever way it was read (a paste event, or the menu's asking the browser):
 //   blocks or slides Kasten copied    go on the slide, or after the slide, as a copy does
-//   a picture                         a picture on the slide, where the pointer is
+//   blocks copied from a page         what they are (a table, a formula, words), which remembers the page; Paste in place keeps the words
+//   a table and nothing else          a table; Paste in place keeps the words
+//   a picture                         the empty picture slot, else a picture on the slide, where the pointer is
 //   words, or the words of HTML       a text box there, or the words of the empty slot that is picked
 //   one web address                   an embed there (a video's player for a video site); Paste in place keeps the words
 // With the pointer not over the slide they go where `placement.ts` finds a place: an empty slot that suits, else the free place.
@@ -9,11 +11,15 @@ import { singleLinkOf } from "../../embed/embed-url.ts";
 import { pointerOf } from "../canvas/pointer.ts";
 import { insertImageFiles } from "../commands/insert.ts";
 import type { CommandContext } from "../commands/types.ts";
-import { insertComposite } from "../insert-composite.ts";
+import { putBlocks } from "../from-page/put.ts";
+import { insertComposite, shownSlide } from "../insert-composite.ts";
+import { slotToFill } from "../placement.ts";
+import { insertTable } from "../table/new-table.ts";
 import { type ClipContents, picturesOfHtml, wordsOfHtml } from "./format.ts";
 import { pasteWords } from "./paste-words.ts";
 import { placeFor } from "./place.ts";
-import { cellsFromContents } from "./table.ts";
+import { cellsFromContents, newTableFrom } from "./table.ts";
+import { tooLong } from "./too-long.ts";
 
 export interface PasteOptions {
   /** Keep the place the blocks were copied from (Paste in place), instead of stepping from it. */
@@ -45,9 +51,22 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
     return;
   }
   const at = pointerOf(ui).slidePoint() ?? undefined;
+  // A lone web address is an embed below, wherever it was copied.
+  if (contents.blocks && !options.inPlace && singleLinkOf(contents.text.trim()) === null) {
+    await putBlocks(session, contents.blocks, at);
+    return;
+  }
+  // Before the pictures: a spreadsheet puts a picture of the cells on the clipboard too.
+  const cells = options.inPlace ? null : newTableFrom(contents);
+  if (cells) {
+    if (!tooLong(session, contents.text)) insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at });
+    return;
+  }
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);
   if (pictures.length > 0) {
-    await insertImageFiles(context, pictures, { source: "pasted", ...(at ? { at } : {}) });
+    // An empty place for a picture takes it wherever the pointer happens to be: a paste is not aimed as a drop is.
+    const waits = slotToFill(shownSlide(session), "picture")?.type === "image";
+    await insertImageFiles(context, pictures, { source: "pasted", ...(at && !waits ? { at } : {}) });
     return;
   }
   const words = contents.text.trim() || wordsOfHtml(contents.html);

@@ -38,8 +38,10 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
   };
   /** The words for a deck with no page to print or draw. */
   const noPages = (): string | null => nothingToShow(session.deck, session.deck.slides.filter((slide) => !slide.hidden).length);
+  // Each begins with the words typed a moment ago: an open text box hands them over a little later by itself.
   return {
     present(from, options) {
+      session.commitOpen();
       unless(nothingToShow(showDeck(session.deck, options?.show)), () => {
         // Loaded when it is first wanted: reveal.js and the presentation are not the editor's to carry at start.
         void import("../present/start.ts")
@@ -48,6 +50,7 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
       });
     },
     print(options) {
+      session.commitOpen();
       const go = (): void => void session.exports.print(options).catch((error: unknown) => failed("Printing", error));
       unless(noPages(), () => {
         if (ui) void asksFirst(session, ui, "pdf", go).then((asked) => asked || go());
@@ -55,14 +58,17 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
       });
     },
     pdf(options) {
+      session.commitOpen();
       unless(noPages(), () => hand((job) => session.exports.pdf(options, job), "pdf"));
     },
     png(options) {
+      session.commitOpen();
       // The slide being edited is drawn even when it is hidden.
       unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.png(options, job), "png"));
     },
     exportAs(format, options) {
-      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true }, job), format));
+      session.commitOpen();
+      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true, voice: options?.voice !== false }, job), format));
       else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx(options, job) : session.exports.markdown()), format);
       else tell(`Export as ${format} is not available here yet.`);
     },

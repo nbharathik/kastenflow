@@ -5,6 +5,8 @@ description: Write animations for KastenFlow slides and pages: small JavaScript 
 
 # Writing an animation
 
+With the KastenFlow tools, `animation` writes and places one in a single call (`make`, with a `page` and `under`, or a `deck` and `slide`), edits it (`change`) and shows it (`look`).
+
 One idea, few things at a time. Write plain JavaScript: no imports, no `async`. The calls fill a timeline that can be drawn at any moment, forwards and backwards. The picture is 960 by 540 (`W`, `H`), 0,0 at the top left; `x` and `y` are a thing's middle.
 
 ## A story
@@ -87,4 +89,4 @@ Need something else? `draw((t, s) => { s.ctx … })` draws on a canvas for the m
 
 After writing, look at the sheet of small pictures and every warning. Fix them and check again.
 
-The file is `assets/<name>.animation.svg`, a picture with the program in it. A page shows it with `![What it shows](assets/<name>.animation.svg)`, a slide as a picture element with that `src`.
+The file is `assets/<name>.animation.svg`, a picture with the program in it. A page shows it with `![What it shows](assets/<name>.animation.svg)`, a slide as a picture element with that `src`. For a slide use the tool `place_animation`: it runs the program once in KastenFlow's window, gives you the words of the check and the sheet, and places it only when it runs. `id` with new `code` changes one that is there.

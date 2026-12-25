@@ -1,22 +1,39 @@
-// A diagram a commit changed, in the history: what changed to what in words
-// (shapes before and after, added, removed, renamed, moved), not lines of XML.
-// The file's own text stays one button away.
+// A diagram or a whiteboard a commit changed, in the history: what changed to
+// what in words (shapes before and after, added, removed, renamed, moved), not
+// lines of XML or JSON. The file's own text stays one button away.
 
 import { useMemo, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { diagramChange, diagramChangeWords } from "../diagrams/change";
+import { boardChangeWords } from "./board-words";
 import { noteDiff } from "./change-words";
 import { DiffStats, DiffView } from "./DiffView";
 
 const QUIET = "rounded px-1.5 py-0.5 text-12 text-muted transition-colors hover:bg-hover hover:text-ink";
 
-export function DiagramChange({ path, before, after }: { path: string; before: string | null; after: string | null }) {
-  const [text, setText] = useState(false);
+interface ChangeProps {
+  path: string;
+  before: string | null;
+  after: string | null;
+}
+
+export function DiagramChange({ path, before, after }: ChangeProps) {
   const sentences = useMemo(() => diagramChangeWords(diagramChange(before, after)), [before, after]);
+  return <InWords path={path} before={before} after={after} label="What changed in the diagram" sentences={sentences} />;
+}
+
+export function BoardChange({ path, before, after }: ChangeProps) {
+  const sentences = useMemo(() => boardChangeWords(before, after) ?? ["This version of the whiteboard could not be read."], [before, after]);
+  return <InWords path={path} before={before} after={after} label="What changed on the whiteboard" sentences={sentences} />;
+}
+
+function InWords({ path, before, after, label, sentences }: ChangeProps & { label: string; sentences: string[] }) {
+  const [text, setText] = useState(false);
   const { lines } = useMemo(() => (text ? noteDiff(path, before, after) : { lines: [] }), [text, path, before, after]);
   return (
-    <div>
-      <ul aria-label="What changed in the diagram" className="space-y-0.5 px-3 py-2 text-13">
+    <FoldBox open={text}>
+      <ul aria-label={label} className="space-y-0.5 px-3 py-2 text-13">
         {sentences.map((sentence) => (
           <li key={sentence}>{sentence}</li>
         ))}
@@ -28,11 +45,11 @@ export function DiagramChange({ path, before, after }: { path: string; before: s
         {text && <DiffStats lines={lines} />}
       </div>
       {text && (
-        <div className="max-h-80 overflow-auto border-t border-line">
+        <div data-fold-body="" className="max-h-80 overflow-auto border-t border-line">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${path}`} />
         </div>
       )}
-    </div>
+    </FoldBox>
   );
 }
 

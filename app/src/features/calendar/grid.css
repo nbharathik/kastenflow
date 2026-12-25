@@ -188,7 +188,7 @@
   font-family: inherit;
   font-size: var(--text-13);
   transform-origin: top left;
-  animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+  animation: kasten-pop-in var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-cal .kasten-cal-pop[data-state="closing"] {

@@ -5,6 +5,7 @@
 //! Kasten is desktop-first: backup keeps notes safe and moves them to a
 //! new computer. It is not live sync.
 
+pub mod clash_cmds;
 pub mod contract;
 pub mod from_tray;
 pub mod github_cmds;
@@ -74,7 +75,7 @@ fn changed(app: &AppHandle, latest: &Latest) {
     let mut paths = latest.changed.clone();
     paths.extend(latest.copies.iter().cloned());
     if !paths.is_empty() {
-        let _ = app.emit_to(MAIN, "vault-changed", &paths);
+        crate::page_window::tell(app, "vault-changed", &paths);
     }
     let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
 }

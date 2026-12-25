@@ -8,6 +8,10 @@ import { useShell } from "../../lib/store";
 import { chatShortcut } from "../chat/focus";
 import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
+import { editing, modalOpen } from "../../lib/keys";
+import { startGo } from "../key-hints/go";
+import { keyUsed } from "../key-hints/mouse-count";
+import { presenting } from "../key-hints/presenting";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
@@ -16,6 +20,7 @@ import { missing } from "./overlays/needs";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { redoNewest, undoNewest } from "./undo";
+import { openSettingsAt } from "./views/settings/jump";
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -33,20 +38,22 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "toggle-properties": toggleFoldOfOpenPage,
   undo: () => void undoNewest(),
   redo: () => void redoNewest(),
+  // Not from the palette's commands, which may not have loaded yet: the next letters are for its search.
+  settings: () => openSettingsAt({ focusSearch: true }),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
+  // With no peek open there is no list to go along.
+  "peek-next": () => void import("../peek/order").then((m) => m.peekStep(1)),
+  "peek-prev": () => void import("../peek/order").then((m) => m.peekStep(-1)),
   // At once, before the commands are loaded: what is typed next belongs in the chat, not in the page.
   "chat-dock": chatShortcut,
 };
-
-/** Text being typed in. A checkbox or a slider is an input too, but holds none. */
-const TEXT = 'textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="color"])';
 
 /** Whether Ctrl+Z belongs to what is being edited: text, a whiteboard or a deck, which each keep an undo of their own. With
  * the focus on nothing, a board or a deck in front still has the key. */
 function undoesItself(target: EventTarget | null): boolean {
   const el = target instanceof HTMLElement ? target : null;
-  if (el && (el.isContentEditable || el.matches(TEXT) || el.closest(".ks-editor, .kasten-board"))) return true;
+  if (editing(el) || el?.closest(".ks-editor, .kasten-board")) return true;
   const { place } = useWorkspace.getState();
   return (!el || el === document.body) && Boolean(place.path) && (place.view === "boards" || place.view === "slides");
 }
@@ -110,25 +117,30 @@ function idFor(binding: string | null): string | undefined {
 
 const isStep = (id: string | undefined) => id === "back" || id === "forward";
 
-/** "?" on its own, outside a text and a dialog, opens the list of all keys, as long as single letters may do things. */
-function asksForKeys(event: KeyboardEvent): boolean {
-  if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey || !usePrefs.getState().singleKeys) return false;
-  const el = event.target instanceof HTMLElement ? event.target : null;
-  return !(el && (el.isContentEditable || el.matches(TEXT))) && !document.querySelector('[aria-modal="true"]');
-}
+/** Whether a letter on its own is free for the app: not in a text or a dialog, and only while single letters may do things. */
+const freeLetter = (event: KeyboardEvent): boolean =>
+  !event.ctrlKey && !event.metaKey && !event.altKey && usePrefs.getState().singleKeys && !editing(event.target) && !modalOpen();
+
+/** Goes on from G to the view of the next letter. */
+const goOn = (): void =>
+  startGo((id) => {
+    keyUsed(id);
+    runFor(id)?.();
+  });
 
 /** The action for a key press, or null. Exported for tests. */
 export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
   if (event.key === "Escape" && shell.focusMode && !document.querySelector('[aria-modal="true"]')) return shell.toggleFocus;
-  if (asksForKeys(event)) return KEY_ACTIONS.shortcuts!;
+  if (event.key === "?" && freeLetter(event)) return KEY_ACTIONS.shortcuts!;
+  if (event.key.toLowerCase() === "g" && !event.shiftKey && freeLetter(event) && !presenting()) return goOn;
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);
   if (!binding || !id) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
-  if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
+  if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
   if ((id === "undo" || id === "redo") && undoesItself(event.target)) return null;
   // On macOS Option types characters and Option+arrow moves by word. A function key types nothing.
   if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding) && !/F\d+$/.test(binding)) return null;
@@ -157,8 +169,11 @@ export function useGlobalShortcuts(): void {
       if (!action) return;
       event.preventDefault();
       // One press is one step, however long the key is held.
-      if (event.repeat && (action === stepBack || action === stepForward)) return;
-      if (useWorkspace.getState().ready) action();
+      if (event.repeat && (action === stepBack || action === stepForward || action === goOn)) return;
+      const id = idFor(bindingOf(event, isMac()));
+      if (id) keyUsed(id);
+      // The box of Ctrl+K takes what is typed while the vault opens, and looks once it is open.
+      if (useWorkspace.getState().ready || action === KEY_ACTIONS.palette) action();
       else held = action;
     };
     const stop = useWorkspace.subscribe((state) => {

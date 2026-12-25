@@ -1,0 +1,1734 @@
+{
+  "format": "kasten-deck",
+  "formatVersion": 1,
+  "id": "d-erzxwrfd",
+  "present": {
+    "slideNumbers": true,
+    "stepLabel": "Step {n} / {total}"
+  },
+  "size": {
+    "h": 540,
+    "w": 960
+  },
+  "slides": [
+    {
+      "elements": [
+        {
+          "id": "e-cotvf8s3",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Do seedlings lean to the light?"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-v7ed4own",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A classroom experiment with forty cress plants"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-hr8266e7",
+      "layout": "title",
+      "notes": "Twelve minutes, and three for questions."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-8gta0tz5",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What we wanted to know"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-t1jizah4",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Seedlings on a windowsill lean to the window"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Do they lean to the light, or away from the cold glass?"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "How soon can it be seen?"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-47umg0pz",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-o40gw552",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "How we set it up"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-9zncdsq0",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Four trays of ten seeds"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "The same soil, water and room"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-3pzhwkyn",
+          "placeholder": "body2",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Light from one side for two trays"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Light from above for the other two"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "A photograph every morning at eight"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-hu86j6tr",
+      "layout": "two-columns"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-19ouwqkk",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "How we measured"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-yxizwmy4",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "number",
+                "runs": [
+                  {
+                    "t": "Print the photograph"
+                  }
+                ]
+              },
+              {
+                "list": "number",
+                "runs": [
+                  {
+                    "t": "Draw a line along each stem"
+                  }
+                ]
+              },
+              {
+                "list": "number",
+                "runs": [
+                  {
+                    "t": "Read the angle from upright"
+                  }
+                ]
+              },
+              {
+                "list": "number",
+                "runs": [
+                  {
+                    "t": "Take the middle value of each tray"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-g3vuwxn5",
+      "layout": "title-body",
+      "notes": "Two of us measured every photograph without knowing the tray."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-tfx39mq4",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What we found"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-mfso95bv",
+          "placeholder": "caption",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Lean from upright, the middle value of twenty plants"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "alt": "What we found",
+          "columns": [
+            277.3333333333333,
+            277.3333333333333,
+            277.3333333333333
+          ],
+          "h": 220,
+          "headerRow": true,
+          "id": "e-1uu1tx2v",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Day"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "From the side"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "From above"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "1"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "2°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "1°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "2"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "11°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "2°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "3"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "24°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "2°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "4"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "31°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "3°"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            }
+          ],
+          "type": "table",
+          "w": 832,
+          "x": 64,
+          "y": 184
+        }
+      ],
+      "id": "s-p2vejt5v",
+      "layout": "table"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-d03jqiub",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "The lean begins on the second day"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-06qtrfy3",
+          "placeholder": "caption",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Degrees from upright"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "alt": "The lean begins on the second day",
+          "categories": [
+            "Day 1",
+            "Day 2",
+            "Day 3",
+            "Day 4"
+          ],
+          "h": 246,
+          "id": "e-6y67wto5",
+          "kind": "line",
+          "series": [
+            {
+              "name": "From the side",
+              "values": [
+                2,
+                11,
+                24,
+                31
+              ]
+            },
+            {
+              "name": "From above",
+              "values": [
+                1,
+                2,
+                2,
+                3
+              ]
+            }
+          ],
+          "type": "chart",
+          "w": 832,
+          "x": 64,
+          "y": 184
+        }
+      ],
+      "id": "s-c071hb1c",
+      "layout": "chart"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-h648e0i1",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What it does not show"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-vzbqm71j",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "We had one kind of plant"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "The lamp was warm, so light and warmth came from the same side"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Three seeds never came up, and are not in the numbers"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-yn24tl3t",
+      "layout": "title-body",
+      "notes": "The warm lamp is the question that will come. Say it first."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-2jih2kwz",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What we would do next"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-wmmuldeq",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Put a sheet of glass between lamp and tray"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Turn the trays round on the third day"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Try a red lamp and a blue one"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-sqy2atq6",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-k9yw23lu",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "In one sentence"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-fvs5nt5t",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Under a lamp at the side, cress leaned towards it by the second day; under a lamp above, it stayed upright."
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-eksjig4u",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-em5i16f3",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "With thanks"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-gdwuawgf",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "The two of us who measured"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "The caretaker, who left the lamps on over the weekend"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-md1kvr4q",
+      "layout": "references"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-thkvcm3z",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Questions"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-7h0asnbq",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "The photographs are on the table at the back"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-hm3w2qnq",
+      "layout": "thanks"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "accent1": "#7c1f2e",
+      "accent2": "#b0562f",
+      "accent3": "#8b6a19",
+      "accent4": "#3b7a58",
+      "accent5": "#6b5ca5",
+      "accent6": "#3b7887",
+      "bg1": "#ffffff",
+      "bg2": "#f4f1f0",
+      "text1": "#1d1d1f",
+      "text2": "#5c5a5e"
+    },
+    "dimmedOpacity": 0.25,
+    "fonts": {
+      "body": {
+        "fallback": [
+          "Arimo",
+          "Liberation Sans",
+          "Helvetica",
+          "sans-serif"
+        ],
+        "family": "Arial"
+      },
+      "code": {
+        "fallback": [
+          "Liberation Mono",
+          "monospace"
+        ],
+        "family": "Courier New"
+      },
+      "heading": {
+        "fallback": [
+          "Tinos",
+          "Liberation Serif",
+          "Times",
+          "serif"
+        ],
+        "family": "Times New Roman"
+      }
+    },
+    "highlight": {
+      "color": "accent1",
+      "width": 2
+    },
+    "layouts": [
+      {
+        "hideMaster": true,
+        "label": "Title",
+        "name": "title",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the title of the talk",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add your name, the place and the date",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "background": {
+          "color": "bg2"
+        },
+        "hideMaster": true,
+        "label": "Section",
+        "name": "section",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the name of this part",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add one line on what it is about",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Agenda",
+        "name": "agenda",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "number",
+            "prompt": "Click to add the parts of the talk, one on each line",
+            "role": "body",
+            "style": "agenda",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 171.2
+          }
+        ]
+      },
+      {
+        "label": "Text",
+        "name": "title-body",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add three or four short points",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 171.2
+          }
+        ]
+      },
+      {
+        "label": "Title only",
+        "name": "title-only",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "label": "Two columns",
+        "name": "two-columns",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the first column",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 171.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the second column",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 171.2
+          }
+        ]
+      },
+      {
+        "label": "Comparison",
+        "name": "comparison",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the first",
+            "role": "label",
+            "style": "label",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 171.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the second",
+            "role": "label2",
+            "style": "label",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 171.2
+          },
+          {
+            "h": 263.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 215.2
+          },
+          {
+            "h": 263.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 215.2
+          }
+        ]
+      },
+      {
+        "label": "Picture right",
+        "name": "title-image",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 171.2
+          },
+          {
+            "h": 290,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 392,
+            "x": 504,
+            "y": 184
+          }
+        ]
+      },
+      {
+        "label": "Picture left",
+        "name": "image-left",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 171.2
+          },
+          {
+            "h": 290,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 392,
+            "x": 64,
+            "y": 184
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Full picture",
+        "name": "image-full",
+        "placeholders": [
+          {
+            "h": 432,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 960,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 71.6,
+            "kind": "text",
+            "prompt": "Click to add one line about the picture",
+            "role": "title",
+            "style": "lead",
+            "valign": "top",
+            "w": 755.2,
+            "x": 54.4,
+            "y": 443.2
+          }
+        ]
+      },
+      {
+        "label": "Picture with caption",
+        "name": "image-caption",
+        "placeholders": [
+          {
+            "h": 362,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 56
+          },
+          {
+            "h": 53.6,
+            "kind": "text",
+            "prompt": "Click to add what the picture shows and who made it",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 425.2
+          }
+        ]
+      },
+      {
+        "label": "Table",
+        "name": "table",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 246,
+            "kind": "text",
+            "prompt": "Click to add a table",
+            "role": "table",
+            "style": "body",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 184
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 431.2
+          }
+        ]
+      },
+      {
+        "label": "Chart",
+        "name": "chart",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add what the chart shows, in one sentence",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 246,
+            "kind": "text",
+            "prompt": "Click to add a chart",
+            "role": "chart",
+            "style": "body",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 184
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 431.2
+          }
+        ]
+      },
+      {
+        "label": "Big number",
+        "name": "big-number",
+        "placeholders": [
+          {
+            "h": 265.6,
+            "kind": "text",
+            "prompt": "Click to add a number",
+            "role": "number",
+            "style": "big-number",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 131.6,
+            "kind": "text",
+            "prompt": "Click to add what it counts",
+            "role": "label",
+            "style": "lead",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 353.2
+          }
+        ]
+      },
+      {
+        "label": "Quote",
+        "name": "quote",
+        "placeholders": [
+          {
+            "h": 261.6,
+            "kind": "text",
+            "prompt": "Click to add the words",
+            "role": "quote",
+            "style": "quote",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 73.6,
+            "kind": "text",
+            "prompt": "Click to add who said it, and where",
+            "role": "caption",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 359.2
+          }
+        ]
+      },
+      {
+        "label": "Code",
+        "name": "code",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 299.6,
+            "kind": "text",
+            "prompt": "Click to add code",
+            "role": "code",
+            "style": "code",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 179.2
+          }
+        ]
+      },
+      {
+        "label": "References",
+        "name": "references",
+        "placeholders": [
+          {
+            "h": 117.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 307.6,
+            "kind": "text",
+            "prompt": "Click to add the works you used, one on each line",
+            "role": "body",
+            "style": "reference",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 171.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Thanks",
+        "name": "thanks",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add a word of thanks",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add how to reach you",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Blank",
+        "name": "blank",
+        "placeholders": []
+      }
+    ],
+    "master": [
+      {
+        "h": 24,
+        "id": "master-section",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "left",
+              "runs": [
+                {
+                  "field": "sectionTitle",
+                  "t": ""
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 600,
+        "x": 54.4,
+        "y": 24
+      },
+      {
+        "h": 0.75,
+        "id": "master-rule",
+        "shape": "rect",
+        "style": {
+          "fill": {
+            "alpha": 0.45,
+            "color": "text2"
+          }
+        },
+        "type": "shape",
+        "w": 832,
+        "x": 64,
+        "y": 493
+      },
+      {
+        "h": 24,
+        "id": "master-talk",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "left",
+              "runs": [
+                {
+                  "field": "deckTitle",
+                  "t": ""
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 420,
+        "x": 54.4,
+        "y": 501
+      },
+      {
+        "h": 24,
+        "id": "master-number",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "right",
+              "runs": [
+                {
+                  "field": "slideNumber",
+                  "t": "‹#›"
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 80,
+        "x": 825.6,
+        "y": 501
+      }
+    ],
+    "name": "Academic",
+    "parts": "calm",
+    "textStyles": {
+      "agenda": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 22,
+        "spaceAfter": 14
+      },
+      "big-number": {
+        "bold": true,
+        "color": "accent1",
+        "font": "heading",
+        "lineSpacing": 1,
+        "minSize": 48,
+        "size": 120,
+        "tracking": -0.025
+      },
+      "body": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "levels": [
+          16,
+          15
+        ],
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 20,
+        "spaceAfter": 8
+      },
+      "caption": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.35,
+        "minSize": 12,
+        "size": 14,
+        "tabular": true
+      },
+      "citation": {
+        "color": "text2",
+        "font": "body",
+        "size": 12
+      },
+      "code": {
+        "color": "text1",
+        "font": "code",
+        "lineSpacing": 1.4,
+        "minSize": 12,
+        "size": 16
+      },
+      "display": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 33,
+        "size": 46,
+        "tracking": -0.018
+      },
+      "label": {
+        "bold": true,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.25,
+        "minSize": 16,
+        "size": 18
+      },
+      "lead": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 24,
+        "spaceAfter": 0
+      },
+      "quote": {
+        "color": "text1",
+        "font": "heading",
+        "italic": true,
+        "lineSpacing": 1.3,
+        "minSize": 22,
+        "size": 33,
+        "tracking": -0.01
+      },
+      "reference": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 12,
+        "size": 16,
+        "spaceAfter": 8
+      },
+      "running": {
+        "color": "text2",
+        "font": "body",
+        "size": 12,
+        "tabular": true
+      },
+      "small": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 14,
+        "size": 16,
+        "spaceAfter": 4
+      },
+      "subtitle": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 19,
+        "spaceAfter": 0
+      },
+      "table": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.2,
+        "size": 15,
+        "tabular": true
+      },
+      "title": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 24,
+        "size": 34,
+        "tracking": -0.01
+      }
+    }
+  },
+  "title": "Do seedlings lean to the light?"
+}

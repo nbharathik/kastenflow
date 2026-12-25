@@ -6,7 +6,7 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
-import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
+import { Decoration, DecorationSet, type DecorationSource, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { openToggleAt } from "../blocks/folds";
@@ -43,17 +43,18 @@ const OBJECT = "￼";
 const WORD_BEFORE = /[\p{L}\p{N}_]$/u;
 const WORD_AFTER = /^[\p{L}\p{N}_]/u;
 
+/** In small letters, each where it was: only a Turkish İ would become two characters, and move all that comes after it. */
+const lowered = (text: string) => text.replaceAll("İ", "i").toLowerCase();
+
 /** Where `query` occurs in `doc`, in the order it stands; only in the blocks between `from` and `to` when given. */
 export function findMatches(doc: Node, query: string, options: Partial<FindOptions> = {}, from = 0, to = doc.content.size): Match[] {
   const { matchCase = false, wholeWord = false } = options;
-  const needle = matchCase ? query : query.toLowerCase();
+  const needle = matchCase ? query : lowered(query);
   if (!needle) return [];
   const found: Match[] = [];
   /** Where the needle stands in `text`, as [start, end) pairs. */
   const occurrences = (text: string): [number, number][] => {
-    const hay = matchCase ? text : text.toLowerCase();
-    // Lower-casing can change a string's length; then positions are unsure.
-    if (hay.length !== text.length) return [];
+    const hay = matchCase ? text : lowered(text);
     const out: [number, number][] = [];
     for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) {
       const end = i + needle.length;
@@ -83,7 +84,19 @@ const key = new PluginKey<FindState>("KASTEN_FIND");
 
 type Meta = { query?: string; index?: number; options?: FindOptions; matches?: Match[] };
 
-const markOf = (m: Match, current: boolean) => Decoration.inline(m.from, m.to, { class: current ? "kasten-find-match is-current" : "kasten-find-match" });
+const markOf = (m: Match, current: boolean) => Decoration.inline(m.from, m.to, { class: current ? "kasten-find-match is-current" : "kasten-find-match" }, { match: current ? "current" : "other" });
+
+/** A match in a block of code, from where its text starts. */
+export interface CodeMatch extends Match {
+  current: boolean;
+}
+
+/** The matches among the marks a block is drawn with. */
+export function matchesIn(marks: DecorationSource): CodeMatch[] {
+  const found: CodeMatch[] = [];
+  marks.forEachSet((set) => found.push(...set.find(undefined, undefined, (spec) => spec.match !== undefined).map(({ from, to, spec }) => ({ from, to, current: spec.match === "current" }))));
+  return found.sort((a, b) => a.from - b.from);
+}
 
 function decorate(doc: Node, matches: Match[], index: number): DecorationSet {
   if (matches.length === 0) return DecorationSet.empty;
@@ -151,16 +164,19 @@ export function onFindChange(view: EditorView, listener: () => void): () => void
 
 export const findState = (state: EditorState): FindState => key.getState(state) ?? EMPTY;
 
-/** Opens what hides `match`: the toggles around it and the folded section it is in. */
-function reveal(view: EditorView, match: Match): void {
-  const $pos = view.state.doc.resolve(match.from);
-  // A match in a block's own title shows without opening it.
+/** Opens what hides the words at `pos`: the toggles around them and the folded section they are in. */
+export function reveal(view: EditorView, pos: number): void {
+  const $pos = view.state.doc.resolve(pos);
+  // Words in a block's own title show without opening it.
   for (let depth = $pos.depth - (isTitle($pos.parent) ? 2 : 1); depth > 0; depth--) openToggleAt($pos.before(depth), view);
-  revealPos(view, match.from);
+  revealPos(view, pos);
 }
 
-/** What the find bar and a project's tabs cover at the top of the pane. */
+/** What a project's tabs, and the find bar once it is here, cover at the top of the pane. */
 const COVERED = 96;
+
+/** How long what stands above a match may still grow after the page opened. */
+const SETTLE_MS = 400;
 
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
  * it and scrolls to it, without taking focus. Opening comes before the
@@ -170,13 +186,21 @@ function show(view: EditorView, tr: Transaction): void {
   const { matches, index } = findState(view.state);
   const match = matches[index];
   if (!match) return;
-  reveal(view, match);
+  reveal(view, match.from);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
-  if (!view.hasFocus()) scrollTo(view, match.from);
+  bringIntoSight(view, match.from);
+  // Once more when a page that is just opening has settled, unless another match is shown by then.
+  const shown = findState(view.state);
+  setTimeout(() => !view.isDestroyed && findState(view.state) === shown && bringIntoSight(view, match.from), SETTLE_MS);
 }
 
-/** The editor only scrolls to its selection while it has the keyboard, and here the find bar has it: a match out of sight comes to the middle. */
+function bringIntoSight(view: EditorView, pos: number): void {
+  if (bars.has(view)) showMatch(view);
+  else if (!view.hasFocus()) scrollTo(view, pos);
+}
+
+/** The editor only scrolls to its selection while it has the keyboard, and it may be elsewhere: a match out of sight comes to the middle. */
 function scrollTo(view: EditorView, pos: number): void {
   const { node } = view.domAtPos(pos);
   const line = node instanceof HTMLElement ? node : node.parentElement;
@@ -184,6 +208,41 @@ function scrollTo(view: EditorView, pos: number): void {
   if (!line || !pane) return;
   const { top, bottom } = line.getBoundingClientRect();
   if (top < pane.top + COVERED || bottom > pane.bottom) line.scrollIntoView?.({ block: "center" });
+}
+
+/** The bar that hangs over each page's text while it is open. */
+const bars = new WeakMap<EditorView, HTMLElement>();
+export const setFindBar = (view: EditorView, bar: HTMLElement | null): void => void (bar ? bars.set(view, bar) : bars.delete(view));
+
+/** Where a place in a block of code is on the screen, by the block's element: its text is the code editor's own, which draws only
+ * the lines in sight. */
+export const codePlaces = new WeakMap<globalThis.Node, (at: number) => { top: number; bottom: number } | null>();
+
+function placeOf(view: EditorView, pos: number): { top: number; bottom: number } {
+  const $pos = view.state.doc.resolve(pos);
+  const block = $pos.parent.type.spec.code ? view.nodeDOM($pos.before()) : null;
+  return (block && codePlaces.get(block)?.($pos.parentOffset)) ?? view.coordsAtPos(pos);
+}
+
+/** The room left between the bar and a match under it. */
+const UNDER_BAR = 12;
+
+/** Scrolls the current match into sight and out from under the bar, as far as the page goes. The editor's own
+ * scrolling does nothing while the find field has the focus. */
+export function showMatch(view: EditorView): void {
+  const { matches, index } = findState(view.state);
+  const match = matches[index];
+  const bar = bars.get(view)?.getBoundingClientRect();
+  if (!match || !bar?.height) return;
+  let box = view.dom.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box) return;
+  const seen = box.getBoundingClientRect();
+  const { top, bottom } = placeOf(view, match.from);
+  const highest = bar.bottom + UNDER_BAR;
+  if (top < highest) box.scrollTop -= highest - top;
+  // One further down comes up to a third of what is in sight, with the words after it.
+  else if (bottom > seen.bottom - UNDER_BAR) box.scrollTop += top - Math.max(highest, seen.top + seen.height / 3);
 }
 
 /** Looks for `query`, from the match nearest the caret. */

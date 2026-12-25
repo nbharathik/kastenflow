@@ -9,6 +9,7 @@ import "./external/hours.css";
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 
+import { useFlip, useNow } from "../../lib/flip";
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import { say } from "../../lib/say";
@@ -24,7 +25,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { ActionsContext, type Adding, type CalendarActions, type Dragged } from "./actions";
 import { addOnDay } from "./add";
 import { AgendaList } from "./AgendaList";
-import { addDays, byDay, dateItems, dateRanges, weekOf, type DateItem } from "./dates";
+import { addDays, byDay, dateItems, dateRanges, daysIn, weekOf, type DateItem } from "./dates";
 import { canSubscribe } from "./external/api";
 import { EventPopoverProvider } from "./external/EventPopoverProvider";
 import { partsByDay } from "./external/external";
@@ -32,10 +33,10 @@ import { HourWeek } from "./external/HourWeek";
 import { useHoursPref } from "./external/hours-pref";
 import { makeEventNote } from "./external/meeting-note";
 import { STALE_MINUTES, useExternalEvents, useFeeds } from "./external/store";
-import { SmallBar, Switches } from "./Header";
+import { AwayLine, SmallBar, Switches } from "./Header";
 import { clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
 import { MonthGrid } from "./MonthGrid";
-import { nearestDay } from "./nearest";
+import { daysOf, elsewhere, elsewhereLabel, openingDay } from "./opening";
 import { PlanList } from "./plan/PlanList";
 import { placeDragged, placeTask } from "./plan/place";
 import { usePlanPref } from "./plan/pref";
@@ -53,6 +54,7 @@ const MODE_KEY = "kasten.calendar";
 const NO_TASKS: TaskRow[] = [];
 const NO_ITEMS: DateItem[] = [];
 const NO_RANGES: DateRange[] = [];
+const NO_NOTES: NoteMeta[] = [];
 const NO_JOURNALS = new Map<string, never>();
 const SHOW_MENU = <ShowMenu />;
 const SCOPED_SHOW = { ...CALENDAR_SHOW, journal: false, tasks: false, mentions: false, made: false };
@@ -62,6 +64,10 @@ const SCOPED_SHOW = { ...CALENDAR_SHOW, journal: false, tasks: false, mentions: 
 export interface CalendarScope {
   tag: string;
   date?: string;
+  /** Its pages are not one tag's: only `date` says which of their properties is a day. */
+  own?: boolean;
+  /** Makes the page a day's "+" adds, with these property values. */
+  add?(title: string, props: Record<string, unknown>): Promise<NoteMeta | null>;
   /** The notes its view shows, its filters applied; else every note
    * carrying the tag. */
   notes?: readonly NoteMeta[];
@@ -122,8 +128,10 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   // A tag database's calendar has no agenda of its own.
   const mode: Mode = scope && chosenMode === "agenda" ? "month" : chosenMode;
   const [anchor, setAnchor] = usePlaceState(`calendar day ${scope?.tag ?? ""}`, today);
+  // A tag database's calendar begins where its pages are; from then on the period is the person's.
+  const [opened, setOpened] = usePlaceState(`calendar opened ${scope?.tag ?? ""}`, false);
   const [adding, setAdding] = useState<Adding | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = usePlaceState<string | null>(`calendar open ${scope?.tag ?? ""}`, null);
   const [pinned, setPinned] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
@@ -131,14 +139,17 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   // Every dated item and range once: what is drawn is these, narrowed; whether there is anything at all is these too.
   const allItems = useMemo(() => (schemas ? dateItems(notes, schemas) : NO_ITEMS), [notes, schemas]);
   const allRanges = useMemo(() => (schemas ? dateRanges(notes, schemas) : NO_RANGES), [notes, schemas]);
+  const own = scope?.own === true;
   const items = useMemo(() => {
+    if (own && scopeDate) return daysIn(notes, scopeDate);
     const found = show.dated ? allItems : NO_ITEMS;
     return scopeDate ? found.filter((item) => item.key === scopeDate) : found;
-  }, [allItems, scopeDate, show.dated]);
+  }, [allItems, scopeDate, show.dated, own, notes]);
   const ranges = useMemo(() => {
+    if (own && scopeDate) return NO_RANGES;
     const found = show.dated ? allRanges : NO_RANGES;
     return scopeDate ? found.filter((range) => range.startKey === scopeDate || range.endKey === scopeDate) : found;
-  }, [allRanges, scopeDate, show.dated]);
+  }, [allRanges, scopeDate, show.dated, own]);
   const shown = useMemo(() => withMoves(items, moves.pending), [items, moves.pending]);
   const shownRanges = useMemo(() => withRangeMoves(ranges, moves.pending), [ranges, moves.pending]);
   const itemsByDay = useSteady(useMemo(() => byDay(shown), [shown]));
@@ -158,16 +169,23 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const events = useMemo(() => partsByDay(externalEvents, first, last), [externalEvents, first, last]);
   const [hours, toggleHours] = useHoursPref();
   const [plan, togglePlan] = usePlanPref();
-  const count = useMemo(() => {
-    const paths = new Set<string>();
-    for (const item of items) paths.add(item.path);
-    for (const range of ranges) paths.add(range.path);
-    return paths.size;
-  }, [items, ranges]);
+  const dated = useMemo(() => new Set([...items, ...ranges].map(({ path }) => path)), [items, ranges]);
+  const count = dated.size;
+  const undated = useMemo(() => (scopeTag && schemas ? notes.filter((n) => !dated.has(n.path)) : NO_NOTES), [scopeTag, schemas, notes, dated]);
   const loading = schemas === null || tasks === null;
   // Nothing on any day, whatever Show hides: the empty state explains.
   const anyDated = allItems.length > 0 || allRanges.length > 0;
   const empty = !loading && (scopeTag ? items.length === 0 && ranges.length === 0 : !anyDated && (allTasks?.length ?? 0) === 0 && allJournals.size === 0 && externalEvents.length === 0);
+
+  // Before the first paint with its pages: no other month shows first.
+  const spots = useMemo(() => (scopeTag ? daysOf(items, ranges) : []), [scopeTag, items, ranges]);
+  useLayoutEffect(() => {
+    if (!scopeTag || schemas === null || opened) return;
+    setOpened(true);
+    setAnchor(openingDay(spots, today));
+  }, [scopeTag, schemas, opened, spots, today, setOpened, setAnchor]);
+  const month = anchor.slice(0, 7);
+  const away = useMemo(() => (mode === "month" ? elsewhere(spots, `${month}-01`, `${month}-31`) : elsewhere(spots, first, last)), [spots, mode, month, first, last]);
 
   // Opening the Calendar looks at the subscribed calendars not asked for lately.
   useEffect(() => {
@@ -180,17 +198,6 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     latest.current = { shown, shownRanges, days, schemas, tasks: allTasks, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
 
-  // A tag database's calendar opens where its notes are: on the nearest month with a date, not on an empty one.
-  const settled = useRef(!scopeTag || anchor !== today);
-  useLayoutEffect(() => {
-    if (settled.current || loading) return;
-    const day = nearestDay(items, ranges, today);
-    if (!day) return;
-    settled.current = true;
-    const inSight = mode === "month" ? day.slice(0, 7) === today.slice(0, 7) : days.some((week) => week.includes(day));
-    if (!inSight) setAnchor(day);
-  }, [loading, items, ranges, today, mode, days, setAnchor]);
-
   // Which way the page turned last: the new one slides in from there.
   const [turned, setTurned] = useState({ mode, start, way: 0, n: 0 });
   if (turned.mode !== mode || turned.start !== start) setTurned({ mode, start, way: turned.mode !== mode ? 0 : start > turned.start ? 1 : -1, n: turned.n + 1 });
@@ -198,7 +205,6 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   // Going to another period or view; a field or popover left open belongs to the old one.
   const nav = useMemo(() => {
     const show = (next: string | ((day: string) => string)) => {
-      settled.current = true;
       setAnchor(next);
       setAdding(null);
       setExpanded(null);
@@ -245,6 +251,10 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     },
     turn: nav.turn,
   });
+
+  // A chip that gets another day slides there, and those around it make room; another period is simply there.
+  const drawn = useMemo(() => ({ itemsByDay, tasksByDay, periodRanges }), [itemsByDay, tasksByDay, periodRanges]);
+  useFlip(root, drawn, useNow(days) !== days);
 
   // A chip moved by keyboard lands in another cell: focus follows it there.
   useLayoutEffect(() => {
@@ -383,11 +393,12 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const inWeek = mode === "week" && !scope;
   const body = (
     <div ref={root} className={`kasten-cal${scope ? " is-embedded" : ""}`} aria-busy={loading} data-dragging={carrying ? "" : undefined}>
-      {scope && <SmallBar title={title} {...switches} />}
-      {empty && (
+      {scope && <SmallBar title={title} undated={undated} open={actions.open} {...switches} />}
+      {scope && !loading && (empty ? <p className="kasten-cal-quiet">No page has a {scopeDate ? `“${scopeDate}”` : "date"} yet. Double-click a day to add one.</p> : away && <AwayLine label={elsewhereLabel(away)} onGo={() => nav.show(away.day)} />)}
+      {empty && !scope && (
         <EmptyState
-          title={scope ? `No #${scope.tag} notes with ${scope.date ? `a ${scope.date}` : "a date"} yet` : "Nothing on the calendar yet"}
-          action={{ label: scope ? `New #${scope.tag} today` : "New task today", run: () => (setAnchor(today), setAdding({ day: today, kind: "task" })) }}
+          title="Nothing on the calendar yet"
+          action={{ label: "New task today", run: () => (setAnchor(today), setAdding({ day: today, kind: "task" })) }}
         />
       )}
       <div className="kasten-cal-main">

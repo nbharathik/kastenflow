@@ -8,12 +8,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useBoards } from "../features/boards/store";
 import { useWebTitles, webTitle } from "../features/browser/titles";
 import { useDiagrams } from "../features/diagrams/store";
+import { reviewName } from "../features/review-screens/place";
 import { useDecks } from "../features/slides/store";
 import { isDraft } from "../features/workspace/drafts";
 import { titleOf } from "../features/workspace/names";
 import { useWorkspace, type Place } from "../features/workspace/store";
 import { noteAt } from "../features/workspace/tree";
-import { inTauri } from "../lib/api";
+import { inWindow } from "../lib/api";
 import type { BoardInfo, NoteMeta } from "../lib/vault/types";
 import { findNav } from "./nav";
 
@@ -37,6 +38,8 @@ export function titleFor(place: Place, notes: readonly NoteMeta[], boards: reado
   } else if (place.view === "overview") {
     const project = place.path ? noteAt(notes, place.path) : undefined;
     what = project ? titleOf(project) : "Project overview";
+  } else if (place.view === "reviews" && place.path) {
+    what = reviewName(place.path, notes);
   } else {
     what = findNav(place.view as never)?.label ?? "";
   }
@@ -57,6 +60,6 @@ export function useWindowTitle(): void {
   useEffect(() => {
     document.title = title;
     // The title bar only; the page itself shows the same name.
-    if (inTauri()) void getCurrentWindow().setTitle(title).catch(() => {});
+    if (inWindow()) void getCurrentWindow().setTitle(title).catch(() => {});
   }, [title]);
 }

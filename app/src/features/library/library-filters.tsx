@@ -39,17 +39,20 @@ export function libraryFilters(filters: Filters, change: (patch: Partial<Filters
     ...projects.map((p) => ({ value: p.folder, label: p.title, icon: p.icon, group: "Projects" })),
   ];
   const waiting = counted ? undefined : "counting…";
+  const type: FilterDef = {
+    id: "kind",
+    label: "Type",
+    icon: "layers",
+    value: kind === "all" ? null : (KINDS.find((k) => k.id === kind)?.label ?? kind),
+    chosen: kind,
+    options: KINDS.filter((k) => k.id !== "all").map((k) => ({ value: k.id, label: k.label })),
+    onPick: (next) => change({ kind: next as Filters["kind"] }),
+    onClear: () => change({ kind: "all" }),
+  };
+  // An animation is a file: a project, tags, dates and links are what notes have.
+  if (kind === "animation") return [type];
   return [
-    {
-      id: "kind",
-      label: "Type",
-      icon: "layers",
-      value: kind === "all" ? null : (KINDS.find((k) => k.id === kind)?.label ?? kind),
-      chosen: kind,
-      options: KINDS.filter((k) => k.id !== "all").map((k) => ({ value: k.id, label: k.label })),
-      onPick: (next) => change({ kind: next as Filters["kind"] }),
-      onClear: () => change({ kind: "all" }),
-    },
+    type,
     {
       id: "place",
       label: "Project",
@@ -85,10 +88,10 @@ export function libraryFilters(filters: Filters, change: (patch: Partial<Filters
     },
     {
       id: "orphans",
-      label: "Orphans",
+      label: "Not linked",
       icon: "link",
-      value: filters.orphans ? "Orphans" : null,
-      options: [{ value: "on", label: "Orphans", detail: waiting ?? "no links, no board" }],
+      value: filters.orphans ? "Not linked" : null,
+      options: [{ value: "on", label: "Not linked", detail: waiting ?? "no links, no board" }],
       onPick: () => change({ orphans: true }),
       onClear: () => change({ orphans: false }),
     },

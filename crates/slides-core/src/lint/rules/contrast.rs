@@ -117,7 +117,7 @@ pub fn contrast(scene: &Scene, sink: &mut Sink) {
         // The worst run of the leaf: (how far below what it needs, ratio, needed, size, text colour, ground).
         let mut worst: Option<(f64, f64, f64, f64, Rgb, Rgb)> = None;
         for part in parts(scene, leaf) {
-            if is_blank(part.text) {
+            if is_blank(&part.text) {
                 continue;
             }
             let ground = match part.cell_fill {

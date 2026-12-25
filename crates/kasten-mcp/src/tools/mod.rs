@@ -4,6 +4,7 @@
 //! implementation: the chat acts through the same core ops and guardrails
 //! as MCP.
 
+mod animation;
 mod batch;
 mod board;
 mod board_edit;
@@ -14,6 +15,8 @@ mod extras;
 mod figure;
 mod finders;
 mod finding;
+mod happened;
+mod highlights;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -22,6 +25,8 @@ mod latex_more;
 mod lookup;
 mod notes_more;
 mod offer;
+mod organise;
+mod outline;
 mod pages;
 mod part;
 mod read;
@@ -31,6 +36,7 @@ mod smart;
 mod smart_check;
 mod smart_data;
 mod smart_errors;
+mod smart_render;
 mod staged;
 mod status;
 mod structure;
@@ -50,6 +56,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+pub(crate) use animation::animation;
 pub(crate) use batch::batch_op;
 #[cfg(test)]
 pub(crate) use batch::batchable_names;
@@ -67,6 +74,7 @@ pub use finding::unwrapped;
 pub(crate) use finding::{
     arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
 };
+pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -78,16 +86,20 @@ pub use lookup::Writes;
 pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
 pub use offer::{active_skills, offered, only_reads, told_arguments};
+pub(crate) use organise::{organise_project, project_named};
+pub(crate) use outline::project_outline;
 pub(crate) use pages::{edit_page, read_page_blocks};
 pub(crate) use part::Wanted;
 pub(crate) use read::*;
 pub(crate) use reshape::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
-    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
-    smart_write_file,
+    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_write_file,
 };
 pub(crate) use smart_check::smart_check;
+#[cfg(feature = "render")]
+pub(crate) use smart_data::rows as query_rows;
+pub(crate) use smart_render::smart_render;
 pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;
@@ -203,7 +215,7 @@ impl Called {
             .collect()
     }
 
-    fn plain(value: Value) -> Called {
+    pub(crate) fn plain(value: Value) -> Called {
         Called {
             value,
             images: Vec::new(),
@@ -224,6 +236,8 @@ pub fn call_full(
 ) -> Result<Called, String> {
     let k = kasten;
     let s = session;
+    // An agent a person turned off gets nothing, whichever tool it asks.
+    k.agent_may_read(&s.client).map_err(|e| e.to_string())?;
     if name == "use_tool" {
         let (name, args) = asked_for(k, parse(args)?)?;
         return call_full(k, s, writes, cancel, &name, Value::Object(args)).map_err(|why| {
@@ -387,6 +401,18 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| board_edit(l, a))
         }
+        "rename_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_board(l, a))
+        }
+        "move_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| move_board(l, a))
+        }
+        "duplicate_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| duplicate_board(l, a))
+        }
         "rename_diagram" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| rename_diagram(l, a))
@@ -409,6 +435,7 @@ pub fn call_full(
         }
         "find_duplicates" => find_duplicates(k, parse(args)?),
         "project_outline" => project_outline(k, parse(args)?),
+        "organise_project" => organise_project(k, s, parse(args)?),
         "find_tools" => find_tools(k, parse(args)?),
         "undo_session" => {
             let a = parse(args)?;
@@ -421,6 +448,7 @@ pub fn call_full(
         "list_comments" => list_comments(k, parse(args)?),
         "list_collections" => list_collections(k),
         "list_references" => list_references(k, parse(args)?),
+        "list_highlights" => list_highlights(k, parse(args)?),
         "list_sessions" => list_sessions(k, parse(args)?),
         "activity_digest" => activity_digest(k, parse(args)?),
         "trash_note" => {
@@ -503,9 +531,14 @@ pub fn call_full(
         "smart_write_file" => smart_write_file(k, s, writes, parse(args)?),
         "smart_delete_file" => smart_delete_file(k, s, writes, parse(args)?),
         "smart_check" => smart_check(k, parse(args)?),
-        "smart_render" => smart_render(k, parse(args)?),
+        "smart_render" => {
+            return smart_render(k, parse(args)?, cancel).map_err(|e| e.to_string());
+        }
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
+        "animation" => {
+            return animation(k, s, writes, parse(args)?).map_err(|e| e.to_string());
+        }
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),
         "widget" => widget(k, s, writes, parse(args)?),

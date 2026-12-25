@@ -103,15 +103,20 @@ function Connection() {
   const place = useSession((s) => s.place);
   const trouble = useSession((s) => s.sync.trouble === "token" || s.sync.trouble === "forbidden" || s.sending === "forbidden" || s.sending === "token");
   const [token, setToken] = useState("");
-  const [branch, setBranch] = useState(place?.branch ?? "");
+  /** Null until something is typed: the branch may change by itself. */
+  const [typed, setTyped] = useState<string | null>(null);
   const [said, setSaid] = useState<{ about: "token" | "branch"; text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   if (!place) return null;
+  const branch = typed ?? place.branch;
 
   const renew = async () => {
     setBusy(true);
     setSaid(null);
-    const found = await checkAccess({ token, repo: `${place.owner}/${place.name}`, branch: place.branch }, connectTo);
+    const check = (on: string) => checkAccess({ token, repo: `${place.owner}/${place.name}`, branch: on }, connectTo);
+    let found = await check(place.branch);
+    // The branch is gone: with a token that works, the session finds the notes by itself.
+    if (!found.ok && "branch" in found) found = await check(found.branch);
     if (found.ok) {
       await session.renewToken(found.account.token).catch(() => undefined);
       setToken("");
@@ -127,6 +132,7 @@ function Connection() {
     try {
       if (await session.github.hasBranch(place, wanted)) {
         await session.changeBranch(wanted);
+        setTyped(null);
         setSaid({ about: "branch", text: `Reading ${wanted} now.`, good: true });
       } else setSaid({ about: "branch", text: `There is no branch named ${wanted}.`, good: false });
     } catch (error) {
@@ -167,7 +173,7 @@ function Connection() {
       >
         <label className="field">
           <span>Branch</span>
-          <input value={branch} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(event) => setBranch(event.target.value)} />
+          <input value={branch} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(event) => setTyped(event.target.value)} />
         </label>
         {line("branch")}
         <Button type="submit" disabled={busy || !branch.trim() || branch.trim() === place.branch}>

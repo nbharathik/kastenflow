@@ -20,12 +20,14 @@ import { closeAi, onAiOpen, type AiOpen } from "./ai/ai";
 import type { AgentActions } from "./blocks/agent-marks";
 import { AiPanel, FindBar } from "./editor-parts";
 import type { FileProvider } from "./files";
+import { FindDock } from "./find/FindDock";
 import { useFindKeys, type FindOpen } from "./find/find-keys";
 import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
 import { holdPage, type HeldPage } from "./held-page";
 import type { PageEditorHandle } from "./page-handle";
+import { PickMount } from "./pick-links/PickMount";
 import { editorReady, takeEditor } from "./pool";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
@@ -40,6 +42,8 @@ export interface PageEditorProps {
   onChange?: (body: string) => void;
   /** Called instead of `onChange` when the editor cannot turn the page into Markdown: the words typed as plain text, and why. The next
    * change is tried again. */
+  /** Called with true when a large paste begins to go in, and with false once `onChange` has had all of it. */
+  onArriving?: (arriving: boolean) => void;
   onSaveFailed?: (words: string, message: string) => void;
   /** Receives a handle once the editor is ready, and null when it goes. */
   onReady?: (handle: PageEditorHandle | null) => void;
@@ -75,9 +79,10 @@ export interface PageEditorProps {
 
 /** The Milkdown page editor. Another `body` is another page: its editor is given back, and one that is ready takes the new page. A change to
  * the page's file goes in through the handle's `show`. */
-export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
+  const onArrivingRef = useRef(onArriving);
   const onSaveFailedRef = useRef(onSaveFailed);
   const onReadyRef = useRef(onReady);
   const linksRef = useRef(links);
@@ -97,6 +102,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
   const [ai, setAi] = useState<AiOpen | null>(null);
   useEffect(() => {
     onChangeRef.current = onChange;
+    onArrivingRef.current = onArriving;
     onSaveFailedRef.current = onSaveFailed;
     onReadyRef.current = onReady;
     linksRef.current = links;
@@ -106,12 +112,17 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
     pageKeyRef.current = pageKey;
     smartRef.current = smart;
     smartPageRef.current = onSmartPage;
-  }, [onChange, onSaveFailed, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
+  }, [onChange, onArriving, onSaveFailed, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
 
   // The sections layout follows the page's `layout` key without rebuilding the editor.
   useEffect(() => {
     if (view) setSmart(view, smart);
   }, [view, smart]);
+
+  // The text is named by its page, for screen readers.
+  useEffect(() => {
+    view?.dom.setAttribute("aria-label", title ? `Text of ${title}` : "Text");
+  }, [view, title]);
 
   // A page's key changes while it is open (a draft becomes a page, a page is given an id): the editor goes by the new one.
   useEffect(() => {
@@ -148,6 +159,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
         root.append(editor.host);
         const now = (held.current = holdPage(editor, body, {
           onChange: (text) => onChangeRef.current?.(text),
+          onArriving: (arriving) => onArrivingRef.current?.(arriving),
           onSaveFailed: (words, message) => onSaveFailedRef.current?.(words, message),
           pageKey: pageKeyRef.current,
           openFind: (seed) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 })),
@@ -192,11 +204,12 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
   return (
     <>
       {find && view && (
-        <div className="kasten-find-dock">
+        <FindDock text={view.dom}>
           <FindBar view={view} find={find} onFind={setFind} onClose={() => setFind(null)} subPages={subPageFind} />
-        </div>
+        </FindDock>
       )}
       <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />
+      {view && crepeRef.current && <PickMount ctx={crepeRef.current.editor.ctx} view={view} pageKey={pageKey} />}
       {ai &&
         view &&
         createPortal(

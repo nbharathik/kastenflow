@@ -3,6 +3,9 @@
 // itself, so what they need of a drag comes as props; a tag database's
 // calendar has them in a small bar of its own.
 
+import type { NoteMeta } from "../../lib/vault/types";
+import { Menu } from "../../shell/Menu";
+import { titleOf } from "../workspace/names";
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
 import type { CalendarActions } from "./actions";
@@ -59,11 +62,37 @@ export function Switches({ mode, scoped = false, dragging, drag, onMode, onStep,
 }
 
 /** A tag database's calendar names its period itself: the row above is the database's. */
-export function SmallBar({ title, ...switches }: SwitchProps & { title: string }) {
+export function SmallBar({ title, undated, open, ...switches }: SwitchProps & { title: string; undated: readonly NoteMeta[]; open: CalendarActions["open"] }) {
   return (
     <header className="kasten-cal-bar-small">
-      <h2>{title}</h2>
+      <h1>{title}</h1>
+      {undated.length > 0 && <Undated notes={undated} open={open} />}
       <Switches {...switches} scoped />
     </header>
   );
 }
+/** At most as many as a menu is good for. */
+const LISTED = 50;
+
+/** How many pages stand on no day: a press lists them, and one of them opens beside. */
+function Undated({ notes, open }: { notes: readonly NoteMeta[]; open: CalendarActions["open"] }) {
+  const items = notes.slice(0, LISTED).map((note) => ({ id: note.path, label: titleOf(note), onSelect: () => open(note.path, "peek-side") }));
+  const more = notes.length - items.length;
+  return (
+    <Menu label="Pages without a date" align="left" buttonClass="kasten-cal-link" items={more > 0 ? [...items, { heading: `and ${more.toLocaleString()} more` }] : items}>
+      {notes.length.toLocaleString()} without a date
+    </Menu>
+  );
+}
+
+/** Where the pages are while the period shown has none. */
+export function AwayLine({ label, onGo }: { label: string; onGo(): void }) {
+  return (
+    <p className="kasten-cal-quiet">
+      <button type="button" className="kasten-cal-link" onClick={onGo}>
+        {label}
+      </button>
+    </p>
+  );
+}
+

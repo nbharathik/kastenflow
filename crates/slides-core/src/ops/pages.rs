@@ -9,16 +9,17 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::composites::follow_content;
-use super::geometry::{rect_of, refit};
+use super::geometry::{rect_of, refit, set_rect};
+use super::storyboard::TITLE_SLOTS;
 use super::util::{assign_ids, ids_on, parent_list, path_of};
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
 use crate::model::{
     Base, Deck, Element, Extra, GroupEl, PageSource, Size, Slide, SourceKind, Theme, is_false,
 };
-use crate::page::{self, Sizes};
+use crate::page::{self, Before, Form, Sizes};
 use crate::resolve::Rect;
-use crate::table_fit::suit_columns;
+use crate::table_fit::{shrink_words, suit_columns};
 
 /// How far in from the edges of the slide a page's contents start when no box is given, and the room kept at the bottom.
 const MARGIN: f64 = 64.0;
@@ -109,6 +110,68 @@ pub(super) fn assemble(
     top
 }
 
+/// What a form of the page's words made, as one element in `area`. Its place is the room it was given, also where that
+/// is not filled, so that it is made again in the same one.
+pub(super) fn gather(
+    elements: Vec<Element>,
+    form: Form,
+    area: Rect,
+    source: Option<PageSource>,
+    name: String,
+) -> Element {
+    let alone = elements.len() == 1
+        && (!matches!(elements[0], Element::Text(_))
+            || matches!(form, Form::Text | Form::Lead | Form::Large));
+    let source = source.map(|source| PageSource {
+        form: Some(form.name()),
+        ..source
+    });
+    if alone {
+        return assemble(elements, source, name);
+    }
+    let mut group = Element::Group(GroupEl {
+        base: Base::new(""),
+        children: elements,
+        extra: Extra::new(),
+    });
+    set_rect(&mut group, area);
+    let base = group.base_mut();
+    base.name = Some(name);
+    base.source = source;
+    group
+}
+
+/// Gives what a group holds the ids of what the group before it held, when both hold the same kinds of things in the
+/// same order.
+fn keep_ids(old: &Element, new: &mut Element) {
+    let kind = |e: &Element| std::mem::discriminant(e);
+    let before = old.children();
+    let Some(now) = new.children_mut() else {
+        return;
+    };
+    if before.len() == now.len()
+        && before
+            .iter()
+            .zip(now.iter())
+            .all(|(a, b)| kind(a) == kind(b))
+    {
+        for (a, b) in before.iter().zip(now.iter_mut()) {
+            b.base_mut().id = a.id().to_owned();
+        }
+    }
+}
+
+/// The words of a slide's title: its title's slot, or the slot that a layout without one has for it.
+fn title_on(slide: &Slide) -> Option<String> {
+    TITLE_SLOTS.iter().find_map(|role| {
+        slide
+            .elements
+            .iter()
+            .find(|e| e.base().placeholder.as_deref() == Some(role))
+            .and_then(|e| e.text().map(|t| t.plain_text()))
+    })
+}
+
 pub(super) fn ids_below(element: &Element, out: &mut Vec<String>) {
     for child in element.children() {
         out.push(child.id().to_owned());
@@ -172,6 +235,7 @@ impl Op for AddPageContents {
         };
         let mut made = page::contents(&blocks, area, &self.sizes);
         suit_columns(theme, &mut made);
+        shrink_words(theme, &mut made);
         if made.is_empty() {
             return Err(Error::bad_input(
                 Self::NAME,
@@ -301,8 +365,25 @@ impl Op for UpdatePageContents {
         } else {
             page::blocks(&self.markdown)
         };
-        let mut made = page::contents(&blocks, area, &self.sizes);
+        // A slide of a storyboard is set out again as it was; anything else is the words in one box, as it always was.
+        let title = title_on(slide)
+            .or_else(|| fresh_source.section.clone())
+            .unwrap_or_default();
+        let (form, area, mut made) = page::remake(
+            theme,
+            size,
+            &Before {
+                title: &title,
+                layout: &slide.layout,
+                form: fresh_source.form.as_deref().filter(|_| storyboard),
+                at: area,
+                alone: !matches!(old, Element::Group(_) | Element::Text(_)),
+            },
+            &blocks,
+            &self.sizes,
+        );
         suit_columns(theme, &mut made);
+        shrink_words(theme, &mut made);
         if made.is_empty() {
             return Err(Error::bad_input(
                 Self::NAME,
@@ -311,7 +392,10 @@ impl Op for UpdatePageContents {
         }
         let source = kept(fresh_source, &self.markdown, kind);
         let name = name_of(&source);
-        let mut top = vec![assemble(made, Some(source), name)];
+        let mut top = vec![match form {
+            Some(form) => gather(made, form, area, Some(source), name),
+            None => assemble(made, Some(source), name),
+        }];
         // What the person set on the element stays: its id, steps, link, words for those who cannot see it, lock, and a name they gave.
         let before = old.base();
         {
@@ -344,7 +428,9 @@ impl Op for UpdatePageContents {
         for id in &below {
             taken.remove(id);
         }
-        // The new element keeps the old one's id, which `assign_ids` keeps when it is free.
+        // The new element keeps the old one's id, which `assign_ids` keeps when it is free, and so do its parts when they are the
+        // same ones, so that what points at them still does.
+        keep_ids(&old, &mut top[0]);
         assign_ids(&mut top, &mut taken, cx.ids, true);
         let index = path[path.len() - 1];
         let list = parent_list(&mut slide.elements, &path)

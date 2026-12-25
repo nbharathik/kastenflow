@@ -4,9 +4,10 @@
 // a managed copy is made. A page cites one as [@key]; the table says where each
 // is cited, what it lacks and what the bibliography repeats.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -39,7 +40,7 @@ export function ReferencesView() {
   const [filter, setFilter] = usePlaceState<RowFilter>("filter", "all");
   const [order, setOrder] = usePlaceState<Order>("order", { by: "key", direction: "asc" });
   const [selectedId, setSelectedId] = usePlaceState<string | null>("picked", null);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [ticked, setTicked] = usePlaceState<ReadonlySet<string>>("ticked", new Set());
   const [limit, setLimit] = usePlaceState("limit", PAGE);
   const wanted = useReferenceRequests((s) => s.key);
 
@@ -112,7 +113,8 @@ export function ReferencesView() {
           </p>
         ))}
 
-        {bib && rows.length > 0 && (
+        {/* There while the bibliography is read, so the table does not come in above it and then move down. */}
+        {(bib ? rows.length > 0 : !error) && (
           <div className="flex flex-wrap items-center gap-3 px-6 py-3">
             <div className="relative min-w-48 max-w-sm flex-1">
               <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -164,18 +166,5 @@ export function ReferencesView() {
 }
 
 function Empty() {
-  return (
-    <div className="m-auto mt-16 max-w-md px-6 text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="book" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Keep the papers you cite</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Add a paper by pasting its BibTeX, a citation, a DOI or an arXiv number, then cite it in any page as [@key]. Nothing is looked up online: what you paste is read on this computer. A .bib file you export from Zotero into the vault is listed here too, read only.
-      </p>
-      <Button className="mt-5" tone="primary" icon="plus" onClick={() => openAddPaper()}>
-        Add a paper…
-      </Button>
-    </div>
-  );
+  return <EmptyState icon="book" title="Keep the papers you cite here." text="Paste a BibTeX entry, a citation, a DOI or an arXiv number. It is read on this computer; nothing is looked up online." action={{ label: "Add a paper…", run: () => openAddPaper() }} />;
 }

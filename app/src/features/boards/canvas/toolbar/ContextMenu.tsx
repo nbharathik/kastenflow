@@ -17,9 +17,10 @@ import { titleOf } from "../../../workspace/names";
 import { noteAt, projectFolder } from "../../../workspace/tree";
 import { useBoard, useBoardState } from "../context";
 import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
-import { copySelection, duplicateSelection, hasCopied, pasteCopied } from "../state/clipboard";
+import { copySelection, duplicateSelection } from "../state/clipboard";
 import { setFocus } from "../state/focus";
 import { addSection, addSticky, newCard, openFile } from "../state/making";
+import { pasteHere } from "../state/paste";
 import { present } from "../state/present";
 import { select, type Menu } from "../state/store";
 import { ColorSwatches } from "./ColorSwatches";
@@ -194,7 +195,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
         <Item label="New card here" hint="C" onSelect={run(() => newCard(board, target.at))} />
         <Item label="Sticky here" hint="S" onSelect={run(() => addSticky(board, target.at))} />
         <Item label="Section here" onSelect={run(() => addSection(board, target.at))} />
-        {hasCopied() && <Item label="Paste here" hint="Ctrl+V" onSelect={run(() => pasteCopied(board, target.at))} />}
+        <Item label="Paste here" hint="Ctrl+V" onSelect={run(() => pasteHere(board, target.at))} />
         <Divider />
         <Item label="Select all" hint="Ctrl+A" onSelect={run(() => select(board.store, board.store.getState().nodes.filter((n) => !n.hidden).map((n) => n.id)))} />
         <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy"))} />
@@ -253,7 +254,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   }
   return (
     <>
-      {cards.length > 0 && <Item label={cards.length > 1 ? "Open in the side stack" : "Open beside the board"} hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
+      {cards.length > 0 && <Item label="Open in the side stack" hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
       {single?.kind === "file" && single.file && !single.missing && <Item label="Open in a new tab" hint="Ctrl+click" onSelect={run(() => openFile(board, single.file!, "tab"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && <Item label="Open in split view" hint="Alt+click" onSelect={run(() => openFile(board, single.file!, "split"))} />}
       {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && (

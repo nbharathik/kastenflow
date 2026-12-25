@@ -33,9 +33,10 @@ pub struct SetNoteMetaArgs {
     pub note: String,
     /// What to change: `icon` (an emoji or icon name), `cover` (a picture's
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
-    /// or full), `text` (small, normal, large or xl), `layout` (sections, or
-    /// talk: its slides stand beside it) or `slides-theme` (the look of a
-    /// talk's slides: a built-in theme's name or a template deck's path).
+    /// or full), `text` (small, normal, large or xl), `opens` (here, tab,
+    /// right, peek-side, peek-center or stack), `layout` (sections or
+    /// talk), `slides-theme` (a built-in theme's name or a template deck's
+    /// path) or `language` (the code of the language it is written in: `da`).
     pub key: String,
     /// The new value; null or left out takes the setting off the page.
     pub value: Option<String>,
@@ -80,7 +81,7 @@ pub struct ListTasksArgs {
     pub text: Option<String>,
     /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today.
     pub today: Option<String>,
-    /// At most this many (default 100, at most 500).
+    /// Default 100, at most 500.
     pub limit: Option<usize>,
 }
 
@@ -177,8 +178,20 @@ pub struct UpdateCollectionArgs {
 pub struct ListReferencesArgs {
     /// Words that must all be in the reference's key or fields.
     pub query: Option<String>,
-    /// At most this many (default 50, at most 200).
+    /// Default 50, at most 200.
     pub limit: Option<usize>,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+// Its fields are told of in the tool's own words, which cost an agent less.
+pub struct ListHighlightsArgs {
+    pub query: Option<String>,
+    pub source: Option<String>,
+    pub color: Option<String>,
+    pub limit: Option<usize>,
+    pub skip: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -339,8 +352,36 @@ pub struct BoardEditArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub struct RenameBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+    /// The new title. Links, embeds and cards that name it follow.
+    pub title: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MoveBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+    /// The project's folder name; left out: the library.
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct DuplicateBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RenameDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// The new title. Links and embeds that name it follow.
     pub title: String,
@@ -350,9 +391,9 @@ pub struct RenameDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MoveDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
-    /// The project's folder name under projects/; left out moves it to the library.
+    /// The project's folder name; left out: the library.
     pub project: Option<String>,
 }
 
@@ -360,7 +401,7 @@ pub struct MoveDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DuplicateDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
 }
 

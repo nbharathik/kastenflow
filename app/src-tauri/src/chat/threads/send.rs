@@ -12,11 +12,13 @@ use kasten_core::agent::Session;
 
 use super::launch::{Launch, Mode, Sending, launch, queued_event};
 use super::{AdoptReason, Chats, Queued, day};
+use crate::chat::animation;
 use crate::chat::attach::{MAX_PICTURE_BYTES, MAX_PICTURES, Resolved};
-use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities};
+use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities, Route};
 use crate::chat::context::{self, TextAttachment};
 use crate::chat::event::Events;
 use crate::chat::model::{Image, Message, Model};
+use crate::chat::toolbox::MOST_TOOLS;
 use crate::chat::{ChatRequest, ChatTurn};
 
 /// The most attachments one message carries.
@@ -31,6 +33,10 @@ pub type Work = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
 pub struct Profile {
     /// Tokens.
     pub window: usize,
+    /// Whether that is what the person's own server gives the model.
+    pub window_exact: bool,
+    /// The most tools the service takes in one request, if it has a limit.
+    pub most_tools: Option<usize>,
     pub vision: bool,
     /// Whether `vision` is known (false for a local server's model).
     pub vision_known: bool,
@@ -44,6 +50,8 @@ impl Default for Profile {
     fn default() -> Profile {
         Profile {
             window: DEFAULT_WINDOW as usize,
+            window_exact: false,
+            most_tools: None,
             vision: true,
             vision_known: true,
             model: String::new(),
@@ -56,6 +64,11 @@ impl Profile {
     pub fn of(caps: &ModelCapabilities) -> Profile {
         Profile {
             window: caps.context_window as usize,
+            window_exact: caps.window_known && caps.context_range.is_some(),
+            most_tools: match caps.route {
+                Route::AnthropicMessages => None,
+                _ => Some(MOST_TOOLS),
+            },
             vision: caps.vision,
             vision_known: caps.vision_known,
             model: caps.model.clone(),
@@ -64,7 +77,8 @@ impl Profile {
 }
 
 /// The person's words with their chips and attached text before them, and
-/// their pictures with them. Reads the vault: not for an async thread.
+/// their pictures with them. How an animation is written goes along when the
+/// words ask for one. Reads the vault: not for an async thread.
 pub(super) fn compose(
     kasten: &Kasten,
     session: &Session,
@@ -79,6 +93,7 @@ pub(super) fn compose(
         &attached.texts,
         &request.text,
     );
+    let text = animation::with_help(text, &request.text);
     if attached.images.is_empty() {
         Message::User(text)
     } else {

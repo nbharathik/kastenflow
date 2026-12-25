@@ -87,7 +87,7 @@ they go together, or with tools' names for their arguments. Then call them with
 
 ## Changing things safely
 
-- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `merge_notes`, `split_page`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
+- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `merge_notes`, `split_page`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
 - **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
@@ -96,27 +96,29 @@ they go together, or with tools' names for their arguments. Then call them with
 - **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change it on the way (a rename that rewrites its links). Read it if you need to; tell the user it is locked and do not work around it.
 - **Edit a page by its blocks, byte for byte.** To make one paragraph shorter, change that one block. `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written and you are told what it holds now. Never rewrite a whole page to change a part of it.
 - **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
-- **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links go along in both, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
+- **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links and footnotes go along, `warnings` says what reads otherwise now, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
+- **A whole project.** To tidy one, send one plan with `organise_project`: the user ticks what they want. First call it without changes.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
-- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user.
+- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user; `get_journal`, asked what happened, says what the user did too.
 
 ## Every tool, by area
 
 - Find and use the tools you were not sent: `find_tools`, `use_tool`
-- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
+- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_highlights`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
 - Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `merge_notes`, `trash_note`, `propose_edit`, `set_task`
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
 - Small live blocks in a page (counter, clock, countdown, progress, list of tasks, habit, chart, calculator): `widget` with an action of list, add, change, remove or help. Use help when not sure how one is written.
 - Sub-pages: `set_parent`, `reorder_children`, `split_page`
-- Projects: `project_outline`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
+- Projects: `project_outline`, `organise_project`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
 - Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
 - Comments, saved searches and references: `add_comment`, `resolve_comment`, `create_collection`, `update_collection`, `add_reference`
-- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`
+- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`, `rename_board`, `move_board`, `duplicate_board`
 - Diagrams: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `trash_diagram`, `diagram_describe`, `diagram_find_shapes`, `diagram_lint`, `diagram_preview`, `diagram_new`, `diagram_edit`, `diagram_export`, `rename_diagram`, `move_diagram`, `duplicate_diagram`
 - LaTeX (when the plugin is on): `latex_list`, `latex_read`, `latex_edit`, `latex_build`, `latex_create_document`, `latex_write_file`, `latex_append`, `latex_delete_file`, `latex_add_asset`, `latex_cite`, `latex_send_page`, `latex_export_pdf`, and with the Diagrams plugin on too `diagram_to_latex_figure`
 - Smart pages (when the plugin is on; while it is off only `request_smart_pages` is listed, and it asks the user): `smart_create`, `smart_read`, `smart_edit`, `smart_write_file`, `smart_delete_file`, `smart_check`, `smart_render`, `request_smart_pages`
 - Studios (projects whose page you write whole as html, css and js, shown full view in the app): `studio` with a kind of help, create, files, read, write, manifest or lint. Start with help.
+- Animations on pages and slides: `animation` with an action of help, make, change or look. Start with help; look at the pictures it answers with and fix what they show.
 - Skills, styles and memory the user keeps for you (see "Skills, styles and memory" below): `skills` with a kind of list, read or save.
 - Undo: `undo_session` takes back your own session; anything of another session waits for the user.
 
@@ -124,9 +126,9 @@ Slide decks have their own tools (see "Slide decks" below).
 
 ## Skills, styles and memory
 
-The user can keep notes for you: pages tagged `#skill` in a project called Skills. Each has a Kind (skill: how to work; style: how things should look; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and a Status (active or draft). The user makes the project with "Set up Skills" (the command palette, or the Projects view), which adds three starter pages to edit.
+The user can keep notes for you: pages tagged `#skill`. Each has a Kind (skill: how to work; style: how things should look and sound; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and, often, a line that says when to use it. The user adds them and switches them on and off on the Skills page.
 
-Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it, and `active_only` to leave out drafts), then `read` the ones that fit and follow them. The resource `kasten://skills` has every active one's text in one read. Draft ones are not yours to follow. With kind `save` you add a skill or change the one with that title: a new skill and any change to a skill page (its text, its fields, or a change by another tool) wait for the user unless they let agents work on their own; a kind or place you leave out keeps the skill's own. If skills are not set up, `list` says so; do not make the project or the tag yourself.
+Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it), then `read` the ones that fit and follow them. The resource `kasten://skills` has every one's text in one read, and each is an MCP prompt too. You see only the skills the user has switched on. With kind `save` you propose a skill or a change to the one with that title: whatever changes a skill page (its text, its fields, a tag, or another tool) waits for the user in every mode, so say that it waits. A kind or place you leave out keeps the skill's own. If there are no skills yet, `list` says so; do not make the project or the tag yourself.
 
 ## Setups, the digest and routines
 
@@ -137,13 +139,11 @@ Before you write pages, slides or boards, call `skills` with kind `list` (give `
 
 ## Smart pages
 
-**When to make a smart page.** A smart page is a folder of code (`index.html`, `app.js`, a `smart.yaml`) that the app runs as a live page. Make one for a dashboard, a tracker, a map, a timeline, a calendar, a board or a gallery of the user's notes. Write prose and ordinary notes as a normal page. The data always lives in notes and is never written into the HTML: the page reads the notes. The page has no network: no `fetch`, no CDN script. It may use only its own files and the kit at `smart://kit/1/`.
+**When to make a smart page.** A smart page is a folder of code (`index.html`, `app.js`, a `smart.yaml`) that the app runs as a live page or as a block in one. Make one for a dashboard, a tracker, a map, a timeline, a calendar or a gallery of the user's notes. One small thing in a page (a counter, a chart, a button, a short list) is a widget: no code, and the `widget` tool adds it. A whole project that is an app is a Studio. Write prose and ordinary notes as a normal page. The data always lives in notes and is never written into the HTML. The page has no network: no `fetch`, no CDN script. It may use only its own files and the kit at `smart://kit/1/`.
 
-**How.** Make the page in one call with `smart_create` (a title, the files, and the queries it reads); only a person turns an existing page into a smart page, so `set_note_meta` refuses `layout: smart`. Then run `smart_check` and fix every error it reports. After the user has opened the page, `smart_read` lists the errors the app saw when it ran it: read them and fix them with `smart_edit` (the file's `base_hash`, then `replace` steps) or `smart_write_file`. `smart_check` does not run the page and `smart_render` does not draw it, so say what you could not see.
+**How.** Make it in one `smart_create` call: a title, the files, the queries it reads, and `settings` for what the user may change without code (title, tag, colour, a goal). `into` a page, with `after` a heading or text there, shows it there in the same change. Only a person turns an existing page into a smart page, so `set_note_meta` refuses `layout: smart`. Then run `smart_check`, fix every error, and look at it with `smart_render`: a picture, its text and its errors. It presses no button, so say what you did not try; on `drawn: false`, say you have not seen it. `smart_read` has the errors the app saw. Change files with `smart_edit` (the file's `base_hash`, then `replace` steps) or `smart_write_file`.
 
-**The kit in brief.** Load `smart://kit/1/kit.js`, the `lib/` files and only the components you use, then call `kasten.watch({ tag: "paper" }, notes => ...)` to keep notes live (also `kasten.query`, `kasten.read`, `kasten.open`, and, to change a note, `kasten.update({ id, props })`, `kasten.addTags({ id, tags })`, `kasten.append({ id, md })`). Each component is `kit.components.<name>(target, { label, data })` and gives back an object with `update(data)`: `stat`, `table`, `bar`, `line`, `donut`, `sparkline`, `legend`, `kanban`, `timeline`, `calendar`, `map`, `gallery`, `countdown`. The reference and finished examples are in the resource `kasten://smart/kit` and the `kasten-smart-pages` skill.
-
-**On a dashboard page.** A smart page can stand in a column beside a view, as an embed of its title, like any other view.
+**The kit in brief.** Load `smart://kit/1/kit.js`, the `lib/` files and only the components you use, then call `kasten.watch({ tag: "paper" }, notes => ...)` to keep notes live (also `kasten.query`, `kasten.read`, `kasten.open`, `kasten.onSettings`, and, to change a note, `kasten.update({ id, props })`, `kasten.addTags({ id, tags })`, `kasten.append({ id, md })`). Each component is `kit.components.<name>(target, { label, data })` and gives back an object with `update(data)`: `stat`, `table`, `bar`, `line`, `donut`, `sparkline`, `legend`, `kanban`, `timeline`, `calendar`, `map`, `gallery`, `countdown`. The reference and finished examples are in the resource `kasten://smart/kit` and the `kasten-smart-pages` skill.
 
 ## What a page can hold
 
@@ -171,6 +171,8 @@ A dashboard shows live views, not copies:
 2. Put a short summary first: an `insert` step with two or three sentences and links, then a `callout` step around it (kind `tip` or `note`, with a title).
 3. The answer gives the new blocks' ids. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
 4. Fold what the reader does not need first, such as long tables or notes, into a `toggle` step with a title.
+
+To show pages you choose as a list, table, gallery or board without a tag, `insert` a bullet list of `[[links]]` between the lines `<!-- view gallery -->` and `<!-- /view -->` (or `list`, `table`, `kanban`). Add or take out a page by its link; keep both comments.
 
 `deck_from_note` turns a finished page into slides. In a chat that previews changes, the page shows as one change for the user to accept or reject.
 
@@ -312,7 +314,7 @@ kasten tool batch --json '{"ops": [...]}'   # or --json - to read it from the in
 
 Say where the vault is with `--vault` or `KASTEN_VAULT`, and who you are with
 `KASTEN_AGENT` (coding agents such as Claude Code and Codex are known without
-it). Commands that decide for the user, such as `accept`, `trust` and `restore`,
+it, and keep that name). Commands that decide for the user, such as `accept`, `trust` and `restore`,
 are refused to an agent: ask the user.
 
 ## Setup (for the user)

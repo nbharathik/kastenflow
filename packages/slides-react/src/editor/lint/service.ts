@@ -19,6 +19,8 @@ export interface Scheduler {
 
 /** How long a page without idle callbacks may work in one go. */
 const SLICE_MS = 8;
+/** The most to work in one go in idle time. A browser offers up to 50 ms of it, and a key pressed meanwhile would wait for the end. */
+const IDLE_SLICE_MS = 20;
 
 export const pageScheduler: Scheduler = {
   after(ms, run) {
@@ -27,7 +29,13 @@ export const pageScheduler: Scheduler = {
   },
   idle(run) {
     if (typeof requestIdleCallback === "function") {
-      const handle = requestIdleCallback((deadline) => run(() => deadline.timeRemaining()), { timeout: 2000 });
+      const handle = requestIdleCallback(
+        (deadline) => {
+          const end = performance.now() + IDLE_SLICE_MS;
+          run(() => Math.min(deadline.timeRemaining(), end - performance.now()));
+        },
+        { timeout: 2000 },
+      );
       return () => cancelIdleCallback(handle);
     }
     const timer = setTimeout(() => {
@@ -61,6 +69,8 @@ export interface LintSnapshot {
   readonly checks: number;
   /** Whether how much room the text takes is the engine's estimate, because this page could not load what measures it. */
   readonly estimated: boolean;
+  /** Whether every slide had been checked when this was made; false until the first look at the deck is done. */
+  readonly settled: boolean;
 }
 
 /** Numbers about the work done, for tests and for tuning. Milliseconds are the page's own clock. */
@@ -82,6 +92,9 @@ export interface LintStats {
 const NONE: readonly Issue[] = Object.freeze([]);
 /** Stop working when less than this many milliseconds of idle time remain. */
 const LEAST_LEFT_MS = 3;
+
+/** The rules that look at the slides around a slide: what they found there may be mended by a change to another one. */
+const OF_THE_DECK: ReadonlySet<string> = new Set(["same-layout", "only-bullets"]);
 
 const clock = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
 const same = (a: readonly Issue[], b: readonly Issue[]): boolean => a.length === b.length && a.every((issue, i) => issue.rule === b[i]?.rule && issue.element === b[i]?.element && issue.severity === b[i]?.severity && issue.message === b[i]?.message);
@@ -156,7 +169,7 @@ export class LintService {
     const alive = new Set<string>();
     for (const slide of deck.slides) {
       alive.add(slide.id);
-      if (everything || this.known.get(slide.id) !== slide) this.dirty.add(slide.id);
+      if (everything || this.known.get(slide.id) !== slide || this.issuesOf(slide.id).some((issue) => OF_THE_DECK.has(issue.rule))) this.dirty.add(slide.id);
       this.known.set(slide.id, slide);
     }
     let gone = false;
@@ -296,7 +309,7 @@ export class LintService {
       this.checking = false;
       this.checks += 1;
     }
-    this.publish(changed || finished);
+    this.publish(changed || finished || !this.snapshot.settled);
     for (const done of this.waiting.splice(0)) done();
   }
 
@@ -354,7 +367,7 @@ export class LintService {
   private build(): LintSnapshot {
     const skipped = new Map<string, SkippedRule>();
     for (const rules of this.skips.values()) for (const rule of rules) if (!skipped.has(rule.rule)) skipped.set(rule.rule, rule);
-    return { issues: new Map(this.results), skipped: [...skipped.values()], checking: this.checking, checks: this.checks, estimated: this.estimating && !measurerReady() };
+    return { issues: new Map(this.results), skipped: [...skipped.values()], checking: this.checking, checks: this.checks, estimated: this.estimating && !measurerReady(), settled: this.dirty.size === 0 };
   }
 
   private publish(changed = true): void {

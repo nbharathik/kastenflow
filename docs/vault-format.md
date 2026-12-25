@@ -15,7 +15,7 @@ name: My notes
 format: 1
 git:
   remote: null
-  push_delay_seconds: 120
+  push_delay_seconds: 30
   push_interval_minutes: 60
 guardrails:
   max_removed_fraction: 0.4
@@ -33,7 +33,7 @@ ai:
 
 - `name` is the vault's name, shown in the app and in backup file names.
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
-- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty or gone, where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
+- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty, or gone where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
 - `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
   - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal. What agents took out of the same note, LaTeX source or diagram in the ten minutes before is added to it, back to the last change a person made or accepted, as far as the vault's history tells;
@@ -74,7 +74,8 @@ ai:
 
 ```
 My notes/
-  inbox/                         quick captures, one card per file
+  inbox/                         quick notes, one file each
+    web/                         what the web viewer sent, see Captures from the web viewer
   journal/2026/2026-09-25.md     one page per day, made when you write in it
   projects/
     photo-organiser/
@@ -115,6 +116,8 @@ A project is one folder: its page, its pages and cards, and its boards stay toge
 
 A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without a time given, as from the command line, gets the time on this computer's clock. `templates/journal.md` starts each journal day.
 
+`templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
+
 A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
@@ -151,8 +154,10 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. |
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
+| `opens` | How the page and every page inside it that says nothing itself open when clicked, and the links on it: `here` (the full page), `peek-side`, `peek-center`, `right`, `tab` or `stack`. On a project's `_project.md` it is for all of the project's pages. Without it, the page or project above or the app's settings decide. Another value is kept and ignored. |
 | `layout` | How the page is drawn: `sections` (each `---` section as a card), `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)) or `talk` (its slides stand beside it, see [Talks](#talks)). Another value is kept and ignored. Agents cannot set `smart`. |
 | `slides-theme` | On a talk: the look of its slides, a built-in theme by its name (`Classic`) or the vault path of a template deck (`templates/slides/ours.deck`). Without it, Light. |
+| `language` | The language the page is written in, by its code (`da`, `pt-BR`), when a person picked one: a screen reader and a spelling check go by it, also on published pages. Another value is kept and ignored. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
@@ -175,13 +180,14 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
 | ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
 | `$x^2$`, `$$ … $$` | Maths, read as Pandoc reads it |
-| `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
+| `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>#highlight=<id>`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading or at a highlight on a page kept from the web, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
 | `[@vaswani2017attention]`, `[@key, p. 4]`, `[see @a; @b]`, `[-@key]` | A citation of a work in the bibliography, written as Pandoc writes it: inside square brackets, an `@` after the bracket, a space, a `;` or a `-`. An address (`a@b.com`), a link's text, a `[[wiki link]]`, code and the frontmatter hold none. See [The bibliography](#the-bibliography) |
 | `![](../assets/photo.png)` | An image or file in `assets/`, linked relatively |
 | `![1.50](../assets/photo.png)` | A picture with no alt text, shown at 1.5 times its size |
@@ -223,6 +229,27 @@ Third column.
 - `<!-- columns -->` opens the block, `<!-- column -->` starts the next column and `<!-- /columns -->` closes it. An opener may carry a ratio, `columns 30/70`, as whole numbers that give the widths in percent; without one the columns are equal. A ratio that is not whole numbers separated by slashes (for example `wide` or `0.4/0.6`) does not make columns.
 - Markers are recognised only when they stand alone at the top level of the page. Inside a code block, a list, a quote, a larger HTML block, or inside another columns block they are plain comments and show as written. A block with a missing closer and a stray marker are not columns.
 - The spacing, capital letters and trailing spaces you write in a marker are kept. When a column is edited, only that column's text is rewritten.
+
+### Views of pages
+
+A fixed list of pages can be shown as a list, a table, a gallery or a board. In the file it is an ordinary list of links between two HTML comments, so any other Markdown program shows the list:
+
+```markdown
+<!-- view gallery {"name":"Reading","card_size":"large"} -->
+
+- [[Page one]]
+- [[projects/trip/pages/plan.md|Plan]] words beside a link are kept
+
+<!-- /view -->
+```
+
+- The word after `view` is the kind: `list`, `table`, `gallery` or `kanban` (`board` is read as `kanban`). Any other word is a plain comment.
+- The settings are one JSON object after the kind, on the same line, and are left out when there are none. They have the keys of a tag's view (`columns`, `sort`, `filter`, `group_by`, `widths`, `card_preview` and so on), a `name` that is only a heading, and `properties` for choices kept with the view, written as in a tag's file: `"properties":[{"key":"status","type":"select","options":["Todo","Doing","Done"]}]`. Keys the app does not know are kept.
+- Characters that would end the comment or read as a link are written as JSON escapes: `--` as `\u002d\u002d`, `>` as `\u003e`, `[[` as `\u005b[`.
+- Between the comments stands one bullet list (`-`, `*` or `+`) whose items each begin with a `[[link]]`, or nothing. With anything else in it, the comments and the list are ordinary blocks. Lines indented under an item belong to it.
+- The order of the links is the order of the pages, unless the view has a `sort`. The links follow a rename or a move like any other link. A link whose page is in the trash stays, and its page shows again when it is restored.
+- A view stands at the top level of a page, or in a column, a toggle or a callout. In a list, a quote or a code block it is not a view.
+- The pages themselves say nothing of it: no tag, no property. Changing a view rewrites only the settings or the links that changed; every other byte stays.
 
 ## Tags and properties
 
@@ -344,6 +371,21 @@ Ticking such a to-do keeps the done line and writes the next one under it, with 
 
 `every month` and `every year` keep the day of the month the to-do is on. When the next month is too short for that day, the to-do comes back on its last day, and the line says from then on which day is meant: `Report every month @2027-01-31` is followed by `Report every month on the 31st @2027-02-28`, and that one by 31 March.
 
+### Captures from the web viewer
+
+The [web viewer](../packages/web-viewer/README.md#what-a-capture-looks-like) adds what is written on a phone as new files in `inbox/web/`, named `<date>-<time>-<id>.md`. Each is a card with two keys of its own:
+
+| Key | Meaning |
+|---|---|
+| `capture: web` | The viewer made this file. |
+| `journal: <day>` | The text is a line for the journal page of that day (`YYYY-MM-DD`), not a note for the inbox. |
+
+Without `journal`, or with a day that is not on the calendar, the file is a note in the inbox like any other. With it, KastenFlow puts the text at the end of that day's page and moves the file to the trash. The page is made if it is not there yet, from the journal template, and what it already holds stays byte for byte. Several captures for one day go in by `created`, the oldest first. All that wait are taken in as one change, so one undo takes them back.
+
+The commit of that change names the captures by their ids, apart by spaces, in the trailer `Kasten-Captures: <id> <id>`. A capture named there is never put into a page again. If its file is in the trash, one that arrives again goes there too. If it is not, the change was undone, and the capture stays in the inbox.
+
+A capture that is empty, larger than 1 MB, unreadable or a link stays where it is. The two keys mean this only together, in a file directly in `inbox/web/`: in any other note they are your own.
+
 ## Projects
 
 A project is a folder, `projects/<name>/`, with its page `_project.md` (type `project`). The Projects view reads these properties from the page's `props:`:
@@ -363,7 +405,7 @@ KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_a
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
-**The Inbox and reviews** use ordinary properties and pages. A card put off in the Inbox carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the Inbox's list until that day and is otherwise untouched. A capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
+**The Inbox and reviews** use ordinary properties and pages. A note put off in the Inbox carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the Inbox's list until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
 A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 
@@ -473,9 +515,10 @@ play(ball.to({ r: 120 }));
 </svg>
 ```
 
+- **In a page** it is a picture. A width a person gave it stands behind the title, as a part of its usual size: `![A ball that grows|0.75](assets/ball.animation.svg)`.
 - **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
 - **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
-- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`. A table's `value` can have a `from` beside it that says where it was read, so newer numbers can be brought in: `{ "kind": "table", "page": "<id>", "index": 0, "heading": "Sales" }` for a table of a page (its id, or its path when it has none; the tables of the page counted from 0; the heading above it) or `{ "kind": "tag", "tag": "paper" }` for the rows of a tag. `value` is always what the program is given, so a reader can pass `from` over, and it has no part in `still.of`.
 - **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
 - Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
 - The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
@@ -617,10 +660,17 @@ An entry is dropped when its file is gone or smaller than the limit. Keys it doe
 
 A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.highlights.json`. Each highlight has an id, a page, rectangles, the quoted text, a colour and, when it became a card, the card's id. That card has `type: highlight` and a `source` key.
 
+- A passage that runs over several pages has one highlight on each. They share a `group` key, the id of the first one, and are treated as one: a colour goes to all of them, the comment is the first one's, removing one removes all, and their card has the whole text.
+- The file's `title` is the PDF's title, and its `url`, when there is one, the web address the PDF was fetched from. Keys a version does not know are kept.
+- **A notes page for a PDF** is an ordinary page (`Notes on <title>` in `library/` when it is made) with two keys in its frontmatter: `highlights_of`, the PDF's path, by which the page is found again wherever it is, and `highlights_taken`, the ids of the highlights it was given. Each highlight is a quotation with a link `../sources/x.pdf#page=3&highlight=<id>` and its comment below it, under a heading for the PDF's chapter. Adding the new highlights only puts text in: one whose id is in `highlights_taken` or linked on the page is not added, so a quotation you delete stays deleted. Without `highlights_of` it is a page like any other.
+- Renaming a PDF in KastenFlow changes the title, names the PDF and its highlights file after it, and lets what names the PDF follow in the same change: links in pages and whiteboards, `source` and other paths in frontmatter, `kasten:pdf/` links, the `clip` of figures cut from it and the `file` field in `sources/references.bib`. Other `.bib` files are read only and stay. A PDF renamed outside KastenFlow has to take its `.highlights.json` along by hand.
+- Moving a PDF to the trash takes its highlights file with it, and restoring brings both back.
+- `verify` reports a highlights file that cannot be read. KastenFlow does not write to it until it is repaired; the PDF still opens.
+
 **Comments and web highlights** are small companion files that sit beside their page and go with it:
 
 - `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
-- `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created}` with the same kind of anchor and the PDF reader's colours. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
+- `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
 - The page and its companion files are one thing: renaming, moving, nesting, converting, duplicating (the companion file is copied), trashing (with sub-pages) and restoring a page do the same to them in the same change, so Undo carries them too. `verify` reports a companion file whose page is gone, or one that cannot be read.
 
@@ -643,6 +693,8 @@ A new key is letters, digits and `_ - : . / + ? < > ~ & $`, starting and ending 
 ## Images and attachments
 
 A pasted or dropped file is kept once in `assets/`, named by a slug of its name (`assets/figure-3.png`; `-2` when the name is taken). Notes, boards and decks refer to it by that path, and nothing rewrites those paths. The same bytes never make two files: pasting a picture that is already anywhere in `assets/` gives the file that holds it.
+
+What you say while you rehearse a deck is kept in `assets/voice/<deck id>/`, one sound for each slide, named by the slide's id, with `voice.json` beside them: for each slide its `file`, its length in milliseconds (`ms`) and when its steps were clicked (`clicks`). Keys a version does not know are kept.
 
 Each picture also has a small JSON companion file in a hidden `.meta` folder beside it (`assets/.meta/figure-3.png.json`), one key to a line, written in the same change as the picture. Keys a version does not know are kept when it writes the file again.
 
@@ -674,14 +726,15 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 - Emptying the trash takes out only what the history holds exactly. A file it does not hold stays, and so does the page it belongs to (its project's, or the page whose comments or code it is), so that the trash still lists it and it can come back.
 
 - History takes in every file of the vault, also one in a folder with a `.git` of its own. A file that cannot be read (another program holds it, or your account may not open it) is left out of that entry and named in Settings → Vault health; the rest goes in, and the file is tried again every ten minutes.
-- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays. Packing stops as soon as anything is written, and can be cut off at any point.
+- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays: a small file goes only when the pack that holds it was just read back whole. Packing stops as soon as anything is written, and can be cut off at any point.
 
 ## When something in a vault is damaged
 
 A vault opens even when a part of it cannot be used. The app then works without that part, says so in the status bar, and offers the way out in Settings → Vault health. Nothing is deleted on the way.
 
 - **The history.** A `.git` that cannot be used stays as it is until you choose: start a new history, or bring it back from the backup repository or a backup file. The damaged folder is moved to `.git-damaged-<time>` in the vault first, and never deleted. Small damage (git's own list of files, its settings, the name of the newest entry) is mended by itself, and the damaged file is kept beside the new one.
-- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
+- **A part of the history.** A version, or a list of a folder, that was emptied or cut short is written again from the file or from git's own list, before the next entry, and the damaged one is kept in `.git/damaged-objects/`. A version that no file holds any more is lost; the app says which one, and history goes on. When an entry itself is lost, History shows the ones after it, and the check names what is missing. When a backup cannot take what is damaged, new versions are kept on this computer only, and Vault health offers the ways back.
+- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the last ones in the history are, and where that has none either, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
 - **The index.** It is made again from the files.
 - **A folder that may not be read.** It is skipped and named; the rest of the vault shows as always.
 
@@ -689,7 +742,7 @@ A vault opens even when a part of it cannot be used. The app then works without 
 
 The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. Changes made while KastenFlow was closed are found when the vault opens and become one entry of their own; the app says how many files it was, and **Compare** shows them, with Undo. Where a folder cannot be watched (some network drives), KastenFlow looks for changes every five minutes, and Vault health says so.
 
-**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
+**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names by the day in them, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
 
 | Left by | Name |
 |---|---|
@@ -711,7 +764,7 @@ The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, 
 - notes at the top of the folder are pages;
 - links, embeds and frontmatter `tags` work as they do in a KastenFlow vault; other frontmatter keys, such as Obsidian's properties, are kept as they are.
 
-Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
+Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit, or a renamed page it links to, saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
 
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 

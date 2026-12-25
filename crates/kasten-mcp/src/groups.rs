@@ -21,9 +21,10 @@ pub(crate) const SLIDES: &str = "slides";
 pub(crate) const GROUPS: [Group; 11] = [
     Group {
         name: "notes",
-        about: "Find, read, write, file and trash notes; many changes at once; the rules for changing things",
+        about: "Find, read, write, file and trash notes; the user's highlights; many changes at once; the rules for changing things",
         tools: &[
             "search",
+            "list_highlights",
             "read_note",
             "list_notes",
             "find_duplicates",
@@ -47,11 +48,12 @@ pub(crate) const GROUPS: [Group; 11] = [
     },
     Group {
         name: "pages",
-        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, widgets (counter, clock, chart, calculator), sub-pages, icon, cover, font, width, templates",
+        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, widgets (counter, clock, chart, calculator), living animations that show how something works, sub-pages, icon, cover, font, width, templates",
         tools: &[
             "read_page_blocks",
             "edit_page",
             "widget",
+            "animation",
             "set_parent",
             "reorder_children",
             "set_note_meta",
@@ -74,10 +76,11 @@ pub(crate) const GROUPS: [Group; 11] = [
     },
     Group {
         name: "projects",
-        about: "Projects: outline, status, health, next action, review, setups; Studios (a project page written as html, css and js)",
+        about: "Projects: outline, organise and tidy one by a plan, status, health, next action, review, setups; Studios (a project page written as html, css and js)",
         tools: &[
             "list_projects",
             "project_outline",
+            "organise_project",
             "create_project",
             "set_project_state",
             "list_setups",
@@ -128,6 +131,9 @@ pub(crate) const GROUPS: [Group; 11] = [
             "connect",
             "group_on_board",
             "board_edit",
+            "rename_board",
+            "move_board",
+            "duplicate_board",
         ],
     },
     Group {

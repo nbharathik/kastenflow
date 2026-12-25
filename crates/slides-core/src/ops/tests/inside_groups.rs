@@ -134,3 +134,26 @@ fn a_group_whose_box_is_not_the_union_is_left_as_it_is_until_something_inside_it
     .unwrap();
     assert_eq!(rect_of(&e2, &s, &group), (110.0, 100.0, 290.0, 150.0));
 }
+
+#[test]
+fn a_locked_element_holds_its_place_while_others_line_up_with_it() {
+    let (mut e, s, _, group) = grouped();
+    let far = text_box(&mut e, &s, 700.0, 20.0, 100.0, 50.0, "far");
+    e.apply(
+        "patch_elements",
+        json!({ "slide": s, "patches": [{ "id": far.clone(), "patch": { "locked": true } }] }),
+    )
+    .unwrap();
+    e.apply(
+        "align_elements",
+        json!({ "slide": s, "ids": [group.clone(), far.clone()], "mode": "bottom" }),
+    )
+    .unwrap();
+    assert_eq!(rect_of(&e, &s, &far).1, 20.0);
+    e.apply(
+        "align_elements",
+        json!({ "slide": s, "ids": [group.clone(), far.clone()], "mode": "top" }),
+    )
+    .unwrap();
+    assert_eq!(rect_of(&e, &s, &group).1, 20.0);
+}

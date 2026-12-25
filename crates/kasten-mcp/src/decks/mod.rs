@@ -10,12 +10,13 @@
 //! server (`routes`), which the in-app chat reaches through `tools::call`.
 
 mod adapt;
+mod animation_window;
 pub mod cite_rename;
 mod code_window;
 pub mod context;
 mod from_note;
 #[cfg(feature = "render")]
-mod gate;
+pub(crate) mod gate;
 mod instructions;
 mod marks;
 mod pptx;
@@ -24,6 +25,7 @@ mod routes;
 mod run;
 pub mod scripts;
 mod store;
+mod store_animation;
 mod store_diagram;
 mod store_files;
 mod store_library;
@@ -34,4 +36,4 @@ pub mod words;
 
 pub(crate) use adapt::is_tool;
 pub(crate) use instructions::instructions;
-pub(crate) use run::call_in;
+pub(crate) use run::{call_in, placing};

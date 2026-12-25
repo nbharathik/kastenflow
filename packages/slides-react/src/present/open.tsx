@@ -5,6 +5,7 @@ import type { Deck } from "@kasten-slides/wasm";
 import { createRoot } from "react-dom/client";
 
 import { editorOf, giveFocusBack, lastEditorRoot } from "../editor/focus/home.ts";
+import { leaveCopy } from "../editor/motion.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { Boundary } from "../render/Boundary.tsx";
 import type { Matte } from "./matte.ts";
@@ -38,6 +39,8 @@ export interface PresentRequest {
   onPresenter?: () => void;
   /** The talk is a rehearsal: the presenter's window starts timing it. */
   rehearse?: boolean;
+  /** Records what is said in a rehearsal. */
+  voice?: PresentModeProps["voice"];
   /** Something for the person presenting to know, shown in the presenter's window alone. */
   note?: string | null;
   /** What the F key does; the page's own full screen when left out. */
@@ -127,9 +130,12 @@ export function openPresentation(request: PresentRequest): Presentation {
     if (closed) return;
     closed = true;
     current = null;
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    const filled = Boolean(document.fullscreenElement);
+    if (filled) void document.exitFullscreen().catch(() => {});
     // Not while a component is handling the click or the key that closed it.
     queueMicrotask(() => {
+      // The last slide fades from over the editor, which has the keys already. Not out of full screen: the window changes its size there.
+      if (!filled) leaveCopy(host, document.body);
       root.unmount();
       host.remove();
       for (const node of held) node.inert = false;

@@ -3,19 +3,26 @@
 
 import { usePeek } from "../peek/store";
 import { useWorkspace } from "./store";
-import { canGoBack, canGoForward, currentTab } from "./tabs";
+import { canGoBack, canGoForward, currentTab, type Layout } from "./tabs";
 
 export type Way = "back" | "forward";
 
-/** Whether the last thing pressed was a step. */
-let stepping = false;
-export const isStepping = () => stepping;
+/** Whether the last thing pressed was a step, and which way it went. */
+let stepping: Way | null = null;
+export const isStepping = () => stepping !== null;
+export const steppingWay = () => stepping;
 /** Something else was pressed. */
-export const endStepping = () => void (stepping = false);
+export const endStepping = () => void (stepping = null);
+
+/** Where the tab in front is, with what is ahead of it: a peek closed here opens again only as long as nothing went on from here. */
+export function spotOf(layout: Layout): string {
+  const tab = currentTab(layout);
+  return JSON.stringify([tab.id, tab.place, tab.forward]);
+}
 
 /** Goes `steps` places back or forward at once. A peek belongs to the page it is over, so it closes as that page is left. */
 export function goSteps(way: Way, steps = 1): void {
-  stepping = true;
+  stepping = way;
   const { layout, goBack, goForward } = useWorkspace.getState();
   const can = way === "back" ? canGoBack : canGoForward;
   if (!can(layout, currentTab(layout))) return;
@@ -24,15 +31,22 @@ export function goSteps(way: Way, steps = 1): void {
   else goForward(steps);
 }
 
-/** One step back. An open peek is the last thing that was opened, so it closes first, and closing it is the step. */
+/** One step back. An open peek is the last thing that was opened: the pages seen in it come first, one by one, then it closes, and closing it is a step too. */
 export function stepBack(): void {
-  const { peek, close } = usePeek.getState();
+  const { peek, step, close } = usePeek.getState();
   if (!peek) return goSteps("back");
-  stepping = true;
-  close();
+  stepping = "back";
+  if (!step("back")) close(spotOf(useWorkspace.getState().layout));
 }
 
-export const stepForward = (): void => goSteps("forward");
+/** One step forward: the same way round. */
+export function stepForward(): void {
+  const { peek, closed, step, bringBack } = usePeek.getState();
+  stepping = "forward";
+  if (peek && step("forward")) return;
+  if (!peek && closed?.at === spotOf(useWorkspace.getState().layout)) return bringBack();
+  goSteps("forward");
+}
 
 /** Whether Back would do anything now. */
 export function canStepBack(): boolean {
@@ -42,7 +56,8 @@ export function canStepBack(): boolean {
 
 export function canStepForward(): boolean {
   const { layout } = useWorkspace.getState();
-  return canGoForward(layout, currentTab(layout));
+  const { peek, forward, closed } = usePeek.getState();
+  return canGoForward(layout, currentTab(layout)) || (peek ? forward.length > 0 : closed?.at === spotOf(layout));
 }
 
 /** The dialogs open over the window, without those that are fading out. */

@@ -8,8 +8,9 @@
 // lint and the outline, `diagnostics.ts` holds what the build said, and
 // `PreviewHandle.controller()` gives clicks in the PDF.
 
-import { createElement, lazy } from "react";
+import { createElement } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useWorkspace } from "../../features/workspace/store";
 import type { Command } from "../../features/workspace/overlays/commands";
 import { Icon } from "../../ui/Icon";
@@ -58,7 +59,7 @@ export const latexContributions: PluginContributions = {
       id: LATEX_VIEW,
       title: "LaTeX",
       icon: "sigma",
-      lazy: lazy(() => import("./view")),
+      lazy: lazyNow(() => import("./view").then((m) => m.default)),
       face: (place) => (place.path ? { icon: "sigma", title: titleOf(place.path) } : null),
     },
   ],
@@ -78,6 +79,7 @@ export const latexContributions: PluginContributions = {
     onDocument("latex-build", "LaTeX: build", "compile run", (a) => a.build()),
     onDocument("latex-stop", "LaTeX: stop the build", "cancel", (a) => a.stop()),
     onDocument("latex-export", "LaTeX: export the PDF", "save keep", (a) => a.exportPdf()),
+    onDocument("latex-hand-in", "LaTeX: check the paper and pack it to hand in", "zip submit publisher arxiv journal conference camera ready", (a) => a.handIn?.()),
     onDocument("latex-sync", "LaTeX: show this line in the PDF", "sync synctex jump", (a) => a.syncToPdf()),
     onDocument("latex-auto", "LaTeX: turn auto-build on or off", "live automatic", (a) => a.toggleAuto()),
     onDocument("latex-files", "LaTeX: show or hide the files", "tree sidebar", (a) => a.toggleFiles()),

@@ -55,6 +55,11 @@ export function openProviders(): void {
   openSettingsAt({ group: "ai", row: "ai.providers" });
 }
 
+/** Opens Settings at the ChatGPT sign-in, under AI providers. */
+export function openChatGptSignIn(): void {
+  openSettingsAt({ group: "ai", row: "ai.chatgpt" });
+}
+
 /** Opens Settings at "Coding agents in the chat", under Agents. */
 export function openAgents(): void {
   openSettingsAt({ group: "agents", row: "agents.cli" });

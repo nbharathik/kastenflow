@@ -1,9 +1,11 @@
 import { type JSX, Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
+import { useLeaveView } from "../filmstrip/leave-view.ts";
 import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
+import { showCombo } from "../commands/keys.ts";
 import { useNews } from "../../use-kept.ts";
 import { editorOf, focusIsLost } from "../focus/home.ts";
 import { isSelectAllKey } from "../select-all/dom.ts";
@@ -26,6 +28,7 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
   const deck = useEditorValue(session, (state) => state.deck);
   const shown = useEditorValue(session, (state) => state.slideId);
   const root = useRef<HTMLDivElement>(null);
+  useLeaveView(root);
   // The field that gets the caret once it is on the page: the title of a slide added here, or the text one was given.
   const wanted = useRef<{ slide: string; field: "title" | "body" } | null>(null);
 
@@ -111,6 +114,10 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
             event.preventDefault();
             field.blur();
             event.currentTarget.focus({ preventScroll: true });
+          } else {
+            // Nothing left to let go of: back to the slide.
+            event.preventDefault();
+            ui.setView("edit");
           }
         }
       }}
@@ -132,9 +139,13 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
             </div>
           </Fragment>
         ))}
-        <button type="button" className="ks-btn ks-ol-new" onClick={() => last && api.addAfter(last.id)}>
+        <button type="button" className="ks-btn ks-ol-new" aria-keyshortcuts="Control+Enter" onClick={() => last && api.addAfter(last.id)}>
           <Icon name="plus" size={16} />
           <span>New slide</span>
+          {/* The key that goes on to the next title, which nobody finds by trying. */}
+          <kbd className="ks-kbd" aria-hidden="true">
+            {showCombo("Mod+Enter")}
+          </kbd>
         </button>
       </div>
     </div>

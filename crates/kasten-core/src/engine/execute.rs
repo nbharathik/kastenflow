@@ -173,6 +173,9 @@ impl Kasten {
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => {
                 self.smart_execute(actor, op, now)?
             }
+            AgentOp::MakeAnimation { .. } | AgentOp::EditAnimation { .. } => {
+                self.animation_execute(actor, op, now)?
+            }
             AgentOp::DeckScript { .. } => self.deck_script_execute(actor, op, now)?,
             AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
                 self.studio_execute(actor, op, now)?
@@ -199,13 +202,18 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
                 self.reshape_execute(actor, op, now)?
             }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
+            // Never as a whole and unseen, whoever accepts it.
+            AgentOp::Organise { .. } => return Err(super::plan_review::only_ticked()),
         })
     }
 

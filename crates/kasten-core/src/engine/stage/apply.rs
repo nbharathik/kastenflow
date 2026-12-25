@@ -42,12 +42,13 @@ fn extension(kind: FileKind) -> &'static str {
         FileKind::Deck => ".deck",
         FileKind::Diagram => crate::diagrams::EXT,
         FileKind::Board => ".canvas",
+        FileKind::Animation => crate::animation::EXT,
     }
 }
 
 /// `text` with the path `old` named `new` instead, where `old` is a whole
 /// path and not the start of a longer name.
-fn renamed(text: &str, old: &str, new: &str) -> String {
+pub(in crate::engine) fn renamed(text: &str, old: &str, new: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(old) {
@@ -93,6 +94,8 @@ impl Kasten {
                     FileKind::Deck => applied(&file.base, &file.text, &now.text).ok(),
                     FileKind::Diagram => super::apply_diagrams::replayed(set, path, &now.text),
                     FileKind::Board => None,
+                    FileKind::Animation => crate::animation::only_drawn(&file.base, &now.text)
+                        .then(|| file.text.clone()),
                 };
                 match merged {
                     Some(text) => text,
@@ -173,6 +176,7 @@ impl Kasten {
                 ))
             })?);
         }
+        let _named = self.names_paths(set.files.keys().cloned().collect());
         let trailers = [("Kasten-Change-Set", set.id.clone())];
         let applied = self.apply_committing(
             &actor,
@@ -239,6 +243,17 @@ impl Kasten {
                         self.may_fail_changes_write(done)?;
                         let file = vault.file_of(&write.path, &[extension(write.kind)])?;
                         let text = fixed(&write.text);
+                        if write.kind == FileKind::Animation {
+                            paths.extend(super::super::animations::write_with(
+                                vault,
+                                &mut undo,
+                                &write.path,
+                                &write.before,
+                                &text,
+                            )?);
+                            done += 1;
+                            continue;
+                        }
                         undo.write(
                             &file,
                             text.as_bytes(),
@@ -326,7 +341,17 @@ impl Kasten {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut fresh = ChangeSet::new(set.id.clone(), &set.session, &set.client, set.created);
-        fresh.assets = set.assets.clone();
+        // The pictures; a new animation is held again by the step that makes it.
+        let made = |path: &String| {
+            let mut steps = set.steps.iter().filter(|step| step.op.is_some());
+            steps.any(|step| step.name == "make_animation" && step.paths.contains(path))
+        };
+        fresh.assets = set
+            .assets
+            .iter()
+            .filter(|asset| !made(&asset.provisional))
+            .cloned()
+            .collect();
         let mut dropped = Vec::new();
         for step in &set.steps {
             let Some(op) = &step.op else {

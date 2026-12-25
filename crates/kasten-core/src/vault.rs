@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
 use crate::error::{Error, Result};
+use crate::guard::files::is_guide;
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
 use crate::note_name::ends_in;
 
@@ -31,6 +32,9 @@ pub struct Vault {
     root: PathBuf,
     /// The folders a walk could not read, by path.
     unread: Arc<Mutex<BTreeSet<String>>>,
+    /// The pages in an old encoding that an op on another page wrote anew, to
+    /// keep their links right.
+    reencoded: Arc<Mutex<BTreeSet<String>>>,
 }
 
 /// The path of `name` in the folder `prefix`, which is empty for the vault's own.
@@ -88,6 +92,7 @@ impl Vault {
         Ok(Vault {
             root,
             unread: Arc::default(),
+            reencoded: Arc::default(),
         })
     }
 
@@ -212,7 +217,8 @@ impl Vault {
     }
 
     /// Every note in the vault, sorted by path. Templates are included, with
-    /// kind `template`.
+    /// kind `template`; the texts for agents in the vault's own folder
+    /// (`AGENTS.md`, `CLAUDE.md`) are no notes, here and in every walk below.
     pub fn notes(&self) -> Result<Vec<NoteMeta>> {
         let mut out = Vec::new();
         self.walk(&self.root, "", &mut out)?;
@@ -278,6 +284,32 @@ impl Vault {
         folders.iter().cloned().collect()
     }
 
+    /// Notes that the page at `rel` was in an old encoding and is in UTF-8
+    /// now, though nobody opened it.
+    pub(crate) fn note_reencoded(&self, rel: &str) {
+        let mut pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        pages.insert(rel.to_owned());
+    }
+
+    /// A sentence about those pages, if there were any.
+    pub(crate) fn reencoded_notice(&self) -> Option<String> {
+        let pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        let first: Vec<&str> = pages.iter().take(3).map(String::as_str).collect();
+        let more = match pages.len() {
+            0 => return None,
+            1..=3 => String::new(),
+            n => format!(" and {} more", n - 3),
+        };
+        let one = pages.len() == 1;
+        Some(format!(
+            "{}{more} {} in an old encoding and {} saved as UTF-8 when {} links were updated",
+            first.join(", "),
+            if one { "was" } else { "were" },
+            if one { "is" } else { "are" },
+            if one { "its" } else { "their" },
+        ))
+    }
+
     fn any_in(
         &self,
         dir: &Path,
@@ -299,6 +331,7 @@ impl Vault {
             } else if kind.is_file()
                 && !name.starts_with('.')
                 && ends_in(&name, ext)
+                && !is_guide(&rel())
                 && wanted(&rel())
             {
                 return Ok(true);
@@ -345,6 +378,7 @@ impl Vault {
             } else if kind.is_file()
                 && !name.starts_with('.')
                 && exts.iter().any(|ext| ends_in(&name, ext))
+                && !is_guide(&rel())
             {
                 let rel = rel();
                 // Gone since the folder was read.
@@ -376,7 +410,11 @@ impl Vault {
             // Symbolic links are not followed, so a link cannot loop or lead out.
             if kind.is_dir() && !private(&name) {
                 self.walk(&entry.path(), &rel, out)?;
-            } else if kind.is_file() && crate::note_name::is_note(&name) && !name.starts_with('.') {
+            } else if kind.is_file()
+                && crate::note_name::is_note(&name)
+                && !name.starts_with('.')
+                && !is_guide(&rel)
+            {
                 // A file far past any note is not read into memory here.
                 if entry.metadata().is_ok_and(|m| m.len() > MOST_NOTE_BYTES) {
                     continue;

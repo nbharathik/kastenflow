@@ -61,6 +61,18 @@ describe("slides", () => {
   });
 
   it("shows what undo and redo changed", async () => {
+  it("goes back to the slide it was on when a new slide or a copy is undone", async () => {
+    const { session } = await open(2);
+    const [, b] = ids(session) as [string, string, string];
+    session.goTo(b);
+    session.slides.duplicate();
+    session.undo();
+    expect(session.state.slideId).toBe(b);
+    session.slides.add();
+    session.undo();
+    expect(session.state.slideId).toBe(b);
+  });
+
     const { session } = await open(2);
     const [a, b, c] = ids(session) as [string, string, string];
     session.goTo(a);

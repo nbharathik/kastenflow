@@ -7,11 +7,13 @@
 use std::fs;
 use std::io::ErrorKind;
 
+use serde_json::{Map, Value};
 use slides_assets::{Sidecar, sha256_hex};
 
 use super::import::Prepared;
 use super::places::{How, Move};
 use super::rewrite;
+use crate::animation::{self, AnimationEdit};
 use crate::bib::{MANAGED, edit};
 use crate::cite;
 use crate::deck;
@@ -19,14 +21,64 @@ use crate::error::{Error, Result};
 use crate::import::unfinished::{self, Coming, Mark};
 use crate::note::content_hash;
 use crate::rollback::Rollback;
+use crate::trash::naming::Places;
 use crate::vault::Vault;
 
 fn stale() -> Error {
     Error::Invalid("The vault changed while the import was being prepared; import again".to_owned())
 }
 
-/// The text of a file with what the import settled written in it.
+/// An animation whose inputs name the files that came in under another name; none
+/// when it names none of them. The program itself is never touched.
+fn inputs_renamed(text: &str, files: &[(String, String)]) -> Option<String> {
+    let mut inputs = animation::read(text).ok()?.settings.remove("inputs")?;
+    let mut changed = false;
+    for input in inputs.as_array_mut()? {
+        let Some(Value::String(asset)) = input.get_mut("asset") else {
+            continue;
+        };
+        if let Some((_, new)) = files.iter().find(|(old, _)| old == asset) {
+            asset.clone_from(new);
+            changed = true;
+        }
+    }
+    let edit = AnimationEdit {
+        settings: Some(Map::from_iter([("inputs".to_owned(), inputs)])),
+        ..AnimationEdit::default()
+    };
+    changed.then(|| animation::edit(text, &edit).ok())?
+}
+
+/// Where the project's folder and the files that had to be renamed are now.
+fn places(prepared: &Prepared) -> Places {
+    let folder = (prepared.slug != prepared.old_folder)
+        .then_some((prepared.old_folder.as_str(), prepared.slug.as_str()));
+    // In the pages of a bundle a bare file name means the file that came with them.
+    let name = |path: &'_ str| path.rfind('/').map_or(0, |at| at + 1);
+    let names = prepared
+        .files
+        .iter()
+        .map(|(old, new)| (&old[name(old)..], &new[name(new)..]));
+    Places::new(folder, prepared.files.iter()).with_names(names)
+}
+
+/// The text of a file with what the import settled written in it. A skill arrives switched off: what another person
+/// wrote instructs an assistant only once this one has switched it on.
 fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
+    let out = settled(prepared, file, bytes);
+    if !crate::note_name::is_note(&file.to) {
+        return out;
+    }
+    match crate::note_text::decode(out.clone()) {
+        Some((text, _)) => {
+            let off = crate::skills::switched_off(text.clone());
+            if off == text { out } else { off.into_bytes() }
+        }
+        None => out,
+    }
+}
+
+fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
     if file.how == How::Plain {
         return bytes;
     }
@@ -43,13 +95,21 @@ fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
                 out = card.to_text();
             }
         }
+    } else if file.how == How::Animation {
+        if let Some(next) = inputs_renamed(text, &prepared.files) {
+            out = next;
+        }
     } else {
         out = rewrite::ids(&out, &prepared.ids);
-        if prepared.slug != prepared.old_folder {
-            out = rewrite::folder(&out, &prepared.old_folder, &prepared.slug);
-        }
-        for (old, new) in &prepared.files {
-            out = rewrite::file(&out, old, new);
+        // Only where the text names a file: a web address or code that looks like one stays.
+        let places = places(prepared);
+        if !places.is_empty() {
+            let moved = if file.how == How::Note {
+                places.in_page(&out)
+            } else {
+                places.in_json(&out)
+            };
+            out = moved.unwrap_or(out);
         }
         for (old, new) in &prepared.keys {
             match file.how {

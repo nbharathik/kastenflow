@@ -5,19 +5,21 @@ import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { Selection } from "@milkdown/kit/prose/state";
-import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { Arrivals } from "../markdown/arrivals";
 import { rebaseSnapshot, saveMarkdown, type Loaded } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
-import { loadFolds } from "./blocks/folds";
+import { SaveMemory } from "../markdown/memory";
+import { keepFolds, loadFolds, restoreFolds } from "./blocks/folds";
 import { rememberText } from "./columns/known-text";
 import { rememberColumns } from "./columns/write";
 import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { parsed } from "./parsed";
+import { wholePage } from "./paste-big";
+import { hearsPastes } from "./paste-note";
 import { quickWords } from "./quick-words";
-import { LOAD_META, TAKE_META } from "./sections/key";
+import { foldKeyCtx, LOAD_META, TAKE_META } from "./sections/key";
 import { shownBlocks, takeIn } from "./take-in";
 
 export interface OpenNote {
@@ -35,10 +37,6 @@ export interface OpenNote {
   leave(key: string | undefined, body: string): void;
 }
 
-/** The note open in each editor, for a large paste to tell what it brings. */
-const arrivals = new WeakMap<EditorView, Arrivals<Node>>();
-export const arrivalsIn = (view: EditorView): Arrivals<Node> | undefined => arrivals.get(view);
-
 /** Replaces the editor's document with `body`. Loading is not undoable. An editor of the window's pool (`pooled`) keeps what it read for the
  * next time, and gives a page left with this very text (`key`) its undo back. */
 export function openNote(crepe: Crepe, body: string, pooled?: { key: string | undefined }): OpenNote {
@@ -48,6 +46,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   const view = ctx.get(editorViewCtx);
   const read = (text: string) => parsed(codec, text, pooled !== undefined);
   let pasted: Arrivals<Node>;
+  let memory: SaveMemory<Node>;
   /** The text the page is as it was loaded with, and the nodes that show it. */
   let base: { text: string; shown: readonly Node[] };
   let blocks: readonly LoadedBlock<Node>[] | null = null;
@@ -55,7 +54,9 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   /** The page is as `text` says: its blocks are written back as they stand there. */
   const from = (text: string, shown: readonly Node[], made: Arrivals<Node>) => {
     pasted = made;
-    arrivals.set(view, made);
+    memory = new SaveMemory();
+    // A large paste tells it what it brings.
+    hearsPastes(view, made);
     base = { text, shown };
     blocks = null;
     // A block that goes into a column, or comes out of one, is written with the bytes it has now.
@@ -71,6 +72,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     loadFolds(view);
     // Opening a page: the sections folded last time are folded again.
     view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
+    restoreFolds(view, () => ctx.get(foldKeyCtx.key));
   };
   const load = (text: string, loaded: Loaded<Node>) => {
     fill(Fragment.from(loaded.nodes));
@@ -82,7 +84,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   if (left && giveUndo(view, left)) from(body, topLevel(view.state.doc), left.arrivals);
   else load(body, read(body));
   return {
-    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(view.state.doc)),
+    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(wholePage(view)), memory),
     words: () => quick(pasted.snapshot, topLevel(view.state.doc)),
     get blocks() {
       return (blocks ??= loadedBlocks(rebaseSnapshot(codec, read(base.text).snapshot, base.shown)));
@@ -101,6 +103,9 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
       const shown = shownBlocks(codec, view.state.doc);
       from(now, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
     },
-    leave: (key, last) => keepUndo(key, view.state, last, pasted),
+    leave: (key, last) => {
+      keepFolds(view, key);
+      keepUndo(key, view.state, last, pasted);
+    },
   };
 }

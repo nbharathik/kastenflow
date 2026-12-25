@@ -5,7 +5,10 @@
 
 import { useState, type ReactNode } from "react";
 
+import { FlipList } from "../../../lib/FlipList";
+import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { useWorkspace } from "../../workspace/store";
 import { leavesOnEscape, useDraft } from "../../workspace/views/settings/drafts";
 import { Block, Group, Row } from "../../workspace/views/settings/parts";
@@ -35,7 +38,9 @@ export function CalendarFeeds() {
   }
   return (
     <Group title="Subscribed calendars" sub help="Their events show in the Calendar and on Home, read-only. Nothing is written to your notes and nothing is sent back to the calendar.">
-      <Block id="calendar.feeds">{calendars?.map((calendar) => <Feed key={calendar.id} calendar={calendar} />)}</Block>
+      <FlipList order={calendars?.map((c) => c.id).join("\n")} className="contents">
+        <Block id="calendar.feeds">{calendars?.map((calendar) => <Feed key={calendar.id} calendar={calendar} />)}</Block>
+      </FlipList>
       {subscribing ? (
         <Subscribe onDone={() => setSubscribing(false)} />
       ) : (
@@ -54,7 +59,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   return (
     <label className="relative inline-flex cursor-pointer items-center">
       <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-      <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40" />
+      <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
       <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-knob shadow transition-transform peer-checked:translate-x-4 peer-checked:bg-on-accent" />
     </label>
   );
@@ -79,7 +84,7 @@ function Feed({ calendar }: { calendar: CalendarInfo }) {
     }
   };
   return (
-    <div className="kasten-feed" role="group" aria-label={calendar.name}>
+    <div data-flip={calendar.id} className="kasten-feed" role="group" aria-label={calendar.name}>
       <div className="kasten-feed-line">
         <span className="kasten-feed-dot" style={{ background: swatch(calendar.color)?.fg ?? "var(--color-accent)" }} aria-hidden="true" />
         <div className="kasten-feed-name">
@@ -189,7 +194,7 @@ function Subscribe({ onDone }: { onDone(): void }) {
         </div>
       </div>
       <details className="text-12 text-muted">
-        <summary className="cursor-pointer">Where to find the address</summary>
+        <summary className="cursor-pointer" onClick={glideDetails}>Where to find the address</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>Google Calendar: Settings, pick the calendar, Integrate calendar, “Secret address in iCal format”.</li>
           <li>Outlook: Settings, Calendar, Shared calendars, Publish a calendar, then copy the ICS link.</li>
@@ -207,7 +212,7 @@ function Subscribe({ onDone }: { onDone(): void }) {
           Cancel
         </button>
         <button type="submit" className={PRIMARY} disabled={busy || !url.trim()}>
-          {busy ? "Checking the calendar…" : "Subscribe"}
+          <Words room="Checking the calendar…">{busy ? "Checking the calendar…" : "Subscribe"}</Words>
         </button>
       </div>
     </form>

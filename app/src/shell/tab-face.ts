@@ -5,6 +5,7 @@ import { useWebTitles, webTitle } from "../features/browser/titles";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { draftSpec, isDraft } from "../features/workspace/drafts";
+import { reviewName } from "../features/review-screens/place";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
 import type { Place } from "../features/workspace/tabs";
@@ -28,6 +29,7 @@ export interface TabFace {
 export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardInfo[] = [], sources: readonly SourceInfo[] = [], decks: readonly DeckInfo[] = []): TabFace {
   // A browser tab is named by its page, as the page said, else its site.
   if (place.view === "web") return { icon: lineIcon("globe"), title: webTitle(place.url), ...(place.url ? { where: place.url } : {}) };
+  if (place.view === "search") return { icon: lineIcon("search"), title: place.query?.trim() || "Search" };
   if (place.view === "slides" && place.path) return { icon: lineIcon("present"), title: deckTitle(decks, place.path) };
   // A plugin's view may name a tab by the file it shows.
   const face = place.view.startsWith("plugin:") ? viewById(place.view)?.face?.(place) : null;
@@ -57,6 +59,7 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
     const page = noteAt(notes, place.path);
     return { icon: lineIcon("graph"), title: page ? `Graph · ${titleOf(page)}` : "Graph" };
   }
+  if (place.view === "reviews") return { icon: lineIcon("calendar-check"), title: place.path ? reviewName(place.path, notes) : "Reviews" };
   const nav = findNav(place.view);
   return { icon: lineIcon(nav?.icon ?? "page"), title: nav?.label ?? place.view };
 }

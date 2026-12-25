@@ -2,11 +2,11 @@
 // it and moves it. Outside the component, so that its keys, its clicks and
 // its menu all do the same.
 
-import { howFromPage } from "../../features/workspace/open-how";
+import { howFromSidebar } from "../../features/workspace/open-how";
 import { projectKey } from "../../features/workspace/project-order";
 import { moveStep } from "../../features/workspace/reorder";
 import { usePrefs } from "../../features/workspace/prefs";
-import { useWorkspace } from "../../features/workspace/store";
+import { howFrom, useWorkspace } from "../../features/workspace/store";
 import type { OpenEvent } from "../../ui/useListKeys";
 import { useShell } from "../../lib/store";
 import { firstVisible } from "../visible-dom";
@@ -34,9 +34,9 @@ export function foldSection(id: SectionId, folded: boolean): void {
 
 /** A click on a row, or Enter: a page, a file or a view opens the way asked; what only holds rows folds. */
 export function openRow(row: SideRow, event: OpenEvent): void {
-  if (row.kind === "view") openProjectView(row, howFromPage(event));
+  if (row.kind === "view") openProjectView(row, howFrom(event));
   else if (row.kind === "more") showMore(row.list!);
-  else if (row.kind === "note" || row.kind === "file") useWorkspace.getState().openPath(row.path!, howFromPage(event));
+  else if (row.kind === "note" || row.kind === "file") useWorkspace.getState().openPath(row.path!, howFromSidebar(event, row.path!));
   else foldRow(row);
 }
 

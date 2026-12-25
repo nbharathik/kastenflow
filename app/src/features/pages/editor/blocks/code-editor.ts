@@ -13,10 +13,17 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { codemirrorTheme } from "../../../../ui/codemirror-theme";
 import { codeColours } from "./code-colours";
 import { codeKeys } from "./code-keys";
+import { codeMarks } from "./code-marks";
+import type { CodeMatch } from "../find/find";
 
 type Loader = ConstructorParameters<typeof CodeMirrorBlock>[3];
 
-export type CodeBlockView = Pick<CodeMirrorBlock, "dom" | "update" | "selectNode" | "deselectNode" | "setSelection" | "destroy">;
+export type CodeBlockView = Pick<CodeMirrorBlock, "dom" | "update" | "selectNode" | "deselectNode" | "setSelection" | "destroy"> & {
+  /** Marks what the find bar found in it. */
+  mark(matches: readonly CodeMatch[]): void;
+  /** Where a place in its text is on the screen, drawn or not. */
+  place(at: number): { top: number; bottom: number } | null;
+};
 
 export interface CodeEditor {
   languages: readonly LanguageDescription[];
@@ -49,16 +56,38 @@ function loaderOf(languages: readonly LanguageDescription[]): Loader {
   return loader as Loader;
 }
 
+/** Where a place in plain text is on the screen. */
+function placeInText(element: Element | null, at: number): { top: number; bottom: number } | null {
+  const text = element?.firstChild;
+  if (!(text instanceof Text) || at > text.length) return null;
+  const range = document.createRange();
+  range.setStart(text, at);
+  return range.getBoundingClientRect();
+}
+
 export async function makeCodeEditor(): Promise<CodeEditor> {
   const config = await crepesOwn();
   const loader = loaderOf(config.languages);
   return {
     languages: config.languages,
-    open: (node, view, getPos) =>
-      new CodeMirrorBlock(node, view, getPos, loader, {
+    open: (node, view, getPos) => {
+      const marks = codeMarks();
+      const block = new CodeMirrorBlock(node, view, getPos, loader, {
         ...config,
         // The colours come from the tokens, so they follow the theme.
-        extensions: [...config.extensions, codemirrorTheme(), codeColours, ...codeKeys(() => view)],
-      }),
+        extensions: [...config.extensions, codemirrorTheme(), codeColours, marks.extension, ...codeKeys(() => view)],
+      });
+      // It has an editor only while it is near what is in sight, and plain text else.
+      const code = () => (block.cm?.dom.isConnected ? block.cm : undefined);
+      return Object.assign(block, {
+        mark: (matches: readonly CodeMatch[]) => marks.show(matches, code()),
+        place(at: number) {
+          const editor = code();
+          if (!editor) return placeInText(block.dom.querySelector("code"), at);
+          const line = editor.lineBlockAt(Math.min(at, editor.state.doc.length));
+          return { top: editor.documentTop + line.top, bottom: editor.documentTop + line.bottom };
+        },
+      });
+    },
   };
 }

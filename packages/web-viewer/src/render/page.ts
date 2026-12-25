@@ -6,7 +6,7 @@ import { siteOf, webAddress } from "./address";
 import { calloutKind, calloutOf } from "./callout";
 import { inline, pictureOf, plainText, wikiOf, type Reading } from "./inline";
 import { parseMarkdown, sourceOf, type Md } from "./markdown";
-import { columnsOf, togglesOf } from "./pairs";
+import { columnsOf, togglesOf, viewsOf } from "./pairs";
 import type { Block, Footnote, Inline, Item, Page, Resolver } from "./tree";
 import { widgetBlocks } from "./widget";
 
@@ -73,7 +73,16 @@ function build(root: Md, src: string, ask: Resolver): Page {
     const out: Block[] = [];
     const toggles = new Map(togglesOf(nodes).map((t) => [t.start, t]));
     const columns = new Map((depth === 0 ? columnsOf(nodes) : []).map((c) => [c.start, c]));
+    const views = new Map((own ? viewsOf(nodes) : []).map((v) => [v.start, v]));
     for (let i = 0; i < nodes.length; i++) {
+      const view = views.get(i);
+      if (view) {
+        // A view of pages reads as the list it is, its name above it.
+        if (view.name) out.push({ type: "paragraph", children: [{ type: "strong", children: [{ type: "text", text: view.name }] }] });
+        for (const node of nodes.slice(i + 1, view.end)) blockOf(node, depth, own, out);
+        i = view.end;
+        continue;
+      }
       const row = columns.get(i);
       const toggle = toggles.get(i);
       if (row) {
@@ -168,9 +177,12 @@ function build(root: Md, src: string, ask: Resolver): Page {
   }
 
   function figureOf(url: string, alt: string, caption: string): Block {
-    // The editor keeps a picture's size where its alt text would be.
-    const size = /^\d+\.\d{2}$/.test(alt) ? Number(alt) : 0;
-    return { type: "figure", picture: pictureOf(url, ask), alt: size ? "" : alt, caption, scale: size > 0 ? Math.min(size, 10) : 1 };
+    // The editor keeps a picture's size where its alt text would be, and an animation's behind its title.
+    const behind = /\.animation\.svg$/i.test(url) ? /^(.*)\|(\d+\.\d{2})$/s.exec(alt) : null;
+    const only = /^\d+\.\d{2}$/.test(alt);
+    const words = behind ? behind[1]! : only ? "" : alt;
+    const size = Number(behind ? behind[2] : only ? alt : 0);
+    return { type: "figure", picture: pictureOf(url, ask), alt: words, caption, scale: size > 0 ? Math.min(size, 10) : 1 };
   }
 
   /** A callout's title or a toggle's summary, which are one line of Markdown. */

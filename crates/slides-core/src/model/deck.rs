@@ -133,6 +133,28 @@ model! {
         /// Font files the deck carries, drawn with in the editor, the show and the HTML export.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub fonts: Vec<DeckFont>,
+        /// The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub language: Option<String>,
+        #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
+        #[ts(skip)]
+        #[schemars(skip)]
+        pub extra: Extra,
+    }
+
+    /// The slide of another deck this one was made from.
+    #[serde(rename_all = "camelCase")]
+    pub struct SlideOrigin {
+        /// What the host called that deck when the slide was taken: a vault path in KastenFlow.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        pub deck: String,
+        /// The id inside that deck, which stays when its file is moved or renamed.
+        pub deck_id: String,
+        /// The id of the slide there.
+        pub slide: String,
+        /// The title of that deck when the slide was taken.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        pub title: String,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -174,6 +196,9 @@ model! {
         /// A hidden title and the reading order, for a person who cannot see the slide.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub access: Option<SlideAccess>,
+        /// Where the slide was taken from, when it came from another deck. A copy of the slide keeps it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub origin: Option<SlideOrigin>,
         /// The page this slide was written in, for a slide made from a talk.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub talk: Option<PageTalk>,
@@ -225,6 +250,7 @@ impl Default for Present {
             guides: None,
             dictionary: Vec::new(),
             fonts: Vec::new(),
+            language: None,
             extra: Extra::new(),
         }
     }
@@ -246,6 +272,7 @@ impl Slide {
             elements: Vec::new(),
             comments: Vec::new(),
             access: None,
+            origin: None,
             talk: None,
             extra: Extra::new(),
         }

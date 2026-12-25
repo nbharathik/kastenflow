@@ -84,10 +84,13 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
       data-chip={rangeId(range)}
       data-from={week[from]}
       data-to={week[to]}
+      // One that goes on in another week has a part in each: those take their places at once.
+      data-flip={starts && ends ? rangeId(range) : undefined}
       aria-label={`${title}, ${rangeLabel(range.start, range.end, today)}`}
       title={rangeTitle(range)}
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}
       style={style}
+      data-opens={range.path}
       onClick={(event) => actions.open(range.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(range.path, "tab")}

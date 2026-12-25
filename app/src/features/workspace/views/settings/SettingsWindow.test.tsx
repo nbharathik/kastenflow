@@ -3,13 +3,13 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CLAUDE, resetChat, scriptedChat } from "../../../chat/test-kit";
 import { MemoryVault } from "../../preview/memory-vault";
 import { useWorkspace } from "../../store";
-import { useDrafts } from "./drafts";
 import { openSettingsAt, useSettingsJump } from "./jump";
+import { useDrafts } from "./leaving";
 import { SettingsWindow } from "./SettingsWindow";
 
 /** The app as far as Settings knows it: a page being written, and the window over it. */
@@ -26,10 +26,24 @@ function App() {
   );
 }
 
+// The window loads what it holds when it first opens; from then on it is there at once.
+beforeAll(async () => {
+  resetChat(scriptedChat([]));
+  render(<SettingsWindow />);
+  const early = screen.getByRole("textbox", { name: "Search settings" });
+  // Before that it has the search already, and what is typed there is searched for.
+  expect(document.activeElement).toBe(early);
+  fireEvent.change(early, { target: { value: "zoom" } });
+  expect(await screen.findByRole("heading", { name: "Search results" }, { timeout: 60_000 })).toBeTruthy();
+  const field = screen.getByRole("textbox", { name: "Search settings" }) as HTMLInputElement;
+  expect([field.value, document.activeElement, field.selectionStart]).toEqual(["zoom", field, 4]);
+  cleanup();
+}, 90_000);
+
 beforeEach(async () => {
   localStorage.clear();
-  useSettingsJump.setState({ open: false, target: null });
-  useDrafts.setState({ count: 0, asked: null });
+  useSettingsJump.setState({ open: false, target: null, typed: "" });
+  useDrafts.setState({ count: 0, found: 0, asked: null });
   resetChat(scriptedChat([CLAUDE]));
   await useWorkspace.getState().connect({ client: new MemoryVault({ "library/a.md": "---\ntitle: A\n---\n", "library/b.md": "---\ntitle: B\n---\n" }) });
   useWorkspace.getState().go({ view: "page", path: "library/a.md" });
@@ -90,8 +104,8 @@ describe("the Settings window", () => {
   it("asks before it forgets what was typed in a form, and closes at once without", async () => {
     render(<App />);
     act(() => openSettingsAt("ai"));
-    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add a provider" }));
-    const key = () => within(dialog()!).getByLabelText(/^API key/) as HTMLInputElement;
+    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add an AI" }));
+    const key = () => within(dialog()!).getByLabelText("Key") as HTMLInputElement;
     fireEvent.change(key(), { target: { value: "sk-half" } });
     fireEvent.click(within(dialog()!).getByRole("button", { name: "Close settings" }));
     const asked = screen.getByRole("alertdialog", { name: "Leave without saving?" });
@@ -102,6 +116,43 @@ describe("the Settings window", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
     expect(dialog()).toBeNull();
     expect(useDrafts.getState().count).toBe(0);
+  });
+
+  it("keeps a half-filled form through a search, and asks before a link takes it away", async () => {
+    render(<App />);
+    act(() => openSettingsAt("ai"));
+    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add a provider" }));
+    const key = () => within(dialog()!).getByLabelText(/^API key/) as HTMLInputElement;
+    fireEvent.change(key(), { target: { value: "sk-half" } });
+    search().focus();
+    fireEvent.change(search(), { target: { value: "zoom" } });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(within(dialog()!).getByRole("heading", { name: "Search results" })).toBeTruthy();
+    escape();
+    expect(search().value).toBe("");
+    expect(key().value).toBe("sk-half");
+    expect(key().closest("[hidden]")).toBeNull();
+
+    act(() => openSettingsAt("pages"));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Leave without saving?" })).getByRole("button", { name: "Cancel" }));
+    expect(key().value).toBe("sk-half");
+    act(() => openSettingsAt("pages"));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(within(dialog()!).getByRole("heading", { level: 2, name: "Pages" })).toBeTruthy();
+  });
+
+  it("keeps the keys when what had the focus goes away", async () => {
+    render(<App />);
+    act(() => openSettingsAt("pages"));
+    const outside = vi.fn();
+    document.addEventListener("keydown", outside);
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "f", ctrlKey: true });
+    expect(document.activeElement).toBe(search());
+    document.removeEventListener("keydown", outside);
+    // The page behind looks at where the focus is, and at whether the key was taken.
+    expect(outside.mock.calls[0]![0].defaultPrevented).toBe(true);
   });
 
   it("closes when a page is opened from it", () => {

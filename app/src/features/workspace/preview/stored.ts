@@ -13,7 +13,9 @@ export interface Version {
   client?: string;
   /** The version this one undid. */
   undoes?: string;
-  /** A board's version: the board before it, as a person's board edits keep no versions. */
+  /** Only links were rewritten here, as another page was renamed or moved. */
+  followed?: boolean;
+  /** What was there before, where no version says so: a board's or a deck's (a person's edits of those keep no versions), and that of a note's first version when the note is older. */
   before?: string | null;
 }
 
@@ -26,6 +28,8 @@ export interface Stored {
   boards?: Record<string, string>;
   /** Slide decks (`.deck` JSON) by path. */
   decks?: Record<string, string>;
+  /** When each deck was last edited, by path. A deck without one is as old as the first look at it. */
+  deckTimes?: Record<string, number>;
   /** Diagram sources (`.drawio` XML) by path, and the pictures beside them (`.drawio.svg`, stamped) by their own path. */
   diagrams?: Record<string, string>;
   drawings?: Record<string, string>;
@@ -34,6 +38,8 @@ export interface Stored {
   sidecars?: Record<string, string>;
   /** Saved collections (`views/*.yaml`) by path. */
   views?: Record<string, string>;
+  /** The person's own maths commands (`templates/macros.tex`). */
+  maths?: string;
   config?: VaultConfig;
 }
 

@@ -91,7 +91,7 @@ export function edit(rows: readonly Row[], index: number, change: Change): Row[]
 
 /**
  * Joins a row and the one after it into the first: the first one's title and layout, its point (else the second's), both evidences, both
- * notes, and every source. It is left out only if both were. The last row has nothing after it.
+ * notes, and every source. Where both have a point, the second one goes over its own evidence, so no words leave the slide. It is left out only if both were. The last row has nothing after it.
  */
 export function merge(rows: readonly Row[], index: number): Row[] {
   const first = rows[index];
@@ -102,9 +102,10 @@ export function merge(rows: readonly Row[], index: number): Row[] {
   const point = a.point?.trim() ? a.point : b.point;
   const notes = [a.notes, b.notes].filter((text): text is string => typeof text === "string" && text.trim() !== "").join("\n\n");
   const { point: _point, notes: _notes, ...rest } = a;
+  const theirs = a.point?.trim() && b.point?.trim() ? [b.point.trim()] : [];
   const joined: StoryEntry = finished({
     ...rest,
-    evidence: [...a.evidence, ...b.evidence],
+    evidence: [...a.evidence, ...theirs, ...b.evidence],
     sources: [...a.sources, ...b.sources],
     ...(point?.trim() ? { point } : {}),
     ...(notes !== "" ? { notes } : {}),

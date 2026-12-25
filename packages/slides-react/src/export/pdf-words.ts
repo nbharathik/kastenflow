@@ -1,7 +1,7 @@
 // Where the words and the links of a drawn page are. The page's markup is laid out once in the window, out of sight, by the same rules
 // its picture is drawn with, and read there: each word with its box, and each link with the address it goes to.
 
-import type { PdfBox, PdfWord } from "./pdf.ts";
+import type { PdfBox, PdfPart, PdfWord } from "./pdf.ts";
 
 export interface PageLink extends PdfBox {
   /** The address as the slide has it: a web address, `slide:` and a slide's id, or a page of the host. */
@@ -11,6 +11,8 @@ export interface PageLink extends PdfBox {
 export interface PageWords {
   words: PdfWord[];
   links: PageLink[];
+  /** The elements that say something, as they lie on the slide; `el` is the element's id. */
+  parts: (PdfPart & { el: string })[];
 }
 
 /** How long a font may take before the words are measured in what there is, in milliseconds. */
@@ -29,13 +31,30 @@ export function wordsIn(root: HTMLElement, width: number, height: number): PageW
   const boxOf = (rect: DOMRect): PdfBox => ({ x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height });
   const words: PdfWord[] = [];
   const links: PageLink[] = [];
+  const parts: PageWords["parts"] = [];
+  /** The part being read; none for what the theme draws round a slide. */
+  let part: number | undefined;
   const range = document.createRange();
+
+  const ofPart = (): { part?: number } => (part === undefined ? {} : { part });
+  /** Reads one element of the slide as a part of its own; one that says nothing (a line, a shape for looks) is none. */
+  const readElement = (node: Element, el: string): void => {
+    const from = words.length;
+    part = parts.length;
+    node.childNodes.forEach(visit);
+    part = undefined;
+    const told = [node.getAttribute("aria-label"), ...[...node.querySelectorAll("img[alt], [aria-label]")].map((one) => one.getAttribute("alt") ?? one.getAttribute("aria-label"))];
+    const alt = told.flatMap((text) => (text?.trim() ? [text.trim()] : [])).join(". ");
+    if (words.length === from && !alt) return;
+    const title = node.getAttribute("data-placeholder") === "title";
+    parts.push({ el, role: title ? "H1" : alt ? "Figure" : "P", ...(alt && !title ? { alt } : {}) });
+  };
 
   // A formula is one thing to read: its LaTeX, over all of it. What draws it is hundreds of single signs in no order.
   const readFormula = (formula: Element): void => {
     const source = formula.querySelector("annotation")?.textContent?.trim();
     const box = boxOf(formula.getBoundingClientRect());
-    if (source && isShown(box, width, height)) words.push({ ...box, text: source.replaceAll(/\s+/g, " ") });
+    if (source && isShown(box, width, height)) words.push({ ...box, text: source.replaceAll(/\s+/g, " "), ...ofPart() });
   };
   const readText = (node: Text): void => {
     for (const match of node.data.matchAll(/\S+/g)) {
@@ -45,7 +64,7 @@ export function wordsIn(root: HTMLElement, width: number, height: number): PageW
       if (!first) continue;
       // A word broken over two lines is found where it begins.
       const box = boxOf(more.length === 0 ? first : new DOMRect(first.left, first.top, first.width, first.height));
-      if (isShown(box, width, height)) words.push({ ...box, text: seen(match[0]) });
+      if (isShown(box, width, height)) words.push({ ...box, text: seen(match[0]), ...ofPart() });
     }
   };
   const visit = (node: Node): void => {
@@ -58,10 +77,12 @@ export function wordsIn(root: HTMLElement, width: number, height: number): PageW
     if (node.tagName === "style" || node.tagName === "STYLE" || node.tagName === "title") return;
     const href = node.getAttribute("data-href") ?? node.getAttribute("data-link") ?? node.getAttribute("href");
     if (href) for (const rect of node.getClientRects()) if (isShown(boxOf(rect), width, height)) links.push({ ...boxOf(rect), href });
+    const el = node.getAttribute("data-el");
+    if (el && part === undefined && !node.hasAttribute("data-master")) return readElement(node, el);
     node.childNodes.forEach(visit);
   };
   root.childNodes.forEach(visit);
-  return { words, links };
+  return { words, links, parts };
 }
 
 /** Lays `html` out, out of sight, and reads it. */

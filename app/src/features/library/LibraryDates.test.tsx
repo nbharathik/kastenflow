@@ -1,13 +1,14 @@
 // The Library's date filters, groups and themed drop-downs, in the view itself.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchPutOff } from "../../lib/later";
 import { useOpenMenu } from "../../shell/open-menu/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
 
 // As once the window has rested a moment.
@@ -21,6 +22,7 @@ const SEED = {
 };
 
 // Wednesday 23 September 2026. Only the clock is faked: the view needs its timers.
+beforeAll(loadPagesBar);
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 23, 12, 0) });
   localStorage.clear();
@@ -36,7 +38,7 @@ afterEach(() => {
 });
 
 // Plain DOM queries, as the view's other tests do.
-const titles = () => [...document.querySelectorAll('[role="option"][aria-labelledby]')].map((o) => document.getElementById(o.getAttribute("aria-labelledby")!)?.textContent);
+const titles = () => [...document.querySelectorAll('[data-library-item]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
 const choose = (control: string, option: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${control}:`) }));
   fireEvent.click(within(screen.getByRole("listbox", { name: control })).getByRole("option", { name: option }));
@@ -63,15 +65,15 @@ describe("filters behind one button", () => {
     expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const rows = [...screen.getByRole("menu", { name: "Filter" }).querySelectorAll("[data-menu-label]")].map((row) => row.textContent);
-    expect(rows).toEqual(["Type", "Project", "Tag", "Updated", "Created", "On no board", "Orphans"]);
+    expect(rows).toEqual(["Type", "Project", "Tag", "Updated", "Created", "On no board", "Not linked"]);
   });
 
   it("turn the board switches on and off from the menu, and show them as chips", () => {
     flip(/^On no board/);
-    flip(/^Orphans/);
+    flip(/^Not linked/);
     expect(stored().filters).toMatchObject({ noBoard: true, orphans: true });
-    expect(within(screen.getByRole("group", { name: "Filters that are on" })).getByText("Orphans")).toBeTruthy();
-    flip(/^Orphans/);
+    expect(within(screen.getByRole("group", { name: "Filters that are on" })).getByText("Not linked")).toBeTruthy();
+    flip(/^Not linked/);
     expect(stored().filters).toMatchObject({ noBoard: true, orphans: false });
     fireEvent.click(screen.getByRole("button", { name: "Remove filter: On no board" }));
     expect(stored().filters.noBoard).toBe(false);

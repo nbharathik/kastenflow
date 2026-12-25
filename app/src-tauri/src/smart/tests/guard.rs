@@ -18,6 +18,8 @@ const COMMANDS: &[&str] = &[
     "smart_set_web_images",
     "smart_frame_open",
     "smart_frame_close",
+    "smart_frame_loaded",
+    "smart_run_again",
     "smart_trust",
     "smart_allow_run",
     "smart_run_enabled",
@@ -26,10 +28,11 @@ const COMMANDS: &[&str] = &[
     "smart_set_project_setting",
     "smart_history",
     "smart_restore_version",
+    "smart_set_setting",
 ];
 
 /// Every command the window uses to make and edit smart pages by hand
-/// (`smart/author.rs`). A page's frame, the capture window and the presenter
+/// (`smart/author.rs`, `smart/listing.rs`). A page's frame, the capture window and the presenter
 /// are refused all of them, like every other command.
 const AUTHOR_COMMANDS: &[&str] = &[
     "smart_starters",
@@ -41,6 +44,7 @@ const AUTHOR_COMMANDS: &[&str] = &[
     "smart_file_write",
     "smart_file_delete",
     "smart_kit_files",
+    "smart_pages",
 ];
 
 fn url(text: &str) -> Url {
@@ -172,7 +176,10 @@ fn every_command_for_smart_pages_is_registered_for_the_window() {
     let handlers = include_str!("../../handlers.rs");
     for command in COMMANDS {
         assert!(
-            handlers.contains(&format!("smart::commands::{command}")),
+            // The commands for a page's frame and its settings are in files of their own.
+            ["commands", "frames", "page_settings"]
+                .iter()
+                .any(|file| handlers.contains(&format!("smart::{file}::{command},"))),
             "{command} is not in the handlers"
         );
     }

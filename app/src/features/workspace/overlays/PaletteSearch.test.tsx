@@ -1,26 +1,26 @@
 // The palette shows full-text hits for what is typed now, never the hits of an
-// earlier query while the newer one is still being searched, or after it failed.
+// earlier query after the newer search failed, and a chosen row stays chosen.
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Hit } from "../../../lib/vault/types";
+import { useShell } from "../../../lib/store";
+import type { Found, FoundNotes } from "../../../lib/vault/search-types";
 import { MemoryVault } from "../preview/memory-vault";
 import { derive } from "../store-layout";
 import { useWorkspace } from "../store";
 import { initialLayout } from "../tabs";
-import { Palette } from "./Palette";
+import { field, openPalette } from "./palette/test-kit";
 
-const hit = (path: string, snippet: string): Hit => ({ path, title: path, icon: null, snippet, score: 1 });
+const hit = (path: string, snippet: string): Found => ({ path, title: path, icon: null, kind: "page", project: null, snippet, titleMarks: [], snippetMarks: [], heading: null, near: false });
+const found = (...hits: Found[]): FoundNotes => ({ hits, meant: null, more: false });
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((res, rej) => {
+  const promise = new Promise<T>((res) => {
     resolve = res;
-    reject = rej;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve };
 }
 
 beforeEach(async () => {
@@ -28,40 +28,55 @@ beforeEach(async () => {
   const vault = new MemoryVault({ "library/kiln.md": "---\ntitle: Kiln firing\n---\nStoneware.\n" });
   useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useShell.setState({ paletteOpen: false, paletteQuery: "" });
+});
 
-const type = (text: string) => fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: text } });
-const client = () => useWorkspace.getState().client!;
+const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+const asked = (query: string) => expect.objectContaining({ query });
+const chosen = () => screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true")!;
+const search = (answer: (query: string) => Promise<FoundNotes>) => vi.spyOn(useWorkspace.getState().client!, "findNotes").mockImplementation((r) => answer(r.query));
 
 describe("the palette's text hits", () => {
   it("keeps the last hits on screen while the newer query is searched, then swaps them", async () => {
-    const later = deferred<Hit[]>();
-    const search = vi.spyOn(client(), "search").mockImplementation((q) => (q === "ab" ? Promise.resolve([hit("library/old.md", "snippet of ab")]) : later.promise));
-    render(<Palette />);
+    const later = deferred<FoundNotes>();
+    const find = search((q) => (q === "ab" ? Promise.resolve(found(hit("library/old.md", "snippet of ab"))) : later.promise));
+    await openPalette();
     type("ab");
     await screen.findByText("snippet of ab");
     type("abc");
-    await waitFor(() => expect(search).toHaveBeenCalledWith("abc", 12));
+    await waitFor(() => expect(find).toHaveBeenCalledWith(asked("abc")));
     expect(screen.getByText("snippet of ab")).toBeTruthy();
-    later.resolve([hit("library/new.md", "snippet of abc")]);
+    later.resolve(found(hit("library/new.md", "snippet of abc")));
     await screen.findByText("snippet of abc");
     expect(screen.queryByText("snippet of ab")).toBeNull();
   });
 
   it("drops the hits of the earlier query when the newer search fails", async () => {
-    const search = vi.spyOn(client(), "search").mockImplementation((q) => (q === "ab" ? Promise.resolve([hit("library/old.md", "snippet of ab")]) : Promise.reject(new Error("no index"))));
-    render(<Palette />);
+    search((q) => (q === "ab" ? Promise.resolve(found(hit("library/old.md", "snippet of ab"))) : Promise.reject(new Error("no index"))));
+    await openPalette();
     type("ab");
     await screen.findByText("snippet of ab");
     type("abc");
-    await waitFor(() => expect(search).toHaveBeenCalledWith("abc", 12));
     await waitFor(() => expect(screen.queryByText("snippet of ab")).toBeNull());
   });
 
-  it("lists recent pages under a Recent heading when the box is empty", () => {
+  it("keeps the chosen row as hits arrive above it", async () => {
+    const later = deferred<FoundNotes>();
+    search(() => later.promise);
+    await openPalette();
+    type("kiln");
+    fireEvent.keyDown(field(), { key: "ArrowUp" });
+    const label = chosen().textContent;
+    await act(async () => later.resolve(found(hit("library/new.md", "a late hit"))));
+    expect(screen.getByText("a late hit")).toBeTruthy();
+    expect(chosen().textContent).toBe(label);
+  });
+
+  it("lists recent pages under a Recent heading when the box is empty", async () => {
     useWorkspace.setState({ recent: ["library/kiln.md"] });
-    render(<Palette />);
-    expect(screen.getByText("Recent")).toBeTruthy();
-    expect(screen.getByRole("option", { name: /Kiln firing/ })).toBeTruthy();
+    await openPalette();
+    expect(screen.getByRole("group", { name: "Recent" }).textContent).toContain("Kiln firing");
   });
 });

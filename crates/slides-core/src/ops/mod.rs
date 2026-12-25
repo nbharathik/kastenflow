@@ -30,6 +30,7 @@ mod engine;
 mod footer;
 pub(crate) mod geometry;
 mod groups;
+mod grow;
 mod guides;
 mod incoming;
 mod layout;
@@ -71,7 +72,7 @@ pub use collapse::similar_runs;
 pub use create::NewDeck;
 pub(crate) use diagram::DiagramBox;
 pub use engine::{Applied, Engine};
-pub(crate) use layout::{placeholder_element, put_on};
+pub(crate) use layout::{CHART_ROLE, TABLE_ROLE, placeholder_element, put_on};
 pub(crate) use mermaid::AddMermaid;
 pub use steps::{MOST_STEPS, order_of, reading_order, steps_in_use, steps_required};
 pub use templates::template_of;
@@ -168,11 +169,12 @@ use citations::AddCitation;
 use collapse::CollapseSlides;
 use comments::{AddDeckComment, ReplyDeckComment, ResolveDeckComment};
 use composites::ExpandComposite;
-use deck_words::{SetDeckFonts, SetDictionary};
+use deck_words::{SetDeckFonts, SetDeckLanguage, SetDictionary};
 use diagram::AddDiagram;
 use elements::*;
 use footer::SetHeaderFooter;
 use groups::*;
+use grow::GrowPart;
 use guides::SetGuides;
 use incoming::{AddSlides, ReplaceDeck};
 use layout::*;
@@ -244,6 +246,7 @@ registry![
     SetBackground,
     AddElements,
     AddPart,
+    GrowPart,
     RearrangeSlide,
     SplitSlide,
     AddDiagram,
@@ -287,6 +290,7 @@ registry![
     SetGuides,
     SetDictionary,
     SetDeckFonts,
+    SetDeckLanguage,
     ReplacePicture,
     ReplaceAll,
     AcceptMarks,

@@ -6,6 +6,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { droppedAt } from "../../lib/drop";
 import { DATE_DRAG, type CalendarActions, type Dragged } from "./actions";
 import { carriesEvent, droppedEvent } from "./external/event-drag";
 import type { TaskRow } from "../../lib/vault/types";
@@ -98,6 +99,8 @@ export function useDrag(callbacks: DragCallbacks): Drag {
     latest.current = callbacks;
   });
   const current = useRef<Dragged | null>(null);
+  /** Where on the chip the pointer holds it. */
+  const grab = useRef({ x: 0, y: 0 });
   const turning = useRef<{ step: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   /** The wait before a drag's picture is taken, and what lets go of everything a drag holds without drawing again (for unmounting). */
   const starting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -125,6 +128,8 @@ export function useDrag(callbacks: DragCallbacks): Drag {
     return {
       dragStart: (what, event) => {
         current.current = what;
+        const box = event.currentTarget.getBoundingClientRect();
+        grab.current = { x: event.clientX - box.left, y: event.clientY - box.top };
         event.dataTransfer.effectAllowed = "move";
         const id = what.kind === "end" ? rangeId(what.range) : draggedId(what);
         event.dataTransfer.setData(DATE_DRAG, JSON.stringify({ kind: what.kind, id, from: what.kind === "range" ? what.from : undefined } satisfies Carried));
@@ -178,7 +183,10 @@ export function useDrag(callbacks: DragCallbacks): Drag {
         if (!what) return end();
         event.preventDefault();
         end();
-        if (homeDay(what) !== day || (what.kind === "task" && at !== undefined && at !== (what.task.at ?? null))) latest.current.drop(what, day, at);
+        if (homeDay(what) === day && !(what.kind === "task" && at !== undefined && at !== (what.task.at ?? null))) return;
+        // It slides to its place from where it was let go; a range that only ends elsewhere stays where it begins.
+        if (what.kind !== "end") droppedAt(draggedId(what), { x: event.clientX - grab.current.x, y: event.clientY - grab.current.y });
+        latest.current.drop(what, day, at);
       },
       dragStep: (step, event) => {
         if (!current.current && !ours(event)) return;

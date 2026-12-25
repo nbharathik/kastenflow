@@ -3,15 +3,16 @@
 // stays in the notes that have it. Each can be taken back. An option's colour
 // comes from its place in the list, so putting it elsewhere gives it another.
 
-import { useRef, type RefObject } from "react";
+import { useContext, useRef, type RefObject } from "react";
 
+import { useFlip } from "../../../../lib/flip";
 import type { PropDef, TagSchema } from "../../../../lib/vault/types";
 import { chipStyle, optionSwatch } from "../../../panel/properties/schemas";
 import type { Column } from "./columns";
 import { Floating } from "./Floating";
 import { Glyph } from "./icons";
 import { moveOption, removeOption, renameOption } from "./option-edit";
-import { applyChange } from "../../property-changes";
+import { SchemaToolsContext } from "./schema-tools";
 
 interface OptionsEditorProps {
   anchor: RefObject<HTMLElement | null>;
@@ -24,12 +25,14 @@ interface OptionsEditorProps {
 export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditorProps) {
   const panel = useRef<HTMLDivElement>(null);
   const options = schema.properties.find((p) => p.key === column.key)?.options ?? [];
+  const rows = useRef<HTMLUListElement>(null);
+  useFlip(rows, options.join("\n"));
+  const { change } = useContext(SchemaToolsContext);
   const run = (properties: PropDef[] | null, renamed?: { from: string; to: string }) => {
     if (!properties) return;
-    const options = renamed ? [{ key: column.key, ...renamed }] : [];
     // Where an option stands is seen at once and needs no notice; Ctrl+Z puts it back.
     const moved = !renamed && properties.every((p, i) => p.options.length === schema.properties[i]?.options.length);
-    void applyChange(schema, { properties, options }, moved);
+    void change(schema, { properties, options: renamed ? [{ key: column.key, ...renamed }] : [] }, moved);
   };
   return (
     <Floating anchor={anchor} label={`Options of ${column.label}`} onClose={() => onClose(false)} minWidth={280}>
@@ -46,9 +49,9 @@ export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditor
         {options.length === 0 ? (
           <p className="kasten-table-pop-empty">No options yet. Type a new value in a cell to create one.</p>
         ) : (
-          <ul aria-label="Options" className="kasten-table-option-rows">
+          <ul ref={rows} aria-label="Options" className="kasten-table-option-rows">
             {options.map((option, i) => (
-              <li key={`${i}:${option}`}>
+              <li key={`${option}:${options.indexOf(option) === i ? "" : i}`} data-flip={option}>
                 <span className="kasten-table-chip kasten-table-option-dot" style={chipStyle(optionSwatch(option, options))} aria-hidden="true" />
                 <input
                   autoFocus={i === 0}

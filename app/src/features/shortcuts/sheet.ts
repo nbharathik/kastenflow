@@ -6,6 +6,7 @@ import { EDITOR_SHORTCUTS } from "../workspace/overlays/commands";
 import type { Place } from "../workspace/layout";
 import { BOARD_KEYS } from "./board-keys";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "./catalog";
+import { GO_KEYS, goWritten } from "./go-keys";
 import { formatBinding, isMac, type Keymap } from "./keymap";
 
 /** Keys as they are written, and what they do. */
@@ -56,6 +57,7 @@ const LISTS: KeyLine[] = [
   ["Ctrl+A", "Pick all in sight"],
   ["Esc", "Let go of what is picked, then the page beside"],
   ["Del", "Move to the trash"],
+  ["F3", "In Search: the next hit, and with Shift the one before"],
 ];
 const LIST_LETTERS: KeyLine[] = [
   ["J K", "Move"],
@@ -92,7 +94,7 @@ export function spotOf(place: Place): Spot | null {
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "search"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -107,15 +109,18 @@ interface SheetParts {
   letters: boolean;
   /** The Slides editor's keys, written for this system, once they are loaded. */
   deck: SheetSection[];
+  /** What is in front, when it is not what the tab shows: a board inside a page. */
+  here?: Spot | null;
 }
 
-export function sheetGroups(place: Place, { keymap, overrides, letters, deck }: SheetParts): SheetGroup[] {
+export function sheetGroups(place: Place, { keymap, overrides, letters, deck, here }: SheetParts): SheetGroup[] {
   const mac = isMac();
   const commands = KEY_SECTIONS.map(({ title, ids }): SheetSection => ({
     title: title === "Anywhere" ? "The app" : title,
     rows: ids.filter((id) => keymap[id]?.length).map((id) => ({ keys: keymap[id]!.map((k) => formatBinding(k, mac)).join(" or "), does: commandLabel(id), changed: id in overrides })),
   }));
   commands[1]!.rows.push(...lines(CLICKS));
+  if (letters) commands[2]!.rows.push(...Object.entries(GO_KEYS).map(([letter, id]) => ({ keys: goWritten(letter), does: commandLabel(id) })));
   if (letters) commands[0]!.rows.push({ keys: "?", does: "This list, when not in a text" });
   const chat = EDITOR_SHORTCUTS.filter((s) => s.title === "Chat");
   const sections: Record<Spot, SheetSection[]> = {
@@ -131,7 +136,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck }: 
   };
   // The Inbox's own keys come first there.
   if (place.view === "inbox") sections.list.reverse();
-  const front = spotOf(place);
+  const front = here ?? spotOf(place);
   const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))

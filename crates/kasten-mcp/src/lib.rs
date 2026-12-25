@@ -4,6 +4,7 @@
 //! through [`tools`].
 
 mod agent_guide;
+pub mod animation_words;
 mod board_help;
 pub mod bridge;
 pub mod build;
@@ -16,6 +17,7 @@ mod http;
 mod json_entry;
 mod latex_instructions;
 pub mod latex_words;
+mod mcp_animation;
 mod mcp_board;
 mod mcp_diagram;
 mod mcp_diagram_ai;
@@ -27,6 +29,7 @@ mod mcp_latex_files;
 mod mcp_latex_more;
 mod mcp_pages;
 mod mcp_parity;
+mod mcp_prompts;
 mod mcp_read;
 mod mcp_reshape;
 mod mcp_resources;
@@ -36,8 +39,10 @@ mod mcp_structure;
 mod mcp_studio;
 mod mcp_widget;
 mod mcp_write;
+mod organise_prompt;
 mod page_instructions;
 mod params;
+mod params_animation;
 mod params_diagram;
 mod params_figure;
 mod params_latex;
@@ -53,17 +58,22 @@ mod params_studio;
 mod params_widget;
 pub mod parity_words;
 mod plugins;
+pub mod presence;
 mod schema;
+pub mod sent;
 mod server;
 mod session_id;
 mod setup;
 mod setup_files;
 mod slides_group;
+#[cfg(feature = "render")]
+mod smart_draw;
 mod smart_instructions;
 pub mod smart_kit;
 pub mod smart_words;
 pub mod studio_words;
 mod token;
+pub mod tool_words;
 pub mod tools;
 pub mod widget_words;
 mod zone;
@@ -375,6 +385,7 @@ async fn stdio(kasten: Arc<Kasten>, sent: Sent, session: Option<String>) -> Resu
     let server = KastenServer::new(Arc::clone(&kasten))
         .sending(sent)
         .in_session(session);
+    let connected = server.connected();
     let running = server
         .serve(rmcp::transport::stdio())
         .await
@@ -384,9 +395,11 @@ async fn stdio(kasten: Arc<Kasten>, sent: Sent, session: Option<String>) -> Resu
         Arc::clone(&kasten),
         running.peer().clone(),
         sent,
+        Arc::clone(&connected),
     ));
     let waited = running.waiting().await;
     watching.abort();
+    connected.leaves();
     waited.map_err(|e| e.to_string())?;
     // Agent ops commit at once; this catches anything else still waiting.
     let _ = kasten.commit_edits();

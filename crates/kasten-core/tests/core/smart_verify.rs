@@ -242,6 +242,8 @@ fn an_agent_makes_a_smart_page_and_fills_it_and_a_session_undoes_it_whole() {
             content: "<h1>Agent wrote this</h1>".into(),
         }],
         reason: None,
+        into: None,
+        after: None,
     };
     let page_made = done(k.agent_run(&s, &create_smart, NOW).unwrap());
     let path = page_made["page"].as_str().unwrap().to_owned();

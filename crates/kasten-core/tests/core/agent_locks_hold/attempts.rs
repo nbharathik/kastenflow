@@ -170,6 +170,8 @@ pub(super) fn attempts(v: &Things) -> Vec<Attempt> {
                 content: "<h1>Totals</h1>".into(),
             }],
             reason: None,
+            into: None,
+            after: None,
         },
     );
     add(
@@ -395,6 +397,20 @@ pub(super) fn attempts(v: &Things) -> Vec<Attempt> {
         AgentOp::Rename {
             path: v.budget.clone(),
             title: "Money".into(),
+        },
+    );
+    last(
+        "the title of a board it names",
+        AgentOp::RenameBoard {
+            path: v.board.clone(),
+            title: "Other".into(),
+        },
+    );
+    last(
+        "the project of a board it names",
+        AgentOp::MoveBoard {
+            path: v.board.clone(),
+            project: Some("photo-organiser".into()),
         },
     );
     last(

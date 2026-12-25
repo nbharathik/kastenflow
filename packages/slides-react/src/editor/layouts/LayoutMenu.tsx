@@ -3,10 +3,12 @@
 import { type Row, plainItem } from "../menus/build.ts";
 import { applyLayout } from "../panels/format/layout.ts";
 import type { EditorSession } from "../session/session.ts";
+import { layoutLook } from "../try-look/looks.ts";
+import { TryRow } from "../try-look/TryRow.tsx";
 import { ownFirst } from "./default-layout.ts";
 import { LayoutThumb } from "./LayoutThumb.tsx";
 import { keptLibrary } from "./library-cache.ts";
-import { copyLibraryLayout, copyOf } from "./library-ops.ts";
+import { applyLibraryLayout, copyOf } from "./library-ops.ts";
 import { drawnWith } from "./library.ts";
 import "./layouts.css";
 
@@ -16,7 +18,7 @@ const THUMB_HEIGHT = 22;
 /**
  * One row for each layout of the deck's theme (the person's own first, then the built-in ones), each with a small live drawing of the
  * layout beside its name; the one the slide shown is on is checked. Choosing one puts the slide (or the slides picked in the filmstrip)
- * on it, as one step. Then the layouts of My layouts that the deck has no copy of (see `library-cache`). The drawings are made when they scroll into view, so a long list costs what is shown.
+ * on it, as one step; a row under the pointer or the arrows shows it on the slide. Then the layouts of My layouts that the deck has no copy of (see `library-cache`). The drawings are made when they scroll into view, so a long list costs what is shown.
  */
 export function layoutRows(session: EditorSession): Row[] {
   const { slideId, deck } = session.state;
@@ -27,7 +29,11 @@ export function layoutRows(session: EditorSession): Row[] {
   const own = ownFirst(deck.theme.layouts).map((layout) =>
     plainItem(`layout-${layout.name}`, layout.label, () => applyLayout(session, layout.name), {
       checked: layout.name === current,
-      trailing: <LayoutThumb deck={deck} layout={layout} width={width} imageUrl={imageUrl} />,
+      trailing: (
+        <TryRow session={session} make={() => layoutLook(session, layout.name)}>
+          <LayoutThumb deck={deck} layout={layout} width={width} imageUrl={imageUrl} />
+        </TryRow>
+      ),
     }),
   );
   // My layouts that this deck has no copy of yet follow, drawn in the deck's colours; choosing one copies it in and puts the slide on it.
@@ -40,10 +46,7 @@ export function layoutRows(session: EditorSession): Row[] {
       plainItem(
         `library-${item.entry.id}`,
         item.layout.label,
-        () => {
-          const name = copyLibraryLayout(session, item.layout);
-          if (name) applyLayout(session, name);
-        },
+        () => applyLibraryLayout(session, item.layout),
         { description: "My layouts", trailing: <LayoutThumb deck={drawn} layout={item.layout.layout} width={width} imageUrl={imageUrl} /> },
       ),
     ),

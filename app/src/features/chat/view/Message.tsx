@@ -15,16 +15,19 @@ import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
+import { AnswerPlaceContext } from "../markdown/answer-place";
 import { wholeText } from "../markdown/half-written";
 import { Markdown } from "../markdown/Markdown";
 import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
 import { viewingEarlier } from "../thread-versions";
 import { AnswerActions } from "./AnswerActions";
-import { EmptyLine, FailureActions, PausedLine } from "./AnswerLines";
+import { EmptyLine, PausedLine } from "./AnswerLines";
 import { AttachmentStrip } from "./AttachmentStrip";
+import { Failure } from "./Failure";
 import { useChatLinks } from "./links";
 import { PartBoundary, plainWords } from "./PartBoundary";
+import { SourceCheck } from "./SourceCheck";
 import type { ToolPart } from "./step-words";
 import { stepNow, ToolRun } from "./ToolRun";
 import { clock, useElapsed } from "./use-elapsed";
@@ -179,6 +182,7 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
   const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
+  const place = useMemo(() => ({ thread, answer: answer.id, live: streaming }), [thread, answer.id, streaming]);
   const items = grouped(answer.parts);
   const last = items.at(-1);
   // While a step is under way its own line says it, and the time.
@@ -189,9 +193,11 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
         "run" in item ? (
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
-          <AnswerScopeContext key={item.at} value={scope}>
-            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
-          </AnswerScopeContext>
+          <AnswerPlaceContext key={item.at} value={place}>
+            <AnswerScopeContext value={scope}>
+              <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+            </AnswerScopeContext>
+          </AnswerPlaceContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />
@@ -221,14 +227,8 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
       {answer.status === "stopped" && <p className="kasten-chat-status">Stopped</p>}
       {answer.status === "paused" && <PausedLine answer={answer} thread={thread} />}
       {isEmptyAnswer(answer) && <EmptyLine answer={answer} thread={thread} />}
-      {answer.status === "error" && (
-        <>
-          <p className="kasten-chat-error" role="alert">
-            {answer.error}
-          </p>
-          <FailureActions answer={answer} thread={thread} />
-        </>
-      )}
+      {answer.status === "error" && <Failure answer={answer} thread={thread} />}
+      <SourceCheck answer={answer} thread={thread} />
       {!streaming && <AnswerActions answer={answer} thread={thread} />}
     </article>
   );

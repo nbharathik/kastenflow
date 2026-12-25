@@ -5,11 +5,12 @@
 //! brings things in is the person's to do.
 
 use std::io::Read;
+use std::path::Component;
 
-use kasten_core::agent::{Session, terminal_session};
+use kasten_core::agent::{Session, Via, same_agent, terminal_session};
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{Called, ToolSpec, Writes, call_full, knows_skills, specs};
-use kasten_mcp::{is_session_id, session_of};
+use kasten_mcp::{is_session_id, presence, session_of};
 use serde_json::{Map, Value, json};
 
 use crate::args::Args;
@@ -31,19 +32,23 @@ fn variable(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
-/// The agent that is calling, if it is known that one is: `--agent NAME`, else `KASTEN_AGENT`, else what coding
-/// agents say in the environment.
-pub fn calling(args: &Args) -> Option<String> {
-    args.value("--agent")
-        .map(str::to_owned)
-        .filter(|name| !name.trim().is_empty())
-        .or_else(|| variable("KASTEN_AGENT"))
-        .or_else(|| {
-            KNOWN
-                .iter()
-                .find(|(name, _)| variable(name).is_some())
-                .map(|(_, agent)| (*agent).to_owned())
-        })
+/// The agent that is calling, if it is known that one is. What a coding agent leaves in the environment says it, else
+/// `KASTEN_AGENT`, else `--agent NAME`. An agent is who its environment says: with another's name it could take back that
+/// one's changes unasked, and history would name the wrong one.
+pub fn calling(args: &Args) -> Result<Option<String>, String> {
+    let given = args.value("--agent").filter(|name| !name.trim().is_empty());
+    let known = KNOWN
+        .iter()
+        .find(|(name, _)| variable(name).is_some())
+        .map(|(_, agent)| (*agent).to_owned())
+        .or_else(|| variable("KASTEN_AGENT"));
+    match (known, given) {
+        (Some(known), Some(given)) if !same_agent(&known, given) => Err(format!(
+            "The agent calling is {known}, so --agent {given} is refused: limits, history and undo go by who made a change. Leave --agent out"
+        )),
+        (Some(known), _) => Ok(Some(known)),
+        (None, given) => Ok(given.map(str::to_owned)),
+    }
 }
 
 /// What becomes of a person's command when an agent types it.
@@ -57,23 +62,46 @@ enum Rule {
     Refused,
 }
 
-/// A folder that is not there yet, or holds nothing.
-fn is_empty(dir: &str) -> bool {
-    match std::fs::read_dir(dir) {
+/// Whether `dir` can become a vault of its own: it is not there yet or holds nothing, and it is in no other vault, where
+/// what is put into it would be notes that no review, limit or undo knows of.
+fn is_free(dir: &str) -> bool {
+    let empty = match std::fs::read_dir(dir) {
         Ok(mut entries) => entries.next().is_none(),
         Err(err) => err.kind() == std::io::ErrorKind::NotFound,
+    };
+    let Ok(mut there) = std::path::absolute(dir) else {
+        return false;
+    };
+    // The folder it would stand in, wherever links lead.
+    while !there.exists() {
+        // `missing/../vault` is not looked through.
+        if !matches!(there.components().next_back(), Some(Component::Normal(_))) || !there.pop() {
+            return false;
+        }
     }
+    let Ok(there) = there.canonicalize() else {
+        return false;
+    };
+    empty && !there.ancestors().any(|dir| dir.join(".kasten").exists())
 }
 
 fn rule(command: &str, args: &Args) -> Rule {
     match command {
-        "tool" | "tools" | "search" | "history" | "sessions" | "proposals" | "backup-status"
-        | "reindex" => Rule::Allowed,
+        "tool"
+        | "tools"
+        | "search"
+        | "history"
+        | "sessions"
+        | "proposals"
+        | "backup-status"
+        | "reindex"
+        | crate::agent_check::NAME => Rule::Allowed,
         // Reaching the backup's address is the person's choice.
         "verify" if !args.has("--remote") => Rule::Allowed,
-        // A new vault in an empty folder changes no notes there are.
-        "dev-generate" => Rule::Allowed,
-        "init" if args.positional.get(1).is_some_and(|dir| is_empty(dir)) => Rule::Allowed,
+        // A new vault in an empty folder, outside of any other, changes no notes there are.
+        "init" | "dev-generate" if args.positional.get(1).is_some_and(|dir| is_free(dir)) => {
+            Rule::Allowed
+        }
         "capture" | "undo-session" => Rule::Tool,
         _ => Rule::Refused,
     }
@@ -138,7 +166,16 @@ fn session(kasten: &Kasten, name: &str) -> Result<Session, String> {
 fn run(name: &str, tool: &str, input: Value, args: &Args) -> Outcome {
     let kasten = vault(args)?;
     let session = session(&kasten, name)?;
+    // Told as any other agent is: that it is here, what it does and which pages it read.
+    let (meant, about) = presence::meant(tool, input.clone());
+    if kasten.agent_may_read(&session.client).is_ok() {
+        presence::here(&kasten, &session, Via::Terminal);
+        presence::begins(&kasten, &session, &meant, &about);
+    }
     let called = call_full(&kasten, &session, Writes::Direct, None, tool, input);
+    if let Ok(called) = &called {
+        presence::has_read(&kasten, &session, &meant, &called.value);
+    }
     // A browser that drew a slide does not end with this program.
     kasten_mcp::decks::render::shutdown();
     let called = called?;
@@ -269,6 +306,7 @@ mod tests {
             Rule::Allowed
         );
         assert_eq!(rule("init", &args(&["init", "."])), Rule::Refused);
+        assert_eq!(rule("init", &args(&["init", "no/../such"])), Rule::Refused);
         assert_eq!(
             rule("verify", &args(&["verify", "--remote"])),
             Rule::Refused

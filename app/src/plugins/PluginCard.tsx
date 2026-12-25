@@ -55,7 +55,7 @@ export function PluginCard({ data, catalog }: { data: CardData; catalog: readonl
           </span>
           <label className="relative inline-flex cursor-pointer items-center">
             <input type="checkbox" role="switch" aria-label={name} checked={on} onChange={(e) => toggle(e.target.checked)} className="peer sr-only" />
-            <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40" />
+            <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
             <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-knob shadow transition-transform peer-checked:translate-x-4 peer-checked:bg-on-accent" />
           </label>
         </div>

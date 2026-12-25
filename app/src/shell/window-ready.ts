@@ -6,11 +6,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 
-import { inTauri } from "../lib/api";
+import { inWindow } from "../lib/api";
 
 export function useShowWhenDrawn(): void {
   useEffect(() => {
-    if (!inTauri()) return;
+    if (!inWindow()) return;
     // Tells the shell to show the window; if it cannot, the shell's own timeout shows it.
     const timer = setTimeout(() => void invoke("app_ready").catch(() => {}), 0);
     return () => clearTimeout(timer);

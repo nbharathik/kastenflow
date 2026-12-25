@@ -6,6 +6,7 @@
 mod change_set;
 mod counts;
 mod import;
+pub mod live;
 mod op;
 mod proposal;
 mod seen;
@@ -18,6 +19,7 @@ pub use change_set::{
 };
 pub use counts::{Counts, is_own_name, same_agent};
 pub use import::{DeckImport, ImportedDeck};
+pub use live::{AgentSeen, Doing, Via};
 pub use op::{AgentOp, SmartNewFile};
 pub use proposal::{PROPOSALS, Proposal, ProposalStatus, Target};
 pub use seen::{McpSeen, load_mcp_seen, mcp_stale_warning, save_mcp_seen};

@@ -1,38 +1,50 @@
-// The daily and weekly review: one screen over what the window already knows.
-// It lists what is waiting (captures, what is overdue and due, projects whose
-// review has come, decisions, completed work and a few highlights to revisit)
-// and changes nothing by being open. "Mark reviewed" notes the day in this
-// window; "Save as note" writes a normal page, and only when pressed. A review
-// not done is a date, "No weekly review since 3 Oct", never a failure.
+// The daily and weekly review, and the review of one project (its path is
+// `project:<folder>`). Each opens filled with what happened, read from the
+// vault's own history, and changes nothing by being open. "Mark … done" notes
+// the day in this window; "Save as note" writes a normal page, and only when
+// pressed. A review not done is a date, "No weekly review since 3 Oct", never
+// a failure.
 
-import "../dashboard/dashboard.css";
 import "./review.css";
 
-import { useId, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
-import { longDay } from "../../lib/dates";
+import { useToday } from "../../lib/use-today";
 import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
-import { periodWords, type ReviewKind } from "./assemble";
-import { CapturesCard, DueCard, NotesCard, ProjectsCard } from "./ReviewCards";
+import { periodOf, periodWords, type ReviewKind } from "./assemble";
+import { heldKey } from "./held";
+import { reviewedFolder } from "./place";
+import { ProjectReview } from "./project/ProjectReview";
 import { lastLine } from "./reminder";
+import { ReviewBody } from "./ReviewBody";
 import { saveReviewAsNote } from "./review-note";
 import { markDone, useVaultReview } from "./review-prefs";
+import { useHappened } from "./use-happened";
 import { useReview } from "./use-review";
+import { WeeklyReminder } from "./WeeklyReminder";
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-/** `path` is the kind of review: "weekly", else the daily one. */
+/** `path` is the kind of review: "weekly", `project:<folder>`, else the daily one. */
 export function ReviewScreens({ path }: { path?: string }) {
-  const kind: ReviewKind = path === "weekly" ? "weekly" : "daily";
-  const { review, period, loading } = useReview(kind);
+  const folder = reviewedFolder(path);
+  if (folder) return <ProjectReview key={folder} folder={folder} />;
+  const kind = path === "weekly" ? "weekly" : "daily";
+  return <VaultReview key={kind} kind={kind} />;
+}
+
+function VaultReview({ kind }: { kind: ReviewKind }) {
+  const vault = useWorkspace((s) => s.client?.label ?? "");
+  const today = useToday();
+  const period = useMemo(() => ({ ...periodOf(kind, today), kind }), [kind, today]);
+  const read = useHappened({ since: kind === "weekly" ? "week" : "day", day: today });
+  const { review, loading } = useReview(period);
   const [prefs, change] = useVaultReview();
-  const today = period.today;
   const weekly = kind === "weekly";
   const done = prefs.last[kind] === today;
+  const title = weekly ? "Weekly review" : "Daily review";
+  const hideHighlights = useCallback(() => change({ highlights: false }), [vault]);
 
   const markReviewed = () => {
     const before = markDone(kind, today);
@@ -59,80 +71,36 @@ export function ReviewScreens({ path }: { path?: string }) {
   );
 
   return (
-    <ViewFrame title={weekly ? "Weekly review" : "Daily review"} width="page" className="kasten-review" middle={kinds}>
+    <ViewFrame title={title} width="page" className="kasten-review" middle={kinds}>
       <p className="kasten-review-sub">
-        {weekly ? periodWords(period) : longDay(today)}. <span className="kasten-review-last">{lastLine(kind, prefs.last[kind], today)}.</span>
+        {periodWords(period)}. <span className="kasten-review-last">{lastLine(kind, prefs.last[kind], today)}.</span>
       </p>
-
-      {weekly && <Reminder />}
-
-      {review.empty && !loading ? (
-        <div className="kasten-review-quiet">
-          <Icon name="sparkle" className="size-6 text-muted" />
-          <p className="text-14 font-medium">Nothing needs a look.</p>
-          <p className="text-13 text-muted">No capture is waiting, nothing is overdue or due, and no project is up for review.</p>
-        </div>
-      ) : (
-        <div className="kasten-review-cards">
-          <CapturesCard review={review} />
-          <DueCard title="Overdue" icon="alert" items={review.overdue} today={today} empty="Nothing is overdue." loading={loading} />
-          <DueCard title={weekly ? "Due in the next 7 days" : "Due today"} icon="calendar" items={review.due} today={today} empty={weekly ? "Nothing is due this week." : "Nothing is due today."} loading={loading} />
-          <ProjectsCard projects={review.projects} today={today} loading={loading} />
-          <NotesCard title="Decisions" icon="bulb" notes={review.decisions} empty={weekly ? "No decision was noted this week. Tag a page #decision to see it here." : "No decision was noted today."} />
-          <NotesCard title="Completed" icon="circle-check" notes={review.completed} empty={weekly ? "No task note was finished this week." : "No task note was finished today."} />
-          {prefs.highlights && (
-            <NotesCard
-              title="Highlights to revisit"
-              icon="highlight"
-              notes={review.highlights}
-              empty="Nothing saved has waited long enough to come back."
-              actions={
-                <button type="button" className="kasten-dash-action" onClick={() => change({ highlights: false })}>
-                  Hide
-                </button>
-              }
-            />
-          )}
-        </div>
-      )}
+      <ReviewBody
+        held={heldKey(vault, kind, period.to)}
+        title={title}
+        period={period}
+        read={read}
+        review={review}
+        loading={loading}
+        highlights={prefs.highlights}
+        onHideHighlights={hideHighlights}
+        foot={(note) => (
+          <>
+            <Button tone="primary" onClick={() => void saveReviewAsNote(note(), period)}>
+              Save as note
+            </Button>
+            <Button disabled={done} onClick={markReviewed}>
+              {done ? "Marked done today" : `Mark the ${kind} review done`}
+            </Button>
+          </>
+        )}
+      />
+      {weekly && <WeeklyReminder />}
       {!prefs.highlights && (
-        <button type="button" className="kasten-review-link" onClick={() => change({ highlights: true })}>
+        <button type="button" className="kasten-review-link mt-3" onClick={() => change({ highlights: true })}>
           Show highlights to revisit
         </button>
       )}
-
-      <footer className="kasten-review-foot">
-        <Button tone="primary" disabled={done} onClick={markReviewed}>
-          {done ? "Marked done today" : `Mark the ${kind} review done`}
-        </Button>
-        <Button onClick={() => void saveReviewAsNote(review, period, prefs.highlights)}>Save as note</Button>
-        <span className="kasten-review-foot-note">Opening a review changes nothing. Saving writes a normal page, and marking only notes the day in this window.</span>
-      </footer>
     </ViewFrame>
-  );
-}
-
-/** The weekly reminder: a banner on Home, off until switched on here or in Settings. */
-function Reminder() {
-  const [prefs, change] = useVaultReview();
-  const id = useId();
-  return (
-    <div className="kasten-review-remind" role="group" aria-label="Weekly reminder">
-      <label className="kasten-review-check">
-        <input type="checkbox" checked={prefs.remind} onChange={(event) => change({ remind: event.target.checked, snoozed: null })} />
-        Remind me to do the weekly review
-      </label>
-      <label htmlFor={`${id}-day`} className="text-13 text-muted">
-        on
-      </label>
-      <select id={`${id}-day`} aria-label="Reminder day" disabled={!prefs.remind} value={prefs.weekday} onChange={(event) => change({ weekday: Number(event.target.value) })} className="h-7 rounded-[4px] bg-well px-1.5 text-13">
-        {WEEKDAYS.map((name, day) => (
-          <option key={name} value={day}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <span className="text-12 text-muted">A banner on Home, nothing more.</span>
-    </div>
   );
 }

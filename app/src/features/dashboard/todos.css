@@ -19,6 +19,11 @@
 .kasten-todo:hover,
 .kasten-todo-add:focus-within {
   background: var(--color-hover);
+  transition-duration: 0s;
+}
+.kasten-todo-add:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
 }
 .kasten-todo input[type="checkbox"] {
   width: 15px;
@@ -53,13 +58,16 @@
   white-space: nowrap;
   transition: background var(--motion-fast);
 }
-.kasten-task-day:hover {
-  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
-}
 .kasten-task-day.is-none {
   align-self: center;
   background: none;
   opacity: 0;
+}
+.kasten-task-day:hover {
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.kasten-task-day:active {
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
 }
 .kasten-todo:is(:hover, :focus-within) .kasten-task-day.is-none {
   opacity: 1;
@@ -103,6 +111,7 @@
   text-decoration: underline;
 }
 .kasten-todo-add {
+  flex-wrap: wrap;
   align-items: center;
   margin: 0 -4px 2px;
 }
@@ -112,6 +121,10 @@
   flex-shrink: 0;
   border: 1.5px dashed var(--color-line-strong);
   border-radius: 3px;
+}
+.kasten-todo-understood {
+  flex-basis: 100%;
+  padding-left: 23px;
 }
 .kasten-todo-add input {
   min-width: 0;

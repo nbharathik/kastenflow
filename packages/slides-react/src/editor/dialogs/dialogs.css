@@ -232,7 +232,7 @@
 /* Theme. */
 .ks-dg-themes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .ks-dg-themes + .ks-dg-heading {
@@ -307,6 +307,32 @@
   grid-template-columns: 76px 1fr 150px;
   align-items: center;
   gap: 8px;
+}
+.ks-dg-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ks-dg-pair {
+  height: 32px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-dg-pair:hover {
+  background: var(--ks-hover);
+}
+.ks-dg-pair.is-on {
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 1px var(--ks-accent);
+}
+.ks-dg-pair:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
 }
 .ks-dg-logo {
   display: flex;
@@ -384,6 +410,13 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.ks-dg-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .ks-dg-sizes {
   display: flex;
   gap: 16px;

@@ -31,6 +31,7 @@ fn capture(url: &str, title: &str) -> WebCapture {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
+        note: None,
     }
 }
 
@@ -170,7 +171,7 @@ fn matches_survive_a_rebuild_and_an_index_from_before_keys_is_rebuilt_on_open() 
             r.get(0)
         })
         .unwrap();
-    assert_eq!(version, "7");
+    assert_eq!(version, "8");
 }
 
 #[test]

@@ -1,0 +1,74 @@
+/* The box that asks for an animation, and an animation in an answer of the chat. */
+
+.kasten-ask {
+  --modal-drop: 8vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 720px);
+  max-height: 88vh;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+.kasten-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.kasten-ask-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-16);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-ask textarea.ui-field {
+  height: auto;
+  padding: 8px 10px;
+  line-height: 1.45;
+  resize: none;
+}
+.kasten-ask-ideas,
+.kasten-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-ask-row > .is-wide {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The room of the picture is there from the start, so nothing moves when it comes. */
+.kasten-animation-room {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+}
+.kasten-animation-doing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+.kasten-chat-animation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 0.7em;
+}
+.kasten-chat-animation pre {
+  max-height: 320px;
+  margin: 0;
+  overflow: auto;
+}

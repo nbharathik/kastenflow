@@ -50,6 +50,8 @@ export interface ProviderCheck {
   reply: string;
   /** That it works, or why not and what to check. */
   message: string;
+  /** The technical text behind a failure, shown folded. */
+  detail?: string | null;
 }
 
 /** What AI is asked to do in the page editor. "explain" answers the person
@@ -59,6 +61,9 @@ export type WriteAction = "ask" | "continue" | "summarize" | "explain";
 /** How much of the page "explain" is given around the selection. */
 export type ExplainScope = "nearby" | "page";
 
+/** What `write` is asked: one of those, the program of an animation, which the window runs before anyone sees it, or a widget for a page. */
+export type WriteAsk = WriteAction | "animate" | "block";
+
 /** One request from the page editor: no tools, the page as data. */
 export interface WriteRequest {
   /** Made by the editor, to stop the answer by. */
@@ -67,7 +72,7 @@ export interface WriteRequest {
   /** Empty means the provider's own model. */
   model: string;
   /** "block" answers with one ```widget fence, or with a line `needs code: why`; its `selection` is a block to change, if any. */
-  action: WriteAction | "block";
+  action: WriteAsk;
   /** What the person asked, for "ask" and "block". */
   instruction: string;
   title: string;
@@ -79,6 +84,10 @@ export interface WriteRequest {
   after: string;
   /** For "explain"; left out means "nearby". */
   scope?: ExplainScope;
+  /** For "animate": the program to change, the inputs it is given, and what running it found. */
+  program?: string;
+  inputs?: string;
+  check?: string;
 }
 
 /** What an AI action works from (the frontmatter's `needs` and `optional`). */
@@ -218,11 +227,36 @@ export interface ChatRequest {
 }
 
 /** `preview` holds the chat's writes as staged changes for the person to review
- * (the default); `direct` makes them at once, through the same guardrails. */
-export type WriteMode = "preview" | "direct";
+ * (the default); `direct` makes them at once, through the same guardrails;
+ * `look` gives the model no tool that writes. */
+export type WriteMode = "preview" | "direct" | "look";
+
+/** What a chat has used so far, as its providers report it. */
+export interface Used {
+  /** Tokens read, those from the cache included. */
+  input: number;
+  /** Tokens written, thinking included. */
+  output: number;
+  cached: number;
+  /** Requests these are the sum of. */
+  requests: number;
+}
+
+/** An AI found on this computer, which a chat can use at once (`chat_found_here`). */
+export interface FoundHere {
+  id: "ollama" | "lmstudio" | "claude-code" | "opencode" | "codex";
+  label: string;
+  /** What uses it: a provider to save (a running server), an agent the chat runs, or the ChatGPT sign-in. */
+  use: "provider" | "agent" | "chatgpt";
+  /** For a server: its address and the models it has, the best to start with first. */
+  baseUrl?: string;
+  models?: string[];
+  /** For an agent: the provider name a chat uses it by. */
+  provider?: string;
+}
 
 /** How hard a reasoning model thinks before it answers. */
-export type Effort = "minimal" | "low" | "medium" | "high";
+export type Effort = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** What the person may set for a model's answers (the Advanced popover). Each
  * is left out for the provider's own default; the backend refuses one the
@@ -236,10 +270,12 @@ export interface GenerationSettings {
   /** Send pictures to a model whose reading of them is not known (a local
    * server's): the person's choice to try. */
   allowImages?: boolean;
+  /** Tokens a local model reads at once, set by hand; left out, what its server says. */
+  contextTokens?: number;
 }
 
 /** Why a turn failed, so the message can offer a way on. */
-export type FailKind = "cancelled" | "connection" | "modelUnavailable" | "permission" | "rateLimited" | "tooLong" | "refused" | "other";
+export type FailKind = "cancelled" | "connection" | "offline" | "notRunning" | "credit" | "modelUnavailable" | "permission" | "rateLimited" | "tooLong" | "refused" | "other";
 
 export interface ChatTurn {
   chat: string;
@@ -277,7 +313,7 @@ export interface ChangesInfo {
 }
 
 /** What a staged file is. */
-export type StagedKind = "note" | "deck" | "diagram" | "board";
+export type StagedKind = "note" | "deck" | "diagram" | "board" | "animation";
 
 /** One file of the staged changes, before and after. */
 export interface FileChange {
@@ -331,7 +367,7 @@ export interface Recalculated {
 export interface ChatEvent {
   chat: string;
   turn: string;
-  kind: "text" | "tool" | "toolResult" | "done" | "error" | "notice" | "changes" | "plan" | "paused" | "queued" | "round" | "thinking" | "waiting" | "started" | "approval";
+  kind: "text" | "tool" | "toolResult" | "done" | "error" | "notice" | "changes" | "plan" | "paused" | "queued" | "round" | "thinking" | "waiting" | "started" | "approval" | "used";
   /** Counts the chat's events, each more than the last, so a window that was
    * away can ask for what it missed. */
   seq?: number;
@@ -344,6 +380,10 @@ export interface ChatEvent {
   /** A done that Stop asked for. */
   stopped?: boolean;
   error?: string;
+  /** The technical text behind the error, shown folded. */
+  errorDetail?: string;
+  /** For `used`: what the whole chat has used. */
+  used?: Used;
   /** What kind of failure the error is. */
   errorKind?: FailKind;
   /** For `changes`: the thread's staged changes now. */

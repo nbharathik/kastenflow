@@ -45,6 +45,12 @@ A program that this computer has not met waits for a click on Play. One that was
 before, starts by itself when its file says so. Out of sight it pauses. A few run at once on a page; the others show
 their still until you click them.
 
+In a page, type `/animation` for one that is there already, or `/ask` and `/write` for a new one, or select text and choose
+**Animate this**. It is a block like any picture: drag it, put it into a column, pull its right edge for the width, give it a caption. The
+handle or the edge picks it, Enter goes into it, Escape comes back. It lives in a peek and in an embedded page (`![[Page]]`) as well.
+On a whiteboard it plays while its card is picked or pointed at; a double click lets you use what is in it, Escape gives the keys back
+to the board.
+
 If your computer asks for less motion, an animation shows its still and starts only when you press Play.
 
 ## Pictures and films
@@ -56,6 +62,11 @@ Every animation can be made into:
 - **a film**: MP4, WebM or GIF. The film is drawn moment by moment and not recorded from the screen, so it never
   stutters. MP4 and WebM are offered where the system can write them; GIF always is. What goes on by itself, such as a
   pendulum, is filmed for as many seconds as its file says (8 when it says nothing).
+
+**Save as…** in the menu of an animation makes any of them, and a **web page**: one HTML file that is alive in a browser and
+needs nothing else. Only the web page holds the program and its numbers. A saved picture, a print, a copied page and a picture
+put in a LaTeX document are the still alone, in light colours. A project exported as a bundle holds the whole file and the
+tables and pictures it reads, because a bundle is there to be brought into a vault again.
 
 ## Write one
 
@@ -87,6 +98,12 @@ Colours and letters are named (`text`, `accent`, `good`) and come from the slide
 **Inputs** are values the program is given: words, a number, a table or a picture. They stand in the file or are a file of
 `assets/`, so the numbers can change without touching the program.
 
+The panel of an animation lists them, those the program asks for and does not have first. **Choose data** takes a table of a page, the
+rows of a tag, a CSV file or a picture of the vault, or what you type. A table of a page or a tag is copied into the animation (at most
+1,000 rows). When the page has newer numbers the panel says so, and **Update** brings them in and draws the still again. Nothing is
+updated by itself, and when a source is gone the animation keeps the numbers it had. In a table, write numbers without spaces or signs
+(`1234.5`), so that the program can count with them.
+
 ## What an agent is told
 
 After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its steps,
@@ -94,6 +111,16 @@ each mistake with its line, and what to put right, such as words outside the pic
 read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one
 that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
 not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
+
+An agent has one tool for animations in pages, `animation` ([MCP tools](mcp-tools.md#animations)). It writes the program and puts it
+under a heading in one change, which one undo takes back, and it is held to the same limits, locks and reviews as every other change. A
+review shows the picture and the code. A program an agent wrote waits for your Allow to run before it is checked and drawn. Until then,
+and while the app is closed, the file has a plain picture that says "Not drawn yet". A file that came from elsewhere is never run for
+an agent.
+
+For a slide an agent uses `place_animation`. A program that does not run is not placed, and the slide and the vault stay as they
+were. KastenFlow has to be open, because its window is what runs the program, and a program an agent wrote waits there for your
+Allow to run. The file and the change to the slide are one step to undo.
 
 ## How it is kept safe
 

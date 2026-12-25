@@ -7,7 +7,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { toEmbedUrl } from "../embed/embed-url.ts";
 import { type CompositeKind, type Source, compositeSpec, embedSize, newComposite } from "./composite-kinds.ts";
 import { addEmbedPoster } from "./embed-poster.ts";
-import { type PlaceHow, type PlaceOn, type Placed, placeNew } from "./placement.ts";
+import { type PlaceHow, type PlaceOn, type Placed, placeNew, slotAt } from "./placement.ts";
 import type { EditorSession } from "./session/session.ts";
 import type { Box } from "./session/types.ts";
 
@@ -22,7 +22,7 @@ export function shownSlide(session: EditorSession): PlaceOn {
 export const freeBox = (session: EditorSession, size: { w: number; h: number }): Box => placeNew({ ...shownSlide(session), selection: [] }, size).box;
 
 export interface InsertHow extends PlaceHow {
-  /** The middle of it, where the pointer was: it stays there, whatever is free. */
+  /** The middle of it, where the pointer was: it stays there, whatever is free. An empty slot under the pointer takes a thing that goes in slots. */
   at?: { x: number; y: number } | undefined;
 }
 
@@ -33,8 +33,9 @@ export interface InsertHow extends PlaceHow {
  * Resolves to its id.
  */
 export function insertPlaced(session: EditorSession, element: Element, size: { w: number; h: number }, how: InsertHow = {}): string | undefined {
-  if (how.at) return session.elements.insert([{ ...element, ...centredAt(session, size, how.at) } as Element])[0];
-  return putIn(session, placeNew(shownSlide(session), size, how), (box) => element.type === "table" ? tableIn(element, box) : ({ ...element, ...box }) as Element);
+  const under = how.at && how.slots && how.slots !== "none" ? slotAt(shownSlide(session), how.at) : undefined;
+  if (how.at && !under) return session.elements.insert([{ ...element, ...centredAt(session, size, how.at) } as Element])[0];
+  return putIn(session, placeNew(under ? { ...shownSlide(session), selection: [under.id] } : shownSlide(session), size, how), (box) => element.type === "table" ? tableIn(element, box) : ({ ...element, ...box }) as Element);
 }
 
 /** Puts what `make` makes of the box in the place: in the slot's stead when the place is an empty slot, in one step of undo. Resolves to its id. */
@@ -88,5 +89,7 @@ export function insertComposite(session: EditorSession, kind: CompositeKind, sou
     return id;
   }
   const spec = compositeSpec(kind);
-  return insertPlaced(session, newComposite(kind, source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
+  // Where the slide has a title, a chart says nothing twice.
+  const ownTitle = kind === "chart" && !session.slide.elements.some((element) => element.placeholder === "title");
+  return insertPlaced(session, newComposite(kind, ownTitle ? { ...source, ownTitle } : source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
 }

@@ -196,13 +196,13 @@ describe("the counts above the list", () => {
     await mountHub();
     const strip = within(screen.getByRole("group", { name: "Project figures" }));
     expect(within(openFilters()).queryByRole("menuitem", { name: /overdue/i })).toBeNull();
-    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 stale"]);
+    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 quiet"]);
   });
 
   it("narrow the list when pressed, and let go when pressed again", async () => {
     setup([photos, trip, garden]);
     await mountHub();
-    const stale = () => screen.getByRole("button", { name: /^\d+ stale/ });
+    const stale = () => screen.getByRole("button", { name: /^\d+ quiet/ });
     const overdue = () => screen.getByRole("button", { name: /^\d+ overdue/ });
     fireEvent.click(stale());
     expect(titles()).toEqual(["Garden"]);
@@ -226,7 +226,7 @@ describe("empty states", () => {
   it("invite the first project", async () => {
     setup([]);
     render(<ProjectsHub />);
-    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeTruthy();
+    expect(await screen.findByText(/^No projects yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create your first project" }));
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Project name" }));
   });

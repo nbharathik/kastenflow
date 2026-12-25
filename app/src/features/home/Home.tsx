@@ -8,7 +8,7 @@ import "../dashboard/dashboard.css";
 import "./home.css";
 import "./cards.css";
 
-import { useMemo, useRef } from "react";
+import { lazy, Suspense, useMemo, useRef } from "react";
 
 import { Button } from "../../ui/Button";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -19,6 +19,8 @@ import { useDiagrams } from "../diagrams/store";
 import { useDecks } from "../slides/store";
 import { ReviewBanner } from "../review-screens/ReviewBanner";
 import { usePrefs } from "../workspace/prefs";
+import { StartHere } from "../start-here/StartHere";
+import { useStarting } from "../start-here/model";
 import { useWorkspace } from "../workspace/store";
 import { AgentStrip } from "./AgentStrip";
 import { CaptureBar } from "./CaptureBar";
@@ -26,6 +28,8 @@ import { HomeAside } from "./HomeAside";
 import { HomeSectionView } from "./HomeSections";
 import { useKeptRoom } from "./kept-room";
 import { homeSections, inZone, type HomeSection } from "./sections";
+
+const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);
@@ -35,6 +39,7 @@ export function Home() {
   const blank = useWorkspace((s) => s.notes.every((n) => n.kind === "template"));
   const others = useBoards((s) => s.list.length) + useDecks((s) => s.list.length) + useDiagrams((s) => s.list.length);
   const welcome = ready && blank && others === 0;
+  const starting = useStarting();
   const main = inZone(sections, "main");
   const side = inZone(sections, "side");
   const withToday = sections.includes("schedule");
@@ -53,9 +58,19 @@ export function Home() {
         <CaptureBar />
         {/* Only when the weekly reminder is on and its day has come. */}
         <ReviewBanner />
+        {/* A new vault's first steps, until they are closed. */}
+        <StartHere />
         <div ref={body} className="kasten-home-body">
           <div className="kasten-home-main">
-            {welcome ? <Welcome /> : main.map(cell)}
+            {welcome && !starting ? <Welcome /> : main.map(cell)}
+            {/* PDFs and kept pages being read; nothing shows without one. */}
+            {!welcome && (
+              <div className="kasten-home-cell" data-section="reading">
+                <Suspense fallback={null}>
+                  <ContinueReading />
+                </Suspense>
+              </div>
+            )}
             {/* Collections pinned here; nothing shows until one is. */}
             {!welcome && (
               <div className="kasten-home-cell" data-section="collections">
@@ -78,7 +93,7 @@ function Welcome() {
   const { newPage, takeTour } = useWorkspace.getState();
   return (
     <section className="kasten-home-welcome" aria-label="Getting started">
-      <p className="text-16 font-semibold">A blank vault, ready for you</p>
+      <p className="text-16 font-semibold">Your notes folder, ready for you</p>
       <p className="mt-1.5 max-w-sm text-13 text-muted">Write a first page or catch a quick note above. The tour shows what else KastenFlow can do, in a page of its own.</p>
       <div className="mt-4 flex gap-2">
         <Button tone="primary" icon="compose" onClick={() => newPage()}>
