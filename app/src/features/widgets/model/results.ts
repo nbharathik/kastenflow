@@ -1,6 +1,7 @@
 // The value of every part of a widget, and of the sums made from them. Worked
 // out again whole on each change, which is quick: a widget has few parts.
 
+import { Stop } from "./formula";
 import { nameOf, namesOf, slug } from "./names";
 import { columnsOf, tableOf } from "./rows";
 import type { Env, Outcome } from "./sums";
@@ -15,6 +16,8 @@ export type Told = ReadonlyMap<string, Value | Columns>;
 export interface Results {
   byPath: Map<string, Outcome>;
   byName(name: string): Value | undefined;
+  /** What a formula of this widget is worked out with, for a table's own `calc`. */
+  env: Env;
 }
 
 /** A path as the key of a map. */
@@ -82,12 +85,26 @@ export function results(root: Part, told: Told, today: string): Results {
   const names = namesOf(root);
   const byPath = new Map<string, Outcome>();
   const working = new Set<string>();
+  /** Sums that were asked for while they were worked out; a column would hide that as an empty cell. */
+  const circles = new Set<string>();
   const tables = new Map<string, Columns>();
 
-  const columns = (part: Part): Columns => {
+  /** The columns a table has without working anything out. */
+  const written = (part: Part): Columns => {
     const key = keyOf(part.path);
     const heard = told.get(key);
-    const known = isColumns(heard) ? heard : (tables.get(key) ?? columnsOf(tableOf(part, today)));
+    const known = isColumns(heard) ? heard : (tables.get(key) ?? columnsOf(tableOf({ ...part, settings: part.settings.filter(({ key }) => key !== "calc") }, today)));
+    tables.set(key, known);
+    return known;
+  };
+  /** All its columns. A share of a total uses the sum of a written column, so those two are kept apart. */
+  const columns = (part: Part): Columns => {
+    const key = `${keyOf(part.path)} calc`;
+    if (isColumns(told.get(keyOf(part.path)))) return written(part);
+    if (working.has(key)) throw new Stop(`“${titleOf(part)}” is worked out from itself`);
+    working.add(key);
+    const known = tables.get(key) ?? columnsOf(tableOf(part, today, env));
+    working.delete(key);
     tables.set(key, known);
     return known;
   };
@@ -99,13 +116,18 @@ export function results(root: Part, told: Told, today: string): Results {
     const heard = told.get(key);
     let found: Outcome | undefined;
     if (part.kind === "sum") {
-      if (working.has(key)) return { problem: `“${titleOf(part)}” is worked out from itself` };
+      const circle = { problem: `“${titleOf(part)}” is worked out from itself` };
+      if (working.has(key)) {
+        circles.add(key);
+        return circle;
+      }
       working.add(key);
       found = evaluate(one(part, "formula") ?? "", env);
       working.delete(key);
+      if (circles.has(key)) found = circle;
     } else if (part.kind === "table") {
       // By its name alone a table is its first column, which `count` counts.
-      found = { value: Object.values(columns(part))[0] ?? [] };
+      found = { value: Object.values(written(part))[0] ?? [] };
     } else {
       found = ownValue(part, isColumns(heard) ? undefined : heard);
     }
@@ -126,7 +148,8 @@ export function results(root: Part, told: Told, today: string): Results {
     column(table, column) {
       const part = names.get(table);
       if (part?.kind !== "table") return undefined;
-      const value = Object.entries(columns(part)).find(([name]) => slug(name) === slug(column))?.[1];
+      const find = (from: Columns) => Object.entries(from).find(([name]) => slug(name) === slug(column))?.[1];
+      const value = find(written(part)) ?? find(columns(part));
       return value === undefined || Array.isArray(value) ? value as readonly Value[] | undefined : [value];
     },
     title(name) {
@@ -144,7 +167,7 @@ export function results(root: Part, told: Told, today: string): Results {
     part.parts.forEach(walk);
   };
   walk(root);
-  return { byPath, byName: (name) => env.get(slug(name)) };
+  return { byPath, byName: (name) => env.get(slug(name)), env };
 }
 
 /** A part's value with its own unit and decimals. */

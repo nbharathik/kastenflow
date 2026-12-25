@@ -4,6 +4,7 @@
 
 import { createContext, useContext } from "react";
 
+import type { Env } from "../model/sums";
 import type { Changes, Part, PartPath, Value } from "../model/types";
 
 export interface WidgetHost {
@@ -29,6 +30,8 @@ export interface WidgetScope {
   valueOf(name: string): Value | undefined;
   /** The value of the part at `path`, or why it has none. */
   resultOf(path: PartPath): { value: Value } | { problem: string } | undefined;
+  /** The rest of the widget, for a table that works out its columns with values from outside it. */
+  outer: Omit<Env, "today">;
   /** A part tells what it found in the vault or is showing (a number's answer, a table's rows as columns), for the sums. */
   tell(path: PartPath, value: Value | Readonly<Record<string, Value>>): void;
 }

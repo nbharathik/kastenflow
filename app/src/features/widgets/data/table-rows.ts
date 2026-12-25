@@ -10,6 +10,7 @@ import { titleOf } from "../../workspace/names";
 import { slug } from "../model/names";
 import { cellValue, withCalcs } from "../model/rows";
 import { all, cells, cellsLine } from "../model/table";
+import type { Env } from "../model/sums";
 import type { Part, Value } from "../model/types";
 import { taken } from "./numbers";
 import { keyIn } from "./query";
@@ -151,10 +152,10 @@ export function rowsOfTasks(part: Part, tasks: readonly ListedTask[], notes: rea
   };
 }
 
-/** The table with its worked-out columns, each made from the ones before it in its row. */
-export function complete(part: Part, plain: Plain, today: string, figureOf: (value: Value) => string): Rows {
+/** The table with its worked-out columns, each made from the ones before it in its row and from the rest of the widget (`outer`). */
+export function complete(part: Part, plain: Plain, today: string, figureOf: (value: Value) => string, outer?: Omit<Env, "today">): Rows {
   const names = plain.columns.map((c) => c.trim());
-  const { titles, written, rows: worked } = withCalcs(names, plain.rows.map((row) => row.map((c) => c.value)), all(part, "calc"), today);
+  const { titles, written, rows: worked } = withCalcs(names, plain.rows.map((row) => row.map((c) => c.value)), all(part, "calc"), today, outer);
   const rows = plain.rows.map((row, at): Row => {
     const made = worked[at]!.slice(written).map((found): Cell => ("problem" in found ? { text: "–", value: null, problem: found.problem } : { text: figureOf(found.value), value: found.value }));
     return { at, cells: [...row, ...made], ...(plain.paths ? { path: plain.paths[at] } : {}) };

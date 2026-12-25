@@ -60,6 +60,9 @@ Everything tests read lives here. Tests never touch a real vault.
     regard to capitals; `<` compares two numbers or two days. `round` goes away from zero,
     after 15 digits (`round(1.005, 2)` is 1.01), with 0 to 10 places. At most 1000
     characters and 32 levels. Compare numbers of the tests to a billionth part.
+  - `asks/`: ten everyday requests with the answers a language model gives: `good` is in the
+    form, `sloppy` is wrong in one of the usual ways and is put right, `broken` is cut off
+    or holds no widget. Only TypeScript reads them (`model/repair.ts`).
 
 Git never converts line endings under this folder (`.gitattributes`:
 `fixtures/** -text`), so the bytes on disk are the bytes under test. Add a new

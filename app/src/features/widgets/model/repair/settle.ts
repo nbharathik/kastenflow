@@ -288,7 +288,7 @@ export function settle(rough: Rough): Part {
       for (const thing of from.item || squash(from.key) === "option" ? [from] : things(from)) part.settings.push(["option", optionLine(thing)]);
     } else if (settingOf(kind, key)!.repeat) {
       for (const thing of from.item || from.kids.length === 0 ? [from] : from.kids) {
-        const line = repeated(key, thing);
+        const line = repeated(kind, key, thing);
         if (line) part.settings.push([key, line]);
       }
     } else if (get(part, key) === undefined) {
@@ -320,8 +320,8 @@ function titled(id: string): string {
 }
 
 /** A zone, a paragraph or `where`, each on its own line. */
-function repeated(key: string, node: Loose): string {
-  const own = squash(node.key) === key || node.key === "" || squash(node.key) === `${key}s`;
+function repeated(kind: string, key: string, node: Loose): string {
+  const own = node.key === "" || settingFor(kind, node.key) === key;
   if (key === "more") return oneLine(node.key === "" || own ? node.value : node.raw);
   const name = kid(node, "name", "label", "title", "city", "property", "field");
   const value = kid(node, "zone", "timezone", "tz", "value");

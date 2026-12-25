@@ -16,6 +16,9 @@ import { keepParts, LiveContext, same, type Live } from "./live";
 import { PartView } from "./PartView";
 import { useSource } from "./source";
 
+/** How often one part may tell something new within a second. A table that works with a sum of itself would go on for ever. */
+const TELLS = 20;
+
 type Told = Value | Readonly<Record<string, Value>>;
 
 /** Parts that hold others or are typed in stand in a frame; the rest is a plain part of the page. */
@@ -50,7 +53,14 @@ function Drawn({ part, problems, host }: { part: Part; problems: readonly Proble
   const today = useToday();
   const [told, setTold] = useState<ReadonlyMap<string, { path: PartPath; kind: string | undefined; value: Told }>>(new Map());
 
+  const tells = useRef(new Map<string, { since: number; count: number }>());
   const tell = useCallback<WidgetScope["tell"]>((path, value) => {
+    const key = keyOf(path);
+    const now = performance.now();
+    const lately = tells.current.get(key);
+    const count = lately && now - lately.since < 1000 ? lately.count + 1 : 1;
+    if (count > TELLS) return;
+    tells.current.set(key, { since: count === 1 ? now : lately!.since, count });
     const kind = last.current ? kindAt(last.current, path) : undefined;
     setTold((before) => {
       const was = before.get(keyOf(path));
@@ -65,7 +75,7 @@ function Drawn({ part, problems, host }: { part: Part; problems: readonly Proble
   }, [root, told, today]);
 
   const live = useMemo<Live>(
-    () => ({ host, root, valueOf: (name) => worked.byName(name), resultOf: (path) => worked.byPath.get(keyOf(path)), tell }),
+    () => ({ host, root, valueOf: (name) => worked.byName(name), resultOf: (path) => worked.byPath.get(keyOf(path)), env: worked.env, tell }),
     [host, root, worked, tell],
   );
   const notes = problems.filter((problem) => problem.level === "note");

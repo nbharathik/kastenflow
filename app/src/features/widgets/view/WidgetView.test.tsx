@@ -156,4 +156,20 @@ describe("the parts", () => {
     expect(host.change).toHaveBeenCalledWith([0], { value: "Yard" }, undefined);
     expect(screen.getAllByText("12").map((el) => el.tagName)).toContain("STRONG");
   });
+
+  it("works out a table's columns with values from outside it, and again when they change", () => {
+    const source = "box: Costs\n- slider: Rate\n  value: 2\n- table: Items\n  columns: What | Price\n  row: Tent | 10\n  row: Cup | 30\n  calc: Cost = price * rate\n  calc: Share = price / sum(items.price)\n";
+    render(<WidgetView source={source} host={hostOf(source)} />);
+    expect(screen.getByText("60")).toBeTruthy();
+    expect(screen.getByText("0.75")).toBeTruthy();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "5" } });
+    expect(screen.getByText("150")).toBeTruthy();
+  });
+
+  it("comes to rest when a table of the page works with a sum of itself", async () => {
+    const source = "box\n- table: Items\n  table: 1\n  calc: More = price + total\n- sum: Total\n  formula: sum(items.more)\n";
+    const host = { ...hostOf(source), pageBody: () => "| What | Price |\n|---|---|\n| Tent | 7 |\n" };
+    render(<WidgetView source={source} host={host} />);
+    expect(await screen.findByText("Tent")).toBeTruthy();
+  });
 });

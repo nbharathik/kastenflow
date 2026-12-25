@@ -45,7 +45,7 @@ function Widget({ text, late, host = {} }: { text: string; late: number; host?: 
     ...host,
   };
   return (
-    <WidgetContext.Provider value={{ host: all, root: part!, valueOf: () => undefined, resultOf: () => undefined, tell: () => {} }}>
+    <WidgetContext.Provider value={{ host: all, root: part!, valueOf: () => undefined, resultOf: () => undefined, outer: { get: () => undefined, column: () => undefined }, tell: () => {} }}>
       <Kind part={part!} />
     </WidgetContext.Provider>
   );

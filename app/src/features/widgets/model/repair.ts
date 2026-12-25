@@ -13,7 +13,7 @@ import type { Names } from "./repair/sums";
 import { snake, translated } from "./repair/sums";
 import { kindOfKey, squash } from "./repair/words";
 import { calcOf, namesIn } from "./sums";
-import { cells, infoOf, isBox, isKnown, LIMITS, one, optionOf, settingOf } from "./table";
+import { cells, infoOf, isBox, isKnown, LIMITS, num, one, optionOf, settingOf } from "./table";
 import type { Part } from "./types";
 
 export interface Repaired {
@@ -72,10 +72,10 @@ function fences(said: string): Found[] {
 }
 
 /** Whether a line begins a widget: a kind the app knows, and a line under it that belongs to such a part. */
-function begins(line: string, next: string): boolean {
+function begins(line: string, following: () => string): boolean {
   const kind = /^([a-z]+)\s*(?::|$)/i.exec(line)?.[1]?.toLowerCase() ?? "";
   if (!isKnown(kind)) return false;
-  const [, dash, key = ""] = /^\s*([-*•]\s+)?([a-z_]+)\s*(?::|$)/i.exec(next) ?? [];
+  const [, dash, key = ""] = /^\s*([-*•]\s+)?([a-z_]+)\s*(?::|$)/i.exec(following()) ?? [];
   return isBox(kind) && dash ? kindOfKey(key) !== undefined : settingOf(kind, key.toLowerCase()) !== undefined;
 }
 
@@ -92,7 +92,7 @@ function unfenced(said: string): Found[] {
       found.push({ text: from.slice(0, cut), before: all.slice(0, at).join("\n"), after: from.slice(cut), open: end < 0 });
       break;
     }
-    if (!begins(line, all.slice(at + 1).find((one) => one.trim() !== "") ?? "")) continue;
+    if (!begins(line, () => all.slice(at + 1).find((one) => one.trim() !== "") ?? "")) continue;
     let end = at + 1;
     for (let next = end; next < all.length; next++) {
       const text = all[next]!;
@@ -146,6 +146,7 @@ function isStrict(text: string): boolean {
       return options.includes(one(it, "value")?.toLowerCase() ?? "");
     }
     if (it.kind === "field") return (one(it, "type") ?? "number") !== "number" || /^(?:-?\d+(?:\.\d+)?)?$/.test(one(it, "value") ?? "");
+    if (it.kind === "slider") return num(it, "min")! < num(it, "max")! && num(it, "value")! >= num(it, "min")! && num(it, "value")! <= num(it, "max")!;
     if (it.kind === "steps") return one(it, "step") !== undefined;
     return !isBox(it.kind) || it.parts.length > 0;
   });
@@ -194,7 +195,7 @@ function translateAll(root: Settled): void {
     }
     if (part.kind !== "table") continue;
     const columns = [...cells(get(part, "columns") ?? ""), ...every(part, "calc").map((calc) => calcOf(calc)?.title ?? "")];
-    const own: Names = { of: new Map(columns.map((column) => [squash(column), slug(column)])), titles: titlesOf(columns), columns: new Map() };
+    const own: Names = { of: new Map([...names.of, ...columns.map((column) => [squash(column), slug(column)] as const)]), titles: titlesOf([...columns, ...names.titles]), columns: names.columns };
     part.settings = part.settings.map(([key, value]) => {
       const calc = key === "calc" ? calcOf(value) : null;
       return [key, calc ? `${calc.title} = ${translated(calc.formula, own)}` : value];

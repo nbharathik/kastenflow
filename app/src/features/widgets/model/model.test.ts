@@ -190,6 +190,21 @@ describe("results", () => {
     expect([found.byName("all"), found.byName("rows"), found.byName("twice")]).toEqual([132, 3, 240]);
   });
 
+  test("a worked out column uses the rest of the widget, and the sum of a column beside it", () => {
+    const table = "- table: Items\n  columns: What | Price\n  row: Tent | 30\n  row: Cup | 10\n  calc: Share = price / total * factor";
+    const total = "- sum: Total\n  formula: sum(items.price)";
+    for (const parts of [`${table}\n${total}`, `${total}\n${table}`]) {
+      const source = `box\n${parts}\n- slider: Factor\n  value: 100\n- sum: Most\n  formula: max(items.share)`;
+      expect(of(source).byName("most")).toBe(75);
+      expect(plain(source, TODAY)).toContain("Tent | 30    | 75");
+    }
+  });
+
+  test("a column worked out from its own total is a circle", () => {
+    const found = of("box\n- table: Items\n  columns: Price\n  row: 1\n  calc: Share = price / total\n- sum: Total\n  formula: sum(items.share)");
+    expect(found.byPath.get("1")).toEqual({ problem: "“Total” is worked out from itself" });
+  });
+
   test("words with values in them", () => {
     const get = (name: string) => ({ pages: 12 as Value, left: null })[name];
     expect(filled("{pages} of {Pages}, {left}, {nobody}, {{date}}", get, String)).toBe("12 of 12, null, {nobody}, {{date}}");

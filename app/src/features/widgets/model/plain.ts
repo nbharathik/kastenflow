@@ -46,8 +46,8 @@ function amount(part: Part): string {
   return `${figure(now)} of ${figure(goal, { unit })}`;
 }
 
-function rowsOf(part: Part, today: string): string[] {
-  const table = tableOf(part, today);
+function rowsOf(part: Part, found: Results, today: string): string[] {
+  const table = tableOf(part, today, found.env);
   const cell = (value: Value) => (value === null ? "" : partFigure(part, value));
   const body = table.rows.map((row) => row.map((one) => ("value" in one ? cell(one.value) : "–")));
   const lines = table.titles.some(Boolean) ? [table.titles, ...body] : body;
@@ -82,7 +82,7 @@ function linesOf(part: Part, found: Results, today: string): string[] {
     case "table":
     case "chart":
       if (all(part, "row").length === 0) return [`${title || (one(part, "table") ? "A table of this page" : question(part))} ${SHOWN}`];
-      return [title, ...rowsOf(part, today)].filter(Boolean);
+      return [title, ...rowsOf(part, found, today)].filter(Boolean);
     case "text":
       return [title, ...all(part, "more")].filter(Boolean).map((text) => filled(text, found.byName));
     case "steps": {

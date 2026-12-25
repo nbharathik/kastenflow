@@ -6,6 +6,7 @@
 import { createContext, useRef } from "react";
 
 import { keyOf } from "../model/results";
+import type { Env } from "../model/sums";
 import type { Part, PartPath, Value } from "../model/types";
 import type { WidgetHost, WidgetScope } from "./host";
 
@@ -17,6 +18,7 @@ export interface Live {
   root: Part;
   valueOf(name: string): Value | undefined;
   resultOf(path: PartPath): Result;
+  env: Env;
   tell: WidgetScope["tell"];
 }
 
@@ -48,30 +50,32 @@ export function usePartScope(live: Live | null): WidgetScope | null {
   if (!live) return null;
   if (last.current && last.current.host === live.host && !last.current.stale()) return last.current.scope;
 
-  const names = new Map<string, Value | undefined>();
-  const results = new Map<string, { path: PartPath; result: Result }>();
+  /** What was asked for, how to ask it again, and what it was. */
+  const asked = new Map<string, { again(): unknown; was: unknown }>();
+  const noted = <T>(key: string, again: () => T): T => {
+    const was = again();
+    asked.set(key, { again, was });
+    return was;
+  };
   let root: Part | null = null;
   const scope: WidgetScope = {
     host: live.host,
     get root() {
       return (root = now.current!.root);
     },
-    valueOf(name) {
-      const value = now.current!.valueOf(name);
-      names.set(name, value);
-      return value;
-    },
-    resultOf(path) {
-      const result = now.current!.resultOf(path);
-      results.set(keyOf(path), { path, result });
-      return result;
+    valueOf: (name) => noted(`value ${name}`, () => now.current!.valueOf(name)),
+    resultOf: (path) => noted(`result ${keyOf(path)}`, () => now.current!.resultOf(path)),
+    outer: {
+      get: (name) => noted(`get ${name}`, () => now.current!.env.get(name)),
+      column: (table, column) => noted(`column ${table}.${column}`, () => now.current!.env.column(table, column)),
+      title: (name) => noted(`title ${name}`, () => now.current!.env.title?.(name)),
+      why: (name) => noted(`why ${name}`, () => now.current!.env.why?.(name)),
     },
     tell: (path, value) => now.current!.tell(path, value),
   };
   const stale = () =>
     (root !== null && root !== now.current!.root) ||
-    [...names].some(([name, value]) => !same(value, now.current!.valueOf(name))) ||
-    [...results.values()].some(({ path, result }) => !same(result, now.current!.resultOf(path)));
+    [...asked.values()].some(({ again, was }) => !same(was, again()));
   last.current = { host: live.host, scope, stale };
   return scope;
 }
