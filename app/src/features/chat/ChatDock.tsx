@@ -38,6 +38,7 @@ import { useChat } from "./store";
 import { following } from "./thread";
 import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
+import { useWebInView } from "../browser/web-in-view";
 
 /** The width of the window, for the least a column at the side needs. */
 function useWindowWidth(): number {
@@ -80,7 +81,8 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   const page = useActivePage();
   const dock = useRef<HTMLElement>(null);
   const wants = usePanelPrefs((s) => s.form);
-  const button = usePanelPrefs((s) => s.button);
+  const web = useWebInView();
+  const button = usePanelPrefs((s) => s.button) && !web;
   const [wanted, setWanted] = useState(loadWidth);
   // The chat is on the page once there is a thread to show.
   const mounted = active !== null;
