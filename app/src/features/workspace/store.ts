@@ -13,10 +13,11 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { isProjectPage, opensChoice } from "./opens-in";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
-import { usePeek } from "../peek/store";
+import { isBeside, usePeek } from "../peek/store";
 import { keepNotice, noticeOf, useNoticeLog, withNotice } from "./notices";
 import { usePrefs } from "./prefs";
 import { names } from "./saved";
@@ -206,11 +207,22 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ notes });
     },
 
-    go(place, how = "here") {
+    go(place, how = "full") {
       if (!get().navigated) set({ navigated: true });
       const { newTabs, peekMode } = usePrefs.getState();
-      const way = wayToOpen(how, place, { current: get().place, layout: get().layout, newTabs, peekMode, peekOpen: usePeek.getState().peek?.mode ?? null });
-      if ("peek" in way) return usePeek.getState().open(place.path!, way.peek ?? undefined);
+      const { peek } = usePeek.getState();
+      const { path } = place;
+      const way = wayToOpen(how, place, {
+        current: get().place,
+        layout: get().layout,
+        newTabs,
+        peekMode,
+        peekOpen: peek?.mode ?? null,
+        beside: Boolean(path && isBeside(path)),
+        chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
+        project: Boolean(path && isProjectPage(get().notes, path)),
+      });
+      if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined);
       if (way.how === "tab") return get().openTab(place);
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);

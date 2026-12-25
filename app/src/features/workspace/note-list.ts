@@ -4,7 +4,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 
-const SIMPLE = ["modified", "title", "kind", "icon", "cover", "parent", "project", "id", "created", "updated", "excerpt", "words", "locked"] as const;
+const SIMPLE = ["modified", "title", "kind", "icon", "cover", "parent", "project", "id", "created", "updated", "excerpt", "words", "locked", "opens"] as const;
 
 /** Whether two pages store the same order for their sub-pages. */
 const sameOrder = (a: NoteMeta, b: NoteMeta) => {

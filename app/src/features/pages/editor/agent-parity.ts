@@ -61,7 +61,8 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 /** The page menu ("Page options"), by the row's label. */
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
-  "Open links from this page in…": "UI only: where a click opens a page",
+  "Opens in": "UI only: where a click opens a page",
+  "Pages inside open in": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
   "Side peek": "UI only: windows and tabs",

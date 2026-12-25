@@ -67,7 +67,7 @@ export function pageLinks(path: () => string): Pick<LinkProvider, "pages" | "fin
       const to = found && ("note" in found ? found.note.path : found.choices[0]!.path);
       // A plain click follows this page's `opens` key, else Settings → Pages
       // (a peek or the side stack has chosen already, before it gets here).
-      const how = asked && asked !== "here" ? howFromName(asked) : linkOpens(path());
+      const how = asked && asked !== "here" ? howFromName(asked) : linkOpens(path(), undefined, to || undefined);
       if (to && heading) return openAt(to, { heading }, how);
       if (to) return workspace.openPath(to, how);
       void workspace.openTitle(target, how);

@@ -22,7 +22,7 @@ import { Icon } from "../ui/Icon";
 import type { PaneAction } from "../ui/PaneBar";
 import { useAfter } from "../ui/Wait";
 import type { MenuEntry } from "./menu-types";
-import { pageMenuEntries } from "./page-menu";
+import { usePageMenu } from "./page-menu-later";
 import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
 
 /** Loaded when they are first asked for, not with the window. */
@@ -76,11 +76,12 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const smartPage = useSmartPage(path);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
-  /** What is open: the list of where links open, or the project's journal, for the page it was asked for. */
+  /** What is open: the list of where the page opens, or the project's journal, for the page it was asked for. */
   const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
+  const menu = usePageMenu(note !== undefined);
   if (!note) return NONE;
 
   const shell = useShell.getState();
@@ -96,7 +97,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }),
+    more: menu?.pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen }),
     moreLabel: "Page options",
     opened: (
       <>
