@@ -109,15 +109,17 @@ export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
     <li className={`kasten-todo${row.done ? " is-done" : ""}`}>
       <input type="checkbox" data-rove="" checked={row.done} aria-label={name} onChange={() => void tickTask(row)} />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
-      <span className="kasten-todo-text" title={showPage ? `${name} · ${isDay(row.title) ? shortDay(row.title) : row.title}` : name}>
-        {name}
+      <span className="kasten-todo-body">
+        <span className="kasten-todo-text" title={showPage ? `${name} · ${isDay(row.title) ? shortDay(row.title) : row.title}` : name}>
+          {name}
+        </span>
+        {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
+        {showPage && (
+          <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
+            <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
+          </button>
+        )}
       </span>
-      {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
-      {showPage && (
-        <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
-          <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
-        </button>
-      )}
     </li>
   );
 }
