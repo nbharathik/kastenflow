@@ -150,6 +150,8 @@ export function closeTab(layout: Layout, paneId: string, tabId: string): Layout 
   const tab = pane?.tabs.find((t) => t.id === tabId);
   if (!pane || !tab || tab.pinned) return layout;
   if (pane.tabs.length === 1 && layout.panes.length > 1) return closePane(layout, paneId);
+  // Home would only come back as Home, and the next tab reopened would seem to be nothing.
+  if (pane.tabs.length === 1 && samePlace(tab.place, HOME)) return layout;
   const closed = remembered(layout, [tab]);
   if (pane.tabs.length === 1) {
     const fresh = newTab(HOME);
