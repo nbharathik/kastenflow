@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -65,6 +65,7 @@ import { watchClashes } from "../features/clashes/store";
 import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
+import { OpenButton } from "./open-button";
 import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
@@ -162,7 +163,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
+  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
   const peeking = usePeek((s) => s.peek !== null);
+  const [peeked, setPeeked] = useState(false);
+  if (peeking && !peeked) setPeeked(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -285,8 +289,16 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="relative flex min-h-0 flex-1" data-peek-closes>
-              <Panes />
+            <div className="relative flex min-h-0 flex-1">
+              {/* A page beside the panes takes its room from them alone. */}
+              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-closes>
+                <Panes />
+                {peeked && (
+                  <Suspense fallback={null}>
+                    <PagePeek />
+                  </Suspense>
+                )}
+              </div>
               {stackOpen && !focusMode && (
                 <Suspense fallback={null}>
                   <SideStack />
@@ -330,17 +342,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <TemplateGallery />
         </Suspense>
       )}
-      {peeking && (
-        <Suspense fallback={null}>
-          <PagePeek />
-        </Suspense>
-      )}
       {projectAtSide && (
         <Suspense fallback={null}>
           <ProjectSide />
         </Suspense>
       )}
       <OpenMenuHost />
+      <OpenButton />
       <ReplaceMount />
       {diagramsWork && (
         <Suspense fallback={null}>

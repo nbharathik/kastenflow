@@ -23,6 +23,7 @@ const META_KEYS: [&str; 8] = [
     "font",
     "width",
     "text",
+    "opens",
     "layout",
     "slides-theme",
     "language",

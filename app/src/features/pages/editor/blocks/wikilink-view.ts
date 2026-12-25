@@ -342,7 +342,9 @@ class WikiLinkView implements NodeView {
     this.dom.className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
     this.dom.title = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     this.dom.dataset.wikiLink = value;
-    this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
+      // Where it goes, for the open button that shows on it (shell/open-button).
+      this.dom.dataset.linkPath = file?.path ?? page?.path ?? "";
+      this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
     this.dom.setAttribute("aria-label", label);
     const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });

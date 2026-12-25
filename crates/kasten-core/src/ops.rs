@@ -229,7 +229,7 @@ pub(crate) fn is_language(code: &str) -> bool {
 }
 
 /// Keys with a fixed set of values: a page's own layout over the app's
-/// defaults, where links opened from the page go, how its sections are
+/// defaults, where the page, the pages in it and its links open, how its sections are
 /// drawn, and the lock that makes it read-only for agents (cleared, not set
 /// to false). A value set by hand that is not one of these is left as it is
 /// (another tool's `layout: post` stays untouched).

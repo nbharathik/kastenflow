@@ -53,7 +53,7 @@ describe("the Open menu", () => {
     expect(fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })).toBe(false);
     const menu = screen.getByRole("menu", { name: "Open" });
     expect(menu).toBeTruthy();
-    const labels = ["Open", "Open in new tab", "Open to the right", "Open in side peek", "Open in center peek", "Open in side stack", "Copy link"];
+    const labels = ["Full page", "Side peek", "Center peek", "To the right", "New tab", "Side stack", "Copy link"];
     expect(names()).toHaveLength(labels.length);
     labels.forEach((label, i) => expect(names()[i]!.startsWith(label)).toBe(true));
   });
@@ -66,19 +66,27 @@ describe("the Open menu", () => {
       // Choosing an item closes the menu.
       expect(screen.queryByRole("menu")).toBeNull();
     };
-    choose("Open in new tab");
+    choose("New tab");
     expect(paneTabs(0)).toEqual(["home", "library/a.md"]);
-    choose("Open to the right");
+    choose("To the right");
     expect(state().layout.panes).toHaveLength(2);
     expect(paneTabs(1)).toEqual(["library/a.md"]);
-    choose("Open in side peek");
+    choose("Side peek");
     expect(usePeek.getState().peek).toEqual({ path: "library/a.md", mode: "side" });
-    choose("Open in center peek");
+    choose("Center peek");
     expect(usePeek.getState().peek).toEqual({ path: "library/a.md", mode: "center" });
-    choose("Open in side stack");
+    choose("Side stack");
     expect(state().stack).toEqual(["library/a.md"]);
-    choose("Open");
+    choose("Full page");
     expect(state().place.path).toBe("library/a.md");
+  });
+
+  it("says on the element which file it opens, and nothing for a tag or a view", () => {
+    expect(openMenuHandlers("library/a.md")["data-opens"]).toBe("library/a.md");
+    expect(openMenuHandlers("talks/pitch.deck")["data-opens"]).toBe("talks/pitch.deck");
+    expect(openMenuHandlers({ view: "boards", path: "library/plan.canvas" })["data-opens"]).toBe("library/plan.canvas");
+    expect(openMenuHandlers("#paper")["data-opens"]).toBeUndefined();
+    expect(openMenuHandlers({ view: "slides" })["data-opens"]).toBeUndefined();
   });
 
   it("copies a link to the page", () => {
@@ -96,22 +104,22 @@ describe("the Open menu", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => void written.push(text) }, configurable: true });
     const row = surface("library/plan.canvas");
     fireEvent.contextMenu(row);
-    expect(screen.getByRole("menuitem", { name: /side peek/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Side peek/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Copy link/ }));
     expect(written).toEqual(["[[library/plan.canvas]]"]);
     cleanup();
 
     const deck = surface("talks/pitch.deck");
     fireEvent.contextMenu(deck);
-    expect(screen.queryByRole("menuitem", { name: /peek/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: /to the right/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /peek/i })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^To the right/ })).toBeTruthy();
   });
 
   it("offers no link and no peek for a place that is no page", () => {
     const row = surface({ view: "slides", path: "" });
     fireEvent.contextMenu(row);
     expect(screen.queryByRole("menuitem", { name: /^Copy link/ })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: /peek/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /peek/i })).toBeNull();
   });
 
   it("opens a tab on a middle click, without a menu", () => {
@@ -163,7 +171,7 @@ describe("the Open menu", () => {
       </>,
     );
     fireEvent.contextMenu(screen.getByTestId("x"));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Open to the right/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^To the right/ }));
     expect(paneTabs(1)).toEqual(["library/b.md"]);
   });
 });

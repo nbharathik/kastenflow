@@ -94,7 +94,7 @@ function TitleCell(props: CellProps) {
         return true;
       }
       // Shift+Enter on its own is the full page; with Ctrl, the usual ways to open.
-      ctx.open(note.path, e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey ? "here" : howFromView(e));
+      ctx.open(note.path, e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey ? "full" : howFromView(e));
       return true;
     },
     tree
