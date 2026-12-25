@@ -136,6 +136,13 @@ export const ENTRIES: SettingEntry[] = [
   ...make(
     "ai",
     [
+      ["button", "Show the AI button", "A round button at the lower right of the window that opens the chat over your page. Off, the chat has its button at the top right.", "ai button chat pop-up icon corner hide floating assistant"],
+      [
+        "form",
+        "Open the chat",
+        "Over the page: a small window in a corner that leaves the page as it is. At the side: a column beside the page. You can change it in the chat too; in a narrow window it is always over the page.",
+        "pop-up popup side dock column floating panel chat size",
+      ],
       [
         "selectedText",
         "Selected text",
@@ -252,7 +259,7 @@ export const ENTRIES: SettingEntry[] = [
     ["synced", "Vault in a synced folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
     ["history", "History", "Saved changes are recorded in local Git history so you can restore earlier versions.", "git versions restore undo"],
     ["check", "Check the vault", "Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.", "verify problems integrity repair"],
-    ["health", "Vault health", "How the vault stands: saving and indexing, backup, copies kept after outside changes, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
+    ["health", "Vault health", "How the vault stands: saving and indexing, backup, second versions of a page, what is in no list, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts copies history damaged unreadable indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
   ]),
   ...make("backup", [
     ["setup", "Set up backup", "A guided setup: pick GitHub, another git host or a folder, and the first backup is made for you.", "wizard guide start github folder drive sync", { only: "desktop" }],

@@ -7,14 +7,16 @@ import { editorViewCtx, editorViewOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
+import { listener } from "@milkdown/kit/plugin/listener";
 import { uploadPlugin } from "@milkdown/kit/plugin/upload";
-import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
+import { syncHeadingIdPlugin, syncListOrderPlugin } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
-import type { EditorView } from "@milkdown/kit/prose/view";
+import { EditorView } from "@milkdown/kit/prose/view";
 
 import { annotationPaint } from "../../annotations/paint";
-import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-marks";
+import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
+import { trackedPlugin } from "./ai/tracked";
 import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
 import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
@@ -33,6 +35,7 @@ import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
 import { codeKeys } from "./blocks/code-keys";
 import { typeAfterPicked } from "./blocks/inline-picked";
+import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
@@ -43,9 +46,9 @@ import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
 import { configureTextEscaping } from "./escaping";
-import { fileProviderCtx, type FileProvider } from "./files";
+import { fileProviderCtx, filesOf, type FileProvider } from "./files";
 import { keepFocus } from "./keep-focus";
-import { linkProviderCtx, type LinkProvider } from "./links";
+import { linkProviderCtx, NO_LINKS, type LinkProvider } from "./links";
 import { configureMarkdownStyle } from "./markdown-style";
 import { codeLanguagePicker } from "./menus/code-language";
 import { blockRangePlugin } from "./menus/block-range";
@@ -63,6 +66,7 @@ import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { configurePageHistory } from "./page-history";
+import { hearChanges, pageChanges } from "./page-changes";
 import { linkPictures, onPicturesKept, pastePictures, picturesBusy } from "./paste-pictures";
 import { templatePickerCtx } from "./template-pick";
 import { addresses } from "./menus/addresses";
@@ -72,11 +76,13 @@ import { slashMenu } from "./menus/slash";
 import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
+import { shareSchema, stateFor } from "./shared-schema";
+import { talk } from "./talk";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
+/** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
 export interface KastenCrepeOptions {
-  /** Called when the document has changed, debounced by Milkdown (200 ms).
-   * Loading a note counts as a change. */
+  /** Called 200 ms after the last change of the document. Loading a note is not one. */
   onUpdate?: (ctx: Ctx, doc: Node) => void;
   /** The pages `[[links]]` point at; none by default. */
   links?: LinkProvider;
@@ -114,11 +120,85 @@ const noUploads = () => Promise.reject(new Error("This editor keeps no files; pa
 const spoken = (editable: boolean): Record<string, string> =>
   editable ? { role: "textbox", "aria-multiline": "true", "aria-label": "Text", "aria-description": "Escape, then Tab, leaves the text" } : {};
 
-/** Creates and mounts the editor under `root`. */
-export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}): Promise<Crepe> {
-  const { files } = options;
+/** How an editor's views are made: what every page in it has in common. */
+const madeAs = new WeakMap<Crepe, { root: HTMLElement; props: ConstructorParameters<typeof EditorView>[1] }>();
+
+/** The view an editor has now. */
+export const viewOf = (crepe: Crepe): EditorView => crepe.editor.ctx.get(editorViewCtx);
+
+/** Gives the editor the page it holds from now on, or (with nothing given) takes the last one's away. */
+function setPage(ctx: Ctx, options: KastenCrepeOptions): void {
+  ctx.set(linkProviderCtx.key, options.links ?? NO_LINKS);
+  ctx.set(fileProviderCtx.key, options.files ?? null);
+  ctx.set(agentActionsCtx.key, options.agent ?? NO_AGENT);
+  ctx.set(templatePickerCtx.key, options.onTemplate ?? null);
+  ctx.set(foldKeyCtx.key, options.foldKey ?? null);
+  ctx.set(smartCtx.key, options.smart ?? false);
+  ctx.set(smartPageCtx.key, options.onSmartPage ?? null);
+}
+
+/** Has the page hear of what happens in `view`, which shows it and nothing else until it is destroyed. */
+function followPage(crepe: Crepe, view: EditorView, { links, onUpdate }: KastenCrepeOptions): void {
+  const { ctx } = crepe.editor;
+  // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
+  // written after each step: it is written once, when all is in.
+  const arriving = () => bigPasteBusy(view) || picturesBusy(view);
+  if (onUpdate) hearChanges(view, (doc) => arriving() || onUpdate(ctx, doc));
+  const arrived = () => {
+    if (arriving() || view.isDestroyed) return;
+    linkPictures(view);
+    onUpdate?.(ctx, view.state.doc);
+  };
+  onBigPasteSettled(view, arrived);
+  onPicturesKept(view, arrived);
+  // The block menu's "Copy link to this location" asks the page, which knows what it is.
+  setLocationCopier(view, links?.copyLocation);
+  // So does "Ask AI": it opens the page's AI panel with the block as context.
+  setBlockAsker(view, links?.askAbout);
+  setTableLinks(view, links);
+}
+
+/**
+ * Takes the page an editor holds out of it. Its view is destroyed, so whatever still runs for that page (an upload, an answer on its way)
+ * finds it gone, and cannot reach the page that comes next.
+ */
+export function closeIn(crepe: Crepe): void {
+  viewOf(crepe).destroy();
+  setPage(crepe.editor.ctx, {});
+}
+
+/**
+ * Gives an editor another page: an empty view of its own, over the same schema, plugins, parser and serializer, which are what takes long
+ * to make. A new view starts every plugin's state and view afresh, so nothing of the last page is left in it by design: selection,
+ * decorations, undo, folds, sections, agent marks, painted comments, find, the AI panel's place, pasted links, uploads, large pastes,
+ * the slash, mention, block and link menus, the block handle, citations and every node's own view (columns, embeds, tables, code).
+ * What is kept beside them is kept by view (a WeakMap) or set here for each page: its links, files, agent actions, template picker,
+ * the key its folds are kept by, its sections layout, and who hears of its changes.
+ */
+export function openIn(crepe: Crepe, options: KastenCrepeOptions = {}): EditorView {
+  const { ctx } = crepe.editor;
+  const made = madeAs.get(crepe);
+  if (!made) throw new Error("This editor was not made here");
+  viewOf(crepe).destroy();
+  setPage(ctx, options);
+  const view = new EditorView(made.root, { ...made.props, state: stateFor(ctx, made.props.state) });
+  view.dom.classList.add("editor");
+  ctx.set(editorViewCtx, view);
+  followPage(crepe, view, options);
+  return view;
+}
+
+/** Creates and mounts the editor under `root`. With `shared`, its pages are of the schema all such editors share, so what one has read
+ * another can show. */
+export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}, shared = false): Promise<Crepe> {
   const theme = await codeTheme();
-  let page: EditorView | null = null;
+  const page = () => {
+    try {
+      return viewOf(crepe);
+    } catch {
+      return null;
+    }
+  };
   const crepe = new Crepe({
     root,
     defaultValue: "",
@@ -140,12 +220,12 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       // every keystroke, which shows on long notes.
       [Crepe.Feature.Cursor]: { virtual: false },
       // Code blocks take their colours from the tokens, so they follow the theme.
-      [Crepe.Feature.CodeMirror]: { ...(theme ? { theme } : {}), extensions: [codeKeys(() => page)] },
+      [Crepe.Feature.CodeMirror]: { ...(theme ? { theme } : {}), extensions: [codeKeys(page)] },
       // Crepe's default keeps uploads as blob: URLs, which would be saved
       // into the note. Kasten keeps them in assets/ and links them relatively.
       [Crepe.Feature.ImageBlock]: {
-        onUpload: (file) => (files ? files.save(file) : noUploads()),
-        proxyDomURL: (src) => files?.url(src) ?? src,
+        onUpload: (file) => filesOf(crepe.editor.ctx)?.save(file) ?? noUploads(),
+        proxyDomURL: (src) => filesOf(crepe.editor.ctx)?.url(src) ?? src,
         blockUploadPlaceholderText: "or paste an image link…",
         inlineUploadPlaceholderText: "or paste an image link…",
       },
@@ -154,8 +234,13 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
+  // The kit numbers the lists of the whole page after every key; ours looks at the lists that changed.
+  void crepe.editor.remove(syncListOrderPlugin);
   // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
   void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
+  // What tells the page of a change is page-changes.ts: the kit's own writes the whole page out as each page opens.
+  void crepe.editor.remove(listener);
+  if (shared) crepe.editor.config(shareSchema);
   crepe.editor
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)
@@ -165,16 +250,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
-    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page?.editable !== false) })))
-    .config((ctx) => {
-      if (options.links) ctx.set(linkProviderCtx.key, options.links);
-      if (files) ctx.set(fileProviderCtx.key, files);
-      if (options.agent) ctx.set(agentActionsCtx.key, options.agent);
-      if (options.onTemplate) ctx.set(templatePickerCtx.key, options.onTemplate);
-      if (options.foldKey) ctx.set(foldKeyCtx.key, options.foldKey);
-      if (options.smart) ctx.set(smartCtx.key, true);
-      if (options.onSmartPage) ctx.set(smartPageCtx.key, options.onSmartPage);
-    })
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page()?.editable !== false) })))
+    .config((ctx) => setPage(ctx, options))
     .use(linkProviderCtx)
     .use(fileProviderCtx)
     .use(templatePickerCtx)
@@ -183,9 +260,10 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(smartPageCtx)
     .use([agentActionsCtx, agentMarks])
     .use(annotationPaint)
+    .use(pageChanges)
     .use(findPlugin)
     .use(citePlugin)
-    .use(aiPlugin)
+    .use([aiPlugin, trackedPlugin])
     .use(imageBlock)
     .use(pasteFiles)
     .use(pastePictures)
@@ -197,7 +275,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
-    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, repeatTodo].flat())
+    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
@@ -207,34 +285,12 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
-  const { onUpdate } = options;
-  // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
-  // written after each step: it is written once, when all is in.
-  const arriving = (view: EditorView) => bigPasteBusy(view) || picturesBusy(view);
-  if (onUpdate) {
-    crepe.on((api) =>
-      api.updated((ctx, doc) => {
-        if (!arriving(ctx.get(editorViewCtx))) onUpdate(ctx, doc);
-      }),
-    );
-  }
   await crepe.create();
-  const view = crepe.editor.ctx.get(editorViewCtx);
-  page = view;
-  const arrived = () => {
-    if (arriving(view)) return;
-    linkPictures(view);
-    onUpdate?.(crepe.editor.ctx, view.state.doc);
-  };
-  onBigPasteSettled(view, arrived);
-  onPicturesKept(view, arrived);
-  // The block menu's "Copy link to this location" asks the page, which knows what it is.
-  setLocationCopier(view, options.links?.copyLocation);
-  // So does "Ask AI": it opens the page's AI panel with the block as context.
-  setBlockAsker(view, options.links?.askAbout);
-  setTableLinks(view, options.links);
+  const view = viewOf(crepe);
+  madeAs.set(crepe, { root, props: view.props });
+  followPage(crepe, view, options);
   return crepe;
 }

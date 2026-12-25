@@ -1,39 +1,5 @@
-/* The chat's place in the list and on the page: the tie to a page in the
-   header, the Archived section, the notice of a chat waiting for a place and
+/* The chat's place in the list and on the page: the Archived section, the notice of a chat waiting for a place and
    the "could not reopen" card. Colours from the page palette (tokens.css). */
-
-/* "Tied to Plan": the page a chat belongs to, under its name. */
-.kasten-chat-bind {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  color: var(--notion-text-3);
-  font-size: var(--text-11);
-
-  & > button {
-    display: inline-flex;
-    min-width: 0;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 6px;
-    border-radius: var(--radius-md);
-    color: inherit;
-
-    &:hover,
-    &[aria-expanded="true"] {
-      background: var(--notion-hover);
-      color: var(--notion-text);
-    }
-  }
-
-  & .kasten-chat-bind-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
 
 /* A chat in line for a free place while others work. */
 .kasten-chat-waiting {

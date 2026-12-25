@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutE
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
+import { laterPart } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import { IconButton } from "../../ui/Button";
 import { RowList } from "../../ui/RowList";
@@ -19,7 +20,7 @@ import { projectKey } from "../../features/workspace/project-order";
 import { TreeDrag } from "./drag";
 import { listedProjects } from "./landing";
 import { addTo, foldRow, foldSection, startRename } from "./open-row";
-import { PickedBar, type PickedMenu } from "./PickedBar";
+import type { PickedMenu } from "./PickedBar";
 import { addPage, hasMenu, rowMenu } from "./row-menu";
 import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
@@ -29,6 +30,7 @@ import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
 import { howFromSidebar } from "../../features/workspace/open-how";
 
+const PickedBar = laterPart(() => import("./PickedBar").then((m) => m.PickedBar));
 /** The new-Studio dialog loads when it is first opened. */
 const NewStudioDialog = lazy(() => import("../../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
 
@@ -237,7 +239,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
         </div>
         {after?.(sections)}
       </div>
-      <PickedBar keys={keys} asking={asking} ask={setAsking} />
+      {picking && <PickedBar keys={keys} asking={asking} ask={setAsking} />}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
         <Suspense fallback={null}>

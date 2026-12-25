@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { usePlugins } from "../../../plugins/registry";
-import { loadPageMenu } from "../../../shell/page-menu-later";
+import { fetchPutOff } from "../../../lib/later";
 import { TopBar } from "../../../shell/TopBar";
 import { COMMANDS } from "../../workspace/overlays/commands";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -17,7 +17,7 @@ const said = () => useWorkspace.getState().toasts.map((t) => t.text).join(" ");
 const run = (id: string) => COMMANDS.find((c) => c.id === id)!.run();
 
 // Fetched with the first page, a moment after the window.
-beforeAll(async () => void (await loadPageMenu()));
+beforeAll(fetchPutOff);
 beforeEach(async () => {
   localStorage.clear();
   // The smart layout row is offered once smart pages are on (they start off).

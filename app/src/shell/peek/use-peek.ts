@@ -31,8 +31,7 @@ export function useNeighboursReady(path: string): void {
     const timer = setTimeout(() => {
       for (const step of [1, -1]) {
         const next = besideAt(step);
-        // Reading ahead only: opening the page says what is wrong with it.
-        if (next) void warmPage(next)?.catch(() => {});
+        if (next) void warmPage(next);
       }
     }, AFTER_MS);
     return () => clearTimeout(timer);

@@ -1,7 +1,6 @@
 // Getting the likely next pages ready while a peek is open.
 
-import { readAhead } from "../workspace/page/read-ahead";
-import { openKind } from "../workspace/open-kind";
+import { getReady } from "../workspace/page/get-ready";
 
-/** Reads a page ahead; a whiteboard or a PDF is read when it is opened. */
-export const warmPage = (path: string): Promise<unknown> | null => (openKind(path) === "page" ? readAhead(path) : null);
+/** Reads a page ahead, with the code it opens with. It never fails: opening the page says what is wrong with it. */
+export const warmPage = (path: string): Promise<void> => getReady(path);

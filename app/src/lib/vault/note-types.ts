@@ -41,6 +41,8 @@ export interface NoteFile {
   text: string;
   /** Pass back when saving, so changes made meanwhile are noticed. */
   hash: string;
+  /** How the file holds its text, when not as UTF-8. The next change writes it as UTF-8. */
+  encoding?: "UTF-16" | "Windows-1252" | null;
 }
 
 /** A note after an op that can move files: every [from, to] move the op

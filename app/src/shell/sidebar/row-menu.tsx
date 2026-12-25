@@ -2,6 +2,7 @@
 // out when the menu opens, so that rows at rest carry none of it.
 
 import { startNewBoard } from "../../features/boards/store";
+import { publishItem } from "../../features/publish/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, saveSetupItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
@@ -23,7 +24,7 @@ import { Icon, type IconName } from "../../ui/Icon";
 import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
 import { opensEntry } from "../PageOpens";
-import { showOverviewTab } from "../../features/projects/overview/overview-prefs";
+import { showOverviewTab } from "../../features/projects/overview/overview-tab";
 import type { SideRow } from "./rows";
 import { setOpen } from "./tree-state";
 
@@ -104,6 +105,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     "divider",
     ...openItems(path),
     opensEntry(note),
+    publishItem(note, icon("globe")),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
     ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),

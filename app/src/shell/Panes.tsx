@@ -10,6 +10,7 @@ import { KeepAlive } from "./KeepAlive";
 import { PaneBody } from "./PaneBody";
 import { PaneDivider } from "./PaneDivider";
 import { usePaneGlide } from "./pane-glide";
+import { useSettled } from "./settled-place";
 import { useTabDrop } from "./tab-drag";
 import { isDeckPlace } from "./sidebar/shown";
 import { TabStrip, useTabsHidden } from "./TabStrip";
@@ -54,12 +55,16 @@ function Pane({ pane, first, last, focused, bare }: PaneProps) {
   const noTabs = useTabsHidden();
   const ws = useWorkspace.getState();
   const keep = usePrefs((s) => s.keepTabs);
+  // What is drawn: the last view stays until the new one can take its place.
+  const wanted = activeTab(pane);
+  const settled = useSettled(wanted, pane.tabs);
+  const tabs = settled === wanted ? pane.tabs : pane.tabs.map((tab) => (tab.id === settled.id ? settled : tab));
   // Tabs that mount after the pane first showed fade in; the first view shows at once.
   const section = useRef<HTMLElement>(null);
   useHeldPlace(section, bare);
-  const settled = useRef(false);
+  const begun = useRef(false);
   useEffect(() => {
-    settled.current = true;
+    begun.current = true;
   }, []);
   return (
     <section
@@ -76,11 +81,11 @@ function Pane({ pane, first, last, focused, bare }: PaneProps) {
         {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
         {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} first={first} alone={noTabs} />}
         <KeepAlive
-          items={pane.tabs}
-          active={activeTab(pane).id}
+          items={tabs}
+          active={settled.id}
           keep={keep}
           canKeep={canKeep}
-          render={(tab) => <PaneBody tab={tab} fadeOnMount={settled.current} />}
+          render={(tab) => <PaneBody tab={tab} fadeOnMount={begun.current} />}
         />
         {/* Where a tab dropped now would open as a pane. */}
         {dropping && <div className="kasten-pane-drop pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-l-xl border-2 border-accent/50 bg-accent/10" aria-hidden="true" />}

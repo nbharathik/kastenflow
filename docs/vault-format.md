@@ -33,10 +33,10 @@ ai:
 
 - `name` is the vault's name, shown in the app and in backup file names.
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
-- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`.
+- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty or gone, where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
 - `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
-  - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal;
+  - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal. What agents took out of the same note, LaTeX source or diagram in the ten minutes before is added to it, back to the last change a person made or accepted, as far as the vault's history tells;
   - `max_notes_per_session_10min`: notes (and slide decks) an agent may change in ten minutes before its writes wait for review;
   - `max_trash_per_session`: notes one session may move to the trash, and an agent in all its sessions within an hour, before the rest wait for review;
   - `max_board_nodes_removed`: cards and arrows an agent may take off boards in ten minutes before its change waits for review;
@@ -104,9 +104,11 @@ My notes/
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
     imports/                     what each import brought in (see Imports)
+    published.json               what is on the web (see Published pages)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
-  .gitignore                     ignores .kasten/cache/ and write.lock
+  .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -224,6 +226,17 @@ views:
 
 Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
 
+### New names and types
+
+What a new name does is written into every file that says the old one, in one change:
+
+- **A property** is renamed in the notes that carry the tag (the key under `props:`, in its place), in the tag's file (its properties, views and formulas), and in the filters, sorts and columns of collections, projects' tables and smart pages that ask for the tag. Another tag that has a property of the old name keeps it, and a note with both tags then has both.
+- **An option** is renamed the same way: in the values of the notes and wherever a view, collection or table names it.
+- **A type** that changes writes each value the way the new type holds it (`"12"` becomes `12`, `a, b` becomes a list). A value the new type cannot hold stays in the note as it is written. Options that notes use and the property lacks are added.
+- **A tag** is renamed in the `tags:` of notes and templates, its file moves to `tags/<new name>.yaml` with the new `name:`, and links, whiteboards, collections, tables and smart pages that name it follow. When a tag has the new name already, the two become one: its file keeps its own properties and gets those it lacks, the other's views come after its own, and the other file goes to `.trash/`. `#words` in the text of a page are text and stay, and `trip/2026` is a tag of its own.
+
+Every other byte of these files stays as it was. Taking a property or an option off the list changes no note.
+
 ### Formula properties
 
 A `formula` property has a `formula` key and is worked out when the rows are read. It is never stored in a note, and a note cannot set it.
@@ -237,6 +250,17 @@ properties:
 ```
 
 A formula is at most 400 characters, up to 8 calls deep and 60 parts. Values are numbers, `"text"`, property names (and the built-in `title`, `created`, `updated`, `modified`), a relation's number as `relation.key` (inside `sum`, `min` or `max` only) and calls of `days_until`, `days_since`, `count`, `count_backlinks`, `sum`, `min`, `max` and `if_empty`. There are no operators. A formula that cannot be read, names a property the tag lacks, or uses another formula or itself is refused when the schema is saved, with the position of the mistake. A view can filter and sort by a formula, with the extra filter operators `gt`, `gte`, `lt` and `lte`, which compare numbers.
+
+### Which rows a view shows, and in which order
+
+The app and the tools for agents follow the same rules, so both see the same rows in the same order:
+
+- Text is compared without capitals and accents, and numbers in it count as numbers: "Item 2" comes before "Item 10".
+- A number property is sorted by number, a day by day, a select by the order of its options, a relation by the titles of its notes, a tick with the ones not ticked first.
+- A value that is not of the property's type ("many" in a number property) comes after those that are, and rows without a value come last, whichever way the view is sorted. Rows that are equal are in order of their title, then of their path.
+- `modified`, `created` and `updated` are filtered as days and sorted as moments.
+- A filter on a relation holds the id of a note; its title is understood as well.
+- A filter with a word for days keeps the word (`{key: due, op: is, value: this-week}`), so the view moves with the calendar. See [Days](#days).
 
 ### View settings
 
@@ -513,6 +537,32 @@ skipped:
 
 An entry is dropped when its file is gone or smaller than the limit. Keys it does not know are kept.
 
+## Published pages
+
+`.kasten/published.json` remembers what you put on the web: which repository and address the pages go to, and what is there now. It is kept in history with the notes, and only you change it, never an agent:
+
+```json
+{
+  "format": "kasten-published",
+  "formatVersion": 1,
+  "site": {"repo": "me/pages", "url": "https://me.github.io/pages/", "public": false, "mark": "01M7…"},
+  "items": [
+    {
+      "id": "01M8…", "kind": "project", "path": "projects/trip/_project.md", "title": "Trip", "slug": "trip",
+      "subpages": true, "skip": ["projects/trip/pages/costs.md"], "skipIds": {"projects/trip/pages/costs.md": "01M5…"},
+      "listed": false, "at": "2026-12-20T09:00:00Z",
+      "pages": [{"path": "projects/trip/_project.md", "id": "01M4…", "title": "Trip", "slug": "", "mark": "9f2c…"}]
+    }
+  ]
+}
+```
+
+- `kind` is `page`, `project` or `deck`. `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
+- `mark` of a page is a hash of its title, icon, cover and text as they went out. KastenFlow compares it with the note to say what changed since. `mark` of the site is the same word as in the repository, so nothing is ever sent to another one.
+- `skip` are pages you left out by hand; `skipIds` finds them again after a move. `listed` lets search engines list the pages.
+- Changing or deleting this file changes nothing on the web. So Undo does not take a publish back, and restoring the vault to an earlier time leaves the file as it is: use **What is published**. When two computers published, their lists are joined.
+- Keys a version does not know are kept. A file that cannot be read is never written over.
+
 ## Highlights and sources
 
 A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.highlights.json`. Each highlight has an id, a page, rectangles, the quoted text, a colour and, when it became a card, the card's id. That card has `type: highlight` and a `source` key.
@@ -570,11 +620,37 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 
 - Every change is saved in the vault's own history (a git repository inside the vault), with who made it: you, the app, or an agent session. Recorded versions can be inspected and restored. A remote in `config.yaml` enables backup once you confirm it on each computer; keep an independent backup against disk failure or corruption.
 - Deleting a note moves it to `.trash/<time>/`, under its old path, until the trash is emptied. A page's sub-pages go with it into the same folder, and restoring the page brings them back.
-- A project goes whole. Trashing `projects/<name>/_project.md` moves the folder `projects/<name>/` to `.trash/<time>/projects/<name>/`, with every file in it, and the pages below its own that are filed elsewhere go into the same `.trash/<time>/`. Restoring the page puts all of it back: as it was when the folder is free; into a folder that is there without a `_project.md`, each file in its place or beside what has it, under a free name; and when another project has the folder, into a free one (`projects/<name>-2/`), with the paths in its own notes, boards and decks following. Nothing that is there is replaced.
+- A project goes whole. Trashing `projects/<name>/_project.md` moves the folder `projects/<name>/` to `.trash/<time>/projects/<name>/`, with every file in it, and the pages below its own that are filed elsewhere go into the same `.trash/<time>/`. Restoring the page puts all of it back: as it was when the folder is free; into a folder that is there without a `_project.md`, each file in its place or beside what has it, under a free name; and when another project has the folder, into a free one (`projects/<name>-2/`). Links and paths to what moved then follow, in the project's own files and in the rest of the vault; a web address or code that only looks like such a path stays as it is. Nothing that is there is replaced. Files that a `.gitignore` keeps out of the history stay out of it on the way there and back.
+- Emptying the trash takes out only what the history holds exactly. A file it does not hold stays, and so does the page it belongs to (its project's, or the page whose comments or code it is), so that the trash still lists it and it can come back.
+
+- History takes in every file of the vault, also one in a folder with a `.git` of its own. A file that cannot be read (another program holds it, or your account may not open it) is left out of that entry and named in Settings → Vault health; the rest goes in, and the file is tried again every ten minutes.
+- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays. Packing stops as soon as anything is written, and can be cut off at any point.
+
+## When something in a vault is damaged
+
+A vault opens even when a part of it cannot be used. The app then works without that part, says so in the status bar, and offers the way out in Settings → Vault health. Nothing is deleted on the way.
+
+- **The history.** A `.git` that cannot be used stays as it is until you choose: start a new history, or bring it back from the backup repository or a backup file. The damaged folder is moved to `.git-damaged-<time>` in the vault first, and never deleted. Small damage (git's own list of files, its settings, the name of the newest entry) is mended by itself, and the damaged file is kept beside the new one.
+- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
+- **The index.** It is made again from the files.
+- **A folder that may not be read.** It is skipped and named; the rest of the vault shows as always.
 
 ## Editing outside KastenFlow
 
-The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
+The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. Changes made while KastenFlow was closed are found when the vault opens and become one entry of their own; the app says how many files it was, and **Compare** shows them, with Undo. Where a folder cannot be watched (some network drives), KastenFlow looks for changes every five minutes, and Vault health says so.
+
+**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
+
+| Left by | Name |
+|---|---|
+| KastenFlow, when a file changed while you typed | `Plan (conflict 2026-12-24 14-05).md` |
+| Get latest | `Plan (from other computer 2026-12-24 14-05).md` |
+| Dropbox | `Plan (Mia's conflicted copy 2026-12-24).md`, also in other languages |
+| Nextcloud | `Plan (conflicted copy 2026-12-24 140500).md` |
+| Syncthing | `Plan.sync-conflict-20261224-140500-ABCDEFG.md` |
+| OneDrive | `Plan-LAPTOP-7QK2M9XA.md`, when `Plan.md` is there too |
+
+The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
 
 ## Other folders
 
@@ -584,6 +660,8 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 - the sidebar shows every folder outside KastenFlow's own as a folder, under "Folders";
 - notes at the top of the folder are pages;
 - links, embeds and frontmatter `tags` work as they do in a KastenFlow vault; other frontmatter keys, such as Obsidian's properties, are kept as they are.
+
+Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
 
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 

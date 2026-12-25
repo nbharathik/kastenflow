@@ -28,11 +28,13 @@ const OPENS = /\.(md|canvas|pdf|deck|drawio)$/i;
 /** Props for any element that stands for something to open: right-click
  * shows the Open menu, middle-click opens it in a new tab. Spread them on
  * the element next to its own click handler. `data-opens` names the file it
- * opens: the open button finds it by that, and a peek what comes next. */
+ * opens: the open button finds it by that, and a peek what comes next. What
+ * it names is also got ready while the pointer rests on it (watch-ahead.ts). */
 export function openMenuHandlers(target: OpenTarget) {
   const path = pathOf(target);
   return {
     "data-opens": path && !path.startsWith("#") && OPENS.test(path) ? path : undefined,
+    "data-ahead": path,
     onContextMenu: (event: MouseEvent) => showOpenMenu(event, target),
     onAuxClick: (event: MouseEvent) => {
       if (event.button !== 1) return;

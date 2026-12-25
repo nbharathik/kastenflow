@@ -72,7 +72,7 @@ describe("the dialog", () => {
     const summary = await screen.findByRole("region", { name: "Rehearsal summary" });
     await waitFor(() => expect(within(summary).getAllByRole("row").length).toBeGreaterThan(1));
     const cells = within(summary).getAllByRole("row")[1]?.querySelectorAll("td");
-    expect([...(cells ?? [])].map((cell) => cell.textContent)).toEqual(["0:45", "0:30", "+0:15"]);
+    expect([...(cells ?? [])].map((cell) => cell.textContent)).toEqual(["0:45", "", "0:30 (+0:15)"]);
     fireEvent.click(newest);
     expect(screen.queryByRole("region", { name: "Rehearsal summary" })).toBeNull();
   });

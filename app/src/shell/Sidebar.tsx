@@ -7,18 +7,19 @@ import "./sidebar/sidebar.css";
 import { useCallback, useRef, useState, type RefObject } from "react";
 
 import { keyTitle, useKeyLabel } from "../features/shortcuts/store";
-import { Popup } from "../features/pages/page/Popup";
 import { useWorkspace } from "../features/workspace/store";
 import { useFlip } from "../lib/flip";
+import { laterPart } from "../lib/later";
 import { useShell } from "../lib/store";
 import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Kbd } from "../ui/Kbd";
-import { ArrangeSidebar, ResetSidebar } from "./sidebar/ArrangeSidebar";
 import { useShowPart } from "./sidebar/show-part";
 import { SideFoot } from "./sidebar/SideFoot";
 import { SideTree } from "./sidebar/SideTree";
 import { ViewList } from "./sidebar/ViewList";
+
+const CustomizePanel = laterPart(() => import("./sidebar/ArrangeSidebar").then((m) => m.CustomizePanel));
 
 export function Sidebar() {
   const paletteKey = useKeyLabel("palette");
@@ -48,14 +49,7 @@ export function Sidebar() {
         after={(drawn) => <CustomizeLine line={line} open={arranging} drawn={drawn} onPress={() => setArranging((o) => !o)} />}
       />
       <SideFoot />
-      {arranging && (
-        <Popup label="Customize sidebar" anchor={line} onClose={() => setArranging(false)} className="side-customize-panel">
-          <ArrangeSidebar />
-          <div className="side-arrange-foot">
-            <ResetSidebar />
-          </div>
-        </Popup>
-      )}
+      {arranging && <CustomizePanel anchor={line} onClose={() => setArranging(false)} />}
     </nav>
   );
 }

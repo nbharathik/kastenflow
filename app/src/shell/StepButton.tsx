@@ -32,6 +32,7 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
   // Back goes through an open peek and closes it, wherever the tab has been; Forward opens it again.
   const spot = useWorkspace((s) => (way === "forward" ? spotOf(s.layout) : ""));
   const closes = usePeek((s) => (way === "back" ? s.peek !== null : s.peek ? s.forward.length > 0 : s.closed?.at === spot));
+  const next = useWorkspace((s) => trail({ ...s.layout, focus: pane.id }, way === "back" ? goBack : goForward, 1)[0]?.path);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -62,6 +63,7 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
         aria-description="Hold, or press the down arrow, for a list of pages"
         disabled={!goes && !closes}
         data-steps=""
+        data-ahead={next}
         onPointerDown={(event) => {
           press.current = at ? "closes" : null;
           clearTimeout(timer.current);
