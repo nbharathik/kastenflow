@@ -47,7 +47,10 @@ export function useToday(): string {
 /** What `read` says of the clock (a part of the day, the minute), looked at every `ms`: drawn again only when it says something else. */
 export function useClock<T extends string | number>(read: (now: Date) => T, ms = 30_000): T {
   const [said, setSaid] = useState(() => read(new Date()));
-  useEffect(() => startInterval(() => setSaid(read(new Date())), ms), [read, ms]);
+  useEffect(() => {
+    const stop = startInterval(() => setSaid(read(new Date())), ms);
+    return () => stop();
+  }, [read, ms]);
   return said;
 }
 

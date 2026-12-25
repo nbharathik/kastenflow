@@ -50,7 +50,9 @@ export function AutonomousMark() {
   const shown = view !== null && autonomousOn(view, now);
   useInterval(() => setNow(Date.now()), TICK_MS, shown);
   // What was just read is held against the time now, not against the last tick.
-  useEffect(() => setNow(Date.now()), [view]);
+  useEffect(() => {
+    setNow(Date.now());
+  }, [view]);
 
   useEffect(() => {
     if (!pinned) return;
