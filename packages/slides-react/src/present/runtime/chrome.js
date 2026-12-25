@@ -265,7 +265,7 @@ export function attachChrome(reveal, host, options = {}) {
     event.preventDefault();
     event.stopImmediatePropagation();
   };
-  // While a black or a white screen is up, a key that would move the talk, or leave it, brings the slide back and does nothing else that
+  // While a black or a white screen is up, nearly any key brings the slide back and does nothing else that
   // time: the room looks at an empty screen, and nobody can see what would move under it. So is the key held down until it is let go.
   // Heard before anything that is open under the screen (a panel, a link that has the focus).
   let woke = "";
@@ -274,7 +274,7 @@ export function attachChrome(reveal, host, options = {}) {
     if (!(event.repeat && place === woke)) {
       woke = "";
       const action = actionOf(event, pen);
-      if (!blank() || !showsAgain(action) || (action === "go" && typed !== "")) return;
+      if (!blank() || !showsAgain(event, action) || (action === "go" && typed !== "")) return;
       uncover();
       woke = place;
     }

@@ -16,6 +16,10 @@ export interface PresentRequest {
   deck: Deck;
   /** Where to begin: the place of a slide among the deck's slides. */
   start: number;
+  /** How many of that slide's steps are up already; none when left out. */
+  step?: number;
+  /** When the talk began, for one that goes on after it was cut off; now when left out. */
+  since?: number;
   imageUrl: ImageUrl;
   view?: "slides" | "scroll";
   /** The colour round the slide on a screen of another shape (black when left out). */
@@ -30,6 +34,8 @@ export interface PresentRequest {
   onQuestion?: (text: string, slide: string | null) => void;
   /** Called with each slide that comes on the screen. */
   onSlide?: (slide: string) => void;
+  /** Called with each slide and step the audience is taken to, and with null when they see the end of the talk. */
+  onPlace?: (slide: string | null, step: number) => void;
   /** The displays the show may be on (the toolbar's screen menu). */
   screens?: PresentModeProps["screens"];
   /** The link to a presenter's window that is already open. */
@@ -97,7 +103,7 @@ export function openPresentation(request: PresentRequest): Presentation {
   let props = request;
   let closed = false;
   // When the talk began: the presenter's window keeps its timer and its run-through by it.
-  const since = Date.now();
+  const since = request.since ?? Date.now();
   // The slide on the screen, so that a show that threw is taken up again where it was, and what is under the show can go to it at the end.
   let slide: string | null = null;
   const onSlide = (id: string): void => {
@@ -115,7 +121,7 @@ export function openPresentation(request: PresentRequest): Presentation {
             onExit={close}
             onAgain={(by) => {
               const at = props.deck.slides.findIndex((one) => one.id === slide);
-              made.update({ start: (at < 0 ? props.start : at) + by });
+              made.update({ start: (at < 0 ? props.start : at) + by, step: 0 });
               again();
             }}
           />

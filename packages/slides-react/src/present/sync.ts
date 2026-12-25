@@ -9,6 +9,7 @@ import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type AnimationWord, readAnimationWord } from "./animation/channel.ts";
 import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { DeckPatch } from "./deck-patch.ts";
+import { type NotePageWord, readNotePage } from "./note-page.ts";
 import { type InkEvent, type LaserAt, readInk, readPointer } from "./ink/model.ts";
 import { type MediaEvent, readMedia } from "./media.ts";
 import type { RevealState } from "./plan.ts";
@@ -33,6 +34,8 @@ export type PresentMessage =
   | { type: "magnify"; at: LaserAt | null }
   /** A question from the audience, with the slide it was asked at, for the show to keep; without `text`, the show asks the presenter's window to open its line for one. */
   | { type: "question"; text?: string; slide?: string | null }
+  /** A page that the notes link to: the presenter's window asks for it, and the show answers with its words. */
+  | { type: "page"; page: NotePageWord }
   /** Something was drawn, taken back or cleared. */
   | { type: "ink"; ink: InkEvent }
   /** The presenter's window has opened and wants the deck. */
@@ -102,6 +105,10 @@ export function readMessage(data: unknown): PresentMessage | null {
     case "animation": {
       const word = readAnimationWord(message.word);
       return word ? { type: "animation", word } : null;
+    }
+    case "page": {
+      const page = readNotePage(message.page);
+      return page ? { type: "page", page } : null;
     }
     case "ink": {
       const ink = readInk(message.ink);
