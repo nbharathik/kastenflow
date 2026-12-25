@@ -30,7 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const box = () => screen.getByRole("textbox", { name: "Quick capture" });
+const box = () => screen.getByRole("textbox", { name: "Quick note" });
 const type = (text: string) => fireEvent.change(box(), { target: { value: text } });
 const press = (key: string, extra: Record<string, boolean> = {}) => act(async () => void fireEvent.keyDown(box(), { key, ...extra }));
 const picker = () => screen.getByRole("combobox", { name: "Find a place" });
@@ -58,7 +58,7 @@ describe("the quick capture box", () => {
     render(<CaptureBox host={host} />);
     type("Felt good about the plan");
     await press("Tab");
-    expect(screen.getByRole("button", { name: /Save to Today's journal/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Keep in Today's journal/ })).toBeTruthy();
     await press("Enter");
     await waitFor(() => expect(done).toHaveBeenCalled());
     const day = await vault.journal(dayFrom(0));
@@ -83,23 +83,75 @@ describe("the quick capture box", () => {
   });
 });
 
+describe("what it understands", () => {
+  const PLAN = "Call Ana @2026-12-26 14:00 #work";
+  it("shows a to-do, its day and its tag, and keeps them as plain Markdown", async () => {
+    render(<CaptureBox host={host} />);
+    type(PLAN);
+    const row = screen.getByRole("group", { name: "Understood" });
+    expect(within(row).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Remove To-do", expect.stringMatching(/^Remove .*14:00$/), "Remove work"]);
+    await press("Enter");
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    const { meta, text } = await vault.read(done.mock.calls[0]![0].path);
+    expect(text).toContain(`- [ ] ${PLAN}\n`);
+    expect(meta.title).toBe("Call Ana");
+    expect(meta.tags).toEqual(["work"]);
+  });
+
+  it("leaves a part as words when its chip is removed", async () => {
+    render(<CaptureBox host={host} />);
+    type(PLAN);
+    fireEvent.click(screen.getByRole("button", { name: "Remove To-do" }));
+    expect(screen.queryByRole("button", { name: "Remove To-do" })).toBeNull();
+    await press("Enter");
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect((await vault.read(done.mock.calls[0]![0].path)).text).not.toContain("[ ]");
+  });
+
+  it("puts a to-do for a project on the project's page, under To-dos", async () => {
+    render(<CaptureBox host={host} />);
+    await ready();
+    await screen.findByRole("button", { name: /Keep in Inbox/ });
+    type("[] Book the train >trip");
+    expect(await screen.findByRole("button", { name: /Keep in Trip/ })).toBeTruthy();
+    await press("Enter");
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect((await vault.read("projects/trip/trip.md")).text).toContain("## To-dos\n\n- [ ] Book the train");
+  });
+
+  it("asks for it to be opened with Ctrl+Enter", async () => {
+    render(<CaptureBox host={host} />);
+    type("Plan the week");
+    await press("Enter", { ctrlKey: true });
+    await waitFor(() => expect(done).toHaveBeenCalledWith(expect.objectContaining({ open: true })));
+  });
+
+  it("keeps a pasted picture and links it", async () => {
+    render(<CaptureBox host={host} />);
+    const file = new File([new Uint8Array([1, 2])], "My map.png", { type: "image/png" });
+    file.arrayBuffer = async () => new Uint8Array([1, 2]).buffer;
+    await act(async () => void fireEvent.paste(box(), { clipboardData: { files: [file] } }));
+    await waitFor(() => expect((box() as HTMLTextAreaElement).value).toMatch(/^!\[\]\(\/assets\/.*\.png\)$/));
+  });
+});
+
 describe("the place picker", () => {
   it("opens on Ctrl+K or a click on the place, gives the window room, and shows the places", async () => {
     render(<CaptureBox host={host} />);
     await ready();
     await openPicker();
-    expect(screen.getByRole("dialog", { name: "Where to save" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Where to keep it" })).toBeTruthy();
     expect(document.activeElement).toBe(picker());
     expect(resize).toHaveBeenLastCalledWith(420);
     // Nothing typed: the places, the chosen one marked.
     expect(options()).toEqual(["InboxChosen", "Today's journal", "TripProject"]);
     fireEvent.keyDown(picker(), { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Where to save" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Where to keep it" })).toBeNull();
     expect(resize).toHaveBeenLastCalledWith(200);
-    fireEvent.click(screen.getByRole("button", { name: /Save to Inbox/ }));
-    expect(screen.getByRole("dialog", { name: "Where to save" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Save to Inbox/ }));
-    expect(screen.queryByRole("dialog", { name: "Where to save" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Keep in Inbox/ }));
+    expect(screen.getByRole("dialog", { name: "Where to keep it" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Keep in Inbox/ }));
+    expect(screen.queryByRole("dialog", { name: "Where to keep it" })).toBeNull();
   });
 
   it("closes with Esc without hiding the window, which hides on the next one", async () => {
@@ -120,8 +172,8 @@ describe("the place picker", () => {
     // The page that starts with the letter comes before the Inbox, which only holds it.
     expect(options()).toEqual(["Xylophone lessonsPage", "InboxChosen"]);
     fireEvent.keyDown(picker(), { key: "Enter" });
-    expect(screen.getByRole("button", { name: /Save to Xylophone lessons/ })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Where to save" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Keep in Xylophone lessons/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Where to keep it" })).toBeNull();
     expect(document.activeElement).toBe(box());
     expect(resize).toHaveBeenLastCalledWith(200);
   });
@@ -138,7 +190,7 @@ describe("the place picker", () => {
     fireEvent.change(picker(), { target: { value: "zzz" } });
     expect(screen.getByText("No place or page called that")).toBeTruthy();
     fireEvent.keyDown(picker(), { key: "Enter" });
-    expect(screen.getByRole("dialog", { name: "Where to save" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Where to keep it" })).toBeTruthy();
   });
 
   it("moves with Tab, Shift+Tab, the arrow keys and the wheel, and Enter chooses", async () => {
@@ -156,26 +208,26 @@ describe("the place picker", () => {
     expect(active()).toBe("TripProject");
     fireEvent.keyDown(picker(), { key: "ArrowUp" });
     expect(active()).toBe("Today's journal");
-    fireEvent.wheel(screen.getByRole("dialog", { name: "Where to save" }), { deltaY: 100 });
+    fireEvent.wheel(screen.getByRole("dialog", { name: "Where to keep it" }), { deltaY: 100 });
     expect(active()).toBe("TripProject");
     await new Promise((resolve) => setTimeout(resolve, 120));
-    fireEvent.wheel(screen.getByRole("dialog", { name: "Where to save" }), { deltaY: -100 });
+    fireEvent.wheel(screen.getByRole("dialog", { name: "Where to keep it" }), { deltaY: -100 });
     expect(active()).toBe("Today's journal");
     fireEvent.keyDown(picker(), { key: "Enter" });
-    expect(screen.getByRole("button", { name: /Save to Today's journal/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Keep in Today's journal/ })).toBeTruthy();
   });
 
   it("picks with a click", async () => {
     render(<CaptureBox host={host} />);
     await openPicker();
     fireEvent.click(within(screen.getByRole("listbox", { name: "Places" })).getByText("Trip"));
-    expect(screen.getByRole("button", { name: /Save to Trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Keep in Trip/ })).toBeTruthy();
   });
 
   it("turns the wheel over the place button through the places", async () => {
     render(<CaptureBox host={host} />);
-    fireEvent.wheel(screen.getByRole("button", { name: /Save to Inbox/ }), { deltaY: 100 });
-    expect(screen.getByRole("button", { name: /Save to Today's journal/ })).toBeTruthy();
+    fireEvent.wheel(screen.getByRole("button", { name: /Keep in Inbox/ }), { deltaY: 100 });
+    expect(screen.getByRole("button", { name: /Keep in Today's journal/ })).toBeTruthy();
   });
 
   it("closes when the window opens again", async () => {
@@ -187,7 +239,7 @@ describe("the place picker", () => {
     render(<CaptureBox host={host} />);
     await openPicker();
     act(() => reopen());
-    expect(screen.queryByRole("dialog", { name: "Where to save" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Where to keep it" })).toBeNull();
   });
 });
 
@@ -219,7 +271,7 @@ describe("saving to a page", () => {
     await ready();
     // Order: Recipes, Inbox, Today's journal, Trip. From the Inbox, Shift+Tab goes back to the recent page.
     await press("Tab", { shiftKey: true });
-    expect(screen.getByRole("button", { name: /Save to Recipes/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Keep in Recipes/ })).toBeTruthy();
   });
 
   it("keeps the recent places to the ones that exist", async () => {

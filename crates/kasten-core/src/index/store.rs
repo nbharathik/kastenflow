@@ -227,6 +227,10 @@ impl Index {
                 continue;
             }
             projects.extend(remove(&tx, path)?);
+            // One that an older version indexed goes out; it is no note.
+            if crate::guard::files::is_guide(path) {
+                continue;
+            }
             let full = vault.root().join(path);
             if let Ok(meta) = fs::metadata(&full)
                 && meta.is_file()

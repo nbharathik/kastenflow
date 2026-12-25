@@ -41,8 +41,10 @@ describe("page peeks", () => {
     expect(peek.querySelector(".kasten-peek-title")?.textContent).toContain("Plan");
     // The view behind stays where it was.
     expect(useWorkspace.getState().place.path).toBe("library/notes.md");
+    // Drawn is not yet listening: it takes the keys once it has the focus.
+    await vi.waitFor(() => expect(peek.contains(document.activeElement)).toBe(true));
     await act(async () => fireEvent.keyDown(document, { key: "Escape" }));
-    expect(screen.queryByRole("dialog", { name: "Page peek" })).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Page peek" })).toBeNull());
   });
 
   it("follows a link inside the peek in the peek, keeping the page behind", async () => {

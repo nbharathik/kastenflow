@@ -76,7 +76,7 @@ the person keeps themselves (the `skills` tool, in KastenFlow) comes before this
 | `agenda` | up to 8 | the parts of the talk |
 | `steps` | up to 5 | an order: first, then, last |
 | `timeline` | up to 6, a date each | what happened when |
-| `comparison` | 2, a line for each point | two things side by side |
+| `comparison` | 3, a line for each point | two or three things side by side |
 | `two-by-two` | up to 4 | four fields around a cross |
 | `team` | up to 5 | people and roles |
 | `quote` | 1, who said it as `text` | somebody's words |

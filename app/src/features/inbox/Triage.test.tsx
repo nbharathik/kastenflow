@@ -74,7 +74,7 @@ describe("triage's suggested home", () => {
     useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
     const cards = (await vault.list()).filter((n) => n.path.startsWith("inbox/"));
     render(<Triage cards={cards} onExit={() => {}} />);
-    await screen.findByRole("region", { name: "Triage" });
+    await screen.findByRole("region", { name: "Sort the Inbox" });
     // Give the similar notes time to come back.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByLabelText("Suggested home")).toBeNull();
@@ -151,8 +151,8 @@ describe("the Inbox's triage", () => {
       view.rerender(tab(false, triage));
       view.rerender(tab(true, triage));
     };
-    const going = () => screen.queryByRole("region", { name: "Triage" }) !== null;
-    fireEvent.click(screen.getByRole("button", { name: "Triage 1" }));
+    const going = () => screen.queryByRole("region", { name: "Sort the Inbox" }) !== null;
+    fireEvent.click(screen.getByRole("button", { name: "Sort 1" }));
     expect(going()).toBe(true);
     away(false);
     expect(going()).toBe(true);

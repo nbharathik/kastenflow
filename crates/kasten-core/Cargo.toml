@@ -19,6 +19,9 @@ serde_json.workspace = true
 slides-assets.workspace = true
 # The BibTeX span scanner a `.bib` file is edited with, shared with the Slides reader.
 slides-bib.workspace = true
+# Codex' settings are changed in place, with the person's lines and comments
+# left as they are. Already in the tree (the lock file has it).
+toml_edit = "0.25.15"
 
 [dev-dependencies]
 criterion = "0.8.2"

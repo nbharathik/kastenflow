@@ -82,6 +82,20 @@ pub fn page_made_of(element: &str) -> Result<String, JsValue> {
     Ok(page::made_of(&element))
 }
 
+/// The blocks of a page (without its frontmatter) as a person sees them, as JSON (`PagePart[]`): a list is one, and so is a quote.
+#[wasm_bindgen(js_name = pageParts)]
+pub fn page_parts(body: &str) -> Result<String, JsValue> {
+    json(&page::page_parts(body))
+}
+
+/// What of some blocks of a page fits in a place on a slide, as elements, and what is left, as JSON (`PageFit`). The request is JSON.
+#[wasm_bindgen(js_name = pageFit)]
+pub fn page_fit(request: &str) -> Result<String, JsValue> {
+    let request: page::FitRequest = serde_json::from_str(request)
+        .map_err(|e| fail(slides_core::Error::bad_input("page_fit", e.to_string())))?;
+    json(&page::fit_on_slide(&request))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

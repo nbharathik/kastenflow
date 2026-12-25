@@ -34,7 +34,7 @@ const KNOWN: Record<string, Known> = {
   "course-notes": { label: "Course notes", category: "Knowledge", description: "Modules to tick off, notes by module, exercises and questions." },
   "podcast-notes": { label: "Podcast or video", category: "Knowledge", description: "Notes with timestamps and ideas to follow up." },
   "article-notes": { label: "Article notes", category: "Knowledge", description: "The argument, its evidence and where you agree." },
-  card: { label: "Card", category: "Basics", description: "A small note for one idea, for boards and the inbox." },
+  card: { label: "Card", category: "Basics", description: "A short note for one idea, for boards and the Inbox." },
   project: { label: "Project", category: "Basics", description: "Goals, milestones, tasks and links for a new project." },
   meeting: { label: "Meeting notes", category: "Work", description: "Agenda, notes, decisions and action items." },
   "one-on-one": { label: "1:1", category: "Work", description: "A running agenda for one-to-one meetings, with growth and follow-ups." },

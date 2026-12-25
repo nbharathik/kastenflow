@@ -121,11 +121,9 @@ impl Kasten {
                 (Some(b), Some(after), String::new())
             }
             AgentOp::Edit { body: new, .. } => (body.clone(), Some(new.clone()), String::new()),
-            AgentOp::Capture { markdown, .. } => (
-                None,
-                Some(markdown.clone()),
-                "Capture a new card".to_owned(),
-            ),
+            AgentOp::Capture { markdown, .. } => {
+                (None, Some(markdown.clone()), "Add a quick note".to_owned())
+            }
             AgentOp::CreateNote { title, body, .. } => {
                 (None, Some(body.clone()), format!("Create “{title}”"))
             }

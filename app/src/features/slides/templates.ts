@@ -28,10 +28,10 @@ export async function readTemplate(client: VaultClient, path: string): Promise<T
   return { path, text: file.text, hash: file.hash, deck: JSON.parse(file.text) as Deck };
 }
 
-/** The text of a new deck made of the template at `path`: its look, its shape, and with `examples` its slides. */
-export async function deckFromTemplate(client: VaultClient, path: string, title: string, examples: boolean): Promise<string> {
+/** The text of a new deck made of the template at `path`: its look, its shape, and with `examples` its slides, or the empty slides of a talk for `purpose`. */
+export async function deckFromTemplate(client: VaultClient, path: string, title: string, examples: boolean, purpose?: string): Promise<string> {
   const [file] = await Promise.all([fileOf(client, path), loadSlides()]);
-  const engine = DeckEngine.fromTemplate(file.text, title, examples);
+  const engine = DeckEngine.fromTemplate(file.text, title, examples, undefined, purpose);
   try {
     return engine.save();
   } finally {

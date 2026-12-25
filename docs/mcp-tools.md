@@ -175,7 +175,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. |
+| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark. So `Call Ana tomorrow 14:00 #work` becomes a to-do with a day, a time and a tag; `>project` stays words, and a longer text is kept as it is. |
 | `create_note` | yes | A new card or page with a body, tags and properties, in a project, the inbox or the library, or under a parent page; optionally from a template. |
 | `append` | yes | Adds Markdown to a note, at its end or under a heading. Never removes text. |
 | `replace_section` | yes | Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review. |

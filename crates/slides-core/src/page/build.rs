@@ -123,7 +123,7 @@ pub(super) fn text_element(paragraphs: Vec<Paragraph>, r: Rect) -> Element {
 }
 
 /// What a block would like for itself in a column `width` wide: its size.
-fn wanted(block: &Block, width: f64, sizes: &Sizes) -> (f64, f64) {
+pub(super) fn wanted(block: &Block, width: f64, sizes: &Sizes) -> (f64, f64) {
     match block {
         Block::Image { src, .. } => {
             let (w, h) = sizes

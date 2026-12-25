@@ -12,7 +12,7 @@
 
 mod audio;
 mod build;
-mod card_grid;
+pub(crate) mod card_grid;
 mod chart;
 mod chat;
 mod citation;

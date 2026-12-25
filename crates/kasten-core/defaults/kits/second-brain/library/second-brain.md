@@ -25,7 +25,7 @@ Archived projects stay in the sidebar under *Archived*, whole and searchable.
 
 ## Keeping it tidy
 
-- Capture anywhere: the Inbox (Ctrl+N) takes anything.
+- Write a quick note from anywhere (Ctrl+N): the Inbox takes anything.
 - Once a week, move each Inbox note to a project, tag it `#area` or `#resource`, or let it go.
 - When a project ends, archive it. Nothing is lost.
 

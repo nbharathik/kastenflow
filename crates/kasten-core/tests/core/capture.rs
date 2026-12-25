@@ -68,6 +68,29 @@ fn a_first_line_that_would_lose_something_stays_in_the_body() {
 }
 
 #[test]
+fn a_to_do_is_named_by_its_words_and_kept_whole() {
+    for (markdown, name) in [
+        ("- [ ] Call Ana @2026-12-25 14:00 #work", "Call Ana"),
+        (
+            "- [x] Ring [[Ana]] [[2026-12-25]] about #12",
+            "Ring Ana about #12",
+        ),
+        ("- [ ] @2026-12-25, bring wine #home", "bring wine"),
+        (
+            "- [ ] Water the plants every monday @2026-12-28",
+            "Water the plants every monday",
+        ),
+        ("- [ ] Run `make #fast` #work", "Run make #fast"),
+        // With nothing else to say, its day and tags are its name.
+        ("- [ ] @2026-12-25 #work", "@2026-12-25 #work"),
+    ] {
+        let (title, body) = captured(markdown);
+        assert_eq!(title, name, "{markdown}");
+        assert_eq!(body, format!("{markdown}\n"), "{markdown}");
+    }
+}
+
+#[test]
 fn a_long_first_line_splits_after_its_first_sentence() {
     let (title, body) = captured(
         "Photos pile up because nobody sorts them. A weekly ten-minute review might fix that, if it is easy to start.",
