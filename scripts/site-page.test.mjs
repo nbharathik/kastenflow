@@ -1,7 +1,7 @@
 // What runs on the website's page, and what its words promise.
 
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { animationCode, includePartials } from "./build-site.mjs";
@@ -85,4 +85,12 @@ test("the footer leads to every guide", () => {
 
 test("the words keep to plain punctuation: no long dashes, no dots between words", () => {
   assert.doesNotMatch(page.body.textContent + page.title, /[\u2013\u2014\u00b7]/);
+});
+
+test("the README names every guide, and its pictures are there", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  for (const file of readdirSync(new URL("../docs", import.meta.url))) if (file.endsWith(".md")) assert.ok(readme.includes(`(docs/${file})`), file);
+  const pictures = [...readme.matchAll(/(?:src|srcset)="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(pictures.length > 10);
+  for (const name of pictures) assert.ok(statSync(new URL(`../${name}`, import.meta.url)).size < 1e6, name);
 });

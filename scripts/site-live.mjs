@@ -1,5 +1,5 @@
 // The parts of the website that run: the small talk, made with the app's own web export, and one animation on a page of its own. Also
-// the pictures that stand in their place until somebody starts them.
+// the pictures that stand in their place until somebody starts them, the moving picture of the README and the card for links.
 //
 //   pnpm --filter @kasten-slides/dev build && cargo build -p slides-cli
 //   pnpm -C app dev --port 1434
@@ -14,6 +14,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openBrowser, writeWebp } from "./pictures/browser.mjs";
+import { cardHtml } from "./pictures/card.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const base = process.argv[2] ?? "http://localhost:1434";
@@ -66,6 +67,14 @@ for (const [name, dark] of [["wave", false], ["wave-dark", true]]) {
   await shown.close();
 }
 
+// An animation as a film, for the README, where nothing can run.
+const film = await page.evaluate(async (text) => {
+  const t = window.animationTools;
+  const { blob } = await t.filmOf(t.readAnimation(text), { kind: "gif", width: 800 });
+  return new Promise((done) => Object.assign(new FileReader(), { onload: (e) => done(e.target.result.split(",")[1]) }).readAsDataURL(blob));
+}, readFileSync(join(root, "packages/animation/gallery/unit-circle.animation.svg"), "utf8"));
+writeFileSync(join(root, "docs/screenshots/animation.gif"), Buffer.from(film, "base64"));
+
 const folder = mkdtempSync(join(tmpdir(), "talk-"));
 // The page with the living animation is the app's own export. The program below makes the pictures: it plays nothing it was not allowed to.
 const files = Object.fromEntries(readdirSync(assets).map((name) => [`assets/${name}`, readFileSync(join(assets, name), "utf8")]));
@@ -112,4 +121,10 @@ try {
   served.kill();
 }
 rmSync(folder, { recursive: true, force: true });
+
+const card = await browser.newPage({ viewport: { width: 1280, height: 640 } });
+await card.goto(`${base}/?design=animations`);
+await card.evaluate((html) => (document.documentElement.innerHTML = html), cardHtml(root));
+await card.waitForTimeout(500);
+await card.screenshot({ path: join(root, "docs/brand/social-preview.png") });
 await browser.close();
