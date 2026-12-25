@@ -4,11 +4,12 @@
 // as its text changed, with the frontmatter's keys named, not diffed.
 
 import { isDay, longDay } from "../../lib/dates";
+import type { CommitInfo } from "../../lib/vault/types";
 import type { IconName } from "../../ui/icons";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { versionTime } from "../panel/history/versions";
 import { diffLines, type DiffLine } from "./diff";
-import { splitSummary } from "./words";
+import { clientOf, splitSummary } from "./words";
 import { isPagePath } from "../../lib/vault/note-name";
 
 export interface ChangeWords {
@@ -32,6 +33,8 @@ const PLAIN: Record<string, [string, IconName]> = {
   journal: ["Wrote in the journal", "journal"],
   append: ["Added text", "list-plus"],
   duplicate: ["Duplicated", "copy"],
+  merge: ["Merged notes", "list-plus"],
+  split: ["Split a page", "copy"],
   clip: ["Clipped from the web", "globe"],
   asset: ["Added a file", "attach"],
   source: ["Added a PDF", "book"],
@@ -135,6 +138,19 @@ export function describeChange(summary: string): ChangeWords {
     default:
       return words(verb.charAt(0).toUpperCase() + verb.slice(1).replace(/_/g, " "), "history", text);
   }
+}
+
+/** Who made a change and why, as far as the history knows: "claude-code did this, and you approved it." */
+export function whoAndWhy(commit: Pick<CommitInfo, "author" | "agent" | "approvedBy" | "mode" | "undoes" | "merge" | "summary">): string {
+  const { verb } = splitSummary(commit.summary);
+  if (commit.merge) return "Your changes and those of another computer were put together.";
+  const who = commit.agent ? clientOf(commit.author) || "An agent" : commit.author || "Someone";
+  if (commit.undoes) return `${who} took an earlier change back.`;
+  if (!commit.agent) return verb === "external" ? "Another program or another computer changed this outside KastenFlow." : `Made by ${who === "You" ? "you" : who}.`;
+  if (commit.approvedBy && commit.approvedBy !== "autonomous-mode") return `${who} asked for this, and ${commit.approvedBy} approved it.`;
+  if (commit.mode === "autonomous" || commit.approvedBy) return `${who} did this on its own, while agents were set to Autonomous.`;
+  if (verb === "propose") return `${who} asked for this change, for you to decide in Review.`;
+  return `${who} did this without asking, as its mode allows.`;
 }
 
 /** Frontmatter keys in words. */

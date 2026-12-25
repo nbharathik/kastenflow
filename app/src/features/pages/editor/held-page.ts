@@ -12,7 +12,7 @@ import type { AgentMark } from "../../../lib/vault/types";
 import { setAgentMarks } from "./blocks/agent-marks";
 import { openIn, type KastenCrepeOptions } from "./crepe";
 import { handleFor, type PageEditorHandle } from "./page-handle";
-import { bigPasteBusy, finishBigPaste } from "./paste-big";
+import { bigPasteBusy } from "./paste-big";
 import { giveBack, type PooledEditor } from "./pool";
 import { presentingAt, stopPresenting } from "./sections/api";
 import { openNote, type OpenNote } from "./session";
@@ -33,10 +33,12 @@ export interface HeldPage {
 
 export interface PageCalls {
   onChange(body: string): void;
+  /** A large paste begins to go in (true), or all of it was handed on (false). */
+  onArriving(arriving: boolean): void;
   onSaveFailed(words: string, message: string): void;
   openFind(query: string): void;
   pageKey: string | undefined;
-  options: Omit<KastenCrepeOptions, "onUpdate">;
+  options: Omit<KastenCrepeOptions, "onUpdate" | "onArriving">;
 }
 
 /** Opens `body` in `editor`, whose host is in the page already. */
@@ -61,16 +63,23 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
     calls.onChange(text);
   };
 
+  /** Whether a large paste is on its way in. */
+  let incoming = false;
+  const arriving = (now: boolean) => {
+    if (left || incoming === now) return;
+    incoming = now;
+    calls.onArriving(now);
+  };
+
   mark("open:editor");
-  const view = openIn(editor.crepe, { ...calls.options, onUpdate: (_ctx, doc) => send(doc) });
+  const view = openIn(editor.crepe, { ...calls.options, onUpdate: (_ctx, doc) => send(doc), onArriving: arriving });
   const opened = (note = openNote(editor.crepe, body, { key: calls.pageKey }));
   sent = view.state.doc;
   mark("open:parsed");
 
   const flush = () => {
-    if (left) return;
-    finishBigPaste(view);
-    send(view.state.doc);
+    // What is still to come of a large paste is written with it.
+    if (!left) send(view.state.doc);
   };
   const show = (now: string) => {
     if (left || bigPasteBusy(view)) return false;
@@ -100,8 +109,9 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
     leave(key) {
       if (left) return;
       flush();
-      // What could not be turned into text is not what the page would be opened with.
-      if (sent === view.state.doc) opened.leave(key, text);
+      // What could not be turned into text is not what the page would be opened with, and of a large paste a part is in the text alone.
+      if (sent === view.state.doc && !bigPasteBusy(view)) opened.leave(key, text);
+      arriving(false);
       left = true;
       giveBack(editor);
     },

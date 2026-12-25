@@ -576,6 +576,19 @@ pub enum AgentOp {
         #[serde(default)]
         allow_duplicate: bool,
     },
+    /// A board's new title: its file, links, embeds and cards follow.
+    RenameBoard {
+        path: String,
+        title: String,
+    },
+    MoveBoard {
+        path: String,
+        #[serde(default)]
+        project: Option<String>,
+    },
+    DuplicateBoard {
+        path: String,
+    },
     RenameDiagram {
         path: String,
         title: String,
@@ -645,6 +658,7 @@ impl AgentOp {
                 | AgentOp::JournalDay { .. }
                 | AgentOp::CreateCollection { .. }
                 | AgentOp::DuplicateDiagram { .. }
+                | AgentOp::DuplicateBoard { .. }
                 | AgentOp::Template { base: None, .. }
         ) || matches!(self, AgentOp::SaveSource { base, .. } if base.is_empty())
     }

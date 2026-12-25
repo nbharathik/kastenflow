@@ -83,6 +83,21 @@ export interface BrandKitFile {
   modified: number;
 }
 
+/** The person's own maths commands (`\newcommand` lines) as they are on disk; both are empty while there is no file. */
+export interface MathMacros {
+  text: string;
+  /** What a save is written against. */
+  hash: string;
+}
+
+/** `changed`: the file was changed since it was read, so nothing was written; `file` is what it says now. */
+export type MathMacrosSaved = { kind: "saved" | "changed"; file: MathMacros };
+
+/** What was said on each slide of a deck, by the slide's id: the sound's file, its length and when the clicks came, in milliseconds. */
+export interface DeckVoice {
+  slides: Record<string, { file: string; ms: number; clicks?: number[] }>;
+}
+
 /** What keeping a brand kit did. */
 export interface BrandKitSaved {
   path: string;

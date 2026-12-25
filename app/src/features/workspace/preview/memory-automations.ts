@@ -9,7 +9,7 @@ import type { Health } from "../../../lib/vault/health-types";
 import type { Automation, Draft, EngineInfo, Estimate, Run, Trial } from "../../automations/types";
 import type { ApplyResult, ChangesView, FileChange, Recalculated } from "../../chat/types";
 import { nextTime, sampleAutomations, sampleRuns, stepWords } from "./automation-samples";
-import { MemoryProjectTrash } from "./memory-project-trash";
+import { MemoryMarks } from "./memory-marks";
 import { contentHash, slugify } from "./vault-text";
 
 /** How long a run seems to work. */
@@ -43,7 +43,7 @@ function newPage(title: string, body: string): FileChange {
   return { path, kind: "note", title, new: true, before: null, after: body, diff, stale: false };
 }
 
-export class MemoryAutomations extends MemoryProjectTrash implements AutomationOps {
+export class MemoryAutomations extends MemoryMarks implements AutomationOps {
   private automationsMade: Kept[] | null = null;
   private runsHeld: Held[] = [];
   private readonly automationListeners = new Set<() => void>();

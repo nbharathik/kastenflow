@@ -58,9 +58,9 @@ impl Notice {
             Notice::KeepsRunning => (
                 "KastenFlow is still running",
                 if cfg!(target_os = "linux") {
-                    "It stays in the tray, and quick capture still works. Start KastenFlow again to open it, or quit from the tray.".into()
+                    "It stays in the tray, and the quick note shortcut still works. Start KastenFlow again to open it, or quit from the tray.".into()
                 } else {
-                    "It stays in the tray, and quick capture still works. Quit from the tray icon.".into()
+                    "It stays in the tray, and the quick note shortcut still works. Quit from the tray icon.".into()
                 },
             ),
             Notice::ChatAnswered => (

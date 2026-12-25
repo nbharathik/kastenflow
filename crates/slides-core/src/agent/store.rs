@@ -235,6 +235,12 @@ pub trait Store {
         unavailable("Drawing a slide")
     }
 
+    /// Every slide in one picture, for a build that was just written: a store may give up sooner than for a drawing that
+    /// was asked for, since the build's answer waits for it.
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        self.draw(deck, Draw::Grid)
+    }
+
     /// Draws a slide before and after a change, side by side, with the changed boxes outlined.
     /// Only a store that can draw and put two pictures together can.
     fn draw_compare(&mut self, _compare: &Compare) -> StoreResult<Drawn> {
@@ -279,6 +285,24 @@ pub trait Store {
     /// of the code, so the agent can fix it.
     fn run_generator(&mut self, _job: &GeneratorJob) -> StoreResult<GeneratorDrawn> {
         unavailable("Running a code picture")
+    }
+
+    /// The animation at `path`, read from its file without running it; `None` when there is none that can be read.
+    fn animation(&mut self, _path: &str) -> Option<super::AnimationFacts> {
+        None
+    }
+
+    /// Writes an animation's file and runs its program once where programs are run safely (in KastenFlow, the app's
+    /// sandbox). Nothing is kept. One that does not run is an error whose words say what to put right, with the line.
+    fn run_animation(&mut self, _job: &super::AnimationJob) -> StoreResult<super::AnimationRan> {
+        unavailable("Running an animation")
+    }
+
+    /// Keeps a picture with the next `save` that names it, in one change with it, so that one that never comes leaves
+    /// nothing behind. Returns the path to name it by; the deck that was saved says where it is. A store that cannot
+    /// do both together keeps it at once.
+    fn hold_asset(&mut self, name: &str, bytes: &[u8]) -> StoreResult<String> {
+        self.add_asset(name, bytes)
     }
 
     /// The scripts and notes saved beside the deck `deck` (`results.js`, `design.txt`, `resume.txt`), by name.

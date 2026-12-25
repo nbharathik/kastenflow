@@ -5,7 +5,7 @@ import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { AutomationsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { AgentsView, AutomationsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -141,9 +141,13 @@ function View({ place }: { place: Place }) {
     case "automations":
       // One of them, when the path names its file.
       return <AutomationsView path={place.path} />;
+    case "agents":
+      return <AgentsView />;
     case "reviews":
-      // The path is the kind of review: "daily" (the default) or "weekly".
+      // The path is the kind of review: "daily" (the default), "weekly" or `project:<folder>`.
       return <ReviewScreens path={place.path} />;
+    case "skills":
+      return <SkillsView />;
     default:
       return <Home />;
   }

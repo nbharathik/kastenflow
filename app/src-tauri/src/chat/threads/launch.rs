@@ -12,7 +12,7 @@ use super::{Begun, Chats, Kept, Settled, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Model};
-use crate::chat::plan;
+use crate::chat::offer;
 use crate::chat::prompt;
 use crate::chat::turn::{self, Ending, Turn};
 use crate::chat::{ChatRequest, ChatTurn, WriteMode};
@@ -116,7 +116,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         Mode::Resume => None,
     };
     let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, blocks, |day| {
-        prompt::system_with(day, blocks.unwrap_or_default())
+        prompt::system(&kasten, day, blocks.unwrap_or_default())
     })?;
     match &mode {
         Mode::Send(sending) => {
@@ -207,8 +207,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             chats.persist(&chat);
             return;
         };
-        let mut tools = kasten_mcp::tools::specs();
-        tools.push(plan::spec());
+        let tools = offer::tools(&messages);
         let link = Linked {
             chats: chats.clone(),
             chat: chat.clone(),

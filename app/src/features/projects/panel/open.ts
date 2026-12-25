@@ -2,8 +2,6 @@
 // the page's panel, a side peek, the top of the project's own page, or full
 // size. Without a place asked for, the setting says which.
 
-import { create } from "zustand";
-
 import { useShell } from "../../../lib/store";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { usePanel } from "../../panel/panel-store";
@@ -15,13 +13,8 @@ import { noteAt, treeOf } from "../../workspace/tree";
 import { projectHome } from "../home";
 import { foldHome } from "../home-fold";
 import { currentProject, openOverview } from "../overview/open";
+import { useProjectSide } from "./side";
 import type { ProjectPlace } from "./where";
-
-/** The project page whose overview is in the side peek, by its path. */
-export const useProjectSide = create<{ path: string | null; close(): void }>()((set) => ({
-  path: null,
-  close: () => set({ path: null }),
-}));
 
 /** The page of the project `note` is in; undefined for a page outside projects. It asks an index, as every page's panel does on each change. */
 export const projectOf = (notes: readonly NoteMeta[], note: Pick<NoteMeta, "project">): NoteMeta | undefined => (note.project ? treeOf(notes).projects.find((p) => p.project === note.project) : undefined);

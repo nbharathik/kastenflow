@@ -104,6 +104,11 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<Outcome> {
+        // Staged changes are an agent's work like any other. A page the set
+        // holds already is weighed against the vault when the set is applied.
+        self.agent_may_write(&session.client)?;
+        self.unchanged_since_read_but(session, op, &|path| set.files.contains_key(path))?;
+        self.note_doing(session, op, now);
         match self.plan_into(set, op, now)? {
             Planned::Review(reason) => self.hold_for_review(session, op, reason, now),
             Planned::Staged { paths, result, .. } => Ok(Outcome::Staged {

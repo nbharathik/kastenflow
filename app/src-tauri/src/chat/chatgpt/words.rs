@@ -8,7 +8,7 @@ use crate::chat::errors;
 
 /// Where the person sees and sets how much of their plan apps may use.
 pub const USAGE_PAGE: &str = "ChatGPT, Settings, Usage";
-const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again in Settings, AI providers";
+const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again in Settings, AI";
 
 /// The code, message and parameter of an error body, in either shape
 /// (`{"error": {…}}` or the fields alone).
@@ -124,7 +124,7 @@ mod tests {
     fn other_refusals_keep_the_servers_words_and_a_hint() {
         assert_eq!(
             refused("ChatGPT", 401, ""),
-            "ChatGPT answered 401: Sign in with ChatGPT again in Settings, AI providers."
+            "ChatGPT answered 401: Sign in with ChatGPT again in Settings, AI."
         );
         assert_eq!(
             refused("ChatGPT", 400, r#"{"error":{"message":"Unknown model."}}"#),

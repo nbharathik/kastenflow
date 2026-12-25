@@ -12,6 +12,10 @@ export interface FileProvider {
   /** The URL the window loads the picture at `src`, a link as the page has
    * it, from. */
   url(src: string): string;
+  /** Fetches the picture at a web address into the vault, once a person asked
+   * for it, and resolves to the link to write into the page. Rejects with the
+   * reason, which the caller says. Left out where there is no vault to keep it. */
+  keepWeb?(address: string): Promise<string>;
   /** Takes the links to files that were kept after their page had been left
    * or loaded again (each a line of Markdown), to put them in the page. */
   late?(links: string[]): void;

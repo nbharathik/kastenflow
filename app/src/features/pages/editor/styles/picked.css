@@ -1,0 +1,152 @@
+/* What is picked in a page: whole blocks (one, or several as one area) and the
+   things in a line. Only one of them shows at a time, in one quiet tint of the
+   accent over a touch of the text's grey (tokens.css). */
+
+/* Fades in on each block by itself; a browser that does not know it shows the tint at once. */
+@property --picked-share {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes kasten-picked {
+  from {
+    --picked-share: 0%;
+  }
+}
+
+/* The tint is mixed with what it lies on rather than see-through. So a block
+   can reach up over the gap to the picked one above it, and a picked block in
+   another is not darker: colours that cover each other stay one colour. The
+   room round the text and the reach are shadows, which take no place. */
+.kasten-page-editor .milkdown .ProseMirror :is(.kasten-range-picked, .ProseMirror-selectednode:not(span, a, img, .list-item), .milkdown-list-item-block.selected, .milkdown-code-block.selected, .milkdown-image-block.selected) {
+  --picked-share: var(--notion-block-share);
+  --picked-paint: color-mix(in srgb, var(--notion-picked-mix) var(--picked-share), var(--picked-surface, var(--notion-bg)));
+  --picked-room: 3px;
+  --picked-corner: var(--radius-md);
+  /* How far up a block reaches for the one before it: a little more than the room between them. */
+  --picked-reach: 10px;
+  --picked-inside: 0 0 transparent;
+  --picked-up: 0 0 transparent;
+  outline: none;
+  border-radius: var(--picked-corner);
+  background-color: var(--picked-paint);
+  box-shadow:
+    var(--picked-inside),
+    0 0 0 var(--picked-room) var(--picked-paint),
+    var(--picked-up);
+  animation: kasten-picked var(--motion-fast) var(--ease-standard);
+
+  &.kasten-range-picked:not(.is-first-picked) {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    --picked-up:
+      0 calc(-0.5 * (var(--picked-reach) - var(--picked-room))) 0 var(--picked-room) var(--picked-paint),
+      0 calc(-1 * (var(--picked-reach) - var(--picked-room))) 0 var(--picked-room) var(--picked-paint);
+  }
+
+  &.kasten-range-picked:not(.is-last-picked) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  /* Not over the edge of a card, which stands 4px from what follows it. */
+  :is(.kasten-callout, .milkdown-code-block, blockquote, .kasten-bookmark) + & {
+    --picked-reach: 4px;
+  }
+
+  /* A table keeps more room, most of all below it, where its "+" is. */
+  &.milkdown-table-block {
+    --picked-reach: 8px;
+  }
+
+  .milkdown-table-block + & {
+    --picked-reach: 16px;
+  }
+
+  /* Headings stand further from what is above them (notion.css). */
+  &:is(h1) {
+    --picked-reach: 1.42em;
+  }
+
+  &:is(h2) {
+    --picked-reach: 1.12em;
+  }
+
+  &:is(h3, h4, h5, h6) {
+    --picked-reach: 1.02em;
+  }
+
+  /* Cards keep their own colour, with the tint over it. */
+  &:is(.kasten-callout, .milkdown-code-block) {
+    --picked-inside: inset 0 0 0 100vmax color-mix(in srgb, var(--notion-picked-mix) var(--picked-share), transparent);
+  }
+
+  &.kasten-callout {
+    background-color: var(--tone);
+  }
+
+  &.milkdown-code-block {
+    background-color: var(--notion-code-bg);
+  }
+
+  /* What covers its block lets the tint through, or shows it on top. */
+  & th,
+  & .kasten-divider-tools {
+    background-color: transparent;
+  }
+
+  &.milkdown-image-block > .image-wrapper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: var(--notion-selection);
+    pointer-events: none;
+  }
+}
+
+/* A list item picked whole is marked on its block (above), not on the row in it. */
+.kasten-page-editor .milkdown .ProseMirror li.list-item.ProseMirror-selectednode {
+  outline: none;
+  background: none;
+
+  &::after {
+    content: none;
+  }
+}
+
+/* Blocks in a callout lie on its colour. */
+.kasten-page-editor .kasten-callout-main {
+  --picked-surface: var(--tone);
+}
+
+/* Things in a line are picked as words are. */
+.kasten-page-editor .milkdown .ProseMirror :is(span, a).ProseMirror-selectednode:not(.kasten-embed),
+.kasten-page-editor .milkdown .ProseMirror .kasten-math:is(.is-selected, .is-open) {
+  outline: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--notion-selection);
+  box-shadow: none;
+}
+
+/* Pictures in a line, and boards, decks, databases, diagrams and pages shown in
+   the page, cover their own ground: a soft ring round them. */
+.kasten-page-editor .milkdown .ProseMirror :is(.kasten-embed.ProseMirror-selectednode, img.ProseMirror-selectednode, .milkdown-image-inline.selected:not(.empty)) {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--notion-selection);
+}
+
+/* High Contrast draws no tints or shadows: a line in the system's own colour. */
+@media (forced-colors: active) {
+  .kasten-page-editor .milkdown .ProseMirror :is(.kasten-range-picked, .ProseMirror-selectednode, .selected, .kasten-math.is-selected) {
+    outline: var(--focus-ring);
+    outline-color: Highlight;
+    outline-offset: var(--focus-offset);
+  }
+
+  .kasten-page-editor .milkdown .ProseMirror:not(.ProseMirror-hideselection) *::selection {
+    background: Highlight;
+    color: HighlightText;
+  }
+}

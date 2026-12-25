@@ -200,8 +200,11 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
                 self.reshape_execute(actor, op, now)?

@@ -2,15 +2,18 @@
 //! own address (127.0.0.1, port 7434 unless changed), running only while Kasten
 //! does and only when the switch in Settings is on. The extension pairs once
 //! with a code Settings shows, then adds captures (a page, a selection, a link
-//! or a picture) as cards or as quotes in a page. It can add and nothing
+//! or a picture) as cards or as quotes in a page, and PDFs to the sources. It can add and nothing
 //! else: it cannot read a note, change one or delete one, and each capture is
 //! one op that Undo takes back. The server is not the MCP server: it speaks
-//! three routes, and the vault is reached through `capture_web` alone.
+//! five routes, and the vault is reached through `capture_web`,
+//! `capture_picture` and the clipper's way of keeping a PDF alone.
 
 mod api;
 mod folder;
 mod limit;
 mod pairing;
+mod pdfs;
+mod picture;
 mod repeats;
 mod server;
 mod shared;
@@ -26,6 +29,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app_settings::AppSettings;
+use crate::chat::commands::ChatState;
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 use limit::Limits;
@@ -122,8 +126,8 @@ pub fn start(app: &AppHandle) {
     let mut built = Shared::new(
         Box::new(move || vault.state::<OpenVault>().require()),
         Box::new(move |paths| {
-            // To the main window only, as the watcher does.
-            let _ = told.emit_to(MAIN, "vault-changed", &paths);
+            // To the app's own windows only, as the watcher does.
+            crate::page_window::tell(&told, "vault-changed", &paths);
         }),
         Store::load(dir),
         Pairing::new(pairing::TTL, pairing::TRIES),
@@ -132,6 +136,21 @@ pub fn start(app: &AppHandle) {
     // A paper the extension found goes to the main window alone, to be checked there.
     built.papers = Some(Box::new(move |draft| {
         let _ = papered.emit_to(MAIN, "kasten://paper-draft", &draft);
+    }));
+    // What the web clipper fetches for the window it fetches for the extension too.
+    let fetching = app.clone();
+    built.pdfs = Some(Box::new(move |url, title| {
+        let app = fetching.clone();
+        Box::pin(async move {
+            let kasten = app.state::<OpenVault>().require()?;
+            let chat = app.state::<ChatState>();
+            let kept = crate::clip::keep_pdf(&chat, kasten, &url, &title).await?;
+            Ok((kept.path, kept.already))
+        })
+    }));
+    let pictured = app.clone();
+    built.pictures = Some(Box::new(move |kasten, note, page, pictures| {
+        crate::clip::keep_pictures_later(&pictured, kasten, note, page, pictures);
     }));
     let shared = Arc::new(built);
     shared.on.store(settings.extension_on(), Ordering::Relaxed);

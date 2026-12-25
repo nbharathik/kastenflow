@@ -50,6 +50,8 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  /* The room the caret keeps when the browser itself scrolls to it (the arrows); the editor keeps the same (crepe.ts). */
+  scroll-padding: 48px 0 96px;
 }
 
 .kasten-page-column {
@@ -189,6 +191,13 @@
 .kasten-page-header.is-fresh .kasten-page-controls,
 .kasten-page-controls:focus-within {
   opacity: 1;
+}
+
+/* The heading around the title field, for screen readers only. */
+.kasten-page-name {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .kasten-page-title {

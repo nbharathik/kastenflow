@@ -177,6 +177,13 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         say("Restored the animation");
         return true;
       }
+      if (/\.pdf$/i.test(trashed)) {
+        const path = await attempted((c) => c.restoreSource(trashed));
+        if (!path) return false;
+        // The list of PDFs reads itself again when their files change; it loads only with its views.
+        say(`Restored “${titleOfPath(path)}”`, { label: "Open", run: () => get().openPath(path) });
+        return true;
+      }
       if (trashed.endsWith(".canvas")) {
         const path = await attempted((c) => c.restoreBoard(trashed));
         if (!path) return false;

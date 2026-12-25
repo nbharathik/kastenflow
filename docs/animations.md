@@ -95,6 +95,10 @@ read in a room, words behind a shape or with a line through them, colours that a
 that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
 not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
 
+For a slide an agent uses `place_animation`. A program that does not run is not placed, and the slide and the vault stay as they
+were. KastenFlow has to be open, because its window is what runs the program, and a program an agent wrote waits there for your
+Allow to run. The file and the change to the slide are one step to undo.
+
 ## How it is kept safe
 
 - The program runs in a sealed frame. It has no network, no way to open a page or a window, and nothing of the app: no

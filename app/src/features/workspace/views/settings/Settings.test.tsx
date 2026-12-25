@@ -14,7 +14,7 @@ import { Settings } from "./Settings";
 
 beforeEach(() => {
   localStorage.clear();
-  useSettingsJump.setState({ open: false, target: null });
+  useSettingsJump.setState({ open: false, target: null, typed: "" });
   resetChat(scriptedChat([]));
 });
 afterEach(async () => {
@@ -47,7 +47,7 @@ describe("the two panes", () => {
       "AI",
       "AI agents",
       "Keyboard shortcuts",
-      "Capture and notifications",
+      "Quick note and notifications",
       "Backup and sync",
       "Vault",
       "Privacy and safety",
@@ -328,6 +328,30 @@ describe("opening Settings at a place", () => {
     expect(title()).toBe("AI");
   });
 
+  it("goes to the top for a group and to its card for a part, which is marked, not to where the group was left", async () => {
+    localStorage.setItem("kasten.settings", JSON.stringify({ group: "pages", scroll: { ai: 300, slides: 200 } }));
+    render(<Settings onClose={() => {}} />);
+    act(() => openSettingsAt("chatgpt"));
+    expect(title()).toBe("AI");
+    expect(document.querySelector<HTMLElement>(".kasten-set-main")!.scrollTop).toBe(0);
+    act(() => openSettingsAt("Whiteboards"));
+    expect(title()).toBe("Slides and whiteboards");
+    const card = document.getElementById("settings-whiteboards")!;
+    expect(card.classList.contains("is-flash")).toBe(true);
+    await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
+  });
+
+  it("finds a plugin's settings while the plugin is off, and says how to turn it on", () => {
+    render(<Settings onClose={() => {}} />);
+    type("wait after typing");
+    expect(listed()).toEqual(["Plugins1"]);
+    expect(screen.getByRole("button", { name: "Turn on LaTeX" })).toBeTruthy();
+    // Without a search the plugin's own card is enough.
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    fireEvent.click(item("Plugins"));
+    expect(screen.queryByRole("button", { name: "Turn on LaTeX" })).toBeNull();
+  });
+
   it("ends a search it was asked to leave, or starts the one it was asked for", () => {
     render(<Settings onClose={() => {}} />);
     type("zoom");
@@ -356,12 +380,16 @@ describe("a narrow window", () => {
     render(<Settings onClose={() => {}} />);
     const main = document.querySelector<HTMLElement>(".kasten-set-main")!;
     expect(main.hidden).toBe(true);
+    item("Calendar").focus();
     fireEvent.click(item("Calendar"));
     expect(main.hidden).toBe(false);
     expect(title()).toBe("Calendar");
     expect(listed()).toEqual([]);
+    // The keyboard goes with it: to the way back, and then to the group in the list.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "All settings" })));
     fireEvent.click(screen.getByRole("button", { name: "All settings" }));
     expect(main.hidden).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(item("Calendar")));
     // A search shows what it found.
     type("zoom");
     expect(main.hidden).toBe(false);
@@ -385,6 +413,7 @@ describe("back to the usual", () => {
     expect(within(asked).getAllByRole("listitem").map((li) => li.textContent)).toEqual(expect.arrayContaining(["Theme", "Accent colour", "Motion", "Space between lines", "Interface size"]));
     await act(async () => fireEvent.click(within(asked).getByRole("button", { name: "Reset" })));
     await waitFor(() => expect(reset()).toBeNull());
+    expect(document.activeElement?.textContent).toBe("Appearance");
     expect(usePrefs.getState()).toMatchObject({ theme: "system", accent: "blue", motion: "system", lineSpacing: "normal" });
   });
 });

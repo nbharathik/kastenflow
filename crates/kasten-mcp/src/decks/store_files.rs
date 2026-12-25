@@ -47,6 +47,12 @@ pub(super) fn clean_picture<'a>(name: &str, bytes: &'a [u8]) -> StoreResult<Cow<
     if !name.to_ascii_lowercase().ends_with(".svg") {
         return Ok(Cow::Borrowed(bytes));
     }
+    // Cleaned, it would lose its program; kept as it is, the program would never have been run.
+    if kasten_core::animation::is_path(name) {
+        return Err(StoreError::Invalid(format!(
+            "`{name}` is an animation. place_animation runs its program and puts it on a slide."
+        )));
+    }
     let text = std::str::from_utf8(bytes).map_err(|_| {
         StoreError::Invalid(format!("`{name}` is not an SVG picture: it is not text."))
     })?;

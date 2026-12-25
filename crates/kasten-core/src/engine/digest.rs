@@ -78,7 +78,7 @@ struct Cached {
 /// Whether a changed path is a thing the person would call a note: Kasten's
 /// own folders are not, nor are the picture files in `assets/` (their pages
 /// are), nor the code files inside a smart page's folder one by one.
-fn is_a_note(path: &str) -> bool {
+pub(super) fn is_a_note(path: &str) -> bool {
     !path.starts_with(".kasten/")
         && !path.starts_with(".trash/")
         && !(path.starts_with("assets/") && !crate::note_name::is_note(path))
@@ -187,31 +187,10 @@ impl Kasten {
             waiting: 0,
             from_cache: false,
         };
-        let Some(history) = self.history.get() else {
+        if self.history.get().is_none() {
             return Ok(digest);
-        };
-        let root = self.vault.root();
-        let head = history.head();
-        let cached = head
-            .as_ref()
-            .and_then(|head| read_cache(root).filter(|c| c.head == *head && c.since == since));
-        if let Some(cached) = cached {
-            digest.sessions = cached.sessions;
-            digest.from_cache = true;
-        } else {
-            let log = history.log(None, LOOK_BACK)?;
-            digest.sessions = group(history, &log, since);
-            if let Some(head) = head {
-                let _ = write_cache(
-                    root,
-                    &Cached {
-                        head,
-                        since,
-                        sessions: digest.sessions.clone(),
-                    },
-                );
-            }
         }
+        (digest.sessions, digest.from_cache) = self.digest_sessions(since)?;
         let mut waiting: HashMap<String, usize> = HashMap::new();
         for proposal in self.proposals().unwrap_or_default() {
             *waiting.entry(proposal.session).or_default() += 1;
@@ -226,5 +205,32 @@ impl Kasten {
         digest.changes = digest.sessions.iter().map(|s| s.changes).sum();
         digest.waiting = digest.sessions.iter().map(|s| s.proposals_waiting).sum();
         Ok(digest)
+    }
+
+    /// The sessions of the window, without what still waits, and whether they
+    /// came from the cache. The one reading of history that the digest and the
+    /// list of agents share: with the same `since` the second costs a file read.
+    pub(super) fn digest_sessions(&self, since: u64) -> Result<(Vec<DigestSession>, bool)> {
+        let Some(history) = self.history.get() else {
+            return Ok((Vec::new(), false));
+        };
+        let root = self.vault.root();
+        let head = history.head();
+        let cached = head
+            .as_ref()
+            .and_then(|head| read_cache(root).filter(|c| c.head == *head && c.since == since));
+        if let Some(cached) = cached {
+            return Ok((cached.sessions, true));
+        }
+        let sessions = group(history, &history.log(None, LOOK_BACK)?, since);
+        if let Some(head) = head {
+            let kept = Cached {
+                head,
+                since,
+                sessions: sessions.clone(),
+            };
+            let _ = write_cache(root, &kept);
+        }
+        Ok((sessions, false))
     }
 }

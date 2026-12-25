@@ -5,10 +5,14 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+use super::build_design::{Shown, read_shown};
+use crate::model::Paragraph;
+
 /// The most clicks a slide has.
 const MOST_STEPS: u64 = 50;
-const SLIDE_FIELDS: [&str; 8] = [
-    "layout", "slots", "image", "elements", "notes", "steps", "hidden", "backup",
+const SLIDE_FIELDS: [&str; 12] = [
+    "layout", "slots", "design", "items", "table", "chart", "image", "elements", "notes", "steps",
+    "hidden", "backup",
 ];
 const RECIPES: [&str; 3] = ["reveal", "walkthrough", "spotlight"];
 
@@ -24,6 +28,12 @@ pub(super) enum Steps {
 /// One slide of the spec, once it is known to be well formed.
 pub(super) struct Wanted {
     pub(super) layout: String,
+    /// Whether the spec names the layout; one it leaves out is chosen from what is on the slide.
+    pub(super) named: bool,
+    /// The design, table or chart the slide shows.
+    pub(super) shown: Option<Shown>,
+    /// The slide's one short sentence, set larger.
+    pub(super) lead: Option<Vec<Paragraph>>,
     pub(super) content: BTreeMap<String, String>,
     pub(super) image: Option<(String, Option<String>)>,
     pub(super) elements: Vec<Value>,
@@ -153,9 +163,8 @@ pub(super) fn read_slide(item: &Value, at: &str, errors: &mut Vec<String>) -> Op
             SLIDE_FIELDS.join(", ")
         ));
     }
-    let layout = text(object, "layout", at, errors)
-        .unwrap_or("title-body")
-        .to_owned();
+    let given = text(object, "layout", at, errors);
+    let shown = read_shown(object, at, errors);
     let mut content = BTreeMap::new();
     match object.get("slots") {
         None | Some(Value::Null) => {}
@@ -216,7 +225,10 @@ pub(super) fn read_slide(item: &Value, at: &str, errors: &mut Vec<String>) -> Op
     );
     let steps = object.get("steps").and_then(|v| steps_of(v, at, errors));
     (errors.len() == before).then_some(Wanted {
-        layout,
+        layout: given.unwrap_or("title-body").to_owned(),
+        named: given.is_some(),
+        shown,
+        lead: None,
         content,
         image,
         elements,

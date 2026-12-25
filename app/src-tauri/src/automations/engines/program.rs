@@ -27,8 +27,8 @@ const HELP_WAIT: Duration = Duration::from_secs(10);
 
 /// KastenFlow's server for this run and nothing else.
 pub fn server(job: &Job<'_>, exe: &Path) -> McpServer {
-    let mut server = server_for(exe, job.kasten.root());
-    for arg in ["--session", &job.session.id, "--propose", job.changes] {
+    let mut server = server_for(exe, job.kasten.root(), &job.session.id);
+    for arg in ["--propose", job.changes] {
         server.args.push(arg.to_owned());
     }
     server

@@ -21,6 +21,9 @@ describe("opWords for the structure and parity ops", () => {
       [op("set_view_order", { tag: "#paper", view: "Table", ids: ["a", "b"] }), "Put the rows of #paper in order"],
       [op("set_view_order", { tag: "paper", view: "Table", ids: [] }), "Take the hand-made row order off #paper"],
       [op("edit_page", { path: "a.md", steps: [{}, {}] }), "Edit the page in 2 steps"],
+      [op("merge_notes", { into: "a.md", from: ["b.md", "c.md"] }), "Merge 2 notes into this one"],
+      [op("split_page", { path: "a.md", headings: ["One", "Two"] }), "Split off “One” and “Two” as sub-pages"],
+      [op("split_page", { path: "a.md", headings: [] }), "Split into sub-pages at its headings"],
       [op("edit_page", { path: "a.md", steps: [{ op: "widget", set: { value: 4 } }] }), "Change a widget on the page"],
       [op("edit_page", { path: "a.md", steps: [{ op: "insert", markdown: "```widget\nclock\n```" }] }), "Add a widget to the page"],
       [op("edit_page", { path: "a.md", steps: [{ op: "replace", markdown: "```widget\nclock\n```" }] }), "Write a widget again"],
@@ -39,6 +42,9 @@ describe("opWords for the structure and parity ops", () => {
       [op("update_collection", { path: "views/r.yaml" }), "Change a saved search"],
       [op("add_reference", { key: "rivera2026saved" }), "Add the reference rivera2026saved to the bibliography"],
       [op("board_changes", { board: "b.canvas", summary: "2 added, 1 taken off" }), "2 added, 1 taken off"],
+      [op("rename_board", { path: "a.canvas", title: "Plan" }), "Rename the whiteboard to “Plan”"],
+      [op("move_board", { path: "a.canvas", project: null }), "Move the whiteboard to the library"],
+      [op("duplicate_board", { path: "a.canvas" }), "Make a copy of the whiteboard"],
       [op("rename_diagram", { path: "a.drawio", title: "Flow" }), "Rename the diagram to “Flow”"],
       [op("move_diagram", { path: "a.drawio", project: "trip" }), "Move the diagram to project “trip”"],
       [op("duplicate_diagram", { path: "a.drawio" }), "Make a copy of the diagram"],
@@ -55,6 +61,8 @@ describe("describeChange for the new commit summaries", () => {
   it("reads the to-do, saved search, reference and order commits", () => {
     expect(describeChange("task: Chores").action).toBe("Ticked or unticked a to-do");
     expect(describeChange("order: sub-pages of Guide").action).toBe("Put sub-pages in order");
+    expect(describeChange("merge: Ideas into Plan")).toMatchObject({ action: "Merged notes", subject: "Ideas into Plan" });
+    expect(describeChange("split: Plan into 3 pages").action).toBe("Split a page");
     expect(describeChange("collection: create Reading queue")).toMatchObject({ action: "Saved a search", subject: "Reading queue" });
     expect(describeChange("collection: edit Reading queue").action).toBe("Changed a saved search");
     expect(describeChange("reference: add rivera2026saved")).toMatchObject({ action: "Added a reference", subject: "rivera2026saved" });

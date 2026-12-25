@@ -27,9 +27,9 @@ export type Nav = { action: "back" } | { action: "forward" } | { action: "reload
 
 /** What would be kept, shown before anything is written. */
 export interface Previewed {
-  /** Hand this back to confirm or discard. */
+  /** Hand this back to confirm or discard; empty for a PDF, which is kept by its address instead. */
   token: string;
-  kind: "selection" | "page";
+  kind: "selection" | "page" | "pdf";
   url: string;
   title: string;
   site: string;

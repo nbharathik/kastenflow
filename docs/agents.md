@@ -24,6 +24,7 @@ give each project its own.
 | A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or board nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
 | Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
+| A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
 Waiting means the change appears in **Review** with a before-and-after. Accept it
@@ -62,6 +63,36 @@ most trusting, it has a time limit and it is always visible.
 - Autonomous mode needs history to be on, because everything it does must be
   undoable. Without history it behaves as Balanced.
 - Changes made in autonomous mode show an **autonomous** tag in History.
+
+## See and steer your agents
+
+**Agents**, under Tools in the sidebar, shows every agent that is connected or did
+something today: the chat, Claude Code or Codex, and agents in a terminal. Each says
+what it is doing now, in which project and mode, how much it changed and what waits
+for you. When two agents work on the same page, a line says so.
+
+Open an agent to steer it:
+
+- **Pause:** it may still read your notes, but every change it tries is refused.
+- **Turn off:** everything it asks of KastenFlow is refused, reading too, until you
+  turn it on again.
+- **Review everything:** its changes wait for you, whatever mode your notes are in.
+- **Stop trusting:** ends the hour you gave a session, at once.
+
+An agent is known by the name it gives itself, so these hold for that name. They stop
+an agent that is in the way; they do not protect against a program that hides who it
+is, or one that opens your files without KastenFlow.
+
+Below that is its work, page by page, each change drawn as the page reads. **Undo**
+takes back one change, one page or the whole session. **Keep** marks a change as looked
+at and folds it away; it is remembered on this computer only and writes nothing to your
+notes. A change that also touched other pages can only be taken back whole, and it says so.
+
+**Connect an agent** sets up a new one, and **Test** there tells you whether
+KastenFlow's server starts and answers.
+
+If a page changed since an agent read it, the agent's rewrite of it is refused, and it
+has to read the page again first. Adding to the end of a page goes on as before.
 
 ## What no mode allows
 

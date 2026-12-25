@@ -2,7 +2,7 @@
 // tall it asks to be, the views its manifest names, and whether it may show
 // pictures from the web.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PageInfo, SmartBackend } from "./backend";
 
@@ -15,17 +15,27 @@ export interface InfoState {
   patch(change: Partial<PageInfo>): void;
 }
 
-/** `active` false asks nothing. Asks again when `version` changes. */
+/** `active` false asks nothing. Asks again when `version` changes; an answer that is the same draws nothing, and what is shown stays until there is another. */
 export function usePageInfo(pagePath: string, backend: SmartBackend, active = true, version = 0): InfoState {
   const [info, setInfo] = useState<PageInfo | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Another page in the same place starts from nothing.
+  const shown = useRef(pagePath);
+
   useEffect(() => {
     if (!active) return;
     let live = true;
-    setFailed(false);
+    if (shown.current !== pagePath) {
+      shown.current = pagePath;
+      setInfo(null);
+    }
     backend.info(pagePath).then(
-      (found) => live && setInfo(found),
+      (found) => {
+        if (!live) return;
+        setFailed(false);
+        setInfo((was) => (was && JSON.stringify(was) === JSON.stringify(found) ? was : found));
+      },
       () => live && setFailed(true),
     );
     return () => {
@@ -33,7 +43,8 @@ export function usePageInfo(pagePath: string, backend: SmartBackend, active = tr
     };
   }, [backend, pagePath, active, version]);
 
-  return { info, failed, patch: (change) => setInfo((was) => (was ? { ...was, ...change } : was)) };
+  const patch = useCallback((change: Partial<PageInfo>) => setInfo((was) => (was ? { ...was, ...change } : was)), []);
+  return { info, failed, patch };
 }
 
 /** A view name as the manifest allows it: letters, digits, `-` and `_`. */

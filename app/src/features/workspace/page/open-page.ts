@@ -25,7 +25,8 @@ interface OpenPage {
   /** Reloads the page from disk. */
   reload(): void;
   /** Reloads it only if the file changed and no edits are waiting. */
-  check(): void;
+  /** `said`: a change from outside is told in words. */
+  check(said?: boolean): void;
   view: (() => PageView) | null;
   /** Hands the page's typing not yet passed on (the editor's last moments,
    * a title still being typed) to its session. */
@@ -41,7 +42,7 @@ const open = new Set<OpenPage>();
 const leaving = new Set<PageSession>();
 
 /** Registers an open page; returns how to forget it. */
-export function registerPage(session: PageSession, reload: () => void, check: () => void): () => void {
+export function registerPage(session: PageSession, reload: () => void, check: (said?: boolean) => void): () => void {
   const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null, show: null };
   open.add(entry);
   return () => {
@@ -288,8 +289,8 @@ export function reloadOpenPage(path?: string): void {
 }
 
 /** Tells the open pages that files changed on disk. */
-export function filesChanged(paths: string[]): void {
-  for (const entry of [...open]) if (paths.includes(entry.session.path)) entry.check();
+export function filesChanged(paths: string[], said = true): void {
+  for (const entry of [...open]) if (paths.includes(entry.session.path)) entry.check(said);
 }
 
 /** Asks every open page to look at its file (after a sleep, when changes may have gone unreported). */

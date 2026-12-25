@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kasten_mcp::tools::{Called, Writes, call_full};
+use kasten_core::agent::Via;
+use kasten_mcp::presence;
+use kasten_mcp::tools::{Called, Writes, call_full, only_reads, told_arguments, unwrapped};
 use kasten_mcp::unattended::call_unattended;
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
@@ -86,6 +88,22 @@ fn content(value: &Value) -> String {
     }
 }
 
+/// The tool behind a `use_tool`, so the person sees, and the loop guard counts,
+/// what is really called. A call that names none is left for the tool to refuse.
+fn real(call: &ToolCall) -> ToolCall {
+    if call.name != "use_tool" {
+        return call.clone();
+    }
+    match call.input().map(unwrapped) {
+        Ok(Ok((name, arguments))) => ToolCall {
+            name,
+            arguments: Value::Object(arguments).to_string(),
+            ..call.clone()
+        },
+        _ => call.clone(),
+    }
+}
+
 /// What a call whose arguments are not JSON comes to. As Anthropic suggests:
 /// the input back, so the model can mend it.
 fn invalid(call: &ToolCall) -> Ran {
@@ -107,11 +125,7 @@ fn invalid(call: &ToolCall) -> Ran {
 impl Turn<'_> {
     /// Whether the call only reads, so it may run beside others.
     fn reads(&self, call: &ToolCall) -> bool {
-        call.name != plan::TOOL
-            && self
-                .tools
-                .iter()
-                .any(|t| t.name == call.name && t.read_only)
+        call.name != plan::TOOL && only_reads(&call.name)
     }
 
     /// Runs `calls` in order, reads together. Each gets a result. The pause
@@ -123,6 +137,7 @@ impl Turn<'_> {
         watch: &mut LoopGuard,
         plan: &mut Vec<PlanItem>,
     ) -> (Vec<ToolOutput>, Option<Pause>) {
+        let calls: Vec<ToolCall> = calls.iter().map(real).collect();
         let mut outputs = Vec::with_capacity(calls.len());
         let mut pause = None;
         let mut at = 0;
@@ -206,6 +221,8 @@ impl Turn<'_> {
         let withdrawn = Arc::clone(stop);
         let unattended = self.unattended;
         tokio::task::spawn_blocking(move || {
+            presence::here(&kasten, &session, Via::App);
+            presence::begins(&kasten, &session, &name, &input);
             let called = match &staging {
                 Some(set) if unattended => {
                     call_unattended(&kasten, &session, set.as_ref(), &name, input.clone())
@@ -229,6 +246,9 @@ impl Turn<'_> {
             };
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
+            if let Ok(answer) = &result {
+                presence::has_read(&kasten, &session, &name, answer);
+            }
             let described = describe(&kasten, &name, &input, &result);
             (result, described, images)
         })
@@ -295,6 +315,18 @@ impl Turn<'_> {
         outputs
     }
 
+    /// The error, with the arguments the tool takes when the ones given could
+    /// not be read and the model was never sent them.
+    fn with_arguments(&self, call: &ToolCall, error: String) -> String {
+        if self.tools.iter().any(|t| t.name == call.name) {
+            return error;
+        }
+        match told_arguments(&call.name, &error) {
+            Some(arguments) => format!("{error}\n{arguments}"),
+            None => error,
+        }
+    }
+
     /// Tells the person how a call went and builds what the model reads.
     fn report(
         &self,
@@ -329,7 +361,7 @@ impl Turn<'_> {
             },
             Err(error) => ToolOutput {
                 id: call.id.clone(),
-                content: error,
+                content: self.with_arguments(call, error),
                 is_error: true,
                 images: Vec::new(),
             },

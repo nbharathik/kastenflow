@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::store::{DeckText, Saved, Store};
 use super::{
-    ToolError, ToolOutput, ToolResult, build, bulk, chart_tool, code_pictures, comments, create,
-    edit, figures, files, look, place, read, scripts, steps, template,
+    ToolError, ToolOutput, ToolResult, animations, build, bulk, chart_tool, code_pictures,
+    comments, create, edit, figures, files, look, place, read, scripts, steps, template,
 };
 use crate::canonical;
 use crate::lint::{self, Options, Severity};
@@ -105,6 +105,7 @@ impl Agent {
             "set_notes_bulk" => bulk::set_notes_bulk(self, store, &args),
             "build_deck" => build::build_deck(self, store, &args),
             "slides_help" => Ok(ToolOutput::text(super::instructions::workflow())),
+            "place_animation" => animations::place_animation(self, store, &args),
             "place_code_picture" => code_pictures::place_code_picture(self, store, &args),
             "run_code_picture" => code_pictures::run_code_picture(self, store, &args),
             "rerun_code_pictures" => code_pictures::rerun_code_pictures(self, store, &args),
@@ -246,7 +247,8 @@ impl Agent {
         }
     }
 
-    /// The problems in a deck, for a tool to append to its answer: counts, and the first errors and warnings of the slides it touched.
+    /// The problems in a deck, for a tool to append to its answer: counts, and the first errors and warnings of the slides
+    /// it touched, then what makes them look poor, which is only worth a look but is what a person would see first.
     pub(super) fn problems(&self, store: &mut dyn Store, deck: &Deck, touched: &[String]) -> Value {
         let refs = store.references();
         let measures = lint::estimate::measures_with(deck, refs.as_ref());
@@ -257,12 +259,16 @@ impl Agent {
                 refs: refs.as_ref(),
             },
         );
-        let mine: Vec<_> = report
-            .issues
-            .iter()
-            .filter(|i| {
-                i.severity != Severity::Info && (touched.is_empty() || touched.contains(&i.slide))
-            })
+        let told = |i: &&lint::Issue| touched.is_empty() || touched.contains(&i.slide);
+        let is_design = |i: &&lint::Issue| lint::DESIGN.contains(&i.rule.as_str());
+        let wrong = report.issues.iter().filter(told);
+        let poor = report.issues.iter().filter(told);
+        let mine: Vec<_> = wrong
+            .filter(|i| i.severity != Severity::Info)
+            .chain(
+                poor.filter(|i| i.severity == Severity::Info)
+                    .filter(is_design),
+            )
             .collect();
         let listed: Vec<Value> = mine
             .iter()
