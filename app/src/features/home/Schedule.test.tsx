@@ -7,12 +7,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
-import type { TaskRow } from "../../lib/vault/types";
+import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import type { CalendarInfo, ExternalEvent } from "../calendar/external/types";
 import { useTaskRows } from "../dashboard/task-rows";
 import { HomeSectionView } from "./HomeSections";
 import { HOME_DEFAULT, homeSections } from "./sections";
 import { useWorkspace } from "../workspace/store";
+
+const setDay = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../tasks/act", async (all) => ({ ...(await all<object>()), setDay }));
 
 let desktop = true;
 let calendars: CalendarInfo[] = [];
@@ -211,6 +214,35 @@ describe("Home → Today", () => {
     const group = await meetings();
     expect(within(group).getByRole("button", { name: "1 earlier" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Today" }).textContent).toContain("Nothing more today.");
+  });
+
+  it("says how much is left from before, task pages too, and moves it to today", async () => {
+    useWorkspace.setState({ notes: [{ path: "library/t.md", title: "Task page", kind: "page", tags: ["task"], props: { due: dayFrom(-2) }, icon: null } as unknown as NoteMeta] });
+    useTaskRows.setState({ rows: [todo("Late", { due: dayFrom(-1) }), todo("Later", { due: dayFrom(1) })] });
+    render(<Schedule />);
+    const card = await screen.findByRole("region", { name: "Today" });
+    expect(await within(card).findByRole("button", { name: "2 from before" })).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Move to today" }));
+    expect(setDay).toHaveBeenCalledWith([expect.objectContaining({ name: "Late" }), expect.objectContaining({ name: "Task page" })], today);
+    useWorkspace.setState({ notes: [] });
+  });
+
+  it("offers up to three things to take up when nothing is planned, the nearest first", async () => {
+    useTaskRows.setState({ rows: [todo("No day", { due: null }), todo("Next week", { due: dayFrom(7) }), todo("Tomorrow", { due: dayFrom(1) }), todo("Some day", { due: null })] });
+    render(<Schedule />);
+    const card = await screen.findByRole("region", { name: "Today" });
+    expect(await within(card).findByText("Nothing on today. You could take up:")).toBeTruthy();
+    expect(within(card).getAllByRole("checkbox").map((box) => box.getAttribute("aria-label"))).toEqual(["Tomorrow", "Next week", "No day"]);
+  });
+
+  it("looks at tomorrow in the evening, and moves what is left there", async () => {
+    clock(19);
+    useTaskRows.setState({ rows: [todo("Left"), todo("First", { due: dayFrom(1) })] });
+    render(<Schedule />);
+    const tomorrow = await screen.findByRole("region", { name: "Tomorrow" });
+    expect(within(tomorrow).getByRole("checkbox", { name: "First" })).toBeTruthy();
+    fireEvent.click(within(tomorrow).getByRole("button", { name: "Move what is left to tomorrow" }));
+    expect(setDay).toHaveBeenCalledWith([expect.objectContaining({ name: "Left" })], dayFrom(1));
   });
 
   it("holds its place while the to-dos are read", () => {

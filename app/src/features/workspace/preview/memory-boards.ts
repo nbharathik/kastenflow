@@ -157,7 +157,11 @@ export class MemoryBoards extends MemoryNesting {
         }
       } else if (change.kind === "swap") {
         nodes = change.nodes;
-        for (const { path, hash } of change.made ?? []) if (this.data.files[path] && (await this.read(path)).hash === hash) await this.trash(path);
+        for (const note of change.made ?? []) {
+          if (!this.data.files[note.path]) continue;
+          if ((await this.read(note.path)).hash === note.hash) await this.trash(note.path);
+          else turned.notes.push(note);
+        }
       } else {
         swaps.push(change);
         continue;

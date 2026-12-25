@@ -128,6 +128,37 @@ pub fn make(
         .map_err(|e| e.to_string())
 }
 
+/// Notes the code of a page the person has just made here as seen, when it is known where the code came from: a
+/// starter the app ships, or a template whose own code was seen here. A template that arrived with a sync or in
+/// somebody else's vault makes a page that asks first.
+pub fn note_a_page_just_made(
+    kasten: &Kasten,
+    dir: &std::path::Path,
+    page: &str,
+    starter: &str,
+) -> Result<(), String> {
+    if let Some(slug) = starter.strip_prefix(starters::MINE) {
+        let template = kasten.smart_template(slug).map_err(|e| e.to_string())?;
+        if !super::settings::seen(Some(dir), &super::code::stamp_of(&template.files)) {
+            return Ok(());
+        }
+    }
+    let at = kasten.newest_entry();
+    let id = page::read(kasten, page)?.meta.id.unwrap_or_default();
+    let code = super::code::Reading::of(kasten, page)?;
+    super::settings::set_seen(dir, &id, &code.stamp, at.as_deref())
+}
+
+/// Notes the code of a template the person has just kept.
+pub fn note_a_template_just_kept(
+    kasten: &Kasten,
+    dir: &std::path::Path,
+    slug: &str,
+) -> Result<(), String> {
+    let template = kasten.smart_template(slug).map_err(|e| e.to_string())?;
+    super::settings::set_template_seen(dir, slug, &super::code::stamp_of(&template.files))
+}
+
 /// With History off nothing says who made a page, so where agents are held to
 /// Review every smart page waits for "Allow to run". A page the person has
 /// just made from a starter the app ships is theirs for certain: it is allowed
@@ -181,6 +212,7 @@ pub fn smart_new_page(
     )?;
     // A choice kept in the app's data folder; a failure to keep it only means one more click.
     if let Some(dir) = super::settings::dir_for(&app) {
+        let _ = note_a_page_just_made(&kasten, &dir, &made.page, &starter);
         let _ = allow_a_page_just_made(&kasten, &dir, &made, &starter);
     }
     Ok(made)
@@ -190,6 +222,7 @@ pub fn smart_new_page(
 /// folder from the starter or template, unless the page already has one.
 #[tauri::command(async)]
 pub fn smart_turn_into(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     page: String,
     starter: String,
@@ -199,9 +232,15 @@ pub fn smart_turn_into(
         return Err(trust::off_words(&kasten));
     }
     let from = material(&kasten, &starter)?;
-    kasten
+    // A page that has a code folder keeps it: what is in it is not the starter's.
+    let bare = kasten.smart_read(&page).is_ok_and(|folder| !folder.exists);
+    let made = kasten
         .smart_turn_into(&Actor::Human, &page, &pairs(&from.files), Instant::now())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if bare && let Some(dir) = super::settings::dir_for(&app) {
+        let _ = note_a_page_just_made(&kasten, &dir, &made.page, &starter);
+    }
+    Ok(made)
 }
 
 /// A page an agent made that no person has allowed to run yet is not turned
@@ -222,7 +261,9 @@ pub fn may_keep(
         return Err(format!(
             "“{}” was made by {} and has not been allowed to run yet. Allow it first, then keep it as a template.",
             note.meta.title,
-            held.made_by.unwrap_or_else(|| "an agent".to_owned())
+            held.made_by
+                .filter(|_| !held.elsewhere)
+                .unwrap_or_else(|| "somebody else".to_owned())
         ));
     }
     Ok(())
@@ -244,9 +285,13 @@ pub fn smart_save_template(
         super::settings::dir_for(&app).as_deref(),
         Instant::now(),
     )?;
-    kasten
+    let saved = kasten
         .smart_save_template(&Actor::Human, &page, &name, Instant::now())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if let Some(dir) = super::settings::dir_for(&app) {
+        let _ = note_a_template_just_kept(&kasten, &dir, &saved.slug);
+    }
+    Ok(saved)
 }
 
 /// The files of the page's code folder.

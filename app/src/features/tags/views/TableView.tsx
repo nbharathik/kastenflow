@@ -170,6 +170,8 @@ function Table(props: ViewProps) {
   // With no sort, rows go in order by hand: a drag by the grip, or Alt+↑/↓ on the active row.
   const ordering = canOrder(view, { grouped: grouped !== null, subItems: view.sub_items === true, custom: add !== undefined && !reorder });
   const order = useManualOrder(tag, view, schema, notes, props);
+  /** The row, or the picked rows when it is one of them. */
+  const together = useLatest((path: string): string[] => (selection.picked.paths.has(path) ? selection.chosen.map((n) => n.path) : [path]));
 
   // What is done with a row: its keys, its menu and the bar for picked ones share one set of actions.
   const properties = schema?.properties ?? NO_PROPERTIES;
@@ -186,21 +188,21 @@ function Table(props: ViewProps) {
       pick: selection.api.pick,
       ordering,
       startDrag(event, note) {
-        event.dataTransfer.setData(ORDER_TYPE, note.path);
+        event.dataTransfer.setData(ORDER_TYPE, together.current(note.path).join("\n"));
         event.dataTransfer.effectAllowed = "move";
       },
-      dropRow: order.dropRow,
+      dropRows: order.dropRows,
       openSide: openBeside,
       menu: rowMenu.open,
     }),
-    [selection.api, ordering, order.dropRow, rowMenu.open],
+    [selection.api, ordering, order.dropRows, rowMenu.open, together],
   );
   // The palette's way to the same actions (see tags/commands.ts).
   const activeNote = at ? notes[at.row] : undefined;
   useFrontActions("table", scroller, {
     selectAll: selection.api.selectAll,
     selectGroup: grouped && at && grouped.groupOf[at.row] !== undefined ? () => pickGroup(grouped.groupOf[at.row]!) : undefined,
-    moveRow: ordering && activeNote ? (delta) => order.move(activeNote, delta) : undefined,
+    moveRow: ordering && activeNote ? (delta) => order.move(together.current(activeNote.path), delta) : undefined,
   });
   // A block copied from a spreadsheet pastes at the active cell.
   const onPaste = usePaste({ tag, view, schema, columns, rows: notes, box: grid.box, editing: editing !== null, add });
@@ -262,9 +264,9 @@ function Table(props: ViewProps) {
     const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
     const note = onGrid && at ? notes[at.row] : undefined;
     if (note && (event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey && ordering) {
-      // Alt+↑/↓ moves the row one place; the active cell goes with it.
+      // Alt+↑/↓ moves the row one place, picked rows together; the active cell goes with it.
       event.preventDefault();
-      order.move(note, event.key === "ArrowDown" ? 1 : -1);
+      order.move(together.current(note.path), event.key === "ArrowDown" ? 1 : -1);
       return;
     }
     if (note && ctrl && event.key.toLowerCase() === "d") {
