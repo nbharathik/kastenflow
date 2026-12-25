@@ -224,10 +224,9 @@ impl Kasten {
         };
 
         // Footnotes whose words stay behind come along.
-        let pieces = [
-            vec![cut.start..cut.end],
-            vec![0..cut.start, cut.end..body.len()],
-        ];
+        let taken = cut.start..cut.end;
+        let stays = vec![0..cut.start, cut.end..body.len()];
+        let pieces = [Vec::from([taken]), stays];
         let notes = along(body, &pieces).come;
         let text = match notes[0].as_str() {
             "" => text,
