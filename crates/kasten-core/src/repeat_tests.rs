@@ -29,6 +29,14 @@ fn a_day_is_set_where_it_stands() {
 }
 
 #[test]
+fn a_day_is_taken_away_with_its_time() {
+    for case in cases()["undated"].as_array().unwrap() {
+        let found = without_day(case["text"].as_str().unwrap());
+        assert_eq!(found, case["out"].as_str().unwrap(), "{case}");
+    }
+}
+
+#[test]
 fn a_day_is_taken_out_with_its_time() {
     for (text, out) in [
         ("Call Ana @2026-12-25 14:00 #work", "Call Ana #work"),

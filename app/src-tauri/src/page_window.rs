@@ -55,6 +55,7 @@ const COMMANDS: &[&str] = &[
     "set_note_meta",
     "rename_note",
     "search_notes",
+    "search_things",
     "note_backlinks",
     "note_mentions",
     "day_mentions",

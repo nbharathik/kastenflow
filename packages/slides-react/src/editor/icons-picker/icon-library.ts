@@ -100,10 +100,13 @@ export const ICON_LIBRARY: readonly LibraryIcon[] = (Object.keys(ICONS) as IconN
   .filter((name) => !TOOLBAR_ONLY.test(name))
   .map((name) => ({ name, label: titled(name), words: `${name.replaceAll("-", " ")} ${SYNONYMS[name] ?? ""}`.trim().toLowerCase() }));
 
-/** The icons whose name or synonyms hold every word of `query`; all of them for an empty query. */
+/** The icons whose name or synonyms hold every word of `query`, those that have them as whole words first; all of them for an empty query. */
 export function findIcons(query: string): LibraryIcon[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return ICON_LIBRARY.filter((icon) => terms.every((term) => icon.words.includes(term)));
+  if (terms.length === 0) return [...ICON_LIBRARY];
+  const found = ICON_LIBRARY.filter((icon) => terms.every((term) => icon.words.includes(term)));
+  const whole = (icon: LibraryIcon): boolean => terms.every((term) => icon.words.split(" ").includes(term));
+  return [...found.filter(whole), ...found.filter((icon) => !whole(icon))];
 }
 
 const attribute = (value: string): string => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");

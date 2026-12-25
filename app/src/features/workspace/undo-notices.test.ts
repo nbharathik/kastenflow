@@ -4,7 +4,7 @@
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { tagCard } from "../inbox/CardActions";
+import { tagCard } from "../inbox/item-actions";
 import { MemoryVault } from "./preview/memory-vault";
 import { useWorkspace } from "./store";
 import { derive } from "./store-layout";

@@ -1,15 +1,19 @@
 // The Projects hub: the card's menu, the keyboard, and a long list.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fetchPutOff } from "../../../lib/later";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
 import { useTrashRequest } from "../trash/request";
-import { cardOf, mountHub, rowOf, rowTitles, setup, theList, titles } from "./hub-test-kit";
+import { cardOf, filterBy, mountHub, rowOf, rowTitles, setup, theList, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -145,7 +149,7 @@ describe("the card's menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Move earlier/ }));
     expect(titles()).toEqual(["Photo organiser", "Garden", "Trip"]);
     expect(usePrefs.getState().projectOrder.indexOf("photos")).toBeLessThan(usePrefs.getState().projectOrder.indexOf("garden"));
-    fireEvent.click(screen.getByRole("button", { name: "Paused 1" }));
+    filterBy("Status", "Paused 1");
     open("Trip");
     expect(screen.queryByRole("menuitem", { name: /^Move earlier/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /^Move later/ })).toBeNull();

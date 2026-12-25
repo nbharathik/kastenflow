@@ -5,6 +5,7 @@
 
 import { type Deck, DeckEngine, type Layout, type PlaceholderDef, type Slide } from "@kasten-slides/wasm";
 
+import { boxOf } from "../../theme/index.ts";
 import { hasContent, usedRoles } from "./content.ts";
 
 type Operations = Parameters<DeckEngine["applyBatch"]>[0];
@@ -72,13 +73,33 @@ function onLayout(deck: Deck, slide: Slide): (layout: string) => Slide {
   };
 }
 
+/** Of an element that stands free on the slide, the share a slot may cover before the two stand over each other. */
+const MOST_COVERED = 0.1;
+
+/** Whether some slot of the layout would stand over what is free on the slide, more than now: a layout moves its own slots, and nothing else. */
+function standsOver(deck: Deck, slide: Slide): (layout: Layout) => boolean {
+  const page = deck.size.w * deck.size.h;
+  const free = slide.elements.flatMap((element) => {
+    const box = element.placeholder ? null : boxOf(deck.theme, slide.layout, element);
+    // A line has no area, and what fills the slide is behind everything.
+    return box && box.w * box.h > 0 && box.w * box.h < page * 0.75 ? [box] : [];
+  });
+  const shared = (from: number, length: number, other: number, otherLength: number): number => Math.max(0, Math.min(from + length, other + otherLength) - Math.max(from, other));
+  type Box = (typeof free)[number];
+  const covered = (layout: Layout | undefined, box: Box): number => Math.max(0, ...(layout?.placeholders ?? []).map((slot) => shared(slot.x, slot.w, box.x, box.w) * shared(slot.y, slot.h, box.y, box.h)));
+  // What a slot stands over already is how the person put it.
+  const now = deck.theme.layouts.find((layout) => layout.name === slide.layout);
+  return (layout) => free.some((box) => covered(layout, box) > covered(now, box) + box.w * box.h * MOST_COVERED);
+}
+
 /** The layouts the slide could move to, best first: every role that holds something must have a slot there. */
 function layoutIdeas(deck: Deck, slide: Slide): Idea[] {
   const used = usedRoles(slide);
   if (used.length === 0) return [];
   const previewOn = onLayout(deck, slide);
+  const covers = standsOver(deck, slide);
   return deck.theme.layouts
-    .filter((layout) => layout.name !== slide.layout && !FOR_ONE_PLACE.has(layout.name) && used.every((role) => layout.placeholders.some((slot) => slot.role === role)))
+    .filter((layout) => layout.name !== slide.layout && !FOR_ONE_PLACE.has(layout.name) && used.every((role) => layout.placeholders.some((slot) => slot.role === role)) && !covers(layout))
     .map((layout) => {
       const filled = layout.placeholders.filter((slot) => used.includes(slot.role)).length;
       const gaps = layout.placeholders.filter((slot) => !used.includes(slot.role));
