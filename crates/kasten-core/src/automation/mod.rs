@@ -24,6 +24,7 @@ pub mod starters;
 mod state;
 pub mod steps;
 mod trial;
+pub mod twice;
 
 /// The folder automations are kept in.
 pub const FOLDER: &str = "automations";

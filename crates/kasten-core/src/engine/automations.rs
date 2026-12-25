@@ -5,7 +5,7 @@
 use super::{Change, Kasten, base_hash};
 use crate::atomic::{create_atomic, write_atomic};
 use crate::automation::file::{self, AutomationFile};
-use crate::automation::{Draft, FOLDER};
+use crate::automation::{Draft, FOLDER, Step, When};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::note::{AUTOMATION, NoteFile};
@@ -25,6 +25,40 @@ fn of_note(note: &NoteFile) -> AutomationFile {
     }
 }
 
+/// An automation's file in which KastenFlow wrote a tag's new name, by the
+/// hashes of the file before and after.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Followed {
+    pub path: String,
+    pub before: String,
+    pub after: String,
+    /// What starts it now.
+    pub when: When,
+}
+
+/// The file `text` with the tag `from` called `to`; none when it does not
+/// name the tag, or could not run with the new name.
+fn with_tag(text: &str, from: &str, to: &str) -> Option<(String, When)> {
+    let mut draft = file::read(text).ok()?;
+    let mut named = false;
+    let mut follow = |tag: &mut String| {
+        if tag.to_lowercase() == from.to_lowercase() {
+            to.clone_into(tag);
+            named = true;
+        }
+    };
+    if let When::Tag { tag } = &mut draft.when {
+        follow(tag);
+    }
+    for step in &mut draft.steps {
+        if let Step::AddTag { tag } | Step::RemoveTag { tag } = step {
+            follow(tag);
+        }
+    }
+    let after = named.then(|| file::change(text, &draft).ok()).flatten()?;
+    Some((after, draft.when))
+}
+
 fn person_only(actor: &Actor) -> Result<()> {
     if actor.is_agent() {
         return Err(Error::Invalid(
@@ -35,6 +69,42 @@ fn person_only(actor: &Actor) -> Result<()> {
 }
 
 impl Kasten {
+    /// The automations that name the tag `from`, as they are once it is
+    /// called `to`: each with its title and text.
+    pub(super) fn automations_with_tag(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<(Followed, String, String)>> {
+        Ok(self
+            .automations()?
+            .into_iter()
+            .filter_map(|file| {
+                let (text, when) = with_tag(&self.vault.read(&file.path).ok()?.text, from, to)?;
+                let followed = Followed {
+                    path: file.path,
+                    before: file.hash,
+                    after: crate::note::content_hash(&text),
+                    when,
+                };
+                Some((followed, file.title, text))
+            })
+            .collect())
+    }
+
+    /// Notes that these files followed a tag, for the ledger that keeps which
+    /// are on.
+    pub(super) fn note_followed(&self, followed: &[Followed]) {
+        let mut kept = self.followed.lock().unwrap_or_else(|p| p.into_inner());
+        kept.extend_from_slice(followed);
+        let over = kept.len().saturating_sub(MOST);
+        kept.drain(..over);
+    }
+
+    pub(crate) fn take_followed(&self) -> Vec<Followed> {
+        std::mem::take(&mut self.followed.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+
     /// The vault's automations by path, read from the folder itself. One that
     /// cannot run is among them, with the reason; other notes there are not.
     pub fn automations(&self) -> Result<Vec<AutomationFile>> {
