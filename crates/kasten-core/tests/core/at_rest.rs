@@ -166,10 +166,10 @@ fn a_save_coming_back_from_the_watcher_is_not_taken_in_again() {
     // Another program's change to the same file is, also one of the same size.
     let file = t.vault.root().join(NOTE);
     let text = std::fs::read_to_string(&file).unwrap();
-    std::fs::write(&file, text.replace("Mine.", "Ours.")).unwrap();
+    std::fs::write(&file, text.replace("Mine.", "Kiwi.")).unwrap();
     k.outside_changes(&told, now());
     assert_eq!(k.revision().notes, revision.notes + 1);
-    assert_eq!(k.search("ours", 5).unwrap().len(), 1);
+    assert_eq!(k.search("kiwi", 5).unwrap().len(), 1);
 }
 
 #[test]
