@@ -45,6 +45,7 @@ import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { openLinkKeys } from "./blocks/open-link";
+import { typedAddress } from "./blocks/typed-address";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
@@ -281,7 +282,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
-    .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
+    .use([linkEndsAtItsEnd, linkInputRule, addresses, typedAddress].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
     .use(codeView)
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
