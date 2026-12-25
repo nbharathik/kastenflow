@@ -10,6 +10,10 @@
 }
 
 .kasten-reader {
+  /* On paper of any colour, so the same in both themes. */
+  --mark-blue: #0a84ff;
+  --mark-found: #ff9614;
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -230,7 +234,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   display: block;
   overflow: hidden;
   border-radius: var(--radius-xs);
-  background: #fff;
+  background: white;
   box-shadow: 0 0 0 1px var(--color-line-strong);
 
   & canvas {
@@ -250,7 +254,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
 
 .kasten-reader-strip:focus-visible .kasten-reader-thumb[aria-selected="true"] .kasten-reader-thumb-picture {
   outline: var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
 }
 
 .kasten-reader-thumb-foot {
@@ -307,11 +311,11 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   left: 50%;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: var(--paper, #fff);
+  background: var(--paper, white);
   box-shadow:
-    0 0 0 1px rgb(15 15 15 / 0.06),
-    0 2px 6px rgb(15 15 15 / 0.08),
-    0 12px 32px -12px rgb(15 15 15 / 0.18);
+    0 0 0 1px color-mix(in srgb, black 6%, transparent),
+    0 2px 6px color-mix(in srgb, black 8%, transparent),
+    0 12px 32px -12px color-mix(in srgb, black 18%, transparent);
 }
 
 .kasten-pdf-picture {
@@ -343,7 +347,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   }
 
   & .kasten-pdf-page-number {
-    color: rgb(255 255 255 / 0.2);
+    color: color-mix(in srgb, white 20%, transparent);
   }
 
   & .kasten-pdf-marks {
@@ -360,7 +364,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgb(15 15 15 / 0.2);
+  color: color-mix(in srgb, black 20%, transparent);
   font-size: var(--text-28);
   font-weight: 600;
 }
@@ -373,8 +377,8 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   cursor: pointer;
 
   &:hover {
-    background: rgb(10 132 255 / 0.12);
-    box-shadow: 0 1px 0 rgb(10 132 255 / 0.7);
+    background: color-mix(in srgb, var(--mark-blue) 12%, transparent);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--mark-blue) 70%, transparent);
   }
 }
 
@@ -410,7 +414,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   }
 
   &.is-current {
-    box-shadow: 0 1.5px 0 rgb(10 132 255 / 0.8);
+    box-shadow: 0 1.5px 0 color-mix(in srgb, var(--mark-blue) 80%, transparent);
   }
 
   &.is-flashing {
@@ -422,11 +426,11 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
 .kasten-pdf-found {
   position: absolute;
   border-radius: var(--radius-xs);
-  background: rgb(255 170 40 / 0.35);
+  background: color-mix(in srgb, var(--mark-found) 35%, transparent);
 
   &.is-at {
-    background: rgb(255 130 0 / 0.6);
-    box-shadow: 0 0 0 1.5px rgb(214 96 0 / 0.9);
+    background: color-mix(in srgb, var(--mark-found) 60%, transparent);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mark-found) 80%, black);
   }
 }
 
@@ -438,7 +442,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
 @keyframes kasten-pdf-flash {
   0%,
   45% {
-    box-shadow: 0 0 0 3px rgb(10 132 255 / 0.55);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark-blue) 55%, transparent);
     filter: saturate(2);
   }
 }
@@ -490,7 +494,7 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
   }
 
   & ::selection {
-    background: rgb(10 132 255 / 0.28);
+    background: color-mix(in srgb, var(--mark-blue) 28%, transparent);
     color: transparent;
   }
 

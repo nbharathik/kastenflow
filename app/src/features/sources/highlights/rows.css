@@ -1,5 +1,7 @@
 /* A highlight's row: as tall as its quote (up to six lines), or of one
    height in a long list. */
+@layer theme, base, crepe, components, utilities;
+
 @layer components {
   .ui-row.kasten-hls-row {
     height: auto;

@@ -16,8 +16,8 @@
   user-select: none;
 
   &.selected {
-    outline: 2px solid var(--notion-accent);
-    outline-offset: -1px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
   }
 
   & [hidden] {
@@ -82,8 +82,8 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--notion-accent);
-      outline-offset: 1px;
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
     }
 
     &[aria-disabled="true"] {

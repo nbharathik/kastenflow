@@ -82,7 +82,9 @@ export function Shelf({ sources, matching }: Props) {
   const anchor = useRef<HTMLElement | null>(null);
   // Read as the view opens: a PDF read meanwhile moves to the front the next time.
   const [read, setRead] = useState(() => new Map(recentPlaces().map((p) => [p.path, p])));
-  useEffect(() => setRead(new Map(recentPlaces().map((p) => [p.path, p]))), [sources]);
+  useEffect(() => {
+    setRead(new Map(recentPlaces().map((p) => [p.path, p])));
+  }, [sources]);
   const shown = useMemo(() => [...sources].sort((a, b) => (read.get(b.path)?.at ?? 0) - (read.get(a.path)?.at ?? 0) || a.title.localeCompare(b.title)), [sources, read]);
   const rows = useMemo(() => shown.map((s) => s.path), [shown]);
   const place = (path: string) => ({ view: "highlights" as const, path });

@@ -40,7 +40,9 @@ export function ContinueReading() {
   const notes = useWorkspace((s) => s.notes);
   // Read as Home opens, and again when it comes back into view: a PDF is read elsewhere.
   const [places, setPlaces] = useState(recentPlaces);
-  useEffect(() => setPlaces(recentPlaces()), []);
+  useEffect(() => {
+    setPlaces(recentPlaces());
+  }, []);
   const known = places.length > 0;
   useEffect(() => {
     if (known && useSources.getState().list === null) void useSources.getState().loadList();

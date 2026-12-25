@@ -235,7 +235,9 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
       version: ++version.current,
     };
   }, [needles, at, read]);
-  useEffect(() => live.current.onMatches(shown), [shown]);
+  useEffect(() => {
+    live.current.onMatches(shown);
+  }, [shown]);
 
   const close = () => {
     onMatches(null);

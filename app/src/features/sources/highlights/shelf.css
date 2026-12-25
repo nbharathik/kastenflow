@@ -1,5 +1,7 @@
 /* The shelf: PDFs as plain tiles in one line that scrolls sideways when
    there are more than fit. */
+@layer theme, base, crepe, components, utilities;
+
 @layer components {
   .kasten-hls-shelf .ui-list {
     display: flex;
