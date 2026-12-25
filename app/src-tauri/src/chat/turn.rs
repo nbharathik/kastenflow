@@ -269,6 +269,7 @@ impl Turn<'_> {
                 self.checkpoint(messages, plan);
                 return Ending::failed(TOO_LONG, FailKind::TooLong);
             }
+            kasten_mcp::presence::answers(self.kasten, self.session);
             let n = meter.took_round();
             self.emit(EventKind::Round, |e| {
                 e.n = Some(n);

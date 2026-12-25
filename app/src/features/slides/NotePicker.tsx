@@ -24,7 +24,7 @@ export function NotePicker({ onPick, onClose }: { onPick(note: NoteMeta): void; 
   return (
     <div role="dialog" aria-label="Choose a page" className="mt-3 rounded-xl border border-line bg-canvas p-3 shadow-card" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="flex items-center gap-2">
-        <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent/60">
+        <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent">
           <Icon name="search" />
           <input autoFocus type="search" aria-label="Find a page" placeholder="Find the page to turn into slides" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
         </label>
@@ -38,7 +38,7 @@ export function NotePicker({ onPick, onClose }: { onPick(note: NoteMeta): void; 
         <ul className="mt-2 grid gap-0.5">
           {found.map((note) => (
             <li key={note.path}>
-              <button type="button" onClick={() => onPick(note)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-13 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/60">
+              <button type="button" onClick={() => onPick(note)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-13 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent">
                 <Icon name="page" className="size-4 text-muted" />
                 <span className="min-w-0 flex-1 truncate">{titleOf(note)}</span>
               </button>

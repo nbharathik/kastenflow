@@ -66,7 +66,7 @@ afterEach(() => {
 describe("the capture field", () => {
   it("invites a thought, or a slash for actions", () => {
     const box = setup();
-    expect(box.placeholder).toBe("Capture a thought, or type / for actions");
+    expect(box.placeholder).toBe("Write a note, or / for actions");
     expect(box.hasAttribute("data-capture-box")).toBe(true);
   });
 
@@ -74,9 +74,9 @@ describe("the capture field", () => {
     const box = setup();
     type(box, "Call the printer");
     await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
-    expect(capture).toHaveBeenCalledWith("Call the printer", [], null);
+    await waitFor(() => expect(capture).toHaveBeenCalledWith("Call the printer", [], null));
     await waitFor(() => expect(box.value).toBe(""));
-    expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Saved “Call the printer” to the Inbox"))).toBe(true);
+    expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Kept “Call the printer” in the Inbox"))).toBe(true);
   });
 
   it("starts a new line with Shift+Enter instead of saving", () => {

@@ -23,16 +23,16 @@ export function ActionBar({ card, picking, setPicking, run }: Props) {
   const reading = readingOf(card);
   const plain: [TriageAct, string, string, string][] = [
     ["move", "M", "Project", "Move to a project"],
-    ["task", "N", "Task", "Make a task that links this card"],
+    ["task", "N", "Task", "Make a task that links this note"],
     ["archive", "A", "Archive", "Keep it and take it out of the queue"],
     ["reading", "R", reading ? `Reading: ${reading}` : "Reading", "Mark Unread, Reading or Finished"],
     ["page", "P", "Page", "Make it a page, in Pages"],
     ["done", "D", "Done", "Move it to the trash"],
-    ["open", "↵", "Open", "Open the card"],
+    ["open", "↵", "Open", "Open the note"],
     ["stop", "Esc", "Stop", "Back to the list"],
   ];
   return (
-    <div role="toolbar" aria-label="What to do with this card" className="mt-4 flex flex-wrap gap-2">
+    <div role="toolbar" aria-label="What to do with this note" className="mt-4 flex flex-wrap gap-2">
       <TagAction path={card.path} hint="T" {...pick("tag")} />
       <BoardAction path={card.path} hint="B" {...pick("board")} />
       <CollectionAction card={card} hint="C" {...pick("collection")} />

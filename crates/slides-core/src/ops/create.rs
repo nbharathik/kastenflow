@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use super::Engine;
 use super::layout::{CHART_ROLE, TABLE_ROLE, placeholder_element};
 use super::util::assign_ids;
-use crate::canonical::FORMAT_VERSION;
+use crate::canonical::{FORMAT_VERSION, check_structure};
 use crate::error::{Error, Result};
 use crate::ids::{DECK, ELEMENT, IdGen, SLIDE};
 use crate::model::{
@@ -17,7 +17,7 @@ use crate::model::{
 use crate::parts::{self, PartItem};
 use crate::resize::checked;
 use crate::table_fit;
-use crate::themes::{self, samples};
+use crate::themes::{self, purposes, samples};
 
 /// What a new deck is made of.
 #[derive(Clone, Debug)]
@@ -244,6 +244,27 @@ impl Engine {
             },
             extra: Extra::new(),
         };
+        Ok(Engine::from_parts(deck, ids))
+    }
+
+    /// This deck, just made, with the empty slides of a talk for `purpose` in place of the slides it has: its
+    /// own look, page size and title, and a hint in every slot. It has nothing to undo.
+    pub fn starting_for(self, purpose: &str, seed: u64) -> Result<Engine> {
+        let purpose = purposes::by_name(purpose).ok_or_else(|| {
+            Error::bad_input("create_deck", format!("there is no purpose `{purpose}`"))
+        })?;
+        let mut deck = self.into_deck();
+        let mut ids = IdGen::new(seed);
+        deck.slides = purposes::slides(purpose, &deck.theme, &deck.title, &mut ids);
+        if deck.slides.is_empty() {
+            return Err(Error::bad_input(
+                "create_deck",
+                "the template has no layouts",
+            ));
+        }
+        // The slides a template's sections were made of are gone.
+        deck.sections.clear();
+        check_structure(&deck)?;
         Ok(Engine::from_parts(deck, ids))
     }
 }

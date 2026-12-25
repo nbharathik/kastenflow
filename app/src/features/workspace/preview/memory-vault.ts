@@ -9,6 +9,8 @@ import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/pr
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
+  AgentMode,
+  AgentsNow,
   Backlink,
   BatchChange,
   BatchRun,
@@ -45,6 +47,7 @@ import type {
   VaultStatus,
   VerifyReport,
 } from "../../../lib/vault/types";
+import { agentsIn } from "./agents-at-work";
 import { splitCapture } from "./capture-split";
 import { dayMentionsIn } from "./day-mentions";
 import { dueAt } from "../../../lib/due";
@@ -61,7 +64,7 @@ import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { similarNotes } from "./similar";
-import { checkProperties, checkViews, setList, tagFile } from "./tag-yaml";
+import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
@@ -90,7 +93,7 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
 
   async history(path: string | null, limit = 100): Promise<CommitInfo[]> {
     const entries = Object.entries(this.data.versions ?? {})
-      .filter(([p]) => path === null || p === path)
+      .filter(([p]) => path === null || p === path || p.startsWith(`${path}/`))
       .flatMap(([, list]) => [...list].reverse());
     return entries
       .sort(newestFirst)
@@ -339,7 +342,7 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     checkProperties(name, properties);
-    return this.setTagList(name, "properties", properties);
+    return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
 
   private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
@@ -358,13 +361,14 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
   }
 
   /** One list in the tag's file replaced, found by the name inside it. */
-  private setTagList(name: string, key: string, items: readonly unknown[]): TagSchema {
+  private setTagList(name: string, key: string, items: readonly unknown[] | ((yaml: string) => readonly unknown[])): TagSchema {
     const slug = slugify(name);
     if (!slug) throw new Error(`Not a tag name: “${name}”`);
     const files = (this.data.tags ??= {});
     const found = Object.entries(files).find(([path, yaml]) => parseSchema(path, yaml).name.toLowerCase() === name.toLowerCase());
     const path = found?.[0] ?? `tags/${slug}.yaml`;
-    const yaml = setList(found?.[1] ?? tagFile(name), key, items);
+    const before = found?.[1] ?? tagFile(name);
+    const yaml = setList(before, key, typeof items === "function" ? items(before) : items);
     const schema = parseSchema(path, yaml);
     files[path] = yaml;
     this.persist();
@@ -468,5 +472,27 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
       return [{ path, before: version.before !== undefined ? version.before : at > 0 ? list[at - 1]!.text : null, after: version.text }];
     }
     return [];
+  }
+
+  async agentsNow(since: number): Promise<AgentsNow> {
+    const [sessions, proposals, policy] = await Promise.all([this.sessions(200), this.proposals(), this.agentPolicy()]);
+    const pages = await this.pagesBySession();
+    const modeFor = (project: string | null): AgentMode => {
+      const own = project === null ? undefined : policy.projects[project];
+      return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
+    };
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held });
+  }
+
+  /** The pages each session changed, the latest first. */
+  private async pagesBySession(): Promise<Map<string, string[]>> {
+    const pages = new Map<string, string[]>();
+    for (const commit of await this.history(null, 500)) {
+      if (!commit.session) continue;
+      const list = pages.get(commit.session) ?? [];
+      for (const { path } of await this.commitChanges(commit.id)) if (!path.startsWith(".kasten/") && !list.includes(path)) list.push(path);
+      pages.set(commit.session, list);
+    }
+    return pages;
   }
 }

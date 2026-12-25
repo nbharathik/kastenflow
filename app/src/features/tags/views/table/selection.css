@@ -4,16 +4,19 @@
    dragged row would land. Tokens only, so light and dark follow the theme. */
 
 .kasten-table-pick {
-  flex: none;
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 18px;
   width: 14px;
   height: 14px;
-  margin: 0 -2px 0 -2px;
+  margin: 0;
   accent-color: var(--color-accent);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--motion-fast);
 
   .kasten-table-row:hover &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   .kasten-table.has-picks &,
   &:checked,
   &:indeterminate,
@@ -23,12 +26,13 @@
 }
 
 .kasten-table-grip {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 2px;
   display: grid;
-  flex: none;
   place-items: center;
   width: 14px;
   height: 20px;
-  margin: 0 -6px 0 -2px;
   border-radius: var(--radius-xs);
   color: var(--color-muted);
   cursor: grab;
@@ -56,6 +60,7 @@
 /* A picked row. */
 .kasten-table-row.is-picked {
   --row-bg: color-mix(in srgb, var(--color-accent) 8%, var(--color-canvas));
+  --row-hover: color-mix(in srgb, var(--color-accent) 12%, var(--color-canvas));
 }
 
 /* "Open" on hover: the row in the side peek. Beside the sub-item "+" when there is one. */
@@ -78,7 +83,7 @@
     color var(--motion-fast);
 
   .kasten-table-row:hover &,
-  .kasten-table-cell.is-active &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   &:focus-visible {
     opacity: 1;
   }
@@ -93,22 +98,7 @@
   }
 }
 
-/* The bar for picked rows lies over the table's own foot (New and the count, 42px): the table keeps its height, so no row
-   moves as one is ticked, and neither the last row nor the sums are ever behind it. It stays between New and the count
-   while there is room for that. */
-.kasten-tagdb-body > .kasten-table + .ui-pickbar-place {
-  height: 42px;
-  margin-top: -42px;
-  padding: 0 max(var(--space-2), min(96px, 50% - 220px));
-  align-items: flex-end;
-}
-
-/* Too narrow for one line even with icons only: the rows scroll up past the second one. */
-.kasten-table:has(+ .ui-pickbar-place > [data-tight="lines"]) > .kasten-table-scroll {
-  padding-bottom: var(--bar-pane);
-}
-
-/* A new row is being typed there: the bar goes above it. */
-.kasten-tagdb-body > .kasten-table:has(.kasten-table-new) + .ui-pickbar-place {
-  margin: -84px 0 42px;
+/* Room under the last row for the bar that lies over the table's foot, so that it never hides one. */
+.kasten-table-bar-room {
+  height: calc(var(--bar-pane) + var(--space-8));
 }

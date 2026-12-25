@@ -43,7 +43,8 @@ const bar = (path: string) => document.querySelector<HTMLElement>(`[data-bar="li
 const scroller = () => screen.getByRole("group", { name: "Timeline of notes tagged #task" });
 const today = "2026-09-30";
 
-async function open(seed: Record<string, string> = SEED, tag = "task") {
+/** Opens a tag's database and waits for the timeline, or for nothing where `named` is null. */
+async function open(seed: Record<string, string> = SEED, tag = "task", named: string | null = `Timeline of notes tagged #${tag}`) {
   vault = new MemoryVault(seed);
   useWorkspace.setState({ place: { view: "tags" }, toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
@@ -54,7 +55,7 @@ async function open(seed: Record<string, string> = SEED, tag = "task") {
       <Toasts />
     </>,
   );
-  await screen.findByRole("group", { name: `Timeline of notes tagged #${tag}` });
+  if (named) await screen.findByRole("group", { name: named });
 }
 
 /** Presses a bar (or one of its edges), carries it `pixels` sideways and lets go. */
@@ -111,6 +112,18 @@ describe("Timeline view", () => {
       await open();
       const span = viewSpan(["2026-09-28", "2026-10-12"], today, "month");
       const want = Math.max(0, xOf(today, span.from, "month") + DAY_WIDTH.month / 2 - (1000 - LABEL_W) / 2);
+      await waitFor(() => expect(scroller().scrollLeft).toBe(want));
+    } finally {
+      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    }
+  });
+
+  it("opens at the notes nearest to today when its month has none", async () => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
+    try {
+      await open({ "tags/task.yaml": TASK, "library/early.md": note("Early", "  status: Todo\n  begin: 2026-03-02\n  finish: 2026-03-06\n") });
+      const span = viewSpan(["2026-03-02", today], today, "month");
+      const want = Math.max(0, xOf("2026-03-06", span.from, "month") + DAY_WIDTH.month / 2 - (1000 - LABEL_W) / 2);
       await waitFor(() => expect(scroller().scrollLeft).toBe(want));
     } finally {
       delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
@@ -234,6 +247,8 @@ describe("Timeline view", () => {
     const openPath = vi.spyOn(useWorkspace.getState(), "openPath");
     fireEvent.keyDown(bar("review"), { key: "Enter" });
     expect(openPath).toHaveBeenCalledWith("library/review.md", "peek");
+    fireEvent.keyDown(bar("review"), { key: " " });
+    expect(openPath).toHaveBeenLastCalledWith("library/review.md", "peek-side");
   });
 
   it("gives a note without dates today as its dates, with an Undo", async () => {
@@ -253,15 +268,22 @@ describe("Timeline view", () => {
 
   it("says what to do when nothing has a date, and when there are no notes", async () => {
     await open({ "tags/task.yaml": TASK, "library/loose.md": note("Loose end", "") });
-    expect(screen.getByRole("note").textContent).toContain("Use Set dates");
+    expect(screen.getByRole("note").textContent).toContain("None of these pages has a “begin” date yet");
     cleanup();
     await open({ "tags/task.yaml": TASK });
-    expect(screen.getByRole("note").textContent).toContain("No notes yet");
+    expect(screen.getByRole("note").textContent).toContain("No pages here yet");
   });
 
-  it("says how to get a date property when the tag has none", async () => {
-    await open({ "tags/plain.yaml": "name: plain\nproperties:\n  - {key: size, type: number}\nviews:\n  - {name: Plan, type: timeline, start: size}\n" }, "plain").catch(() => {});
-    expect(await screen.findByText("Nothing to place on a timeline yet")).toBeTruthy();
+  it("adds Start and Due with one button, and one Undo takes them back", async () => {
+    await open({ "tags/plain.yaml": "name: plain\nproperties:\n  - {key: size, type: number, unit: cm}\nviews:\n  - {name: Plan, type: timeline, start: size}\n" }, "plain", null);
+    const plain = async () => (await vault.tagSchemas()).find((s) => s.name === "plain")!;
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Add Start and Due" })));
+    await waitFor(async () => expect((await plain()).properties.map((p) => p.key)).toEqual(["size", "start", "due"]));
+    await waitFor(async () => expect((await plain()).views[0]).toMatchObject({ start: "start", end: "due" }));
+    expect(await screen.findByRole("group", { name: "Timeline of notes tagged #plain" })).toBeTruthy();
+    expect((vault as unknown as { data: { tags: Record<string, string> } }).data.tags["tags/plain.yaml"]).toContain("unit: cm");
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo" })));
+    await waitFor(async () => expect((await plain()).properties.map((p) => p.key)).toEqual(["size"]));
   });
 
   it("offers Timeline among the views to add, starting it from the tag's dates", async () => {
@@ -272,15 +294,18 @@ describe("Timeline view", () => {
     expect((await saved())[2]).toEqual({ name: "Timeline", type: "timeline", start: "begin", end: "finish", scale: "month" });
   });
 
-  it("changes what the view starts at, ends at and makes lanes by, from its bar", async () => {
+  it("changes what the view starts at, ends at and makes lanes by, from the bar's More", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Lanes by: status" }));
-    await act(async () => fireEvent.click(await screen.findByRole("option", { name: "No lanes" })));
+    const choose = async (label: string, inside: string) => {
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "More" })));
+      await act(async () => fireEvent.click(await screen.findByText(label)));
+      await act(async () => fireEvent.click(within(await screen.findByRole("menu", { name: label })).getByText(inside)));
+    };
+    await choose("Lanes by", "No lanes");
     await waitFor(async () => expect(await plan()).toEqual({ name: "Plan", type: "timeline", start: "begin", end: "finish", scale: "month" }));
     expect(screen.queryByText("Todo")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Ends at: finish" }));
-    await act(async () => fireEvent.click(await screen.findByRole("option", { name: "No end (markers)" })));
+    await choose("Ends at", "No end (markers)");
     await waitFor(() => expect(bar("design").dataset.kind).toBe("point"));
     expect(await plan()).toEqual({ name: "Plan", type: "timeline", start: "begin", scale: "month" });
   });

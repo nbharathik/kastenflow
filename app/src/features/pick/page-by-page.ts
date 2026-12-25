@@ -1,0 +1,60 @@
+// What a batch cannot carry: Duplicate and Trash. They go page by page through
+// the vault client or the store (every change is still an ordinary core op,
+// one commit each), give one notice for all, and one Undo that takes every one
+// back. A page that fails is left out and counted.
+
+import type { NoteFile, NoteMeta } from "../../lib/vault/types";
+import { counted, type BulkDeps, type Done } from "../library/bulk";
+import { titleOf } from "../workspace/names";
+import { useWorkspace } from "../workspace/store";
+import { untouched } from "../workspace/undo";
+import { insist, undoMany } from "../workspace/undo-many";
+
+export function bulkDeps(noun: string, progress?: (done: number, total: number) => void): BulkDeps | null {
+  const workspace = useWorkspace.getState();
+  if (!workspace.client) return null;
+  return {
+    client: workspace.client,
+    notes: () => useWorkspace.getState().notes,
+    noteChanged: workspace.noteChanged,
+    refresh: workspace.refresh,
+    move: (path, project) => workspace.move(path, project, true),
+    trash: (path) => workspace.trash(path, true),
+    progress,
+    noun,
+  };
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** Makes a copy of each page beside it; Undo moves the copies to the trash. */
+export async function duplicateRows(deps: BulkDeps, rows: readonly NoteMeta[]): Promise<Done> {
+  const copies: NoteFile[] = [];
+  const copied: string[] = [];
+  const failed: string[] = [];
+  for (const [i, row] of rows.entries()) {
+    try {
+      copies.push(await deps.client.duplicate(row.path));
+      copied.push(row.path);
+    } catch (err) {
+      failed.push(err instanceof Error ? err.message : String(err));
+    }
+    deps.progress?.(i + 1, rows.length);
+  }
+  await deps.refresh();
+  const first = rows.length === 1 && copies.length === 1 ? titleOf(rows[0]!) : null;
+  const tail = failed.length > 0 ? ` (${failed.length} failed: ${failed[0]})` : "";
+  return {
+    text: `${first ? `Made a copy of “${first}”` : `Made ${plural(copies.length, "copy", "copies")} of ${counted(copied, deps.noun ?? "page")}`}${tail}`,
+    undo:
+      copies.length > 0
+        ? undoMany(copies, {
+            name: (copy) => titleOf(copy.meta),
+            back: async (copy) => (await untouched(copy, deps.client)) && insist((say) => useWorkspace.getState().trash(copy.meta.path, true, say)),
+            did: "moved to the trash",
+            gone: "was changed since",
+            then: deps.refresh,
+          })
+        : undefined,
+  };
+}

@@ -1,0 +1,40 @@
+/* The row under a field that takes a thought: small chips on one line that wraps. */
+.kasten-thought-row,
+.kasten-thought-list {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.kasten-thought-row {
+  animation: kasten-fade var(--motion-fast) var(--ease-standard);
+}
+.kasten-thought-name {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-thought-option {
+  display: inline-flex;
+  height: var(--control-sm);
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  cursor: pointer;
+}
+.kasten-thought-option:hover {
+  background: var(--color-hover);
+}
+.kasten-thought-option.is-active {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.kasten-thought-key {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}

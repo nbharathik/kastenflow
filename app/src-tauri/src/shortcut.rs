@@ -121,7 +121,7 @@ pub fn start(app: &AppHandle) {
         return;
     }
     if let Err(problem) = take(app, &chosen(app)) {
-        eprintln!("Quick capture has no shortcut: {problem}");
+        eprintln!("Quick note has no shortcut: {problem}");
     }
 }
 

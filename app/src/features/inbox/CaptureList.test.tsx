@@ -91,11 +91,11 @@ describe("picking several captures", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Pick First thought" }));
     row("Third thought").focus();
     fireEvent.keyDown(document.activeElement!, { key: "x" });
-    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
-    expect(bar.textContent).toContain("2 cards picked");
+    const bar = screen.getByRole("toolbar", { name: "Picked notes" });
+    expect(bar.textContent).toContain("2 notes picked");
     fireEvent.click(within(bar).getByRole("button", { name: "Move to a project" }));
     await act(async () => fireEvent.click(await screen.findByRole("option", { name: /Pottery/ })));
-    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Picked notes" })).toBeNull());
     const moved = (await vault.list()).filter((n) => n.project === "pottery" && n.kind === "card").map((n) => n.title);
     expect(moved.sort()).toEqual(["First thought", "Third thought"]);
     expect(screen.getByText("Second thought")).toBeTruthy();
@@ -104,9 +104,9 @@ describe("picking several captures", () => {
   it("Escape stops picking", async () => {
     await start();
     fireEvent.click(screen.getByRole("checkbox", { name: "Pick First thought" }));
-    expect(screen.getByRole("toolbar", { name: "Picked cards" })).toBeTruthy();
+    expect(screen.getByRole("toolbar", { name: "Picked notes" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked notes" })).toBeNull();
   });
 });
 
@@ -116,6 +116,6 @@ describe("triage", () => {
     vault = new MemoryVault({ "inbox/long.md": card("A long thought", long, "2026-09-20T09:00:00Z") });
     useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
     render(<Triage cards={inboxCards(await vault.list())} onExit={() => {}} />);
-    await waitFor(() => expect(screen.getByRole("region", { name: "The whole card" }).textContent).toContain("Line 80 of a long thought."));
+    await waitFor(() => expect(screen.getByRole("region", { name: "The whole note" }).textContent).toContain("Line 80 of a long thought."));
   });
 });

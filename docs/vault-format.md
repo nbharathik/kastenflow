@@ -74,7 +74,7 @@ ai:
 
 ```
 My notes/
-  inbox/                         quick captures, one card per file
+  inbox/                         quick notes, one file each
   journal/2026/2026-09-25.md     one page per day, made when you write in it
   projects/
     photo-organiser/
@@ -177,6 +177,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
 | ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
@@ -225,6 +226,27 @@ Third column.
 - `<!-- columns -->` opens the block, `<!-- column -->` starts the next column and `<!-- /columns -->` closes it. An opener may carry a ratio, `columns 30/70`, as whole numbers that give the widths in percent; without one the columns are equal. A ratio that is not whole numbers separated by slashes (for example `wide` or `0.4/0.6`) does not make columns.
 - Markers are recognised only when they stand alone at the top level of the page. Inside a code block, a list, a quote, a larger HTML block, or inside another columns block they are plain comments and show as written. A block with a missing closer and a stray marker are not columns.
 - The spacing, capital letters and trailing spaces you write in a marker are kept. When a column is edited, only that column's text is rewritten.
+
+### Views of pages
+
+A fixed list of pages can be shown as a list, a table, a gallery or a board. In the file it is an ordinary list of links between two HTML comments, so any other Markdown program shows the list:
+
+```markdown
+<!-- view gallery {"name":"Reading","card_size":"large"} -->
+
+- [[Page one]]
+- [[projects/trip/pages/plan.md|Plan]] words beside a link are kept
+
+<!-- /view -->
+```
+
+- The word after `view` is the kind: `list`, `table`, `gallery` or `kanban` (`board` is read as `kanban`). Any other word is a plain comment.
+- The settings are one JSON object after the kind, on the same line, and are left out when there are none. They have the keys of a tag's view (`columns`, `sort`, `filter`, `group_by`, `widths`, `card_preview` and so on), a `name` that is only a heading, and `properties` for choices kept with the view, written as in a tag's file: `"properties":[{"key":"status","type":"select","options":["Todo","Doing","Done"]}]`. Keys the app does not know are kept.
+- Characters that would end the comment or read as a link are written as JSON escapes: `--` as `\u002d\u002d`, `>` as `\u003e`, `[[` as `\u005b[`.
+- Between the comments stands one bullet list (`-`, `*` or `+`) whose items each begin with a `[[link]]`, or nothing. With anything else in it, the comments and the list are ordinary blocks. Lines indented under an item belong to it.
+- The order of the links is the order of the pages, unless the view has a `sort`. The links follow a rename or a move like any other link. A link whose page is in the trash stays, and its page shows again when it is restored.
+- A view stands at the top level of a page, or in a column, a toggle or a callout. In a list, a quote or a code block it is not a view.
+- The pages themselves say nothing of it: no tag, no property. Changing a view rewrites only the settings or the links that changed; every other byte stays.
 
 ## Tags and properties
 
@@ -365,7 +387,7 @@ KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_a
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
-**Triage and reviews** use ordinary properties and pages. A card put off in triage carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the triage queue until that day and is otherwise untouched. A capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
+**Sorting the Inbox and reviews** use ordinary properties and pages. A note put off while sorting carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the notes to sort until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
 A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 

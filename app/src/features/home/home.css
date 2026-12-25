@@ -89,6 +89,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.kasten-home-capture-row {
+  margin-top: 6px;
+}
 .kasten-home-capture-hint {
   display: inline-flex;
   flex: none;

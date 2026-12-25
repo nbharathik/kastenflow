@@ -19,10 +19,9 @@ interface NoDatesProps {
 export const NoDates = memo(function NoDates({ items, canSet, startKey, onSet, onOpen }: NoDatesProps) {
   return (
     <aside className="kasten-tl-nodates" aria-label="No dates">
-      <h2>
-        No dates <span className="text-muted">{items.length.toLocaleString()}</span>
+      <h2 title={canSet ? `These have no “${startKey}” date yet` : `“${startKey}” is worked out from other properties, and gives these no date`}>
+        No dates <span className="kasten-tl-count">{items.length.toLocaleString()}</span>
       </h2>
-      <p>{canSet ? `These have no “${startKey}” date, so they are not on the timeline.` : `These have no “${startKey}” date, which is worked out from other properties, so they are not on the timeline.`}</p>
       <ul>
         {items.map((item) => (
           <li key={item.id}>

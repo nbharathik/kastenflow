@@ -172,6 +172,23 @@ describe("views that were added", () => {
     expect(await screen.findByRole("tab", { name: "Gallery" })).toBeTruthy();
   });
 
+  it("take a filter from the bar and save it", async () => {
+    await open();
+    await add("Table");
+    await screen.findByRole("tab", { name: "Table" });
+    const panel = screen.getByRole("tabpanel");
+    fireEvent.click(await within(panel).findByRole("button", { name: "Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Property:/ }));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Property" })).getByRole("option", { name: "Tags" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Condition:/ }));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Condition" })).getByRole("option", { name: "contains" }));
+    fireEvent.change(screen.getByLabelText("Value"), { target: { value: "paper" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    await waitFor(async () => expect(await projectText()).toContain("paper"));
+    expect((await views())[0]!.filter).toEqual([{ key: "tags", op: "contains", value: "paper" }]);
+    expect(within(panel).getByText("Tags contains paper")).toBeTruthy();
+  });
+
   it("can be renamed and duplicated, and deleted with an Undo", async () => {
     await open();
     await add("Table");

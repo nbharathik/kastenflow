@@ -47,7 +47,7 @@ describe("the two panes", () => {
       "AI",
       "AI agents",
       "Keyboard shortcuts",
-      "Capture and notifications",
+      "Quick note and notifications",
       "Backup and sync",
       "Vault",
       "Privacy and safety",
