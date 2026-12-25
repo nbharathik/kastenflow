@@ -77,6 +77,20 @@ describe("preview vault", () => {
     expect((await v.restore(trashed)).meta.path).toBe("library/a.md");
   });
 
+  it("searches by the filters and phrases of the search box, as the core does", async () => {
+    const v = vault({
+      "library/a.md": "---\ntitle: A\ntags: [idea]\ncreated: 2026-09-23T23:30:00-07:00\n---\nFirst steps in the snow\n",
+      "library/b.md": "---\ntitle: B\ncreated: 2026-09-24T09:00:00+02:00\n---\nSteps, first of all\n",
+    });
+    const found = async (query: string) => (await v.search(query)).map((hit) => hit.title).sort();
+    expect(await found('"first steps"')).toEqual(["A"]);
+    expect(await found("steps first")).toEqual(["A", "B"]);
+    expect(await found("#idea snow")).toEqual(["A"]);
+    // The day it was where it was written.
+    expect(await found("created:2026-09-23..2026-09-23")).toEqual(["A"]);
+    expect(await found("after:2026-09-23")).toEqual(["B"]);
+  });
+
   it("keeps its notes in the given storage", async () => {
     let saved: string | null = null;
     const storage = { load: () => saved, save: (data: string) => void (saved = data) };
