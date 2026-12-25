@@ -38,11 +38,11 @@ export async function naturalSize(session: EditorSession, image: HostImage): Pro
   return (url ? await measure(url) : null) ?? FALLBACK_SIZE;
 }
 
-/** The alt text a placed picture starts with: its caption's first line, else its name without the extension. */
+/** The alt text a placed picture starts with: its caption's first line. Its file's name is no description. */
 export function altOf(image: HostImage): string {
   const caption = image.caption?.split("\n")[0]?.trim();
-  if (caption) return caption.length > 140 ? `${caption.slice(0, 139)}…` : caption;
-  return image.name.replace(/\.[^.]+$/, "");
+  if (!caption) return "";
+  return caption.length > 140 ? `${caption.slice(0, 139)}…` : caption;
 }
 
 /** The picture as `insertPictures` takes it. */

@@ -177,6 +177,20 @@ unknown: Thing
     expect(what).toEqual(["Pictures that are not in the vault (2)", "Hidden comments (3)", "A widget that cannot be read"]);
   });
 
+  it("is not in a picture's words when only its file was called so, or in an address on this computer", async () => {
+    const files = ["assets/pasted-1.png", "assets/my-secret-name.png"];
+    const body = `![Screenshot 2026-12-01 at secret 10.33.22.png](../../../assets/pasted-1.png) and ![My Secret Name](../../../assets/my-secret-name.png)
+
+![My Secret Name.png](../../../assets/my-secret-name.png "My Secret Name.png")
+
+[![](file:///C:/Users/secret/a.png)](https://example.com/a)
+
+[![](C:\\Users\\secret\\b.png)](https://example.com/b) [](file:///C:/Users/secret/c.txt) ![](file:///C:/Users/secret/d.png)`;
+    const site = await buildSite(one(body), around({ files, readAsset: () => Promise.resolve(PNG) }));
+    expect(all(site)).not.toMatch(/secret/i);
+    expect(site.dropped.map((d) => d.what)).toContain("Pictures that are not in the vault (3)");
+  });
+
   it("is told of in the preview: what became plain text, and what was left out", async () => {
     const site = await buildSite(one(SECRETS), around());
     expect(site.plain.map((p) => p.words)).toEqual(["merger-plan", "the plan", "merger-three", "note", "paper", "x", "run"]);
@@ -195,6 +209,13 @@ unknown: Thing
     expect(new Set(ids).size).toBe(ids.length);
     expect(all(site)).not.toContain("hush");
   });
+});
+
+it("keeps a picture that is a link and stands alone in its paragraph", async () => {
+  const site = await buildSite(one("[![A boat](../../../assets/wide.png)](https://example.com/a)"), around());
+  const link = read(textOf(site, "trip-plan/index.html")).querySelector(".body a");
+  expect(link?.getAttribute("href")).toBe("https://example.com/a");
+  expect(link?.querySelector("img")?.alt).toBe("A boat");
 });
 
 describe("links", () => {

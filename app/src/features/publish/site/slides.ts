@@ -3,14 +3,17 @@
 // notes and the comments are never drawn and never read.
 
 import { DeckEngine, loadSlides, type Element, type Slide } from "@kasten-slides/wasm";
-import { slidePictures, slideTitle } from "@kasten-slides/react/render-host";
+import { slidePictures } from "@kasten-slides/react/render-host";
+
+import { described } from "./described";
 
 export interface DrawnSlide {
   /** Its place among the slides that are shown, from 1. */
   number: number;
   png: Uint8Array;
+  /** What its author calls it for people who cannot see it. */
   title: string;
-  /** The words on it, a paragraph each. */
+  /** The words that can be seen on it, a paragraph each. */
   text: string[];
 }
 
@@ -30,49 +33,105 @@ export async function drawSlides(file: Uint8Array, readAsset: (path: string) => 
     );
     return pictures.flatMap(({ number, bytes }) => {
       const slide = shown[number - 1];
-      return slide ? [{ number, png: bytes, title: slide.access?.title || slideTitle(slide), text: wordsOn(slide, deck.size) }] : [];
+      return slide ? [{ number, png: bytes, title: slide.access?.title?.trim() ?? "", text: wordsOn(slide, deck.size) }] : [];
     });
   } finally {
     engine.dispose();
   }
 }
 
-/** The words of a slide in the order they are read; what lies beside the slide is not seen, so it is not told. */
-export function wordsOn(slide: Slide, size: { w: number; h: number }): string[] {
-  const steps = slide.steps ?? 0;
+/** The words of a slide in the order they are read; what nobody sees on its picture is not told. */
+export function wordsOn(slide: Slide, size: Size): string[] {
+  const visible = visibleOn(slide, size);
   const order = new Map((slide.access?.readingOrder ?? []).map((id, i) => [id, i]));
   const at = (e: Element) => order.get(e.id) ?? order.size;
   const top = (e: Element) => ("y" in e ? (e.y ?? 0) : 0);
   const isTitle = (e: Element) => (e.placeholder === "title" ? 0 : 1);
-  return slide.elements
-    .filter((e) => seen(e, size) && stays(e, steps))
-    .sort((a, b) => at(a) - at(b) || isTitle(a) - isTitle(b) || top(a) - top(b))
-    .flatMap((e) => wordsOf(e, steps));
+  return [...slide.elements].sort((a, b) => at(a) - at(b) || isTitle(a) - isTitle(b) || top(a) - top(b)).flatMap((e) => wordsOf(e, visible));
 }
 
-/** Whether an element is there when the slide ends, which is how it is drawn: what was hidden at its last change is not. */
-function stays(element: Element, steps: number): boolean {
+type Size = { w: number; h: number };
+type Box = { x: number; y: number; w: number; h: number };
+/** An element that is no group, as strong as it and the groups around it are drawn. */
+type Layer = { element: Element; opacity: number };
+
+/** How a step leaves an element when the slide ends, which is how it is drawn. */
+function lastState(element: Element, steps: number): string {
   const last = Object.entries(element.stepStates ?? {})
     .filter(([step]) => Number(step) <= steps)
     .sort(([a], [b]) => Number(a) - Number(b))
     .pop();
-  return last?.[1] !== "hidden";
+  return last?.[1] ?? "normal";
 }
 
-/** Without a place of its own an element stands where its layout says. */
-function seen({ x, y, w, h }: Element, size: { w: number; h: number }): boolean {
-  if (typeof x !== "number" || typeof y !== "number") return true;
-  return x < size.w && y < size.h && x + (w ?? 0) >= 0 && y + (h ?? 0) >= 0;
+/** What is drawn, from the back to the front. */
+function layers(elements: readonly Element[], steps: number, around = 1): Layer[] {
+  return elements.flatMap((element) => {
+    const state = lastState(element, steps);
+    const opacity = state === "hidden" ? 0 : around * (element.style?.opacity ?? 1) * (state === "dimmed" ? 0.5 : 1);
+    return element.type === "group" ? layers(element.children, steps, opacity) : [{ element, opacity }];
+  });
+}
+
+/** The elements of which something can be seen: not clear, on the slide, and not wholly under something that lets nothing through. */
+function visibleOn(slide: Slide, size: Size): Set<Element> {
+  const drawn = layers(slide.elements, slide.steps ?? 0);
+  const covers = drawn.map(coverOf);
+  return new Set(
+    drawn
+      .filter(({ element, opacity }, i) => {
+        if (opacity < 0.01) return false;
+        const box = boxOf(element);
+        if (!box) return true;
+        const on = box.x < size.w && box.y < size.h && box.x + box.w >= 0 && box.y + box.h >= 0;
+        return on && !covers.some((cover, at) => at > i && cover && holds(cover, box));
+      })
+      .map(({ element }) => element),
+  );
+}
+
+const holds = (a: Box, b: Box) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+
+/** Where an element stands, turned as it is. Without a place of its own it stands where its layout says, which is not known here. */
+function boxOf({ x, y, w, h, rotation }: Element): Box | null {
+  if (typeof x !== "number" || typeof y !== "number") return null;
+  const [wide, high] = [w ?? 0, h ?? 0];
+  const turn = ((rotation ?? 0) * Math.PI) / 180;
+  if (turn === 0) return { x, y, w: wide, h: high };
+  const [sin, cos] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
+  const [across, down] = [wide * cos + high * sin, wide * sin + high * cos];
+  return { x: x + (wide - across) / 2, y: y + (high - down) / 2, w: across, h: down };
+}
+
+/** The part of the slide of which an element hides all that is under it: a filled box that is solid and stands straight. */
+function coverOf({ element, opacity }: Layer): Box | null {
+  const box = boxOf(element);
+  const style = element.style;
+  const solid = (alpha: number | null | undefined) => (alpha ?? 1) > 0.99;
+  const isBox = element.type === "text" || (element.type === "shape" && (element.shape === "rect" || element.shape === "roundRect"));
+  if (!box || !isBox || !solid(opacity) || (element.rotation ?? 0) % 360 !== 0 || !style?.fill || !solid(style.fill.alpha)) return null;
+  if (style.gradient && !style.gradient.stops.every((stop) => solid(stop.alpha))) return null;
+  // An empty slot is not drawn.
+  if (element.placeholder && paragraphs(element).length === 0) return null;
+  const radius = style.radius ?? (element.type === "shape" && element.shape === "roundRect" ? Math.min(box.w, box.h) / 6 : 0);
+  const corner = Math.min(radius, box.w / 2, box.h / 2) * 0.3;
+  return { x: box.x + corner, y: box.y + corner, w: box.w - 2 * corner, h: box.h - 2 * corner };
 }
 
 /** What a part of an element holds that is not drawn as words. */
 const SILENT = new Set(["style", "stepStates", "stepFx", "source", "name", "link", "alt"]);
 
-function wordsOf(element: Element, steps: number): string[] {
+/** The description the editor gives the picture of a diagram, with the diagram's name. */
+const OF_DIAGRAM = /^Diagram: /;
+
+function wordsOf(element: Element, visible: ReadonlySet<Element>): string[] {
+  if (element.type === "group") return element.children.flatMap((e) => wordsOf(e, visible));
+  if (!visible.has(element)) return [];
   if (element.type === "code") return element.code.split("\n").filter((line) => line.trim());
-  if (element.type === "group") return element.children.filter((e) => stays(e, steps)).flatMap((e) => wordsOf(e, steps));
   const lines = paragraphs(element);
-  return lines.length > 0 ? lines : element.alt?.trim() ? [element.alt.trim()] : [];
+  if (lines.length > 0) return lines;
+  const alt = described(element.alt ?? "", "src" in element && typeof element.src === "string" ? element.src : "");
+  return alt ? [OF_DIAGRAM.test(alt) ? "Diagram" : alt] : [];
 }
 
 function paragraphs(value: unknown): string[] {

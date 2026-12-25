@@ -125,6 +125,8 @@ describe("dropping on the slide", () => {
     await waitFor(() => expect(imagesOf(kit.session)).toHaveLength(1));
     const [placed] = imagesOf(kit.session);
     expect(placed!.src).toBe("assets/Logo.png");
+    // What a file is called is no description of the picture.
+    expect(placed!.alt || "").toBe("");
     const centre = { x: (placed!.x ?? 0) + (placed!.w ?? 0) / 2, y: (placed!.y ?? 0) + (placed!.h ?? 0) / 2 };
     expect(Math.abs(centre.x - 300)).toBeLessThanOrEqual(2);
     expect(Math.abs(centre.y - 200)).toBeLessThanOrEqual(2);

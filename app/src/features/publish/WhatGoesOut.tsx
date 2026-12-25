@@ -65,6 +65,18 @@ export function WhatGoesOut({ ready, choices, shown, busy, onShow, onChoose }: P
           <p className="text-muted">Their own names stay here, and so do the place, time and camera a photo holds.</p>
         </Disclosure>
       )}
+      {build.slides.length > 0 && (
+        <Disclosure title={`The words on ${plural(build.slides.length, "slide")}`}>
+          <ul className="kasten-publish-lines">
+            {build.slides.map((slide) => (
+              <li key={slide.number}>
+                {slide.text.join(" · ")} <span className="text-muted">on slide {slide.number}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted">They go out as text too, for search and for people who cannot see the pictures.</p>
+        </Disclosure>
+      )}
       {build.plain.length > 0 && (
         <Disclosure title={`${plural(build.plain.length, "link")} will be plain text`}>
           <ul className="kasten-publish-lines">

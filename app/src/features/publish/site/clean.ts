@@ -5,6 +5,7 @@
 
 import { plainText, siteOf, type Block, type Inline, type Item, type Page, type Picture, type Target } from "@kastenflow/web-viewer/render";
 
+import { caption, described } from "./described";
 import { lastPart } from "./resolve";
 
 export interface Cleaned {
@@ -53,31 +54,6 @@ export function picturesIn(page: Page): Set<string> {
 function pictureOfFile(target: Target): string | null {
   if (target.to !== "file" || !target.path) return null;
   return target.kind === "picture" ? target.path : target.kind === "diagram" ? `${target.path}.svg` : null;
-}
-
-const nameOf = (path: string) => (path.split("/").pop() ?? path).toLowerCase();
-
-/** Letters and digits only, as a file's name keeps them when it comes into the vault. */
-const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-/** A file's name is cut when it comes into the vault; one shorter than this was not. */
-const CUT_FROM = 40;
-
-/** Words under a picture, unless they are only the name of its file or the size the editor keeps there. */
-function described(alt: string, path: string): string {
-  const words = alt.trim();
-  const name = nameOf(path);
-  const isName = [name, name.replace(/\.[^.]+$/, ""), name.replace(/(?:\.[^.]+){1,2}$/, "")].includes(words.toLowerCase());
-  return isName || /^\d+(?:\.\d+)?(?:x\d+)?$/.test(words) || /^\S+\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i.test(words) ? "" : words;
-}
-
-/** The description that is not seen on the page, so a file's name in it would go out unnoticed: also the name the file had before it came into the vault ("Scan of Sam" for `scan-of-sam-2.png`). */
-function unseen(alt: string, path: string): string {
-  const words = described(alt, path);
-  const stem = nameOf(path).replace(/(?:\.drawio)?\.[^.]+$/, "");
-  const said = letters(words);
-  if (/\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i.test(words)) return "";
-  const names = [letters(stem), letters(stem.replace(/-\d+$/, ""))].filter(Boolean);
-  return names.some((name) => said === name || (name.length >= CUT_FROM && said.startsWith(name))) ? "" : words;
 }
 
 /** A formula without its comments (`% …`), which nobody sees in the page. */
@@ -199,8 +175,8 @@ export function clean(page: Page, ask: Asked): Cleaned {
         if (!shown) return [];
         const path = shown.from === "vault" ? shown.path : "";
         const { title, ...rest } = node;
-        const words = described(title ?? "", path);
-        return [{ ...rest, picture: shown, alt: unseen(node.alt, path), ...(words ? { title: words } : {}) }];
+        const words = caption(title ?? "", path);
+        return [{ ...rest, picture: shown, alt: described(node.alt, path), ...(words ? { title: words } : {}) }];
       }
       case "math":
         return [{ ...node, tex: formula(node.tex) }];
@@ -219,7 +195,7 @@ export function clean(page: Page, ask: Asked): Cleaned {
   }
 
   function altOf(target: Target, label: string, path: string): string {
-    const own = target.to === "file" && label === target.title ? "" : unseen(label, path);
+    const own = target.to === "file" && label === target.title ? "" : described(label, path);
     return own || (target.to === "file" && target.kind === "diagram" ? "Diagram" : "");
   }
 
@@ -232,7 +208,7 @@ export function clean(page: Page, ask: Asked): Cleaned {
       case "paragraph": {
         const children = inline(node.children);
         // An empty line the person left stays; one that is empty now goes.
-        return node.children.length > 0 && !plainText(children).trim() && !children.some((c) => c.type === "picture" || c.type === "footnote") ? [] : [{ ...node, children: trimmed(children) }];
+        return node.children.length > 0 && !plainText(children).trim() && !children.some(shows) ? [] : [{ ...node, children: trimmed(children) }];
       }
       case "heading": {
         const children = trimmed(inline(node.children));
@@ -271,7 +247,7 @@ export function clean(page: Page, ask: Asked): Cleaned {
         const shown = picture(node.picture);
         if (!shown) return [];
         const path = shown.from === "vault" ? shown.path : "";
-        return [{ ...node, picture: shown, alt: unseen(node.alt, path), caption: described(node.caption, path) }];
+        return [{ ...node, picture: shown, alt: described(node.alt, path), caption: caption(node.caption, path) }];
       }
       case "math":
         return [{ ...node, tex: formula(node.tex) }];
@@ -287,6 +263,11 @@ export function clean(page: Page, ask: Asked): Cleaned {
         return [node];
     }
   }
+}
+
+/** Whether something without words is still seen: a picture, also one that is a link, or a footnote's number. */
+function shows(node: Inline): boolean {
+  return node.type === "picture" || node.type === "footnote" || ("children" in node && node.children.some(shows));
 }
 
 /** What a link reads that has no words of its own. */

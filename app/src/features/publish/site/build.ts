@@ -47,6 +47,8 @@ export interface SiteBuild {
   files: SiteFile[];
   pages: { path: string; title: string; /** From the site's root, ending in a slash. */ address: string; page: PublishedPage }[];
   pictures: { /** Its path in the vault, or what it is in words. */ from: string; file: string; /** Titles of the pages that show it. */ on: string[] }[];
+  /** The words that go out as text beside the picture of a deck's slide. */
+  slides: { number: number; text: string[] }[];
   /** Links that become plain text, since what they lead to is not published. */
   plain: { page: string; words: string }[];
   /** What is left out of a page, in plain words. */
@@ -78,6 +80,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
   const tree = source.kind === "deck" ? null : treeOf(source.pages, address);
   const plain: SiteBuild["plain"] = [];
   const dropped: SiteBuild["dropped"] = [];
+  const told: SiteBuild["slides"] = [];
 
   const documents = source.kind === "deck" ? await deckPages() : await notePages();
   const { files: shared, inline } = await look();
@@ -96,6 +99,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
       return { path, title, address: address(page), page: { path, id, title, slug, mark } };
     }),
     pictures: [...pictures.all.values()].map(({ from, file, on }) => ({ from, file: file.path, on })),
+    slides: told,
     plain,
     dropped,
     preview: (at) => {
@@ -132,6 +136,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
     const slides = await draw.slides(await around.readAsset(page.path), around.readAsset);
     const shown: { slide: DrawnSlide; picture: SitePicture }[] = [];
     for (const slide of slides) shown.push({ slide, picture: pictures.add(await drawn(source.slug, slide.png), `Slide ${slide.number}`, page.title) });
+    told.push(...slides.map(({ number, title, text }) => ({ number, text: text.length > 0 ? text : title ? [title] : [] })).filter((slide) => slide.text.length > 0));
     const body = shown.map(({ slide, picture }, i) => slideHtml(slide, picture, relative(address(page), picture.file.path), i === 0)).join("\n");
     const words = slides.flatMap((s) => s.text).join(" ").replace(/\s+/g, " ");
     return [{ ...(await frame(page, shown[0]?.picture ?? null, languageOf(words))), wide: true, outline: [], description: shortened(words, 180), body }];
@@ -276,7 +281,8 @@ function headingsOf(page: Page | undefined): Map<string, string> {
 }
 
 function slideHtml(slide: DrawnSlide, picture: SitePicture, src: string, first: boolean): string {
-  const alt = shortened(`Slide ${slide.number}: ${slide.text.join(". ").replace(/\s+/g, " ") || slide.title}`, LONGEST_ALT);
+  const says = slide.text.join(". ").replace(/\s+/g, " ") || slide.title;
+  const alt = shortened(`Slide ${slide.number}${says ? `: ${says}` : ""}`, LONGEST_ALT);
   const size = picture.size ? ` width="${Math.round(picture.size.w)}" height="${Math.round(picture.size.h)}"` : "";
   const words = slide.text.length > 0 ? `<details><summary>Text of this slide</summary>${slide.text.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</details>` : "";
   return `<section class="slide"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${size}${first ? "" : ' loading="lazy"'}>${words}</section>`;

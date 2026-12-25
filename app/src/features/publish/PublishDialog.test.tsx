@@ -18,6 +18,7 @@ const BUILD: SiteBuild = {
   files: FILES,
   pages: [{ path: PAGE.path, title: "Alpha", address: "alpha/", page: PAGE }],
   pictures: [],
+  slides: [],
   plain: [{ page: "Alpha", words: "Secret" }],
   dropped: [],
   preview: () => "<p>Hello</p>",
