@@ -1,0 +1,35 @@
+/* The open button on what is under the pointer or the focus (OpenButtonHost.tsx). It lies over the window and moves nothing in it. */
+.kasten-open-button {
+  position: fixed;
+  z-index: var(--z-overlay);
+  display: flex;
+  box-sizing: border-box;
+  width: 42px;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  color: var(--color-muted);
+  animation: kasten-fade var(--motion-fast) var(--ease-standard);
+}
+.kasten-open-button > button {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  outline-offset: -2px;
+}
+.kasten-open-button > .is-main {
+  width: 24px;
+}
+.kasten-open-button > .is-more {
+  width: 16px;
+  border-left: 1px solid var(--color-line);
+}
+.kasten-open-button > button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-open-button > button:active {
+  background: var(--color-selected);
+}

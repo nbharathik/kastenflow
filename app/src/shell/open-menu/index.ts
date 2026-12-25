@@ -1,6 +1,7 @@
 // The Open menu, for every surface that lists something to open.
 //
 //   <a {...openMenuHandlers(place)}>   right-click shows the menu, middle-click opens a tab
+//                                      and says what it opens (`data-opens`)
 //   showOpenMenu(event, place)         the same from a handler of your own
 //
 // `place` is what `openPath` takes (a vault path) or what `go` takes (a
@@ -9,7 +10,7 @@
 import type { MouseEvent } from "react";
 
 import { useOpenMenu, type OpenTarget } from "./store";
-import { openAs } from "./target";
+import { openAs, pathOf } from "./target";
 
 export type { OpenTarget } from "./store";
 export { copyLink, linkText, openItems } from "./items";
@@ -21,11 +22,17 @@ export function showOpenMenu(event: { clientX: number; clientY: number; preventD
   useOpenMenu.getState().show(event.clientX, event.clientY, target);
 }
 
+/** The kinds of file that open as something of their own. */
+const OPENS = /\.(md|canvas|pdf|deck|drawio)$/i;
+
 /** Props for any element that stands for something to open: right-click
  * shows the Open menu, middle-click opens it in a new tab. Spread them on
- * the element next to its own click handler. */
+ * the element next to its own click handler. `data-opens` names the file it
+ * opens: the open button finds it by that, and a peek what comes next. */
 export function openMenuHandlers(target: OpenTarget) {
+  const path = pathOf(target);
   return {
+    "data-opens": path && !path.startsWith("#") && OPENS.test(path) ? path : undefined,
     onContextMenu: (event: MouseEvent) => showOpenMenu(event, target),
     onAuxClick: (event: MouseEvent) => {
       if (event.button !== 1) return;
