@@ -323,6 +323,8 @@ impl Store for FolderStore {
         let options = ImportOptions {
             seed: self.entropy(),
             title: title.map(str::to_owned).or(stem),
+            // As the editor reads them: a chart can be drawn and changed, an object kept as it was cannot.
+            native_charts: true,
             ..ImportOptions::default()
         };
         let made = import(&bytes, &options).map_err(|e| {
