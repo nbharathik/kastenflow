@@ -9,6 +9,7 @@ vi.mock("../../../../lib/api", async (importOriginal) => ({
 
 import { openUrl } from "../../../../lib/api";
 
+import { useChat } from "../../../chat/store";
 import { resetChat, scriptedChat, LOCAL, type Scripted } from "../../../chat/test-kit";
 import { AIProviders } from "./AIProviders";
 
@@ -353,6 +354,33 @@ describe("Settings → AI providers", () => {
     await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Remove" })));
     expect(within(section).queryByText("Local server")).toBeNull();
     expect(within(section).getByText("No AI is set up yet")).toBeTruthy();
+  });
+
+  it("gives the keyboard back to the button a form or a question was opened from", async () => {
+    const section = await show();
+    const opened = async (name: string) => {
+      const button = await within(section).findByRole("button", { name });
+      button.focus();
+      fireEvent.click(button);
+    };
+    for (const [name, role] of [["Change Local server", "form"], ["Remove Local server", "alertdialog"], ["Add an AI", "form"]] as const) {
+      await opened(name);
+      fireEvent.keyDown(within(section).getByRole(role), { key: "Escape" });
+      expect(document.activeElement, name).toBe(within(section).getByRole("button", { name }));
+    }
+    // Its row is gone with it: what is next is to add another.
+    await opened("Remove Local server");
+    await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Remove" })));
+    expect(document.activeElement).toBe(within(section).getByRole("button", { name: "Add an AI" }));
+  });
+
+  it("does not ask to remove a provider added again under the name of a removed one", async () => {
+    const section = await show();
+    fireEvent.click(await within(section).findByRole("button", { name: "Remove Local server" }));
+    await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Remove" })));
+    await act(async () => useChat.getState().saveProvider({ name: LOCAL.name, kind: "openai", baseUrl: LOCAL.baseUrl, model: LOCAL.model }, null));
+    expect(within(section).queryByRole("alertdialog")).toBeNull();
+    expect(within(section).getByRole("button", { name: "Change Local server" })).toBeTruthy();
   });
 
   it("tests a provider's connection and says how it went", async () => {

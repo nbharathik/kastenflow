@@ -49,6 +49,35 @@ input::placeholder {
   color: var(--bad);
 }
 
+/* What other apps shared, until it is added or discarded */
+.shared {
+  margin: 4px var(--edge) 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.shared h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.shared-thing + .shared-thing {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.shared-thing > p {
+  margin: 8px 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.shared-buttons {
+  display: flex;
+  gap: 8px;
+}
+
 /* Search */
 .search-field {
   display: flex;

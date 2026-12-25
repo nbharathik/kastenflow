@@ -62,8 +62,8 @@ function Harness() {
 describe("the browser bar's New web tab button", () => {
   it("is named, and tells the window when it is pressed", () => {
     const onNewTab = vi.fn();
-    const props = { url: "https://example.com/", loading: false, live: true, fullScreen: false, address: { current: null }, target: { kind: "inbox" as const }, reading: false };
-    render(<BrowserBar {...props} onGo={() => {}} onNav={() => {}} onNewTab={onNewTab} onFull={() => {}} onSystem={() => {}} onCapture={() => {}} onSendTo={() => {}} />);
+    const props = { url: "https://example.com/", loading: false, live: true, fullScreen: false, address: { current: null }, target: { kind: "inbox" as const }, reading: false, favourite: false };
+    render(<BrowserBar {...props} onGo={() => true} onEdit={() => {}} onFavourite={() => {}} onNav={() => {}} onNewTab={onNewTab} onFull={() => {}} onSystem={() => {}} onCapture={() => {}} onSendTo={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "New web tab" }));
     expect(onNewTab).toHaveBeenCalledTimes(1);
   });

@@ -5,6 +5,7 @@
 
 import type { NodeChange } from "@xyflow/react";
 
+import { say } from "../../../../lib/say";
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
 import type { NoticeHow } from "../../../workspace/notices";
 import type { SaveState } from "../../../workspace/page/page-session";
@@ -23,12 +24,14 @@ import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
 export interface BoardDeps {
-  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
+  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importSource" | "importDiagram">;
   notes(): readonly NoteMeta[];
   toast(text: string, how?: NoticeHow): void;
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
+  /** The board is at `path` now. */
+  moved?(path: string): void;
   /** Reads the lists of notes again, after notes were made or put away. */
   refresh?(): Promise<void>;
   /** Moves a note to the trash (with the app's own undo toast). */
@@ -72,7 +75,7 @@ export class BoardController {
   private sized: { id: string; width: number; height: number } | null = null;
 
   constructor(
-    readonly path: string,
+    public path: string,
     doc: BoardDoc,
     readonly deps: BoardDeps,
   ) {
@@ -80,6 +83,14 @@ export class BoardController {
     this.words = new BoardWords(path, () => this.title, () => this.onSaving());
     this.queue = new BoardQueue(deps.client, path, doc, (next) => showDoc(this.store, next), (server) => this.words.over(server));
     this.history = new BoardHistory(this.queue, () => this.store.setState({ canUndo: this.history.canUndo, canRedo: this.history.canRedo }));
+  }
+
+  /** The board was renamed or moved: from here on everything is about it there. */
+  moveTo(path: string): void {
+    this.path = path;
+    this.deps.moved?.(path);
+    this.queue.path = path;
+    this.words.moveTo(path);
   }
 
   get doc(): BoardDoc {
@@ -127,7 +138,12 @@ export class BoardController {
     this.store.setState({ unsaved: this.words.ids });
   }
 
-  private async send(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+  /** Whether something on the board still takes words: a sticky that became a note elsewhere shows its note's. */
+  private takesWords(id: string): boolean {
+    return this.placeOf(id) !== null && this.node(id)?.kind !== "file";
+  }
+
+  private async send(changes: BoardChange[], options?: CommitOptions, again = false): Promise<Applied | null> {
     // Where each thing written on is, should it be gone when the words get there.
     const places = new Map(changes.flatMap((c) => (c.kind === "text" || c.kind === "edge" ? [[c.id, this.placeOf(c.id)] as const] : [])));
     try {
@@ -137,9 +153,11 @@ export class BoardController {
       forgetPreview(this.path);
       return applied;
     } catch (err) {
+      // Nothing was wrong with it, only with the one before: it is sent once more, on the board as it is now.
+      if (err instanceof Dropped && !again) return this.send(changes, options, true);
       const said = err instanceof Dropped ? "the change before it was refused" : message(err);
-      // Written on something that was deleted elsewhere meanwhile: the words go on a sticky in its place.
-      const gone = changes.filter((c) => (c.kind === "text" || c.kind === "edge") && wordsOf(c).trim() !== "" && !this.placeOf(c.id)) as Extract<BoardChange, { kind: "text" | "edge" }>[];
+      // Written on something that was deleted, or made a note, elsewhere meanwhile: the words go on a sticky in its place.
+      const gone = changes.filter((c) => (c.kind === "text" || c.kind === "edge") && wordsOf(c).trim() !== "" && !this.takesWords(c.id)) as Extract<BoardChange, { kind: "text" | "edge" }>[];
       const kept = this.words.keep(changes.filter((c) => !(gone as BoardChange[]).includes(c)));
       this.showWords();
       if (gone.length > 0) {
@@ -147,7 +165,7 @@ export class BoardController {
         this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`, "failed");
         void this.commit(again, { record: false });
       } else if (kept) {
-        this.deps.toast(`The board was not changed: ${said}. What you typed is kept`, { failed: true, again: () => void this.flush() });
+        this.deps.toast(`The board was not changed: ${said}. What you made is kept`, { failed: true, again: () => void this.flush() });
       } else this.failed(err);
       return null;
     }
@@ -199,6 +217,7 @@ export class BoardController {
       if (notes) void this.deps.refresh?.();
       const words = leftAlone(done, kept, did);
       if (words) this.deps.toast(words);
+      else if (did) say(done);
     } catch (err) {
       this.failed(err);
     }

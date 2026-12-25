@@ -45,7 +45,7 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
-const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
+const cards = () => [...document.querySelectorAll<HTMLElement>(".sh-decks [data-row]")];
 /** The titles of the deck cards, in the order they are drawn. */
 const order = () => cards().map((card) => card.querySelector(".sh-title")!.textContent);
 const card = (title: string) => cards().find((each) => each.querySelector(".sh-title")!.textContent === title)!;

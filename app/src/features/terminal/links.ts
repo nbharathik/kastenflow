@@ -20,7 +20,7 @@ export interface Target {
 
 const WEB = /https?:\/\/[^\s"'`<>\\^{|}\p{Cc}]+/giu;
 /** A page's path as programs print it: folders and a Markdown file, no spaces. */
-const PATH = /(?:[\p{L}\p{N}._-]+\/)+[\p{L}\p{N}._-]+\.md\b/gu;
+const PATH = /(?:[\p{L}\p{N}._-]+\/)+[\p{L}\p{N}._-]+\.(?:md|markdown)\b/giu;
 
 /** An address without the comma or bracket of the sentence it stands in. */
 function trimmed(url: string): string {

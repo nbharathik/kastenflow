@@ -41,8 +41,8 @@ export type KeyPress = Pick<KeyboardEvent, "key"> & Partial<Pick<KeyboardEvent, 
 
 /** What a key press asks of the talk, by its character; null when the key is not the talk's. `pen` (true when left out): the window can draw on the slide. */
 export function actionOf(event: KeyPress, pen?: boolean): KeyAction | Figure | null;
-/** Whether the action, while a black or a white screen is up, brings the slide back first and does nothing else that time. */
-export function showsAgain(action: KeyAction | Figure | null): boolean;
+/** Whether the press, while a black or a white screen is up, brings the slide back first and does nothing else that time. `presenter`: the window has keys of its own. */
+export function showsAgain(event: KeyPress, action: KeyAction | Figure | null, presenter?: boolean): boolean;
 /** Whether the action takes the talk to another step or slide. */
 export function isMove(action: KeyAction | Figure | null): action is MoveAction;
 

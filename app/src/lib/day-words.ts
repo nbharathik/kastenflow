@@ -45,8 +45,9 @@ function month(year: number, at: number): DaySpan {
 }
 
 /** The days a word covers as of `today`, weeks starting on `weekStart` (1
- * Monday, 0 Sunday, 6 Saturday). The last and next days are counted from
- * today and hold it. `overdue` is every day before today: what is done is
+ * Monday, 0 Sunday, 6 Saturday). The last 7 days are seven days, today
+ * the last of them; the next 7 are today and the seven that follow, so that
+ * what is due in a week is among them. `overdue` is every day before today: what is done is
  * never overdue, which whoever asks has to see to. */
 export function daySpan(word: DayWord, today: string, weekStart = 1): DaySpan {
   const days = (from: number, to: number): DaySpan => ({ from: addDays(today, from), to: addDays(today, to) });
@@ -67,9 +68,9 @@ export function daySpan(word: DayWord, today: string, weekStart = 1): DaySpan {
     case "last-week":
       return week(-7);
     case "last-7-days":
-      return days(-7, 0);
+      return days(-6, 0);
     case "last-30-days":
-      return days(-30, 0);
+      return days(-29, 0);
     case "next-7-days":
       return days(0, 7);
     case "this-month":

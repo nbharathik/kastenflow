@@ -18,6 +18,7 @@ mod query;
 mod rank;
 mod related;
 mod search;
+mod slides;
 mod snippet;
 mod store;
 mod things;
@@ -33,7 +34,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use crate::error::Result;
 use crate::sqlite_file::{self, Trouble};
 
-pub use filters::{DateRange, Filters, parse_query};
+pub use filters::{DateRange, Filters, filters_in, parse_query};
 pub use graph::LinkRow;
 pub use journals::{ProjectJournalEntry, ProjectJournalPage, ProjectJournalRef};
 pub(crate) use marks::MarksRow;
@@ -42,6 +43,7 @@ pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
 pub(crate) use search::{Asked, Match, hits, marks_in, notes};
+pub(crate) use slides::DeckWords;
 pub(crate) use things::{Thing, ThingsIn};
 pub(crate) use usable::InUse;
 
@@ -85,7 +87,7 @@ impl std::fmt::Debug for Index {
 
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "9";
+const SCHEMA_VERSION: &str = "10";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -132,7 +134,7 @@ INSERT INTO fts (fts, rank) VALUES ('rank', 'bm25(10.0, 1.0)');
 CREATE TABLE agent_marks (path TEXT PRIMARY KEY, head TEXT NOT NULL, blob TEXT NOT NULL, marks TEXT NOT NULL);
 ";
 
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 12] = [
     "meta",
     "notes",
     "tags",
@@ -140,6 +142,9 @@ const TABLES: [&str; 9] = [
     "tasks",
     "fts",
     "agent_marks",
+    "slide_decks",
+    "slides",
+    "slides_fts",
     "pairs",
     "pairs_read",
 ];
@@ -203,6 +208,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
         }
         tx.commit()?;
     }
+    slides::set_up(conn)?;
     things::set_up(conn)?;
     store::settle_days(conn)
 }

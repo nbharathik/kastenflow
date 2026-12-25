@@ -126,7 +126,15 @@ describe("History", () => {
     await act(async () => fireEvent.click(welcome));
     await act(async () => fireEvent.click(await within(panel).findByRole("button", { name: "Undo this change" })));
     expect(vault.undoneCommits).toEqual(["h1"]);
-    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Undid “Welcome”");
+    const said = useWorkspace.getState().toasts.at(-1)!;
+    expect(said.text).toBe("Undid “Welcome”");
+    // The notice takes the undo back: the change that undid it is undone.
+    vault.commits = [commit("u2", at(13), { summary: "undo: edit: Welcome", undoes: "h1" }), ...vault.commits];
+    vi.spyOn(vault, "undoCommit").mockImplementationOnce(async (id) => (vault.undoneCommits.push(id), { reverted: [id], conflict: null }));
+    await act(async () => said.action!.run());
+    expect(vault.undoneCommits).toEqual(["h1", "u2"]);
+    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Put back “Welcome”");
+    vault.commits = vault.commits.slice(1);
 
     await act(async () => fireEvent.click(row(panel, "Welcome")));
     await act(async () => fireEvent.click(within(panel).getByText("Added text").closest("button")!));
@@ -135,6 +143,8 @@ describe("History", () => {
     // An undo is not undone again from here.
     await act(async () => fireEvent.click(row(panel, "Old plan")));
     expect(within(panel).queryAllByRole("button", { name: "Undo this change" })).toHaveLength(1);
+    // The vault can go back to any point, that one too.
+    expect(within(panel).getAllByRole("button", { name: "Restore everything to this point…" })).toHaveLength(2);
   });
 
   it("finds changes by note, word or agent, and clears the filter", async () => {
@@ -171,6 +181,20 @@ describe("History", () => {
     expect(panel.querySelectorAll("li")).toHaveLength(150);
     expect(within(panel).queryByRole("button", { name: "Show more" })).toBeNull();
     expect(history).toHaveBeenCalledWith(null, 300);
+  });
+
+  it("looks further back by itself until it finds the page, and says when there is no more", async () => {
+    vault.commits = Array.from({ length: 1000 }, (_, i) => commit(`k${i}`, at(12) - i * 60_000, { summary: i === 990 ? "edit: Needle" : `edit: Note ${i}` }));
+    const panel = await openHistory();
+    await within(panel).findByText("Note 0");
+    const find = within(panel).getByRole("searchbox", { name: "Find a change" });
+    fireEvent.change(find, { target: { value: "needle" } });
+    await within(panel).findByText("No changes match in the ones read so far.");
+    fireEvent.click(within(panel).getByRole("button", { name: "Look further back" }));
+    expect(within(panel).getByText("Looking further back…")).toBeTruthy();
+    await within(panel).findByText("Needle");
+    fireEvent.change(find, { target: { value: "not there at all" } });
+    await within(panel).findByText("No changes match.");
   });
 
   it("undoes a session after explaining it, and shows where it stopped", async () => {
@@ -247,10 +271,10 @@ describe("History", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
     const panel = screen.getByRole("tabpanel");
     fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /claude-code/ }));
-    expect(within(panel).getByText(/lifts this session's soft limits/).textContent).toContain("The refusals stay");
+    expect(within(panel).getByText(/this session's changes do not wait for you/).textContent).toContain("Locked notes, templates, hidden folders and very large writes stay protected");
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Trust for an hour" })));
     expect(trust).toHaveBeenCalledWith("S1", 60);
-    expect(await screen.findByText(/soft limits are lifted, the refusals still apply/)).toBeTruthy();
+    expect(await screen.findByText(/its big changes no longer wait for you/)).toBeTruthy();
     // It comes from the vault, so it is still there when the view is opened anew.
     expect(await within(panel).findByText(/Trusted until/)).toBeTruthy();
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Stop trusting" })));

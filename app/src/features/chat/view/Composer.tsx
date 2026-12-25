@@ -18,6 +18,7 @@ import { requestEdit } from "../edit-request";
 import { takeWantedBox } from "../focus";
 import { DRAFT_CHANGED, drafts, giveBack } from "../message-drafts";
 import { chatModelFor } from "../prefs";
+import { fieldsFor } from "../saved-actions/dialogs";
 import { useChat } from "../store";
 import { chipKey, composerOf, lastQuestion, type ComposerThread } from "../thread";
 import { usePasteDrop } from "../usePasteDrop";
@@ -85,21 +86,21 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
   useEffect(() => {
     if (box.current) takeWantedBox(box.current, (words) => change(latest.current + words));
   }, [thread.id, Boolean(off)]);
+  const insert = (given: string, at = box.current?.selectionStart ?? latest.current.length) => {
+    change(latest.current.slice(0, at) + given + latest.current.slice(at));
+    requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(at + given.length, at + given.length);
+    });
+  };
   useEffect(() => {
     const on = (event: Event) => {
       const { thread: id, text: given } = (event as CustomEvent<{ thread: string; text: string }>).detail;
-      if (id !== thread.id) return;
-      const at = box.current?.selectionStart ?? latest.current.length;
-      const next = latest.current.slice(0, at) + given + latest.current.slice(at);
-      change(next);
-      requestAnimationFrame(() => {
-        box.current?.focus();
-        box.current?.setSelectionRange(at + given.length, at + given.length);
-      });
+      if (id === thread.id) insert(given);
     };
     window.addEventListener(INSERT_TEXT, on);
     return () => window.removeEventListener(INSERT_TEXT, on);
-    // `change` only keeps this thread's draft, which `thread.id` names.
+    // `insert` only keeps this thread's draft, which `thread.id` names.
   }, [thread.id]);
 
   // Words that did not go after all come back while the box is on screen.
@@ -130,6 +131,11 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
     const chat = useChat.getState();
     const start = text.slice(0, at);
     const end = text.slice(at).replace(/^(\[\[|.)/, "").slice(query.length);
+    if (choice.action) {
+      change(start + end);
+      void fieldsFor(choice.action).then((words) => insert(words ?? "", at));
+      return;
+    }
     const words = choice.text ?? "";
     change(start + words + end);
     if (choice.chip) chat.addChip(thread.id, choice.chip);
@@ -221,7 +227,11 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
             className="kasten-chat-stop"
             disabled={thread.stopping}
             label={thread.stopping ? "Stopping…" : "Stop"}
-            onClick={() => void useChat.getState().stop(thread.id)}
+            onClick={() => {
+              // This button goes with the answer; the next question is written in the box.
+              box.current?.focus();
+              void useChat.getState().stop(thread.id);
+            }}
           />
         )}
         <IconButton

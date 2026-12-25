@@ -11,10 +11,11 @@ import type { Patch } from "../session/elements.ts";
 import type { EditorSession } from "../session/session.ts";
 import { tablesOfMarkdown } from "./clip.ts";
 import type { SourceTable } from "./source-host.ts";
+import { type ChartShape, shapePatch } from "../panels/format/composites/chart-shape.ts";
 import { type ChartElement, isPoints, tableOf } from "./state.ts";
 
 /** Where a table is: in a page, or made of the pages with a tag. */
-export type TablePlace = { kind: "page"; page: string; id?: string | undefined; title: string; index: number } | { kind: "tag"; tag: string };
+export type TablePlace = { kind: "page"; page: string; id?: string | undefined; title: string; index: number } | { kind: "tag"; tag: string; view?: string | undefined };
 
 export interface FoundTable {
   place: TablePlace;
@@ -115,12 +116,21 @@ export function readKept(markdown: string): SourceTable | null {
 export const followsTable = (chart: ChartElement | null): chart is ChartElement & { source: PageSource } => chart?.source?.kind === "table";
 
 /** Where the numbers come from, as a person says it. */
-export const placeName = (source: PageSource): string => (source.tag ? `pages tagged #${source.tag}` : (source.title ?? source.page));
+export const placeName = (source: PageSource): string => (source.view ? `the chart “${source.view}” of #${source.tag}` : source.tag ? `pages tagged #${source.tag}` : (source.title ?? source.page));
+
+/** The columns the chart takes: a chart view's are all its own, whatever they are now. */
+export const columnsOf = (source: PageSource, table: SourceTable): readonly string[] => (source.view ? table.columns : (source.columns ?? []));
+
+/** What the chart would keep of its table as it reads now, to hold against what it has kept; null when a column is gone. */
+export function keptOf(source: PageSource, table: SourceTable): string | null {
+  const picked = pickColumns(table, columnsOf(source, table));
+  return picked && markdownOf(picked);
+}
 
 /** The patch of what the chart was made from. Every field is named, so nothing is left of a source it had before. */
 function sourcePatch({ place, table }: FoundTable, columns: readonly string[]): Patch {
   const markdown = markdownOf(pickColumns(table, columns) ?? table);
-  const from = place.kind === "page" ? { page: place.page, id: place.id ?? null, title: place.title, table: place.index, tag: null } : { page: "", id: null, title: `#${place.tag}`, table: null, tag: place.tag };
+  const from = place.kind === "page" ? { page: place.page, id: place.id ?? null, title: place.title, table: place.index, tag: null, view: null } : { page: "", id: null, title: `#${place.tag}`, table: null, tag: place.tag, view: place.view ?? null };
   return { source: { ...from, kind: "table", columns: [...columns], hash: pageFingerprint(markdown), markdown, icon: null, section: null, sync: null, made: null, diagram: null } };
 }
 
@@ -131,6 +141,17 @@ export function takeFrom(session: EditorSession, chart: ChartElement, found: Fou
   const { table, note } = chartFrom(picked, tableOf(chart), isPoints(chart));
   session.elements.patch({ ...tablePatch(chart, table), ...sourcePatch(found, columns) }, [chart.id]);
   return note;
+}
+
+/** A new chart drawn as `shape` from every column of a table, that remembers where the table is. */
+export function newChartFrom(found: FoundTable, shape: ChartShape, box: { x: number; y: number; w: number; h: number }): ChartElement | null {
+  const table = tidied(found.table);
+  if (table.columns.length < 2 || table.rows.length === 0) return null;
+  const plain = { type: "chart", id: "", ...box, kind: "bar", categories: [], series: [] } as unknown as ChartElement;
+  const made = chartFrom(table, { categories: [], series: [] }, false).table;
+  const { source } = sourcePatch({ place: found.place, table }, table.columns) as { source: Record<string, unknown> };
+  const { id: _id, ...chart } = { ...plain, ...made, ...shapePatch(plain, shape), source: Object.fromEntries(Object.entries(source).filter(([, value]) => value !== null)) };
+  return chart as unknown as ChartElement;
 }
 
 /** Lets the chart go its own way: its numbers stay. */
@@ -154,6 +175,13 @@ export async function readAgain(host: SlidesHost, source: PageSource): Promise<R
     const gone = columns.filter((name) => !table.columns.includes(name));
     return gone.length === 1 ? `The column “${gone[0]}” is not in the table any more.` : `These columns are not in the table any more: ${gone.map((name) => `“${name}”`).join(", ")}.`;
   };
+  if (source.tag && source.view) {
+    if (!host.chartTags?.readView) return no("The views of a tag cannot be read here.");
+    const read = await host.chartTags.readView(source.tag, source.view);
+    if (!read) return no(`#${source.tag} has no chart “${source.view}” any more.`);
+    const table = tidied(read);
+    return table.rows.length > 0 && table.columns.length > 1 ? { ok: true, found: { place: { kind: "tag", tag: source.tag, view: source.view }, table } } : no(`The chart “${source.view}” has nothing to draw now.`);
+  }
   if (source.tag) {
     if (!host.chartTags) return no("Pages with a tag cannot be read here.");
     const read = await host.chartTags.read(source.tag);
@@ -191,7 +219,7 @@ export interface ChartChanges {
 /** The chart beside its table as it reads now. */
 export function changesOf(chart: ChartElement & { source: PageSource }, found: FoundTable): ChartChanges {
   const was = tableOf(chart);
-  const columns = chart.source.columns ?? [];
+  const columns = columnsOf(chart.source, found.table);
   const picked = pickColumns(found.table, columns) ?? found.table;
   const { table: now, note } = chartFrom(picked, was, isPoints(chart));
   const kept = readKept(chart.source.markdown ?? "");

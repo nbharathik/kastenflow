@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::build_design::{Shown, read_shown};
-use crate::model::Paragraph;
+use crate::model::Text;
 
 /// The most clicks a slide has.
 const MOST_STEPS: u64 = 50;
@@ -32,8 +32,8 @@ pub(super) struct Wanted {
     pub(super) named: bool,
     /// The design, table or chart the slide shows.
     pub(super) shown: Option<Shown>,
-    /// The slide's one short sentence, set larger.
-    pub(super) lead: Option<Vec<Paragraph>>,
+    /// The slide's few words, set larger than usual.
+    pub(super) lead: Option<Box<Text>>,
     pub(super) content: BTreeMap<String, String>,
     pub(super) image: Option<(String, Option<String>)>,
     pub(super) elements: Vec<Value>,

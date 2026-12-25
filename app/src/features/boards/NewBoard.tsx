@@ -105,7 +105,7 @@ export function NewBoard() {
       {templates.length > 0 && (
         <fieldset className="mt-1 flex w-full flex-wrap gap-3">
           <legend className="mb-2 text-12 text-muted">Start from</legend>
-          <Choice title="Empty board" board={null} chosen={!from} onChoose={() => setTemplate(null)} />
+          <Choice title="Empty whiteboard" board={null} chosen={!from} onChoose={() => setTemplate(null)} />
           {templates.map((t) => (
             <Choice key={t.id} title={t.title} board={t.board} chosen={t === from} onChoose={() => setTemplate(t.id)} />
           ))}

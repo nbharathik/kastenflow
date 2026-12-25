@@ -9,7 +9,7 @@ import "./layouts.css";
 /**
  * Saves the deck's look as a template: its colours, fonts, text styles, layouts (the ones you made too), the decoration on every
  * slide and its page shape. The words of the deck stay out unless you ask for its slides as examples. The host keeps the template
- * (Kasten, as a file in the vault's templates folder) and offers it when a deck is made and in "Apply a template".
+ * (Kasten, as a file in the vault's templates folder) and offers it when a deck is made and in "Look like another deck".
  */
 export function SaveTemplateDialog({ session, onClose }: DialogProps): JSX.Element {
   const { deck } = useEditor(session);
@@ -27,7 +27,7 @@ export function SaveTemplateDialog({ session, onClose }: DialogProps): JSX.Eleme
     setError(null);
     try {
       await templates.save(name.trim(), session.core.templateText(name.trim(), examples));
-      session.host.notify?.(`Saved the template “${name.trim()}”. It is in New deck and in Apply a template.`);
+      session.host.notify?.(`Saved the template “${name.trim()}”. It is in New deck and in Look like another deck.`);
       onClose();
     } catch (thrown) {
       setError(thrown instanceof Error ? thrown.message : String(thrown));

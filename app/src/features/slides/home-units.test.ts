@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo } from "../../lib/vault/types";
 import { HOME_SORTS, inProject, projectKeys, readHomeSort, readView, writeView } from "./home-prefs";
-import { linesOf, shelfOf } from "./shelf";
+import { shelfOf } from "./shelf";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -27,11 +27,6 @@ describe("the shelf", () => {
     const card = (1120 - 20 * (columns - 1)) / columns;
     expect(picture).toBe(Math.round((card * 9) / 16));
     expect(line).toBeGreaterThan(picture + 40);
-  });
-
-  it("puts the decks in lines, the last one as long as it is", () => {
-    expect(linesOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-    expect(linesOf([], 3)).toEqual([]);
   });
 });
 

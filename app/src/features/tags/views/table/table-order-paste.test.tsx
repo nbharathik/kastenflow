@@ -66,6 +66,17 @@ describe("rows in order by hand", () => {
     expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-flights", "n-intro", "n-budget"] }]);
   });
 
+  it("takes the picked rows along", async () => {
+    const { grid, runBatch } = await open();
+    for (const title of ["Book flights", "Plan budget"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
+    const drag = dragData();
+    fireEvent.dragStart(within(rowOf(grid, "Plan budget")).getByRole("button", { name: "Move Plan budget" }), { dataTransfer: drag });
+    fireEvent.drop(rowOf(grid, "Write intro"), { dataTransfer: drag, clientY: 0 });
+    await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
+    expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-intro", "n-flights", "n-budget"] }]);
+    await waitFor(() => expect(toasts().at(-1)).toBe("Moved 2 pages"));
+  });
+
   it("reorders by dragging a grip onto another row, above or below it", async () => {
     const { grid, runBatch } = await open();
     const drag = dragData();
@@ -181,7 +192,7 @@ describe("pasting from a spreadsheet", () => {
     paste(grid, "Done\tabc");
     await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
     expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "update_props", path: "library/flights.md", props: { status: "Done" } }]);
-    await waitFor(() => expect(toasts().at(-1)).toBe("Pasted 1 row. 1 value did not fit and was left empty: “abc” in points"));
+    await waitFor(() => expect(toasts().at(-1)).toBe("Pasted 1 row. 1 value did not fit and was left out: “abc” in points"));
   });
 
   it("changes nothing when nothing fits", async () => {
@@ -189,7 +200,7 @@ describe("pasting from a spreadsheet", () => {
     start(grid, 1);
     paste(grid, "abc");
     expect(runBatch).not.toHaveBeenCalled();
-    expect(toasts().at(-1)).toBe("Nothing was pasted. 1 value did not fit and was left empty: “abc” in points");
+    expect(toasts().at(-1)).toBe("Nothing was pasted. 1 value did not fit and was left out: “abc” in points");
   });
 
   it("skips a column that cannot take a paste and says so", async () => {

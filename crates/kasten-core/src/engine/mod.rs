@@ -45,6 +45,7 @@ mod batch_rollback;
 mod bibliography;
 mod board_notes;
 pub use board_notes::{MadeNote, Turned};
+pub(crate) use stage::renamed;
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -62,6 +63,7 @@ mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
+mod desk;
 mod diagram_agent;
 mod diagram_edit;
 mod diagram_picture;
@@ -154,6 +156,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;
@@ -161,6 +164,7 @@ mod smart_author;
 mod smart_create;
 mod smart_history;
 mod smart_into;
+mod smart_origin;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -230,6 +234,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -267,6 +272,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
@@ -300,6 +306,21 @@ const OWN_FOLDERS: [&str; 4] = [".kasten", ".kasten/cache", ".kasten/proposals",
 fn own_folders_in_place(root: &Path) -> Result<()> {
     for folder in OWN_FOLDERS {
         crate::local_paths::check_tree(&root.join(folder))?;
+    }
+    Ok(())
+}
+
+/// Refuses a vault in a newer format, before anything is written in it. It is
+/// left as it is also when its `settings` do not read here.
+fn refuse_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
+    let format = match settings {
+        Ok(config) => config.format,
+        Err(_) => Config::named_format(root).unwrap_or(FORMAT),
+    };
+    if format > FORMAT {
+        return Err(Error::Invalid(format!(
+            "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
+        )));
     }
     Ok(())
 }
@@ -351,6 +372,9 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// Automations whose files followed a tag's new name, until the ledger
+    /// takes them (engine/automations.rs).
+    followed: Mutex<Vec<automations::Followed>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -388,22 +412,12 @@ impl Kasten {
     pub fn open(root: impl Into<PathBuf>) -> Result<Kasten> {
         let vault = Vault::open(crate::local_paths::resolve_root(&root.into())?)?;
         own_folders_in_place(vault.root())?;
+        let settings = Config::load(vault.root());
+        refuse_newer(vault.root(), &settings)?;
         // Before anything else is written: new files are placed with hard
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = Config::load(vault.root());
-        // Before anything is written: a newer format is left as it is, also
-        // when its settings do not read here.
-        let format = match &settings {
-            Ok(config) => config.format,
-            Err(_) => Config::named_format(vault.root()).unwrap_or(FORMAT),
-        };
-        if format > FORMAT {
-            return Err(Error::Invalid(format!(
-                "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
-            )));
-        }
         let lock = WriteLock::new(vault.root());
         // A change that was cut short is put back before the index reads the
         // files. What is being made this moment, another program finishes; and
@@ -450,6 +464,7 @@ impl Kasten {
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            followed: Mutex::default(),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();

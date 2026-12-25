@@ -15,9 +15,15 @@ export const allowLine = (madeBy: string) => `Made by ${clientWords(madeBy)}`;
 /** The same, when History is off and nothing says who made the page. */
 export const UNKNOWN_MAKER_LINE = "Not known who made this";
 
+/** The sentence a page waits behind when its code came with a sync, an import or another program. */
+export const ELSEWHERE_LINE = "The code of this page is not from this computer";
+
+/** Added to that: why it asks, whoever the page says made it. */
+export const ELSEWHERE_NOTE = "It came with a sync, an import or another program, and a name in its history does not prove who wrote it.";
+
 /** What "Allow to run" means, in plain words: it covers the page's code as it is now, not what an agent makes of it later. */
 export const ALLOW_NOTE =
-  "It has not run yet. It runs in a closed-off area, and it can read and change your notes only the way an agent can, under the same rules. Allowing covers its code as it is now. If an agent changes the code later, you are asked again.";
+  "It has not run yet. It runs in a closed-off area, and it can read and change your notes only the way an agent can, under the same rules. Allowing covers its code as it is now. If somebody else changes the code later, you are asked again.";
 
 /** The sentence a page waits behind when its code is not what the person allowed. */
 export const CHANGED_LINE = "Its code changed since you allowed it";
@@ -36,7 +42,7 @@ export const VAULT_LINE = "This vault has pages that run code. Allow them on thi
 
 /** What that click covers, in plain words. */
 export const VAULT_NOTE =
-  "A vault that someone sent you can switch smart pages on by itself, so none of its pages has run yet. Allowing covers this vault on this computer, once. A page an agent made can still ask again.";
+  "A vault that someone sent you or a sync can switch smart pages on by itself, so none of its pages has run yet. Allowing covers this vault on this computer, once. A page an agent made can still ask again.";
 
 /** Shown where a page would be, while smart pages are turned off. */
 export const OFF_LINE = "Smart pages are off";

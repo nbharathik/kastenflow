@@ -10,7 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import { inTauri } from "../../lib/api";
-import { base64Of } from "../diagrams/draw-png";
+import { base64Of } from "../../lib/base64";
 
 /** The event the app asks for slides with. */
 export const SLIDES_EVENT = "kasten://draw-slides";

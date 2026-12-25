@@ -12,8 +12,9 @@ import { foldKeyCtx } from "../../pages/editor/sections/key";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
+import { drafts } from "../message-drafts";
 import { useChat } from "../store";
-import { askSelection } from "./ask";
+import { askHere, askSelection, CONTINUE, SUMMARIZE } from "./ask";
 import { askedOf } from "./asked";
 import { insertInPage, placeAsked } from "./place";
 
@@ -139,5 +140,53 @@ describe("any answer", () => {
     expect(editor.save()).toBe("Pack the tent. Check the **old** poles.\n\nOne more thing.\n\nThe tent goes last.\n");
     undo(editor.view.state, editor.view.dispatch);
     expect(editor.save()).toBe(BODY);
+  });
+});
+
+describe("a question asked from the cursor", () => {
+  /** Asks, has it answered, and says what the answer is about. */
+  async function answered(kind: "continue" | "summarize") {
+    expect(await askHere(live(), { kind })).toBe(true);
+    const id = useChat.getState().active!;
+    const turn = `turn-${chat.requests.length}`;
+    chat.emit({ chat: id, turn, kind: "text", text: "New words." });
+    chat.emit({ chat: id, turn, kind: "done" });
+    const thread = useChat.getState().threads[id]!;
+    return askedOf(thread, thread.messages.at(-1)!.id)!;
+  }
+
+  it("goes with the page, and its answer goes in where the cursor was, in one step", async () => {
+    editor.caret("Pack the tent.", true);
+    const about = await answered("summarize");
+    expect(chat.requests.at(-1)).toMatchObject({ text: SUMMARIZE, context: [{ kind: "note", ref: [PATH] }] });
+    type("Now: ", "The tent goes");
+    expect(await placeAsked(about, "New words.", "below")).toBe(true);
+    expect(editor.save()).toBe("Pack the tent. Check the **old** poles.\n\nNew words.\n\nNow: The tent goes last.\n");
+    undo(editor.view.state, editor.view.dispatch);
+    expect(editor.save()).toBe(BODY.replace("The tent goes", "Now: The tent goes"));
+  });
+
+  it("goes on from the text before the cursor, which the answer never replaces", async () => {
+    editor.caret("Pack the tent.", true);
+    const about = await answered("continue");
+    const sent = chat.requests.at(-1)!;
+    expect(sent.text).toBe(CONTINUE);
+    expect(sent.context.at(-1)?.selection?.text).toBe("Pack the tent.");
+    expect(about.caret).toBe(true);
+    // Text selected later in the same chat is what its own answer is about.
+    select("The tent goes last.");
+    await askSelection(live(), { kind: "shorter" });
+    const thread = useChat.getState().threads[useChat.getState().active!]!;
+    expect(askedOf(thread, thread.messages.at(-1)!.id)?.caret).toBeUndefined();
+  });
+
+  it("of one's own waits for its words in an empty chat, with what was typed on the way", async () => {
+    const { catchTyping } = await import("../focus");
+    catchTyping();
+    (document.activeElement as HTMLTextAreaElement).value = "write a poem";
+    expect(await askHere(live(), { kind: "ask" })).toBe(false);
+    const id = useChat.getState().active!;
+    expect(chat.requests).toHaveLength(0);
+    expect(drafts.get(id)).toBe("write a poem");
   });
 });

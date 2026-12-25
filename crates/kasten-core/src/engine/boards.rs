@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::agent_counts::Did;
 use super::board_notes::Turned;
+use super::underway::TURNS_NOTES;
 use super::{Change, Kasten};
 use crate::board::{
     self, Added, BoardChange, BoardMoved, BoardView, Canvas, FileItem, Layout, Taken,
@@ -212,7 +213,8 @@ impl Kasten {
         let title_of = self.card_titles()?;
         // A batch that makes notes is a commit, and so an undo, of its own.
         let later = !Self::turns_notes(changes);
-        self.apply(actor, "board_apply", later, now.millis, |vault| {
+        let op = if later { "board_apply" } else { TURNS_NOTES };
+        self.apply(actor, op, later, now.millis, |vault| {
             let mut canvas = board::read_board(vault, path)?;
             let mut done = Rollback::default();
             let (changes, turned, mut paths) =

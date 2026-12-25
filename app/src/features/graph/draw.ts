@@ -5,7 +5,7 @@
 
 import type { Camera } from "./camera";
 import { css, mix, type Ink, type Palette } from "./colours";
-import { colourOf, labelThreshold, radiusOf, type ColourBy, type Model } from "./graph-model";
+import { colourOf, labelThreshold, nodeName, radiusOf, type ColourBy, type Model } from "./graph-model";
 import { placeLabels, type Candidate } from "./labels";
 
 export interface DrawState {
@@ -166,7 +166,7 @@ export function drawGraph(ctx: CanvasRenderingContext2D, s: DrawState, tools: To
     if (!force && !(s.nameAll || node.links >= threshold)) continue;
     const [x, y] = [px(i), py(i)];
     if (!inView(x, y, 40)) continue;
-    wanted.push({ index: i, x, y, r: radii[i]!, text: shorten(node.title), priority: node.links + (node.kind === "ghost" ? 0 : 0.5), force });
+    wanted.push({ index: i, x, y, r: radii[i]!, text: shorten(nodeName(node)), priority: node.links + (node.kind === "ghost" ? 0 : 0.5), force });
   }
   if (wanted.length === 0) return;
   ctx.font = `${s.font.size}px ${s.font.family}`;

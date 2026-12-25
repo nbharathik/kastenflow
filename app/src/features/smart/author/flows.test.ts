@@ -119,7 +119,7 @@ describe("a template of the person's own", () => {
     const author = new FakeAuthor();
     expect(await saveSmartTemplate("library/a.md", "Reading list", author)).toBe(true);
     expect(author.templates).toEqual([{ page: "library/a.md", name: "Reading list" }]);
-    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Your templates when you start a new smart page.");
+    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Yours when you start a new smart page.");
   });
 
   it("says why it could not be kept", async () => {
@@ -159,7 +159,7 @@ describe("saving a copy as an HTML file", () => {
     expect(saved[0]!.type).toBe("text/html");
     expect(saved[0]!.text).toContain("A note");
     expect(saved[0]!.text).toContain("document.title = 'ok';");
-    expect(saved[0]!.text).not.toMatch(/postMessage/);
+    expect(saved[0]!.text).toContain('sandbox="allow-scripts"');
     expect(toasts[0]).toContain("cannot change anything");
   });
 

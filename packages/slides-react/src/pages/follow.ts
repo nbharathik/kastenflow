@@ -49,7 +49,7 @@ export function followLink(href: string | null | undefined, ways: LinkWays): boo
 }
 
 /** What a page's path is called by: its file's name without the extension. */
-export const nameOfPath = (path: string): string => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+export const nameOfPath = (path: string): string => (path.split("/").pop() ?? path).replace(/\.(?:md|markdown)$/i, "");
 
 /** Where a link goes, in words, for a hover: the page and heading, the web address, or the slide. */
 export function linkHint(href: string | null | undefined): string {

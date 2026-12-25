@@ -1,6 +1,6 @@
 // Grouping a table's rows: which property the view groups by, which group a
 // note falls in, and the groups in order (a property's options as listed, a
-// date's months by time, the rest by name; "No value" last). With sub-items a
+// date's months by time, the rest by name; "No status" last). With sub-items a
 // sub-item stays under its parent, in the parent's group. Pure, unit tested.
 
 import { dayOf } from "../../../../lib/dates";
@@ -15,9 +15,6 @@ export interface GroupSpec {
   /** The property's options, which order the groups. */
   options: readonly string[];
 }
-
-/** What the group of notes without a value is called. */
-export const NO_VALUE = "No value";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const lower = (s: string) => s.toLowerCase();
@@ -59,11 +56,11 @@ const textOf = (value: unknown): string => (typeof value === "string" ? value.tr
 
 /** The month a date value falls in, as "2026-03", or "". */
 function monthOf(value: unknown): string {
-  const month = typeof value === "string" ? /^\d{4}-\d{2}(?!\d)/.exec(value)?.[0] : undefined;
+  const month = typeof value === "string" ? /^\d{4}-(0[1-9]|1[0-2])(?!\d)/.exec(value)?.[0] : undefined;
   return dayOf(value)?.slice(0, 7) ?? month ?? "";
 }
 
-/** The id of the group a note is in; null for "No value". */
+/** The id of the group a note is in; null for the notes without a value. */
 export function groupId(note: NoteMeta, spec: GroupSpec): string | null {
   const raw = valueOf(note, spec.key);
   if (spec.kind === "checkbox") return raw === true || raw === "true" ? "true" : "false";
@@ -90,7 +87,8 @@ export type Resolve = (id: string) => string;
 
 /** What a group's header says. */
 export function groupLabel(spec: GroupSpec, id: string | null, resolve?: Resolve): string {
-  if (id === null) return NO_VALUE;
+  // As a board heads its column for them.
+  if (id === null) return `No ${spec.key}`;
   if (spec.kind === "checkbox") return id === "true" ? "Checked" : "Not checked";
   if (spec.kind === "date") {
     const [year, month] = id.split("-").map(Number);
