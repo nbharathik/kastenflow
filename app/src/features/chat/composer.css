@@ -1,8 +1,6 @@
-/* The message box: context chips, the text box, the model and Send. It is one
-   size always (about 150px): one row of chips, three rows of text that scroll,
-   and a bar of one height, whatever is typed, however wide the chat is and
-   whether or not there is a model to pick. The menus that open above it are in
-   menus.css. */
+/* The message box: context chips, the text box and a bar of one height. The
+   box is one row and grows with what is typed to eight, then scrolls. The menus
+   that open above it are in menus.css. */
 
 .kasten-chat-foot {
   flex: none;
@@ -24,15 +22,17 @@
   }
 
   & textarea {
+    grid-area: 1 / 1;
     display: block;
+    box-sizing: border-box;
     width: 100%;
-    /* Rows of text and the padding: never measured, so typing and resizing do not move anything. */
-    height: calc(var(--chat-lines, 3) * 1.5em + 14px);
-    padding: 10px 14px 4px;
+    min-height: calc(1.5em + 18px);
+    max-height: calc(8 * 1.5em + 18px);
+    padding: 10px 14px 8px;
     resize: none;
     overflow-y: auto;
-    scrollbar-gutter: stable;
-    field-sizing: fixed;
+    /* As high as its words: laid out by the browser, never measured here. */
+    field-sizing: content;
     border: 0;
     outline: none;
     background: transparent;
@@ -51,13 +51,42 @@
   }
 }
 
+.kasten-chat-input {
+  display: grid;
+  min-width: 0;
+}
+
+/* A browser that cannot size the box by its words: the same words, unseen in the same place, are what gives the height. */
+@supports not (field-sizing: content) {
+  .kasten-chat-input {
+    font-size: var(--text-14);
+    line-height: 1.5;
+
+    &::after {
+      grid-area: 1 / 1;
+      box-sizing: border-box;
+      max-height: calc(8 * 1.5em + 18px);
+      padding: 10px 14px 8px;
+      overflow: hidden;
+      visibility: hidden;
+      content: attr(data-text);
+      overflow-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    & > textarea {
+      height: 100%;
+    }
+  }
+}
+
 .kasten-chat-composer-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   box-sizing: border-box;
-  height: 44px;
+  height: 40px;
   padding: 0 8px;
 }
 
@@ -73,42 +102,26 @@
   cursor: default;
 }
 
-/* Context chips: one row of one height. The chips scroll sideways when there are
-   more than fit; "+ Context" stays at the end of the row, outside what scrolls. */
+/* Context chips wrap to two rows; more than that scroll. */
 .kasten-chat-chips {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 33px;
-  padding: 6px 10px 3px;
-}
-
-.kasten-chat-chips-scroll {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  /* Room for a focus ring around a chip, inside what scrolls. */
-  margin: -3px -2px;
-  padding: 3px 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  max-height: 66px;
+  padding: 8px 10px 4px;
+  overflow: hidden auto;
 }
 
 .kasten-chat-chip {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: 5px;
-  max-width: 240px;
+  /* A long name is shortened, so its button is never cut off. */
+  min-width: 0;
+  max-width: min(240px, 100%);
   height: 24px;
   padding: 0 3px 0 8px;
   border-radius: var(--radius-lg);
@@ -147,8 +160,7 @@
   white-space: nowrap;
 }
 
-/* Its menus open from the box's left edge in every chat, as they do in the dock
-   (and not from the button, which sits beside a row that scrolls). */
+/* Its menus open over the whole box, from its left edge, and not over the button. */
 .kasten-chat-add {
   position: static;
   display: inline-flex;
@@ -156,14 +168,13 @@
 }
 
 .kasten-chat .kasten-chat-add-button {
+  display: grid;
   flex: none;
-  height: 24px;
-  padding: 0 8px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-lg);
-  box-shadow: inset 0 0 0 1px var(--notion-line);
   color: var(--notion-text-2);
-  font-size: var(--text-13);
-  white-space: nowrap;
 
   &:hover,
   &[aria-expanded="true"] {
@@ -175,7 +186,8 @@
 /* In the right panel: the box fills the width, and its menus open from the
    box's left edge, as wide as it at most, so they stay inside the panel. */
 .kasten-chat:is([data-variant="panel"], [data-variant="dock"]) {
-  & .kasten-chat-composer textarea {
+  & .kasten-chat-composer textarea,
+  & .kasten-chat-input {
     font-size: var(--text-13);
   }
 
@@ -190,17 +202,8 @@
     width: min(18rem, 100%);
   }
 
-  & .kasten-chat-model-name {
-    display: none;
+  & .kasten-chat-model-menu {
+    right: 0;
+    left: auto;
   }
-}
-
-/* The page picker @ or [[ opens, over the box (the menu hangs above
-   this spot at the box's top). */
-.kasten-chat-mention {
-  position: absolute;
-  top: 0;
-  left: 8px;
-  width: 0;
-  height: 0;
 }

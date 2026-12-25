@@ -52,6 +52,8 @@ export class BoardQueue {
     readonly path: string,
     initial: BoardDoc,
     private readonly shown: (doc: BoardDoc) => void,
+    /** What is shown over the core's board although it did not take it: words that wait to be sent again. */
+    private readonly over: (doc: BoardDoc) => BoardDoc = (doc) => doc,
   ) {
     this.server = initial;
     this.doc = initial;
@@ -134,10 +136,10 @@ export class BoardQueue {
 
   /** Shows the core's board with the batches on their way on top, keeping
    * the shown objects of what did not change. */
-  private show(): void {
+  show(): void {
     const next = reconcile(
       this.doc,
-      this.pending.reduce((doc, changes) => applyChanges(doc, changes), this.server),
+      this.pending.reduce((doc, changes) => applyChanges(doc, changes), this.over(this.server)),
     );
     if (next === this.doc) return;
     this.doc = next;

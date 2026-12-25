@@ -5,6 +5,7 @@ import type { DeckInfo } from "../../lib/vault/types";
 import { Menu, openRowMenu } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
 import { projectTitle } from "../boards/store";
+import { publishItem } from "../publish/request";
 import { dragNotes } from "../workspace/drag";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
@@ -163,6 +164,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
             "divider",
             { label: "Rename", icon: <Icon name="edit" className="size-4" />, onSelect: startNaming },
             { label: "Duplicate", icon: <Icon name="copy" className="size-4" />, onSelect: copy },
+            publishItem({ path: info.path, kind: "deck", title: info.title }, <Icon name="globe" className="size-4" />),
             "divider",
             { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
           ]}

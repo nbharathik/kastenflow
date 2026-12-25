@@ -42,6 +42,7 @@ describe("the page menu's structure", () => {
       "  Side peek",
       "-",
       "  Open links from this page in…",
+      "Publish to the web…",
       "-",
       "[style]",
       "Duplicate",

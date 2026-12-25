@@ -103,6 +103,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Show project home": "UI only: the way the project is shown",
   "Use as an AI skill": "UI only: a person chooses which pages their agents follow",
   "Stop using as a skill": "UI only: a person chooses which pages their agents follow",
+  "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
   "Ask AI about this page": "UI only: opens the assistant panel",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
@@ -130,6 +131,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "smart-page-flip": "UI only: which side of a smart page is shown",
   "smart-page-history": "tool exists: get_history",
   "sections-deck": "tool exists: deck_from_note",
+  "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
   "save-template": "tool exists: create_template; waits for review",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
