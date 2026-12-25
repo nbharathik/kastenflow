@@ -101,8 +101,14 @@ impl Kasten {
         ask: bool,
     ) -> Result<SyncAnswer> {
         // One stopped part way (power lost) is finished before anything else.
-        self.finish_get_latest(now)?;
         let mut all = Synced::default();
+        if let Some(finished) = self.finish_get_latest(now)? {
+            // Nobody heard yet what that one brought.
+            all.brought += 1;
+            all.files += finished.changed.len();
+            all.copies.extend(finished.copies);
+            all.set_aside.extend(finished.set_aside);
+        }
         for _ in 0..TRIES {
             if let Some(stop) = self.bring_in(history, url, now, ask, &mut all)? {
                 return Ok(stop);
