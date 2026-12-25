@@ -1,183 +1,95 @@
-/* The Calendar view: the page, its header and the empty state. The grids
-   are in grid.css and the chips in chips.css. Light and dark follow the
-   theme tokens. */
+/* The Calendar: its frame, the switches in the pane's row and the small bar
+   of a tag database's calendar. The grids are in grid.css, what is on the
+   days in chips.css. Light and dark follow the theme tokens. */
 
 .kasten-cal {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  max-width: 1480px;
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 26px 32px 32px;
+  min-height: 0;
+  padding: 4px var(--gutter) 16px;
 }
 
-/* In a tag database the page around it has the padding. */
+/* In a tag database the page around it has the padding, and scrolls. */
 .kasten-cal.is-embedded {
-  max-width: none;
+  gap: 8px;
   padding: 4px 0 0;
 }
 
-/* Header */
+.kasten-cal > .ui-state {
+  margin-block: 16px;
+}
 
-.kasten-cal-head {
+/* The page of days. A new period slides in from the side it lies on; two
+   names for one movement, so that it starts again at every turn. */
+.kasten-cal-sheet {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-}
+  min-height: 0;
 
-.kasten-cal-title {
-  font-size: var(--text-24);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
-}
+  & > * {
+    flex: 1;
+    min-width: 0;
+  }
 
-.kasten-cal-count {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  color: var(--color-muted);
-  font-size: var(--text-13);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+  &[data-turn="0"] {
+    animation: kasten-cal-turn-a var(--motion-slow) var(--ease-standard);
+  }
 
-.kasten-cal-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.kasten-cal-today {
-  height: 32px;
-  padding: 0 13px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
-  font-size: var(--text-13);
-  font-weight: 500;
-  transition: background-color var(--motion-fast);
-
-  &:hover {
-    background: var(--color-panel);
+  &[data-turn="1"] {
+    animation: kasten-cal-turn-b var(--motion-slow) var(--ease-standard);
   }
 }
 
-.kasten-cal-step {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-lg);
-  color: var(--color-muted);
-  transition: background-color var(--motion-fast), color var(--motion-fast);
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
+@keyframes kasten-cal-turn-a {
+  from {
+    opacity: 0;
+    translate: calc(var(--way) * var(--motion-side)) 0;
   }
 }
 
-/* While a chip is dragged, ‹ and › take it to the period before or after. */
-.kasten-cal[data-dragging] .kasten-cal-step {
+@keyframes kasten-cal-turn-b {
+  from {
+    opacity: 0;
+    translate: calc(var(--way) * var(--motion-side)) 0;
+  }
+}
+
+/* The switches */
+
+.kasten-cal-switches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+
+  & .ui-seg {
+    margin-left: 6px;
+  }
+}
+
+/* While something is dragged, ‹ and › take it to the period before or after. */
+.kasten-cal-step[data-dragging] {
   background: var(--color-soft);
   color: var(--color-accent);
 }
 
-.kasten-cal-modes {
+.kasten-cal-bar-small {
   display: flex;
-  height: 32px;
-  padding: 2px;
-  border-radius: var(--radius-xl);
-  background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-
-  & button {
-    padding: 0 13px;
-    border-radius: var(--radius-lg);
-    color: var(--color-muted);
-    font-size: var(--text-13);
-    transition: background-color var(--motion-fast), color var(--motion-fast);
-
-    &:hover {
-      color: var(--color-ink);
-    }
-  }
-
-  & button[aria-pressed="true"] {
-    background: var(--color-canvas);
-    box-shadow: var(--shadow-card);
-    color: var(--color-ink);
-    font-weight: 500;
-  }
-}
-
-/* Nothing dated yet */
-
-.kasten-cal-empty {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-2xl);
-  background: linear-gradient(120deg, var(--color-soft), transparent 65%), var(--color-canvas);
-  box-shadow: var(--shadow-card);
-}
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 32px;
 
-.kasten-cal-empty-icon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-xl);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
-  font-size: var(--text-24);
-}
-
-.kasten-cal-empty-add {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--radius-lg);
-  background: var(--color-accent);
-  box-shadow: 0 1px 2px rgb(15 15 15 / 0.12);
-  color: var(--color-on-accent);
-  font-size: var(--text-13);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: filter var(--motion-fast);
-
-  &:hover {
-    filter: brightness(1.07);
+  & h2 {
+    margin: 0;
+    font-size: var(--text-14);
+    font-weight: 600;
   }
 }
 
-/* Narrow panes: less padding and a smaller title. */
-@container pane (max-width: 760px) {
+/* Narrow panes: the days get the room. */
+@container pane (max-width: 640px) {
   .kasten-cal {
-    gap: 12px;
-    padding: 16px 14px 20px;
-  }
-
-  .kasten-cal-title {
-    font-size: var(--text-20);
-  }
-
-  .kasten-cal-count,
-  .kasten-cal-empty p {
-    display: none;
+    padding-inline: 12px;
   }
 }

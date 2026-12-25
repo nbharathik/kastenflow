@@ -3,7 +3,7 @@
 // after, so the editor never saves over it (as the right panel does).
 
 import { dayFrom, shortDay } from "../../lib/dates";
-import { withDay, withoutDay } from "../../lib/repeat";
+import { withDay, withDayAndTime, withoutDay } from "../../lib/repeat";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn, track } from "../workspace/page/open-page";
@@ -90,9 +90,10 @@ export async function setTaskDay(row: TaskRow, day: string | null): Promise<void
   if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put.back, again: put.again });
 }
 
-/** Writes the day, and gives the ways back and forth; null when nothing was changed. */
-export async function writeDay(row: TaskRow, day: string | null) {
-  const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : withDay(text, day)));
+/** Writes the day, and the hour where `at` says one (null takes it away, without it the hour stays), and gives the ways back and
+ * forth; null when nothing was changed. */
+export async function writeDay(row: TaskRow, day: string | null, at?: string | null) {
+  const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : at === undefined ? withDay(text, day) : withDayAndTime(text, day, at)));
   if (changed === null) return null;
   const { line, before, after } = changed;
   if (before === after) return null;

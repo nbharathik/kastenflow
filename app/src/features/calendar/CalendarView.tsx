@@ -7,12 +7,14 @@ import "./days.css";
 import "./external/external.css";
 import "./external/hours.css";
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
-import { freeKey, inFocusedPane } from "../../lib/keys";
+import { say } from "../../lib/say";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
+import { EmptyState } from "../../ui/States";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useNoteHome } from "../tags/home";
 import { notesWith } from "../tags/model";
 import { MadeContext } from "../tags/use-membership";
@@ -22,7 +24,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { ActionsContext, type Adding, type CalendarActions, type Dragged } from "./actions";
 import { addOnDay } from "./add";
 import { AgendaList } from "./AgendaList";
-import { addDays, byDay, dateItems, dateRanges, type DateItem } from "./dates";
+import { addDays, byDay, dateItems, dateRanges, weekOf, type DateItem } from "./dates";
 import { canSubscribe } from "./external/api";
 import { EventPopoverProvider } from "./external/EventPopoverProvider";
 import { partsByDay } from "./external/external";
@@ -30,13 +32,20 @@ import { HourWeek } from "./external/HourWeek";
 import { useHoursPref } from "./external/hours-pref";
 import { makeEventNote } from "./external/meeting-note";
 import { STALE_MINUTES, useExternalEvents, useFeeds } from "./external/store";
-import { EmptyState, Header } from "./Header";
-import { calendarKey, clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
+import { SmallBar, Switches } from "./Header";
+import { clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
 import { MonthGrid } from "./MonthGrid";
 import { nearestDay } from "./nearest";
+import { PlanList } from "./plan/PlanList";
+import { placeDragged, placeTask } from "./plan/place";
+import { usePlanPref } from "./plan/pref";
 import { rangeId, rangesBetween, type DateRange } from "./ranges";
+import { comingBack } from "./repeats";
+import { ShowMenu } from "./ShowMenu";
+import { useSteady } from "./steady";
 import { useDatedTasks, useDayMentions, useJournalPages, useMadeByDay, useSchemas, useTagColors } from "./use-data";
-import { useDrag, type Carried } from "./use-drag";
+import { taskId, useDrag, type Carried } from "./use-drag";
+import { useGridKeys } from "./use-grid-keys";
 import { itemTarget, rangeTarget, useMoves } from "./use-moves";
 import { WeekGrid } from "./WeekGrid";
 
@@ -45,6 +54,7 @@ const NO_TASKS: TaskRow[] = [];
 const NO_ITEMS: DateItem[] = [];
 const NO_RANGES: DateRange[] = [];
 const NO_JOURNALS = new Map<string, never>();
+const SHOW_MENU = <ShowMenu />;
 const SCOPED_SHOW = { ...CALENDAR_SHOW, journal: false, tasks: false, mentions: false, made: false };
 
 /** A tag database's calendar: only this tag's notes, placed by one of its
@@ -84,7 +94,8 @@ function saveMode(mode: Mode): void {
  * that mention a day and, if asked, the notes made on it; Show chooses.
  * Dragging a note to another day, or Alt+arrows on it, changes that
  * property through the core. A click on a day shows its journal; its "+"
- * adds a to-do, a task, a note or a page on it. */
+ * adds a to-do, a task, a note or a page on it. The day the keys are on is
+ * the `anchor`: the period shown is the one it is in. */
 export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const client = useWorkspace((s) => s.client);
   const everything = useWorkspace((s) => s.notes);
@@ -97,7 +108,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const notes = useMemo(() => scopeNotes ?? (scopeTag ? notesWith(everything, scopeTag) : everything), [everything, scopeTag, scopeNotes]);
   const schemas = useSchemas(client);
   const colors = useTagColors(schemas);
-  const allTasks = useDatedTasks(client, notes);
+  const allTasks = useDatedTasks();
   const allJournals = useJournalPages(notes);
   const tasks = show.tasks ? allTasks : allTasks && NO_TASKS;
   const journals = show.journal ? allJournals : NO_JOURNALS;
@@ -130,19 +141,23 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   }, [allRanges, scopeDate, show.dated]);
   const shown = useMemo(() => withMoves(items, moves.pending), [items, moves.pending]);
   const shownRanges = useMemo(() => withRangeMoves(ranges, moves.pending), [ranges, moves.pending]);
-  const itemsByDay = useMemo(() => byDay(shown), [shown]);
-  const tasksByDay = useMemo(() => byDay((tasks ?? NO_TASKS).map((task) => ({ ...task, day: task.due! }))), [tasks]);
+  const itemsByDay = useSteady(useMemo(() => byDay(shown), [shown]));
+  const tasksByDay = useSteady(useMemo(() => byDay((tasks ?? NO_TASKS).map((task) => ({ ...task, day: task.due! }))), [tasks]));
   const weekStart = usePrefs((s) => s.weekStart);
-  const days = useMemo(() => periodDays(anchor, mode, weekStart), [anchor, mode, weekStart]);
+  // The same days for every day of a period, so that going from day to day draws only the two.
+  const start = mode === "week" ? weekOf(anchor, weekStart)[0]! : `${anchor.slice(0, 7)}-01`;
+  const days = useMemo(() => periodDays(start, mode, weekStart), [start, mode, weekStart]);
   const first = days[0]![0]!;
   const last = days.at(-1)!.at(-1)!;
   const periodRanges = useMemo(() => rangesBetween(shownRanges, first, last), [shownRanges, first, last]);
+  const ghosts = useSteady(useMemo(() => comingBack(tasks ?? NO_TASKS, first, last, today), [tasks, first, last, today]));
   const mentions = useDayMentions(client, first, last, notes, show.mentions);
   const made = useMadeByDay(notes, first, last, show.made);
   // Events of the subscribed calendars: read-only, not in a tag database's calendar.
   const externalEvents = useExternalEvents(first, last, !scopeTag);
   const events = useMemo(() => partsByDay(externalEvents, first, last), [externalEvents, first, last]);
   const [hours, toggleHours] = useHoursPref();
+  const [plan, togglePlan] = usePlanPref();
   const count = useMemo(() => {
     const paths = new Set<string>();
     for (const item of items) paths.add(item.path);
@@ -160,9 +175,9 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   }, [scopeTag]);
 
   // Handlers read the latest state from here, so `actions` never changes.
-  const latest = useRef({ shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere });
+  const latest = useRef({ shown, shownRanges, days, schemas, tasks: allTasks, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere });
   useLayoutEffect(() => {
-    latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
+    latest.current = { shown, shownRanges, days, schemas, tasks: allTasks, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
 
   // A tag database's calendar opens where its notes are: on the nearest month with a date, not on an empty one.
@@ -176,9 +191,13 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     if (!inSight) setAnchor(day);
   }, [loading, items, ranges, today, mode, days, setAnchor]);
 
+  // Which way the page turned last: the new one slides in from there.
+  const [turned, setTurned] = useState({ mode, start, way: 0, n: 0 });
+  if (turned.mode !== mode || turned.start !== start) setTurned({ mode, start, way: turned.mode !== mode ? 0 : start > turned.start ? 1 : -1, n: turned.n + 1 });
+
   // Going to another period or view; a field or popover left open belongs to the old one.
   const nav = useMemo(() => {
-    const show = (next: string | ((current: string) => string)) => {
+    const show = (next: string | ((day: string) => string)) => {
       settled.current = true;
       setAnchor(next);
       setAdding(null);
@@ -186,7 +205,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     };
     return {
       show,
-      turn: (step: 1 | -1) => show((current) => shiftAnchor(current, latest.current.mode, step, dayFrom(0))),
+      turn: (step: 1 | -1) => show((day) => shiftAnchor(day, latest.current.mode, step, dayFrom(0))),
+      today: () => show(dayFrom(0)),
       setMode: (next: Mode) => {
         setMode(next);
         saveMode(next);
@@ -194,7 +214,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
         setExpanded(null);
       },
     };
-  }, []);
+  }, [setAnchor]);
 
   const drag = useDrag({
     find: (carried: Carried): Dragged | undefined => {
@@ -202,12 +222,18 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
         const item = latest.current.shown.find((i) => itemId(i) === carried.id);
         return item && { kind: "item", item };
       }
+      if (carried.kind === "task") {
+        const task = latest.current.tasks?.find((t) => taskId(t) === carried.id);
+        return task && { kind: "task", task };
+      }
       const range = latest.current.shownRanges.find((r) => rangeId(r) === carried.id);
       if (!range) return undefined;
       return carried.kind === "end" ? { kind: "end", range } : { kind: "range", range, from: carried.from ?? range.start };
     },
-    drop: (dragged, day) => {
+    drop: (dragged, day, at) => {
       setExpanded(null);
+      if (dragged.kind === "task" || dragged.kind === "page" || (dragged.kind === "item" && day === null)) return placeDragged(dragged, day, at);
+      if (day === null) return;
       if (dragged.kind === "item") return latest.current.move(itemTarget(dragged.item), [day]);
       const { start, end } = landing(dragged, day);
       latest.current.move(rangeTarget(dragged.range), [start, end]);
@@ -258,11 +284,23 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
         return added;
       },
       expand: (day) => setExpanded(day),
+      placeTask: (task, day, at) => {
+        const id = taskId(task);
+        // Moved by its own keys: the focus goes with it.
+        if (day !== null && (document.activeElement as HTMLElement | null)?.dataset.chip === id) {
+          setPinned(id);
+          setExpanded(null);
+          focusNext.current = id;
+          if (!latest.current.days.some((week) => week.includes(day))) nav.show(day);
+        }
+        void placeTask(task, day, at);
+      },
       nudge: (item, days) => {
         const to = addDays(item.day, days);
         const id = itemId(item);
         latest.current.move(itemTarget(item), [to], true);
         setPinned(id);
+        setExpanded(null);
         focusNext.current = id;
         if (!latest.current.days.some((week) => week.includes(to))) nav.show(to);
       },
@@ -272,6 +310,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
         const id = rangeId(range);
         latest.current.move(rangeTarget(range), [start, last], true);
         setPinned(id);
+        setExpanded(null);
         focusNext.current = id;
         // Follow it when it leaves the days shown altogether.
         const shownDays = latest.current.days;
@@ -280,30 +319,47 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     };
   }, [drag.actions, nav]);
 
-  // ←/→ a period, T today, M month, W week: outside fields, in the focused pane.
+  // After the effect above, which knows better where the focus belongs.
+  const focusDay = useGridKeys(root, {
+    mode,
+    current: anchor,
+    go: (day) => {
+      nav.show(day);
+      focusDay(day);
+    },
+    open: (day) => {
+      if (mode !== "month") return false;
+      actions.expand(day);
+      return true;
+    },
+    add: (day) => {
+      setAnchor(day);
+      actions.addOn(day, scope ? "task" : "todo");
+    },
+    setMode: nav.setMode,
+    hours: toggleHours,
+    plan: togglePlan,
+    scoped: Boolean(scope),
+  });
+  /** What has the focus says which day the keys go on from, where that does not turn the page. */
+  const onFocus = (event: FocusEvent<HTMLElement>) => {
+    const day = event.target.closest<HTMLElement>("[data-day]")?.dataset.day;
+    if (day && day !== anchor && (mode === "week" || day.slice(0, 7) === anchor.slice(0, 7))) setAnchor(day);
+  };
+
+  const title = periodTitle(start, mode, weekStart);
+  const named = useRef(title);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // A dialog over the calendar, such as a peek, keeps its keys.
-      const inDialog = Boolean((event.target as HTMLElement | null)?.closest?.('[role="dialog"]'));
-      if (!freeKey(event) || inDialog || !inFocusedPane(root.current)) return;
-      const key = calendarKey(event);
-      if (!key) return;
-      event.preventDefault();
-      if (key === "prev" || key === "next") nav.turn(key === "prev" ? -1 : 1);
-      else if (key === "today") nav.show(dayFrom(0));
-      else if (key === "hours") {
-        if (latest.current.mode === "week") toggleHours();
-      } else if (key !== "agenda" || !latest.current.scope) nav.setMode(key);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [nav, toggleHours]);
+    if (named.current !== title) say(title, { about: "calendar" });
+    named.current = title;
+  }, [title]);
 
   const grid = {
     days,
     today,
     items: itemsByDay,
     tasks: tasksByDay,
+    ghosts,
     ranges: periodRanges,
     journals,
     mentions,
@@ -316,23 +372,57 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     dragging: drag.dragging,
     pinned,
     scopeTag: scopeTag ?? null,
+    current: anchor,
   };
+  const carrying = drag.dragging !== null;
+  const switches = { mode, dragging: carrying, drag: drag.actions, onMode: nav.setMode, onStep: nav.turn, onToday: nav.today };
+  const middle = useMemo(
+    () => <Switches mode={mode} dragging={carrying} drag={drag.actions} onMode={nav.setMode} onStep={nav.turn} onToday={nav.today} />,
+    [mode, carrying, drag.actions, nav],
+  );
+  const inWeek = mode === "week" && !scope;
+  const body = (
+    <div ref={root} className={`kasten-cal${scope ? " is-embedded" : ""}`} aria-busy={loading} data-dragging={carrying ? "" : undefined}>
+      {scope && <SmallBar title={title} {...switches} />}
+      {empty && (
+        <EmptyState
+          title={scope ? `No #${scope.tag} notes with ${scope.date ? `a ${scope.date}` : "a date"} yet` : "Nothing on the calendar yet"}
+          action={{ label: scope ? `New #${scope.tag} today` : "New task today", run: () => (setAnchor(today), setAdding({ day: today, kind: "task" })) }}
+        />
+      )}
+      <div className="kasten-cal-main">
+        {inWeek && plan && <PlanList week={days[0]!} onClose={togglePlan} />}
+        <div className="kasten-cal-sheet" data-turn={turned.n === 0 ? undefined : turned.n % 2} style={{ "--way": turned.way } as CSSProperties} onFocus={onFocus}>
+          {mode === "month" ? <MonthGrid {...grid} month={start.slice(0, 7)} /> : mode === "week" ? hours ? <HourWeek {...grid} /> : <WeekGrid {...grid} /> : <AgendaList key={start} {...grid} />}
+        </div>
+      </div>
+    </div>
+  );
   return (
     <ActionsContext.Provider value={actions}>
       <EventPopoverProvider>
-        <div ref={root} className={`kasten-cal${scope ? " is-embedded" : ""}`} aria-busy={loading} data-dragging={drag.dragging ? "" : undefined}>
-          <Header title={periodTitle(anchor, mode, weekStart)} count={count} mode={mode} scoped={Boolean(scope)} hours={hours} onHours={toggleHours} onMode={nav.setMode} onStep={nav.turn} onToday={() => nav.show(dayFrom(0))} />
-          {empty && (
-            <EmptyState
-              scope={scope}
-              onAdd={() => {
-                setAnchor(today);
-                setAdding({ day: today, kind: "task" });
-              }}
-            />
-          )}
-          {mode === "month" ? <MonthGrid {...grid} month={anchor.slice(0, 7)} /> : mode === "week" ? hours ? <HourWeek {...grid} /> : <WeekGrid {...grid} /> : <AgendaList key={anchor.slice(0, 7)} {...grid} />}
-        </div>
+        {scope ? (
+          body
+        ) : (
+          <ViewFrame
+            title={title}
+            width="full"
+            path={[{ id: "period", label: title }]}
+            count={count || undefined}
+            middle={middle}
+            aside={SHOW_MENU}
+            actions={
+              inWeek
+                ? [
+                    { id: "hours", label: "Hours", icon: "clock", keys: "H", active: hours, onSelect: toggleHours },
+                    { id: "plan", label: "Plan", icon: "todo", keys: "P", active: plan, onSelect: togglePlan },
+                  ]
+                : undefined
+            }
+          >
+            {body}
+          </ViewFrame>
+        )}
       </EventPopoverProvider>
     </ActionsContext.Provider>
   );

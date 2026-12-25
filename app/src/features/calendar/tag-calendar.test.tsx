@@ -51,7 +51,7 @@ describe("a tag database's calendar", () => {
     await open("agenda");
     await waitFor(() => expect(within(cell(today)).getByRole("button", { name: "Ship" })).toBeTruthy());
     expect(screen.getByRole("button", { name: "Month" }).getAttribute("aria-pressed")).toBe("true");
-    // The whole six-week grid, into next month, not this month's days alone.
+    // Whole weeks, into the months beside it, not this month's days alone.
     const grid = shownGrid();
     expect(cell(grid.at(-1)!.at(-1)!)).toBeTruthy();
     expect(cell(grid[0]![0]!)).toBeTruthy();

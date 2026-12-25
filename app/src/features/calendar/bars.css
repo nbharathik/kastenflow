@@ -4,23 +4,23 @@
    runs on past it. Light and dark follow the theme tokens. */
 
 /* Where bars sit. A month row's lanes start under the day numbers (cell
-   padding 5px, number row 25px, gap 3px) and step by a chip's line (22px and
-   a 3px gap, grid.css); the week's start under the 50px column heads. */
+   padding, number row, gap) and step by a chip's line (22px and a 2px gap,
+   grid.css); the week's start under the 40px column heads. */
 .kasten-cal-row,
 .kasten-cal-weekgrid {
-  --bar-top: 33px;
-  --bar-pitch: 25px;
+  --bar-top: 31px;
+  --bar-pitch: 24px;
   --bar-h: 22px;
   /* A cell's padding, which rounded ends keep to, like chips. */
-  --bar-in: 6px;
+  --bar-in: 4px;
   position: relative;
 }
 
 .kasten-cal-weekgrid {
-  --bar-top: 56px;
+  --bar-top: 46px;
   --bar-pitch: 28px;
   --bar-h: 24px;
-  --bar-in: 7px;
+  --bar-in: 4px;
 }
 
 /* Over a week's cells or columns: the row's (or grid's) whole area, however
@@ -51,7 +51,6 @@
   padding: 0 8px;
   outline: none;
   background: color-mix(in srgb, var(--chip-fg) 17%, var(--chip-bg));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip-fg) 16%, transparent);
   color: var(--color-ink);
   font-size: var(--text-13);
   font-weight: 500;
@@ -65,9 +64,6 @@
 
   &:hover {
     background: color-mix(in srgb, var(--chip-fg) 25%, var(--chip-bg));
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--chip-fg) 24%, transparent),
-      var(--shadow-card);
   }
 
   &:active {
@@ -197,10 +193,10 @@
 /* A month cell's room for the lanes over it, before its own entries. */
 .kasten-cal-lanes {
   flex-shrink: 0;
-  height: calc(var(--lanes) * 25px - 3px);
+  height: calc(var(--lanes) * 24px - 2px);
 }
 
-/* The week's band: each column keeps its height free, with "+N more" (or
+/* The week's band: each column keeps its height free, with "N more" (or
    "Show fewer") on the line under the lanes, and the line under the band
    runs across the week. */
 .kasten-cal-col-band {
@@ -217,18 +213,10 @@
   }
 }
 
-/* A range in a day's list ("+N more"): a bar's tint, and its days. */
-.kasten-cal-chip.is-range {
-  background: color-mix(in srgb, var(--chip-fg) 17%, var(--chip-bg));
-
-  &:hover {
-    background: color-mix(in srgb, var(--chip-fg) 25%, var(--chip-bg));
-  }
-}
-
+/* A range's days, at the end of its line in a day's list. */
 .kasten-cal-chip-span {
   flex-shrink: 0;
-  color: color-mix(in srgb, var(--chip-fg) 65%, var(--color-ink));
+  color: var(--color-muted);
   font-size: var(--text-12);
   white-space: nowrap;
 }
