@@ -11,6 +11,7 @@ import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
 import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
+import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { movable } from "../features/workspace/tree";
@@ -74,6 +75,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
+  const talk = useTalk(path);
+  const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
   /** What is open: the list of where links open, or the project's journal, for the page it was asked for. */
@@ -87,6 +90,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const opened = open?.path === path ? open.what : null;
   const project = note.kind === "project" && note.project ? note : null;
   const actions: PaneAction[] = [
+    // A talk: the page alone, or the page and its slides.
+    ...(talk ? [{ id: "talk-slides", label: "Page and slides", icon: "present", active: slidesShown, onSelect: () => toggleSlides(paneId) } as const] : []),
     ...(movable(note) && !note.project && !note.parent ? [{ id: "add-to-project", label: "Add to project", icon: "move-to", quiet: true, onSelect: () => shell.setMoving(path) } as const] : []),
     star(path, favourite),
     ...(project ? [{ id: "journal", label: "Project journal", icon: "journal", quiet: true, active: opened === "journal", onSelect: () => (opened === "journal" ? close() : setOpen({ what: "journal", path })) } as const] : []),
@@ -96,7 +101,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }),
+    more: pageMenuEntries({ note, smart, smartPage, talk, hasMap, sourceOpen, chooseOpens: choose }),
     moreLabel: "Page options",
     opened: (
       <>

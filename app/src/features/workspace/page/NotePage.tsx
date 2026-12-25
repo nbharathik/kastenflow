@@ -8,6 +8,7 @@ import { useShallow } from "zustand/shallow";
 
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
+import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
 import { useHighlighter } from "../../annotations/highlight-actions";
@@ -61,6 +62,8 @@ import { HomeSkeleton } from "../../projects/HomeSkeleton";
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
 /** A smart page's view loads when the first one is opened. */
 const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
+/** The slides beside a talk; the slide engine comes with them. */
+const TalkSide = lazy(() => import("../../talk/TalkSide"));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
 const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ default: m.StudioView })));
 
@@ -157,6 +160,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const pageKey = live.id || session.path;
   // A smart page (`layout: smart`): its smart view, its notes (this page) or the history of its code.
   const smartOn = own.layout === "smart" && !compact && !headless && !journal;
+  // A talk (`layout: talk`): its slides stand beside the page, where it is a page of its own.
+  const talkOn = own.layout === "talk" && !compact && !headless && !peek && !journal;
   const desktop = inTauri();
   const run = useSmartRunning(undefined, smartOn && desktop, session.path);
   const [side, setSide] = useSmartSide(pageKey);
@@ -278,6 +283,14 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         </div>
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}
+      {talkOn && !presenting && (
+        // Whatever goes wrong with the slides, the page goes on.
+        <ViewBoundary place={`${session.path} slides`}>
+          <Suspense fallback={null}>
+            <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
+          </Suspense>
+        </ViewBoundary>
+      )}
       {panelOpen && !compact && !peek && (
         <WithBody store={typed}>
           {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}

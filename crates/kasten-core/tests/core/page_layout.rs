@@ -79,6 +79,33 @@ fn sets_where_a_page_s_links_open_and_its_sections_layout() {
 }
 
 #[test]
+fn a_page_is_a_talk_with_a_theme_of_its_own_and_an_ordinary_page_again() {
+    let t = dev_vault();
+    let text = "---\ntitle: Layout\nmine:  kept   # as it was\n---\n## One\n\n<!-- look: steps -->\n\n1. A\n2. B\n";
+    page(&t, text);
+    let talk = set_meta(&t.vault, PAGE, "layout", Some("talk"), NOW).unwrap();
+    assert!(talk.text.contains("\nlayout: talk\n"), "{}", talk.text);
+    for theme in ["Warm Paper", "templates/slides/our-look.deck"] {
+        let note = set_meta(&t.vault, PAGE, "slides-theme", Some(theme), NOW).unwrap();
+        assert!(
+            note.text.contains(&format!("\nslides-theme: {theme}\n")),
+            "{}",
+            note.text
+        );
+    }
+    assert!(matches!(
+        set_meta(&t.vault, PAGE, "slides-theme", Some("a\nlocked: true"), NOW),
+        Err(Error::Invalid(_))
+    ));
+    set_meta(&t.vault, PAGE, "slides-theme", None, NOW).unwrap();
+    let plain = set_meta(&t.vault, PAGE, "layout", None, NOW).unwrap();
+    assert!(!plain.text.contains("slides-theme") && !plain.text.contains("layout"));
+    // The words, the choices beside them and the keys of others are as they were.
+    assert!(plain.text.contains("\nmine:  kept   # as it was\n"));
+    assert!(plain.text.ends_with("---\n## One\n\n<!-- look: steps -->\n\n1. A\n2. B\n"));
+}
+
+#[test]
 fn leaves_another_tool_s_layout_key_alone() {
     // Jekyll and Hugo pages name a `layout` of their own.
     let t = dev_vault();

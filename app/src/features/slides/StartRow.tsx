@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
+import { writeTalk } from "../talk/state";
 import { ImportButton } from "./ImportButton";
 import { NotePicker } from "./NotePicker";
 import { startDeck } from "./make-deck";
@@ -62,6 +63,9 @@ export function StartRow({ onGallery }: { onGallery(): void }) {
       <div className="sh-ways">
         <button type="button" disabled={making !== null} onClick={() => void make("blank", () => startDeck({ template: "Light", examples: false, size: SIZE }))} className={WAY} aria-label="Blank presentation">
           <WayFace icon="plus" name="Blank" hint="One empty slide" />
+        </button>
+        <button type="button" disabled={making !== null} onClick={() => void make("talk", writeTalk)} className={WAY}>
+          <WayFace icon="compose" name="Write a talk" hint="Words left, slides beside them" />
         </button>
         <button type="button" disabled={making !== null} aria-expanded={picking} onClick={() => setPicking((on) => !on)} className={WAY}>
           <WayFace icon="page" name="From a note" hint="A page, a slide for each section" />

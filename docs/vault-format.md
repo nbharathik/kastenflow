@@ -149,7 +149,8 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. |
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
-| `layout` | How the page is drawn: `sections` (each `---` section as a card) or `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)). Another value is kept and ignored. Agents cannot set `smart`. |
+| `layout` | How the page is drawn: `sections` (each `---` section as a card), `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)) or `talk` (its slides stand beside it, see [Talks](#talks)). Another value is kept and ignored. Agents cannot set `smart`. |
+| `slides-theme` | On a talk: the look of its slides, a built-in theme by its name (`Classic`) or the vault path of a template deck (`templates/slides/ours.deck`). Without it, Light. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
@@ -171,6 +172,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
@@ -495,6 +497,20 @@ The folder is a companion of the page: renaming, moving, nesting, duplicating, t
   Filter operators: `is`, `is_not`, `contains`, `empty`, `not_empty`, `before`, `after`. Query and view names use letters, digits, `-` and `_`. Unknown keys are kept.
 - The words of `index.html` are indexed for search.
 - Who may run a page, and the closed box a page runs in, are described in [Smart pages](smart-pages.md).
+
+## Talks
+
+A talk is an ordinary page with `layout: talk` in its header. KastenFlow makes its slides from its words and shows them beside it; nothing of them is saved. The page's title is the first slide, a heading of the first level (`#`) begins a part of the talk, and one of the second (`##`) a slide. Short lines, lists, tables, pictures, code, formulas and quotes go on the slide; longer sentences are what the speaker says, and become the notes.
+
+What you chose otherwise is an HTML comment on a line of its own, which other editors hide:
+
+| Written as | Means |
+|---|---|
+| `<!-- look: steps -->` after a heading | How that slide is laid out: `steps`, `timeline`, `comparison`, `two-by-two`, `columns`, `table`, `key-number`, `quote`, `picture-right`, `picture-left`, `picture-large`, `picture-full` or `plain`. For a section that takes two slides, one for each: `look: steps, plain`. |
+| `<!-- say -->` before a block | The block is said: it is in the notes and not on the slide. |
+| `<!-- show -->` before a block | The block is on the slide. |
+
+Without `layout: talk` the comments mean nothing, and stay as they are.
 
 ## Saved setups and smart templates
 
