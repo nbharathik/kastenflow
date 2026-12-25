@@ -31,7 +31,7 @@ export function TextView({ element, box, cx, hideText }: ViewProps<"text">): JSX
       width={box.w}
       height={box.h}
       valign={element.text.valign ?? slot?.valign ?? "top"}
-      prompt={bare ? (slot?.prompt ?? (own ? EMPTY_BOX_PROMPT : undefined)) : undefined}
+      prompt={bare ? (element.hint ?? slot?.prompt ?? (own ? EMPTY_BOX_PROMPT : undefined)) : undefined}
       className={columnClass(columns)}
       group={peerGroup(cx.theme, element)}
     />

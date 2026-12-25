@@ -268,7 +268,7 @@ function TableTools({ table, ...props }: Picked & { table: Of<"table"> }): JSX.E
   );
 }
 
-/** A chart, code, a formula and the like are changed in the format options: Edit goes to the field for what they are made of. */
+/** Code, a formula and the like are changed in the format options: Edit goes to the field for what they are made of. */
 function CompositeTools({ element, ...props }: Picked & { element: Element }): JSX.Element {
   const edit = () => {
     props.ui.openPanel("format");
@@ -276,7 +276,8 @@ function CompositeTools({ element, ...props }: Picked & { element: Element }): J
   };
   return (
     <>
-      <ToolButton icon="square-pen" label="Edit" text="Edit" onClick={edit} />
+      {/* A chart is its numbers: they open beside it. */}
+      {element.type === "chart" ? <CommandButton id="chart.numbers" ctx={props} text="Edit" /> : <ToolButton icon="square-pen" label="Edit" text="Edit" onClick={edit} />}
       <Divider />
       <Order {...props} />
       <More {...props} />
@@ -297,6 +298,7 @@ function SeveralTools(props: Picked): JSX.Element {
         icon="align-center-vertical"
         items={() => [...alignHorizontalItems(props), SEPARATOR, ...alignVerticalItems(props), SEPARATOR, ...distributeItems(props)]}
       />
+      <CommandButton id="arrange.tidy" ctx={props} text="Tidy up" />
       <Divider />
       <Order {...props} />
       <More {...props} />

@@ -114,14 +114,16 @@ describe("the saved calculations", () => {
     expect(set.calcs).toEqual({ points: "sum", status: "sum", due: "latest" });
     expect(set.extra).toBe(1);
     expect(view.calcs).toEqual({ points: "sum", status: "sum" });
-    // Clearing the last one leaves the row shown, empty.
-    expect(withCalc({ name: "V", type: "table", calcs: { points: "sum" } }, "points", null).calcs).toEqual({});
+    // Clearing the last one takes the row away.
+    expect(withCalc({ name: "V", type: "table", calcs: { points: "sum" } }, "points", null).calcs).toBeUndefined();
   });
 
-  it("show the calculations row once the view has a calcs setting", () => {
+  it("show the calculations row while a column has one; showing it starts with a count", () => {
     const plain: TagView = { name: "V", type: "table", keep: 1 };
     expect(showsCalcs(plain)).toBe(false);
     expect(showsCalcs({ ...plain, calcs: [] as unknown as Record<string, string> })).toBe(false);
+    expect(showsCalcs({ ...plain, calcs: {} })).toBe(false);
+    expect(withCalcRow(plain, true).calcs).toEqual({ title: "count" });
     expect(showsCalcs(withCalcRow(plain, true))).toBe(true);
     expect(withCalcRow(plain, true).keep).toBe(1);
     expect(showsCalcs(withCalcRow(view, false))).toBe(false);

@@ -164,6 +164,18 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
           Details
         </button>
       )}
+      {toast.open && (
+        <button
+          type="button"
+          className="kasten-toast-action"
+          onClick={() => {
+            dismiss(toast.id);
+            toast.open!();
+          }}
+        >
+          Open
+        </button>
+      )}
       {toast.action && (
         <button
           type="button"

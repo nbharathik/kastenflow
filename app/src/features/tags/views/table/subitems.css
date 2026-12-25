@@ -69,7 +69,7 @@
     color var(--motion-fast);
 
   .kasten-table-row:hover &,
-  .kasten-table-cell.is-active &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   &:focus-visible {
     opacity: 1;
   }

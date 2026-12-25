@@ -12,6 +12,7 @@ import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { applyView, notesWith } from "../../model";
 import { useTags } from "../../store";
+import type { ViewSource } from "../types";
 import { runAndTell } from "./bulk-run";
 import { useLatest } from "./context";
 import { dropIndex, MAX_ORDER, reorderIds } from "./manual-order";
@@ -30,15 +31,22 @@ export interface ManualOrder {
   dropRow(dragged: string, over: NoteMeta, after: boolean): void;
 }
 
-export function useManualOrder(tag: string, view: TagView, schema: TagSchema | null, rows: readonly NoteMeta[]): ManualOrder {
-  const latest = useLatest({ tag, view, schema, rows });
+export function useManualOrder(tag: string, view: TagView, schema: TagSchema | null, rows: readonly NoteMeta[], own?: Pick<ViewSource, "reorder" | "pool">): ManualOrder {
+  const latest = useLatest({ tag, view, schema, rows, own });
 
   const place = useCallback(
     async (from: number, to: number) => {
-      const { tag, view, schema, rows } = latest.current;
+      const { tag, view, schema, rows, own } = latest.current;
       const toast = useWorkspace.getState().toast;
       const row = rows[from];
       if (!row || from === to || to < 0 || to >= rows.length) return;
+      if (own?.reorder) {
+        // A source with an order of its own keeps it itself, by path; pages a filter hides keep their places.
+        const byPath = (list: readonly NoteMeta[]) => list.map((n) => ({ ...n, id: n.path }));
+        const paths = reorderIds(byPath(own.pool ?? rows), byPath(rows), from, to);
+        if (paths) own.reorder(paths);
+        return;
+      }
       if (rows.some((n) => !n.id)) return toast("Some of these pages have no id yet, so the rows cannot be put in order by hand here.");
       // Every note of the database in its order now, filters aside, so a hidden row keeps its place.
       const pool = applyView(notesWith(useWorkspace.getState().notes, tag), { ...view, filter: [] }, schema);

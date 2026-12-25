@@ -7,7 +7,9 @@
 
 import type { Element, Slide } from "@kasten-slides/wasm";
 
+import { readBlocks } from "../from-page/blocks.ts";
 import { pictureFiles } from "../gallery/drag.ts";
+import type { PageBlocks } from "../host.ts";
 import type { Box } from "../session/types.ts";
 
 /** The clipboard type only Kasten reads. */
@@ -55,6 +57,8 @@ export interface ClipContents {
   html: string;
   /** The pictures: screenshots, copied images, files. */
   files: File[];
+  /** Blocks copied from a page of the host, as only a paste event can carry them. */
+  blocks?: PageBlocks;
 }
 
 export const EMPTY: ClipContents = { clip: null, text: "", html: "", files: [] };
@@ -187,7 +191,8 @@ export function contentsOf(data: DataLike | null | undefined): ClipContents {
   const html = data.getData("text/html") ?? "";
   const text = data.getData("text/plain") ?? "";
   const clip = decode(data.getData(KASTEN_TYPE)) ?? fromHtml(html) ?? legacy(text);
-  return { clip, text, html, files: pictureFiles(Array.from(data.files ?? [])) };
+  const blocks = clip ? null : readBlocks(data);
+  return { clip, text, html, files: pictureFiles(Array.from(data.files ?? [])), ...(blocks ? { blocks } : {}) };
 }
 
 /** Puts a copy on a copy or cut event's data: the three carriers, and `text/plain` for everyone else. */

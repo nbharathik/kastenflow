@@ -43,6 +43,7 @@ const PLAIN: Record<string, [string, IconName]> = {
   accept: ["Kept an agent’s writing", "check"],
   propose: ["Proposed", "agent"],
   external: ["Changed outside KastenFlow", "external"],
+  outside: ["Changed past the tools", "external"],
   init: ["Started the vault", "sparkle"],
   templates: ["Added templates", "template"],
   import: ["Imported", "import"],
@@ -69,8 +70,13 @@ function versionLabel(label: string): string {
   return stamp ? `the version from ${versionTime(Date.parse(`${stamp[1]}T${stamp[2]}:00Z`))}` : `version ${label}`;
 }
 
+/** "put back: 1 file after Claude Code (outside: Trip plan)": what the app put back by itself, and whose change that was. */
+const PUT_BACK = /^put back: \d+ files? after (.+?) \((.+)\)$/s;
+
 /** What `summary` says happened, to what. */
 export function describeChange(summary: string): ChangeWords {
+  const back = PUT_BACK.exec(summary);
+  if (back) return words("Put back", "restore", describeChange(back[2]!).subject, `after ${back[1]}`);
   const { verb, text } = splitSummary(summary);
   if (!verb) return words(null, "history", summary);
   const plain = PLAIN[verb];
