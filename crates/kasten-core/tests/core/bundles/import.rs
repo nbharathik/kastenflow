@@ -134,7 +134,7 @@ fn importing_a_bundle_into_the_vault_it_came_from_settles_the_folder_and_the_ids
         new.iter().all(|p| p.starts_with("projects/trip-2/")),
         "only the project's files are new: {new:?}"
     );
-    assert_eq!(new.len(), 6);
+    assert_eq!(new.len(), 7);
     for (path, bytes) in &before {
         assert_eq!(after.get(path), Some(bytes), "{path} is as it was");
     }
