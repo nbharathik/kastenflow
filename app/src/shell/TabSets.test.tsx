@@ -46,6 +46,8 @@ describe("tab sets", () => {
     // Close them all, then bring the set back.
     act(() => useWorkspace.setState({ ...derive(initialLayout()) }));
     rerender(<TabSets pane={pane()} />);
+    // The menu belongs to a pane, and this is a new one.
+    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
     await act(async () => fireEvent.click(within(screen.getByRole("dialog", { name: "Tab sets" })).getByRole("button", { name: /^Reading/ })));
     expect(openPaths()).toEqual(["library/b.md", "home", "library/a.md"]);
     expect(pane().tabs[0]!.pinned).toBe(true);
