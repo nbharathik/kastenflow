@@ -18,6 +18,7 @@ use crate::config::{CONFIG_PATH, Config, Guardrails};
 use crate::config_keys::AgentsConfig;
 use crate::error::{Error, Result};
 use crate::history::{History, kept_here, vault_key};
+use crate::lock::one_at_a_time;
 
 const HELD: &str = "agent-settings-before.json";
 
@@ -49,20 +50,22 @@ fn change(root: &Path, before: Option<Before>) -> Result<()> {
             )),
         };
     };
-    let mut held = all(&file)?;
     let key = vault_key(root);
-    if held.get(&key) == before.as_ref() {
+    // What is there for this vault is changed by nobody but this vault.
+    if all(&file)?.get(&key) == before.as_ref() {
         return Ok(());
     }
-    match before {
-        Some(before) => held.insert(key, before),
-        None => held.remove(&key),
-    };
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let text = serde_json::to_vec_pretty(&held).unwrap_or_default();
-    Ok(write_atomic(&file, &text)?)
+    // An entry of another vault that got lost here would let its agents do more
+    // without anybody's yes.
+    one_at_a_time(&file, || {
+        let mut held = all(&file)?;
+        match before {
+            Some(before) => held.insert(key, before),
+            None => held.remove(&key),
+        };
+        let text = serde_json::to_vec_pretty(&held).unwrap_or_default();
+        Ok(write_atomic(&file, &text)?)
+    })
 }
 
 /// When what is held was last written, so that a program that runs on hears of an answer given in another.

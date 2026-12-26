@@ -1,9 +1,10 @@
 //! The vault's write lock, `.kasten/write.lock`: the app, the CLI and the MCP
-//! server take it for every op, so two processes never write at once.
+//! server take it for every op, so two processes never write at once. And a
+//! lock for each file that all vaults of this computer share.
 
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, TryLockError};
+use std::sync::{Mutex, PoisonError, TryLockError};
 use std::thread::ThreadId;
 
 use crate::error::{Error, Result};
@@ -13,6 +14,32 @@ pub const LOCK_PATH: &str = ".kasten/write.lock";
 /// op is weighed against the limits and then made, and no other agent's may
 /// come between. Taken before the write lock, never while holding it.
 pub const AGENTS_LOCK_PATH: &str = ".kasten/cache/agents.lock";
+
+/// The file to lock at `path`, made when it is not there.
+fn lock_file(path: &Path) -> Result<File> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    Ok(OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)?)
+}
+
+/// Runs `change`, which reads `file`, one that all vaults of this computer
+/// share, and writes it again. Nobody else changes it meanwhile, in this
+/// program or another: two that did so at the same moment would each write it
+/// without what the other put in. A caller may hold its vault's lock; `change`
+/// takes no other.
+pub(crate) fn one_at_a_time<T>(file: &Path, change: impl FnOnce() -> Result<T>) -> Result<T> {
+    static HERE: Mutex<()> = Mutex::new(());
+    let _here = HERE.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut lock = fd_lock::RwLock::new(lock_file(&file.with_extension("lock"))?);
+    let _held = lock.write()?;
+    change()
+}
 
 #[derive(Debug)]
 pub struct WriteLock {
@@ -99,7 +126,7 @@ impl WriteLock {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
         };
-        let mut lock = fd_lock::RwLock::new(self.file()?);
+        let mut lock = fd_lock::RwLock::new(lock_file(&self.path)?);
         let _held = if wait {
             lock.write()?
         } else {
@@ -113,18 +140,6 @@ impl WriteLock {
         let _claim = Claim(&self.owner);
         self.mend();
         op().map(Some)
-    }
-
-    fn file(&self) -> Result<File> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        Ok(OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(&self.path)?)
     }
 
     /// Puts back a change that was cut short, if there is one and nobody has

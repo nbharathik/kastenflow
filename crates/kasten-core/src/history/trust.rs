@@ -16,6 +16,7 @@ use serde::Serialize;
 use super::git_settings::{self, Setting};
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
+use crate::lock::one_at_a_time;
 use crate::smart::hash_bytes;
 
 /// The folders trusted on this computer, each with the mark of what it held.
@@ -226,9 +227,11 @@ pub(crate) fn trust(root: &Path, mark: &str) -> Result<()> {
     as_seen(root, mark)?;
     let file =
         place().ok_or_else(|| Error::Invalid("This computer has no folder for settings".into()))?;
-    let mut all = answers(&file);
-    all.insert(key(root), mark.to_owned());
-    keep(&file, &all)
+    one_at_a_time(&file, || {
+        let mut all = answers(&file);
+        all.insert(key(root), mark.to_owned());
+        keep(&file, &all)
+    })
 }
 
 /// Takes what was found out of the way: the settings without those lines, and

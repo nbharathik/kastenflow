@@ -2,12 +2,13 @@
 //! person's yes on this one.
 
 use std::fs;
+use std::sync::Barrier;
 
 use kasten_core::config::Config;
 use kasten_core::config_keys::AgentMode;
 use kasten_core::{Kasten, history::Actor};
 
-use crate::common::NOW;
+use crate::common::{NOW, dev_vault};
 use crate::get_latest::{Two, at, page, two_computers};
 use crate::git_folder_trust::kept_here;
 
@@ -112,4 +113,34 @@ fn a_restored_vault_asks_as_well_and_what_it_hides_stays_hidden() {
     assert_eq!(hidden.get("library").and_then(|v| v.as_bool()), Some(true));
     // It stays an ordinary vault meanwhile.
     two.b.create(&Actor::Human, &page("After"), NOW).unwrap();
+}
+
+#[test]
+fn what_waits_in_one_vault_is_kept_when_others_change_at_the_same_moment() {
+    kept_here();
+    let copies: Vec<_> = (0..6).map(|_| dev_vault()).collect();
+    let all: Vec<_> = copies
+        .iter()
+        .map(|t| Kasten::open(t.vault.root()).unwrap())
+        .collect();
+    for k in &all {
+        with_mode(k, AgentMode::Autonomous);
+    }
+    for _ in 0..3 {
+        let together = Barrier::new(all.len());
+        std::thread::scope(|s| {
+            for k in &all {
+                s.spawn(|| {
+                    together.wait();
+                    k.hold_restored_agents().unwrap();
+                });
+            }
+        });
+        for k in &all {
+            // As the next start has it: from what is kept, not from memory.
+            let again = Kasten::open(k.root()).unwrap();
+            assert_eq!(mode(&again), AgentMode::Balanced);
+            k.allow_agents_waiting().unwrap();
+        }
+    }
 }
