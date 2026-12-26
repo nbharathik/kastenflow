@@ -14,7 +14,7 @@ import { flushPath } from "../workspace/page/open-page";
 import { SLIDES_THEME } from "../workspace/page/page-layout";
 import { useWorkspace } from "../workspace/store";
 import { openTalk, type TalkSource } from "./open-talks";
-import { sizesFor } from "./pictures";
+import { fromTheTop, sizesFor } from "./pictures";
 import { slideAt } from "./plan";
 import { loadTheme, makerFor } from "./theme";
 
@@ -34,7 +34,7 @@ async function sourceOf(client: VaultClient, note: NoteMeta): Promise<TalkSource
 async function made(client: VaultClient, source: TalkSource, patience: number): Promise<{ text: string; plan: TalkSlide[] }> {
   const maker = makerFor(await loadTheme(client, source.theme));
   try {
-    const plan = talkPlan(source.body, source.title);
+    const plan = fromTheTop(talkPlan(source.body, source.title), source.path);
     const sizes = await sizesFor(plan, patience);
     return { text: maker.text(plan, { page: source.path, id: source.id, title: source.title }, sizes), plan };
   } finally {

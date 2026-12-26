@@ -46,7 +46,7 @@ export function pieceOf(block: string): Piece {
       return { kind: "item", depth: depthOf(item[1] ?? ""), marker, ordered: /^\d/.test(marker), task: task === undefined ? null : task === " " ? "open" : "done", text: item[3] ?? "" };
     }
     const picture = PICTURE.exec(block);
-    if (picture) return { kind: "picture", alt: picture[1] ?? "", src: picture[2] ?? "" };
+    if (picture) return { kind: "picture", alt: picture[1] ?? "", src: (picture[2] ?? "").replace(/^(?:\.\.?\/)+(?=assets\/)/, "") };
   }
   const text = block.trim();
   const fence = /^(`{3,}|~{3,}).*\n([\s\S]*?)(?:\n?\1[`~]*)?$/.exec(text);

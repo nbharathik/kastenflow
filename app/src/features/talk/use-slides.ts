@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { PageEditorHandle } from "../pages/editor/PageEditor";
 import type { BodyStore } from "../workspace/page/use-page-editor";
 import type { TalkPlace } from "./place";
-import { readSizes, sizesIn, sizesMark } from "./pictures";
+import { fromTheTop, readSizes, sizesIn, sizesMark } from "./pictures";
 import { reconcile, restAfter, type Shown, SlideCache, slideAt } from "./plan";
 
 export interface TalkSlides {
@@ -21,6 +21,8 @@ export interface TalkSlides {
 const NONE: TalkSlides = { deck: null, slides: [], current: null };
 
 interface Options {
+  /** Where the page is in the vault. */
+  page: string;
   maker: TalkMaker | null;
   body: BodyStore;
   title: string;
@@ -30,7 +32,7 @@ interface Options {
   ready: number;
 }
 
-export function useTalkSlides({ maker, body, title, editor, place, ready }: Options): { talk: TalkSlides; problem: string | null; sync: () => void } {
+export function useTalkSlides({ page, maker, body, title, editor, place, ready }: Options): { talk: TalkSlides; problem: string | null; sync: () => void } {
   const [talk, setTalk] = useState(NONE);
   const [problem, setProblem] = useState<string | null>(null);
   const [sizes, setSizes] = useState(0);
@@ -57,7 +59,7 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
     const from = performance.now();
     try {
       // As the page shows them. A save would read the whole page again to be sure of it.
-      const plan = talkPlan(editor.current?.words() ?? body.get(), words.current);
+      const plan = fromTheTop(talkPlan(editor.current?.words() ?? body.get(), words.current), page);
       const slides = reconcile(last.current.slides, plan, made.cache.slides(plan, sizesMark), () => ++keys.current);
       const current = slides[slideAt(plan, place.spot())]?.key ?? null;
       const was = last.current;
@@ -69,7 +71,7 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
       setProblem(err instanceof Error ? err.message : String(err));
     }
     took.current = performance.now() - from;
-  }, [made, body, editor, place, show]);
+  }, [made, page, body, editor, place, show]);
 
   // What the page says from outside the editor's typing: it opened, its title, its theme, a change on disk, the size of a picture.
   useEffect(() => {
@@ -77,8 +79,8 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
   }, [sync, title, ready, sizes]);
 
   useEffect(() => {
-    const page = editor.current?.talk();
-    if (!page) return;
+    const talking = editor.current?.talk();
+    if (!talking) return;
     let frame = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
     let waiting = false;
@@ -94,7 +96,7 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
       if (pause === 0) frame = requestAnimationFrame(read);
       else rest = setTimeout(read, pause);
     };
-    const stopEdits = page.onEdit(soon);
+    const stopEdits = talking.onEdit(soon);
     const stopBody = body.subscribe(soon);
     const stopSpot = place.listen((spot) => {
       // The slides of the words just typed are on their way, and bring the place along.

@@ -3,6 +3,7 @@
 
 import type { TalkSlide } from "@kasten-slides/wasm";
 
+import { resolveLink } from "../../lib/vault/assets";
 import { fileUrl } from "../../lib/vault/file-url";
 
 export type Sizes = Record<string, [number, number]>;
@@ -12,6 +13,21 @@ const known = new Map<string, [number, number] | null>();
 const waiting = new Map<string, Promise<void>>();
 
 const PICTURE = /!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))/g;
+const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+
+/** The slides of the page at `from` with their pictures named as a deck names them, from the vault's top: a page says where one is from its
+ * own folder (`../assets/x.png`), and a deck has no such place. */
+export function fromTheTop(plan: TalkSlide[], from: string): TalkSlide[] {
+  const named = (block: string): string => {
+    if (!block.includes("![") || FENCE.test(block)) return block;
+    return block.replace(PICTURE, (whole, angled?: string, bare?: string) => {
+      const link = angled ?? bare!;
+      const path = link.startsWith("assets/") ? null : resolveLink(from, link);
+      return path === null ? whole : `${whole.slice(0, whole.lastIndexOf(angled === undefined ? link : `<${link}`))}<${path}>`;
+    });
+  };
+  return plan.map((one) => (one.shows.some((block) => block.includes("![")) ? { ...one, shows: one.shows.map(named) } : one));
+}
 
 /** The pictures a slide shows, as the page writes their paths. */
 export const picturesOf = (one: Pick<TalkSlide, "shows">): string[] =>

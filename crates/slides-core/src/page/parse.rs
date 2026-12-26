@@ -167,6 +167,7 @@ pub(super) fn spans(lines: &[&str]) -> Vec<Span> {
         }
 
         if let Some((alt, src)) = image_line(trimmed) {
+            let src = from_the_top(src);
             out.push(Block::Image { src, alt });
             i += 1;
             continue;
@@ -268,5 +269,38 @@ fn quote(lines: &[String], out: &mut Vec<Block>) {
             callout: Some(kind.clone()),
             runs: bold(&kind),
         });
+    }
+}
+
+/// The picture as a deck names it. A page says where one is from its own folder (`../assets/x.png`); a deck names it from the
+/// folder that holds `assets/`.
+fn from_the_top(src: String) -> String {
+    let mut path = src.as_str();
+    while let Some(up) = path.strip_prefix("../").or_else(|| path.strip_prefix("./")) {
+        path = up;
+    }
+    if path.starts_with("assets/") {
+        path.to_owned()
+    } else {
+        src
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_a_picture_as_a_deck_does() {
+        let named = |link: &str| match &blocks(&format!("![A]({link})"))[..] {
+            [Block::Image { src, .. }] => src.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(named("../assets/a.png"), "assets/a.png");
+        assert_eq!(named("../../assets/deep/a.png"), "assets/deep/a.png");
+        assert_eq!(named("assets/a.png"), "assets/a.png");
+        assert_eq!(named("../pictures/a.png"), "../pictures/a.png");
+        let web = "https://example.org/assets/a.png";
+        assert_eq!(named(web), web);
     }
 }

@@ -139,7 +139,7 @@ interface PaneProps extends TalkSideProps {
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
 function SlidesPane({ session, note, title, theme, body, editor, ready, engine, place, side, pane, room, narrow }: PaneProps) {
-  const { talk, problem, sync } = useTalkSlides({ maker: engine.maker, body, title, editor, place, ready });
+  const { talk, problem, sync } = useTalkSlides({ page: note.path, maker: engine.maker, body, title, editor, place, ready });
   const kept = usePrefs((s) => s.talkWidth);
   const most = narrow ? Math.max(TALK_WIDTH.min, room - 40) : Math.min(TALK_WIDTH.max, room - PAGE_MIN);
   const width = Math.min(most, kept);
