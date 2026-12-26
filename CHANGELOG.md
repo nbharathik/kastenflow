@@ -60,6 +60,8 @@ vault from 1.2.5 opens as it is.
 - **A calmer editor.** A small bar beside what you pick, `/` to add anything, new
   designs and layouts, and pictures and charts go to a free place.
 - **Write a talk as a page** and watch its slides draw themselves beside it.
+- **Smart blocks work on slides.** A calculator or a chart from your page comes along, and
+  you use it live while you present.
 - **Find any slide by its words**, take slides from other presentations, and keep good
   ones to use again.
 - **A better presenter window**, with pace, rehearsal and questions from the room. A

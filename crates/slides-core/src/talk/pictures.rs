@@ -147,6 +147,10 @@ pub(super) fn thing(place: &Place, block: &Block, room: Rect, ids: &mut IdGen) -
             let base = std::mem::replace(&mut image.base, Base::new(""));
             image.base = base.place(r2(at.x), r2(at.y), r2(at.w), r2(at.h));
         }
+        // A widget is drawn as large as its place allows, whatever its lines are.
+        (Element::Code(code), _) if code.language.eq_ignore_ascii_case("widget") => {
+            code.base.h = Some(r2(room.h));
+        }
         (Element::Code(code), _) => {
             code.base.h = Some(r2(room
                 .h

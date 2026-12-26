@@ -70,8 +70,8 @@ pub(super) fn cuts(unit: &Unit) -> Vec<Vec<(String, String)>> {
                     .collect(),
             ]
         }
-        // A diagram written as text is one thing.
-        [Block::Code { code, language }] if language != "mermaid" => {
+        // A diagram written as text is one thing, and so is a widget.
+        [Block::Code { code, language }] if !matches!(language.as_str(), "mermaid" | "widget") => {
             let count = code.split('\n').count();
             let (open, close) = (lines[0], fence_of(lines[0]));
             let inner = &lines[1..(count + 1).min(lines.len())];

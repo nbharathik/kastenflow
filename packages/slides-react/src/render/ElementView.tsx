@@ -6,6 +6,8 @@ import type { Element } from "@kasten-slides/wasm";
 import { safeLink } from "../text/links.ts";
 import { type Box, boxOf, colorOf } from "../theme/index.ts";
 import type { HiddenCell, RenderCx } from "./context.ts";
+import { drawerOf } from "./blocks.ts";
+import { BlockView } from "./elements/BlockView.tsx";
 import { ConnectorView } from "./elements/ConnectorView.tsx";
 import { ImageView, maskRadius } from "./elements/ImageView.tsx";
 import { LineView } from "./elements/LineView.tsx";
@@ -115,6 +117,10 @@ function Content({ element, box, cx, hideText, hideCell }: { element: Exclude<El
       return <MathView element={element} box={box} cx={cx} hideText={hideText} />;
     case "raw":
       return <RawView element={element} box={box} cx={cx} hideText={hideText} />;
+    case "code":
+      // Every other code is written out as the primitives it is drawn with before it comes here.
+      if (drawerOf(element.language)) return <BlockView element={element} box={box} cx={cx} hideText={hideText} />;
+      return <RawBox cx={cx} label="code" />;
     default:
       // A kind of element from a newer format than this build knows: shown as a labelled box so that nothing is silently lost.
       return <RawBox cx={cx} label={(element as { type: string }).type} />;

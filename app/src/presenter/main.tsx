@@ -5,6 +5,7 @@
 import { createRoot } from "react-dom/client";
 
 import { loadTheme, resolveTheme } from "../features/workspace/theme";
+import "../features/widgets/slide/setup-presenter";
 import PresenterApp from "../features/slides/PresenterApp";
 import "./window.css";
 

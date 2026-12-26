@@ -16,6 +16,7 @@ import { watchWake } from "./lib/wake";
 import { applyAccent, applyTheme, printInLight, watchSystemTheme } from "./features/workspace/theme";
 import { ownPlace } from "./features/workspace/own-window";
 import { activeTab } from "./features/workspace/tabs";
+import "./features/widgets/slide/setup";
 import { AppShell } from "./shell/AppShell";
 import { codeOf } from "./shell/lazy-views";
 import { watchProblems } from "./shell/problems";

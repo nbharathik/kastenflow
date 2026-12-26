@@ -236,3 +236,39 @@ fn lines_with_a_name_are_laid_out_by_their_names() {
             .contains("bullet")
     );
 }
+
+#[test]
+fn a_widget_is_one_thing_and_takes_the_whole_place() {
+    let lines: String = (0..40)
+        .map(|n| format!("- field: F{n}\n  value: {n}\n"))
+        .collect();
+    let plan = plan(
+        &format!("## What it costs\n\n```widget\nbox: Loan\n{lines}```\n"),
+        "The flat",
+    );
+    let slides = made(&plan);
+    let widgets: Vec<_> = slides
+        .iter()
+        .flat_map(|s| &s.elements)
+        .filter_map(|e| match e {
+            Element::Code(code) => Some(code),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(widgets.len(), 1);
+    assert_eq!(widgets[0].language, "widget");
+    assert!(widgets[0].code.contains("F39"));
+    // As tall as one of three lines: its place, not its text, says how large it is.
+    let short = made(&super::plan(
+        "## What it costs\n\n```widget\ncounter: Cups\nvalue: 1\n```\n",
+        "The flat",
+    ));
+    let height = short
+        .iter()
+        .flat_map(|s| &s.elements)
+        .find_map(|e| match e {
+            Element::Code(code) => code.base.h,
+            _ => None,
+        });
+    assert_eq!(height, widgets[0].base.h);
+}

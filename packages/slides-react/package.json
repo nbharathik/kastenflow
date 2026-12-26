@@ -16,6 +16,7 @@
     "./render-host": "./src/render-host.ts",
     "./presenter-entry": "./src/presenter-entry.ts",
     "./frame-address": "./src/present/live-url.ts",
+    "./blocks": "./src/render/blocks.ts",
     "./slide-view": "./src/slide-view.ts",
     "./slides-clip": "./src/editor/session/slides-clip.ts",
     "./text-prefs": "./src/text/prefs.ts",

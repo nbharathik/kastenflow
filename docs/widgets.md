@@ -6,6 +6,7 @@ loan calculator. It needs no plugin and no AI.
 - [Put a widget in a page](#put-a-widget-in-a-page)
 - [Change a widget](#change-a-widget)
 - [Ask for a block](#ask-for-a-block)
+- [A widget on a slide](#a-widget-on-a-slide)
 - [A widget as text](#a-widget-as-text)
 - [The lines](#the-lines)
 - [The parts](#the-parts)
@@ -37,6 +38,12 @@ AI and without the internet. The sparkle on a widget changes it the same way ("m
 
 An answer in the chat can hold a live block too, with **Add to page** under it. Settings → AI →
 **Live blocks in answers** has the choice: **Automatic**, **Fewer** or **Off**.
+
+## A widget on a slide
+
+When a page becomes [slides](presenting.md), its widgets come along, in the slide's own colours. You use
+one while you present: drag a slider, tick a box, and the sums follow. What you change there stays in
+the show; the page and the slides keep their values. A slide saved as a file shows the widget as its text.
 
 ## A widget as text
 

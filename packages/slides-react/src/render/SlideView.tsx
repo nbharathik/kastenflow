@@ -3,6 +3,7 @@ import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalS
 
 import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
+import { drawerOf } from "./blocks.ts";
 import { citedOrder, holdsCitation } from "./citations.ts";
 import type { HiddenCell, ImageUrl, RenderCx, SlideMode } from "./context.ts";
 import { ElementView } from "./ElementView.tsx";
@@ -59,13 +60,15 @@ function sectionOf(deck: Deck, slide: Slide): string {
  * The elements with each composite (code, a chat ...) replaced by the group of the primitives it is drawn with, in groups too. While the
  * engine that writes them out is on its way (`waiting`) they are left out: they come in with it, a moment later.
  */
-function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, waiting: boolean): Element[] {
+function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, waiting: boolean, mode: SlideMode): Element[] {
   return elements.flatMap((element) => {
     if (element.type === "group") {
-      const children = drawn(element.children, slide, theme, order, waiting);
+      const children = drawn(element.children, slide, theme, order, waiting, mode);
       return children.length !== element.children.length || children.some((child, i) => child !== element.children[i]) ? { ...element, children } : element;
     }
     if (!EXPANDED.has(element.type)) return element;
+    // A file is drawn once and cannot wait for the app's drawer: the block is its code there.
+    if (element.type === "code" && mode !== "export" && drawerOf(element.language)) return element;
     if (waiting) return [];
     try {
       return expandComposite(theme, slide.layout, element, order) ?? element;
@@ -118,7 +121,7 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
   const engine = useEngine(needsEngine(slide.elements));
   const order = holdsCitation(slide.elements) ? citedOrder(deck) : undefined;
-  const elements = useMemo(() => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order, engine === "loading"), [slide, theme, order, references, mode, engine]);
+  const elements = useMemo(() => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order, engine === "loading", mode), [slide, theme, order, references, mode, engine]);
 
   const backgroundImage = background?.image ? (imageUrl ? imageUrl(background.image) : background.image) : undefined;
   // The slide number the theme draws is the deck's choice (Slide > Slide numbers), in the editor as much as for the audience.
