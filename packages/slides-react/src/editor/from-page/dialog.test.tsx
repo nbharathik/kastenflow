@@ -29,7 +29,7 @@ describe("comparing with the page", () => {
     const onClose = vi.fn();
     render(<PageChangesDialog session={session} ui={new EditorUi()} onClose={onClose} />);
     const update = await screen.findByRole("button", { name: "Update" });
-    expect(document.activeElement).toBe(update);
+    await waitFor(() => expect(document.activeElement).toBe(update));
     expect(document.querySelector("del")?.textContent).toBe("ten");
     expect(document.querySelector("ins")?.textContent).toBe("twelve");
     fireEvent.click(update);
