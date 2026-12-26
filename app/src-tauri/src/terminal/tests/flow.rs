@@ -69,9 +69,10 @@ fn once_it_is_over_nothing_waits_and_only_so_much_is_still_taken() {
 
 #[test]
 fn the_last_output_is_waited_for_while_it_still_comes_and_not_for_ever() {
-    let quiet = Duration::from_millis(60);
+    // Long beside a piece, so that a busy computer that is late with one does not end it.
+    let quiet = Duration::from_millis(400);
     // A slow reader: more comes each 40 ms, for longer than one quiet time.
-    for (pieces, comes_to_an_end) in [(6, true), (200, false)] {
+    for (pieces, comes_to_an_end) in [(15, true), (2000, false)] {
         let flow = Arc::new(Flow::default());
         let fill = Arc::clone(&flow);
         flow.wind_up();

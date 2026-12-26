@@ -412,12 +412,13 @@ fn a_draft_answers_the_storyboard_and_makes_nothing() {
             .unwrap()
             .contains("This paragraph is for the speaker.")
     );
+    // A page names a picture from its own folder, a deck from the top of the vault.
     let pipeline = &entries[2];
     assert_eq!(pipeline["media"], json!(true));
     assert!(
         pipeline["evidence"]
             .to_string()
-            .contains("../assets/wide.png"),
+            .contains("](assets/wide.png)"),
         "{pipeline}"
     );
     // Each entry says where it came from, so the slide can be brought up to date.

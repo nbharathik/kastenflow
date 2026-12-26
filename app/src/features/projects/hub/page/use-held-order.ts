@@ -3,7 +3,7 @@
 // gone goes, what is new comes at the end, and the new order shows when the
 // hand has left. What the person does here themselves shows at once (`moved`).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 
 export interface OrderGroup {
   id: string;
@@ -51,7 +51,8 @@ export function useHeldOrder(next: readonly OrderGroup[], ask: string, there: (i
     const held = holdOrder(was.groups, next, there);
     return same(held, was.groups) ? was.groups : held;
   }, [next, ask, inside, there]);
-  useEffect(() => {
+  // Before the next key can come: later, the end of an older change would be taken for the end of the person's own.
+  useLayoutEffect(() => {
     if (performance.now() < mine.current && !same(last.current.next, next)) mine.current = 0;
     last.current = { ask, groups, next };
   }, [ask, groups, next]);

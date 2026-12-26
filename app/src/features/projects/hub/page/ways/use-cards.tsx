@@ -81,7 +81,11 @@ export function useCards({ items, next, own, keys, beside, actions }: Options): 
     const bar = root.current?.querySelector(".ui-pickbar")?.getBoundingClientRect();
     setAsked({ kind, projects: some, ...(bar ? { x: bar.left, y: bar.top } : spot(some[0]!.folder)) });
   };
-  const picks = useCardPicks({ order, next, focus, act, pin: togglePin });
+  const pin = (folder: string) => {
+    actions.moved();
+    togglePin(folder);
+  };
+  const picks = useCardPicks({ order, next, focus, act, pin });
   const picked = [...picks.picked];
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -119,8 +123,7 @@ export function useCards({ items, next, own, keys, beside, actions }: Options): 
     } else if (plain && letter === "p" && usePrefs.getState().singleKeys) {
       took();
       if (event.repeat) return;
-      actions.moved();
-      togglePin(item.folder);
+      pin(item.folder);
       want.current = item.folder;
       setActive(item.folder);
     } else if (plain) {
@@ -150,7 +153,7 @@ export function useCards({ items, next, own, keys, beside, actions }: Options): 
     },
     bar: (
       <>
-        <PickedBar count={picked.length} total={order.length} onPickAll={picks.all} onClear={picks.clear} onAsk={(kind) => act(kind, picked)} onPin={() => picked.forEach(togglePin)} onTrash={() => act("trash", picked)} />
+        <PickedBar count={picked.length} total={order.length} onPickAll={picks.all} onClear={picks.clear} onAsk={(kind) => act(kind, picked)} onPin={() => picked.forEach(pin)} onTrash={() => act("trash", picked)} />
         {asked && <HubMenus asked={asked} onAsk={setAsked} onClose={() => setAsked(null)} />}
         {trashing && <TrashMany projects={trashing} onClose={() => setTrashing(null)} onDone={picks.clear} />}
       </>

@@ -57,6 +57,8 @@ export class WidgetView implements NodeView {
     const all = drawn.get(view) ?? new Set();
     drawn.set(view, all.add(this));
     this.dom.addEventListener("click", (event) => this.clicked(event));
+    // A picked block can be dragged, but a slider in it moves by itself.
+    this.dom.addEventListener("pointerdown", (event) => (this.dom.draggable = !(event.target instanceof Element && this.isControl(event.target))), true);
     const mount = linksOf(ctx).mountWidget;
     if (mount) this.mounted = mount(freshHost(this.body), this.spec(takeOpen(view, String(node.attrs.value))));
     else this.body.append(el("pre", "kasten-widget-text", { textContent: String(node.attrs.value) }));

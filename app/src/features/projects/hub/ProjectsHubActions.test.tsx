@@ -217,7 +217,7 @@ describe("the keyboard", () => {
     card("Trip").focus();
     fireEvent.keyDown(card("Trip"), { key: "p" });
     expect(usePrefs.getState().pinnedProjects).toEqual(["trip"]);
-    expect(titles()[0]).toBe("Trip");
+    await waitFor(() => expect(titles()[0]).toBe("Trip"));
     await waitFor(() => expect(document.activeElement).toBe(card("Trip")));
     fireEvent.keyDown(card("Trip"), { key: "P" });
     expect(usePrefs.getState().pinnedProjects).toEqual([]);

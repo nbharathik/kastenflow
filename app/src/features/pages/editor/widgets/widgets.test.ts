@@ -107,6 +107,17 @@ describe("a widget in the page", () => {
     expect(shown[0]!.open).toBe("settings");
   });
 
+  it("is not dragged away by a press on a control in it, also when it is picked", async () => {
+    await open(PAGE);
+    view().dispatch(view().state.tr.setSelection(NodeSelection.create(view().state.doc, place())));
+    const block = root!.querySelector<HTMLElement>(".kasten-widget-block")!;
+    const press = (on: string) => block.querySelector(on)!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    press("button");
+    expect(block.draggable).toBe(false);
+    press("p");
+    expect(block.draggable).toBe(true);
+  });
+
   it("goes in place of the empty line, with a line under it, and opens what it is told", async () => {
     const note = await open("One\n");
     const end = view().state.doc.content.size;
