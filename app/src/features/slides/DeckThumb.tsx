@@ -3,9 +3,7 @@ import type { Deck } from "@kasten-slides/wasm";
 import { memo } from "react";
 
 import { useElementSize } from "../../lib/use-element-size";
-import { fileUrl } from "../../lib/vault/file-url";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
+import { vaultPicture } from "./picture-url";
 
 /**
  * How a thumbnail sits in its space:
@@ -39,7 +37,7 @@ export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wid
         <div className="grid size-full place-items-center text-12 text-muted">{deck ? "Empty deck" : ""}</div>
       ) : scale > 0 ? (
         <div style={{ width: deck.size.w, height: deck.size.h, transform: `translate(${left}px, ${top}px) scale(${scale})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode={hints ? "edit" : "thumbnail"} imageUrl={imageUrl} />
+          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode={hints ? "edit" : "thumbnail"} imageUrl={vaultPicture} />
         </div>
       ) : null}
     </div>

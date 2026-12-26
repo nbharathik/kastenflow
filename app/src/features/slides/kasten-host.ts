@@ -1,14 +1,13 @@
 // The Slides editor's host inside Kasten: a deck is a file in the vault, saved
 // through the core with the hash it was read with; images are vault files.
 
-import { type SaveOutcome, type SlidesHost, isAnimationPath, readStillWith } from "@kasten-slides/react";
+import type { SaveOutcome, SlidesHost } from "@kasten-slides/react";
 import { createElement } from "react";
 
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
 import { fillShowScreen, flipShowScreen, presentScreens } from "../../lib/present-screen";
 import { saySaved } from "../../lib/saved-file";
-import { fileUrl } from "../../lib/vault/file-url";
 import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
@@ -35,6 +34,7 @@ import { onBibFiles } from "./events";
 import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
 import { allowEmbeds, embeddedPages, openTauriPresenter } from "./presenter-link";
+import { pictureUrl } from "./picture-url";
 import { voiceHost } from "./voice-host";
 import { rehearsalStore } from "./rehearse/store";
 import { writeQuestions } from "./show-questions";
@@ -142,12 +142,7 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     // The vault's `.bib` files are the bibliography citations are looked up in; a change to one is told to the editor.
     references: () => client.references(),
     watchReferences: (onChange) => onBibFiles(onChange),
-    imageUrl(image) {
-      const url = fileUrl(image) ?? undefined;
-      // The window's policy lets a picture's address be shown, not read: the still's text comes through the vault.
-      if (url && isAnimationPath(image)) readStillWith(url, async () => (await client.animation(image)).text);
-      return url;
-    },
+    imageUrl: (image) => pictureUrl(client, image),
     readImage: (image) => client.readAsset(image).catch(() => undefined),
     // The desktop app saves into Downloads under a name that is free; the preview downloads.
     async deliver(file) {

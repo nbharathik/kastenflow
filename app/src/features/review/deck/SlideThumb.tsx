@@ -6,9 +6,7 @@ import { ScaledSlide, SlideBoundary, SlideView } from "@kasten-slides/react";
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { memo } from "react";
 
-import { fileUrl } from "../../../lib/vault/file-url";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
+import { vaultPicture } from "../../slides/picture-url";
 
 interface Props {
   deck: Deck;
@@ -24,7 +22,7 @@ export const SlideThumb = memo(function SlideThumb({ deck, slide, number, label 
     <div role="img" aria-label={label}>
       <ScaledSlide size={deck.size} className="w-full bg-canvas">
         <SlideBoundary size={deck.size} on={[slide]}>
-          <SlideView deck={deck} slide={slide} number={number} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+          <SlideView deck={deck} slide={slide} number={number} count={deck.slides.length} mode="thumbnail" imageUrl={vaultPicture} />
         </SlideBoundary>
       </ScaledSlide>
     </div>

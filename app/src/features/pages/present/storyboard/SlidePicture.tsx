@@ -4,10 +4,8 @@ import { ScaledSlide, SlideBoundary, SlideView } from "@kasten-slides/react";
 import type { Deck, Slide, StoryEntry } from "@kasten-slides/wasm";
 import { type RefObject, memo, useDeferredValue, useEffect, useRef, useState } from "react";
 
-import { fileUrl } from "../../../../lib/vault/file-url";
+import { vaultPicture } from "../../../slides/picture-url";
 import type { Pictures } from "./pictures";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 /** The scrolling list the pictures are in. */
 export const SCROLLS = "data-sb-scrolls";
@@ -52,7 +50,7 @@ export const SlidePicture = memo(function SlidePicture({ pictures, entry, number
       {drawn && (
         <ScaledSlide size={size} className="w-full">
           <SlideBoundary size={size} on={[drawn.slide]}>
-            <SlideView deck={drawn.deck} slide={drawn.slide} number={number} count={count} mode="thumbnail" imageUrl={imageUrl} />
+            <SlideView deck={drawn.deck} slide={drawn.slide} number={number} count={count} mode="thumbnail" imageUrl={vaultPicture} />
           </SlideBoundary>
         </ScaledSlide>
       )}

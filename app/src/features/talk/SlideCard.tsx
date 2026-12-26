@@ -1,18 +1,16 @@
 import { ScaledSlide, SlideView } from "@kasten-slides/react";
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { memo, useRef } from "react";
+import { vaultPicture } from "../slides/picture-url";
 
-import { fileUrl } from "../../lib/vault/file-url";
 import { type NearWatch, useNear } from "./near";
 import { nameOf, noteOf, type Shown } from "./plan";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 /** A slide as a picture, as wide as the box it is in. */
 export const SlidePicture = memo(function SlidePicture({ deck, slide, number }: { deck: Deck; slide: Slide; number?: number }) {
   return (
     <ScaledSlide size={deck.size}>
-      <SlideView deck={deck} slide={slide} number={number} mode="thumbnail" imageUrl={imageUrl} />
+      <SlideView deck={deck} slide={slide} number={number} mode="thumbnail" imageUrl={vaultPicture} />
     </ScaledSlide>
   );
 });

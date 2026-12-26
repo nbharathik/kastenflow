@@ -6,7 +6,7 @@ import { ScaledSlide, SlideBoundary, SlideView, citesWorks, followReferences } f
 import type { Deck } from "@kasten-slides/wasm";
 import { useEffect, useState } from "react";
 
-import { fileUrl } from "../../lib/vault/file-url";
+import { vaultPicture } from "./picture-url";
 import { IconButton } from "../../ui/Button";
 import { ErrorLine } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
@@ -16,8 +16,6 @@ import { presentFrom } from "./embed-present";
 import { kastenHost } from "./kasten-host";
 import { useDecks } from "./store";
 import { Said } from "../../ui/Said";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 type Loaded = { status: "loading" } | { status: "failed"; message: string } | { status: "ready"; deck: Deck };
 
@@ -56,7 +54,7 @@ function Slide({ deck, at }: { deck: Deck; at: number }) {
       <ScaledSlide size={deck.size} className="w-full bg-canvas">
         {slide && (
           <SlideBoundary size={deck.size} on={[slide]}>
-            <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+            <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={vaultPicture} />
           </SlideBoundary>
         )}
       </ScaledSlide>
