@@ -4,6 +4,8 @@
 
 import { useLayoutEffect, useRef } from "react";
 
+import { lastEditorRoot } from "../focus/home.ts";
+
 /** How often, and at what distance in milliseconds, to look whether the dialog has the focus. */
 const LOOKS = 40;
 const LOOK_EVERY = 16;
@@ -23,10 +25,13 @@ function typeInto(field: HTMLInputElement | HTMLTextAreaElement, words: string):
 
 /** Holds every key from now on; `done` gives what was typed to the dialog as soon as it can take it, `drop` forgets it. */
 export function holdKeys(onEscape: () => void): { done(): void; drop(): void } {
+  // Both taken now: the page and the editor may be closed while the dialog is on its way, and then nobody waits for these keys.
+  const page = document;
+  const editor = lastEditorRoot();
   let words = "";
   const onKey = (event: KeyboardEvent): void => {
     // The dialog is there: the keys are its own.
-    if (document.activeElement?.closest(".ks-dialog")) return;
+    if (page.activeElement?.closest(".ks-dialog")) return;
     const chord = event.ctrlKey || event.metaKey || event.altKey;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -34,22 +39,23 @@ export function holdKeys(onEscape: () => void): { done(): void; drop(): void } {
     else if (event.key === "Backspace" && !chord) words = words.slice(0, -1);
     else if (event.key.length === 1 && !chord) words += event.key;
   };
-  const release = (): void => document.removeEventListener("keydown", onKey, true);
-  document.addEventListener("keydown", onKey, true);
+  const release = (): void => page.removeEventListener("keydown", onKey, true);
+  page.addEventListener("keydown", onKey, true);
   return {
     drop: release,
     done() {
       let looks = 0;
       const look = (): void => {
-        const there = document.activeElement?.closest(".ks-dialog");
-        if (!there && looks < LOOKS) {
+        const there = page.activeElement?.closest(".ks-dialog");
+        const coming = looks < LOOKS && (editor === null || editor.isConnected);
+        if (!there && coming) {
           looks += 1;
           setTimeout(look, LOOK_EVERY);
           return;
         }
         release();
-        const field = dialogField();
-        if (words && field) typeInto(field, words);
+        const field = there && words ? dialogField() : null;
+        if (field) typeInto(field, words);
       };
       setTimeout(look, 0);
     },
