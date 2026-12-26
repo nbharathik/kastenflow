@@ -2,7 +2,7 @@
 // page loads, and again when it reloads after an agent's edit, and what the
 // badge on them does: accept, undo the session, or show it in History.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { AgentMark, Undone, VaultClient } from "../../../lib/vault/types";
 import type { AgentActions } from "../../pages/editor/blocks/agent-marks";
@@ -51,6 +51,24 @@ export function useAgentMarks(client: VaultClient, session: PageSession, shown: 
       clearTimeout(timer);
     };
   }, [client, session, shown, came]);
+
+  // An Undo of all that came is the person's own change, and waits to be written: the marks are those of the file after it.
+  const had = useRef(0);
+  useEffect(() => {
+    const over = had.current > 0 && came === 0;
+    had.current = came;
+    if (!over) return;
+    let live = true;
+    flushPath(session.path)
+      .then(() => client.agentMarks(session.path))
+      .then(
+        (found) => live && setMarks(found),
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [client, session, came]);
 
   const agent = useMemo<AgentActions>(
     () => ({

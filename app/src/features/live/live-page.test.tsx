@@ -106,6 +106,19 @@ describe("an open page that something else writes to", () => {
     expect(await unstamped()).toBe(TEXT);
   });
 
+  it("leaves no mark of the agent on what is the person's own again after Undo", async () => {
+    const marked = () => [...editor().querySelectorAll(".kasten-agent-block")].map((one) => one.textContent);
+    vault.addVersions({ [PATH]: [{ id: "01K5Y2WE1C0MELIVE000000002", time: 1, summary: "create: Plan", text: TEXT }] });
+    await vault.agentEdit({ client: "claude-code", session: "claude-code" }, PATH, (await bodyNow()).replace("Alpha line", "Alpha one"));
+    act(() => filesChanged([PATH]));
+    await expect.poll(marked, { timeout: 5_000 }).toEqual(["Alpha one"]);
+    const bar = await screen.findByRole("region", { name: "Changes to this page" }, { timeout: 5_000 });
+    act(() => within(bar).getByRole("button", { name: "Undo" }).click());
+    await expect.poll(marked, { timeout: 5_000 }).toEqual([]);
+    await wait(600);
+    expect(marked()).toEqual([]);
+  });
+
   it("reaches a page that is open in two places, and is counted once", async () => {
     const other = render(<NotePage client={vault} path={PATH} />);
     const texts = () => screen.getAllByTestId("page-editor").map((one) => one.textContent);
