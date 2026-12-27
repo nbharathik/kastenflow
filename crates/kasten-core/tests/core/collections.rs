@@ -12,7 +12,7 @@ use common::{NOW, dev_vault};
 use kasten_core::history::Actor;
 use kasten_core::{Error, Kasten};
 
-const HAND_MADE: &str = "# Written by hand, kept as it is\nformat: 1\nname: Reading queue\nicon: book\nquery: \"#capture project:photo-organiser\"   # the project's captures\nwhen: {updated: last-30-days}\nfilter:\n  - {key: reading, op: is, value: Unread}\nsort:\n  - {key: captured, dir: desc}\ndisplay: {type: table, columns: [title, site, captured, reading], limit: 500}\nowner: bharathi   # a key this version does not know\nextra:\n  - a\n  - b\n";
+const HAND_MADE: &str = "# Written by hand, kept as it is\nformat: 1\nname: Reading queue\nicon: book\nquery: \"#capture project:photo-organiser\"   # the project's captures\nwhen: {updated: last-30-days}\nfilter:\n  - {key: reading, op: is, value: Unread}\nsort:\n  - {key: captured, dir: desc}\ndisplay: {type: table, columns: [title, site, captured, reading], limit: 500}\nowner: maya   # a key this version does not know\nextra:\n  - a\n  - b\n";
 
 fn open_with(files: &[(&str, &str)]) -> (common::TempVault, Kasten) {
     let t = dev_vault();
@@ -221,7 +221,7 @@ fn an_edit_keeps_unknown_keys_and_comments_byte_for_byte() {
     assert_eq!(changed(&k), ["views/reading-queue.yaml"]);
     for kept in [
         "# Written by hand, kept as it is\n",
-        "owner: bharathi   # a key this version does not know\n",
+        "owner: maya   # a key this version does not know\n",
         "extra:\n  - a\n  - b\n",
         "display: {type: table, columns: [title, site, captured, reading], limit: 500}\n",
     ] {

@@ -17,7 +17,7 @@ const commit = (id: string, summary: string, extra: Partial<CommitInfo> = {}): C
   id,
   summary,
   message: summary,
-  author: "Bharathi",
+  author: "Maya",
   time: Date.now() - 3_600_000,
   agent: false,
   session: null,

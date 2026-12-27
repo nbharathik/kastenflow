@@ -181,7 +181,7 @@ fn the_first_commit_of_a_page_says_who_made_it() {
     let agent = Actor::Approved {
         client: "claude-code".into(),
         session: "s-1".into(),
-        by: "Bharathi".into(),
+        by: "Maya".into(),
     };
     let by_agent = new_page(&k, &agent, "Made by an agent");
     let by_person = new_page(&k, &human(), "Made by a person");
@@ -194,7 +194,7 @@ fn the_first_commit_of_a_page_says_who_made_it() {
     let first = k.first_commit(&by_agent).unwrap().unwrap();
     assert!(first.agent);
     assert_eq!(first.author, "agent:claude-code");
-    assert_eq!(first.approved_by.as_deref(), Some("Bharathi"));
+    assert_eq!(first.approved_by.as_deref(), Some("Maya"));
     let first = k.first_commit(&by_person).unwrap().unwrap();
     assert!(!first.agent && first.approved_by.is_none());
     // A path that was never in the vault has none.

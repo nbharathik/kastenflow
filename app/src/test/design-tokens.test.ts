@@ -96,7 +96,7 @@ describe("design tokens", () => {
     // The smart kit's badge (a status chip inside a page's own frame, which cannot use the app's
     // styles) is the one place a style sheet may set capitals, and only text-transform there.
     const kitBadge = (hit: string, file: string) => file === "smart-kit/kit.css" && /^text-transform/.test(hit);
-    // The small row of actions on a deck card is frosted glass over the slide picture, by the owner's choice: the one blurred surface.
+    // The small row of actions on a deck card is frosted glass over the slide picture, on purpose: the one blurred surface.
     const deckCardRow = (hit: string, file: string) => file.endsWith("features/slides/home.css") && /backdrop-filter/.test(hit);
     expect(found(STYLES, /text-transform:\s*uppercase|backdrop-filter/g, (hit, file) => kitBadge(hit, file) || deckCardRow(hit, file))).toEqual([]);
     expect(found(SCRIPTS, /(?<![\w-])(?:uppercase|backdrop-blur(?:-\w+)?)(?![\w-])(?=[^"`]*["`])/g)).toEqual([]);

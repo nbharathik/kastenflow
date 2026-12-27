@@ -267,7 +267,7 @@ describe("its history", () => {
   it("shows the versions of the page's code in place of the view, and no frame runs", async () => {
     const backend = new FakeBackend();
     backend.versions = [
-      { id: "c2", summary: "edit: Conference tracker (app.js)", message: "edit: Conference tracker (app.js)", author: "Bharathi", time: Date.now() - 60_000, agent: false, session: null, op: null, approvedBy: null, mode: null, undoes: null, merge: false },
+      { id: "c2", summary: "edit: Conference tracker (app.js)", message: "edit: Conference tracker (app.js)", author: "Maya", time: Date.now() - 60_000, agent: false, session: null, op: null, approvedBy: null, mode: null, undoes: null, merge: false },
     ];
     const { container } = mount(backend, "history");
     expect(await screen.findByRole("list", { name: "Versions of this page’s code" })).toBeTruthy();

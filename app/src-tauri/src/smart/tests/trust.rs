@@ -43,7 +43,7 @@ pub(super) fn approved(client: &str) -> Actor {
     Actor::Approved {
         client: client.to_owned(),
         session: "s-1".to_owned(),
-        by: "Bharathi".to_owned(),
+        by: "Maya".to_owned(),
     }
 }
 
@@ -176,21 +176,21 @@ fn an_agent_does_not_pass_for_a_person_by_its_name() {
     // a person changes nothing.
     let s = smart();
     set_mode(s.k(), AgentMode::Review, &[]);
-    let (path, _) = made_by(s.k(), &agent("Bharathi"), "Looks like me");
+    let (path, _) = made_by(s.k(), &agent("Maya"), "Looks like me");
     let t = trust(
         s.k(),
         &note(s.k(), &path),
         Some(&data("name")),
         Instant::now(),
     );
-    assert_eq!(t.made_by.as_deref(), Some("Bharathi"));
+    assert_eq!(t.made_by.as_deref(), Some("Maya"));
     assert!(t.needs_allow);
     assert_eq!(client_name("agent:claude-code"), "claude-code");
     assert_eq!(
         client_name("agent:smart:library/x.md"),
         "smart:library/x.md"
     );
-    assert_eq!(client_name("Bharathi"), "Bharathi");
+    assert_eq!(client_name("Maya"), "Maya");
 }
 
 #[test]

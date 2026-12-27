@@ -13,7 +13,7 @@ fn agent() -> Actor {
     Actor::Approved {
         client: "claude-code".into(),
         session: "s-1".into(),
-        by: "Bharathi".into(),
+        by: "Maya".into(),
     }
 }
 

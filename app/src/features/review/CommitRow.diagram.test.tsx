@@ -13,7 +13,7 @@ const diagram = (shapes: [string, string][]): string =>
     .map(([id, label]) => `<mxCell id="${id}" value="${label}" style="rounded=1" vertex="1" parent="1"><mxGeometry x="0" y="0" width="80" height="40" as="geometry"/></mxCell>`)
     .join("")}</root></mxGraphModel></diagram></mxfile>`;
 
-const commit = (summary: string): CommitInfo => ({ id: "c1", summary, message: "", author: "Bharathi", time: Date.now(), agent: false, session: null, op: null, approvedBy: null, undoes: null, merge: false });
+const commit = (summary: string): CommitInfo => ({ id: "c1", summary, message: "", author: "Maya", time: Date.now(), agent: false, session: null, op: null, approvedBy: null, undoes: null, merge: false });
 
 function open(summary: string, files: ChangedFile[]) {
   const client = { kind: "preview", commitChanges: async () => files } as unknown as VaultClient;

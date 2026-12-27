@@ -124,14 +124,14 @@ fn an_assistant_writes_a_short_paper_with_a_figure_a_chart_and_citations() {
     assert_eq!(found["references"][0]["key"], json!("vaswani2017attention"));
     let added = run.tool(
         "add_reference",
-        json!({"type": "article", "key": "kannan2026agents", "fields": {
-            "title": "Agents that write with a vault", "author": "Kannan, Bharathi",
+        json!({"type": "article", "key": "reyes2026agents", "fields": {
+            "title": "Agents that write with a vault", "author": "Reyes, Maya",
             "year": "2026", "journal": "Journal of Careful Notes"}}),
     );
     assert_eq!(added["status"], json!("pending_review"), "{added}");
     k.accept_proposal(added["proposal"].as_str().unwrap(), "me", Instant::now())
         .unwrap();
-    let both = run.tool("list_references", json!({"query": "kannan"}));
+    let both = run.tool("list_references", json!({"query": "reyes"}));
     assert_eq!(both["total"], json!(1), "{both}");
 
     // (d) The root file: two pages, sections, a bibliography line.
@@ -179,7 +179,7 @@ fn an_assistant_writes_a_short_paper_with_a_figure_a_chart_and_citations() {
     // (g) Two citations: the .bib of the document gets each entry once.
     for (key, at) in [
         ("vaswani2017attention", make::ATTENTION),
-        ("kannan2026agents", make::SOURCES),
+        ("reyes2026agents", make::SOURCES),
     ] {
         let cited = run.tool(
             "latex_cite",
@@ -264,7 +264,7 @@ fn an_assistant_writes_a_short_paper_with_a_figure_a_chart_and_citations() {
     let main = fs::read_to_string(doc.join("main.tex")).unwrap();
     for wanted in [
         "\\cite{vaswani2017attention}",
-        "\\cite{kannan2026agents}",
+        "\\cite{reyes2026agents}",
         "{figures/flow.png}",
         "{figures/chart.png}",
         "\\section{Conclusion}",
@@ -277,7 +277,7 @@ fn an_assistant_writes_a_short_paper_with_a_figure_a_chart_and_citations() {
         "about two pages of text"
     );
     let bib = fs::read_to_string(doc.join("references.bib")).unwrap();
-    for key in ["vaswani2017attention", "kannan2026agents"] {
+    for key in ["vaswani2017attention", "reyes2026agents"] {
         assert_eq!(bib.matches(&format!("{{{key},")).count(), 1, "{key} once");
     }
     // One picture, two uses: the chart is the same bytes in the document and on the slide.

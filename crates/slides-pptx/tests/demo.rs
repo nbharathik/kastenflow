@@ -1,8 +1,8 @@
 //! Generators for looking at the output by hand. Both are ignored: run them
-//! with `cargo test -p slides-pptx demo -- --ignored` (the six-slide demo deck,
-//! written to `/tmp/claude-0/pptx-check/demo.pptx`) and
-//! `cargo test -p slides-pptx samples -- --ignored` (every sample deck, written
-//! to `/tmp/claude-0/pptx-check/samples/`, each with the deck it came from).
+//! with `cargo test -p slides-pptx demo -- --ignored` (the six-slide demo deck)
+//! and `cargo test -p slides-pptx samples -- --ignored` (every sample deck, each
+//! with the deck it came from). They write to `slides-pptx-check` in the
+//! computer's folder for temporary files, or to `PPTX_CHECK_DIR`.
 
 mod common;
 
@@ -15,8 +15,10 @@ use slides_pptx::{Options, export};
 use common::{Files, decks, lists, variety};
 
 fn out_dir() -> PathBuf {
-    std::env::var_os("PPTX_CHECK_DIR")
-        .map_or_else(|| PathBuf::from("/tmp/claude-0/pptx-check"), PathBuf::from)
+    std::env::var_os("PPTX_CHECK_DIR").map_or_else(
+        || std::env::temp_dir().join("slides-pptx-check"),
+        PathBuf::from,
+    )
 }
 
 /// Exports `deck` to `dir/name.pptx`, and writes the deck and its warnings beside it.
@@ -59,14 +61,14 @@ fn write_with(dir: &std::path::Path, name: &str, deck: &Deck, files: &Files, opt
 }
 
 #[test]
-#[ignore = "writes /tmp/claude-0/pptx-check/demo.pptx; run by hand"]
+#[ignore = "writes slides-pptx-check/demo.pptx; run by hand"]
 fn demo() {
     let (deck, files) = decks::demo();
     write(&out_dir(), "demo", &deck, &files);
 }
 
 #[test]
-#[ignore = "writes /tmp/claude-0/pptx-check/samples; run by hand"]
+#[ignore = "writes slides-pptx-check/samples; run by hand"]
 fn samples() {
     let dir = out_dir().join("samples");
     for theme in ["Light", "Dark", "Serif", "Lecture"] {

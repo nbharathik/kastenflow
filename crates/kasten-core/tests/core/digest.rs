@@ -184,7 +184,7 @@ fn author_alone_or_trailer_alone_never_makes_a_session_nor_something_to_undo() {
     // A person's commit carrying a session trailer.
     hand_commit(
         &t,
-        "Bharathi",
+        "Maya",
         &format!(
             "edit: x\n\nKasten-Session: {}\nKasten-Op: append\n",
             real.id
@@ -192,7 +192,7 @@ fn author_alone_or_trailer_alone_never_makes_a_session_nor_something_to_undo() {
     );
     hand_commit(
         &t,
-        "Bharathi",
+        "Maya",
         "edit: y\n\nKasten-Session: forged-1\nKasten-Op: append\n",
     );
     // An `agent:` author with no trailer.

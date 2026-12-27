@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 
-const FILE: &str = "# my own note about this one\nformat: 1\nname: Reading queue\nicon: book\nquery: \"#capture project:photo-organiser\"   # keep\nwhen: {updated: last-30-days}\nfilter:\n  - {key: reading, op: is, value: Unread}\nsort:\n  - {key: captured, dir: desc}\ndisplay: {type: table, columns: [title, site, captured, reading], limit: 500}\nowner: bharathi   # a key this version does not know\nextra:\n  - a\n  - b\n";
+const FILE: &str = "# my own note about this one\nformat: 1\nname: Reading queue\nicon: book\nquery: \"#capture project:photo-organiser\"   # keep\nwhen: {updated: last-30-days}\nfilter:\n  - {key: reading, op: is, value: Unread}\nsort:\n  - {key: captured, dir: desc}\ndisplay: {type: table, columns: [title, site, captured, reading], limit: 500}\nowner: maya   # a key this version does not know\nextra:\n  - a\n  - b\n";
 
 fn map(value: serde_json::Value) -> Map<String, Value> {
     value.as_object().unwrap().clone()
@@ -165,7 +165,7 @@ fn an_edit_changes_only_its_keys() {
     // The unknown keys and every comment are still there, byte for byte.
     for kept in [
         "# my own note about this one\n",
-        "owner: bharathi   # a key this version does not know\n",
+        "owner: maya   # a key this version does not know\n",
         "extra:\n  - a\n  - b\n",
     ] {
         assert!(out.contains(kept), "{kept}");
