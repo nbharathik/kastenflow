@@ -4,6 +4,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 
 import { editorKeys } from "../features/shortcuts/editor-keys";
+import { journalOf } from "../features/journal/day-path";
 import { goToSlides } from "../features/slides/return-to-slides";
 import { useWorkspace, type OpenHow } from "../features/workspace/store";
 import { openSettingsAt } from "../features/workspace/views/settings/jump";
@@ -13,11 +14,11 @@ import type { NavPins } from "./nav-pins";
 import { openItems } from "./open-menu";
 import { PointMenu } from "./PointMenu";
 
-/** Whether `id` is the view in the focused tab; a page in the journal folder is the journal. */
+/** Whether `id` is the view in the focused tab; a page in the journal folder is the journal, and a project's journal is the project. */
 export function useActive(id: string): boolean {
-  return useWorkspace((s) => {
-    if (id === "journal") return s.place.view === "journal" || (s.place.view === "page" && Boolean(s.place.path?.startsWith("journal/")));
-    return showsNav(s.place, id);
+  return useWorkspace(({ place }) => {
+    if (id === "journal") return place.view === "journal" ? journalOf(place.path) === null : place.view === "page" && Boolean(place.path?.startsWith("journal/"));
+    return showsNav(place, id);
   });
 }
 

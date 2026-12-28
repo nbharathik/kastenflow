@@ -46,6 +46,7 @@ The row of tabs is the same everywhere in the project.
 | **Board** | Its tasks by status. Drag a card to change the status |
 | **Timeline** | Its tasks by date. Drag one to change the date |
 | **Pages** | Everything in it: pages, cards, whiteboards, decks and diagrams |
+| **Journal** | A journal of its own: a page for each day, with the project's other days beside it |
 | **Captures** | Pages you saved from the web. The tab shows once there are some |
 
 In the sidebar, the arrow before a project unfolds its pages, and its **•••** has **Add a page**.
@@ -54,8 +55,6 @@ To keep the project in sight while you work on one of its pages, open the right 
 (`Ctrl+.`) and its **Project** tab: status, progress, pinned pages, the page tree and
 buttons to add things. The two buttons at the top of that tab show the same in a side peek
 or full size.
-
-A project can have a journal of its own: **Project journal** in the page's ••• menu.
 
 ## Add a view
 

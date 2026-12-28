@@ -16,13 +16,13 @@
 
   height: 100%;
   overflow-y: auto;
-  padding-top: 40px;
+  padding-top: 32px;
   color: var(--notion-text);
   font-family: var(--notion-font);
 
   /* As a page's title and text (page.css), so that nothing moves when the page is made. */
   & h1 {
-    margin: 0 0 6px;
+    margin: 0 0 12px;
     padding: 3px 2px;
     font-size: var(--page-title);
     font-weight: 700;
@@ -31,8 +31,8 @@
   }
 
   & p {
-    margin: 0 0 20px;
-    padding: 0 2px;
+    margin: 0 0 17px;
+    padding: 3px 2px;
     color: var(--notion-text-2);
     line-height: 1.55;
   }

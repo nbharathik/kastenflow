@@ -1,7 +1,8 @@
 import { Suspense, useRef, type UIEvent } from "react";
 
 import { LazyBoard } from "../../features/boards/canvas/LazyBoard";
-import { BlankDay, journalDayOf } from "../../features/journal/BlankDay";
+import { BlankDay } from "../../features/journal/BlankDay";
+import { journalDayOf, journalOf } from "../../features/journal/day-path";
 import { usePeek } from "../../features/peek/store";
 import { LazyNotePage } from "../../features/workspace/page/LazyNotePage";
 import { openKind } from "../../features/workspace/open-kind";
@@ -22,7 +23,7 @@ export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: U
   if (day && blank) {
     return (
       <div className="kasten-peek-body">
-        <BlankDay day={day} onMade={(made) => made !== path && usePeek.getState().open(made, undefined, { along: true })} />
+        <BlankDay day={day} project={journalOf(path)} onMade={(made) => made !== path && usePeek.getState().open(made, undefined, { along: true })} />
       </div>
     );
   }

@@ -3,6 +3,7 @@
 // as pure functions over the layout (`layout.ts`), so the store stays small
 // and this stays easy to test. Back and forward are in `history.ts`.
 
+import { journalOf } from "../journal/day-path";
 import { closedTab, gone, handOn, openedFrom, pickedFrom, reachedFrom, renamePath, reopened } from "./history";
 import { activeTab, currentTab, focusedPane, HOME, MAX_PANES, nextId, paneWith, samePlace, withPane, withTab, withTabs, type Layout, type Pane, type Place, type Tab } from "./layout";
 
@@ -40,20 +41,33 @@ export function setSearchQuery(layout: Layout, tabId: string, query: string): La
 export function settlePlace(layout: Layout, tabId: string, place: Place): Layout {
   const was = paneWith(layout, tabId)?.tabs.find((t) => t.id === tabId)?.place;
   if (!was || samePlace(was, place)) return layout;
-  const followed = was.path && place.path ? renamePath(layout, was.path, place.path) : layout;
+  // A journal left on the day it was opened on: elsewhere it goes on being on today.
+  const followed = was.path && place.path && was.view !== "journal" ? renamePath(layout, was.path, place.path) : layout;
   return withTabs(followed, (t) => (t.id === tabId ? { ...t, place } : t));
+}
+
+/** The page of the project that `place` shows one of the views of: the page itself, its overview, or a day of its journal. */
+function projectShown({ view, path }: Place): string | null {
+  if (view === "journal") {
+    const folder = journalOf(path);
+    return folder && `projects/${folder}/_project.md`;
+  }
+  return path && (view === "overview" || (view === "page" && path.endsWith("/_project.md"))) ? path : null;
 }
 
 /** With pages opening in new tabs (Settings), whether going from `current`
  * to `next` gets its own tab: a page, board, PDF or tag database does,
- * except the journal's days and a board entered from its parent board,
- * which are moves within one place. A view such as the Inbox does when it
- * would take the place of a page, and not when it follows another view. */
+ * except the days of a journal, the views of a project and a board entered
+ * from its parent board, which are moves within one place. A view such as the
+ * Inbox does when it would take the place of a page, and not when it follows
+ * another view. */
 export function opensOwnTab(current: Place, next: Place): boolean {
   if (samePlace(current, next)) return false;
   if (!next.path) return Boolean(current.path);
-  if (current.view === next.view && (next.view === "journal" || (next.view === "boards" && current.path))) return false;
-  return true;
+  if (current.view === "journal" && next.view === "journal") return journalOf(current.path) !== journalOf(next.path);
+  if (current.view === "boards" && next.view === "boards") return !current.path;
+  const project = projectShown(next);
+  return project === null || project !== projectShown(current);
 }
 
 /** A new tab for `place`, with the way back to the tab it is opened from. */

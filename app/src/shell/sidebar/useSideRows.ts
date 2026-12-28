@@ -8,6 +8,7 @@ import { useStudios } from "../../features/studio/studios";
 import { usePrefs } from "../../features/workspace/prefs";
 import { projectKey } from "../../features/workspace/project-order";
 import { useProjectLists } from "../../features/workspace/project-actions";
+import { projectOfView } from "../../features/workspace/project-place";
 import { matchTree } from "../../features/workspace/sidebar-rows";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
@@ -33,8 +34,8 @@ function useArchivedOnShow(section: SectionId, archived: readonly NoteMeta[], no
 
 export function useSideRows(): readonly SideSection[] {
   const notes = useDrawnNotes();
-  const current = useWorkspace((s) => s.place.path);
-  const overview = useWorkspace((s) => s.place.view === "overview");
+  // In any view of a project the project's row is the one that is open.
+  const current = useWorkspace((s) => projectOfView(s.place, s.notes)?.path ?? s.place.path);
   const recent = useWorkspace((s) => s.recent);
   const favourites = usePrefs((s) => s.favourites);
   const pinnedPages = usePrefs((s) => s.pinnedPages);
@@ -48,11 +49,9 @@ export function useSideRows(): readonly SideSection[] {
   const studios = useProjectLists("studio");
   const files = useTreeFiles();
   const { expanded, closed, limits, archived, filter } = useTreeState();
-  // A project's overview is a view of its own, not the project's page.
-  const place = overview ? undefined : current;
 
-  useArchivedOnShow("Projects", ordinary.archived, notes, place);
-  useArchivedOnShow("Studios", studios.archived, notes, place);
+  useArchivedOnShow("Projects", ordinary.archived, notes, current);
+  useArchivedOnShow("Studios", studios.archived, notes, current);
   // Studios are a kind of project the core knows by its header; asked again when the projects change.
   const client = useWorkspace((s) => s.client);
   const load = useStudios((s) => s.load);
@@ -73,7 +72,7 @@ export function useSideRows(): readonly SideSection[] {
         sections,
         folded: naming ? folded.filter((id) => id !== "Projects") : folded,
         notes,
-        current: place,
+        current,
         favourites,
         pinnedPages,
         pinnedProjects,
@@ -91,5 +90,5 @@ export function useSideRows(): readonly SideSection[] {
       last.current,
     );
     return last.current;
-  }, [sections, folded, notes, place, favourites, pinnedPages, pinnedProjects, recent, showCards, ordinary, studios, files, match, expanded, closed, limits, archived, naming]);
+  }, [sections, folded, notes, current, favourites, pinnedPages, pinnedProjects, recent, showCards, ordinary, studios, files, match, expanded, closed, limits, archived, naming]);
 }

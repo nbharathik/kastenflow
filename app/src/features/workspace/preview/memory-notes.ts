@@ -18,6 +18,7 @@ import { fold, readQuery } from "./read-query";
 import { readStored, type PreviewStorage, type Stored } from "./stored";
 import { dayFrom } from "../../../lib/dates";
 import { tickBody } from "../../../lib/repeat-tick";
+import { journalPath } from "../../journal/day-path";
 import { titleKey } from "../links";
 import { tasksIn } from "../tasks";
 import { backlinksIn, keepInFiles } from "./keep-links";
@@ -42,7 +43,7 @@ export class MemoryNotes {
   readonly kept: "browser" | "memory";
   protected data: Stored;
   private readonly bases = new Map<string, string>();
-  /** Journal days being made, by date. */
+  /** Journal days being made, by path. */
   private readonly makingDays = new Map<string, Promise<NoteFile>>();
   private readonly metas = new WeakMap<object, NoteMeta>();
   private readonly links = new WeakMap<object, Set<string>>();
@@ -185,7 +186,7 @@ export class MemoryNotes {
     const title = note.kind === "journal" ? day : note.title.trim();
     const project = note.project ? slugify(note.project) : null;
     let path: string;
-    if (note.kind === "journal") path = `journal/${day.slice(0, 4)}/${day}.md`;
+    if (note.kind === "journal") path = journalPath(day, project);
     else if (note.kind === "project") {
       let folder = slugify(title);
       for (let n = 2; Object.keys(this.data.files).some((p) => p.startsWith(`projects/${folder}/`)); n++) folder = `${slugify(title)}-${n}`;
@@ -353,21 +354,28 @@ export class MemoryNotes {
     return this.data.files[written] ? written : `templates/${slugify(name)}.md`;
   }
 
-  async journal(date: string): Promise<NoteFile> {
+  /** `project`: the folder of the project whose journal it is. */
+  async journal(date: string, project: string | null = null): Promise<NoteFile> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a day: ${date}`);
-    const path = `journal/${date.slice(0, 4)}/${date}.md`;
+    const path = journalPath(date, project);
     if (this.data.files[path]) return this.get(path);
     // Two openings at once make one day, as the core's write lock has it.
-    const making = this.makingDays.get(date);
+    const making = this.makingDays.get(path);
     if (making) return making;
-    // The old default template's two headings stay out, as in the core.
-    const saved = this.data.files["templates/journal.md"];
-    // The template chosen in Settings, while the vault has it.
-    const chosen = this.data.config?.journal_template?.trim() ?? "";
-    const template = chosen && this.data.files[this.templateFile(chosen)] ? chosen : saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
-    const made = this.create({ kind: "journal", title: date, date, template }).finally(() => this.makingDays.delete(date));
-    this.makingDays.set(date, made);
+    const made = this.create({ kind: "journal", title: date, date, project, template: this.dayTemplate(project) }).finally(() => this.makingDays.delete(path));
+    this.makingDays.set(path, made);
     return made;
+  }
+
+  /** What a new day starts from: a project's own template for its days, else the one chosen in Settings, while the vault has them. */
+  private dayTemplate(project: string | null): string | null {
+    const { files, config } = this.data;
+    if (project !== null && files["templates/project-journal.md"]) return "project-journal";
+    const chosen = config?.journal_template?.trim() ?? "";
+    if (chosen && files[this.templateFile(chosen)]) return chosen;
+    // The old default template's two headings stay out, as in the core.
+    const saved = files["templates/journal.md"];
+    return saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
   }
 
   async applyTemplate(path: string, template: string, date: string): Promise<NoteFile> {

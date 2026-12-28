@@ -2,10 +2,23 @@
    through (JournalView, DayList). Flat and quiet: no cards around days. */
 
 .kasten-journal {
-  position: relative;
   display: flex;
   height: 100%;
   min-height: 0;
+  flex-direction: column;
+}
+
+/* Over a project's journal: the project's row of tabs, with its room kept while it loads. */
+.kasten-journal-tabs {
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.kasten-journal-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
 }
 
 .kasten-journal-main {

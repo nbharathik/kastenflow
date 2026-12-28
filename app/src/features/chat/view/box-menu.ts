@@ -6,7 +6,7 @@ import { longDay } from "../../../lib/dates";
 import { parseWhen } from "../../../lib/natural-date";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { lineIcon } from "../../../ui/glyph";
-import { journalPath } from "../../journal/feed";
+import { journalPath } from "../../journal/day-path";
 import { iconOf, titleOf } from "../../workspace/names";
 import { byModified, matchTitles } from "../../workspace/overlays/match";
 import { boardChip, cardsChip, deckChip, noteChip } from "../context";

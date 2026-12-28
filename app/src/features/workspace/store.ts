@@ -6,6 +6,7 @@ import { create } from "zustand";
 
 import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
+import { journalDayOf, journalOf, journalPath } from "../journal/day-path";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { mark } from "../../lib/trace";
@@ -28,7 +29,7 @@ import { names } from "./saved";
 import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
-import { findByTitle, noteAt } from "./tree";
+import { findByTitle, noteAt, treeOf } from "./tree";
 import { forgetTyped } from "./page/typed-spots";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
@@ -47,8 +48,15 @@ import type { WorkspaceState } from "./store-types";
 import { isPagePath } from "../../lib/vault/note-name";
 export type { Draft, Toast, WorkspaceState } from "./store-types";
 
-/** A journal day's page: `journal/2026/2026-09-24.md`. */
-const JOURNAL_DAY = /^journal\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/;
+/** Whether the journal `path` is in is there: the vault's always, a project's while the project is. */
+const hasJournal = (path: string, notes: readonly NoteMeta[]): boolean => {
+  const project = journalOf(path);
+  return project === null || treeOf(notes).projectNote.has(project);
+};
+
+/** Whether `path` is a day of a journal, written in or not. A page of another kind under a day's name is the page it is. */
+const isJournalDay = (path: string, notes: readonly NoteMeta[]): boolean =>
+  journalDayOf(path) !== null && (noteAt(notes, path)?.kind ?? "journal") === "journal" && hasJournal(path, notes);
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 let nextToast = 1;
@@ -193,13 +201,13 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             current.has(path) ||
             path.startsWith("#") ||
             isReviewPath(path, get().notes) ||
-            JOURNAL_DAY.test(path) ||
+            isJournalDay(path, get().notes) ||
             (path.endsWith(".canvas") && (!boards || boards.some((b) => b.path === path))) ||
             (path.endsWith(".deck") && (!decks || decks.some((d) => d.path === path))) ||
             (path.endsWith(".drawio") && (!diagrams || diagrams.some((d) => d.path === path))) ||
             (/\.pdf$/i.test(path) && (!sources || sources.some((s) => s.path === path))) ||
             // What names no file of these kinds is a place in a view (the Inbox one note at a time, a collection): it is no page that went.
-            !/\.(md|markdown|canvas|deck|drawio|pdf)$/i.test(path);
+            (!/\.(md|markdown|canvas|deck|drawio|pdf)$/i.test(path) && hasJournal(path, get().notes));
           // Left out, with a pane that had nothing else: a row of Home tabs in their place would be tabs nobody opened.
           const layout = tabs.dropPlaces(get().layout, ({ path }) => path !== undefined && !kept(path));
           if (layout !== get().layout) apply(layout);
@@ -285,9 +293,9 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     openPath(path, how) {
       mark("open:wanted", path);
-      // A journal day opens in the journal, beside the other days.
+      // A journal day opens in its journal, beside the other days.
       const kind = openKind(path);
-      get().go({ view: kind === "page" && JOURNAL_DAY.test(path) ? "journal" : kind, path }, how);
+      get().go({ view: kind === "page" && isJournalDay(path, get().notes) ? "journal" : kind, path }, how);
     },
 
     async openTitle(title, how) {
@@ -302,7 +310,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     async openJournal(date = isoDay(new Date()), how) {
       // The page is made on writing, not on looking (JournalView).
-      get().go({ view: "journal", path: `journal/${date.slice(0, 4)}/${date}.md` }, how);
+      get().go({ view: "journal", path: journalPath(date) }, how);
     },
 
     toast(text, how) {

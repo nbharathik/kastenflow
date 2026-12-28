@@ -8,6 +8,7 @@ import { draftSpec, isDraft } from "../features/workspace/drafts";
 import { reviewName } from "../features/review-screens/place";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
+import { projectOfView } from "../features/workspace/project-place";
 import type { Place } from "../features/workspace/tabs";
 import { noteAt } from "../features/workspace/tree";
 import { whereIfShared } from "../features/workspace/where";
@@ -50,12 +51,11 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   }
   if (place.view === "home") return { icon: lineIcon("home"), title: "Home" };
   if (place.view === "tasks") return { icon: lineIcon("tasks"), title: "Tasks" };
-  // A project's overview and a graph around a page name what they are of.
-  if (place.view === "overview") {
-    const project = place.path ? noteAt(notes, place.path) : undefined;
-    // Its page and its other views are one project: the tab stays as it is from one to the next.
-    return project ? { icon: iconOf(project), title: titleOf(project) } : { icon: lineIcon("dashboard"), title: "Project overview" };
-  }
+  // A project's page and its other views are one project: the tab stays as it is from one to the next.
+  const project = projectOfView(place, notes);
+  if (project) return { icon: iconOf(project), title: titleOf(project) };
+  if (place.view === "overview") return { icon: lineIcon("dashboard"), title: "Project overview" };
+  // A graph around a page names the page.
   if (place.view === "graph" && place.path) {
     const page = noteAt(notes, place.path);
     return { icon: lineIcon("graph"), title: page ? `Graph · ${titleOf(page)}` : "Graph" };

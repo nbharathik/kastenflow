@@ -7,11 +7,12 @@ import { type ReactNode, type RefObject } from "react";
 
 import { lazyNow } from "../lib/lazy-now";
 import { boardTitle, useBoards } from "../features/boards/store";
-import { dayOfPath } from "../features/journal/feed";
+import { dayOfPath, pageOfPlace } from "../features/journal/day-path";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { useSourceTitle } from "../features/sources/store";
 import { isDraft } from "../features/workspace/drafts";
 import { iconOf, titleOf } from "../features/workspace/names";
+import { projectOfView } from "../features/workspace/project-place";
 import { howFrom, useWorkspace } from "../features/workspace/store";
 import type { Place, ViewId } from "../features/workspace/tabs";
 import { ancestors, inboxCards, inOtherFolder, noteAt, projects } from "../features/workspace/tree";
@@ -117,8 +118,11 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, titleAway
     { id: path ?? label, label, icon: icon ? <IconOrEmoji icon={icon} /> : undefined, siblings: siblings(label, () => placesBeside(place), path ?? "") },
   ];
   if (view === "journal") {
-    const [journal, day] = here(longDay(dayOfPath(path, today)));
-    return [journal!, { ...day!, away: !titleAway }];
+    const label = longDay(dayOfPath(path, today));
+    const project = projectOfView(place, notes);
+    // A project's day is under the project, as every view of the project is.
+    const way = project ? [viewCrumb("projects"), noteCrumb(notes, project)] : [top];
+    return [...way, { id: path ?? label, label, siblings: siblings(label, () => placesBeside(place), pageOfPlace(place, today)), away: !titleAway }];
   }
   if (parts?.path?.length) return [top, ...parts.path];
   // While a plugin is off, or still loading, a file of it is named by itself.

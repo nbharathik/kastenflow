@@ -143,8 +143,8 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
 
   /** The empty page a draft is, or what the day's page will start with. */
   async function blank(path: string): Promise<NoteFile> {
-    const day = draftSpec(path)?.day;
-    const starts = day ? await days().then((d) => d.dayText(client, day)) : "";
+    const { day, project } = draftSpec(path) ?? {};
+    const starts = day ? await days().then((d) => d.dayText(client, day, project)) : "";
     if (day) shown.set(path, splitFrontmatter(starts).body);
     return draftFile(path, starts);
   }
@@ -157,7 +157,7 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     if (!pending) {
       const spec = draftSpec(path) ?? { kind: "page", title: "" };
       const { day, ...plain } = spec;
-      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first)) : client.create({ ...plain, date: today(), ...first });
+      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first, plain.project)) : client.create({ ...plain, date: today(), ...first });
       pending = page.then((note) => {
         markMade(path, note);
         hooks.onMade(path, note);

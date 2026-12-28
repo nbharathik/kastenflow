@@ -83,7 +83,12 @@ export const noteFolders = (notes: readonly NoteMeta[]) => treeOf(notes).folders
 
 export const inboxCards = (notes: readonly NoteMeta[]) => treeOf(notes).inbox;
 
-export const journalDays = (notes: readonly NoteMeta[]) => treeOf(notes).journal;
+/** The days of the vault's journal, or of that of the project in the folder `project`, newest first. */
+export function journalDays(notes: readonly NoteMeta[], project: string | null = null): NoteMeta[] {
+  if (project === null) return treeOf(notes).journal;
+  const folder = `projects/${project}/journal/`;
+  return notes.filter((n) => n.kind === "journal" && n.path.startsWith(folder)).sort((a, b) => (a.path < b.path ? 1 : -1));
+}
 
 export function findByTitle(notes: readonly NoteMeta[], title: string): NoteMeta | undefined {
   return treeOf(notes).titles.get(title.trim().toLowerCase());

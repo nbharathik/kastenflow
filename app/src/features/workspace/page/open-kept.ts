@@ -17,14 +17,15 @@ import { forgetLeft, toRestore, type Left } from "./unsaved";
 
 /** Makes a page of the words. Its project or the page above it may be gone since: then it goes in the library. */
 async function intoNewPage(client: VaultClient, left: Left, title: string): Promise<string> {
-  const day = left.draft?.day;
+  const { day, project } = left.draft ?? {};
+  const plain: NewNote = { kind: "page", title, body: left.body, date: localStamp() };
   if (day) {
     // A journal day has one page: the words go into it, with what it says by now.
-    const { meta } = await (await import("../../journal/day-draft")).wordsIntoDay(client, day, left.body);
+    const { wordsIntoDay } = await import("../../journal/day-draft");
+    const { meta } = await wordsIntoDay(client, day, left.body, project).catch((err: unknown) => (project ? client.create(plain) : Promise.reject(err)));
     useWorkspace.getState().noteChanged(meta);
     return meta.path;
   }
-  const plain: NewNote = { kind: "page", title, body: left.body, date: localStamp() };
   const as = left.draft && { ...left.draft, ...plain, kind: left.draft.kind };
   const made = await (as ? client.create(as).catch((err: unknown) => (as.project || as.parent ? client.create(plain) : Promise.reject(err))) : client.create(plain));
   useWorkspace.getState().noteChanged(made.meta);

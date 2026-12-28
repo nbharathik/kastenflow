@@ -11,7 +11,7 @@ import { boardTitle, useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { useHiddenFromAi } from "../features/hidden-from-ai/store";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
-import { dayOfPath } from "../features/journal/feed";
+import { dayOfPath, journalOf } from "../features/journal/day-path";
 import { pickDay } from "../features/journal/pick-day";
 import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
@@ -37,7 +37,6 @@ const COMING: MenuEntry[] = [{ id: "coming", custom: <p className="px-2 py-1.5 t
 
 /** Loaded when they are first asked for, not with the window. */
 const MapChip = lazyNow(() => import("../features/boards/MapChip").then((m) => m.MapChip));
-const ProjectJournalPeek = lazyNow(() => import("../features/journal/project/ProjectJournalPeek").then((m) => m.ProjectJournalPeek));
 
 export interface BarParts {
   middle?: ReactNode;
@@ -86,7 +85,6 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const sourceOpen = useShell((s) => s.sourceOpen);
   const favourite = usePrefs((s) => s.favourites.includes(path));
   const aiOpen = usePanels((s) => s.list.some((p) => p.key === key));
-  const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
   const language = usePageLanguage(path);
@@ -94,10 +92,10 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
-  /** What is open: the list of where the page opens, or the project's journal, for the page it was asked for. */
-  const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
-  const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
-  const close = useCallback(() => setOpen(null), []);
+  /** The page whose list of where it opens is shown. */
+  const [opensOf, setOpensOf] = useState<string | null>(null);
+  const choose = useCallback(() => setOpensOf(path), [path]);
+  const close = useCallback(() => setOpensOf(null), []);
   // The menu's row says how it stands.
   useHiddenFromAi(path);
   useAskedPageOpens(path, bar, choose);
@@ -107,13 +105,10 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   if (!note) return NONE;
 
   const shell = useShell.getState();
-  const opened = open?.path === path ? open.what : null;
-  const project = note.kind === "project" && note.project ? note : null;
   const actions: PaneAction[] = [
     // A talk: the page alone, or the page and its slides.
     ...(talk ? [{ id: "talk-slides", label: "Page and slides", icon: "present", active: slidesShown, onSelect: () => toggleSlides(paneId) } as const] : []),
     star(path, favourite),
-    ...(project ? [{ id: "journal", label: "Project journal", icon: "journal", active: opened === "journal", onSelect: () => (opened === "journal" ? close() : setOpen({ what: "journal", path })) } as const] : []),
     { id: "ai", label: "AI panel", icon: "sparkle", active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
   ];
   return {
@@ -122,14 +117,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
     more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
     moreLabel: "Page options",
-    opened: (
-      <>
-        {opened === "opens" && <PageOpensMenu path={path} anchor={bar} onClose={close} />}
-        {opened === "journal" && project && client && (
-          <ProjectJournalPeek client={client} project={project} onClose={close} />
-        )}
-      </>
-    ),
+    opened: opensOf === path && <PageOpensMenu path={path} anchor={bar} onClose={close} />,
   };
 }
 
@@ -163,11 +151,12 @@ export function useJournalParts(path: string | undefined, shown: boolean): BarPa
   const today = useToday();
   if (!shown) return NONE;
   const day = dayOfPath(path, today);
+  const pick = (to: string) => pickDay(to, undefined, journalOf(path));
   return {
     actions: [
-      { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pickDay(addDays(day, -1)) },
-      { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pickDay(addDays(day, 1)) },
-      { id: "today", label: "Today", icon: "calendar-check", disabled: day === today, onSelect: () => pickDay(today) },
+      { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pick(addDays(day, -1)) },
+      { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pick(addDays(day, 1)) },
+      { id: "today", label: "Today", icon: "calendar-check", disabled: day === today, onSelect: () => pick(today) },
     ],
     more: [{ label: "Calendar", command: "calendar", icon: <Icon name="calendar" className="size-4" />, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) }],
   };

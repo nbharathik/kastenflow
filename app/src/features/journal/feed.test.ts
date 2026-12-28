@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { dayMarks, daysBack, relativeDay } from "./feed";
+import { dayOfPath, journalDayOf, journalOf, journalPath, journalPlace, pageOfPlace } from "./day-path";
+import { dayMarks, daysBack, pagesByDay, relativeDay } from "./feed";
 
 const note = (path: string, extra: Partial<NoteMeta> = {}): NoteMeta => ({
   path,
   id: null,
   title: path.replace(/^.*\/|\.md$/g, ""),
-  kind: path.startsWith("journal/") ? "journal" : "page",
+  kind: /(^|\/)journal\//.test(path) ? "journal" : "page",
   icon: null,
   cover: null,
   parent: null,
@@ -51,8 +52,7 @@ describe("journal marks", () => {
 });
 
 describe("journal days list", () => {
-  it("has today, yesterday, the day shown and the days with something in them", async () => {
-    const { daysBack, dayOfPath, journalPath } = await import("./feed");
+  it("has today, yesterday, the day shown and the days with something in them", () => {
     const made = { created: "2026-08-21T09:00:00Z", updated: "2026-08-21T09:00:00Z" };
     const notes = [
       note("journal/2026/2026-08-20.md", { excerpt: "Rain." }),
@@ -77,5 +77,40 @@ describe("journal days named otherwise", () => {
     const odd = [note("journal/05-09-2026.md"), note("journal/2024/first.md", { title: "1 January 2024" }), note("journal/0999/0999-01-01.md")];
     expect(daysBack(odd, "2026-09-24")).toEqual(["2026-09-24", "2026-09-23", "0999-01-01"]);
     expect(daysBack([note("journal/2026/x.md", { title: "12-05-2026" })], "2026-09-24")).toHaveLength(2);
+  });
+});
+
+describe("a project's journal", () => {
+  const own = "journal/2026/2026-09-20.md";
+  const theirs = "projects/trip/journal/2026/2026-09-20.md";
+
+  it("has its days under the project's folder, by one rule", () => {
+    expect(journalPath("2026-09-20")).toBe(own);
+    expect(journalPath("2026-09-20", "trip")).toBe(theirs);
+    expect([own, theirs, "projects/trip/journal", "library/2026-09-20.md", undefined].map(journalDayOf)).toEqual(["2026-09-20", "2026-09-20", null, null, null]);
+    expect([own, theirs, "projects/trip/journal", "projects/trip/journals/a.md", "projects/trip/pages/journal/2026/2026-09-20.md", undefined].map(journalOf)).toEqual([null, "trip", "trip", null, null, null]);
+  });
+
+  it("is on today at a place of its own", () => {
+    expect(journalPlace()).toEqual({ view: "journal" });
+    expect(journalPlace("trip")).toEqual({ view: "journal", path: "projects/trip/journal" });
+    expect(dayOfPath("projects/trip/journal", "2026-09-24")).toBe("2026-09-24");
+    expect([undefined, own, theirs, "projects/trip/journal"].map((path) => pageOfPlace({ path }, "2026-09-24"))).toEqual([
+      "journal/2026/2026-09-24.md",
+      own,
+      theirs,
+      "projects/trip/journal/2026/2026-09-24.md",
+    ]);
+  });
+
+  it("lists and marks its own days, and the vault's journal none of them", () => {
+    const notes = [note(own, { excerpt: "Mine." }), note(theirs, { excerpt: "Theirs.", project: "trip" }), note("projects/trip/journal/2026/2026-09-18.md", { excerpt: "Earlier.", project: "trip" }), note("projects/other/journal/2026/2026-09-17.md", { excerpt: "Other.", project: "other" })];
+    expect([...pagesByDay(notes, "trip")].map(([day, n]) => [day, n.path])).toEqual([
+      ["2026-09-20", theirs],
+      ["2026-09-18", "projects/trip/journal/2026/2026-09-18.md"],
+    ]);
+    expect([...pagesByDay(notes).values()].map((n) => n.path)).toEqual([own]);
+    expect(daysBack(notes, "2026-09-24", "2026-09-24", "trip")).toEqual(["2026-09-24", "2026-09-23", "2026-09-20", "2026-09-18"]);
+    expect([...dayMarks(notes, [], [], "trip")].filter(([, mark]) => mark.journal).map(([day]) => day)).toEqual(["2026-09-20", "2026-09-18"]);
   });
 });

@@ -84,8 +84,8 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       get().go({ view: "page", path: newDraft({ kind: "page", title: "", ...spec }) }, how);
     },
 
-    async ensureJournal(date = isoDay(new Date())) {
-      const day = await attempt((c) => c.journal(date));
+    async ensureJournal(date = isoDay(new Date()), project = null) {
+      const day = await attempt((c) => c.journal(date, project));
       if (!day) return null;
       upsert(day.meta);
       return day.meta.path;

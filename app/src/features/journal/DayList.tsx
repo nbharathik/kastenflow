@@ -18,6 +18,8 @@ import { MiniCalendar } from "./MiniCalendar";
 const STEP = 30;
 
 interface DayListProps {
+  /** The folder of the project whose journal it is; none for the vault's own. */
+  project?: string | null;
   today: string;
   /** The day open beside the list. */
   current: string;
@@ -37,13 +39,13 @@ const date = (day: string, options: Intl.DateTimeFormatOptions) => {
 /** Beside the journal's page: today, yesterday and every day with something in
  * it, newest first, to scroll through and pick (the month has the others). A
  * day with writing shows its first lines; a day without is its date alone (a screen reader hears that it is empty). Planned days come first. */
-export function DayList({ today, current, pages, marks, onPick, onClose }: DayListProps) {
+export function DayList({ project = null, today, current, pages, marks, onPick, onClose }: DayListProps) {
   const notes = useWorkspace((s) => s.notes);
   const [limit, setLimit] = usePlaceState("days limit", STEP);
   const [calendar, setCalendar] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLDivElement>(null);
-  const days = useMemo(() => daysBack(notes, today, current), [notes, today, current]);
+  const days = useMemo(() => daysBack(notes, today, current, project), [notes, today, current, project]);
   const upcoming = useMemo(() => [...pages.keys()].filter((d) => d > today && (d === current || written(pages.get(d)!))).sort(), [pages, today, current]);
   const shown = days.slice(0, Math.max(limit, days.indexOf(current) + 5));
   const yesterday = dayFrom(-1);
@@ -79,15 +81,16 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
     const back = first.current && (rows.current?.scrollTop ?? 0) > 0;
     first.current = false;
     if (!news(current) || back) return;
-    document.querySelector(`.kasten-journal-days [data-day="${current}"]`)?.scrollIntoView?.({ block: "nearest" });
+    rows.current?.querySelector(`[data-day="${current}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [current]);
 
   const listed = useTaskList();
   const todos = useMemo(() => {
+    const folder = project === null ? "journal/" : `projects/${project}/journal/`;
     const by = new Map<string, ListedTask[]>();
-    for (const task of listed ?? []) if (task.path.startsWith("journal/")) by.set(task.path, [...(by.get(task.path) ?? []), task]);
+    for (const task of listed ?? []) if (task.path.startsWith(folder)) by.set(task.path, [...(by.get(task.path) ?? []), task]);
     return by;
-  }, [listed]);
+  }, [listed, project]);
 
   const row = (day: string, index: number, list: readonly string[]) => {
     const month = day.slice(0, 7);

@@ -61,7 +61,7 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
           {canHoldPages(note) && <NewSubPage under={note} />}
         </section>
       )}
-      {note.kind === "journal" && <DayActivity day={dayOfNote(note) ?? note.title} />}
+      {note.kind === "journal" && <DayActivity day={dayOfNote(note) ?? note.title} project={note.project} />}
       <Disclosure id="page.about" defaultOpen={leftOpen()} title={links > 0 ? `${links} ${links === 1 ? "link" : "links"}, details` : "Details"}>
         {links > 0 && (
           <section aria-label="Pages that link here">

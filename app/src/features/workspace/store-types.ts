@@ -39,7 +39,7 @@ export interface WorkspaceState extends LayoutState {
   openJournal(date?: string, how?: OpenHow): Promise<void>;
   /** Makes sure a journal day exists (from the template on first use) and
    * gives its path, without opening it. */
-  ensureJournal(date?: string): Promise<string | null>;
+  ensureJournal(date?: string, project?: string | null): Promise<string | null>;
   /** Remembers a note as recently opened. */
   recentVisit(place: Place): void;
   /** Fills an empty page from `templates/<template>.md`. */

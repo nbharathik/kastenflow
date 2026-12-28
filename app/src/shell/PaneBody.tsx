@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { journalOf, journalPlace } from "../features/journal/day-path";
 import { TabContext } from "../features/workspace/pane-context";
 import { PlaceContext, placeIn } from "../features/workspace/place-state";
 import type { Tab } from "../features/workspace/tabs";
@@ -92,8 +93,8 @@ interface PaneBodyProps {
 export function PaneBody({ tab, fadeOnMount, opened = fadeOnMount }: PaneBodyProps) {
   const place = placeIn(tab.id, tab.place);
   const scroller = useScrollMemory(place);
-  // The journal's days are one place as you move between them.
-  useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, { view: "journal" }) : place, fadeOnMount);
+  // The days of a journal are one place as you move between them.
+  useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, journalPlace(journalOf(tab.place.path))) : place, fadeOnMount);
   usePauseWhenHidden(scroller);
   const remember = useFocusMemory(scroller);
   useFocusOnOpen(scroller, place, tab.place.view === "page" || tab.place.view === "journal", opened);

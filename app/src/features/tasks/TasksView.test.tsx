@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
 import { useTaskRows } from "../dashboard/task-rows";
-import { journalPath } from "../journal/feed";
+import { journalPath } from "../journal/day-path";
 import { useTags } from "../tags/store";
 import { useFlags } from "../workspace/flags";
 import { MemoryVault } from "../workspace/preview/memory-vault";

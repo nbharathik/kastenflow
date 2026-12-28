@@ -12,6 +12,7 @@ import { reviewName } from "../features/review-screens/place";
 import { useDecks } from "../features/slides/store";
 import { isDraft } from "../features/workspace/drafts";
 import { titleOf } from "../features/workspace/names";
+import { projectOfView } from "../features/workspace/project-place";
 import { useWorkspace, type Place } from "../features/workspace/store";
 import { noteAt } from "../features/workspace/tree";
 import { inWindow } from "../lib/api";
@@ -24,7 +25,10 @@ const APP = "KastenFlow";
 /** What the title says for `place`. `files` are the other files that open on their own (slide decks and diagrams), by path. */
 export function titleFor(place: Place, notes: readonly NoteMeta[], boards: readonly BoardInfo[], files: readonly { path: string; title: string }[] = []): string {
   let what: string;
-  if (place.view === "page" && place.path) {
+  const project = projectOfView(place, notes);
+  if (project) {
+    what = titleOf(project);
+  } else if (place.view === "page" && place.path) {
     const note = noteAt(notes, place.path);
     what = note ? titleOf(note) : isDraft(place.path) ? "New page" : "";
   } else if (place.view === "boards" && place.path) {
@@ -37,8 +41,7 @@ export function titleFor(place: Place, notes: readonly NoteMeta[], boards: reado
   } else if (place.view === "web") {
     what = webTitle(place.url);
   } else if (place.view === "overview") {
-    const project = place.path ? noteAt(notes, place.path) : undefined;
-    what = project ? titleOf(project) : "Project overview";
+    what = "Project overview";
   } else if (place.view === "reviews" && place.path) {
     what = reviewName(place.path, notes);
   } else if (place.view.startsWith("plugin:")) {

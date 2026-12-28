@@ -21,6 +21,7 @@ import {
   reopenTab,
   resizePanes,
   selectTab,
+  settlePlace,
   split,
   togglePin,
   type Layout,
@@ -136,6 +137,31 @@ describe("tabs", () => {
     expect(opensOwnTab(home, { view: "inbox" })).toBe(false);
     expect(opensOwnTab({ view: "journal" }, { view: "journal", path: "journal/2026/2026-09-24.md" })).toBe(false);
     expect(opensOwnTab({ view: "boards", path: "a.canvas" }, { view: "boards", path: "b.canvas" })).toBe(false);
+  });
+
+  it("keeps the views of one project, its journal's days too, in one tab when pages open in new ones", () => {
+    const trip = "projects/trip/_project.md";
+    const day = { view: "journal", path: "projects/trip/journal/2026/2026-09-24.md" } as const;
+    const theirs = { view: "journal", path: "projects/trip/journal" } as const;
+    for (const [from, to] of [[theirs, day], [page(trip), theirs], [{ view: "overview", path: trip }, day], [day, page(trip)], [page(trip), { view: "overview", path: trip }]] as const) {
+      expect(opensOwnTab(from, to)).toBe(false);
+    }
+    // Another journal and another project are other places.
+    expect(opensOwnTab({ view: "journal" }, theirs)).toBe(true);
+    expect(opensOwnTab(day, { view: "journal", path: "projects/other/journal" })).toBe(true);
+    expect(opensOwnTab(page("projects/other/_project.md"), theirs)).toBe(true);
+    expect(opensOwnTab(page("projects/trip/pages/plan.md"), day)).toBe(true);
+  });
+
+  it("leaves a journal past midnight on the day it was on, and its earlier steps on today", () => {
+    const theirs = { view: "journal", path: "projects/trip/journal" } as const;
+    let l = navigate(initialLayout(), theirs);
+    l = navigate(l, page("a.md"));
+    l = navigate(l, theirs);
+    const day = { view: "journal", path: "projects/trip/journal/2026/2026-09-24.md" } as const;
+    l = settlePlace(l, currentTab(l).id, day);
+    expect(currentTab(l).place).toEqual(day);
+    expect(currentTab(l).back).toEqual([HOME, theirs, page("a.md")]);
   });
 
   it("follows renamed notes and forgets trashed ones", () => {

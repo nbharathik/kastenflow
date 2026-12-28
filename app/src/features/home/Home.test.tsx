@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dayFrom } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
-import { journalPath } from "../journal/feed";
+import { journalPath } from "../journal/day-path";
 import { usePeek } from "../peek/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";

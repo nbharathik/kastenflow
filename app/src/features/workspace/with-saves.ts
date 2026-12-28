@@ -67,7 +67,7 @@ type Left = Names<
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "projectBack" | "startHistoryAgain" | "historyFromBackup" | "trustGitFolder" | "cleanGitFolder" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
   | "agentsNow" | "untrustSession" | "testAgentServer"
-  | "agentPolicy" | "hiddenFromAi" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "agentPolicy" | "hiddenFromAi" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "revision"
   | "planTagProperties" | "planTagRename"
   | "automations" | "automationSwitch" | "automationTry" | "automationStop" | "automationRuns" | "automationChanges" | "automationRecalc" | "automationDiscard"
   | "automationEngines" | "automationEstimate" | "onAutomationsChanged"

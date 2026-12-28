@@ -6,7 +6,7 @@ import { useRef } from "react";
 
 import { HiddenMark } from "../features/hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../features/hidden-from-ai/store";
-import { journalPath } from "../features/journal/feed";
+import { pageOfPlace } from "../features/journal/day-path";
 import { useWorkspace } from "../features/workspace/store";
 import { activeTab, type Pane } from "../features/workspace/tabs";
 import { noteAt } from "../features/workspace/tree";
@@ -32,7 +32,7 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
   const bar = useRef<HTMLElement>(null);
   const journal = place.view === "journal";
   // A page, or the journal's day once it has a page.
-  const note = place.view === "page" ? (place.path ? noteAt(notes, place.path) : undefined) : journal ? noteAt(notes, place.path ?? journalPath(isoDay(new Date()))) : undefined;
+  const note = place.view === "page" ? (place.path ? noteAt(notes, place.path) : undefined) : journal ? noteAt(notes, pageOfPlace(place, isoDay(new Date()))) : undefined;
 
   const way = usePath(place, parts, titleAway);
   const hidden = useHiddenFromAi(place.path);

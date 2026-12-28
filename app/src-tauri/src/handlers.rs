@@ -45,7 +45,6 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::notes::journal_day,
         commands::journals::journal_append,
         commands::journals::project_journals_on,
-        commands::journals::project_journal_days,
         commands::notes::search_notes,
         commands::notes::search_things,
         commands::search::find_notes,

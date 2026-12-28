@@ -1,5 +1,5 @@
 // The row of tabs a project has everywhere: on its page (Overview), and over
-// its tasks, board, timeline, pages and the views that were added. The row
+// its tasks, board, timeline, pages, journal and the views that were added. The row
 // stands at the same height and the same edge in all of them, so going from
 // one to the next only changes what is under it.
 
@@ -52,6 +52,7 @@ export function ProjectTabs({ project, current, end }: { project: NoteMeta; curr
       { value: "board", label: "Board" },
       { value: "timeline", label: "Timeline" },
       { value: "all", label: "Pages" },
+      { value: "journal", label: "Journal" },
       ...(captures > 0 || current === "captures" ? [{ value: "captures", label: "Captures", ...(captures > 0 ? { count: captures } : {}) }] : []),
       ...(graph ? [{ value: "graph", label: "Graph" }] : []),
       ...readOverview({ overview: saved }).tables.map((t) => ({ value: tableTab(t.name), label: t.name })),

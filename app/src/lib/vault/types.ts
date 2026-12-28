@@ -92,7 +92,7 @@ export { BATCH_LIMITS } from "./batch-types";
 export type { BlockLines, MergedNotes, MovedBlocks, MoveOps, MoveTo } from "./move-types";
 // Many to-dos changed as one: see task-types.ts.
 export type { PageChange, TaskOps, TasksChanged, TodoChange } from "./task-types";
-export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
+export type { JournalOps, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
 export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckHits, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideCopy, SlideHas, SlideHit, SlideQuery, SlidesFound, TextRange } from "./deck-types";

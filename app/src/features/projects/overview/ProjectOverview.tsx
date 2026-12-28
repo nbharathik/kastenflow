@@ -7,22 +7,19 @@
 import "../../dashboard/dashboard.css";
 import "./overview.css";
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import { lazyNow } from "../../../lib/lazy-now";
-import type { GraphScope, NoteMeta, TagView } from "../../../lib/vault/types";
-import { Menu, type MenuEntry } from "../../../shell/Menu";
-import { useSmartAvailable } from "../../smart/availability";
-import { Button } from "../../../ui/Button";
+import type { GraphScope, TagView } from "../../../lib/vault/types";
+import type { MenuEntry } from "../../../shell/menu-types";
 import { Icon } from "../../../ui/Icon";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { Wait } from "../../../ui/Wait";
-import { startNewBoard, useBoards } from "../../boards/store";
+import { useBoards } from "../../boards/store";
 import { PinnedSlot } from "../../collections/PinnedSlot";
 import { useFullScreen } from "../../graph/use-full-screen";
-import { startNewDeck, useDecks } from "../../slides/store";
+import { useDecks } from "../../slides/store";
 import { titleOf } from "../../workspace/names";
-import { ResumeWorkspace } from "../../workspace/ResumeWorkspace";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { ProjectReviewMenu } from "../../review-screens/project/ProjectReviewMenu";
@@ -34,11 +31,12 @@ import { CapturesTab } from "./CapturesTab";
 import { ProjectTasks } from "../tasks/ProjectTasks";
 import { ProjectTabs } from "../views/ProjectTabs";
 import { ProjectView } from "../views/ProjectView";
-import { newDiagram } from "../../diagrams/actions";
+import { TabsEnd } from "../views/TabsEnd";
 import { addTable, changeFixed, FIXED_TABS, fixedView, MAX_TABLES, overviewProp, readOverview, removeTable, replaceTable, type Overview } from "./overview";
 import { useSavedOverview } from "./overview-actions";
 import { openProjectTab, tableTab } from "./open";
 import { useOverviewPrefs } from "./overview-prefs";
+import { ProjectGone } from "./ProjectGone";
 import { TableTab } from "./TableTab";
 
 const GraphView = lazyNow(() => import("../../graph/GraphView").then((m) => m.GraphView));
@@ -48,16 +46,7 @@ const TABS = ["all", "tasks", "board", "timeline", "captures", "graph"];
 
 export function ProjectOverview({ path }: { path: string }) {
   const project = useWorkspace((s) => noteAt(s.notes, path));
-  if (!project || project.kind !== "project" || !project.project) {
-    return (
-      <div className="kasten-overview">
-        <p className="kasten-overview-empty">This project could not be found. It may have been moved or put in the trash.</p>
-        <div className="mt-3 flex justify-center">
-          <Button onClick={() => useWorkspace.getState().go({ view: "home" })}>Go home</Button>
-        </div>
-      </div>
-    );
-  }
+  if (!project || project.kind !== "project" || !project.project) return <ProjectGone />;
   return <Loaded path={path} />;
 }
 
@@ -133,7 +122,7 @@ function Loaded({ path }: { path: string }) {
   return (
     <ViewFrame title={`${title}: overview`} width="full" aside={aside} actions={actions} more={more}>
       <div className="kasten-overview">
-        <ProjectTabs project={project} current={current} end={<End project={project} folder={folder} />} />
+        <ProjectTabs project={project} current={current} end={<TabsEnd project={project} />} />
         <section role="tabpanel" aria-label={table?.name ?? { all: "Pages", tasks: "Tasks", board: "Board", timeline: "Timeline", captures: "Captures", graph: "Graph" }[current]} className="kasten-overview-body" data-tab={current} data-keep-scroll={`overview ${current}`}>
           {current === "all" && <PinnedSlot scope={{ kind: "project", folder }} />}
           {current === "all" && <AllTab folder={folder} notes={notes} boards={boards} decks={decks} />}
@@ -149,40 +138,5 @@ function Loaded({ path }: { path: string }) {
         </section>
       </div>
     </ViewFrame>
-  );
-}
-
-/** At the end of the row: a new thing in this project, and the tabs that were saved for it. */
-function End({ project, folder }: { project: NoteMeta; folder: string }) {
-  const smartOn = useSmartAvailable(folder);
-  const items = useCallback(
-    (): MenuEntry[] => [
-      { label: "New page", icon: <Icon name="compose" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ project: folder }, "tab") },
-      { label: "New card", icon: <Icon name="card" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ kind: "card", project: folder }, "tab") },
-      { label: "New whiteboard", icon: <Icon name="board" className="size-4" />, onSelect: () => startNewBoard(folder, "tab") },
-      { label: "New deck", icon: <Icon name="present" className="size-4" />, onSelect: () => startNewDeck(folder, "tab") },
-      { label: "New diagram", icon: <Icon name="diagram" className="size-4" />, onSelect: () => void newDiagram({ project: folder, how: "tab" }) },
-      // Only where smart pages are on: this project's own choice, else the vault's plugin.
-      ...(smartOn
-        ? [
-            {
-              label: "New smart page",
-              icon: <Icon name="code" className="size-4" />,
-              onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
-            },
-          ]
-        : []),
-    ],
-    [folder, smartOn],
-  );
-  return (
-    <>
-      <ResumeWorkspace folder={folder} size="sm" />
-      <Menu label="New in this project" items={items()} buttonClass="ui-btn is-sm">
-        <Icon name="plus" className="size-3.5" />
-        New
-        <span className="sr-only"> in {titleOf(project)}</span>
-      </Menu>
-    </>
   );
 }

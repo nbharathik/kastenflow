@@ -133,6 +133,8 @@ write in it.
   to-dos.
 - To begin each day with the same headings, choose a template under Settings → Pages →
   **Journal days start from**.
+- A project has a journal of its own, in its **Journal** tab. Its days start from your template
+  named **project-journal**, if you have one.
 
 ## Keep track of tasks
 

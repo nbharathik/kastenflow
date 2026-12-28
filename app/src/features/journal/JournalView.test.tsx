@@ -12,7 +12,7 @@ import { loadNotePage } from "../workspace/page/LazyNotePage";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
-import { journalPath } from "./feed";
+import { journalPath } from "./day-path";
 
 const today = dayFrom(0);
 const yesterday = dayFrom(-1);

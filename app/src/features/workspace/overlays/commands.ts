@@ -6,7 +6,7 @@ import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
-import { dayOfPath } from "../../journal/feed";
+import { dayOfPath, journalOf } from "../../journal/day-path";
 import { pickDay } from "../../journal/pick-day";
 import { commands as pluginCommands } from "../../../plugins/contributions";
 import { pluginManageCommands } from "../../../plugins/manage-commands";
@@ -36,6 +36,7 @@ import { usePrefs } from "../prefs";
 import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
 import { saveNow } from "../page/save-notice";
+import { projectOfView } from "../project-place";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
@@ -47,7 +48,7 @@ import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
 import { askNewStudio } from "../../studio/requests";
-import { openProjectHere } from "../../projects/panel/open";
+import { openProjectHere, openProjectJournalHere } from "../../projects/panel/open";
 import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
@@ -144,6 +145,7 @@ export const COMMANDS: Command[] = [
   { id: "project-panel", label: "Open project overview in the panel", words: "project tab right status progress pinned page tree quick add", run: () => openProjectHere("panel") },
   { id: "project-side", label: "Open project overview in a side peek", words: "project look over beside status progress", run: () => openProjectHere("side") },
   { id: "project-full", label: "Open project overview full size", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere("full") },
+  { id: "project-journal", label: "Open project journal", words: "project diary daily day today log write", run: () => openProjectJournalHere() },
   { id: "project-layout", label: "Change project layout", words: "project page columns board notes timeline tasks sub-pages arrange", run: () => void import("../../projects/layouts/request").then((m) => m.changeCurrentLayout()) },
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
@@ -270,7 +272,8 @@ function onOpenPage(action: (path: string) => void): void {
 function stepDay(by: number): void {
   const { place } = workspace();
   const today = isoDay(new Date());
-  pickDay(addDays(place.view === "journal" ? dayOfPath(place.path, today) : today, by));
+  const shown = place.view === "journal" ? place.path : undefined;
+  pickDay(addDays(dayOfPath(shown, today), by), undefined, journalOf(shown));
 }
 
 function moveOpenPage(): void {
@@ -282,10 +285,10 @@ export function toggleTheme(): void {
   prefs.setTheme(flipTheme(prefs.theme));
 }
 
-/** A new page where you are: in the project of the page open, else the library. */
+/** A new page where you are: in the project of the page or the project's view that is open, else the library. */
 export function newPageHere(): void {
   const { place, notes, newPage } = workspace();
-  const here = place.view === "page" ? notes.find((n) => n.path === place.path) : undefined;
+  const here = projectOfView(place, notes) ?? (place.view === "page" ? notes.find((n) => n.path === place.path) : undefined);
   newPage({ project: here?.project ?? null });
 }
 

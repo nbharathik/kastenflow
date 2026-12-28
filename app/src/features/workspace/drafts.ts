@@ -7,7 +7,7 @@
 
 import type { NewNote, NoteFile } from "../../lib/vault/types";
 
-/** What a draft becomes: the note to make, but for its body. A `day` (YYYY-MM-DD) makes it that day's journal page. */
+/** What a draft becomes: the note to make, but for its body. A `day` (YYYY-MM-DD) makes it that day's page in the journal, with a `project` in the project's own. */
 export type DraftSpec = Omit<NewNote, "date" | "body"> & { day?: string };
 
 const PREFIX = "draft:";
@@ -32,10 +32,11 @@ export function newDraft(spec: DraftSpec): string {
 
 /** The draft of a journal day nobody wrote in yet: always the same one, so that typing a crash kept finds it again. Once its page was
  * made (and is gone, or the day would not be asked for) the day gets a new one. */
-export function dayDraft(day: string): string {
-  let path = `${PREFIX}day-${day}`;
-  for (let n = 2; made.has(path); n++) path = `${PREFIX}day-${day}-${n}`;
-  if (!specs.has(path)) specs.set(path, { kind: "journal", title: day, day });
+export function dayDraft(day: string, project: string | null = null): string {
+  const of = project === null ? "" : `@${project}`;
+  let path = `${PREFIX}day-${day}${of}`;
+  for (let n = 2; made.has(path); n++) path = `${PREFIX}day-${day}-${n}${of}`;
+  if (!specs.has(path)) specs.set(path, { kind: "journal", title: day, day, ...(project === null ? {} : { project }) });
   return path;
 }
 

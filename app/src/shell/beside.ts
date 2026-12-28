@@ -3,6 +3,7 @@
 // among, a view's the other views.
 
 import { boardTitle, useBoards } from "../features/boards/store";
+import { journalOf } from "../features/journal/day-path";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { iconOf, titleOf } from "../features/workspace/names";
@@ -32,11 +33,11 @@ export const viewsBeside = (): Beside[] => [
 /** The notes a note is among: its parent's sub-pages, its project's own pages, or the others of its kind. */
 export function notesBeside(notes: readonly NoteMeta[], note: NoteMeta): Beside[] {
   if (note.kind === "project") return ofNotes(projects(notes));
+  if (note.kind === "journal") return ofNotes(journalDays(notes, journalOf(note.path)));
   const parent = note.parent ? notes.find((n) => n.id === note.parent) : undefined;
   if (parent) return ofNotes(childrenOf(notes, parent));
   const project = note.project ? projects(notes).find((p) => p.project === note.project) : undefined;
   if (project) return ofNotes(projectNotes(notes, project).filter((n) => !n.parent));
-  if (note.kind === "journal") return ofNotes(journalDays(notes));
   const inbox = inboxCards(notes);
   return ofNotes(inbox.some((n) => n.path === note.path) ? inbox : loosePages(notes));
 }
@@ -50,6 +51,7 @@ export function placesBeside({ view, path }: Place): Beside[] {
   if (view === "highlights") return (useSources.getState().list ?? []).map((s) => at(s.path, lineIcon("book"), sourceTitle(useSources.getState().list, s.path)));
   if (view === "tags") return tagCounts(notes).map(({ tag }) => at(`#${tag}`, lineIcon("tag"), `#${tag}`));
   if (view === "overview") return projects(notes).map((p) => at(p.path, iconOf(p), titleOf(p)));
+  if (view === "journal") return ofNotes(journalDays(notes, journalOf(path)));
   const note = path ? noteAt(notes, path) : undefined;
   return note ? notesBeside(notes, note) : [];
 }

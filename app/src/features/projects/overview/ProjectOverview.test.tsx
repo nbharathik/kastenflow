@@ -7,7 +7,8 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
-import { currentProject, openCurrentOverview, overviewPlace } from "./open";
+import { openProjectHere, openProjectJournalHere } from "../panel/open";
+import { currentProject, overviewPlace } from "./open";
 import { readOverview } from "./overview";
 import { ProjectOverview } from "./ProjectOverview";
 
@@ -49,7 +50,7 @@ describe("the project overview", () => {
     expect(within(panel).queryByRole("button", { name: /^Trip/ })).toBeNull();
     expect(panel.textContent).toContain("3 things");
     // One capture is filed in the project and one waits in the inbox.
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Tasks", "Board", "Timeline", "Pages", "Captures2"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Tasks", "Board", "Timeline", "Pages", "Journal", "Captures2"]);
   });
 
   it("shows the project's status and health in its header and changes them from a menu, through the core", async () => {
@@ -248,16 +249,22 @@ describe("opening the overview", () => {
     expect(currentProject({ view: "page", path: "projects/trip/pages/plan.md" }, notes)?.path).toBe(PROJECT);
     expect(currentProject({ view: "page", path: PROJECT }, notes)?.path).toBe(PROJECT);
     expect(currentProject(overviewPlace(PROJECT), notes)?.path).toBe(PROJECT);
+    // A day of its journal, also one nobody wrote in.
+    for (const path of ["projects/trip/journal", "projects/trip/journal/2026/2026-09-24.md"]) expect(currentProject({ view: "journal", path }, notes)?.path).toBe(PROJECT);
+    expect(currentProject({ view: "journal" }, notes)).toBeUndefined();
     expect(currentProject({ view: "page", path: "inbox/loose.md" }, notes)).toBeUndefined();
     expect(currentProject({ view: "inbox" }, notes)).toBeUndefined();
   });
 
   it("is what the palette command opens from a page of a project, and a hint elsewhere", () => {
     state().go({ view: "page", path: "projects/trip/pages/plan.md" });
-    openCurrentOverview();
+    openProjectHere("full");
     expect(state().place).toEqual({ view: "overview", path: PROJECT });
+    openProjectJournalHere();
+    expect(state().place).toEqual({ view: "journal", path: "projects/trip/journal" });
     state().go({ view: "page", path: "inbox/loose.md" });
-    openCurrentOverview();
+    openProjectHere("full");
+    openProjectJournalHere();
     expect(state().place.view).toBe("page");
     expect(state().toasts.at(-1)?.text).toContain("Open a page of a project first");
   });

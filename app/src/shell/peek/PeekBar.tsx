@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { orderOf, peekStep } from "../../features/peek/order";
 import { usePeek, type Peek } from "../../features/peek/store";
 import { useBoards } from "../../features/boards/store";
-import { journalDayOf } from "../../features/journal/BlankDay";
+import { journalDayOf } from "../../features/journal/day-path";
 import { formatBinding, isMac } from "../../features/shortcuts/keymap";
 import { keyTitle } from "../../features/shortcuts/store";
 import { useDecks } from "../../features/slides/store";

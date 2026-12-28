@@ -12,7 +12,7 @@ import { titleOf } from "../../workspace/names";
 import { noteAt, treeOf } from "../../workspace/tree";
 import { projectHome } from "../home";
 import { foldHome } from "../home-fold";
-import { currentProject, openOverview } from "../overview/open";
+import { currentProject, openOverview, openProjectTab } from "../overview/open";
 import { useProjectSide } from "./side";
 import type { ProjectPlace } from "./where";
 
@@ -50,10 +50,22 @@ export function openProjectIn(project: Pick<NoteMeta, "path">, where: ProjectPla
 /** Opens the overview where the setting says. */
 export const openProject = (project: Pick<NoteMeta, "path">, how?: OpenHow): void => openProjectIn(project, usePrefs.getState().projectOverview, how);
 
-/** The palette's commands: the overview of the project the person is in, or a hint when there is none. */
-export function openProjectHere(where: ProjectPlace = usePrefs.getState().projectOverview): void {
+/** The project the person is in, for the palette's commands; without one a notice says so. */
+function projectHere(): NoteMeta | undefined {
   const { place, notes, toast } = useWorkspace.getState();
   const project = currentProject(place, notes);
-  if (!project) return toast("Open a page of a project first.");
-  openProjectIn(project, where);
+  if (!project) toast("Open a page of a project first.");
+  return project;
+}
+
+/** The palette's commands: the overview of the project the person is in. */
+export function openProjectHere(where: ProjectPlace = usePrefs.getState().projectOverview): void {
+  const project = projectHere();
+  if (project) openProjectIn(project, where);
+}
+
+/** Today in the journal of the project the person is in. */
+export function openProjectJournalHere(): void {
+  const project = projectHere();
+  if (project) openProjectTab(project, "journal");
 }

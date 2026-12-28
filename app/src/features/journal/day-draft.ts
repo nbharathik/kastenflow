@@ -13,14 +13,16 @@ import { slugify } from "../workspace/preview/vault-text";
 
 const bodyOf = (text: string) => splitFrontmatter(text).body;
 
-/** The text a new page for `day` starts with: empty without a template. */
-export async function dayText(client: VaultClient, day: string): Promise<string> {
+/** The text a new page for `day` starts with: empty without a template. The days of a `project` have one of their own, when the vault has it. */
+export async function dayText(client: VaultClient, day: string, project?: string | null): Promise<string> {
   const read = (name: string) => client.read(`templates/${name}.md`).then((note) => note.text, () => null);
+  const theirs = project ? await read("project-journal") : null;
+  if (theirs !== null) return fillTemplate(theirs, day, day, project!);
   const chosen = (await client.getConfig().catch(() => null))?.journal_template?.trim();
   const own = chosen ? await read(slugify(chosen)) : null;
   const usual = own ?? (await read("journal"));
   if (usual === null || (own === null && isOldJournalTemplate(usual))) return "";
-  return fillTemplate(usual, day, day, "");
+  return fillTemplate(usual, day, day, project ?? "");
 }
 
 /** What is typed (on `shown`) and what the page says by now, both kept. */
@@ -36,9 +38,9 @@ export async function saveDay(client: VaultClient, path: string, shown: string, 
   return body === bodyOf(now.text) ? now : (await client.saveBody(path, body, now.hash)).note;
 }
 
-/** Makes the page of `day` with what its first input brings. `shown` is the body it was shown with. */
-export async function makeDay(client: VaultClient, day: string, shown: string, { body, icon, project, parent, kind, template, date }: Partial<NewNote>): Promise<NoteFile> {
-  let note = await client.journal(day);
+/** Makes the page of `day` with what its first input brings. `shown` is the body it was shown with, `of` the project whose journal it is in. */
+export async function makeDay(client: VaultClient, day: string, shown: string, { body, icon, project, parent, kind, template, date }: Partial<NewNote>, of?: string | null): Promise<NoteFile> {
+  let note = await client.journal(day, of);
   if (body !== undefined && body !== null) note = await saveDay(client, note.meta.path, shown, body);
   if (icon) note = await client.setMeta(note.meta.path, "icon", icon);
   if (template) note = await client.applyTemplate(note.meta.path, template, date ?? day);
@@ -49,6 +51,6 @@ export async function makeDay(client: VaultClient, day: string, shown: string, {
 }
 
 /** Puts words kept from an earlier run into the page of `day`; answers its path. */
-export async function wordsIntoDay(client: VaultClient, day: string, words: string): Promise<NoteFile> {
-  return makeDay(client, day, bodyOf(await dayText(client, day)), { body: words });
+export async function wordsIntoDay(client: VaultClient, day: string, words: string, project?: string | null): Promise<NoteFile> {
+  return makeDay(client, day, bodyOf(await dayText(client, day, project)), { body: words }, project);
 }

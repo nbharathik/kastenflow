@@ -5,6 +5,7 @@
 // read stays where it is.
 
 import { isoDay } from "../../lib/dates";
+import { pageOfPlace } from "../journal/day-path";
 import { fileInFront } from "./last-typed";
 import { openAtCaret } from "./page/jump";
 import { typedPage } from "./page/open-page";
@@ -16,8 +17,8 @@ import { noteAt } from "./tree";
 /** A page that was trashed is no place any more; of other files the list says nothing here. */
 const stillThere = (path: string) => !path.endsWith(".md") || noteAt(useWorkspace.getState().notes, path) !== undefined;
 
-/** Whether a tab shows the file; the journal opened by its name shows today's page. */
-const shows = (place: Place, path: string) => place.path === path || (place.view === "journal" && !place.path && path.endsWith(`/${isoDay(new Date())}.md`));
+/** Whether a tab shows the file; a journal opened by its name shows today's page. */
+const shows = (place: Place, path: string) => place.path === path || (place.view === "journal" && pageOfPlace(place, isoDay(new Date())) === path);
 
 function here(): { path: string; caret: number | null } | null {
   const file = fileInFront(document.activeElement);

@@ -68,9 +68,31 @@ describe("a journal day not made yet", () => {
     expect(typed.note.text).toContain("Rain.");
   });
 
+  it("is a page of its own in a project's journal, started from the project's template", async () => {
+    vault = new MemoryVault({ "templates/journal.md": TEMPLATE, "templates/project-journal.md": "## {{project}} on {{weekday}}\n", "projects/trip/_project.md": "---\ntitle: Seaside trip\ntype: project\n---\n" });
+    client = withDrafts(vault, { onMade: () => {} });
+    const draft = dayDraft(day, "trip");
+    expect(draft).not.toBe(dayDraft(day));
+    const shown = body((await client.read(draft)).text);
+    expect(shown).toMatch(/^## trip on \w+day\n$/);
+    expect((await vault.list()).some((note) => note.kind === "journal")).toBe(false);
+    const saved = await client.saveBody(draft, `${shown}Packed.\n`, DRAFT_HASH);
+    expect(saved.note.meta).toMatchObject({ path: `projects/trip/${path()}`, kind: "journal", project: "trip", title: day });
+    expect(saved.note.text).toContain("Packed.");
+    // The vault's own day is not touched, and without a template for projects a day starts as every day does.
+    expect(await exists()).toBe(false);
+    vault = new MemoryVault({ "templates/journal.md": TEMPLATE, "projects/trip/_project.md": "---\ntitle: Seaside trip\ntype: project\n---\n" });
+    client = withDrafts(vault, { onMade: () => {} });
+    expect(body((await client.read(dayDraft(day, "trip"))).text)).toBe(body((await vault.journal(day, "trip")).text));
+    expect(body((await vault.journal(day, "trip")).text)).toContain("## Grateful for");
+  });
+
   it("takes words kept from an earlier run into its page", async () => {
     await wordsIntoDay(client, day, "Kept words.");
     expect((await vault.read(path())).text).toContain("Kept words.");
+    await vault.create({ kind: "project", title: "Trip", date: day });
+    await wordsIntoDay(client, day, "Kept for the trip.", "trip");
+    expect((await vault.read(`projects/trip/${path()}`)).text).toContain("Kept for the trip.");
     // Where both changed the same words, both stay.
     expect(joinDay("", "Mine", "Theirs\n")).toBe("Theirs\n\nMine");
   });

@@ -7,7 +7,8 @@ import { dayFrom } from "../../../lib/dates";
 import type { BatchChange, PageBlock } from "../../../lib/vault/batch-types";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { hasHeading, TODO_HEADING } from "../../dashboard/todo-actions";
-import { dayStem, timedLine } from "../../journal/project/entry";
+import { journalPath } from "../../journal/day-path";
+import { timedLine } from "../../journal/project/entry";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { plainRefusal } from "../../tags/views/table/bulk-run";
 import { flushPath, takeIn } from "../../workspace/page/open-page";
@@ -87,7 +88,7 @@ async function addTask(client: VaultClient, { words, page, here, under }: Deed):
 async function addToJournal(client: VaultClient, { words, project, under }: Deed): Promise<boolean> {
   if (!words) return false;
   const day = dayFrom();
-  const path = project ? `${dayStem(project, day)}.md` : `journal/${day.slice(0, 4)}/${day}.md`;
+  const path = journalPath(day, project ?? null);
   await flushPath(path);
   const before = noteAt(useWorkspace.getState().notes, path) ? bodyOf(await client.read(path)) : "";
   const line = timedLine(words);
