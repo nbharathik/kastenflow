@@ -1,5 +1,5 @@
-// An open LaTeX document: toolbar, files, source, PDF preview and the status
-// line. The state lives in a `Session` (session.ts), kept while the tab is
+// An open LaTeX document: files, source, PDF preview and the status line, in
+// its frame (DocFrame.tsx). The state lives in a `Session` (session.ts), kept while the tab is
 // hidden; this file draws it and wires the keys, the palette's actions and the
 // three panels' widths.
 
@@ -19,6 +19,7 @@ import { latexSelection, runLatexAction } from "./chat";
 import type { AssistIndex } from "./completion/data";
 import { openInline } from "./inline/panel";
 import { useDiagnostics } from "./diagnostics";
+import { DocFrame } from "./DocFrame";
 import { Editor, type EditorHandle } from "./editor/Editor";
 import { ErrorList } from "./ErrorList";
 import { FileTree } from "./FileTree";
@@ -31,7 +32,6 @@ import { PreviewPane, type PreviewHandle } from "./PreviewPane";
 import { type Pane, roomFor, roomy } from "./room";
 import { Session } from "./session";
 import { StatusLine } from "./StatusLine";
-import { Toolbar } from "./Toolbar";
 import type { LatexDoc } from "./types";
 import { indexOf, useAssist } from "./useAssist";
 import { useLatexChat } from "./useLatexChat";
@@ -90,7 +90,6 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   const say = useWorkspace.getState().toast;
   const { doc } = snap;
   const hasPdf = snap.build.pdfSeq > 0;
-  const building = snap.requesting || snap.build.phase === "queued" || snap.build.phase === "running";
   const side = useRef<HTMLDivElement>(null);
   const sourceBox = useRef<HTMLDivElement>(null);
   // Little room: the files make way, then text and PDF take turns (room.ts).
@@ -210,26 +209,24 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
 
   const open = snap.open;
   return (
-    <div className="latex-view">
-      <Toolbar
-        title={doc.title}
-        folder={doc.folder}
-        filesOpen={room.files}
-        auto={prefs.autoBuild}
-        building={building}
-        hasPdf={hasPdf}
-        onFiles={toggleFiles}
-        onAuto={(on) => prefs.set({ autoBuild: on })}
-        onBuild={() => void session.buildNow()}
-        onStop={() => session.cancel()}
-        onExport={() => void exportPdf()}
-        onPack={() => setHandingIn(true)}
-        onSync={() => void syncToPdf()}
-        onCite={cite}
-        onAsk={askAi}
-        pane={room.turns ? pane : undefined}
-        onPane={setPane}
-      />
+    <DocFrame
+      doc={doc}
+      filesOpen={room.files}
+      auto={prefs.autoBuild}
+      hasPdf={hasPdf}
+      pane={room.turns ? pane : undefined}
+      onPane={setPane}
+      act={{
+        files: toggleFiles,
+        auto: toggleAuto,
+        build: () => void session.buildNow(),
+        exportPdf: () => void exportPdf(),
+        handIn: () => setHandingIn(true),
+        sync: () => void syncToPdf(),
+        cite,
+        ask: askAi,
+      }}
+    >
       {handingIn && (
         <PackDialog
           doc={doc}
@@ -303,7 +300,7 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
           <PreviewPane ref={preview} backend={backend} session={session} snap={snap} onPick={(point) => void assist.fromPdf(point)} />
         </div>
       </div>
-      <StatusLine snap={snap} />
-    </div>
+      <StatusLine snap={snap} onStop={() => session.cancel()} />
+    </DocFrame>
   );
 }

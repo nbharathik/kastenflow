@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mockReactFlow } from "../../features/boards/canvas/test/flow-mocks";
 import { usePeek } from "../../features/peek/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
@@ -14,6 +15,7 @@ const SEED = {
   "library/plan.md": "---\ntitle: Plan\n---\nThe plan, with [[Other]] in it.\n",
   "library/notes.md": "---\ntitle: Notes\n---\nSome notes.\n",
   "library/other.md": "---\ntitle: Other\n---\nAnother page.\n",
+  "library/map.canvas": '{"nodes":[{"id":"s","type":"text","text":"A sticky","x":0,"y":0,"width":260,"height":120}],"edges":[],"x-kasten":{"title":"Map"}}',
 };
 
 beforeAll(async () => { await loadNotePage(); }, 60_000);
@@ -45,6 +47,23 @@ describe("page peeks", () => {
     await vi.waitFor(() => expect(peek.contains(document.activeElement)).toBe(true));
     await act(async () => fireEvent.keyDown(document, { key: "Escape" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Page peek" })).toBeNull());
+  });
+
+  it("shows a whiteboard with its name, Present and its menu in the peek's own row", async () => {
+    mockReactFlow();
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/map.canvas", "peek"));
+    const peek = await screen.findByRole("dialog", { name: "Page peek" });
+    const present = await within(peek).findByRole("button", { name: "Present" }, { timeout: 10_000 });
+    expect(present.closest("header")!.textContent).toContain("Map");
+    expect(within(peek).getAllByRole("button", { name: "Board actions" })).toHaveLength(1);
+    expect(within(peek).queryByRole("toolbar", { name: "Whiteboard actions" })).toBeNull();
+    fireEvent.click(within(peek).getByRole("button", { name: "Board actions" }));
+    // The row above has the ways to show it, and focus mode is the page's behind it.
+    const rows = within(screen.getByRole("menu", { name: "Board actions" })).getAllByRole("menuitem").map((row) => row.textContent);
+    for (const label of ["Layout", "Rename…", "Move to Trash"]) expect(rows).toContain(label);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in" }));
+    expect(within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((row) => row.querySelector("[data-menu-label]")!.textContent)).toEqual(["To the right", "New tab"]);
   });
 
   it("follows a link inside the peek in the peek, keeping the page behind", async () => {

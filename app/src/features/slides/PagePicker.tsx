@@ -68,7 +68,7 @@ function PagePicker() {
     <Modal label="Choose a page" onClose={() => usePagePicker.getState().answer(null)} className="w-[min(560px,94vw)] p-5">
       <h2 className="text-16 font-semibold">Choose a page</h2>
       <div className="mt-3 flex items-center gap-2">
-        <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent">
+        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent">
           <Icon name="search" />
           <input
             autoFocus
@@ -88,7 +88,7 @@ function PagePicker() {
           />
         </label>
         {folders.length > 0 && (
-          <select aria-label="Project" value={project} onChange={(event) => (setProject(event.target.value), setAt(0))} className="h-9 max-w-[180px] rounded-lg border border-line bg-canvas px-2 text-13 text-ink">
+          <select aria-label="Project" value={project} onChange={(event) => (setProject(event.target.value), setAt(0))} className="ui-field w-auto max-w-[180px]">
             <option value="">All pages</option>
             {folders.map((folder) => (
               <option key={folder.path} value={folder.project ?? ""}>

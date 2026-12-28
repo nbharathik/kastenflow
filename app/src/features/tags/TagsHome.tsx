@@ -14,6 +14,7 @@ import { vaultTags, viewsOf } from "./model";
 import { tagPlace } from "./place";
 import { askNewTag, useNewTag } from "./requests";
 import { useTags } from "./store";
+import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
 
@@ -38,25 +39,29 @@ export function TagsHome() {
   const open = (tag: string, event?: Parameters<typeof howFrom>[0]) =>
     useWorkspace.getState().go(tagPlace(tag), event ? howFrom(event) : "here");
 
-  const actions = useMemo(() => [{ id: "new", label: "New tag", icon: "plus" as const, text: true, onSelect: () => setMaking(true) }], []);
+  const none = tags.length === 0;
+  const actions = useMemo(() => (none ? [] : [{ id: "new", label: "New tag", icon: "plus" as const, text: true, onSelect: () => setMaking(true) }]), [none]);
 
   return (
     <ViewFrame title="Tags" count={tags.length} actions={actions} className="kasten-tags-home">
-      <div className="kasten-tags-tools">
-        <input
-          type="search"
-          aria-label="Find a tag"
-          placeholder="Find a tag…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && q && shown[0]) open(shown[0].tag, e);
-            else if (e.key !== "ArrowDown") return;
-            else list.current?.querySelector("button")?.focus();
-            e.preventDefault();
-          }}
-        />
-      </div>
+      {!none && (
+        <div className="ui-tools">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Find a tag"
+            main
+            input={{
+              onKeyDown: (e) => {
+                if (e.key === "Enter" && q && shown[0]) open(shown[0].tag, e);
+                else if (e.key !== "ArrowDown") return;
+                else list.current?.querySelector("button")?.focus();
+                e.preventDefault();
+              },
+            }}
+          />
+        </div>
+      )}
       {making && (
         <NewTag
           taken={tags.map((t) => t.tag.toLowerCase())}
@@ -66,8 +71,8 @@ export function TagsHome() {
           }}
         />
       )}
-      {tags.length === 0 ? (
-        !making && <EmptyState icon="tag" title="No tags yet. Write #tag in a note, or make one here." action={{ label: "Make the first tag", run: () => setMaking(true) }} />
+      {none ? (
+        !making && <EmptyState icon="tag" title="No tags yet" text="Write #tag in a note, or make one here." action={{ main: true, label: "Make the first tag", run: () => setMaking(true) }} />
       ) : shown.length === 0 ? (
         <p className="kasten-tag-empty">{`No tag matches “${query.trim()}”.`}</p>
       ) : (

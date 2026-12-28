@@ -81,10 +81,10 @@ export function KeepOne({ copy, onClose }: { copy: SecondCopy; onClose(): void }
         {pages && !texts && !problem && <Wait label="Reading both versions" />}
         {!pages && <p>Open each of them to see how they differ.</p>}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" tone="quiet" icon="open" onClick={() => original !== null && look(original)}>
+          <Button size="sm" tone="quiet" icon="expand" onClick={() => original !== null && look(original)}>
             Open the original
           </Button>
-          <Button size="sm" tone="quiet" icon="open" onClick={() => look(copy.path)}>
+          <Button size="sm" tone="quiet" icon="expand" onClick={() => look(copy.path)}>
             Open the copy
           </Button>
         </div>

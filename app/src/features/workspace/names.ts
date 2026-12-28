@@ -4,7 +4,7 @@ import { iconGlyph } from "../pages/page/emoji";
 import { withoutName } from "../pages/markdown/block-names";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
-import { isDay, linkWords, longDay } from "../../lib/dates";
+import { daysInWords, isDay, linkWords, longDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { withoutPageEnding } from "../../lib/vault/note-name";
 
@@ -28,6 +28,9 @@ export const kindIcon = (kind: string): string => lineIcon(KIND_ICONS[kind] ?? "
 export function iconOf(note: Pick<NoteMeta, "icon" | "kind">): string {
   return (note.icon && iconGlyph(note.icon)) || kindIcon(note.kind);
 }
+
+/** The start of a note as lists and cards show it. */
+export const startOf = (note: Pick<NoteMeta, "excerpt"> | null | undefined): string => daysInWords(note?.excerpt ?? "");
 
 const TEMPLATE_ICONS: Record<string, IconName> = {
   page: "page",
@@ -70,6 +73,7 @@ function tableText(text: string): string {
 }
 
 function plainPart(text: string, first: boolean, days: boolean): string {
+  if (days) text = daysInWords(text);
   const marks = /(^|\s)(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+|>\s*(?:\[![a-z]+\]\s*)?)/g;
   return (first ? text.replace(marks, "$1") : text.replace(/(\n\s*)(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+|>\s*)/g, "$1"))
     .replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, title: string, alias?: string) => alias ?? (days ? linkWords(title) : title))

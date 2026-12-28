@@ -77,7 +77,7 @@ describe("moving a project to the trash", () => {
       unsaved: () => waiting,
     });
     await ask();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to Trash" })));
     await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
     stop();
     expect(open()).toEqual(["library/other.md"]);
@@ -102,7 +102,7 @@ describe("moving a project to the trash", () => {
       </section>,
     );
     const dialog = await ask();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to Trash" })));
     await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
     dialog.unmount();
     await waitFor(() => expect(document.activeElement?.textContent).toBe("The page in front"));
@@ -111,7 +111,7 @@ describe("moving a project to the trash", () => {
   it("stays where it is while something in it cannot be saved, and says what", async () => {
     const stop = registerWriter({ file: () => ({ path: BOARD, title: "Route" }), flush: async () => {}, unsaved: () => true });
     await ask();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to Trash" })));
     await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
     stop();
     expect(await vault.listTrash()).toEqual([]);

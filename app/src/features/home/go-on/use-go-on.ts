@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { daysInWords } from "../../../lib/dates";
 import { useKeptList } from "../../../lib/kept-list";
 import { setCapped } from "../../../lib/lru";
 import { useClock } from "../../../lib/use-today";
@@ -13,6 +14,7 @@ import { leftAt as slideLeftAt } from "../../slides/deck-ui";
 import { useDecks } from "../../slides/store";
 import { lastPlace } from "../../sources/reader/reading-place";
 import { useSources } from "../../sources/store";
+import { startOf } from "../../workspace/names";
 import { carryTo } from "../../workspace/page/carry";
 import { pageFor } from "../../workspace/page/open-page";
 import { useWorkspace, type OpenHow } from "../../workspace/store";
@@ -82,8 +84,8 @@ export function useNextLine(card: GoOnCard): string | null {
 /** The words of the line a page was left at, else what it begins with. */
 export function useLastLine(card: GoOnCard): string | null {
   const line = useWorked((s) => s.list.find((one) => one.path === card.path)?.place?.line);
-  const excerpt = useWorkspace((s) => (card.kind === "page" && !line ? noteAt(s.notes, card.path)?.excerpt.trim() : null));
-  return (card.kind === "page" && (line || excerpt)) || null;
+  const excerpt = useWorkspace((s) => (card.kind === "page" && !line ? startOf(noteAt(s.notes, card.path)).trim() : null));
+  return (card.kind === "page" && (line ? daysInWords(line) : excerpt)) || null;
 }
 
 /** Opens a card's thing at the place it was left. A deck, a PDF and a whiteboard go there by themselves. */

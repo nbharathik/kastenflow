@@ -18,7 +18,7 @@ import { StatusButton } from "../../../../../ui/StatusMark";
 import { lineIcon } from "../../../../../ui/glyph";
 import { DeckMini } from "../../../../dashboard/NoteTiles";
 import { useDecks } from "../../../../slides/store";
-import { iconOf, titleOf } from "../../../../workspace/names";
+import { iconOf, startOf, titleOf } from "../../../../workspace/names";
 import { howFrom, useWorkspace } from "../../../../workspace/store";
 import { noteAt } from "../../../../workspace/tree";
 import { openProjectIn } from "../../../panel/open";
@@ -81,7 +81,7 @@ function Thing({ thing, now }: { thing: RecentThing; now: number }) {
       <IconOrEmoji icon={note ? iconOf(note) : (ICONS[thing.kind] ?? lineIcon("page"))} />
       <span>
         <span className="kasten-hubpeek-name">{note ? titleOf(note) : thing.title}</span>
-        {note?.excerpt && <span className="kasten-hubpeek-excerpt">{note.excerpt}</span>}
+        {note?.excerpt && <span className="kasten-hubpeek-excerpt">{startOf(note)}</span>}
       </span>
       <time>{agoShort(thing.modified, now)}</time>
     </button>

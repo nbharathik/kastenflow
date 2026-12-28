@@ -316,7 +316,7 @@ describe("the two actions a batch cannot carry", () => {
   it("trashes up to five rows at once, and Undo brings them back", async () => {
     const { grid } = await open();
     pickTwo(grid);
-    push("Move to trash (Del)");
+    push("Move to Trash (Del)");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(titles(grid)).toEqual(["Write intro"]));
     expect(toasts().at(-1)).toBe("Moved 2 rows to the trash");
@@ -335,12 +335,12 @@ describe("the two actions a batch cannot carry", () => {
     choose(/^#idea/);
     await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    push("Move to trash (Del)");
+    push("Move to Trash (Del)");
     const ask = await screen.findByRole("alertdialog", { name: "Move 7 rows to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(titles(grid)).toHaveLength(7);
-    push("Move to trash (Del)");
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Move to trash" }));
+    push("Move to Trash (Del)");
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Move to Trash" }));
     await waitFor(() => expect(within(grid).queryAllByRole("rowheader")).toHaveLength(0));
   });
 });

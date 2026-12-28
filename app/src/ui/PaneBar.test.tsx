@@ -62,3 +62,21 @@ it("shows every button there is room for, in the order given, and says none of t
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Export"]);
 });
+
+it("takes the name in fewer letters in a narrow pane, and leaves out what the tab says too", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 100 } as DOMRect);
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const crumbs = [
+    { id: "view", label: "Calendar", named: true, onOpen: vi.fn() },
+    { id: "period", label: "December 2026", short: "Dec 2026" },
+  ];
+  const { unmount } = render(<PaneBar crumbs={crumbs} />);
+  expect(document.querySelector("nav")?.textContent).toBe("CalendarDecember 2026");
+  unmount();
+  width.mockReturnValue(150);
+  render(<PaneBar crumbs={crumbs} />);
+  expect(document.querySelector("nav")?.textContent).toBe("Dec 2026");
+  // The whole of it is a rest of the mouse away.
+  expect(document.querySelector("[aria-current=page]")?.getAttribute("title")).toBe("December 2026");
+  expect(screen.queryByRole("button", { name: "Show the parents left out" })).toBeNull();
+});

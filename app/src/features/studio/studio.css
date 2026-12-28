@@ -13,15 +13,6 @@
   font-size: var(--text-12);
 }
 
-.kasten-studio-bar select {
-  height: 28px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-raised);
-  color: var(--color-ink);
-  font-size: var(--text-13);
-}
-
 .kasten-studio-note code {
   font-family: var(--font-mono);
   font-size: var(--text-12);

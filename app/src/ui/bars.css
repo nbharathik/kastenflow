@@ -274,7 +274,12 @@
     align-items: center;
     gap: 2px;
   }
-  .ui-panebar-actions > .ui-btn {
+  .ui-panebar-aside:not(:last-child) {
+    margin-right: var(--space-2);
+  }
+  /* What stands last ends where the bar ends, in every view. */
+  .ui-panebar-actions > .ui-btn:not(:last-child),
+  .ui-panebar-actions:not(:last-child) > .ui-btn {
     margin-right: var(--space-1);
   }
   .ui-panebar-text {

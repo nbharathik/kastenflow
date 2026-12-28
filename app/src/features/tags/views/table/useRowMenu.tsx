@@ -6,13 +6,13 @@ import { useCallback, useState, type ReactNode } from "react";
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import type { MenuEntry } from "../../../../shell/menu-types";
-import { copyLink } from "../../../../shell/open-menu/items";
+import { linkItem, openEntries } from "../../../../shell/open-menu";
 import { PointMenu } from "../../../../shell/PointMenu";
 import { selectItem } from "../../../../shell/select-entry";
 import { Icon, type IconName } from "../../../../ui/Icon";
 import type { PageActions } from "../../../pick/use-page-actions";
 import { titleOf } from "../../../workspace/names";
-import { useWorkspace } from "../../../workspace/store";
+import { useWorkspace, type OpenHow } from "../../../workspace/store";
 import { movable } from "../../../workspace/tree";
 import { openBeside } from "../beside";
 import { PageRowMenu } from "../list/PageRowMenu";
@@ -36,13 +36,11 @@ interface Options {
 
 function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked, picked, pick }: Options): MenuEntry[] {
   const { openPath, duplicate } = useWorkspace.getState();
+  const go = (how: OpenHow) => (how === "peek-side" ? openBeside(note.path) : openPath(note.path, how === "full" ? "here" : how));
   const own = movable(note);
   const sub = subItems(note);
   return [
-    { label: "Open", icon: icon("open"), hint: "Shift+↵", onSelect: () => openPath(note.path, "here") },
-    { label: "Open beside", icon: icon("peek-side"), hint: "Space", onSelect: () => openBeside(note.path) },
-    { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => openPath(note.path, "tab") },
-    { label: "Open to the right", icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openPath(note.path, "right") },
+    ...openEntries(note.path, { go, keys: { open: "Shift+↵", beside: "Space" } }),
     "divider",
     selectItem(
       picked.some((one) => one.path === note.path),
@@ -55,12 +53,12 @@ function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked, picked, 
           { label: "Move to…", icon: icon("move-to"), hint: "M", onSelect: () => asked.ask("move", [note.path]) },
         ]
       : []),
-    { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(note.path) },
+    ...linkItem(note.path),
     { label: "Everything else…", icon: icon("more"), hint: "Ctrl+K", onSelect: () => asked.ask("all", [note.path]) },
     ...(sub.length > 0 ? ["divider" as const, ...sub] : []),
     "divider",
     ...(takeOut ? [{ label: "Take out of this view", icon: icon("remove"), onSelect: () => takeOut([note.path]) }] : []),
-    { label: "Move to trash", icon: icon("trash"), danger: true, hint: "Del", onSelect: () => asked.ask("trash", [note.path]) },
+    { label: "Move to Trash", icon: icon("trash"), danger: true, hint: "Del", onSelect: () => asked.ask("trash", [note.path]) },
   ];
 }
 

@@ -83,7 +83,7 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Read this page aloud": "UI only: the computer reads the words to the person",
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
-  "Opens in": "UI only: where a click opens a page",
+  "Always open in": "UI only: where a click opens a page",
   "Pages inside open in": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
@@ -123,6 +123,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Turn sections into a deck": "tool exists: deck_from_note",
   "Copy as Markdown": "UI only: the clipboard; read_note gives the text",
   "Export…": "UI only: makes a file for the person",
+  "Export project…": "UI only: makes a file for the person",
   "Print or save as PDF": "UI only: makes a file for the person",
   "Show in folder": "UI only: opens the file manager",
   "Template for new pages…": "tool exists: update_props; the project page's page_template",

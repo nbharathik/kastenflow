@@ -48,7 +48,7 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
   await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "All notes" })));
-  return screen.getByRole("searchbox", { name: "Find a card" });
+  return screen.getByRole("searchbox", { name: "Find a note" });
 }
 
 const grid = () => screen.getByRole("grid", { name: "Cards" });
@@ -254,14 +254,14 @@ describe("All notes", () => {
     fireEvent.click(card("Extra 1"), { ctrlKey: true });
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
     const bar = () => screen.getByRole("toolbar", { name: "Picked cards" });
-    fireEvent.click(within(bar()).getByRole("button", { name: "Move to trash (Del)" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to Trash (Del)" }));
     const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
     expect(bar().textContent).toContain("8 picked");
 
-    fireEvent.click(within(bar()).getByRole("button", { name: "Move to trash (Del)" }));
-    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to Trash (Del)" }));
+    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to Trash" })));
     // The project goes whole: the two cards picked inside it went with it, not apart from it.
     expect(await screen.findByText("Moved 1 project and 5 cards, with everything in the project, to the trash")).toBeTruthy();
     const gone = await vault.listTrash();
@@ -341,7 +341,7 @@ describe("All notes", () => {
         </>,
       );
     });
-    const search = screen.getByRole("searchbox", { name: "Find a card" });
+    const search = screen.getByRole("searchbox", { name: "Find a note" });
     search.blur();
     expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
     expect(document.activeElement).not.toBe(search);
@@ -399,6 +399,6 @@ describe("All notes", () => {
   it("points an empty vault to quick capture", async () => {
     await openLibrary({});
     expect(screen.getByText("Every note you make shows here as a card.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^New quick note/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^New note/ })).toBeTruthy();
   });
 });

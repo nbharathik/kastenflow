@@ -42,13 +42,6 @@
   text-align: center;
 }
 
-.kasten-overview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .kasten-overview-count {
   margin: 12px 0 8px;
   color: var(--color-muted);

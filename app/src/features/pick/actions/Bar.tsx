@@ -129,7 +129,7 @@ export function Bar({ keys, rows, total, onPickAll, onClear, properties = NONE, 
     line("tabs", "Open in tabs", "layers", now(() => openManyInTabs(paths))),
     ...(more ?? []).map((one) => line(`more ${one.label}`, one.label, one.icon, now(() => one.run([...these])))),
     ...(out ? [line("out", "Take out of this view", "minus", out)] : []),
-    line("trash", "Move to trash", "trash", () => to("trash"), "Del"),
+    line("trash", "Move to Trash", "trash", () => to("trash"), "Del"),
   ];
 
   /** The panels that have a button of their own; the others open over "All". */
@@ -182,7 +182,7 @@ export function Bar({ keys, rows, total, onPickAll, onClear, properties = NONE, 
         )}
         {out && <PickAction icon="minus" label="Take out of this view" {...button} onPress={out} />}
         <PickDivider />
-        <PickAction icon="trash" iconOnly danger label="Move to trash (Del)" {...button} onPress={() => to("trash")} />
+        <PickAction icon="trash" iconOnly danger label="Move to Trash (Del)" {...button} onPress={() => to("trash")} />
         <PickAction label="All" quiet keys="Mod+K" open={at === "all" || (at !== null && !buttons.has(at))} {...button} onPress={() => (at === "all" || (at !== null && !buttons.has(at)) ? close() : to("all"))}>
           {panel("all")}
         </PickAction>

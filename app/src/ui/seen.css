@@ -13,6 +13,10 @@
   outline: var(--focus-ring);
   outline-offset: var(--focus-inset);
 }
+/* The line over the list it finds in, as in a drop-down, shows its place by the cursor: the ring is for who came with Tab. */
+:root:not([data-tabbed]) .border-b.border-line:has(> :is(input, textarea).outline-none:focus-visible) {
+  outline: none;
+}
 
 /* On a chosen row the ground is darker: its quiet words take the next level up. */
 :is([aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-pressed="true"], [data-picked], .is-current) {
@@ -90,7 +94,7 @@
     }
   }
   /* A switch that draws its knob in the track: the track is the input itself, or the span after it. */
-  :is(.kasten-switch > input, .kasten-smart-switch, .kasten-w-set-switch > span, .latex-track) {
+  :is(.kasten-switch > input, .kasten-smart-switch, .kasten-w-set-switch > span) {
     /* A line that takes no room, so the knob stays where it is. */
     box-shadow: inset 0 0 0 1px ButtonText;
     forced-color-adjust: none;
@@ -100,14 +104,14 @@
       background: ButtonText !important;
     }
   }
-  :is(.kasten-switch > input:checked, .kasten-smart-switch:checked, .kasten-w-set-switch > :checked + span, .latex-auto > :checked + .latex-track) {
+  :is(.kasten-switch > input:checked, .kasten-smart-switch:checked, .kasten-w-set-switch > :checked + span) {
     background: Highlight !important;
     &::before,
     &::after {
       background: HighlightText !important;
     }
   }
-  :is(.kasten-w-set-switch, .latex-auto) > :focus-visible + span {
+  .kasten-w-set-switch > :focus-visible + span {
     outline: var(--focus-ring) !important;
     outline-offset: var(--focus-offset);
   }

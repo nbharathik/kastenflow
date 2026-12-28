@@ -91,11 +91,11 @@ describe("the References table", () => {
     fireEvent.click(screen.getByRole("button", { name: "External" }));
     expect(await keysShown()).toEqual(["knuth1997art"]);
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search references" }), { target: { value: "shazeer" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a reference" }), { target: { value: "shazeer" } });
     expect(await keysShown()).toEqual(["vaswani2017attention"]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search references" }), { target: { value: "zzz" } });
-    expect(await screen.findByText("No reference matches.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear the search and filter" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a reference" }), { target: { value: "zzz" } });
+    expect(await screen.findByText("No reference matches")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Sort by year" }));
     expect(await keysShown()).toEqual(["knuth1997art", "vaswani2017attention", "thin"]);
     fireEvent.click(screen.getByRole("button", { name: "Sort by year" }));
@@ -114,7 +114,7 @@ describe("the References table", () => {
     vault = new MemoryVault({ "library/a.md": PAGE });
     useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
     render(<ReferencesView />);
-    expect(await screen.findByText("Keep the papers you cite here.")).toBeTruthy();
+    expect(await screen.findByText("Keep the papers you cite here")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Add a paper…" })[0]!);
     expect(usePaperDialog.getState().request).not.toBeNull();
   });
@@ -123,20 +123,20 @@ describe("the References table", () => {
     await setup();
     render(<ReferencesView />);
     await table();
-    const compare = () => screen.getByRole("button", { name: /^Compare/ }) as HTMLButtonElement;
-    expect(compare().disabled).toBe(true);
+    const compare = () => screen.getByRole("button", { name: "Compare" }) as HTMLButtonElement;
+    expect(screen.queryByRole("toolbar", { name: "Picked references" })).toBeNull();
     const rows = within(await table());
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick vaswani2017attention" }));
     expect(compare().disabled).toBe(true);
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick thin" }));
-    expect(compare().getAttribute("aria-label")).toBe("Compare 2…");
+    expect(screen.getByText("2 picked")).toBeTruthy();
     fireEvent.click(compare());
     expect(useCompareDialog.getState().request).toEqual({ keys: ["vaswani2017attention", "thin"] });
     // Ticking every row at the head of the column, and clearing it.
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick every reference shown" }));
-    expect(screen.getByText("3 ticked")).toBeTruthy();
+    expect(screen.getByText("3 picked")).toBeTruthy();
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick every reference shown" }));
-    expect(screen.queryByText(/ticked/)).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Compare" })).toBeNull());
   });
 
   it("opens at the reference a request names", async () => {

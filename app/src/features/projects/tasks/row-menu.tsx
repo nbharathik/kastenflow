@@ -3,7 +3,7 @@
 
 import { addDays, dateOf, nearDay } from "../../../lib/dates";
 import type { MenuEntry, MenuItem } from "../../../shell/menu-types";
-import { copyLink, openItems } from "../../../shell/open-menu/items";
+import { copyLink, openEntries } from "../../../shell/open-menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { STATUS_NAMES, STATUSES, StatusMark } from "../../../ui/StatusMark";
 import { setDay, setStatus, tick } from "./actions";
@@ -57,8 +57,8 @@ export function taskItems(item: TaskItem, keys: TaskKeys, today: string, { selec
       : []),
     select,
     "divider",
-    ...openItems(item.path).filter((entry) => entry === "divider" || !entry.label.startsWith("Copy")),
+    ...openEntries(item.path),
     { label: item.line ? "Copy link to its page" : "Copy link", icon: icon("link"), onSelect: () => copyLink(item.path) },
-    ...(item.note ? (["divider", { label: "Move to the trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: onTrash }] as const) : []),
+    ...(item.note ? (["divider", { label: "Move to Trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: onTrash }] as const) : []),
   ];
 }

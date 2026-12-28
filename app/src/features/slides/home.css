@@ -261,20 +261,6 @@
     visibility: visible;
   }
 
-  .sh-select {
-    height: var(--control);
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-canvas);
-    box-shadow: var(--shadow-ring-strong);
-    color: var(--color-ink);
-    font-size: var(--text-13);
-  }
-  .sh-select:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: var(--focus-offset);
-  }
-
   /* The New deck window: the head and the foot stay, what is between them scrolls. */
   .nd-window {
     width: min(100%, 960px);

@@ -9,7 +9,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@milkdown
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 
-import { dayFrom, isDay } from "../../../../lib/dates";
+import { AT_DAY, dayFrom, isDay } from "../../../../lib/dates";
 import { onNewDay } from "../../../../lib/use-today";
 import { changedBlocks, type Span } from "../changed-span";
 import { wordsOf } from "../cite/doc-groups";
@@ -24,8 +24,6 @@ interface AtDate {
   to: number;
   day: string;
 }
-
-const AT_DAY = /(?<![^\s(])@(\d{4}-\d{2}-\d{2})(?![\p{L}\p{N}_/-])/gu;
 
 /** The `@day`s in the text blocks between `from` and `to`, outside code, links and citations. */
 export function atDates(doc: Node, from = 0, to = doc.content.size): AtDate[] {
@@ -53,6 +51,8 @@ function reread(old: readonly AtDate[], tr: Transaction, span: Span): AtDate[] {
 
 interface AtDatesState {
   dates: AtDate[];
+  /** The page has the keyboard: a day at the cursor of a page one only reads stays in words. */
+  focused: boolean;
   /** Which of them the selection touches, so a move that changes none draws nothing. */
   editing: string;
   decorations: DecorationSet;
@@ -61,7 +61,7 @@ interface AtDatesState {
 const key = new PluginKey<AtDatesState>("KASTEN_AT_DATES");
 
 const touched = (date: AtDate, { selection }: Pick<EditorState, "selection">) => selection.from <= date.to && selection.to >= date.from;
-const editingOf = (dates: readonly AtDate[], state: Pick<EditorState, "selection">) => dates.flatMap((d, i) => (touched(d, state) ? [i] : [])).join();
+const editingOf = (dates: readonly AtDate[], state: Pick<EditorState, "selection">, focused: boolean) => (focused ? dates.flatMap((d, i) => (touched(d, state) ? [i] : [])).join() : "");
 
 function chip(view: EditorView, getPos: () => number | undefined, day: string, links: () => LinkProvider): HTMLElement {
   const dom = el("span", "", { contentEditable: "false" });
@@ -82,10 +82,10 @@ function chip(view: EditorView, getPos: () => number | undefined, day: string, l
   return dom;
 }
 
-function decorate(state: Pick<EditorState, "doc" | "selection">, dates: readonly AtDate[], links: () => LinkProvider): DecorationSet {
+function decorate(state: Pick<EditorState, "doc" | "selection">, dates: readonly AtDate[], focused: boolean, links: () => LinkProvider): DecorationSet {
   if (dates.length === 0) return DecorationSet.empty;
   const marks = dates
-    .filter((date) => !touched(date, state))
+    .filter((date) => !focused || !touched(date, state))
     .flatMap(({ from, to, day }) => [
       Decoration.inline(from, to, { class: "kasten-day-src" }),
       // Today is part of the key: on another day every one is drawn again.
@@ -96,18 +96,20 @@ function decorate(state: Pick<EditorState, "doc" | "selection">, dates: readonly
 
 export const atDatesPlugin = $prose((ctx) => {
   const links = () => linksOf(ctx);
-  const draw = (state: Pick<EditorState, "doc" | "selection">, dates: AtDate[]): AtDatesState => ({ dates, editing: editingOf(dates, state), decorations: decorate(state, dates, links) });
+  const draw = (state: Pick<EditorState, "doc" | "selection">, dates: AtDate[], focused: boolean): AtDatesState => ({ dates, focused, editing: editingOf(dates, state, focused), decorations: decorate(state, dates, focused, links) });
   return new Plugin<AtDatesState>({
     key,
     state: {
-      init: (_config, state) => draw(state, atDates(state.doc)),
+      init: (_config, state) => draw(state, atDates(state.doc), false),
       apply: (tr, old, _before, state) => {
-        const asked = tr.getMeta(key) !== undefined;
+        const asked = tr.getMeta(key) as "day" | "focus" | "blur" | undefined;
+        // What is typed is typed with the keyboard here, whether its coming was told or not.
+        const focused = asked === "focus" ? true : asked === "blur" ? false : old.focused;
         if (!tr.docChanged && !tr.selectionSet && !asked) return old;
         const span = changedBlocks(tr);
         const dates = span ? reread(old.dates, tr, span) : old.dates;
-        if (!span && !asked && editingOf(dates, state) === old.editing) return old;
-        return draw(state, dates);
+        if (!span && asked !== "day" && editingOf(dates, state, focused) === old.editing) return focused === old.focused ? old : { ...old, focused };
+        return draw(state, dates, focused);
       },
     },
     props: { decorations: (state) => key.getState(state)?.decorations },
@@ -115,9 +117,24 @@ export const atDatesPlugin = $prose((ctx) => {
       const stop = onNewDay(() => {
         if (key.getState(view.state)?.dates.length) view.dispatch(view.state.tr.setMeta(key, "day"));
       });
+      // Told a moment later: a press first puts the cursor where it goes.
+      let soon = 0;
+      const tell = () => {
+        clearTimeout(soon);
+        soon = window.setTimeout(() => {
+          const focused = view.hasFocus();
+          if (!view.isDestroyed && key.getState(view.state)?.focused !== focused) view.dispatch(view.state.tr.setMeta(key, focused ? "focus" : "blur").setMeta("addToHistory", false));
+        }, 30);
+      };
+      view.dom.addEventListener("focus", tell);
+      view.dom.addEventListener("blur", tell);
+      tell();
       return {
         destroy: () => {
           stop();
+          clearTimeout(soon);
+          view.dom.removeEventListener("focus", tell);
+          view.dom.removeEventListener("blur", tell);
           closeCalendar(view.dom);
         },
       };

@@ -40,6 +40,8 @@ describe("the card's menu", () => {
     setup([photos, trip]);
     await mountHub();
     open("Trip");
+    // What is done to a whole project now and then is one step away.
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Export project…" }));
     expect(useExportRequest.getState().request).toEqual({ project: trip.folder });
     useExportRequest.setState({ request: null });
@@ -60,16 +62,19 @@ describe("the card's menu", () => {
     const { client } = setup([photos]);
     await mountHub();
     open("Photo organiser");
-    expect(screen.getByRole("menuitemcheckbox", { name: "Status: Active" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("menuitemcheckbox", { name: "Health: At risk" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Status: Paused" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Status" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "Active" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Paused" }));
     await waitFor(() => expect(client.setProjectState).toHaveBeenCalledWith("projects/photos/_project.md", { status: "Paused" }));
     await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("“Photo organiser” is now Paused"));
     expect(useWorkspace.getState().toasts.at(-1)?.action?.label).toBe("Undo");
     open("Photo organiser");
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Health: Blocked" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Health" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "At risk" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Blocked" }));
     await waitFor(() => expect(client.setProjectState).toHaveBeenCalledWith("projects/photos/_project.md", { health: "Blocked" }));
     open("Photo organiser");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Health" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Clear health" }));
     await waitFor(() => expect(client.setProjectState).toHaveBeenCalledWith("projects/photos/_project.md", { health: null }));
   });
@@ -119,12 +124,13 @@ describe("the card's menu", () => {
     setup([photos]);
     await mountHub();
     open("Photo organiser");
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Open in new tab/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^New tab/ }));
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "page"]);
-    open("Photo organiser");
     usePrefs.setState({ projectOverview: "full" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
-    expect(useWorkspace.getState().place.view).toBe("overview");
+    open("Photo organiser");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project overview" }));
+    await waitFor(() => expect(useWorkspace.getState().place.view).toBe("overview"));
   });
 
   it("opens the overview beside the project's page when Settings says so", async () => {
@@ -132,8 +138,8 @@ describe("the card's menu", () => {
     usePrefs.setState({ projectOverview: "panel" });
     await mountHub();
     open("Photo organiser");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
-    expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "projects/photos/_project.md" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project overview" }));
+    await waitFor(() => expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "projects/photos/_project.md" }));
   });
 
   it("offers to resume the tabs saved for the project, and for no other", async () => {

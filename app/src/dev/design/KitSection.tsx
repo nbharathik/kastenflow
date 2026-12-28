@@ -127,7 +127,7 @@ export function KitSection() {
         <DateField label="Filter" value={moving} onChange={(next) => setMoving(next ?? "")} words className="ui-field w-44!" />
       </Group>
       <Group title="EmptyState and ErrorState">
-        <EmptyState icon="trash" title="The trash is empty." text="Pages you trash wait here." action={{ label: "Open Home", run: () => {} }} />
+        <EmptyState icon="trash" title="The trash is empty" text="Pages you trash wait here." action={{ label: "Open Home", run: () => {} }} />
         <ErrorState message="The file could not be read." onRetry={() => {}} />
       </Group>
       <h3>Skeleton shapes</h3>

@@ -10,10 +10,6 @@ import { setsOfProject } from "../../workspace/tab-sets";
 import { resumeSet } from "../../workspace/workspaces";
 import { useWorkspace, type OpenHow } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
-import { openProject } from "../panel/open";
-
-/** A project's overview, where Settings has overviews open. */
-export const openOverviewOf = (s: ProjectSummary, how: OpenHow = "here"): void => openProject(s, how);
 
 /** The project's own page. */
 export const openPageOf = (s: ProjectSummary, how: OpenHow = "here"): void => useWorkspace.getState().openPath(s.path, how);

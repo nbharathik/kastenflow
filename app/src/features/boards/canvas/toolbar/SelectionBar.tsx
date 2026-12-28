@@ -200,9 +200,9 @@ export function SelectionBar() {
         );
       case "open":
         return cards.length === 1 ? (
-          <BarButton key={action} icon="open" label="Open beside the board" title="Open beside the board (Space)" onClick={() => openBeside(board, cards[0]!.file!)} />
+          <BarButton key={action} icon="peek-side" label="Open beside the board" title="Open beside the board (Space)" onClick={() => openBeside(board, cards[0]!.file!)} />
         ) : (
-          <BarButton key={action} icon="open" label="Open in the side stack" title="Open in the side stack (Enter)" onClick={() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack"))} />
+          <BarButton key={action} icon="stack" label="Open in the side stack" title="Open in the side stack (Enter)" onClick={() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack"))} />
         );
       case "fold":
         return <BarButton key={action} icon="fold" label={section?.collapsed ? "Unfold section" : "Fold section"} turned={Boolean(section?.collapsed)} onClick={() => toggleFold(board, section!.id)} />;

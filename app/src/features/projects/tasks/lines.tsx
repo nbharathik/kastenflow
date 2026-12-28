@@ -6,6 +6,7 @@ import "./lines.css";
 
 import { memo, useMemo, useState, type MouseEvent } from "react";
 
+import { Tick } from "../../../ui/Tick";
 import { rowName } from "../../../lib/repeat";
 import { TaskDay } from "../../dashboard/TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList, type ListedTask } from "../../dashboard/task-rows";
@@ -39,7 +40,7 @@ const SHOWN = 8;
 const LineCard = memo(function LineCard({ row, today }: { row: ListedTask; today: string }) {
   return (
     <li className={`kasten-line-card${row.done ? " is-done" : ""}`}>
-      <input type="checkbox" checked={row.done} aria-label={wordsOf(row)} onChange={() => void tickTask(row)} />
+      <Tick checked={row.done} aria-label={wordsOf(row)} onChange={() => void tickTask(row)} />
       <span className="kasten-line-card-main">
         <span className="kasten-line-card-text">{wordsOf(row)}</span>
         <span className="kasten-line-card-facts">

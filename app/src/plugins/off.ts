@@ -25,10 +25,10 @@ export const titleOfFile = (path: string): string => {
   return name.replace(/[-_]/g, " ").trim() || path;
 };
 
-/** The tab of a plugin's view while the plugin is not there: the file it shows, or the plugin's name. */
+/** The tab of a plugin's view while the plugin is not there: the file it shows, or the plugin's name. A place such as "#terminal/…" is no file. */
 export function faceWithout(view: string, path?: string): { icon: IconName; title: string } | null {
   const manifest = CATALOG.find((e) => `plugin:${e.manifest.id}` === view)?.manifest;
-  return manifest ? { icon: manifest.icon, title: path ? titleOfFile(path) : manifest.name } : null;
+  return manifest ? { icon: manifest.icon, title: path && !path.startsWith("#") ? titleOfFile(path) : manifest.name } : null;
 }
 
 /** "Turn on the draw.io plugin to open this". */

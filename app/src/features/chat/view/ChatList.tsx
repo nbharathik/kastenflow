@@ -120,7 +120,7 @@ export function ChatList({ active, main = false, autoFocus = false, onDone }: Pr
   return (
     <div ref={box} className="kasten-chat-list">
       <div className="kasten-chat-list-top">
-        <SearchField value={query} onChange={setQuery} placeholder="Search chats" input={{ ...field, autoFocus }} />
+        <SearchField value={query} onChange={setQuery} placeholder="Find a chat" input={{ ...field, autoFocus }} />
         <IconButton icon="compose" label="New chat" onClick={begin} />
       </div>
       <div className="kasten-chat-list-rows">

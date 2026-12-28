@@ -114,10 +114,10 @@ describe("the menus", () => {
     expect(await screen.findByRole("row", { name: /^Books/ })).toBeTruthy();
   });
 
-  it("move a board from the title of the open one", async () => {
+  it("move a board that is open", async () => {
     render(<BoardCanvas path={READING} />);
     await screen.findByLabelText(/^Whiteboard:/);
-    fireEvent.click(screen.getByRole("button", { name: /^Reading map: rename/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
     await choose("Move to project");
     await choose("Summer trip");
     await waitFor(async () => expect(await files()).toContain("projects/trip/boards/reading.canvas"));

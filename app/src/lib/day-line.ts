@@ -2,6 +2,7 @@
 // its to-dos reads "Call Anna and 2 more to-dos", without the heading over
 // them or the marks of their days.
 
+import { daysInWords } from "./dates";
 import { rowName, withoutDay } from "./repeat";
 import type { TaskRow } from "./vault/types";
 
@@ -16,5 +17,5 @@ export function dayLine(excerpt: string, todos: readonly Pick<TaskRow, "text" | 
     const more = todos.length - 1;
     return `${rowName(first)}${more > 0 ? ` and ${more} more to-do${more === 1 ? "" : "s"}` : ""}`;
   }
-  return todos.length > 0 && rest !== words ? withoutDay(rest) : words;
+  return daysInWords(todos.length > 0 && rest !== words ? withoutDay(rest) : words);
 }

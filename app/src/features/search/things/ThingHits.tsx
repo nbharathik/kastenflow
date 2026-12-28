@@ -34,7 +34,7 @@ export function ThingHits({ hits }: { hits: readonly ThingHit[] }) {
       <RowList label={NAME} keys={keys} still>
         <RowGroup id={GROUP} name={NAME}>
           {[...byId].map(([id, hit]) => (
-            <Row key={id} id={id} title={readable(hit.snippet)} mark={<IconOrEmoji icon={lineIcon(hit.kind)} />} detail={hit.node ? `${ON[hit.kind]} · ${hit.title}` : ON[hit.kind]} />
+            <Row key={id} id={id} title={readable(hit.snippet, true)} mark={<IconOrEmoji icon={lineIcon(hit.kind)} />} detail={hit.node ? `${ON[hit.kind]} · ${hit.title}` : ON[hit.kind]} />
           ))}
         </RowGroup>
       </RowList>

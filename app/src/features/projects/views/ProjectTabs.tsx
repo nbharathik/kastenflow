@@ -5,7 +5,7 @@
 
 import "./views.css";
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Menu } from "../../../shell/Menu";
@@ -17,6 +17,7 @@ import { openProjectTab, tableTab } from "../overview/open";
 import { readOverview } from "../overview/overview";
 import { useWorkspace } from "../../workspace/store";
 import { addViewItems } from "./add-view";
+import { TabsEnd } from "./TabsEnd";
 
 /** How many captures there are to show for the project in `folder`; counted again only when the notes changed. */
 function useCaptures(folder: string): number {
@@ -39,7 +40,7 @@ function useCaptures(folder: string): number {
 let chosen: { project: string; tab: string; at: number } | null = null;
 const CHOSEN_MS = 3000;
 
-export function ProjectTabs({ project, current, end }: { project: NoteMeta; current: string; end?: ReactNode }) {
+export function ProjectTabs({ project, current }: { project: NoteMeta; current: string }) {
   const root = useRef<HTMLDivElement>(null);
   const saved = project.props.overview;
   const captures = useCaptures(project.project ?? "");
@@ -77,14 +78,14 @@ export function ProjectTabs({ project, current, end }: { project: NoteMeta; curr
     if (Date.now() - now.at < CHOSEN_MS) tab?.focus({ preventScroll: true });
   }, [current, project.path]);
   return (
-    <div ref={root} className="kasten-project-tabs">
-      <div className="kasten-project-tabs-scroll">
-        <Tabs label={`Views of ${titleOf(project)}`} value={current} tabs={tabs} onChange={choose} />
-      </div>
+    <div ref={root} className="ui-tabrow kasten-project-tabs">
+      <Tabs label={`Views of ${titleOf(project)}`} value={current} tabs={tabs} onChange={choose} />
       <Menu label="Add view" align="left" buttonClass="ui-icon-btn is-sm" items={addViewItems(project)}>
         <Icon name="plus" className="size-3.5" />
       </Menu>
-      {end !== undefined && <div className="kasten-project-tabs-end">{end}</div>}
+      <div className="kasten-project-tabs-end">
+        <TabsEnd project={project} />
+      </div>
     </div>
   );
 }

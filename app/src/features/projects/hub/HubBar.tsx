@@ -2,12 +2,12 @@
 // what is shown, and how it is arranged. Each narrowing says how many it
 // leaves, by the same rule as the list itself.
 
-import { forwardRef, type KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { Kbd } from "../../../ui/Kbd";
+import { SearchField } from "../../../ui/SearchField";
 import { SORTS, STALE_DAYS, STATUS_FILTERS, type Focus, type StatusFilter } from "./hub-model";
 import { COLUMNS, type HubPrefs, type WayPrefs } from "./hub-prefs";
 
@@ -36,14 +36,15 @@ interface Props {
   onFocus(focus: Focus | null): void;
   text: string;
   onText(text: string): void;
+  field: RefObject<HTMLInputElement | null>;
   /** Arrow Down in the filter goes to the projects. */
   onDown(): void;
   /** Goes through the active projects one by one; null when there is none. */
   onThrough: (() => void) | null;
 }
 
-export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props, field) {
-  const { prefs, onPrefs, onWay, counts, focusCounts, archived, archivedCount, onArchived, focus, onFocus, text, onText, onDown, onThrough } = props;
+export function HubBar(props: Props) {
+  const { prefs, onPrefs, onWay, counts, focusCounts, archived, archivedCount, onArchived, focus, onFocus, text, onText, field, onDown, onThrough } = props;
   const mine = prefs.ways[prefs.way];
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
@@ -88,28 +89,19 @@ export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props,
       : []),
   ];
   return (
-    <div className="kasten-hub-tools">
-      <label className="kasten-hub-find" data-find="">
-        <Icon name="search" className="size-[15px] shrink-0 text-faint" />
-        <input ref={field} type="text" value={text} placeholder="Find a project" aria-label="Find a project" aria-keyshortcuts="/" spellCheck={false} autoComplete="off" onChange={(event) => onText(event.target.value)} onKeyDown={keys} />
-        {text ? (
-          <button type="button" className="kasten-hub-find-clear" aria-label="Clear the filter" onClick={() => onText("")}>
-            <Icon name="close" className="size-3.5" />
-          </button>
-        ) : (
-          <Kbd keys="/" />
-        )}
-      </label>
+    <div className="ui-tools">
+      <SearchField value={text} onChange={onText} placeholder="Find a project" main field={field} input={{ spellCheck: false, autoComplete: "off", onKeyDown: keys }} />
       <Menu label={`Show: ${what}`} align="left" items={filters} buttonClass="kasten-hub-pick">
         {what}
         <Icon name="chevron-down" className="size-3 text-faint" />
       </Menu>
-      <span className="flex-1" />
-      {onThrough && <Button onClick={onThrough}>Go through them</Button>}
-      <Menu label="Customize" items={view} buttonClass="kasten-hub-pick">
-        Customize
-        <Icon name="chevron-down" className="size-3 text-faint" />
-      </Menu>
+      <span className="ui-tools-end">
+        {onThrough && <Button onClick={onThrough}>Go through them</Button>}
+        <Menu label="Customize" items={view} buttonClass="kasten-hub-pick">
+          Customize
+          <Icon name="chevron-down" className="size-3 text-faint" />
+        </Menu>
+      </span>
     </div>
   );
-});
+}

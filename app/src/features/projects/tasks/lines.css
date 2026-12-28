@@ -1,5 +1,5 @@
 /* The project's to-do lines at the foot of a board's column: a small card
-   each, with its box, its words, its day and the page it stands on. */
+   each, with its mark, its words, its day and the page it stands on. */
 
 .kasten-line-cards {
   display: flex;
@@ -22,10 +22,8 @@
   font-size: var(--text-13);
   line-height: 18px;
 
-  & input[type="checkbox"] {
-    flex-shrink: 0;
-    margin: 2px 0 0;
-    accent-color: var(--color-accent);
+  & > .ui-tick {
+    margin-top: 2px;
   }
 
   &.is-done .kasten-line-card-text {

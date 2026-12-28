@@ -86,7 +86,7 @@ describe("the Agents view", () => {
   it("helps to connect the first one, and tests the server", async () => {
     found = { agents: [], together: [] };
     render(<AgentsView />);
-    await screen.findByText("No agent has worked here today.");
+    await screen.findByText("No agent has worked here today");
     fireEvent.click(screen.getAllByRole("button", { name: "Connect an agent" }).at(-1)!);
     const dialog = await screen.findByRole("dialog", { name: "Connect an agent" });
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Test" })));

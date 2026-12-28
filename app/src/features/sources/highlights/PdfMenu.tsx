@@ -6,6 +6,7 @@ import { inTauri } from "../../../lib/api";
 import { pdfLink } from "../../../lib/kasten-links";
 import type { SourceInfo } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/menu-types";
+import { openEntries } from "../../../shell/open-menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { useSources } from "../store";
@@ -27,17 +28,10 @@ export function pdfMenuItems(source: SourceInfo, { open = false, before = [] }: 
   const { path } = source;
   const window = useWorkspace.getState();
   const marks = useSources.getState().highlights[path]?.length ?? source.highlights;
-  const place = { view: "highlights" as const, path };
   return [
     ...before,
     ...(before.length > 0 ? ["divider" as const] : []),
-    ...(open
-      ? []
-      : [
-          { label: "Open", icon: icon("arrow-up-right"), onSelect: () => window.go(place) },
-          { label: "Open beside", icon: icon("split"), onSelect: () => window.go(place, "right") },
-          "divider" as const,
-        ]),
+    ...(open ? [] : [...openEntries({ view: "highlights", path }), "divider" as const]),
     { label: "Rename…", icon: icon("edit"), hint: open ? undefined : "F2", onSelect: () => renamePdf(path) },
     { label: "Add to references…", icon: icon("quote"), onSelect: () => void import("../pdf-offer").then((m) => m.paperFromPdf(path)) },
     {
@@ -54,6 +48,6 @@ export function pdfMenuItems(source: SourceInfo, { open = false, before = [] }: 
       onSelect: () => void navigator.clipboard?.writeText(pdfLink(path, 1)).then(() => window.toast("Copied the link"), () => window.toast("The link could not be copied", "failed")),
     },
     ...(inTauri() ? [{ label: "Show in folder", icon: icon("folder"), onSelect: () => void import("../../workspace/page/page-file").then((m) => m.showInFolder(path)) }] : []),
-    { foot: [{ label: "Move to trash", icon: icon("trash"), danger: true, hint: open ? undefined : "Del", onSelect: () => void useSources.getState().trash(path) }] },
+    { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, hint: open ? undefined : "Del", onSelect: () => void useSources.getState().trash(path) }] },
   ];
 }

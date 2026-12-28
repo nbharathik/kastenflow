@@ -42,7 +42,7 @@ describe("the page menu's structure", () => {
       "  Split view",
       "  Side peek",
       "  Own window",
-      "> Opens in",
+      "> Always open in",
       "Publish to the web…",
       "-",
       "[style]",
@@ -86,7 +86,7 @@ describe("the page menu's structure", () => {
     expect(list).toContain("  Hide project home");
     // Its own page always opens in full, so the words are about the pages in it.
     expect(list).toContain("> Pages inside open in");
-    expect(list).not.toContain("> Opens in");
+    expect(list).not.toContain("> Always open in");
   });
 
   it("Add has only what the page does not have yet, and a day of the journal has none", () => {

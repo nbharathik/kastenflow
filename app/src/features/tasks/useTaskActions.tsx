@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { addDays, dateOf } from "../../lib/dates";
 import { PointMenu } from "../../shell/PointMenu";
 import type { MenuEntry } from "../../shell/menu-types";
-import { copyLink, openItems } from "../../shell/open-menu/items";
+import { copyLink, openEntries } from "../../shell/open-menu";
 import { selectEntry } from "../../shell/select-entry";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { DateField } from "../../ui/DateField";
@@ -111,9 +111,9 @@ export function useTaskActions({ entries, options, today, onTick }: Options) {
           ] as const)
         : []),
       ...(one && list.current ? [selectEntry(list.current, ids[0]!)] : []),
-      ...(one ? (["divider", ...openItems(only.path).filter((item) => item === "divider" || !item.label.startsWith("Copy"))] as const) : []),
+      ...(one ? ["divider" as const, ...openEntries(only.path)] : []),
       ...(one ? [{ label: only.row ? "Copy link to its page" : "Copy link", icon: icon("link"), onSelect: () => copyLink(only.path) }] : []),
-      ...(pages > 0 ? (["divider", { label: "Move to the trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => actions.trash(ids) }] as const) : []),
+      ...(pages > 0 ? (["divider", { label: "Move to Trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => actions.trash(ids) }] as const) : []),
     ];
   };
 
@@ -129,7 +129,7 @@ export function useTaskActions({ entries, options, today, onTick }: Options) {
       {panel?.kind === "trash" && (
         <ConfirmDialog
           title={`Move ${counted(panel.paths, "task")} to the trash?`}
-          confirm="Move to trash"
+          confirm="Move to Trash"
           danger
           alert
           onClose={close}

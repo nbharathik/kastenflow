@@ -86,9 +86,9 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
             placeholder={draft ? draft.tabs.length === 1 ? "Name this tab…" : `Name these ${draft.tabs.length} tabs…` : "Open some pages first"}
             aria-label="Name for the tabs open here"
             disabled={!draft}
-            className="h-7 min-w-0 flex-1 rounded-[4px] bg-well px-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent"
+            className="ui-field h-7 min-w-0 flex-1"
           />
-          <button type="submit" className="ui-btn is-primary is-sm" disabled={!draft || !name.trim()}>
+          <button type="submit" className="ui-btn is-primary" disabled={!draft || !name.trim()}>
             Save
           </button>
         </div>
@@ -98,7 +98,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
               key={preset}
               type="button"
               aria-label={`Start a set called ${preset}`}
-              className="rounded-full border border-line px-2 py-0.5 text-12 text-muted hover:bg-hover hover:text-ink"
+              className="ui-chip"
               onClick={() => {
                 setName(preset);
                 setWithLayout(true);
@@ -108,10 +108,12 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 px-0.5 text-12">
-          <input type="checkbox" checked={withLayout} onChange={(e) => setWithLayout(e.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
-          Save layout too
-          <span className="text-muted">(all panes, the sidebar and the right panel)</span>
+        <label className="flex items-start gap-2 px-0.5 text-12">
+          <input type="checkbox" checked={withLayout} onChange={(e) => setWithLayout(e.target.checked)} className="mt-0.5 size-3.5 accent-[var(--color-accent)]" />
+          <span>
+            Save the layout too
+            <span className="block text-muted">All panes, the sidebar and the right panel</span>
+          </span>
         </label>
         {places.length > 0 && (
           <label className="flex items-center gap-2 px-0.5 text-12">
@@ -132,7 +134,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
       ) : (
         <ul className="border-t border-line pt-1">
           {sets.map((set) => (
-            <li key={set.name} className="group flex items-center rounded-[5px] hover:bg-hover">
+            <li key={set.name} className="flex items-center rounded-[5px] hover:bg-hover">
               <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={set.name}>
                 <Icon name="layers" className="size-[15px] shrink-0 text-muted" />
                 <span className="min-w-0 flex-1">
@@ -148,7 +150,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
                 icon="close"
                 label={`Forget the set ${set.name}`}
                 size="sm"
-                className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                className="mr-0.5"
                 onClick={() => {
                   forgetSet(set);
                   // Its button goes with it: the keyboard stays here.

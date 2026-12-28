@@ -4,6 +4,7 @@
 // at all, a divider slide). Pictures are counted, not carried over. Pure: the
 // Markdown of each section goes in, slide texts come out.
 
+import { daysInWords } from "../../../lib/dates";
 import type { SectionText } from "../editor/sections/registry";
 
 export interface SlideText {
@@ -31,8 +32,8 @@ const LINE = 200;
 /** How deep a list goes on a slide. */
 const DEPTH = 3;
 
-/** `[[Page|words]]` as the words, `[[Page]]` as the page's name: a slide shows what the page reads. */
-const plainLinks = (text: string) => text.replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_all, target: string, alias?: string) => alias || target);
+/** `[[Page|words]]` as the words, `[[Page]]` as the page's name, `@2027-01-09` as the day: a slide shows what the page reads. */
+const plainLinks = (text: string) => daysInWords(text).replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_all, target: string, alias?: string) => alias || target);
 
 function firstSentence(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();

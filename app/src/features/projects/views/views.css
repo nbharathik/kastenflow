@@ -2,34 +2,7 @@
    same place, a view's own bar, and a view inside a page. */
 
 .kasten-project-tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  height: 40px;
   padding: 0 24px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-canvas);
-
-  & > .kasten-project-tabs-scroll {
-    display: flex;
-    min-width: 0;
-    height: 100%;
-    align-items: flex-end;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  & .ui-tabs {
-    height: 100%;
-    border-bottom: 0;
-  }
-
-  & .ui-tab {
-    height: 100%;
-    white-space: nowrap;
-  }
 }
 
 /* On the project's own page the row stays in sight while the page scrolls. */

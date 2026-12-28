@@ -3,8 +3,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { ProjectTabs } from "../../projects/views/ProjectTabs";
-import { TabsEnd } from "../../projects/views/TabsEnd";
 
 export function JournalTabs({ project }: { project: NoteMeta }) {
-  return <ProjectTabs project={project} current="journal" end={<TabsEnd project={project} />} />;
+  return <ProjectTabs project={project} current="journal" />;
 }

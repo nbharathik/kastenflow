@@ -1,6 +1,7 @@
 // Each kind of thing on a whiteboard drawn into its picture, as the board's own nodes look (`boards/canvas/nodes`). Pure: whatever has
 // to be read (a note's text, a picture's bytes) comes along in `Seen`.
 
+import { daysInWords } from "../../../lib/dates";
 import type { BoardNode, NoteMeta } from "../../../lib/vault/types";
 import { lineIcon, lineIconName } from "../../../ui/glyph";
 import { ICONS, type IconPart } from "../../../ui/icons";
@@ -106,7 +107,7 @@ function card(node: BoardNode, r: Rect, drawing: Drawing): string {
   }
   const foot = note.tags.length > 0 ? 26 : 0;
   const room = bottom(r) - PAD_Y - foot - start;
-  return out + (note.excerpt && room >= 19 ? words(r, drawing, start, note.excerpt, room) : "") + (note.tags.length > 0 && room >= 0 ? tags(r, drawing, note.tags) : "");
+  return out + (note.excerpt && room >= 19 ? words(r, drawing, start, daysInWords(note.excerpt, ""), room) : "") + (note.tags.length > 0 && room >= 0 ? tags(r, drawing, note.tags) : "");
 }
 
 function sticky(node: BoardNode, r: Rect, drawing: Drawing): string {

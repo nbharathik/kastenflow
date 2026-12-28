@@ -8,18 +8,26 @@ const Waiting = lazy(() => import("./Waiting").then((m) => ({ default: m.Waiting
 /** Room for the window's own start first. */
 const QUIET_MS = 1500;
 
+/** That start is over: from then on the line comes with what it stands in, and nothing moves for it later. */
+let started = false;
+
 export function WaitingLater() {
-  const [quiet, setQuiet] = useState(false);
+  const [quiet, setQuiet] = useState(started);
   useEffect(() => {
+    if (started) return;
+    const go = () => {
+      started = true;
+      setQuiet(true);
+    };
     if (typeof window.requestIdleCallback === "function") {
       let idle = 0;
-      const timer = setTimeout(() => (idle = window.requestIdleCallback(() => setQuiet(true), { timeout: 4000 })), QUIET_MS);
+      const timer = setTimeout(() => (idle = window.requestIdleCallback(go, { timeout: 4000 })), QUIET_MS);
       return () => {
         clearTimeout(timer);
         window.cancelIdleCallback(idle);
       };
     }
-    const timer = setTimeout(() => setQuiet(true), QUIET_MS);
+    const timer = setTimeout(go, QUIET_MS);
     return () => clearTimeout(timer);
   }, []);
   return quiet ? (

@@ -145,7 +145,7 @@ export function AnimationGallery({ request, onClose }: { request: GalleryRequest
               The ready-made ones could not be loaded.
             </p>
           )}
-          {groups.length === 0 && !waiting && ready.groups && <EmptyState icon="search" title="No animation matches" action={{ label: "Clear the search", run: () => setQuery("") }} />}
+          {groups.length === 0 && !waiting && ready.groups && <EmptyState icon="search" title="No animation matches" action={{ label: "Clear search", run: () => setQuery("") }} />}
           {groups.length > 0 && (
             <RowList label="Animations" keys={keys} still>
               {groups.map((group) => (

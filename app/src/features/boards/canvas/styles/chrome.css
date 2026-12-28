@@ -1,8 +1,8 @@
-/* The board's chrome: a slim strip of tools on the left, one small control
-   for the view in the lower left, the title at the top left and Present with
-   "More" at the top right. Each rests faint and comes up when the pointer or
-   the keyboard is on it. Focus mode hides all of it. The surfaces are in
-   bars.css. */
+/* The board's chrome: a slim strip of tools on the left and one small control
+   for the view in the lower left. Its name, Present and "more" are in the row
+   above it; only a board inside a page has a "More" of its own, at its top
+   right. Each rests faint and comes up when the pointer or the keyboard is on
+   it. Focus mode hides all of it. The surfaces are in bars.css. */
 
 /* The board is a size container, so a short or narrow one (a board inside a
    page) can drop what it has no room for. */
@@ -76,10 +76,6 @@
 
 .kasten-tool:disabled {
   opacity: 0.35;
-}
-
-.kasten-tool[data-busy] {
-  color: var(--color-ink);
 }
 
 /* "More" is the strip's last button, so what it opens grows upwards from it. */
@@ -178,14 +174,18 @@
 }
 
 .kasten-minimap.react-flow__minimap {
-  margin: 52px 12px 0 0;
+  margin: 12px 12px 0 0;
   overflow: hidden;
   border-radius: var(--radius-xl);
   background: var(--color-raised);
   box-shadow: var(--shadow-pop);
 }
 
-/* ---- The top: the title, and two icons: Present and More ----------------- */
+.is-embedded .kasten-minimap.react-flow__minimap {
+  margin-top: 52px;
+}
+
+/* ---- "More" of a board inside a page ----------------------------------- */
 
 .kasten-actions {
   top: 12px;
@@ -200,61 +200,6 @@
 .kasten-actions .kasten-tool {
   width: 28px;
   height: 28px;
-}
-
-/* The title is words, not a bar: no surface of its own. */
-.kasten-crumbs {
-  top: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  max-width: calc(100% - 140px);
-  font-size: var(--text-13);
-  opacity: 0.7;
-}
-
-.kasten-crumb {
-  max-width: 220px;
-  padding: 3px 6px;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  color: var(--color-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-button.kasten-crumb:hover {
-  background: var(--color-hover);
-  color: var(--color-ink);
-}
-
-.kasten-crumb.is-root {
-  display: grid;
-  place-items: center;
-  padding: 3px 5px;
-}
-
-.kasten-crumb.is-current {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-/* The title opens the menu for the whole board. */
-.kasten-crumb-menu {
-  display: inline-flex;
-  min-width: 0;
-}
-
-button.kasten-crumb.is-current svg {
-  display: inline-block;
-  margin-left: 4px;
-  opacity: 0.7;
-  vertical-align: -1px;
-}
-
-.kasten-crumb-sep {
-  color: var(--color-muted);
 }
 
 .kasten-board-empty {
@@ -330,10 +275,6 @@ button.kasten-crumb.is-current svg {
 }
 
 @container board (max-width: 520px) {
-  .kasten-crumbs {
-    max-width: calc(100% - 100px);
-  }
-
   .kasten-board .react-flow__minimap {
     display: none;
   }

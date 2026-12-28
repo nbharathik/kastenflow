@@ -112,7 +112,7 @@ export function OpeningSettings() {
         <Segmented label="Open to the right" value={prefs.rightReplaces ? "replace" : "add"} options={[...RIGHT]} onChange={(value) => set({ rightReplaces: value === "replace" })} />
       </Row>
       <Switch id="pages.newTabs" usual={USUAL.newTabs} checked={prefs.newTabs} onChange={(newTabs) => set({ newTabs })} />
-      <Note>A page or project can choose for itself: “Opens in” in its ••• menu.</Note>
+      <Note>A page or project can choose for itself: “Always open in” in its ••• menu.</Note>
     </Group>
   );
 }

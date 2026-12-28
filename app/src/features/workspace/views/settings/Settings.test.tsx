@@ -228,7 +228,7 @@ describe("searching", () => {
     expect(search().value).toBe("");
     expect(title()).toBe("Keyboard shortcuts");
     expect(document.getElementById("setting-shortcuts-editor")!.classList.contains("is-flash")).toBe(true);
-    expect(screen.getByRole("searchbox", { name: "Find a command" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Find a command or key" })).toBeTruthy();
   });
 
   it("finds a shortcut command by its name, and a click goes to its row in the key editor", () => {
@@ -239,7 +239,7 @@ describe("searching", () => {
     expect(listed()).toEqual(["Keyboard shortcuts1"]);
     // The found command is a line with its key; the key editor itself is not drawn in the results.
     const line = screen.getByRole("button", { name: "Open the key for Unfold all sections in Keyboard shortcuts" });
-    expect(screen.queryByRole("searchbox", { name: "Find a command" })).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Find a command or key" })).toBeNull();
     fireEvent.click(line);
     expect(search().value).toBe("");
     expect(title()).toBe("Keyboard shortcuts");

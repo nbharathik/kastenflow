@@ -1,4 +1,4 @@
-// "Opens in": where a page opens when it is clicked, and for a project the
+// "Always open in": where a page opens when it is clicked, and for a project the
 // pages inside it (`opens` in its frontmatter). One list of choices, for the
 // page's menu, its row in the sidebar and the palette. A page that makes no
 // choice does as the page or project above it says.
@@ -45,7 +45,7 @@ const setting = () => import("../features/workspace/set-opens");
 const failed = said("Could not change where it opens");
 
 /** A project's own page always opens in full: its choice is for the pages in it. */
-const opensLabel = (note: NoteMeta) => (note.kind === "project" ? "Pages inside open in" : "Opens in");
+const opensLabel = (note: NoteMeta) => (note.kind === "project" ? "Pages inside open in" : "Always open in");
 
 /** The page's own choice. One just picked in an open page counts before it is in the file. */
 function ownNow(note: NoteMeta): Opens | null {
@@ -71,7 +71,7 @@ function opensRows(path: string): MenuEntry[] {
   const { length } = ownChoicesInside(notes, note);
   return [
     { id: "same", label: same, title: same, checked: own === null, onSelect: pick(null) },
-    ...(own === null && above ? [{ id: "go", label: `Go to ${above.from.title}`, title: `Go to ${above.from.title}`, icon: <Icon name="open" className="size-4" />, onSelect: () => openPath(above.from.path, "full") }] : []),
+    ...(own === null && above ? [{ id: "go", label: `Go to ${above.from.title}`, title: `Go to ${above.from.title}`, icon: <Icon name="expand" className="size-4" />, onSelect: () => openPath(above.from.path, "full") }] : []),
     "divider",
     ...ways.map((value) => ({ label: OPENS_LABEL[value], checked: own === value, onSelect: pick(value) })),
     ...(length > 0
@@ -84,7 +84,7 @@ function opensRows(path: string): MenuEntry[] {
 export function opensEntry(note: NoteMeta): MenuSubmenu {
   return {
     label: opensLabel(note),
-    icon: <Icon name="peek-side" className="size-4" />,
+    icon: <Icon name="sliders" className="size-4" />,
     get submenu() {
       return opensRows(note.path);
     },

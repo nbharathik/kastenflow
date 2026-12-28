@@ -5,7 +5,7 @@
 import { memo, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { MenuEntry } from "../../../shell/menu-types";
-import { openItems } from "../../../shell/open-menu";
+import { homeItem, linkItem, openEntries } from "../../../shell/open-menu";
 import { PointMenu } from "../../../shell/PointMenu";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Row } from "../../../ui/Row";
@@ -58,7 +58,7 @@ export function LinkList<T extends Link>({ label, items, actions, menu, onStep }
           <LinkRow key={item.id} item={item} actions={actions as ((item: Link) => ReactNode) | undefined} />
         ))}
       </RowList>
-      {shown && of && <PointMenu x={shown.x} y={shown.y} label={`More for ${of.title}`} items={[...(menu ? [...menu(of), "divider" as const] : []), ...openItems(of.path)]} onClose={() => setShown(null)} />}
+      {shown && of && <PointMenu x={shown.x} y={shown.y} label={`More for ${of.title}`} items={[...openEntries(of.path), "divider", ...(menu?.(of) ?? []), ...linkItem(of.path), ...homeItem(of.path)]} onClose={() => setShown(null)} />}
     </>
   );
 }

@@ -447,7 +447,7 @@
 }
 
 .kasten-set-find {
-  height: 28px;
+  max-width: none;
   flex: 1;
 }
 

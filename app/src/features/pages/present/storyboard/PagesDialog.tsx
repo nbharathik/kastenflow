@@ -126,7 +126,7 @@ export function PagesDialog({ project }: { project: NoteMeta }) {
           <SearchField value={query} onChange={setQuery} placeholder={`Find a page in ${titleOf(project)}`} input={{ ...field, autoFocus: true }} />
           <div className="mt-2 min-h-0 flex-1 overflow-auto">
             {rows.length === 0 ? (
-              <EmptyState title={query ? "No page is called that." : "This project has no pages yet."} />
+              <EmptyState title={query ? "No page is called that" : "This project has no pages yet"} />
             ) : (
               <RowList label="Pages of the project" keys={keys} size="nav" still>
                 {found.map((note) => (
@@ -137,7 +137,7 @@ export function PagesDialog({ project }: { project: NoteMeta }) {
           </div>
         </section>
         <section aria-label="Sections" className="flex min-h-0 flex-col overflow-auto">
-          {picked.length === 0 && <EmptyState title="Tick the pages to talk about. Their sections show here." />}
+          {picked.length === 0 && <EmptyState title="Tick the pages to talk about" text="Their sections show here." />}
           {groups.length > 0 && (
             <RowList label="Sections of the pages" keys={sections} size="nav">
               {drafts.map((page) => (

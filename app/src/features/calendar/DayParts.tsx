@@ -10,6 +10,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../shell/Menu";
 import { Popup } from "../pages/page/Popup";
+import { startOf } from "../workspace/names";
 import { useCalendarActions, type AddKind } from "./actions";
 import { ADD_KINDS, addLabel } from "./add";
 import { EntryChip, entryKey } from "./Chip";
@@ -77,7 +78,7 @@ export function JournalChip({ day, journal, large = false }: { day: string; jour
     >
       <Icon name="journal" className="size-[14px] shrink-0" />
       <span className="kasten-cal-journal-chip-label">Journal</span>
-      {journal.excerpt && <span className="kasten-cal-journal-chip-text">{journal.excerpt}</span>}
+      {journal.excerpt && <span className="kasten-cal-journal-chip-text">{startOf(journal)}</span>}
     </button>
   );
 }

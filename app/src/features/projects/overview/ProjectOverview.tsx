@@ -31,7 +31,6 @@ import { CapturesTab } from "./CapturesTab";
 import { ProjectTasks } from "../tasks/ProjectTasks";
 import { ProjectTabs } from "../views/ProjectTabs";
 import { ProjectView } from "../views/ProjectView";
-import { TabsEnd } from "../views/TabsEnd";
 import { addTable, changeFixed, FIXED_TABS, fixedView, MAX_TABLES, overviewProp, readOverview, removeTable, replaceTable, type Overview } from "./overview";
 import { useSavedOverview } from "./overview-actions";
 import { openProjectTab, tableTab } from "./open";
@@ -122,7 +121,7 @@ function Loaded({ path }: { path: string }) {
   return (
     <ViewFrame title={`${title}: overview`} width="full" aside={aside} actions={actions} more={more}>
       <div className="kasten-overview">
-        <ProjectTabs project={project} current={current} end={<TabsEnd project={project} />} />
+        <ProjectTabs project={project} current={current} />
         <section role="tabpanel" aria-label={table?.name ?? { all: "Pages", tasks: "Tasks", board: "Board", timeline: "Timeline", captures: "Captures", graph: "Graph" }[current]} className="kasten-overview-body" data-tab={current} data-keep-scroll={`overview ${current}`}>
           {current === "all" && <PinnedSlot scope={{ kind: "project", folder }} />}
           {current === "all" && <AllTab folder={folder} notes={notes} boards={boards} decks={decks} />}

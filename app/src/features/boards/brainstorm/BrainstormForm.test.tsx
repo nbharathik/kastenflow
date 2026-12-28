@@ -118,17 +118,17 @@ describe("brainstorm on a board", () => {
     useChat.getState().connect(chat);
     const { form } = await openForm();
     await act(async () => fireEvent.click(await within(form).findByRole("button", { name: "Brainstorm" })));
-    const tool = screen.getByRole("button", { name: "More" });
-    expect(tool.dataset.busy).toBe("true");
+    const bar = screen.getByRole("toolbar", { name: "Whiteboard actions" });
+    expect(bar.dataset.busy).toBe("true");
     expect(within(form).getByRole("button", { name: /Thinking/ })).toHaveProperty("disabled", true);
     await act(async () => finish(new Error("The model is overloaded")));
     expect(within(form).getByRole("alert").textContent).toBe("The model is overloaded");
-    expect(tool.dataset.busy).toBeUndefined();
+    expect(bar.dataset.busy).toBeUndefined();
     expect(useWorkspace.getState().toasts).toEqual([]);
 
     // Again, with the form closed before the answer comes.
     await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Brainstorm" })));
-    fireEvent.click(tool);
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog", { name: "Brainstorm on this board" })).toBeNull();
     await act(async () => finish(new Error("The model is overloaded")));
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("The brainstorm did not finish: The model is overloaded");

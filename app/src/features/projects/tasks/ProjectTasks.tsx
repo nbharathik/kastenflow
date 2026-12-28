@@ -5,7 +5,7 @@
 
 import "./project-tasks.css";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { nearDay } from "../../../lib/dates";
 import { useToday } from "../../../lib/use-today";
@@ -152,7 +152,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
   const rows = useMemo<ListGroup[]>(() => groups.map((g) => ({ id: g.id, items: drawn(g), folded: prefs.folded.includes(g.id) })), [groups, drawn, prefs.folded]);
 
   const root = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<BarMenu | null>(null);
   const [asking, setAsking] = useState<TaskItem[] | null>(null);
   const [statusAt, setStatusAt] = useState<{ ids: string[]; x: number; y: number } | null>(null);
@@ -211,7 +211,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
       const into = at?.add ? at : groups.find((g) => g.id === "status:todo" && g.add) ?? groups.find((g) => g.add);
       if (into) writeIn(into.id);
     },
-    onFilter: () => field.current?.querySelector("input")?.focus(),
+    onFilter: () => field.current?.focus(),
     onMenu: (id, at) => setMenuAt({ id, ...at }),
     onFold: (id, folded) => change({ folded: folded ? [...prefs.folded, id] : prefs.folded.filter((f) => f !== id) }),
     actions: {
@@ -247,8 +247,9 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
     return (
       <EmptyState
         icon="tasks"
-        title="No tasks in this project yet."
+        title="No tasks in this project yet"
         action={{
+          main: true,
           label: "Add a task",
           run: () => {
             setStarting(true);
@@ -264,11 +265,9 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
     <div ref={root} className={`kasten-ptasks${inPage ? " is-in-page" : ""}`}>
       {!inPage && (
         <div className="kasten-ptasks-bar">
+          <TaskField keys={keys} text={text} onText={setText} field={field} />
           <span>{open.toLocaleString()} open</span>
           <span className="flex-1" />
-          <div ref={field} className="kasten-ptasks-find">
-            <TaskField keys={keys} text={text} onText={setText} />
-          </div>
           <Segmented label="Group by" value={prefs.by} choices={GROUPINGS} onChange={(by) => change({ by })} />
         </div>
       )}
@@ -292,7 +291,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
           );
         })}
       </RowList>
-      {groups.length === 0 && <EmptyState title="No task matches." action={{ label: "Clear the filter", run: () => setText("") }} />}
+      {groups.length === 0 && <EmptyState title="No task matches" action={{ label: "Clear search", run: () => setText("") }} />}
       <PickedTasks keys={keys} items={byId}>
         {(picked) => (
           <TasksBar
@@ -351,7 +350,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
       {asking && (
         <ConfirmDialog
           title={`Move ${asking.length.toLocaleString()} task pages to the trash?`}
-          confirm="Move to trash"
+          confirm="Move to Trash"
           danger
           alert
           onConfirm={() => {
@@ -367,8 +366,8 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
   );
 }
 
-function TaskField({ keys, text, onText }: { keys: ListKeys; text: string; onText(text: string): void }) {
-  return <SearchField value={text} onChange={onText} placeholder="Filter tasks" input={useListField(keys, "grid")} />;
+function TaskField({ keys, text, onText, field }: { keys: ListKeys; text: string; onText(text: string): void; field: RefObject<HTMLInputElement | null> }) {
+  return <SearchField value={text} onChange={onText} placeholder="Find a task" main field={field} input={useListField(keys, "grid")} />;
 }
 
 /** Draws again as rows are picked, so the list does not. */

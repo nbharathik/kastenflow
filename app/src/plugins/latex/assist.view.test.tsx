@@ -89,11 +89,12 @@ describe("outline, problems and sync in an open document", () => {
     await waitFor(() => expect(view.container.querySelectorAll(".cm-lintRange-error").length).toBeGreaterThan(0));
   });
 
-  it("the Sync to PDF button and Ctrl+click both ask the app for the caret's line", async () => {
+  it("the row's menu and Ctrl+click both ask the app for the caret's line", async () => {
     const view = await open();
     await withPdf(view);
     cm(view.container).dispatch({ selection: { anchor: cm(view.container).state.doc.line(4).from } });
-    fireEvent.click(screen.getByRole("button", { name: "Sync to PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Show this line in the PDF/ }));
     await waitFor(() => expect(fake.backend.syncForward).toHaveBeenLastCalledWith(FOLDER, MAIN, 4));
     vi.spyOn(cm(view.container), "posAtCoords").mockReturnValue(cm(view.container).state.doc.line(6).from + 2);
     fireEvent.mouseDown(cm(view.container).contentDOM, { button: 0, ctrlKey: true });

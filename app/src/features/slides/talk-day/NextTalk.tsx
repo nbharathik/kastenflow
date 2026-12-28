@@ -6,8 +6,10 @@ import { useCalmOrder } from "../../../lib/calm-order";
 import { useToday } from "../../../lib/use-today";
 import type { DeckInfo } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/menu-types";
+import { openEntries } from "../../../shell/open-menu";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Button, IconButton } from "../../../ui/Button";
+import { Icon, type IconName } from "../../../ui/Icon";
 import { Row, useRowState } from "../../../ui/Row";
 import { RowList, useRowList } from "../../../ui/RowList";
 import { useListKeys } from "../../../ui/useListKeys";
@@ -17,7 +19,6 @@ import { presentDeckAt, rehearseDeck } from "../cards/deck-show";
 import { leafThrough } from "../cards/leaf";
 import { LeafPlace } from "../cards/LeafPanel";
 import { useShowKeys } from "../cards/show-keys";
-import { openBeside } from "../deck-bulk";
 import { DeckThumb } from "../DeckThumb";
 import { useDeckPreview } from "../previews";
 import { continueDeck } from "../return-to-slides";
@@ -31,19 +32,19 @@ import { useLastRehearsal } from "./rehearsed";
 import { type KeepsGiven, TalkDayHost } from "./TalkDayHost";
 import { awayWords, findingsWords, handInWords, lengthWords, placeWords, rehearsedWords } from "./words";
 
+const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 const idOf = ({ info }: Talk) => info.path;
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Everything that can be done with a coming talk, for its menu. */
 function menuOf({ info }: Talk): MenuEntry[] {
   return [
-    { label: "Open", hint: "Enter", onSelect: () => continueDeck(info.path) },
-    { label: "Open beside", onSelect: () => openBeside([info.path]) },
+    ...openEntries(info.path, { go: (how) => continueDeck(info.path, how === "full" ? "here" : how), keys: { open: "Enter" } }),
     "divider",
-    { label: "Rehearse", hint: "R", onSelect: () => void rehearseDeck(info.path) },
-    { label: "Present", hint: "P", onSelect: () => void presentDeckAt(info.path) },
-    { label: "Save a handout", onSelect: () => void saveTalkFile(info, "handout") },
-    { label: "Save as PDF", onSelect: () => void saveTalkFile(info, "pdf") },
+    { label: "Rehearse", icon: icon("clock"), hint: "R", onSelect: () => void rehearseDeck(info.path) },
+    { label: "Present", icon: icon("present"), hint: "P", onSelect: () => void presentDeckAt(info.path) },
+    { label: "Save a handout", icon: icon("download"), onSelect: () => void saveTalkFile(info, "handout") },
+    { label: "Save as PDF", icon: icon("download"), onSelect: () => void saveTalkFile(info, "pdf") },
     "divider",
     ...talkDayRows(info),
   ];

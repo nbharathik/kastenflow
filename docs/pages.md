@@ -125,9 +125,9 @@ can read through many pages without leaving it.
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams have
 no peek: they open in full.
 
-### Opens in: for one page or project
+### Always open in: for one page or project
 
-**Opens in**, in the ••• menu of a page or a project, says how it opens every time: **Full page**,
+**Always open in**, in the ••• menu of a page or a project, says how it opens every time: **Full page**,
 **Side peek**, **Center peek**, **To the right** or **New tab**.
 
 - On a page it counts for that page and every page inside it, at any depth. A link in the page
@@ -146,7 +146,7 @@ views such as tables and the calendar, for the sidebar and for a project's overv
 turn off the small button on pages, have every page open in a new tab, and choose whether
 **Open to the right** adds a tab there or replaces the one shown. **Reset** puts the whole group
 back, with **Undo** in the notice. A page picked in the search (**Ctrl+K**) opens in full unless
-**Opens in** says otherwise for it.
+**Always open in** says otherwise for it.
 
 ## Arrange tabs, panes and windows
 
@@ -167,7 +167,7 @@ Each vault has its own tabs. Open another vault and come back, and the window is
 **Tab sets**, in the list of the arrow beside the **+** of a pane's tabs, saves the open tabs under a
 name and brings them back together. Opening a set never closes what is open.
 
-- **Save layout too** keeps every pane, the sidebar and the panel.
+- **Save the layout too** keeps every pane, the sidebar and the panel.
 - **Link to project** puts **Resume workspace** on that project's card and overview.
 - **Earlier**, below the sets, keeps for seven days the tabs of a pane you closed and of the days
   before.
@@ -381,7 +381,7 @@ this computer or the local network.
 ## The page menu
 
 The ••• menu at the top right has everything that can be done with the page. **Copy link**, **Open
-in** and **Opens in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
+in** and **Always open in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
 **Save as template** and **Lock for agents**. **View** has ways to look at the page, among them its
 **Markdown file**. **Present & export** has **Copy as Markdown**, **Print or save as PDF** and
 **Export…**, which makes a PDF, a Word file, a web page or a Markdown file of the page ([What each export

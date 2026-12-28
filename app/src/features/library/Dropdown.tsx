@@ -1,5 +1,6 @@
 import "../pages/editor/styles/tokens.css";
 import "../pages/page/popups.css";
+import "../../ui/ui.css";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -40,11 +41,6 @@ export interface DropdownProps {
   footer?: (close: () => void) => ReactNode;
 }
 
-const control = "rounded-lg text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
-const idle = "h-8 border border-line bg-raised text-ink hover:bg-hover";
-const set = "h-8 border border-accent/55 bg-accent/12 font-medium text-accent";
-const bare = "h-7 text-muted hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink";
-
 /** A themed drop-down in place of the browser's select: a button that opens a
  * list under it, narrowed as you type when it is long. ↑ ↓ Home End move, Enter
  * or a click chooses, Esc closes. */
@@ -73,10 +69,10 @@ export function Dropdown({ label, value, options, onChange, display, active = fa
           event.preventDefault();
           setOpen(true);
         }}
-        className={field ? "ui-field flex min-w-0 cursor-pointer items-center gap-1.5 text-left" : `${control} ${quiet ? bare : active ? set : idle} flex max-w-[13rem] cursor-pointer items-center gap-1.5 pl-2.5 pr-2`}
+        className={field ? "ui-field flex min-w-0 cursor-pointer items-center gap-1.5 text-left" : `ui-btn ui-dropdown${quiet ? " is-quiet" : active ? " is-set" : ""}`}
       >
         <span className={field ? "min-w-0 flex-1 truncate" : "truncate"}>{text}</span>
-        <Icon name="chevron" className={`size-3.5 shrink-0 rotate-90 ${active && !quiet ? "text-accent" : "text-muted"}`} />
+        <Icon name="chevron-down" className={`size-3.5 shrink-0 ${active && !quiet ? "text-accent" : "text-muted"}`} />
       </button>
       {open && (
         <Popup label={label} anchor={button} onClose={() => setOpen(false)} className={`top-full mt-1 max-w-[calc(100vw-1rem)] overflow-hidden ${field ? "w-full min-w-64 scroll-my-2" : "w-64"}`}>

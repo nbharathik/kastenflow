@@ -26,12 +26,8 @@
   outline: var(--focus-ring);
   outline-offset: var(--focus-inset);
 }
-.kasten-todo input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
+.kasten-todo > .ui-tick {
   margin-top: 2.5px;
-  accent-color: var(--color-accent);
 }
 /* The words, the day and the page: one line on Home. In a project's narrower
    cards, words too long for that line get all of it, and the rest goes below. */
@@ -122,16 +118,12 @@
     row-gap: 0;
   }
   .is-placed > .kasten-todo-text {
-    flex-basis: calc(100% - 23px);
+    flex-basis: calc(100% - 22px);
   }
   .is-placed > .kasten-todo-page {
-    max-width: calc(100% - 143px);
-    margin-left: 23px;
+    max-width: calc(100% - 142px);
+    margin-left: 22px;
   }
-}
-/* Outside a project there is only the way to the page. */
-.kasten-todo-page.is-quiet {
-  color: var(--color-faint);
 }
 .kasten-todo-page:hover {
   color: var(--color-ink);
@@ -144,10 +136,10 @@
     row-gap: 2px;
 
     & > .kasten-todo-text {
-      flex-basis: calc(100% - 23px);
+      flex-basis: calc(100% - 22px);
     }
     & > .kasten-todo-due {
-      margin-left: 23px;
+      margin-left: 22px;
     }
   }
 }
@@ -165,7 +157,7 @@
 }
 .kasten-todo-understood {
   flex-basis: 100%;
-  padding-left: 23px;
+  padding-left: 22px;
 }
 .kasten-todo-add input {
   min-width: 0;

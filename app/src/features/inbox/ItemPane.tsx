@@ -10,7 +10,7 @@ import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Kbd } from "../../ui/Kbd";
 import { Markdown } from "../chat/markdown/Markdown";
-import { titleOf } from "../workspace/names";
+import { startOf, titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { DuplicateNotice } from "./DuplicateNotice";
@@ -29,7 +29,7 @@ const ACTS: readonly { act: Act; keys: string; label: string; title: string }[] 
   { act: "page", keys: "P", label: "Page", title: "Keep it as a page, in Pages" },
   { act: "journal", keys: "Y", label: "Journal", title: "Write it into today's journal" },
   { act: "later", keys: "D", label: "Later", title: "Have it come back on a day" },
-  { act: "trash", keys: "Del", label: "Trash", title: "Move it to the trash" },
+  { act: "trash", keys: "Del", label: "Trash", title: "Move to Trash" },
 ];
 
 interface Props {
@@ -80,7 +80,7 @@ function Text({ item, read }: { item: NoteMeta; read: Read | null }) {
   if (!(text ?? item.excerpt)) return null;
   return (
     <div role="region" aria-label="The whole text" className="inbox-text">
-      {text === null ? <p>{item.excerpt}</p> : <Markdown text={text} onOpenTitle={(title, how) => void useWorkspace.getState().openTitle(title, how)} />}
+      {text === null ? <p>{startOf(item)}</p> : <Markdown text={text} onOpenTitle={(title, how) => void useWorkspace.getState().openTitle(title, how)} />}
     </div>
   );
 }

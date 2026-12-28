@@ -63,8 +63,8 @@ describe("an agent brainstorm", () => {
     const canvas = await screen.findByLabelText(/^Whiteboard:/, undefined, { timeout: 5000 });
     await waitFor(() => expect(canvas.querySelectorAll(".react-flow__node")).toHaveLength(2));
 
-    // Brainstorm from the board's "More" menu.
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    // Brainstorm from the board's menu.
+    fireEvent.click(screen.getByRole("button", { name: "Board actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Brainstorm with AI/ }));
     const form = await screen.findByRole("dialog", { name: "Brainstorm on this board" });
     fireEvent.change(await within(form).findByLabelText("Ideas about"), { target: { value: "Day trips" } });

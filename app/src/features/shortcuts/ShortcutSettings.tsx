@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 
 import { useShell } from "../../lib/store";
 import { Button, IconButton } from "../../ui/Button";
+import { SearchField } from "../../ui/SearchField";
 import { usePrefs } from "../workspace/prefs";
 import { commandHits, commandRowId } from "../workspace/views/settings/command-search";
 import { leavesOnEscape } from "../workspace/views/settings/drafts";
@@ -56,20 +57,8 @@ export function ShortcutSettings() {
       {hits.length > 0 && <CommandHits ids={hits} />}
       <Block id="shortcuts.editor" titled modified={changed > 0} onReset={resetAll}>
         <div className="kasten-set-filter">
-          <input
-            type="search"
-            aria-label="Find a command"
-            placeholder="Find a command or key"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(e) => {
-              // Escape clears it first, as it does the window's own search, and closes Settings the next time.
-              if (e.key !== "Escape" || !filter) return;
-              e.preventDefault();
-              setFilter("");
-            }}
-            className="ui-field kasten-set-find"
-          />
+          {/* Escape clears it first, as it does the window's own search, and closes Settings the next time. */}
+          <SearchField value={filter} onChange={setFilter} placeholder="Find a command or key" className="kasten-set-find" input={{ role: "searchbox" }} />
           {changed > 0 && (
             <Button size="sm" aria-pressed={onlyChanged} onClick={() => setOnlyChanged(!onlyChanged)}>
               Changed ({changed})

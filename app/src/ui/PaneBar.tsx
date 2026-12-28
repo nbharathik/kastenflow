@@ -6,7 +6,8 @@
 // adds up.
 //
 // It looks the same with the pointer in it and without: what is not worth a
-// button that always shows is in "more".
+// button that always shows is in "more". The view's main action is written out
+// in the accent, at the same end in every view, and is the last to fold.
 
 import "./bars.css";
 
@@ -16,11 +17,12 @@ import { Menu, type MenuEntry } from "../shell/Menu";
 import { Button, IconButton } from "./Button";
 import { fitCount, fitPath } from "./fit";
 import { Icon, type IconName } from "./Icon";
-import { Kbd } from "./Kbd";
 
 export interface PaneCrumb {
   id: string;
   label: string;
+  /** The same in fewer letters, for a narrow pane: "Dec 2026". */
+  short?: string;
   /** An IconOrEmoji or an Icon. */
   icon?: ReactNode;
   /** Goes there; how is in the event (`howFrom`). The last crumb is where you are and has none. */
@@ -36,6 +38,8 @@ export interface PaneCrumb {
   mark?: ReactNode;
   /** Where you are is already named in sight, by the page's own title: its name waits, and takes no room from the way there. */
   away?: boolean;
+  /** The tab says the same: with too little room it is left out, and nothing stands in its place. */
+  named?: boolean;
 }
 
 export interface PaneAction {
@@ -45,10 +49,8 @@ export interface PaneAction {
   /** Its key, in the tooltip and in "more". */
   keys?: string;
   onSelect: () => void;
-  /** Written out as a button with its key: for the view's main action, such as "New". */
+  /** Written out, in the accent: the one main action of the view, such as "New". */
   text?: boolean;
-  /** Written out in the accent: the one main action of the view. */
-  primary?: boolean;
   /** A switch that is on. */
   active?: boolean;
   disabled?: boolean;
@@ -92,17 +94,22 @@ const NO_ACTIONS: readonly PaneAction[] = [];
 /** A longer name of where you are counts as this wide: it is cut before the way there is left out. */
 const NAME_MAX = 260;
 const GAP = 2;
+/** A pane narrower than this takes the names in fewer letters, where there are any. */
+const BRIEF = 620;
 const ICON = 28;
 
 const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
 
-export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ top = false, start, back, forward, crumbs, middle, aside, actions = NO_ACTIONS, panel, more = [], moreLabel = "More", end }, ref) {
+export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ top = false, start, back, forward, crumbs, middle, aside, actions: given = NO_ACTIONS, panel, more = [], moreLabel = "More", end }, ref) {
   const bar = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => bar.current!, []);
-  // Widths by what is drawn: a renamed page or another action is measured again, a resize is not.
-  const wording = `${crumbs.map((c) => `${c.id} ${c.label} ${c.count ?? ""} ${c.mark ? 1 : 0}`).join("|")}#${actions.map((a) => `${a.id} ${a.text ? a.label : ""}`).join("|")}`;
-  const [measured, setMeasured] = useState<{ wording: string; crumbs: number[]; actions: number[] } | null>(null);
+  const actions = useMemo(() => (given.some((a) => a.text) ? [...given].sort((a, b) => Number(b.text ?? false) - Number(a.text ?? false)) : given), [given]);
   const [room, setRoom] = useState<{ path: number; ends: number } | null>(null);
+  const brief = room !== null && room.ends > 0 && room.ends < BRIEF;
+  const nameOf = (c: PaneCrumb) => (brief && c.short) || c.label;
+  // Widths by what is drawn: a renamed page or another action is measured again, a resize is not.
+  const wording = `${crumbs.map((c) => `${c.id} ${nameOf(c)} ${c.count ?? ""} ${c.mark ? 1 : 0}`).join("|")}#${actions.map((a) => `${a.id} ${a.text ? a.label : ""}`).join("|")}`;
+  const [measured, setMeasured] = useState<{ wording: string; crumbs: number[]; actions: number[] } | null>(null);
   const measuring = measured?.wording !== wording;
 
   useLayoutEffect(() => {
@@ -154,12 +161,11 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   const folded = actions.slice(shown).map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
   const entries: MenuEntry[] = [...folded, ...(folded.length > 0 && more.length > 0 ? ["divider" as const] : []), ...more];
   const [from, to] = hidden;
-  const inRow = actions.slice(0, shown);
+  const inRow = given.filter((a) => actions.indexOf(a) < shown).sort((a, b) => Number(a.text ?? false) - Number(b.text ?? false));
   const button = (action: PaneAction) =>
     action.text ? (
-      <Button key={action.id} data-action={action.id} tone={action.primary ? "primary" : "secondary"} icon={action.icon} disabled={action.disabled} aria-pressed={action.active} onClick={action.onSelect}>
+      <Button key={action.id} data-action={action.id} tone="primary" icon={action.icon} title={action.keys && withKeys(action.label, action.keys)} disabled={action.disabled} aria-pressed={action.active} onClick={action.onSelect}>
         {action.label}
-        {action.keys && <Kbd keys={action.keys} />}
       </Button>
     ) : (
       <IconButton
@@ -186,7 +192,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
         {crumbs.map((crumb, i) => {
           if (i >= from && i < to) {
             // The first one left out stands for them all.
-            return i > from ? null : (
+            return i > from || crumbs.slice(from, to).every((c) => c.named) ? null : (
               <span key="left-out" className="ui-panebar-crumb">
                 <Menu
                   label="Show the parents left out"
@@ -200,7 +206,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
               </span>
             );
           }
-          return <Crumb key={crumb.id} crumb={crumb} next={crumbs[i + 1]} />;
+          return <Crumb key={crumb.id} crumb={crumb} name={nameOf(crumb)} next={crumbs[i + 1]} />;
         })}
       </nav>
       {middle !== undefined && (
@@ -234,7 +240,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
 });
 
 /** One part of the path, and the way on to the next. */
-function Crumb({ crumb, next }: { crumb: PaneCrumb; next: PaneCrumb | undefined }) {
+function Crumb({ crumb, name, next }: { crumb: PaneCrumb; name: string; next: PaneCrumb | undefined }) {
   const [open, setOpen] = useState(false);
   const part = useRef<HTMLButtonElement>(null);
   const last = next === undefined;
@@ -243,7 +249,7 @@ function Crumb({ crumb, next }: { crumb: PaneCrumb; next: PaneCrumb | undefined 
   const face = (
     <>
       {crumb.icon}
-      <span className="ui-panebar-name">{crumb.label}</span>
+      <span className="ui-panebar-name">{name}</span>
       {crumb.count !== undefined && <span className="ui-panebar-count">{typeof crumb.count === "number" ? crumb.count.toLocaleString() : crumb.count}</span>}
       {crumb.mark}
     </>
@@ -287,7 +293,8 @@ function Crumb({ crumb, next }: { crumb: PaneCrumb; next: PaneCrumb | undefined 
 function Beside({ next }: { next: PaneCrumb }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const arrow = <Icon name="chevron" className="size-3.5" />;
+  // With no name after it, it says what a press on it does.
+  const arrow = <Icon name={next.away && next.siblings ? "chevron-down" : "chevron"} className="size-3.5" />;
   if (!next.siblings) {
     return (
       <span aria-hidden="true" className="ui-panebar-slot" data-away={next.away || undefined}>

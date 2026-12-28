@@ -4,7 +4,7 @@
 
 import { useMemo } from "react";
 
-import { openItems } from "../../../../shell/open-menu";
+import { homeItem, linkItem, openEntries } from "../../../../shell/open-menu";
 import type { MenuEntry } from "../../../../shell/menu-types";
 import { PointMenu } from "../../../../shell/PointMenu";
 import { selectEntry } from "../../../../shell/select-entry";
@@ -34,13 +34,15 @@ const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 export function PageRowMenu({ at: { paths, x, y }, keys, asked, ctrlPicks = false, takeOut, onClose }: Props) {
   const items = useMemo(() => {
     const act = (label: string, name: IconName, menu: PickMenu, hint: string): MenuEntry => ({ label, icon: icon(name), hint, onSelect: () => asked.ask(menu, paths) });
-    const opens = (): MenuEntry[] => openItems(paths[0]!).map((item) => (ctrlPicks && item !== "divider" && item.hint === "Ctrl+click" ? { ...item, hint: undefined } : item));
-    const out: MenuEntry[] = paths.length === 1 ? [...opens(), "divider", ...(keys ? [selectEntry(keys, paths[0]!)] : [])] : [{ heading: `${paths.length} picked pages` }];
+    const one = paths.length === 1 ? paths[0]! : null;
+    const out: MenuEntry[] = one !== null ? [...openEntries(one, { ctrlPicks }), "divider", ...(keys ? [selectEntry(keys, one)] : [])] : [{ heading: `${paths.length} picked pages` }];
     if (asked.actions.status) out.push(act("Set the status", "circle-dot", "status", "S"));
     if (asked.actions.date) out.push(act("Set the date", "calendar", "date", "D"));
-    out.push(act("Add a tag", "hash", "tag", "T"), act("Move to…", "move-to", "move", "M"), act("Everything else…", "more", "all", "Ctrl+K"), "divider");
+    out.push(act("Add a tag", "hash", "tag", "T"), act("Move to…", "move-to", "move", "M"));
+    if (one !== null) out.push(...linkItem(one), ...homeItem(one));
+    out.push(act("Everything else…", "more", "all", "Ctrl+K"), "divider");
     if (takeOut) out.push({ label: "Take out of this view", icon: icon("remove"), onSelect: () => takeOut(paths) });
-    out.push({ label: "Move to trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => asked.ask("trash", paths) });
+    out.push({ label: "Move to Trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => asked.ask("trash", paths) });
     return out;
   }, [paths, keys, asked, ctrlPicks, takeOut]);
   return <PointMenu x={x} y={y} label={paths.length === 1 ? "Page" : "Picked pages"} items={items} onClose={onClose} />;

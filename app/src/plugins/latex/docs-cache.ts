@@ -6,10 +6,14 @@ import { titleOfFile } from "../off";
 import { latexBackend } from "./backend";
 import type { LatexDoc } from "./types";
 
-type Known = Pick<LatexDoc, "folder" | "title">;
+type Known = Pick<LatexDoc, "folder" | "title" | "mainPath">;
 
+let known: readonly Known[] = [];
 let folders: string[] = [];
 let titles = new Map<string, string>();
+
+/** The documents, as the app last said. */
+export const knownDocs = (): readonly Known[] => known;
 
 /** Reads the document folders from the app (quietly: a failed read keeps the old list). */
 export async function refreshDocs(): Promise<void> {
@@ -23,6 +27,7 @@ export async function refreshDocs(): Promise<void> {
 }
 
 export function rememberDocs(next: readonly Known[]): void {
+  known = next;
   folders = next.map((d) => d.folder);
   titles = new Map(next.map((d) => [d.folder, d.title]));
 }

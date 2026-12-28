@@ -5,6 +5,7 @@
 import { useMemo } from "react";
 
 import { Menu, type MenuEntry } from "../../../shell/Menu";
+import { FilterTag } from "../../../ui/FilterChips";
 import { Icon } from "../../../ui/Icon";
 import { SearchField } from "../../../ui/SearchField";
 import { Segmented } from "../../../ui/Segmented";
@@ -77,32 +78,22 @@ export function FilterBar({ filters: f, onFilters, places, projectTitle, layout,
   ];
 
   return (
-    <div className="kasten-hls-bar" role="toolbar" aria-label="Filters">
-      <SearchField className="kasten-hls-find" value={f.words} onChange={(words) => onFilters({ words })} placeholder="Find in highlights" input={field} />
-      <Menu label="Filter" items={items} align="left" buttonClass="ui-btn is-quiet">
-        <Icon name="filter" className="size-4" />
-        Filter
+    <div className="ui-tools" role="toolbar" aria-label="Filters">
+      <SearchField className="kasten-hls-find" value={f.words} onChange={(words) => onFilters({ words })} placeholder="Find a highlight" main input={field} />
+      <Menu label="Filter" items={items} align="left" buttonClass="ui-icon-btn">
+        <Icon name="filter" />
       </Menu>
-      {chips.length > 0 && (
-        <ul className="kasten-hls-chips" aria-label="Filters on">
+      {(chips.length > 0 || isFiltering(f)) && (
+        <div role="group" aria-label="Filters on" className="ui-filters">
           {chips.map((chip) => (
-            <li key={chip.key}>
-              <button type="button" className="ui-chip is-selected" aria-label={`Remove filter: ${chip.label}`} title={`Remove filter: ${chip.label}`} onClick={chip.off}>
-                {chip.color && <Swatch color={chip.color} />}
-                <span className="truncate">{chip.label}</span>
-                <Icon name="close" className="size-3" />
-              </button>
-            </li>
+            <FilterTag key={chip.key} label={chip.label} mark={chip.color && <Swatch color={chip.color} />} onRemove={chip.off} />
           ))}
-        </ul>
+          <button type="button" className="ui-filters-clear" onClick={() => onFilters(NO_FILTERS)}>
+            Clear
+          </button>
+        </div>
       )}
-      {isFiltering(f) && (
-        <button type="button" className="ui-btn is-quiet is-sm" onClick={() => onFilters(NO_FILTERS)}>
-          Clear
-        </button>
-      )}
-      <span className="flex-1" />
-      <Segmented label="Show" value={layout} onChange={onLayout} choices={[{ value: "sources", label: "By source" }, { value: "newest", label: "Newest" }]} />
+      <Segmented label="Show" className="ml-auto" value={layout} onChange={onLayout} choices={[{ value: "sources", label: "By source" }, { value: "newest", label: "Newest" }]} />
     </div>
   );
 }

@@ -161,7 +161,7 @@ describe("History", () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.change(within(panel).getByRole("searchbox", { name: "Find a change" }), { target: { value: "nothing like it" } });
     await within(panel).findByText("No changes match.");
-    fireEvent.click(within(panel).getByRole("button", { name: "Clear the filter" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(rows()).toHaveLength(4));
   });
 
@@ -300,7 +300,7 @@ describe("History", () => {
     const subjects = () => [...panel.querySelectorAll("li [data-change] > :first-child")].map((el) => el.textContent);
     await pick("Agent", "claude-code");
     await waitFor(() => expect(subjects()).toEqual(["Paper draft", "Paper draft"]));
-    fireEvent.click(within(panel).getByRole("button", { name: "Remove claude-code" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove filter: claude-code" }));
     await pick("Day", "Yesterday");
     await waitFor(() => expect(subjects()).toEqual(["Welcome", "Plan"]));
     await pick("Project", "Trip");

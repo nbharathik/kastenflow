@@ -105,6 +105,13 @@ export function mentionDay(day: string, today = dayFrom()): string {
   return (day.slice(0, 4) === today.slice(0, 4) ? SHORT_DAY : SHORT_DAY_YEAR).format(dateOf(day));
 }
 
+/** A day named in a text, as a page has it: `@2027-01-09`. */
+export const AT_DAY = /(?<![^\s(])@(\d{4}-\d{2}-\d{2})(?![\p{L}\p{N}_/-])/gu;
+
+/** A piece of a page as a list or a card shows it: its `@2027-01-09` in words, as on the page. Without a `today` (an empty one) with the
+ * weekday and the year, for what is kept and read another day. */
+export const daysInWords = (text: string, today?: string): string => (text.includes("@") ? text.replace(AT_DAY, (mark, day: string) => (isDay(day) ? mentionDay(day, today) : mark)) : text);
+
 /** What a `[[title|alias]]` reads as: its own words, else the day it names, else the title. */
 export const linkWords = (title: string, alias = "", today?: string): string => alias.trim() || (isDay(title.trim()) ? mentionDay(title.trim(), today) : title.trim());
 

@@ -14,7 +14,7 @@ import { useOpenMenu, type OpenTarget } from "./store";
 import { openAs, pathOf } from "./target";
 
 export type { OpenTarget } from "./store";
-export { copyLink, linkText, openItems } from "./items";
+export { copyLink, homeItem, linkItem, linkText, openEntries, openInEntry, openItems } from "./items";
 export { OpenMenuHost } from "./OpenMenuHost";
 
 /** Shows the Open menu at the pointer for `target`, in place of the browser's menu; `more` are items the list adds. */

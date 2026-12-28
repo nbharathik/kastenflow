@@ -40,8 +40,7 @@ import { watchFreshCard } from "./state/fresh-card";
 import { addSticky, newCard } from "./state/making";
 import { present } from "./state/present";
 import { FindOnBoard } from "./toolbar/FindOnBoard";
-import { Breadcrumb } from "./toolbar/Breadcrumb";
-import { CanvasActions } from "./toolbar/CanvasActions";
+import { BoardTop } from "./toolbar/BoardTop";
 import { ConnectorLayer } from "./toolbar/ConnectorLayer";
 import { ContextMenu } from "./toolbar/ContextMenu";
 import { PresentBar } from "./toolbar/PresentBar";
@@ -316,7 +315,7 @@ function Drawing({ embedded, from }: { embedded: boolean; from: Viewport | undef
       <SnapLines />
       {connector.joining && <ConnectorLayer joining={connector.joining} />}
       <EdgeMarkers colors={colors} />
-      {!presenting && !embedded && <Breadcrumb />}
+      <BoardTop embedded={embedded} presenting={presenting} onFind={() => setFinding(true)} onHelp={showKeys} onFocus={() => setFocus(board, true)} toBoard={() => wrapper.current?.focus({ preventScroll: true })} />
       {empty && (
         <div className="kasten-board-empty" aria-hidden="true">
           <p className="text-16 font-medium text-ink">An empty board</p>
@@ -336,7 +335,6 @@ function Drawing({ embedded, from }: { embedded: boolean; from: Viewport | undef
         <>
           <ToolBar centre={centre} />
           <ViewControl minimap={minimap} onMinimap={toggleMinimap} />
-          <CanvasActions embedded={embedded} onFind={() => setFinding(true)} onHelp={showKeys} onFocus={() => setFocus(board, true)} />
           {focus && (
             <button type="button" className="kasten-focus-hint" onClick={() => setFocus(board, false)} aria-label="Leave focus mode" title="Leave focus mode">
               Focus mode <Kbd keys="\" />

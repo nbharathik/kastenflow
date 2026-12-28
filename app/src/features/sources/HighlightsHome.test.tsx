@@ -75,13 +75,13 @@ describe("the Highlights view", () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
     filter("Colour", "Green");
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const chips = within(screen.getByRole("list", { name: "Filters on" }));
+    const chips = within(screen.getByRole("group", { name: "Filters on" }));
     fireEvent.click(chips.getByRole("button", { name: "Remove filter: Purple" }));
     await waitFor(() => expect(rows()).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(screen.queryByRole("list", { name: "Filters on" })).toBeNull();
-    const find = screen.getByRole("combobox", { name: "Find in highlights" });
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
+    const find = screen.getByRole("combobox", { name: "Find a highlight" });
     fireEvent.change(find, { target: { value: "REFERENCE" } });
     await waitFor(() => expect(quotes(rows())).toEqual([expect.stringContaining("Keep the reference")]));
     fireEvent.change(find, { target: { value: "follows from" } });
@@ -175,7 +175,7 @@ describe("the shelf", () => {
     const shelf = screen.getByRole("grid", { name: "PDFs" });
     fireEvent.click(within(shelf).getByRole("button", { name: "More for A Zettelkasten primer" }));
     const names = screen.getAllByRole("menuitem").map((el) => el.textContent);
-    for (const name of ["Rename…", "Gather on a notes page", "Copy link", "Move to trash"]) expect(names.some((n) => n!.startsWith(name))).toBe(true);
+    for (const name of ["Rename…", "Gather on a notes page", "Copy link", "Move to Trash"]) expect(names.some((n) => n!.startsWith(name))).toBe(true);
     key(screen.getByRole("menu"), "Escape");
     shelf.focus();
     key(shelf, "ArrowRight");
@@ -188,7 +188,7 @@ describe("the shelf", () => {
     await open();
     const book = () => screen.getByRole("grid", { name: "PDFs" }).querySelector("[data-row]")!;
     expect(book().classList.contains("is-quiet")).toBe(false);
-    fireEvent.change(screen.getByRole("combobox", { name: "Find in highlights" }), { target: { value: "no such words" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a highlight" }), { target: { value: "no such words" } });
     await waitFor(() => expect(book().classList.contains("is-quiet")).toBe(true));
   });
 });

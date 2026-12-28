@@ -93,7 +93,13 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
       </thead>
       <tbody ref={body} onKeyDown={onKeyDown}>
         {rows.map((row) => (
-          <tr key={row.id} data-flip={row.id} className={`border-b border-line align-top hover:bg-hover ${selected === row.id ? "bg-selected" : ""}`}>
+          // The key is the button; a press anywhere else in the row does the same.
+          <tr
+            key={row.id}
+            data-flip={row.id}
+            className={`cursor-pointer border-b border-line align-top hover:bg-hover ${selected === row.id ? "bg-selected" : ""}`}
+            onClick={(event) => !(event.target as HTMLElement).closest("a, button, input") && !window.getSelection()?.toString() && onSelect(row.id)}
+          >
             <td className="px-2 py-2">
               <input type="checkbox" aria-label={`Tick ${row.key}`} checked={ticked.has(row.id)} onChange={() => onTick(row.id)} />
             </td>

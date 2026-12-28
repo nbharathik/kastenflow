@@ -34,7 +34,7 @@ export function ProjectReview({ folder }: { folder: string }) {
   if (there) return <Screen folder={folder} />;
   return (
     <ViewFrame title="Review of a project" width="page" className="kasten-review">
-      <EmptyState icon="project" title="This project is no longer here." action={{ label: "Projects", run: () => useWorkspace.getState().go({ view: "projects" }) }} />
+      <EmptyState icon="project" title="This project is no longer here" action={{ label: "Projects", run: () => useWorkspace.getState().go({ view: "projects" }) }} />
     </ViewFrame>
   );
 }
@@ -87,7 +87,7 @@ function Screen({ folder }: { folder: string }) {
             </Button>
             <span className="kasten-review-again">
               <label htmlFor={againId}>Next review</label>
-              <select id={againId} value={again} onChange={(event) => setAgain(event.target.value as Later | "")}>
+              <select id={againId} className="ui-btn ui-dropdown" value={again} onChange={(event) => setAgain(event.target.value as Later | "")}>
                 {AGAIN.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}

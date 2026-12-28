@@ -17,6 +17,7 @@ import {
   newTaskProps,
   nudgeDays,
   periodDays,
+  periodBrief,
   periodTitle,
   rangeLabel,
   shiftAnchor,
@@ -102,6 +103,10 @@ describe("periods", () => {
 
   it("names a month, and a week by its first and last day", () => {
     expect(periodTitle("2026-09-24", "month")).toBe(new Date(2026, 8, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    expect(periodBrief("2026-09-24", "agenda")).toBe(new Date(2026, 8, 1).toLocaleDateString(undefined, { month: "short", year: "numeric" }));
+    expect(periodBrief("2026-09-30", "week").length).toBeLessThan(periodTitle("2026-09-30", "week").length);
+    // Over the end of a year too: no years, which a narrow bar has no room for.
+    expect(periodBrief("2026-12-30", "week")).not.toMatch(/202\d/);
     const week = periodTitle("2026-09-30", "week");
     // The week of 30 September runs into October: both months are named.
     expect(week).toContain(new Date(2026, 8, 28).toLocaleDateString(undefined, { month: "long" }));

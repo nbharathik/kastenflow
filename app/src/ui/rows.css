@@ -295,6 +295,18 @@
     opacity: 1;
   }
 
+  /* A whiteboard or a diagram as a card, its picture above its name. */
+  .ui-tile {
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    scroll-margin: var(--space-8) 0;
+  }
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .ui-tile[data-current] {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
   /* A card's "…" (and Open beside) stands at the right end of its name, in room that is kept for it: never on a picture or on words. */
   .ui-card-more {
     display: flex;

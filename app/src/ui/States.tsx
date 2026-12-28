@@ -10,15 +10,15 @@ import { Icon, type IconName } from "./Icon";
 import { Kbd } from "./Kbd";
 
 interface EmptyProps {
-  /** One plain line: what goes here, or that nothing was found. */
+  /** A few plain words with no full stop: "No decks yet", "No page matches". What explains them is `text`. */
   title: string;
   icon?: IconName;
   /** A small drawing in place of the icon. */
   picture?: ReactNode;
-  /** One more sentence, only where the line alone would leave a question. */
+  /** A sentence more, only where the words alone would leave a question. */
   text?: string;
-  /** `keys` is the key that does the same ("C"). */
-  action?: { label: string; run(): void; keys?: string };
+  /** `keys` is the key that does the same ("C"); `main` makes it blue, for what stands in the view's bar once there is something. */
+  action?: { label: string; run(): void; keys?: string; main?: boolean };
 }
 
 export function EmptyState({ title, icon, picture, text, action }: EmptyProps) {
@@ -34,7 +34,7 @@ export function EmptyState({ title, icon, picture, text, action }: EmptyProps) {
       <p className="ui-state-title">{title}</p>
       {text && <p className="ui-state-text">{text}</p>}
       {action && (
-        <Button onClick={action.run}>
+        <Button tone={action.main ? "primary" : "secondary"} onClick={action.run}>
           {action.label}
           {action.keys && <Kbd keys={action.keys} />}
         </Button>

@@ -1,11 +1,12 @@
-// The rows for a whole diagram, the same in its tile's menu, on a right-click
-// of the tile, and in the bar of the open diagram.
+// The rows for a whole diagram, the same in its card's menu, on a right-click
+// of the card, and in the menu of the open diagram.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { copyLink } from "../../shell/open-menu";
 import type { MenuEntry, MenuItem } from "../../shell/menu-types";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { duplicateDiagram, moveDiagram } from "./actions";
@@ -42,17 +43,20 @@ export const pictureItems = (path: string): MenuEntry[] => [
 /** What shows the diagram in a page, to paste there. */
 export const copyEmbedItem = (path: string): MenuItem => ({ label: "Copy embed for a page", icon: icon("link"), hint: "![[…]]", onSelect: () => copyLink(path) });
 
-/** Rename, duplicate, move to a project and to the trash. `open`: the diagram is the one in view, so its copy opens too. `pictures`: the ways to take its picture out. */
-export function diagramItems(path: string, notes: readonly NoteMeta[], { open = false, pictures = pictureItems(path) } = {}): MenuEntry[] {
+/** Rename, duplicate, move to a project, take it along, hide from AI. `open`: the diagram is the one in view, so its copy opens too. `pictures`: the ways to take its picture out. */
+export function diagramRows(path: string, notes: readonly NoteMeta[], { open = false, pictures = pictureItems(path) } = {}): MenuEntry[] {
   const places = placesFor(path, notes);
   return [
     { label: "Rename…", icon: icon("edit"), onSelect: () => askDiagramTitle(path, titleOfPath(path)) },
     { label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicateDiagram(path, open) },
     ...(places.length > 0 ? [{ label: "Move to project", icon: icon("move-to"), submenu: places }] : []),
-    "divider",
     copyEmbedItem(path),
     ...pictures,
-    "divider",
-    { label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) },
+    hiddenItem(path, titleOfPath(path)),
   ];
 }
+
+export const trashRow = (path: string): MenuItem => ({ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) });
+
+/** Those, and the way to the trash. */
+export const diagramItems = (path: string, notes: readonly NoteMeta[]): MenuEntry[] => [...diagramRows(path, notes), "divider", trashRow(path)];

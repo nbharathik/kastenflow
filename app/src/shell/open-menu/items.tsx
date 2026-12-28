@@ -1,6 +1,7 @@
-// What the Open menu offers, as items for `Menu` and `MenuItems`: sidebar
-// rows put these ahead of their own (Rename, Move to, …), every other
-// surface shows just these.
+// What the Open menu offers, as items for `Menu` and `MenuItems`. Every menu
+// of a thing begins with `openEntries`, the same three in every view: Open,
+// Open beside, and the other ways one step away. Where a thing has no menu of
+// its own a right-click shows `openItems`: those, Show on Home and Copy link.
 
 import { embedOf } from "../../features/diagrams/names";
 import { useDiagrams } from "../../features/diagrams/store";
@@ -13,7 +14,8 @@ import { titleOf } from "../../features/workspace/names";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { Icon, type IconName } from "../../ui/Icon";
-import type { MenuItem } from "../Menu";
+import type { OpenHow } from "../../features/workspace/store";
+import type { MenuEntry, MenuItem } from "../menu-types";
 import type { OpenTarget } from "./store";
 import { isDeckTarget, openAs, pathOf } from "./target";
 
@@ -42,26 +44,66 @@ export function copyLink(target: OpenTarget): void {
   useWorkspace.getState().toast("Link copied");
 }
 
-/** The ways to open `target`, in the order and the words of Settings: full
- * page, side peek, center peek, to the right, new tab. A deck has no peek. */
-export function waysToOpen(target: OpenTarget): MenuItem[] {
+interface Way {
+  how: Exclude<OpenHow, "here" | "peek">;
+  label: string;
+  icon: IconName;
+  hint?: string;
+}
+
+/** Every way to open `target`, in the order and the words of Settings. A deck, a diagram and a view have no peek, and a view is not put in the side stack, which holds pages. */
+function waysOf(target: OpenTarget): Way[] {
   const path = pathOf(target);
   const peeks = Boolean(path) && !isDeckTarget(target) && !path!.startsWith("#");
   return [
-    { label: OPENS_LABEL.here, icon: icon("expand"), onSelect: () => openAs(target, "full") },
+    { how: "full", label: OPENS_LABEL.here, icon: "expand" },
     ...(peeks
-      ? [
-          { label: OPENS_LABEL["peek-side"], icon: icon("peek-side"), onSelect: () => openAs(target, "peek-side") },
-          { label: OPENS_LABEL["peek-center"], icon: icon("peek-center"), onSelect: () => openAs(target, "peek-center") },
-        ]
+      ? ([
+          { how: "peek-side", label: OPENS_LABEL["peek-side"], icon: "peek-side" },
+          { how: "peek-center", label: OPENS_LABEL["peek-center"], icon: "peek-center" },
+        ] satisfies Way[])
       : []),
-    { label: OPENS_LABEL.right, icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openAs(target, "right") },
-    { label: OPENS_LABEL.tab, icon: icon("external"), hint: "Ctrl+click", onSelect: () => openAs(target, "tab") },
+    { how: "right", label: OPENS_LABEL.right, icon: "split", hint: "Ctrl+Alt+click" },
+    { how: "tab", label: OPENS_LABEL.tab, icon: "external", hint: "Ctrl+click" },
+    ...(path ? ([{ how: "stack", label: OPENS_LABEL.stack, icon: "stack", hint: editorKeys("Shift+click") }] satisfies Way[]) : []),
+  ];
+}
+
+const wayItem = ({ how, label, icon: name, hint }: Way, go: (how: Way["how"]) => void): MenuItem => ({ label, icon: icon(name), hint, onSelect: () => go(how) });
+
+/** The ways to open `target` by themselves: full page, side peek, center peek, to the right, new tab. */
+export const waysToOpen = (target: OpenTarget): MenuItem[] =>
+  waysOf(target)
+    .filter(({ how }) => how !== "stack")
+    .map((way) => wayItem(way, (how) => openAs(target, how)));
+
+/** For what is open already: only the other ways, one step away. */
+export const openInEntry = (target: OpenTarget): MenuEntry => ({ label: "Open in", icon: icon("layout"), submenu: waysToOpen(target).slice(1) });
+
+interface OpenOptions {
+  /** How the view opens it, where it has a way of its own. */
+  go?(how: Way["how"]): void;
+  /** The view's keys for the first two. */
+  keys?: { open?: string; beside?: string };
+  /** Ctrl+click picks in this list, so it is not named as a way to open. */
+  ctrlPicks?: boolean;
+}
+
+/** The first entries of a thing's own menu. "Beside" is the side peek, and for what has no peek the pane to the right. */
+export function openEntries(target: OpenTarget, { go = (how) => openAs(target, how), keys = {}, ctrlPicks = false }: OpenOptions = {}): MenuEntry[] {
+  const ways = waysOf(target);
+  const beside = ways.some(({ how }) => how === "peek-side") ? "peek-side" : "right";
+  const others = ways.filter(({ how }) => how !== "full" && how !== beside).map((way) => (ctrlPicks && way.how === "tab" ? { ...way, hint: undefined } : way));
+  const [first] = others;
+  return [
+    { label: "Open", icon: icon("expand"), hint: keys.open, onSelect: () => go("full") },
+    { label: "Open beside", icon: icon("peek-side"), hint: keys.beside, onSelect: () => go(beside) },
+    others.length === 1 ? { ...wayItem(first!, go), label: "Open in new tab" } : { label: "Open in", icon: icon("layout"), submenu: others.map((way) => wayItem(way, go)) },
   ];
 }
 
 /** "Show on Home", for a file that Home can show. */
-function homeItem(target: OpenTarget): MenuItem[] {
+export function homeItem(target: OpenTarget): MenuItem[] {
   const path = pathOf(target);
   if (!path || !/^(?!templates\/|\.kasten\/|#).*\.(md|canvas|deck|drawio|pdf)$/i.test(path)) return [];
   const on = isOnHome(path);
@@ -70,14 +112,11 @@ function homeItem(target: OpenTarget): MenuItem[] {
   return [{ label: on ? "Take off Home" : "Show on Home", icon: icon("home"), onSelect: () => setOnHome(path, title, !on) }];
 }
 
-/** The Open menu's items for `target`: the ways to open it, the side stack,
- * and Copy link. A place that is no page has no link. */
-export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
-  return [
-    ...waysToOpen(target),
-    // The stack holds pages: a view has none to put there.
-    ...(pathOf(target) ? [{ label: OPENS_LABEL.stack, icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
-    ...homeItem(target),
-    ...(linkText(target) !== null ? ["divider" as const, { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }] : []),
-  ];
+/** "Copy link". A place that is no page has none. */
+export const linkItem = (target: OpenTarget): MenuItem[] => (linkText(target) === null ? [] : [{ label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }]);
+
+/** The Open menu's items for `target`: the ways to open it, Show on Home and Copy link. */
+export function openItems(target: OpenTarget): MenuEntry[] {
+  const rest = [...homeItem(target), ...linkItem(target)];
+  return [...openEntries(target), ...(rest.length > 0 ? ["divider" as const, ...rest] : [])];
 }

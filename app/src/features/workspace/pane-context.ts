@@ -9,6 +9,9 @@ import { useWorkspace } from "./store";
 export const PaneContext = createContext<string | null>(null);
 export const TabContext = createContext<string | null>(null);
 
+/** The name a whiteboard in a peek goes by, so that what it adds to the row above it finds the peek's (shell/pane-bar.ts). */
+export const PEEK_TAB = "peek";
+
 /** The tab this view is in; null in a peek or on the side stack. */
 export const useTabId = (): string | null => useContext(TabContext);
 

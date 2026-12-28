@@ -26,7 +26,7 @@ export function VaultMode() {
   return (
     <span className="kasten-agents-mode">
       <span aria-hidden="true">Mode{view.active === "autonomous" && `, ${untilWords(view.until, Date.now())}`}</span>
-      <select className="ui-field" aria-label="How much agents may do" title={MODE_SENTENCES[view.active]} value={view.active} onChange={(e) => void pick(e.target.value as AgentMode)}>
+      <select className="ui-btn ui-dropdown" aria-label="How much agents may do" title={MODE_SENTENCES[view.active]} value={view.active} onChange={(e) => void pick(e.target.value as AgentMode)}>
         {AGENT_MODES.map((mode) => (
           <option key={mode} value={mode}>
             {MODE_NAMES[mode]}

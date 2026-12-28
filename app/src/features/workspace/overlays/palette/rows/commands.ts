@@ -20,7 +20,7 @@ export interface Scored {
 /** The commands that go to a view, with the icon the view has. They stand with the pages, not with what does something. */
 const VIEWS: Record<string, IconName> = {
   home: "home", inbox: "inbox", captures: "inbox", journal: "journal", "journal-page": "journal", projects: "project", library: "library", tasks: "tasks", calendar: "calendar", tags: "tag",
-  collections: "filter", boards: "board", slides: "present", diagrams: "diagram", highlights: "highlight", references: "book", graph: "graph", chat: "chat", history: "history", review: "review", trash: "trash",
+  collections: "bookmark", boards: "board", slides: "present", diagrams: "diagram", highlights: "highlight", references: "book", graph: "graph", chat: "chat", history: "history", review: "review", trash: "trash",
 };
 
 export const isView = (command: Command): boolean => Object.hasOwn(VIEWS, command.id);

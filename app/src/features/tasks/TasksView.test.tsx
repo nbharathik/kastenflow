@@ -34,9 +34,10 @@ const shown = () => screen.queryAllByRole("checkbox", { name: /^Pick / }).map((b
 const task = (name: string) => screen.findByRole("checkbox", { name: `Pick ${name}` });
 const rowOf = (name: string) => screen.getByRole("checkbox", { name: `Pick ${name}` }).closest<HTMLElement>("[data-row]")!;
 const tab = (name: string) => fireEvent.pointerDown(screen.getByRole("tab", { name }), { button: 0 }) && fireEvent.click(screen.getByRole("tab", { name }));
-async function filterBy(filter: string, choice: string) {
+/** Picks a choice of a filter; null where the view has only one, whose choices open at once. */
+async function filterBy(filter: string | null, choice: string) {
   fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${filter}`) }));
+  if (filter) fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${filter}`) }));
   fireEvent.click(await screen.findByRole("option", { name: new RegExp(choice) }));
 }
 const text = async (path: string) => (await useWorkspace.getState().client!.read(path).catch(() => null))?.text ?? "";
@@ -83,7 +84,7 @@ describe("Tasks", () => {
     render(<Tasks />);
     await expect.poll(() => document.body.textContent).toContain("Weed the garden");
     await expect.poll(() => document.body.textContent).toContain("Book the hotel");
-    await act(async () => filterBy("Where", "Seaside trip"));
+    await filterBy(null, "Seaside trip");
     await expect.poll(() => document.body.textContent).not.toContain("Weed the garden");
     expect(document.body.textContent).toContain("Book the hotel");
   });

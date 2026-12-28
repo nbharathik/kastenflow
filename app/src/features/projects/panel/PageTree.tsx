@@ -8,7 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties
 
 import { droppedAt } from "../../../lib/drop";
 import type { NoteMeta } from "../../../lib/vault/types";
-import { openItems } from "../../../shell/open-menu";
+import { homeItem, linkItem, openEntries } from "../../../shell/open-menu";
 import { PointMenu } from "../../../shell/PointMenu";
 import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -176,10 +176,12 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
           y={menu.y}
           label={`More for ${titleOf(of.note)}`}
           items={[
+            ...openEntries(of.id),
+            "divider",
             { label: pinned(of.note) ? "Unpin" : "Pin to this overview", icon: <Icon name={pinned(of.note) ? "pin-off" : "pin"} className="size-4" />, onSelect: () => void togglePin(project, of.note) },
             { label: "Add a sub-page", icon: <Icon name="page-plus" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ parent: of.id }) },
-            "divider",
-            ...openItems(of.id),
+            ...linkItem(of.id),
+            ...homeItem(of.id),
           ]}
           onClose={() => setMenu(null)}
         />

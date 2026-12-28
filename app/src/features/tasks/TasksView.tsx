@@ -255,7 +255,7 @@ export function Tasks() {
 
   return (
     <ViewFrame title="Tasks" width="full" className="kasten-tasks" count={rows ? open : undefined} actions={[{ id: "new", label: "New", icon: "plus", keys: "C", text: true, onSelect: () => startNew(keys.state.current) }]}>
-      <div className="kasten-tasks-bar">
+      <div className="ui-tabrow kasten-tasks-bar">
         <Tabs label="Which tasks" value={tab} tabs={TASK_TABS} onChange={(next) => change({ tab: next, board: false })} />
         <span className="flex-1" />
         <FilterButton filters={filters} />

@@ -209,6 +209,33 @@ fn wiki_links_become_links_to_a_page_and_pictures_in_double_brackets_are_picture
     );
 }
 
+/// The words of a paragraph, as the slide shows them.
+fn said(markdown: &str) -> String {
+    let found = blocks(markdown);
+    let Block::Paragraph { runs } = &found[0] else {
+        panic!("words")
+    };
+    runs.iter().map(|r| r.t.as_str()).collect()
+}
+
+#[test]
+fn a_day_and_a_file_read_as_words_and_not_as_they_are_written() {
+    assert_eq!(
+        said("Order the tiles @2027-01-09 14:30, (@2026-12-30)."),
+        "Order the tiles Jan 9, 2027 14:30, (Dec 30, 2026)."
+    );
+    assert_eq!(said("Since [[2026-12-30]]."), "Since Dec 30, 2026.");
+    // An address, a longer word and what is no day stay as they are.
+    let same = "me@2027-01-09 @2027-13-09 @2027-01-091 @anna `@2027-01-09`";
+    assert_eq!(said(same), same.replace('`', ""));
+    assert_eq!(
+        said("See ![[projects/trip/whiteboards/Seaside plan.canvas]] here"),
+        "See Seaside plan here"
+    );
+    assert_eq!(said("[[papers/shannon.PDF#page=3]]"), "shannon");
+    assert_eq!(said("[[Plan#Risks]]"), "Plan \u{203a} Risks");
+}
+
 #[test]
 fn html_that_pages_hold_is_dropped_but_its_words_stay() {
     let found = blocks(

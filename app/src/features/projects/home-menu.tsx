@@ -22,13 +22,13 @@ const askToSaveSetup = (project: string | null) => import("./setups/request").th
 const openIn = (note: NoteMeta, where: ProjectPlace) => import("./panel/open").then((m) => m.openProjectIn(note, where));
 
 /** "Project overview", which opens where the setting says, and the four places it can be opened in. */
-export function overviewItems(note: NoteMeta): MenuEntry[] {
+export function overviewItems(note: NoteMeta): [open: MenuEntry, inPlace: MenuEntry] {
   const usual = usePrefs.getState().projectOverview;
   return [
     { label: "Project overview", icon: <Icon name="dashboard" className="size-4" />, onSelect: () => void openIn(note, usual) },
     {
       label: "Open overview in",
-      icon: <Icon name="open" className="size-4" />,
+      icon: <Icon name="layout" className="size-4" />,
       submenu: PROJECT_PLACES.map((where) => ({ label: PROJECT_PLACE_LABEL[where], checked: where === usual, onSelect: () => void openIn(note, where) })),
     },
   ];

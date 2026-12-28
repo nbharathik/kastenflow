@@ -198,7 +198,7 @@ describe("the collections place", () => {
     render(<CollectionsView />);
     await table();
     fireEvent.click(screen.getByRole("button", { name: "More about this collection" }));
-    const item = await screen.findByRole("menuitem", { name: "Move to trash" });
+    const item = await screen.findByRole("menuitem", { name: "Move to Trash" });
     await act(async () => fireEvent.click(item));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(async () => expect(await vault.collections()).toEqual([]));

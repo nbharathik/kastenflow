@@ -173,7 +173,7 @@ This list is made from the app's own.
 | `Shift+↑ ↓` | Pick a run |
 | `Ctrl+A` | Pick all in sight |
 | `Esc` | Let go of what is picked, then the page beside |
-| `Del` | Move to the trash |
+| `Del` | Move to Trash |
 | `F3` | In Search: the next hit, and with Shift the one before |
 
 ### Letters

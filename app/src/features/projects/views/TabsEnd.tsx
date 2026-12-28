@@ -39,8 +39,8 @@ export function TabsEnd({ project }: { project: NoteMeta }) {
   );
   return (
     <>
-      <ResumeWorkspace folder={folder} size="sm" />
-      <Menu label="New in this project" items={items()} buttonClass="ui-btn is-sm">
+      <ResumeWorkspace folder={folder} />
+      <Menu label="New in this project" items={items()} buttonClass="ui-btn is-primary">
         <Icon name="plus" className="size-3.5" />
         New
         <span className="sr-only"> in {titleOf(project)}</span>

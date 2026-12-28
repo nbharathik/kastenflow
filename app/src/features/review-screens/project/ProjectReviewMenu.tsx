@@ -17,21 +17,25 @@ import { refOfNote, type ProjectRef } from "./refs";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
-/** The items: pin the next task, see what changed since the last review, mark reviewed, review again later, clear the review day, new update. `onNext` opens the dialog that lists the tasks. */
-export function reviewItems(project: ProjectRef, onNext: () => void): (MenuItem | "divider")[] {
-  return [
-    { label: "Next action…", icon: icon("arrow-up-right"), onSelect: onNext },
-    ...(project.nextActionId ? [{ label: "Clear the next action", icon: icon("close"), onSelect: () => void setNextAction(project, null) }] : []),
-    "divider",
-    { label: "Review what changed…", icon: icon("history"), onSelect: () => useWorkspace.getState().go(projectReviewPlace(project.folder)) },
-    { label: "Mark reviewed today", icon: icon("calendar-check"), onSelect: () => void markReviewed(project) },
-    { label: "Reviewed; review again in a week", icon: icon("clock"), onSelect: () => void markReviewed(project, "week") },
-    { label: "Reviewed; review again in a month", icon: icon("clock"), onSelect: () => void markReviewed(project, "month") },
-    ...(project.reviewAfter ? [{ label: "Clear the review day", icon: icon("close"), onSelect: () => void clearReviewDay(project) }] : []),
-    "divider",
-    { label: "New update", icon: icon("compose"), onSelect: () => void newProjectUpdate(project) },
-  ];
-}
+/** The task to do next. `onNext` opens the dialog that lists the tasks. */
+export const nextItems = (project: ProjectRef, onNext: () => void): MenuItem[] => [
+  { label: "Next action…", icon: icon("pin"), onSelect: onNext },
+  ...(project.nextActionId ? [{ label: "Clear the next action", icon: icon("close"), onSelect: () => void setNextAction(project, null) }] : []),
+];
+
+/** What changed since the last review, that it was reviewed, and when to do it again. */
+export const reviewedItems = (project: ProjectRef): MenuItem[] => [
+  { label: "Review what changed…", icon: icon("history"), onSelect: () => useWorkspace.getState().go(projectReviewPlace(project.folder)) },
+  { label: "Mark reviewed today", icon: icon("calendar-check"), onSelect: () => void markReviewed(project) },
+  { label: "Reviewed; review again in a week", icon: icon("clock"), onSelect: () => void markReviewed(project, "week") },
+  { label: "Reviewed; review again in a month", icon: icon("clock"), onSelect: () => void markReviewed(project, "month") },
+  ...(project.reviewAfter ? [{ label: "Clear the review day", icon: icon("close"), onSelect: () => void clearReviewDay(project) }] : []),
+];
+
+export const updateItem = (project: ProjectRef): MenuItem => ({ label: "New update", icon: icon("compose"), onSelect: () => void newProjectUpdate(project) });
+
+/** All of them, for the button on the project's page. */
+export const reviewItems = (project: ProjectRef, onNext: () => void): (MenuItem | "divider")[] => [...nextItems(project, onNext), "divider", ...reviewedItems(project), "divider", updateItem(project)];
 
 /** "Review" on a project page and its overview: a button that names the last review and opens the actions. */
 export function ProjectReviewMenu({ project }: { project: Pick<NoteMeta, "path" | "title" | "props" | "project"> }) {

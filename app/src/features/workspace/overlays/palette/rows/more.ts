@@ -18,7 +18,7 @@ const FILTER = /(?:^|\s)-?(?:tag|project|type|before|after|on|created|updated|un
 
 export const everythingRows = (q: string): PaletteRow[] => [
   { key: "search", icon: lineIcon("search"), label: `Search everything for “${q}”`, hint: keyLabel(useKeys.getState().keymap, "search") || undefined, run: () => searchLibrary(q) },
-  { key: "collection", icon: lineIcon("filter"), label: `Save “${q}” as a collection…`, run: () => newCollectionFromQuery(q) },
+  { key: "collection", icon: lineIcon("bookmark"), label: `Save “${q}” as a collection…`, run: () => newCollectionFromQuery(q) },
 ];
 
 export const dayRow = (q: string): PaletteRow => ({ key: "day", icon: lineIcon("journal"), label: `Journal for ${q}`, run: (how) => void useWorkspace.getState().openJournal(q, how) });

@@ -178,7 +178,7 @@ export function SlidesHome() {
   return (
     <div className="flex min-h-full flex-col" onKeyDown={onKeyDown}>
       <DropDecks project={find.filters.project || null}>
-        <ViewFrame title="Slides" count={total || undefined} aside={newDeck} className="pb-6">
+        <ViewFrame title="Slides" count={total || undefined} aside={known !== "none" && list.length === 0 ? undefined : newDeck} className="pb-6">
           <div ref={box}>
             {problem !== null && known === "none" ? (
               <ErrorState title="The decks could not be read" message={problem} onRetry={() => void useDecks.getState().load()} />
@@ -186,7 +186,7 @@ export function SlidesHome() {
               <Loading when={known === "none"} label="Reading the decks" shape="cards">
                 {list.length === 0 ? (
                   <div className="sh-page">
-                    <EmptyState icon="present" title="No decks yet" action={{ label: "New deck", run: start, keys: "C" }} />
+                    <EmptyState icon="present" title="No decks yet" action={{ main: true, label: "New deck", run: start, keys: "C" }} />
                     {begin}
                     <KeptSlides />
                   </div>
@@ -257,8 +257,7 @@ export function SlidesHome() {
 function deedsFor(deck: DeckInfo, rename: () => void): DeckDeeds {
   const { client, trash } = useWorkspace.getState();
   return {
-    open: (how) => continueDeck(deck.path, how),
-    beside: () => openBeside([deck.path]),
+    open: (how) => continueDeck(deck.path, how === "full" ? "here" : how),
     notes: () => void openDeckNotes(deck.path, deck.title).catch(failed),
     star: () => usePrefs.getState().toggleFavourite(deck.path),
     rename,

@@ -136,7 +136,7 @@ describe("a chat's name and header", () => {
     const name = within(screen.getByRole("banner")).getByRole("button", { name: "What is a vector clock?" });
     fireEvent.click(name);
     const panel = screen.getByRole("dialog", { name: "Chats" });
-    const search = within(panel).getByRole("combobox", { name: "Search chats" });
+    const search = within(panel).getByRole("combobox", { name: "Find a chat" });
     expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: "stay" } });
     fireEvent.keyDown(search, { key: "Enter" });
@@ -159,7 +159,7 @@ describe("finding a chat", () => {
     const [a, b, c] = [thread("Clocks", "What is a vector clock?"), thread("Trip", "Where do we stay in Lisbon?"), thread("Budget", "How much is the train?")];
     useChat.setState({ threads: { [a.id]: a, [b.id]: b, [c.id]: c }, order: [a.id, b.id, c.id], active: a.id });
     render(<ThreadList active={a.id} />);
-    const search = screen.getByRole("combobox", { name: "Search chats" });
+    const search = screen.getByRole("combobox", { name: "Find a chat" });
     const names = () => [...document.querySelectorAll(".ui-row .ui-row-title")].map((el) => el.textContent);
     expect(names()).toHaveLength(3);
 

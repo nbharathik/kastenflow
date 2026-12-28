@@ -43,7 +43,7 @@ function useNear() {
 
 function Thing({ thing, near, tab, now }: { thing: RecentThing; near: boolean; tab: boolean; now: number }) {
   const cover = useWorkspace((s) => (FILES[thing.kind] ? null : (noteAt(s.notes, thing.path)?.cover ?? null)));
-  const words = useWorkspace((s) => (FILES[thing.kind] ? "" : readable(noteAt(s.notes, thing.path)?.excerpt ?? "")));
+  const words = useWorkspace((s) => (FILES[thing.kind] ? "" : readable(noteAt(s.notes, thing.path)?.excerpt ?? "", true)));
   const icon = FILES[thing.kind] ?? iconOf(thing);
   const title = titleOf(thing);
   return (

@@ -7,8 +7,9 @@
 import { useEffect, useMemo } from "react";
 
 import { Button } from "../../ui/Button";
+import { PickAction, PickBar } from "../../ui/PickBar";
 import { EmptyState } from "../../ui/States";
-import { Icon } from "../../ui/Icon";
+import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
 import { ErrorLine } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -16,6 +17,7 @@ import { useSources } from "../sources/store";
 import { openCompare } from "../sources/compare/compare-state";
 import { usePlaceState } from "../workspace/place-state";
 import { openAddPaper } from "./add-state";
+import { copyText } from "./copy";
 import { ReferencePanel } from "./ReferencePanel";
 import { RefTable, type Order } from "./RefTable";
 import { useReferenceRequests } from "./requests";
@@ -96,7 +98,6 @@ export function ReferencesView() {
       count={bib ? rows.length : undefined}
       aside={bib ? (externalCount > 0 ? `${managedCount} managed, ${externalCount} from other files` : undefined) : error ? undefined : "Reading your bibliography…"}
       actions={[
-        { id: "compare", label: `Compare${pickedRows.length >= 2 ? ` ${pickedRows.length}` : ""}…`, icon: "compose", disabled: pickedRows.length < 2, onSelect: () => openCompare({ keys: pickedRows.map((r) => r.key) }) },
         // An empty list says it in the middle.
         ...(bib && rows.length === 0 ? [] : [{ id: "add", label: "Add a paper…", icon: "plus" as const, text: true, onSelect: add }]),
       ]}
@@ -114,35 +115,30 @@ export function ReferencesView() {
 
         {/* There while the bibliography is read, so the table does not come in above it and then move down. */}
         {(bib ? rows.length > 0 : !error) && (
-          <div className="flex flex-wrap items-center gap-3 px-6 py-3">
-            <div className="relative min-w-48 max-w-sm flex-1">
-              <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input type="search" aria-label="Search references" placeholder="Search key, author, year, title, DOI" className="ui-field pl-8" value={query} onChange={(event) => setQuery(event.target.value)} />
-            </div>
+          <div className="ui-tools mx-(--gutter) mt-4">
+            <SearchField value={query} onChange={setQuery} placeholder="Find a reference" main input={{ "aria-description": "By key, author, year, title or DOI" }} />
             <Segmented<RowFilter> label="Filter references" value={filter} choices={FILTERS} onChange={setFilter} />
-            <span className="text-12 text-muted" role="status">
+            <span role="status">
               {shown.length === rows.length ? "" : `${shown.length} shown`}
-              {ticked.size > 0 ? `${shown.length === rows.length ? "" : ", "}${ticked.size} ticked` : ""}
             </span>
           </div>
         )}
 
-        <div className="@container min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
+        <div className="@container min-h-0 flex-1 overflow-auto px-(--gutter) pb-6" data-keep-scroll="references">
           {bib && rows.length === 0 ? (
             <Empty />
           ) : bib && shown.length === 0 ? (
-            <div className="m-auto mt-16 max-w-sm text-center">
-              <p className="text-14 font-medium">No reference matches.</p>
-              <Button
-                className="mt-3"
-                onClick={() => {
+            <EmptyState
+              icon="search"
+              title="No reference matches"
+              action={{
+                label: "Clear search and filters",
+                run: () => {
                   setQuery("");
                   setFilter("all");
-                }}
-              >
-                Clear the search and filter
-              </Button>
-            </div>
+                },
+              }}
+            />
           ) : (
             bib && (
               <>
@@ -155,6 +151,10 @@ export function ReferencesView() {
               </>
             )
           )}
+          <PickBar label="Picked references" count={pickedRows.length} total={shown.length} onPickAll={() => tickAll(true)} onClear={() => tickAll(false)}>
+            <PickAction label="Compare" icon="table" disabled={pickedRows.length < 2} onPress={() => openCompare({ keys: pickedRows.map((r) => r.key) })} />
+            <PickAction label="Copy to cite" icon="copy" onPress={() => void copyText(`[${pickedRows.map((r) => `@${r.key}`).join("; ")}]`, pickedRows.length === 1 ? "Copied the reference" : `Copied ${pickedRows.length} references`)} />
+          </PickBar>
         </div>
       </div>
 
@@ -165,5 +165,5 @@ export function ReferencesView() {
 }
 
 function Empty() {
-  return <EmptyState icon="book" title="Keep the papers you cite here." text="Paste a BibTeX entry, a citation, a DOI or an arXiv number. It is read on this computer; nothing is looked up online." action={{ label: "Add a paper…", run: () => openAddPaper() }} />;
+  return <EmptyState icon="book" title="Keep the papers you cite here" text="Paste a BibTeX entry, a citation, a DOI or an arXiv number. It is read on this computer; nothing is looked up online." action={{ main: true, label: "Add a paper…", run: () => openAddPaper() }} />;
 }

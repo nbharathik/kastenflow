@@ -11,7 +11,7 @@ import { openSettingsAt } from "../features/workspace/views/settings/jump";
 import { Icon } from "../ui/Icon";
 import { placeOfNav, showsNav, type NavItem } from "./nav";
 import type { NavPins } from "./nav-pins";
-import { openItems } from "./open-menu";
+import { openEntries } from "./open-menu";
 import { PointMenu } from "./PointMenu";
 
 /** Whether `id` is the view in the focused tab; a page in the journal folder is the journal, and a project's journal is the project. */
@@ -55,7 +55,7 @@ export function useNavMenu(pins: NavPins): { onMenu(event: MouseEvent, item: Vie
         label={`${at.item.label} options`}
         onClose={close}
         items={[
-          ...openItems(placeOfNav(id)),
+          ...openEntries(placeOfNav(id)),
           ...(id === "home" ? [] : ["divider" as const, pinned
             ? { label: "Unpin from the sidebar", icon: <Icon name="pin-off" className="size-4" />, onSelect: () => pins.unpin(id) }
             : { label: "Pin to the sidebar", icon: <Icon name="pin" className="size-4" />, onSelect: () => pins.pin(id) }]),

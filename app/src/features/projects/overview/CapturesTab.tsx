@@ -11,7 +11,7 @@ import { Button } from "../../../ui/Button";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { openMenuHandlers } from "../../../shell/open-menu";
 import { putAllBack } from "../../library/bulk";
-import { iconOf, titleOf } from "../../workspace/names";
+import { iconOf, startOf, titleOf } from "../../workspace/names";
 import { spotOf, type Spot } from "../../workspace/placing";
 import { howFromView, useWorkspace } from "../../workspace/store";
 import { CAPTURE_TAG, capturesOf } from "./items";
@@ -96,7 +96,7 @@ function Capture({ note, action }: { note: NoteMeta; action?: ReactNode }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-14">{titleOf(note)}</span>
-          {note.excerpt && <span className="block truncate text-13 text-muted">{note.excerpt}</span>}
+          {note.excerpt && <span className="block truncate text-13 text-muted">{startOf(note)}</span>}
         </span>
         <span className="shrink-0 text-12 text-muted">{relativeTime(note.modified)}</span>
       </button>

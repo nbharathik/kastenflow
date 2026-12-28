@@ -1,4 +1,4 @@
-// "Opens in" writes one key of one file. What pages inside say for themselves
+// "Always open in" writes one key of one file. What pages inside say for themselves
 // is cleared only when that is asked, all of it with one Undo.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

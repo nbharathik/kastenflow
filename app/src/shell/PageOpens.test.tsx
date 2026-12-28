@@ -46,10 +46,10 @@ afterEach(() => {
   usePageLayouts.setState({ of: new Map() });
 });
 
-describe("Opens in", () => {
+describe("Always open in", () => {
   it("offers what is above and the five ways, ticking the one in force", () => {
     show();
-    expect(screen.getByRole("menu", { name: "Opens in" })).toBeTruthy();
+    expect(screen.getByRole("menu", { name: "Always open in" })).toBeTruthy();
     expect(labels()).toEqual([
       ["Same as above: Full page", "true"],
       ["Full page", "false"],
@@ -132,8 +132,8 @@ describe("Opens in", () => {
       await vaultWith({ project: "right" });
       render(<Menu label="Row" items={items}>…</Menu>);
       fireEvent.click(screen.getByRole("button", { name: "Row" }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Opens in" }));
-      expect(within(screen.getByRole("menu", { name: "Opens in" })).getByRole("menuitemcheckbox", { name: "Same as above: To the right, from ToolBIM" }).getAttribute("aria-checked")).toBe("true");
+      fireEvent.click(screen.getByRole("menuitem", { name: "Always open in" }));
+      expect(within(screen.getByRole("menu", { name: "Always open in" })).getByRole("menuitemcheckbox", { name: "Same as above: To the right, from ToolBIM" }).getAttribute("aria-checked")).toBe("true");
       cleanup();
       await vaultWith();
     }

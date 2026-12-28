@@ -26,7 +26,7 @@ function Pinned({ scope, paths }: { scope: PinScope; paths: string[] }) {
   const shown = paths.map((path) => collectionAt(list, path)).filter((c): c is Collection => c !== undefined && !c.problem);
   if (shown.length === 0) return null;
   return (
-    <DashCard title="Collections" icon="filter" count={shown.length}>
+    <DashCard title="Collections" icon="bookmark" count={shown.length}>
       <ul className="space-y-1" aria-label="Pinned collections">
         {shown.map((collection) => (
           <li key={collection.path}>

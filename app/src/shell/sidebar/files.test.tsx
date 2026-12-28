@@ -155,7 +155,7 @@ describe("whiteboards in the sidebar", () => {
 
   it("starts a whiteboard in a project from its menu", async () => {
     await renderShell();
-    await choose("Demo project", "New whiteboard here");
+    await choose("Demo project", "Add a whiteboard");
     expect(useWorkspace.getState().place).toEqual({ view: "boards" });
     const form = await screen.findByRole("form", { name: "New whiteboard" });
     expect((within(form).getByRole("combobox", { name: "Project" }) as HTMLSelectElement).value).toBe("demo");

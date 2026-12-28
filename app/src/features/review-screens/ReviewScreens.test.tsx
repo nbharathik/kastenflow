@@ -266,7 +266,7 @@ describe("the review of a project", () => {
 
   it("says so when the project is gone", async () => {
     await open("project:nowhere");
-    expect(screen.getByText("This project is no longer here.")).toBeTruthy();
+    expect(screen.getByText("This project is no longer here")).toBeTruthy();
   });
 
   it("names its tab, and stays open in a saved window only while there is such a project", async () => {

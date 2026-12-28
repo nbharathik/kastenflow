@@ -66,7 +66,7 @@ export function AnimationShelf({ query, onClear }: { query: string; onClear(): v
         ? { label: "Open where it is used", icon: icon("arrow-up-right"), submenu: places.map((place) => ({ id: place.path, label: place.title, onSelect: () => openPlace(place) })) }
         : { label: "Open where it is used", icon: icon("arrow-up-right"), disabled: places.length === 0, hint: uses && places.length === 0 ? "Not used yet" : undefined, onSelect: () => places[0] && openPlace(places[0]) };
     return [
-      { label: "Open", icon: icon("open"), onSelect: () => openAnimationPanel(path) },
+      { label: "Open", icon: icon("expand"), onSelect: () => openAnimationPanel(path) },
       where,
       { label: "Ask for a change…", icon: icon("sparkle"), onSelect: () => askForAnimation({ from: path }) },
       "divider",
@@ -74,13 +74,13 @@ export function AnimationShelf({ query, onClear }: { query: string; onClear(): v
       { label: "Copy link", icon: icon("link"), onSelect: () => void copyLink(path, title) },
       { label: "Make a copy", icon: icon("copy"), onSelect: () => void copyAnimation(path, title) },
       "divider",
-      { label: "Move to trash", icon: icon("trash"), danger: true, onSelect: () => trash(path) },
+      { label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => trash(path) },
     ];
   };
 
   if (!list) return problem ? <ErrorState title="The animations could not be read" message={problem} onRetry={again} /> : null;
   if (list.length === 0) return <EmptyState icon="image" title="No animations yet" text="An animation is a picture that moves and that you can touch. Pages, decks and whiteboards can show it." action={{ label: "Choose one", run: () => openAnimationGallery() }} />;
-  if (shown.length === 0) return <EmptyState icon="search" title="No animation matches" action={{ label: "Clear the search", run: onClear }} />;
+  if (shown.length === 0) return <EmptyState icon="search" title="No animation matches" action={{ label: "Clear search", run: onClear }} />;
   const beside = peek === null ? undefined : byPath.get(peek);
   return (
     <div ref={box} className="kasten-animation-shelf">

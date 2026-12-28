@@ -37,7 +37,7 @@ describe("the animations in the Library", () => {
     await screen.findByText("Wave");
     expect(screen.queryByText("Ball")).toBeNull();
     rerender(<AnimationShelf query="zebra" onClear={clear} />);
-    fireEvent.click(screen.getByRole("button", { name: "Clear the search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(clear).toHaveBeenCalled();
   });
 

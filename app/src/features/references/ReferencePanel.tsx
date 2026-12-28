@@ -141,7 +141,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
             Copy [@{entry.key}]
           </Button>
           {row.pdf && (
-            <Button size="sm" icon="open" onClick={() => useWorkspace.getState().go({ view: "highlights", path: row.pdf! }, "tab")}>
+            <Button size="sm" icon="external" onClick={() => useWorkspace.getState().go({ view: "highlights", path: row.pdf! }, "tab")}>
               Open the PDF
             </Button>
           )}

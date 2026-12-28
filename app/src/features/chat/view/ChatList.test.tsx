@@ -16,7 +16,7 @@ import { ChatList } from "./ChatList";
 let chat: Scripted;
 const store = () => useChat.getState();
 const names = () => [...document.querySelectorAll(".ui-row .ui-row-title")].map((el) => el.textContent);
-const search = () => screen.getByRole("combobox", { name: "Search chats" });
+const search = () => screen.getByRole("combobox", { name: "Find a chat" });
 
 const summary = (id: string, title: string, over: Partial<ThreadSummary> = {}): ThreadSummary => ({ id, title, updated: 1_700_000_000_000, status: "idle", provider: "Claude", model: "m", ...over });
 

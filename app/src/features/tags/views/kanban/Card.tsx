@@ -12,7 +12,7 @@ import { Icon } from "../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../../../ui/Row";
 import { useListState } from "../../../../ui/useListKeys";
-import { iconOf, titleOf } from "../../../workspace/names";
+import { iconOf, startOf, titleOf } from "../../../workspace/names";
 import { ParentChip } from "../../sub-items";
 import { useCover } from "../cover";
 import { PageActionsButtons } from "../list/PageRow";
@@ -39,7 +39,7 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
   const title = titleOf(note);
   const tone = toneOf(note, colorBy);
   const cover = useCover(note, preview === "cover");
-  const words = preview === "text" && note.excerpt !== title ? note.excerpt : "";
+  const words = preview === "text" && note.excerpt !== title ? startOf(note) : "";
   const shown = defs.filter((def) => hasValue(note, def));
   return (
     <div className="kasten-kanban-slot" data-flip={path}>

@@ -178,7 +178,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
     { label: "Keep as a page", hint: "P", onSelect: () => act("page", paths) },
     { label: "Write into today's journal", hint: "Y", onSelect: () => act("journal", paths) },
     { label: "Come back later…", hint: "D", onSelect: () => act("later", paths) },
-    { label: "Move to the trash", hint: "Del", danger: true, onSelect: () => act("trash", paths) },
+    { label: "Move to Trash", hint: "Del", danger: true, onSelect: () => act("trash", paths) },
     "divider",
     ...moreFor(paths),
   ];
@@ -280,7 +280,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
       {confirm && (
         <ConfirmDialog
           title={`Move ${confirm.length.toLocaleString()} items to the trash?`}
-          confirm="Move to trash"
+          confirm="Move to Trash"
           danger
           alert
           onConfirm={() => {

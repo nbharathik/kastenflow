@@ -44,11 +44,13 @@ const Choices = laterPart(() => import("./FilterChoices").then((m) => m.FilterCh
 /** One choice and nothing else: on or off. */
 const isSwitch = (filter: FilterDef) => filter.options.length === 1 && !filter.more && !filter.list;
 
-/** The button, an icon without words, for the pane's row or a bar: opens a menu of the filters, then of one filter's choices. */
+/** The button, an icon without words, for the pane's row or a bar: opens a menu of the filters, then of one filter's choices. A view with one filter has its choices at once. */
 export function FilterButton({ filters, label = "Filter" }: { filters: readonly FilterDef[]; label?: string }) {
   /** Nothing, the menu of filters, or the filter whose choices are open. */
   const [open, setOpen] = useState<null | "menu" | { id: string }>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const only = filters.length === 1 && !isSwitch(filters[0]!) ? { id: filters[0]!.id } : null;
+  const first = only ?? "menu";
   const on = filters.filter((f) => f.value !== null).length;
   const picking = open !== null && open !== "menu" ? filters.find((f) => f.id === open.id) : undefined;
   const items = filters.map((filter): MenuEntry => {
@@ -67,20 +69,20 @@ export function FilterButton({ filters, label = "Filter" }: { filters: readonly 
         icon="filter"
         label={label}
         data-filter-button=""
-        aria-haspopup="menu"
+        aria-haspopup={only ? "listbox" : "menu"}
         aria-expanded={open !== null}
         aria-description={on > 0 ? `${on} on` : undefined}
-        onClick={() => setOpen((was) => (was === null ? "menu" : null))}
+        onClick={() => setOpen((was) => (was === null ? first : null))}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" || open !== null) return;
           event.preventDefault();
-          setOpen("menu");
+          setOpen(first);
         }}
       />
       {open === "menu" && <FloatingMenu label={label} items={items} at="left" anchor={button} firstFocused={byKeyboard()} onClose={() => setOpen(null)} />}
       {picking && (
         // Escape goes back one step, to the filters; a press outside closes it all.
-        <Choices filter={picking} anchor={button} onDone={() => setOpen(null)} onClose={() => setOpen(byKeyboard() ? "menu" : null)} />
+        <Choices filter={picking} anchor={button} onDone={() => setOpen(null)} onClose={() => setOpen(byKeyboard() && !only ? "menu" : null)} />
       )}
     </>
   );
@@ -106,6 +108,29 @@ export function FilterChips({ filters, onClearAll }: { filters: readonly FilterD
         Clear
       </button>
     </div>
+  );
+}
+
+/** One filter that is on, for a view whose filters stand in a menu of its own: looks as the chips above, with only its words and an ×. */
+export function FilterTag({ label, mark, onRemove }: { label: string; mark?: ReactNode; onRemove(): void }) {
+  return (
+    <span className="ui-filter" data-item="">
+      <span className="ui-filter-body">
+        {mark}
+        <span className="ui-filter-value" title={label}>
+          {label}
+        </span>
+      </span>
+      <RemoveFilter what={label} onPress={onRemove} />
+    </span>
+  );
+}
+
+function RemoveFilter({ what, onPress }: { what: string; onPress(): void }) {
+  return (
+    <button type="button" data-next="" className="ui-filter-x" aria-label={`Remove filter: ${what}`} title="Remove filter" onClick={onPress}>
+      <Icon name="close" className="size-3" />
+    </button>
   );
 }
 
@@ -140,9 +165,7 @@ function FilterChip({ filter, onClear }: { filter: FilterDef; onClear(): void })
           <span className="ui-filter-value">{filter.value}</span>
         </button>
       )}
-      <button type="button" data-next="" className="ui-filter-x" aria-label={`Remove filter: ${isSwitch(filter) ? filter.value : filter.label}`} title="Remove filter" onClick={onClear}>
-        <Icon name="close" className="size-3" />
-      </button>
+      <RemoveFilter what={(isSwitch(filter) && filter.value) || filter.label} onPress={onClear} />
       {open && <Choices filter={filter} anchor={button} onDone={close} onClose={close} />}
     </span>
   );

@@ -24,7 +24,7 @@ export function crossTo(root: HTMLElement, from: Element, by: 1 | -1): boolean {
   const at = sections.findIndex((s) => s.contains(from));
   const to = at < 0 ? (by === 1 ? 0 : -1) : at + by;
   if (to < 0) {
-    const field = root.querySelector<HTMLInputElement>("[data-find] input");
+    const field = root.querySelector<HTMLInputElement>(".ui-search.is-main input");
     field?.focus();
     return field !== null;
   }

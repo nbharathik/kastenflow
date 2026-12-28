@@ -1,15 +1,20 @@
 // A diagram in the editor: the frame while the editor is installed, the
 // picture and the offer while it is not, and how the diagram stands beside its
-// title.
+// title, or in the row above it in a tab.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TopBar } from "../../shell/TopBar";
+import { TabContext } from "../workspace/pane-context";
 import { contentHash } from "../workspace/preview/vault-text";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { DiagramEditor, statusWords } from "./DiagramEditor";
+import { derive } from "../workspace/store-layout";
+import { initialLayout } from "../workspace/tabs";
+import { DiagramEditor } from "./DiagramEditor";
+import { statusWords } from "./DiagramTop";
 import { DiagramView } from "./DiagramView";
 import { setEditorBackend, useDiagramEditor, type EditorInfo } from "./editor";
 import { useDiagramHost } from "./host-store";
@@ -199,6 +204,48 @@ describe("with the editor installed", () => {
     expect(onOpenInTab).toHaveBeenCalledWith(path);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("in a tab", () => {
+  it("has its one name, its star, Draw with AI and one menu in the row above it, and is quiet while it is saved", async () => {
+    await setup(INSTALLED);
+    useWorkspace.setState(derive(initialLayout({ view: "plugin:diagrams", path })));
+    const pane = useWorkspace.getState().layout.panes[0]!;
+    const tab = pane.tabs[0]!.id;
+    const view = render(
+      <>
+        <TopBar pane={pane} />
+        <TabContext value={tab}>
+          <DiagramEditor path={path} />
+        </TabContext>
+      </>,
+    );
+    const frame = await waitFor(() => view.container.querySelector("iframe") ?? Promise.reject(new Error("no frame yet")));
+    await act(async () => {});
+    const row = within(screen.getByRole("banner"));
+    expect([...row.getByRole("navigation", { name: "Where you are" }).querySelectorAll(".ui-panebar-name")].map((name) => name.textContent)).toEqual(["Diagrams", "Flow"]);
+    // Nothing of it stands a second time over the editor.
+    expect(screen.queryByRole("button", { name: "Export or copy Flow" })).toBeNull();
+    const buttons = row.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(buttons.slice(buttons.indexOf("Add to Favourites"))).toEqual(["Add to Favourites", "Draw with AI", "More"]);
+
+    const status = row.getByRole("status");
+    say({ event: "init" }, frame.contentWindow);
+    expect(status.textContent).toBe("Starting the editor…");
+    say({ event: "load" }, frame.contentWindow);
+    expect(status.textContent).toBe("");
+    fireEvent.click(row.getByRole("button", { name: "More" }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.querySelector("[data-menu-label]")?.textContent);
+    expect(items).toEqual(["Open in", "Check diagram", "Tidy", "Rename…", "Duplicate", "Copy embed for a page", "Export as SVG", "Export as PNG", "Copy as image", "Hide from AI", "Move to Trash"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+
+    const read = await vault.diagram(path);
+    say({ event: "save", xml: withBox(read.xml), exit: false }, frame.contentWindow);
+    // Saved within the second: not a word about it.
+    expect(status.textContent).toBe("");
+    await waitFor(async () => expect((await vault.diagram(path)).xml).toContain('value="Box"'));
+    expect(status.textContent).toBe("");
   });
 });
 

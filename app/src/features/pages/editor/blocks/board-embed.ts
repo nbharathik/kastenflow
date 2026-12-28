@@ -18,6 +18,8 @@ import { embedTool } from "./embed-tools";
 
 /** The key presses on the grip that make the embed taller or shorter, in pixels. */
 const STEP = 40;
+/** The menus and panels a board opens are drawn over the window, and are part of it all the same. */
+const ITS_OWN = "[role='menu'], [role='dialog'], .kasten-board-layer";
 
 export class BoardEmbed {
   private readonly body: HTMLElement;
@@ -27,7 +29,8 @@ export class BoardEmbed {
   private mounted: { path: string; unmount: () => void } | null = null;
   private path: string | null = null;
   private readonly outside = (event: PointerEvent) => {
-    if (!this.dom.contains(event.target as Node)) this.setActive(false);
+    const target = event.target as Element;
+    if (!this.dom.contains(target) && !target.closest?.(ITS_OWN)) this.setActive(false);
   };
 
   constructor(

@@ -10,6 +10,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { dateOf, isoDay, nearDay } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import type { SkillKind } from "../../lib/vault/project-types";
+import { openEntries } from "../../shell/open-menu";
 import { PointMenu } from "../../shell/PointMenu";
 import { selectEntry } from "../../shell/select-entry";
 import type { MenuEntry } from "../../shell/Menu";
@@ -155,10 +156,9 @@ export function SkillsView() {
   const field = useListField(keys, "grid");
 
   const menuFor = (skill: Skill): MenuEntry[] => [
-    { label: "Open", icon: icon("open"), onSelect: () => useWorkspace.getState().openPath(skill.path) },
-    { label: "Open beside", icon: icon("peek-side"), onSelect: () => usePeek.getState().open(skill.path, "side") },
-    { label: skill.on ? "Try it" : "Switch on and try it", icon: icon("chat"), onSelect: () => void trySkill(skill.path) },
+    ...openEntries(skill.path),
     "divider",
+    { label: skill.on ? "Try it" : "Switch on and try it", icon: icon("chat"), onSelect: () => void trySkill(skill.path) },
     selectEntry(keys, skill.path),
     { label: skill.on ? "Switch off" : "Switch on", icon: icon("check"), onSelect: () => void switchSkills([skill.path], !skill.on) },
     {
@@ -180,17 +180,21 @@ export function SkillsView() {
     <ViewFrame
       title="Skills"
       count={all.length || undefined}
-      actions={[
-        { id: "new", label: "New skill", icon: "plus", text: true, onSelect: () => askSkill({ what: "write" }) },
-        { id: "ready", label: "Ready ones", icon: "gallery", onSelect: () => askSkill({ what: "ready" }) },
-      ]}
+      actions={
+        all.length === 0
+          ? []
+          : [
+              { id: "ready", label: "Ready ones", icon: "gallery", onSelect: () => askSkill({ what: "ready" }) },
+              { id: "new", label: "New skill", icon: "plus", text: true, keys: "C", onSelect: () => askSkill({ what: "write" }) },
+            ]
+      }
     >
       {all.length === 0 ? (
         <FirstSkills />
       ) : (
         <>
-          <div ref={tools} className="kasten-skills-bar">
-            <SearchField value={query} onChange={setQuery} placeholder="Filter skills" input={field} />
+          <div ref={tools} className="ui-tools">
+            <SearchField value={query} onChange={setQuery} placeholder="Find a skill" main input={field} />
             <Segmented label="What they are for" value={place} choices={FILTERS} onChange={setPlace} />
           </div>
           {shown.length === 0 && filtered ? (

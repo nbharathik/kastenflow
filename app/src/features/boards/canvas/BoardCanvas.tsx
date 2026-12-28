@@ -17,7 +17,7 @@ import { useShell } from "../../../lib/store";
 import { useKept } from "../../../lib/use-kept";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Wait } from "../../../ui/Wait";
-import { usePaneId } from "../../workspace/pane-context";
+import { PEEK_TAB, usePaneId, useTabId } from "../../workspace/pane-context";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { untouched } from "../../workspace/undo";
@@ -64,7 +64,9 @@ export function boardDeps(client: VaultClient, at: string): BoardDeps {
 /** An open board's canvas. `embedded`: it is shown inside a page. */
 export function BoardView({ board, embedded = false }: { board: BoardController; embedded?: boolean }) {
   const pane = usePaneId();
-  const listed = useShell((s) => !embedded && s.panels.includes(pane));
+  // The panel is the pane's: a board in a peek has none.
+  const peeked = useTabId() === PEEK_TAB;
+  const listed = useShell((s) => !embedded && !peeked && s.panels.includes(pane));
   return (
     <BoardContext.Provider value={board}>
       {embedded ? (

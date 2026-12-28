@@ -3,13 +3,11 @@
 
 import { startNewBoard } from "../../features/boards/store";
 import { hiddenItem } from "../../features/hidden-from-ai/switch";
-import { organiseItems } from "../../features/organise/menu";
 import { publishItem } from "../../features/publish/request";
-import { backItem } from "../../features/projects/back/request";
-import { askToExport } from "../../features/projects/export/request";
-import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
+import { overviewItems } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
 import { movePageToTrash } from "../../features/projects/trash/request";
+import { wholeProjectItem } from "../../features/projects/whole-menu";
 import { startNewDeck } from "../../features/slides/store";
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { titleOf } from "../../features/workspace/names";
@@ -26,7 +24,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
 import { favouriteItem } from "../favourite-item";
 import type { MenuEntry, MenuItem } from "../menu-types";
-import { openItems } from "../open-menu";
+import { homeItem, linkItem, openEntries } from "../open-menu";
 import { selectItem } from "../select-entry";
 import { opensEntry } from "../PageOpens";
 import { showOverviewTab } from "../../features/projects/overview/overview-tab";
@@ -71,23 +69,18 @@ export function stepProject(shown: readonly string[], key: string, step: -1 | 1)
   return at >= 0 && at + step >= start && at + step <= end && moveProject(shown, at, at + step);
 }
 
-function projectItems(note: NoteMeta, row: SideRow, { projects: listed }: MenuAround): MenuEntry[] {
-  if (row.quiet) return ["divider", { label: "Unarchive", icon: icon("undo"), onSelect: () => void setArchived(note, false) }];
+const stepUp = (move: () => void): MenuItem => ({ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: move });
+const stepDown = (move: () => void): MenuItem => ({ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: move });
+
+/** Pinning a listed project, and its place in the list. */
+function projectPlace(note: NoteMeta, row: SideRow, { projects: listed }: MenuAround): MenuEntry[] {
   const key = projectKey(note);
   const at = listed.indexOf(key);
   const { start, end } = groupOf(listed, usePrefs.getState().pinnedProjects, at);
   return [
-    "divider",
-    { label: row.pinned ? "Unpin" : "Pin to top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
-    ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(listed, key, -1) }] : []),
-    ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(listed, key, 1) }] : []),
-    ...organiseItems(note),
-    talkItem(note),
-    homeItem(note),
-    ...backItem(note.project),
-    { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
-    saveSetupItem(note.project),
-    { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) },
+    { label: row.pinned ? "Unpin" : "Pin to the top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
+    ...(at > start ? [stepUp(() => void stepProject(listed, key, -1))] : []),
+    ...(at >= 0 && at < end ? [stepDown(() => void stepProject(listed, key, 1))] : []),
   ];
 }
 
@@ -101,23 +94,28 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
   const beside = siblingsOf(notes, note)?.list ?? [];
   const at = beside.findIndex((n) => n.path === path);
   const holder = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
+  // Its row in the list of projects, not one it has under Favourites or Recent.
+  const listed = project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent";
+  const shared = [publishItem(note, icon("globe")), hiddenItem(path, titleOf(note))];
+  const [overview, overviewIn] = overviewItems(note);
   return [
-    selectItem(around.picked, around.pick),
+    ...openEntries(path),
+    opensEntry(note),
+    ...(project ? [overview] : []),
     "divider",
+    selectItem(around.picked, around.pick),
     favouriteItem(path),
     ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
-    "divider",
-    ...openItems(path),
-    opensEntry(note),
-    publishItem(note, icon("globe")),
+    ...(listed && !row.quiet ? projectPlace(note, row, around) : []),
+    ...(at > 0 ? [stepUp(() => void moveStep(path, -1))] : []),
+    ...(at >= 0 && at < beside.length - 1 ? [stepDown(() => void moveStep(path, 1))] : []),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
     ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
     ...(project
       ? [
-          { label: "New whiteboard here", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
-          { label: "New deck here", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
-          ...overviewItems(note),
+          { label: "Add a whiteboard", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
+          { label: "Add a deck", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
         ]
       : []),
     ...(movable(note)
@@ -126,11 +124,13 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
           { label: "Move to…", icon: icon("move-to"), onSelect: () => useShell.getState().setMoving(path) },
         ]
       : []),
-    ...(at > 0 ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void moveStep(path, -1) }] : []),
-    ...(at >= 0 && at < beside.length - 1 ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void moveStep(path, 1) }] : []),
-    hiddenItem(path, titleOf(note)),
     ...(holder?.kind === "page" && holder.path !== path ? [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void nestNote(path, null) }] : []),
-    ...(project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent" ? projectItems(note, row, around) : []),
+    "divider",
+    ...linkItem(path),
+    ...homeItem(path),
+    ...(listed && !row.quiet ? [wholeProjectItem(note, [overviewIn, ...shared]), { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) }] : []),
+    ...(listed && row.quiet ? [{ label: "Unarchive project", icon: icon("undo"), onSelect: () => void setArchived(note, false) }] : []),
+    ...(listed && !row.quiet ? [] : shared),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }
@@ -158,6 +158,8 @@ function withCommands(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
     if (entry === "divider") return entry;
     if ("foot" in entry) return { foot: entry.foot.map(named) };
+    // Some lists are worked out when they open.
+    if ("submenu" in entry) return { ...entry, get submenu() { return withCommands(entry.submenu); } };
     return "onSelect" in entry ? named(entry) : entry;
   });
 }
@@ -178,22 +180,20 @@ function entriesOf(row: SideRow, around: MenuAround): MenuEntry[] {
     const places: MenuEntry[] = others.map((p) => ({ id: p.project!, label: titleOf(p), title: titleOf(p), icon: icon("folder"), onSelect: () => moveFile(path, p.project!) }));
     if (mine) places.push(...(places.length > 0 ? ["divider" as const] : []), { id: "", label: "Not in a project", icon: icon("page"), onSelect: () => moveFile(path, null) });
     return [
+      ...openEntries(path),
+      "divider",
       favouriteItem(path),
-      "divider",
-      ...openItems(path),
-      "divider",
       { label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename },
       { label: "Duplicate", icon: icon("copy"), onSelect: () => duplicateFile(row) },
       ...(places.length > 0 ? [{ label: "Move to project", icon: icon("move-to"), submenu: places }] : []),
+      "divider",
+      ...linkItem(path),
+      ...homeItem(path),
       hiddenItem(path, row.title),
       { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) }] },
     ];
   }
   if (row.kind === "folder" && path) return [hiddenItem(path, row.title)];
   if (row.kind !== "view") return [];
-  return [
-    { label: "Open", icon: icon("open"), onSelect: () => openProjectView(row) },
-    { label: "Open in new tab", icon: icon("external"), onSelect: () => openProjectView(row, "tab") },
-    { label: "Open to the right", icon: icon("split"), onSelect: () => openProjectView(row, "right") },
-  ];
+  return openEntries({ view: "overview" }, { go: (how) => openProjectView(row, how === "full" ? "here" : how) });
 }

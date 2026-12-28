@@ -17,6 +17,7 @@ import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
 import { PickAction, PickBar } from "../../../ui/PickBar";
+import { SearchField } from "../../../ui/SearchField";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { focusIsLost, giveFocus } from "../../../ui/place";
@@ -181,26 +182,18 @@ export function Trash() {
   return (
     <ViewFrame title="Trash" className="pb-24" aside={client?.emptyTrash && items && items.length > 0 ? <EmptyTrash count={items.length} /> : undefined}>
       {items && items.length > 0 && (
-        <div className="flex items-center">
-          <input
-            ref={find}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find in the trash…"
-            aria-label="Find in the trash"
-            className="h-8 w-64 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
-          />
+        <div className="ui-tools">
+          <SearchField field={find} value={query} onChange={setQuery} placeholder="Find in the trash" main />
         </div>
       )}
       {items?.length === 0 && (
         <div ref={none} tabIndex={-1} className="outline-none">
-          <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations, collections and whole projects you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and every file in a project, go and come back with it." />
+          <EmptyState icon="trash" title="The trash is empty" text="What you move to the trash waits here until you restore it." />
         </div>
       )}
-      {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
+      {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches" action={{ label: "Clear search", run: () => setQuery("") }} />}
       {found.length > 0 && (
-        <ul ref={list} className="mt-4 divide-y divide-line border-y border-line">
+        <ul ref={list} className="divide-y divide-line border-y border-line">
           {found.slice(0, shown).map((item, at) => (
             <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => bringBack(item.trashed, at)} />
           ))}
@@ -275,7 +268,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             )}
             {collection && (
               <span aria-label="Collection" className="mr-1.5">
-                <IconOrEmoji icon={lineIcon("filter")} />
+                <IconOrEmoji icon={lineIcon("bookmark")} />
               </span>
             )}
             {item.project && (

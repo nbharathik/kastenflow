@@ -38,7 +38,7 @@ export function BlockTools({ title, settings, running, onReload, onOpen, onImpro
   return (
     <div className="kasten-smart-tools" role="toolbar" aria-label={title} data-held={held || undefined}>
       {settings.list.length > 0 && <SettingsButton settings={settings} label="Settings" onOpen={setHeld} />}
-      <IconButton icon="arrow-up-right" label="Open" title={`Open “${title}”`} size="sm" onClick={() => onOpen("smart")} />
+      <IconButton icon="expand" label="Open" title={`Open “${title}”`} size="sm" onClick={() => onOpen("smart")} />
       {running && <IconButton icon="refresh" label="Reload" size="sm" onClick={onReload} />}
       <Menu label="More" buttonClass="ui-icon-btn is-sm" items={more}>
         <Icon name="more" className="size-[15px]" />

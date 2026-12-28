@@ -15,7 +15,7 @@ import { openMenuHandlers } from "../../shell/open-menu";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { DashCard } from "../dashboard/DashCard";
 import { openOnClick } from "../dashboard/NoteRow";
-import { iconOf, titleOf } from "../workspace/names";
+import { iconOf, startOf, titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { another, chooseFor, current, dayFromNote, keyOf, readEarlier, shownNow, yearsAgo, type Earlier } from "./from-earlier";
 
@@ -78,7 +78,7 @@ export function FromEarlier() {
   if (!note || !chosen) return null;
   const other = another(chosen, notes, recent);
   const title = titleOf(note);
-  const excerpt = note.excerpt.trim();
+  const excerpt = startOf(note).trim();
   const next = () => {
     if (!other) return;
     hold(vault, shownNow(chosen, keyOf(other)));

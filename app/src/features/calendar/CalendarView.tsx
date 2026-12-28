@@ -33,13 +33,13 @@ import { HourWeek } from "./external/HourWeek";
 import { useHoursPref } from "./external/hours-pref";
 import { makeEventNote } from "./external/meeting-note";
 import { STALE_MINUTES, useExternalEvents, useFeeds } from "./external/store";
-import { AwayLine, SmallBar, Switches } from "./Header";
-import { clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
+import { AwayLine, barActions, SmallBar, Switches } from "./Header";
+import { clampEnd, itemId, landing, periodBrief, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
 import { MonthGrid } from "./MonthGrid";
 import { daysOf, elsewhere, elsewhereLabel, openingDay } from "./opening";
 import { PlanList } from "./plan/PlanList";
 import { placeDragged, placeTask } from "./plan/place";
-import { usePlanPref } from "./plan/pref";
+import { usePlan } from "./plan/pref";
 import { rangeId, rangesBetween, type DateRange } from "./ranges";
 import { comingBack } from "./repeats";
 import { ShowMenu } from "./ShowMenu";
@@ -175,7 +175,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const externalEvents = useExternalEvents(first, last, !scopeTag);
   const events = useMemo(() => partsByDay(externalEvents, first, last), [externalEvents, first, last]);
   const [hours, toggleHours] = useHoursPref();
-  const [plan, togglePlan] = usePlanPref();
+  const main = useRef<HTMLDivElement>(null);
+  const plan = usePlan(main);
   const dated = useMemo(() => new Set([...items, ...ranges].map(({ path }) => path)), [items, ranges]);
   const count = dated.size;
   const undated = useMemo(() => (scopeTag && schemas ? notes.filter((n) => !dated.has(n.path)) : NO_NOTES), [scopeTag, schemas, notes, dated]);
@@ -355,7 +356,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     },
     setMode: nav.setMode,
     hours: toggleHours,
-    plan: togglePlan,
+    plan: plan.toggle,
     scoped: Boolean(scope),
   });
   /** What has the focus says which day the keys go on from, where that does not turn the page. */
@@ -408,8 +409,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
           action={{ label: "New task today", run: () => (setAnchor(today), setAdding({ day: today, kind: "task" })) }}
         />
       )}
-      <div className="kasten-cal-main">
-        {inWeek && plan && <PlanList week={days[0]!} onClose={togglePlan} />}
+      <div ref={main} className="kasten-cal-main">
+        {inWeek && plan.there && <PlanList week={days[0]!} asked={plan.asked} onClose={plan.toggle} />}
         <div className="kasten-cal-sheet" data-turn={turned.n === 0 ? undefined : turned.n % 2} style={{ "--way": turned.way } as CSSProperties} onFocus={onFocus}>
           {mode === "month" ? <MonthGrid {...grid} month={start.slice(0, 7)} /> : mode === "week" ? hours ? <HourWeek {...grid} /> : <WeekGrid {...grid} /> : <AgendaList key={start} {...grid} />}
         </div>
@@ -425,18 +426,11 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
           <ViewFrame
             title={title}
             width="full"
-            path={[{ id: "period", label: title }]}
+            path={[{ id: "period", label: title, short: periodBrief(start, mode, weekStart) }]}
             count={count || undefined}
             middle={middle}
             aside={SHOW_MENU}
-            actions={
-              inWeek
-                ? [
-                    { id: "hours", label: "Hours", icon: "clock", keys: "H", active: hours, onSelect: toggleHours },
-                    { id: "plan", label: "Plan", icon: "todo", keys: "P", active: plan, onSelect: togglePlan },
-                  ]
-                : undefined
-            }
+            actions={barActions(empty ? null : () => actions.addOn(anchor, "todo"), inWeek ? { hours, onHours: toggleHours, plan: plan.on, onPlan: plan.toggle } : null)}
           >
             {body}
           </ViewFrame>

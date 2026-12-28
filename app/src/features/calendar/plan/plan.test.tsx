@@ -2,7 +2,7 @@
 // by dragging or by keys, and dragged back.
 
 import { act, cleanup, createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { addDays, dateOf, dayFrom, isoDay, startOfWeek } from "../../../lib/dates";
 import { fetchPutOff } from "../../../lib/later";
@@ -50,6 +50,25 @@ describe("planning a week", () => {
     expect(within(list()).getAllByRole("rowgroup").map((group) => group.getAttribute("aria-label"))).toEqual(["Trip", "Other pages"]);
     expect(within(list()).queryByText("Call Ana")).toBeNull();
     expect(within(list()).queryByText("Old thing")).toBeNull();
+  });
+
+  it("makes way for the days in a narrow calendar, until it is asked for there", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    try {
+      await open("days");
+      // Hidden by its styles alone, so nothing is drawn anew as the pane widens again.
+      expect(list().hasAttribute("data-asked")).toBe(false);
+      fireEvent.keyDown(window, { key: "p" });
+      expect(list().hasAttribute("data-asked")).toBe(true);
+      fireEvent.click(within(list()).getByRole("button", { name: "Hide the list" }));
+      expect(list().hasAttribute("data-asked")).toBe(false);
+      // What the person left for a calendar with room is as it was.
+      expect(localStorage.getItem("kasten.calendar.plan")).toBeNull();
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("writes the day a to-do is dropped on into its line, and one Undo takes it back", async () => {

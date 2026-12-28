@@ -169,7 +169,7 @@ export function BarsSection() {
           }
           action={{ label: "New task", keys: "C", run: none }}
         />
-        <EmptyState icon="search" title="Nothing matches" action={{ label: "Clear the filter", run: none }} />
+        <EmptyState icon="search" title="Nothing matches" action={{ label: "Clear filter", run: none }} />
         <EmptyState title="Nothing here yet" />
       </div>
     </Section>

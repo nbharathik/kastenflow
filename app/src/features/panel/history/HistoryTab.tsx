@@ -115,7 +115,7 @@ export function HistoryTab({ note, page }: { note: NoteMeta; body: string; page:
   if (versions.length === 0) {
     const off = status !== null && !status.history;
     return off ? (
-      <EmptyState icon="history" title="History is off, so earlier versions are not kept." action={{ label: "Turn it on in Settings", run: () => openSettingsAt({ group: "history", row: "history.history" }) }} />
+      <EmptyState icon="history" title="History is off" text="Earlier versions of your pages are not kept." action={{ label: "Turn it on in Settings", run: () => openSettingsAt({ group: "history", row: "history.history" }) }} />
     ) : (
       <EmptyState icon="history" title="No versions yet" text="Each saved change to this page is kept as a version you can go back to." />
     );

@@ -29,6 +29,7 @@ export const TaskLine = memo(function TaskLine({ entry, by, today, project, onTi
   const page = entry.row && by !== "page" && !entry.path.endsWith("/_project.md");
   const inProject = project && by !== "project" && !(by === "page" && entry.row);
   const late = due !== null && due < today && !over;
+  const when = !due ? null : by === "day" && !late ? at : `${late ? "Late · " : ""}${soonDay(due, today)}${at ? ` ${at}` : ""}`;
   const facts = [
     inProject && (
       <span key="project" className="kasten-tasks-fact">
@@ -42,9 +43,12 @@ export const TaskLine = memo(function TaskLine({ entry, by, today, project, onTi
         {journal ? shortDay(entry.page) : entry.page}
       </span>
     ),
-    <span key="due" className={`kasten-tasks-due${late ? " is-late" : ""}`}>
-      {due && (by === "day" && !late ? (at ?? "") : `${late ? "Late · " : ""}${soonDay(due, today)}${at ? ` ${at}` : ""}`)}
-    </span>,
+    // With nothing to say it takes no room, so every row ends at the same place.
+    when && (
+      <span key="due" className={`kasten-tasks-due${late ? " is-late" : ""}`}>
+        {when}
+      </span>
+    ),
   ].filter(Boolean);
   return <Row id={entry.id} title={entry.name} done={over} mark={<StatusButton status={entry.status} does={over ? "Open it again" : "Tick it"} onPress={() => onTick([entry.id])} />} facts={facts} actions={<RowMore id={entry.id} title={entry.name} />} />;
 });

@@ -26,8 +26,8 @@ weekly plan, a timeline, a retrospective or SWOT.
 In a project, press **+** on the **Whiteboards** card of its page. In a page, type
 `/whiteboard` to put one between your paragraphs.
 
-To use one of yours as a start for others, choose **Save as a template…** under **More** at
-the top right of the whiteboard.
+To use one of yours as a start for others, choose **Save as a template…** in its ••• menu, at
+the top right.
 
 ## Put things on it
 
@@ -64,9 +64,9 @@ on it, and right-click it for its colour and its ends.
 If the other thing is far away, right-click the first, choose **Connect to…** and type the
 other's name.
 
-**Mind map** under **More** at the top right arranges connected cards as a tree. To start
-one from a page's headings and lists, choose **Mind map from this page** in the page's •••
-menu.
+**Layout → Mind map** in the whiteboard's ••• menu arranges connected cards as a tree. To
+start one from a page's headings and lists, choose **View → Mind map from this page** in the
+page's ••• menu.
 
 ## Move around
 
@@ -78,7 +78,7 @@ The right panel (`Ctrl+.`) lists the sections; click one to go there. `\` hides 
 until you press it again.
 
 Things line up with their neighbours as you drag them. Hold `Alt` to place them freely.
-**Layout…** under **More** at the top right aligns and tidies what is chosen, or everything.
+**Layout** in the ••• menu aligns and tidies what is chosen, or everything.
 
 ## Brainstorm
 
@@ -86,8 +86,8 @@ Press `S`, write, and press `Ctrl+Enter` for the next sticky, as often as you li
 line up in rows. Press `Tab` while writing and the next one is joined to this one, so that
 ideas grow as a tree.
 
-**Brainstorm with AI…** under **More** at the top right adds ideas about a subject you
-type. It needs an [AI provider](chat.md).
+**Brainstorm with AI…** in the ••• menu adds ideas about a subject you type. It needs an
+[AI provider](chat.md).
 
 ## Turn stickies into notes or to-dos
 
@@ -110,20 +110,20 @@ the middle.
 
 ## Present, save or share a whiteboard
 
-- **Present:** press `P`. Each section is a slide, full screen, from the one you chose. The
-  arrows go on and back, and `Esc` ends it.
-- **Save as a picture or PDF…** (under **More** at the top right) saves the whole
-  whiteboard, a section or what is chosen, light or dark, as a PNG, an SVG or a PDF.
-  The words in the PDF can be selected and searched.
-- **Export as an outline** in the same menu copies everything as a list in Markdown, ready
-  to paste into a page.
+- **Present:** press `P`, or the screen icon at the top right. Each section is a slide, full
+  screen, from the one you chose. The arrows go on and back, and `Esc` ends it.
+- **Save as a picture or PDF…** in the ••• menu saves the whole whiteboard, a section or
+  what is chosen, light or dark, as a PNG, an SVG or a PDF. The words in the PDF can be
+  selected and searched.
+- **Copy as an outline** in the same menu copies everything as a list in Markdown, ready to
+  paste into a page.
 - To send somebody to one section, right-click it and choose **Copy link to this
   location**. The link works in your vault.
 
 ## Rename, copy or move a whiteboard
 
-Click the whiteboard's name at its top left, or right-click it in **Whiteboards**, for
-**Rename…**, **Duplicate**, **Move to project** and **Move to Trash**. Links to it and pages
+The ••• menu at the top right has **Rename…**, **Duplicate**, **Move to project** and
+**Move to Trash**, and so has a right-click on it in **Whiteboards**. Links to it and pages
 that show it follow along.
 
 ## Diagrams
@@ -143,9 +143,9 @@ whiteboards and export them as SVG. Drawing, and PNG pictures, need it.
 
 ### Draw
 
-A diagram opens in a tab of its own and is saved as you draw. The menu beside its title has
-**Export as SVG**, **Export as PNG** and **Copy as image**. In **Diagrams**, the ••• menu
-starts one from a draw.io template.
+A diagram opens in a tab of its own and is saved as you draw. The ••• menu at the top right
+has **Rename…**, **Duplicate**, **Move to project**, **Export as SVG**, **Export as PNG** and
+**Copy as image**. In **Diagrams**, the ••• menu starts one from a draw.io template.
 
 If the file changes somewhere else while you draw, your version is kept as a copy beside it,
 and the tab goes on with that copy.
@@ -165,8 +165,9 @@ They are renamed, moved and trashed together. The
 ### Draw with AI
 
 **Draw with AI**, in **Diagrams** and at the top of an open diagram, opens the chat with
-the diagram attached and a message for you to finish. **Check diagram** beside it asks the
-chat to look for overlapping boxes, loose arrows and words that are hard to read. **Tidy**
-arranges the boxes without AI, from top to bottom, from left to right or as a tree.
+the diagram attached and a message for you to finish. **Check diagram**, in the ••• menu of
+an open diagram, asks the chat to look for overlapping boxes, loose arrows and words that
+are hard to read. **Tidy** in the same menu arranges the boxes without AI, from top to
+bottom, from left to right or as a tree.
 
 An agent you connected can draw too; [its tools](mcp-tools.md#diagrams) say how.

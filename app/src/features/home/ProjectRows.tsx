@@ -3,6 +3,7 @@
 
 import { useMemo } from "react";
 
+import { Tick } from "../../ui/Tick";
 import { useCalmOrder } from "../../lib/calm-order";
 import { useKeptList } from "../../lib/kept-list";
 import { useToday } from "../../lib/use-today";
@@ -55,7 +56,7 @@ export function ProjectRows() {
             </button>
             {line.next && (
               <span className="kasten-part-next">
-                <input type="checkbox" checked={false} aria-label={`Done: ${line.next.title}`} onChange={() => finish(line.next!.path)} />
+                <Tick checked={false} aria-label={`Done: ${line.next.title}`} onChange={() => finish(line.next!.path)} />
                 <button type="button" onClick={(event) => useWorkspace.getState().openPath(line.next!.path, howFrom(event))} {...openMenuHandlers(line.next.path)}>
                   {line.next.title}
                 </button>

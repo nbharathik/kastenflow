@@ -8,7 +8,7 @@ import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { RowMore } from "../../ui/RowMore";
 import { useListState } from "../../ui/useListKeys";
-import { readable } from "../workspace/names";
+import { readable, startOf } from "../workspace/names";
 import type { Row } from "./filters";
 import { KindTile } from "./kind-tile";
 import { AgentStar, Glyph, Marked, TagChips, fullDate } from "./parts";
@@ -31,7 +31,7 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
   const keys = useRowList()!.keys;
   const { current, picked } = useRowState(row.path);
   const open = useListState(keys, (s) => s.peek === row.path);
-  const text = snippet ? readable(snippet, true) : row.note.excerpt;
+  const text = snippet ? readable(snippet, true) : startOf(row.note);
   const backlinks = stats?.backlinks ?? 0;
   const boards = stats?.boards ?? 0;
   return (
@@ -75,7 +75,8 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
           <Marked text={row.title} words={words} />
         </h3>
         {marked && (
-          <span className="mt-0.5">
+          // Taller than a line of the name: the text under it stays where it is on every card.
+          <span className="-mb-1 mt-0.5">
             <AgentStar />
           </span>
         )}

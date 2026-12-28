@@ -238,6 +238,7 @@ function StudioPage({ project }: { project: NoteMeta }) {
         <span className="kasten-studio-kind">Studio</span>
         {info && info.apps.length > 0 && info.allowed && (
           <select
+            className="ui-btn ui-dropdown"
             aria-label="Open an app of this Studio"
             value={entry}
             onChange={(event) => {

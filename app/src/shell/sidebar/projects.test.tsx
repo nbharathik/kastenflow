@@ -21,7 +21,7 @@ describe("organising projects in the sidebar", () => {
   it("pins a project to the top with a pin on its row, and unpins it", async () => {
     await renderShell(vault);
     expect(order()).toEqual(["alpha", "beta", "gamma"]);
-    await choose("Gamma", /Pin to top/);
+    await choose("Gamma", /Pin to the top/);
     expect(order()).toEqual(["gamma", "alpha", "beta"]);
     expect(usePrefs.getState().pinnedProjects).toEqual(["gamma"]);
     // The keys go on from the row, now at the top.
@@ -29,7 +29,7 @@ describe("organising projects in the sidebar", () => {
     expect(within(row("Gamma")).getByRole("img", { name: "Pinned" })).toBeTruthy();
     expect(within(row("Alpha")).queryByRole("img", { name: "Pinned" })).toBeNull();
     // Pinned projects keep their arranged order among themselves.
-    await choose("Beta", /Pin to top/);
+    await choose("Beta", /Pin to the top/);
     expect(order()).toEqual(["beta", "gamma", "alpha"]);
     await choose("Beta", /Unpin/);
     await choose("Gamma", /Unpin/);

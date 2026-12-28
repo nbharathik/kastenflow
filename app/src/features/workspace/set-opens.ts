@@ -1,4 +1,4 @@
-// Setting "Opens in" of a page or a project: one key of one file, the pages
+// Setting "Always open in" of a page or a project: one key of one file, the pages
 // inside left as they are. Those that say their own are named in a second
 // notice, which offers to clear them; nothing is cleared unless that is asked.
 

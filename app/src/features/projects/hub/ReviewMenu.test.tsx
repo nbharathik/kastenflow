@@ -18,7 +18,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const open = (title: string) => fireEvent.click(within(cardOf(title)).getByRole("button", { name: `More for ${title}` }));
+/** Opens the card's menu and its review items. */
+const open = (title: string) => {
+  fireEvent.click(within(cardOf(title)).getByRole("button", { name: `More for ${title}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Review" }));
+};
 const task = (title: string, over: Partial<NoteMeta> = {}): NoteMeta => ({ ...projectNote("photos", title, { path: `projects/photos/pages/${title}.md`, kind: "page", tags: ["task"], props: { status: "Todo" } }), ...over });
 
 describe("the card's review items", () => {
@@ -45,6 +49,8 @@ describe("the card's review items", () => {
     await mountHub();
     open("Photo organiser");
     expect(screen.getByRole("menuitem", { name: "Clear the review day" })).toBeTruthy();
+    // The first Escape goes back to the menu, the second closes it.
+    fireEvent.keyDown(screen.getByRole("menu", { name: "Review" }), { key: "Escape" });
     fireEvent.keyDown(screen.getByRole("menu", { name: "Photo organiser options" }), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     open("Trip");

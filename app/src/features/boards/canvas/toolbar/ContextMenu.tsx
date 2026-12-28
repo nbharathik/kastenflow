@@ -270,7 +270,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   const single = nodes.length === 1 ? nodes[0]! : null;
   if (confirm) {
     return (
-      <div className="kasten-board-menu-confirm" role="alertdialog" aria-label="Move note to trash">
+      <div className="kasten-board-menu-confirm" role="alertdialog" aria-label="Move note to Trash">
         <p>
           Move “{confirm.title}” to the trash? Its cards stay on their boards, marked missing, until you restore it from the Trash or take them off.
         </p>
@@ -288,7 +288,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
             Cancel
           </button>
           <button type="button" className="kasten-button is-danger" onClick={run(() => board.trashNote(confirm.path))}>
-            Move to trash
+            Move to Trash
           </button>
         </div>
       </div>
@@ -365,7 +365,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
       <Item label="Remove from board" hint="Del" onSelect={run(() => removeFromBoard(board, target.ids))} />
       {cards.length === 1 && single && (
         <Item
-          label="Move note to trash…"
+          label="Move note to Trash…"
           danger
           onSelect={() => {
             // A project takes all that is in it along: its own question says what.

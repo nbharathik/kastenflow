@@ -82,8 +82,8 @@ describe("kit controls", () => {
 describe("kit states", () => {
   it("an empty state shows its words and one action", () => {
     const run = vi.fn();
-    render(<EmptyState icon="trash" title="The trash is empty." text="Nothing waits here." action={{ label: "Open Home", run }} />);
-    expect(screen.getByText("The trash is empty.")).toBeTruthy();
+    render(<EmptyState icon="trash" title="The trash is empty" text="Nothing waits here." action={{ label: "Open Home", run }} />);
+    expect(screen.getByText("The trash is empty")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Home" }));
     expect(run).toHaveBeenCalledOnce();
   });

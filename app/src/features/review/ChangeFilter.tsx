@@ -2,7 +2,7 @@
 // stands beside it as chips, each with a way to take it off.
 
 import { Menu, type MenuEntry } from "../../shell/Menu";
-import { Chip } from "../../ui/Chip";
+import { FilterTag } from "../../ui/FilterChips";
 import { Icon } from "../../ui/Icon";
 import type { CommitInfo } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
@@ -38,9 +38,8 @@ export function ChangeFilter({ commits, value, onChange }: FilterProps) {
     { label: "Day", icon: <Icon name="calendar" />, submenu: choices("day", "Any day", days.map((d) => ({ value: d.day, label: d.label }))) },
   ];
   return (
-    <Menu label="Filter the changes" items={items} buttonClass="ui-btn">
-      <Icon name="filter" className="size-4" />
-      Filter
+    <Menu label="Filter the changes" align="left" items={items} buttonClass="ui-icon-btn">
+      <Icon name="filter" />
     </Menu>
   );
 }
@@ -50,10 +49,10 @@ export function FilterChips({ value, onChange }: Omit<FilterProps, "commits">) {
   const projects = useProjects();
   if (value.agent === null && value.project === null && value.day === null) return null;
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filters">
-      {value.agent !== null && <Chip onRemove={() => onChange({ ...value, agent: null })}>{value.agent}</Chip>}
-      {value.project !== null && <Chip onRemove={() => onChange({ ...value, project: null })}>{projects.find((p) => p.folder === value.project)?.title ?? value.project}</Chip>}
-      {value.day !== null && <Chip onRemove={() => onChange({ ...value, day: null })}>{shortDay(value.day)}</Chip>}
+    <div className="ui-filters" role="group" aria-label="Filters">
+      {value.agent !== null && <FilterTag label={value.agent} onRemove={() => onChange({ ...value, agent: null })} />}
+      {value.project !== null && <FilterTag label={projects.find((p) => p.folder === value.project)?.title ?? value.project} onRemove={() => onChange({ ...value, project: null })} />}
+      {value.day !== null && <FilterTag label={shortDay(value.day)} onRemove={() => onChange({ ...value, day: null })} />}
     </div>
   );
 }

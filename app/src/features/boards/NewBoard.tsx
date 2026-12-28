@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { BoardTemplate } from "../../lib/vault/types";
+import { Button } from "../../ui/Button";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { BoardThumb } from "./BoardThumb";
@@ -92,10 +93,10 @@ export function NewBoard() {
           placeholder={from ? from.title : "Name it, e.g. Trip ideas"}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
+          className="ui-field min-w-0 flex-1"
         />
       </div>
-      <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent">
+      <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="ui-field w-auto max-w-[180px]">
         <option value="">No project</option>
         {projects(notes).map((p) => (
           <option key={p.path} value={p.project ?? ""}>
@@ -103,12 +104,12 @@ export function NewBoard() {
           </option>
         ))}
       </select>
-      <button type="submit" disabled={!name || busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
+      <Button type="submit" size="lg" tone="primary" disabled={!name || busy}>
         Create
-      </button>
-      <button type="button" onClick={giveUp} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
+      </Button>
+      <Button size="lg" tone="quiet" onClick={giveUp}>
         Cancel
-      </button>
+      </Button>
       {templates.length > 0 && (
         <fieldset className="mt-1 flex w-full flex-wrap gap-3">
           <legend className="mb-2 text-12 text-muted">Start from</legend>

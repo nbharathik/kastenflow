@@ -189,12 +189,13 @@ describe("the page footer's links", () => {
     for (const link of [child, linker]) {
       fireEvent.contextMenu(link, { clientX: 20, clientY: 20 });
       const menu = screen.getByRole("menu", { name: "Open" });
-      expect(within(menu).getByRole("menuitem", { name: /^To the right/ })).toBeTruthy();
+      expect(within(menu).getByRole("menuitem", { name: "Open beside" })).toBeTruthy();
       expect(within(menu).getByRole("menuitem", { name: /^Copy link/ })).toBeTruthy();
       fireEvent.keyDown(document.activeElement!, { key: "Escape" });
       expect(screen.queryByRole("menu")).toBeNull();
     }
     fireEvent.contextMenu(child);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /^Center peek/ }));
     expect(usePeek.getState().peek).toEqual({ path: "library/child.md", mode: "center" });
   });

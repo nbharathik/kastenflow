@@ -25,10 +25,6 @@
   font-size: var(--text-13);
 }
 
-.kasten-ptasks-find {
-  width: 200px;
-}
-
 .kasten-ptasks-new {
   display: flex;
   height: var(--row-list);

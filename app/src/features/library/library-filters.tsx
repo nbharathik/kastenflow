@@ -16,7 +16,8 @@ interface Known {
   counted: boolean;
 }
 
-function dateDef(id: "updated" | "created", label: "Updated" | "Created", icon: IconName, value: DateFilter, onChange: (value: DateFilter) => void): FilterDef {
+/** One of the two dates. */
+export function dateDef(id: "updated" | "created", label: "Updated" | "Created", icon: IconName, value: DateFilter, onChange: (value: DateFilter) => void): FilterDef {
   return {
     id,
     label,

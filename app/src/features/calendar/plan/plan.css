@@ -59,6 +59,13 @@
   cursor: grab;
 }
 
+/* A narrow calendar, such as one beside an open page, has its days; the list comes when it is asked for (pref.ts). */
+@container (max-width: 599px) {
+  .kasten-plan:not([data-asked]) {
+    display: none;
+  }
+}
+
 /* The list and the days, side by side; the days take what is left. */
 .kasten-cal-main {
   container-type: inline-size;

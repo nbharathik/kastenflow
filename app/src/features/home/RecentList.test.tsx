@@ -128,7 +128,7 @@ describe("Home's recent list", () => {
     setup();
     fireEvent.contextMenu(rows()[0]!);
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels.slice(0, 3)).toEqual(["Full page", "Side peek", "Center peek"]);
+    expect(labels.slice(0, 3)).toEqual(["Open", "Open beside", "Open in"]);
   });
 });
 
@@ -166,7 +166,7 @@ describe("the filters", () => {
     setup();
     expect(on()).toEqual(["Kind: Diagrams"]);
     expect(screen.getByRole("status").textContent).toContain("No diagrams yet. A filter is on.");
-    fireEvent.click(screen.getByRole("button", { name: "Clear the filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
     expect(usePrefs.getState().homeFilter).toBe("all");
     expect(titles()).toHaveLength(6);
   });
@@ -297,14 +297,14 @@ describe("the layout and what is shown while there is nothing", () => {
     fireEvent.change(field(), { target: { value: "zzz" } });
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("Nothing called “zzz”. A filter is on.");
-    fireEvent.click(within(status).getByRole("button", { name: "Clear the filter" }));
+    fireEvent.click(within(status).getByRole("button", { name: "Clear filter" }));
     await waitFor(() => expect(titles()).toHaveLength(6));
   });
 
   it("says the vault is empty when it is", () => {
     setup({ notes: [], boards: [], decks: [] });
     expect(screen.getByRole("status").textContent).toContain("Nothing here yet.");
-    expect(screen.queryByRole("button", { name: "Clear the filter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear filter" })).toBeNull();
   });
 
   it("draws two rows fewer in a short window, and counts and reaches only what is drawn", () => {

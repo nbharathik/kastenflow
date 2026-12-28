@@ -12,6 +12,7 @@ import { keyTitle } from "../../features/shortcuts/store";
 import { useDecks } from "../../features/slides/store";
 import { useSources } from "../../features/sources/store";
 import { openKind } from "../../features/workspace/open-kind";
+import { PEEK_TAB } from "../../features/workspace/pane-context";
 import { useNote, useWorkspace } from "../../features/workspace/store";
 import { longDay } from "../../lib/dates";
 import { IconButton } from "../../ui/Button";
@@ -20,11 +21,12 @@ import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { useBoardParts, usePageParts } from "../bar-parts";
 import { Menu, type MenuEntry } from "../Menu";
+import { usePaneBars } from "../pane-bar";
 import { tabFace } from "../tab-face";
 import { growPeek, movePeek } from "./grow";
 
 /** Rows of the page's menu that are about the tab in front, which is another page here. */
-const OF_THE_TAB = new Set(["Split view", "Side peek", "Show Markdown file", "Hide Markdown file", "Focus mode", "Print or save as PDF"]);
+const OF_THE_TAB = new Set(["Split view", "Side peek", "Center peek", "Show Markdown file", "Hide Markdown file", "Focus mode", "Print or save as PDF"]);
 
 /** The page's menu as it holds in a peek. */
 function inPeek(entries: readonly MenuEntry[]): MenuEntry[] {
@@ -41,8 +43,10 @@ export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean })
   const note = useNote(kind === "page" ? peek.path : undefined);
   const page = usePageParts(note, "peek", bar);
   const board = useBoardParts(kind === "boards" ? peek.path : null, null);
+  // What an open board says for the row above it (PeekBody gives it the name).
+  const own = usePaneBars((s) => (kind === "boards" ? s.of[PEEK_TAB] : undefined));
   const parts = kind === "boards" ? board : page;
-  const more = inPeek(parts.more ?? []);
+  const more = inPeek(own?.more ?? parts.more ?? []);
   const { close } = usePeek.getState();
   const side = peek.mode === "side";
   return (
@@ -59,6 +63,9 @@ export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean })
         <Face path={peek.path} />
       </span>
       {parts.aside}
+      {own?.actions?.map(({ id, icon, label, keys, onSelect }) => (
+        <IconButton key={id} icon={icon} label={label} title={keys ? `${label} (${keys})` : label} onClick={onSelect} />
+      ))}
       {more.length > 0 && (
         <Menu label={parts.moreLabel ?? "Page options"} items={more} buttonClass="ui-icon-btn">
           <Icon name="more" className="size-[17px]" />

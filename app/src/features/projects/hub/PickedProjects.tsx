@@ -62,7 +62,7 @@ export function TrashMany({ projects, onClose, onDone }: { projects: readonly Pr
     onClose();
   };
   return (
-    <ConfirmDialog title={`Move ${projects.length} projects to the trash?`} confirm="Move to trash" danger alert busy={busy} onConfirm={() => void go()} onClose={onClose}>
+    <ConfirmDialog title={`Move ${projects.length} projects to the trash?`} confirm="Move to Trash" danger alert busy={busy} onConfirm={() => void go()} onClose={onClose}>
       <ProjectsTake paths={paths} />
       <p>They stay whole there: Undo, or Restore in Trash, puts everything back.</p>
     </ConfirmDialog>

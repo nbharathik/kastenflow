@@ -37,26 +37,28 @@ Plugins**. Turning it off later never hides or deletes your files.
   document when it holds a main file: one with `\documentclass`, one named in a
   `% !TEX root = ...` line of another file, or the `main` named in
   `kasten-latex.yaml`.
-- **LaTeX** in **All views**, at the foot of the sidebar, lists them all.
+- **LaTeX** in **All views**, at the foot of the sidebar, lists them all. **New
+  document** at its top right starts one, and the ••• beside it a report or slides.
 
 ## Write, build and preview
 
 The document opens in three parts: the files (and an outline) on the left, the
-text in the middle and the PDF on the right. The dividers can be dragged, and
-**Files** in the toolbar hides the file list. In a narrow window the files make way first, and then
-**Text** and **PDF** in the toolbar switch between the two.
+text in the middle and the PDF on the right. The dividers can be dragged. The row
+above has the buttons for the files, a citation, the AI and **Build**; everything else
+is in its ••• menu. In a narrow window the files make way first, and then
+**Text** and **PDF** in that row switch between the two.
 
 - **It builds as you type.** A moment after you stop typing (half a second by
   default; in Settings → Plugins, under LaTeX, *Wait after typing* sets 300 to 2000 milliseconds
-  and *Build while I type* turns it off) the PDF is made again. The new PDF is swapped in only when it is ready,
+  and *Build while I type*, there or in the ••• menu, turns it off) the PDF is made again. The new PDF is swapped in only when it is ready,
   at the same place and zoom, so the page does not jump.
 - **Build now:** Ctrl+Enter (Cmd+Enter on a Mac), or the **Build** button.
-  **Stop** ends a build that is running. Ctrl+S saves and builds.
+  **Stop**, in the line at the foot, ends a build that is running. Ctrl+S saves and builds.
 - **Saving.** Your text is saved as you type. The status line says *Saved*,
   *Saving…* or *Not saved*. If the file changed somewhere else at the same lines,
   you are asked: **Keep my text** or **Use the file on disk** (a copy is kept
   either way).
-- **Export PDF** puts the last built PDF in the document's folder, next to its main
+- **Export PDF**, in the ••• menu, puts the last built PDF in the document's folder, next to its main
   file, so it is in your vault, saved in history and easy to attach to an email.
 - **The first build downloads TeX packages.** TeX builds a PDF from many small
   packages. The first time a package is needed, Tectonic fetches it from the
@@ -113,7 +115,7 @@ document defines its own macros. You always look at what it changes first.
 
 ## Ask AI in the editor
 
-Press **Ctrl+K** (Cmd+K on a Mac) in the text, or use **Ask AI** in the toolbar. A
+Press **Ctrl+K** (Cmd+K on a Mac) in the text, or use **Ask AI** in the row above. A
 small panel opens at the cursor with a box for free text and a few presets:
 
 - **Equation from words**
@@ -133,7 +135,8 @@ fix overfull boxes, and turn a page table into `booktabs`.
 ## Jump between the text and the PDF
 
 - **Text to PDF:** Ctrl+click (Cmd+click) a place in the text, press
-  Ctrl+Alt+J, or use **Sync to PDF**. The place is flashed in the PDF.
+  Ctrl+Alt+J, or choose **Show this line in the PDF** in the ••• menu. The place is
+  flashed in the PDF.
 - **PDF to text:** double-click a place in the PDF, press Enter on the PDF, or use
   **Find this place in the source**. The right file opens at the right line, even
   when it is one of the document's other files.
@@ -146,7 +149,7 @@ without moving your cursor.
 Your references (see [Papers and references](papers.md#keep-a-list-of-your-papers)) can
 be cited in a LaTeX document.
 
-- **Insert a citation:** the **Cite** button in the toolbar, or *LaTeX: insert a
+- **Insert a citation:** the button in the row above, or *LaTeX: insert a
   citation* in the palette. Type to narrow the list and press Enter. A second
   pick inside `\cite{...}` adds to it. The entry is copied once into the document's own bibliography
   (`references.bib`, or the `.bib` file it loads), and a main file without a list of references gets one.
@@ -178,7 +181,7 @@ you are editing in a page. Beside the text you see how each command will look.
 
 ## Hand in a paper
 
-**Hand in…** in the toolbar looks through the paper, then packs it into one zip in
+**Hand in…** in the ••• menu looks through the paper, then packs it into one zip in
 your Downloads folder.
 
 - **What it looks for:** citations that are not in the references, references to a

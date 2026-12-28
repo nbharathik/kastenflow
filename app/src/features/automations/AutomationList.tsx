@@ -35,7 +35,7 @@ export function menuOf(automation: Automation, ask: Ask): MenuEntry[] {
           "divider" as const,
         ]
       : []),
-    { label: "Move to trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => ask.trash(automation) },
+    { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => ask.trash(automation) },
   ];
 }
 

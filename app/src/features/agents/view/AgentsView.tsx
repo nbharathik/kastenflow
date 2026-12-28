@@ -128,7 +128,7 @@ export default function AgentsView() {
             </p>
           )}
           {agents.length === 0 ? (
-            <EmptyState icon="agent" title="No agent has worked here today." text="Claude Code, Codex and others can read this vault and work in it, as far as you let them." action={{ label: "Connect an agent", run: connect }} />
+            <EmptyState icon="agent" title="No agent has worked here today" text="Claude Code, Codex and others can read this vault and work in it, as far as you let them." action={{ main: true, label: "Connect an agent", run: connect }} />
           ) : (
             <div className="kasten-agents-body">
               <RowList label="Agents" keys={keys} className="kasten-agents-list">

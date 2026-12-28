@@ -4,7 +4,7 @@ import { relativeTime } from "../../lib/dates";
 import { useWidth } from "../../lib/use-width";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
 import { favouriteItem } from "../../shell/favourite-item";
-import { openItems } from "../../shell/open-menu";
+import { homeItem, linkItem, openEntries } from "../../shell/open-menu";
 import { PointMenu } from "../../shell/PointMenu";
 import { Icon } from "../../ui/Icon";
 import { useRowState } from "../../ui/Row";
@@ -25,7 +25,6 @@ import { boardItems } from "./board-items";
 import { NewBoard } from "./NewBoard";
 import { usePreview } from "./previews";
 import { projectTitle, useBoards } from "./store";
-import "./home.css";
 
 interface Group {
   key: string;
@@ -94,8 +93,12 @@ export function BoardsHome() {
   const asked = menu && list.find((b) => b.path === menu.path);
 
   return (
-    <ViewFrame title="Whiteboards" className="pb-24" count={list.length || undefined} actions={[{ id: "new", label: "New whiteboard", icon: "plus", text: true, onSelect: start }]}>
-      {list.length > 0 && <SearchField value={query} onChange={setQuery} placeholder="Find a whiteboard" keys="/" field={field} input={typing} className="w-60" />}
+    <ViewFrame title="Whiteboards" className="pb-24" count={list.length || undefined} actions={loaded && list.length === 0 ? [] : [{ id: "new", label: "New whiteboard", icon: "plus", text: true, keys: "C", onSelect: start }]}>
+      {list.length > 0 && (
+        <div className="ui-tools">
+          <SearchField value={query} onChange={setQuery} placeholder="Find a whiteboard" main field={field} input={typing} />
+        </div>
+      )}
 
       {only && (
         <p className="mt-4 flex flex-wrap items-center gap-2 text-13 text-muted">
@@ -109,19 +112,19 @@ export function BoardsHome() {
       {creating && <NewBoard key={draftProject ?? ""} />}
 
       {loaded && list.length === 0 && !creating && (
-        <EmptyState icon="board" title="No whiteboards yet. A whiteboard is an open space to lay out notes and connect them." action={{ label: "Make your first whiteboard", run: start }} />
+        <EmptyState icon="board" title="No whiteboards yet" text="A whiteboard is an open space to lay out notes and connect them." action={{ main: true, label: "Make your first whiteboard", run: start }} />
       )}
 
       {words && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No whiteboard is called “{query.trim()}”.</p>}
 
       <div ref={box}>
         {sections.length > 0 && (
-          <RowList label="Whiteboards" keys={keys} className="kasten-boards">
+          <RowList label="Whiteboards" keys={keys}>
             {sections.map((group) => (
-              <div key={group.key} role="rowgroup" aria-label={group.title} className="mt-6">
+              <div key={group.key} role="rowgroup" aria-label={group.title} className="mt-6 first:mt-0">
                 <h2 className="mb-3 flex items-center gap-2 text-12 font-medium text-muted">
                   {group.title}
-                  <span className="rounded bg-well px-1.5 text-11 font-medium normal-case tracking-normal text-muted">{group.boards.length}</span>
+                  <span className="font-normal tabular-nums">{group.boards.length}</span>
                 </h2>
                 <div role="presentation" className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP }}>
                   {group.boards.map((board) => (
@@ -133,7 +136,7 @@ export function BoardsHome() {
           </RowList>
         )}
       </div>
-      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openItems(asked.path), "divider", favouriteItem(asked.path), ...boardItems(asked, notes)]} onClose={() => setMenu(null)} />}
+      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openEntries(asked.path), "divider", favouriteItem(asked.path), ...linkItem(asked.path), ...homeItem(asked.path), ...boardItems(asked, notes)]} onClose={() => setMenu(null)} />}
     </ViewFrame>
   );
 }
@@ -154,7 +157,7 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
       aria-rowindex={(keys?.drawn.at.get(info.path) ?? 0) + 1}
       draggable
       onDragStart={(e) => dragNotes(e, [info.path])}
-      className="kasten-board-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
+      className="ui-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
       <div role="gridcell" className="h-[136px] rounded-t-xl border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
         {/* The name of the tile starts with the board's own, not with "Empty board". */}

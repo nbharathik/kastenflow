@@ -12,7 +12,7 @@ import { usePreview } from "../boards/previews";
 import { coverBackground } from "../pages/page/covers";
 import { DeckThumb } from "../slides/DeckThumb";
 import { useDeckPreview } from "../slides/previews";
-import { iconOf, titleOf } from "../workspace/names";
+import { iconOf, startOf, titleOf } from "../workspace/names";
 import { howFrom, howFromView, useWorkspace } from "../workspace/store";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
@@ -35,7 +35,7 @@ export function NoteTile({ note, detail, peek = false }: { note: NoteMeta; detai
       <span className="kasten-tile-body">
         <span className="kasten-tile-icon"><IconOrEmoji icon={iconOf(note)} /></span>
         <span className="kasten-tile-title">{titleOf(note)}</span>
-        {note.kind === "card" && note.excerpt && <span className="kasten-tile-excerpt">{note.excerpt}</span>}
+        {note.kind === "card" && note.excerpt && <span className="kasten-tile-excerpt">{startOf(note)}</span>}
         <span className="kasten-tile-detail">{detail ?? relativeTime(note.modified)}</span>
       </span>
     </button>

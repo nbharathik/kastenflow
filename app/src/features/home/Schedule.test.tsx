@@ -154,7 +154,8 @@ describe("Home → Today", () => {
     const card = await screen.findByRole("region", { name: "Today" });
     const due = await within(card).findByRole("region", { name: "Due today" });
     expect(rowsOf(await meetings())).toEqual(["09:00–09:15Standup"]);
-    expect(rowsOf(due)).toEqual(["9:05Early call", "10:30Call the printer", "Water the plants"]);
+    // Each names the page it is on.
+    expect(rowsOf(due)).toEqual(["9:05Early callA day", "10:30Call the printerA day", "Water the plantsA day"]);
     expect(within(due).getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"))).toEqual(["Early call", "Call the printer", "Water the plants"]);
   });
 

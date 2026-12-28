@@ -61,7 +61,7 @@ export default function TrashProject() {
   };
 
   return (
-    <ConfirmDialog title={asked ? `Move “${title}” to the trash?` : "Move a project to the trash"} confirm="Move to trash" danger busy={busy || !contents} onConfirm={() => void move()} onClose={close}>
+    <ConfirmDialog title={asked ? `Move “${title}” to the trash?` : "Move a project to the trash"} confirm="Move to Trash" danger busy={busy || !contents} onConfirm={() => void move()} onClose={close}>
       {!asked && (
         <label className="block">
           <span className="mb-1 block text-12 font-medium">Project</span>

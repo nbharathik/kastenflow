@@ -64,6 +64,17 @@
   & .ui-seg {
     margin-left: 6px;
   }
+  & .kasten-cal-modes {
+    display: none;
+  }
+  @container pane (max-width: 640px) {
+    & .ui-seg {
+      display: none;
+    }
+    & .kasten-cal-modes {
+      display: inline-flex;
+    }
+  }
 }
 
 /* While something is dragged, ‹ and › take it to the period before or after. */

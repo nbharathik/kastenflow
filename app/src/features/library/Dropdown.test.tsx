@@ -164,7 +164,7 @@ describe("Dropdown", () => {
 
   it("shows a display text of its own and the set look", () => {
     render(<Pick display="Updated this week" active />);
-    expect(screen.getByRole("button", { name: "Project: Updated this week" }).className).toContain("text-accent");
+    expect(screen.getByRole("button", { name: "Project: Updated this week" }).className).toContain("is-set");
   });
 
   it("puts a footer under the list, which can close it", () => {

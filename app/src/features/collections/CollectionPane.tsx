@@ -177,7 +177,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
             { label: "Pin to a project…", onSelect: () => setDialog("pin") },
             preview ? { label: "Hide the preview", onSelect: () => setPreview(false) } : { label: "Show the preview", onSelect: () => setPreview(true) },
             "divider",
-            { label: "Move to trash", danger: true, onSelect: () => void trash() },
+            { label: "Move to Trash", danger: true, onSelect: () => void trash() },
           ]}
           buttonClass="ui-icon-btn"
         >

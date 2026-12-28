@@ -19,7 +19,7 @@ interface Props {
 
 export function HubEmpty({ kind, error, filters = 0, searched = "", onNew, onClear, onRetry }: Props) {
   if (kind === "none") {
-    return <EmptyState icon="project" title="No projects yet. A project keeps the pages, whiteboards and decks of one piece of work together." action={{ label: "Create your first project", run: onNew }} />;
+    return <EmptyState icon="project" title="No projects yet" text="A project keeps the pages, whiteboards and decks of one piece of work together." action={{ main: true, label: "Create your first project", run: onNew }} />;
   }
   if (kind === "error") {
     return (

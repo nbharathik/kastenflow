@@ -63,7 +63,7 @@ describe("Keyboard shortcuts in Settings", () => {
 
   it("clears what was looked for with the first Escape", () => {
     render(<ShortcutSettings />);
-    const find = screen.getByRole("searchbox", { name: "Find a command" }) as HTMLInputElement;
+    const find = screen.getByRole("searchbox", { name: "Find a command or key" }) as HTMLInputElement;
     fireEvent.change(find, { target: { value: "journal" } });
     // Not left to the window, which would close.
     expect(fireEvent.keyDown(find, { key: "Escape" })).toBe(false);
@@ -133,7 +133,7 @@ describe("Keyboard shortcuts in Settings", () => {
     fireEvent.click(change);
     fireEvent.keyDown(change, { key: "Escape" });
     expect(change.textContent).toBe("Ctrl+J");
-    const find = screen.getByRole("searchbox", { name: "Find a command" });
+    const find = screen.getByRole("searchbox", { name: "Find a command or key" });
     fireEvent.change(find, { target: { value: "ctrl+shift+n" } });
     expect(screen.getAllByRole("button", { name: /^Change the key for/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Change the key for New page"]);
     fireEvent.change(find, { target: { value: "new whiteboard" } });

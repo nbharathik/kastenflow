@@ -14,7 +14,7 @@ import { useListState, type ListKeys } from "../../ui/useListKeys";
 import { NoteTile } from "../dashboard/NoteTiles";
 import { BUILT_IN, valueOf } from "../tags/model";
 import { shortValue, Values } from "../tags/views/ListView";
-import { iconOf, titleOf } from "../workspace/names";
+import { iconOf, startOf, titleOf } from "../workspace/names";
 
 /** The columns a table shows unless the collection names some. */
 export const DEFAULT_COLUMNS = ["title", "updated"] as const;
@@ -134,7 +134,7 @@ function ListRow({ note, keys, shown }: RowProps & { shown: PropDef[] }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{titleOf(note)}</span>
-          {note.excerpt && <span className="block truncate text-13 text-muted">{note.excerpt}</span>}
+          {note.excerpt && <span className="block truncate text-13 text-muted">{startOf(note)}</span>}
         </span>
         <Values note={note} defs={shown} />
       </span>

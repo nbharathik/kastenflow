@@ -69,14 +69,19 @@ const TRASH = proposal("02", {
 
 let vault: AgentVault;
 
+/** Opens Review from "All views", which says what waits in the views that are not pinned to the sidebar. */
 async function openReview() {
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
-  const item = await within(sidebar).findByRole("button", { name: /Review/ });
-  fireEvent.click(item);
+  const views = within(sidebar).getByRole("button", { name: "All views" });
+  const badge = () => views.getAttribute("aria-description");
+  await waitFor(() => expect(badge()).toContain("Review"));
+  expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull();
+  fireEvent.click(views);
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "All views" }, { timeout: 30_000 })).getByText("Review"));
   // The view's code loads when it is first opened; give it time on a busy machine.
   await screen.findByRole("heading", { level: 1, name: /Review/ }, { timeout: 30_000 });
-  return { sidebar, badge: () => within(sidebar).queryByRole("button", { name: /Review/ })?.textContent ?? null };
+  return { badge };
 }
 
 const cards = () => screen.queryAllByRole("article");
@@ -162,17 +167,17 @@ describe("Review", () => {
     await waitFor(() => expect(badge()).toContain("1"));
   });
 
-  it("rejects the focused card with R, and the Review item goes when the queue is empty", async () => {
+  it("rejects the focused card with R, and nothing is said to wait when the queue is empty", async () => {
     vault.pending = [TRASH];
     const reject = vi.spyOn(vault, "rejectProposal");
-    const { sidebar } = await openReview();
+    const { badge } = await openReview();
     const trash = card(/Old idea/);
     trash.focus();
     await act(async () => fireEvent.keyDown(trash, { key: "r" }));
     expect(reject).toHaveBeenCalledWith("02");
     expect(await screen.findByText("Rejected “Old idea”: Move to trash")).toBeTruthy();
     expect(await screen.findByText("Nothing to review")).toBeTruthy();
-    await waitFor(() => expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull());
+    await waitFor(() => expect(badge()).toBeNull());
   });
 
   it("keeps a card that could not be accepted, with the reason on it", async () => {

@@ -61,7 +61,7 @@ describe("picking pages in the sidebar", () => {
     expect(bar().textContent).toContain("2 pages");
     expect(useWorkspace.getState().place.view).toBe("home");
 
-    await press(/^Move to trash/);
+    await press(/^Move to Trash/);
     await waitFor(async () => {
       expect(await paths()).not.toContain("library/alpha.md");
       expect(await paths()).not.toContain("projects/demo/pages/roadmap.md");
@@ -78,9 +78,9 @@ describe("picking pages in the sidebar", () => {
     expect(bar().textContent).toContain("1 project");
     await click("Alpha");
     expect(bar().textContent).toContain("1 project and 1 page");
-    await press(/^Move to trash/);
+    await press(/^Move to Trash/);
     const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 1 page to the trash?" });
-    await act(async () => void fireEvent.click(within(ask).getByRole("button", { name: "Move to trash" })));
+    await act(async () => void fireEvent.click(within(ask).getByRole("button", { name: "Move to Trash" })));
     expect(await screen.findByText("Moved 1 project and 1 page, with everything in the project, to the trash")).toBeTruthy();
     await undo();
     await waitFor(async () => expect((await paths()).sort()).toEqual(Object.keys(SEED).sort()));

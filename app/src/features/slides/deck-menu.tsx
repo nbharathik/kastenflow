@@ -1,8 +1,10 @@
 import type { DeckInfo } from "../../lib/vault/types";
 import type { MenuEntry, MenuItem } from "../../shell/menu-types";
+import { openEntries } from "../../shell/open-menu";
 import { Icon, type IconName } from "../../ui/Icon";
 import { hiddenItem } from "../hidden-from-ai/switch";
 import { publishItem } from "../publish/request";
+import type { OpenHow } from "../workspace/store";
 import { exportDeck, presentDeckAt, rehearseDeck } from "./cards/deck-show";
 import { talkDayItem } from "./talk-day/ask";
 
@@ -15,8 +17,7 @@ export interface ProjectChoice {
 }
 
 export interface DeckDeeds {
-  open(how: "here" | "tab"): void;
-  beside(): void;
+  open(how: OpenHow): void;
   notes(): void;
   star(): void;
   rename(): void;
@@ -30,9 +31,7 @@ export interface DeckDeeds {
 export function deckMenu(info: DeckInfo, { starred, hasNotes, projects, select }: { starred: boolean; hasNotes: boolean; projects: readonly ProjectChoice[]; select?: MenuItem }, deeds: DeckDeeds): MenuEntry[] {
   const inOne = info.project ?? null;
   return [
-    { label: "Open", icon: icon("present"), hint: "Enter", onSelect: () => deeds.open("here") },
-    { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => deeds.open("tab") },
-    { label: "Open beside", icon: icon("split"), onSelect: deeds.beside },
+    ...openEntries(info.path, { go: deeds.open, keys: { open: "Enter" } }),
     { label: hasNotes ? "Deck notes" : "Start deck notes", icon: icon("notebook"), onSelect: deeds.notes },
     "divider",
     ...(select ? [select] : []),

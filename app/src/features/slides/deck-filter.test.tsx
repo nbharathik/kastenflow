@@ -102,7 +102,7 @@ describe("on the page", () => {
     expect(screen.getByRole("status").textContent).toBe("2 of 4");
     await choose("Last edited", "2025");
     expect(shown()).toEqual(["Delta"]);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Japan trip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Japan trip" }));
     expect(shown()).toEqual(["Gamma", "Delta"]);
     // The word that was pressed is gone; the keyboard is still here.
     expect(document.activeElement).toBe(button());

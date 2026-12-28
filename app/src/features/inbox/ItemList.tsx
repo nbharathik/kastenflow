@@ -17,7 +17,7 @@ import type { ListKeys } from "../../ui/useListKeys";
 import { WaitingLater } from "../automations/WaitingLater";
 import { caughtDay } from "../workspace/capture";
 import { dragNotes } from "../workspace/drag";
-import { titleOf } from "../workspace/names";
+import { startOf, titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { Capture } from "../workspace/views/Capture";
 import { capturedWords, isFromPhone } from "./from-phone";
@@ -67,7 +67,6 @@ export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekO
       <Capture quiet className="inbox-capture" onLeave={keys.focus} />
       <div className="inbox-list" data-scroll-list="" data-keep-scroll="inbox list">
         {fromPhone > 0 && <p className="inbox-phone">{capturedWords(fromPhone)}</p>}
-        <WaitingLater />
         <RowList label="Inbox" keys={keys} wash className="inbox-rows">
           <RowWindow ids={waiting} height={height}>
             {row}
@@ -91,6 +90,8 @@ export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekO
         </RowList>
         {children}
       </div>
+      {/* Read a moment later, so at the foot: no row moves for it. */}
+      <WaitingLater />
       <SideEdge of="inbox" label="Resize the list" edge="right" min={240} max={640} rest={360} />
     </div>
   );
@@ -109,5 +110,5 @@ const Item = memo(function Item({ note, today, onDrag }: { note: NoteMeta; today
   const when = <span key="when">{whenOf(note, today)}</span>;
   const facts = isFromPhone(note) ? [<span key="phone">From your phone</span>, when] : [when];
   const title = titleOf(note);
-  return <Row id={note.path} title={title} detail={note.excerpt || site || "\u00a0"} facts={facts} actions={<RowMore id={note.path} title={title} />} draggable onDragStart={onDrag} />;
+  return <Row id={note.path} title={title} detail={startOf(note) || site || "\u00a0"} facts={facts} actions={<RowMore id={note.path} title={title} />} draggable onDragStart={onDrag} />;
 });

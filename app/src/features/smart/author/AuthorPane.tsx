@@ -112,7 +112,7 @@ export function AuthorPane({ pagePath, pageId, title, backend, author }: Props) 
                 void code.remove(gone).then((problem) => useWorkspace.getState().toast(problem ?? `“${gone}” is in the trash. The page's History keeps its earlier versions.`));
               }}
             >
-              Move to trash
+              Move to Trash
             </Button>
           )}
         </div>

@@ -61,6 +61,15 @@ describe("Calendar", () => {
     expect(useWorkspace.getState().place.view).toBe("calendar");
   });
 
+  it("offers the ways to open an entry on a right-click, and opens it nowhere before", async () => {
+    await openCalendar();
+    fireEvent.contextMenu(within(cell(today)).getByRole("button", { name: "Ship" }));
+    const menu = await screen.findByRole("menu");
+    expect(usePeek.getState().peek).toBeNull();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open beside" }));
+    await waitFor(() => expect(usePeek.getState().peek).toEqual({ path: "library/ship.md", mode: "side" }));
+  });
+
   it("drags a note to another day, commits its new date, and undoes it", async () => {
     await openCalendar();
     const chip = within(cell(today)).getByRole("button", { name: "Ship" });

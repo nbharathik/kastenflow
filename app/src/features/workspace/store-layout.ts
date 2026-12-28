@@ -23,7 +23,7 @@ import { keep } from "./vault-window";
 import { rowsWent } from "./went";
 
 /** How to open something: in the current tab (`here`: a plain click, which
- * follows the page's own "Opens in"; `full`: asked for), a new tab, a new pane
+ * follows the page's own "Always open in"; `full`: asked for), a new tab, a new pane
  * (`split`), the pane to the right of this one (`right`), the side stack
  * (Heptabase's card column), or a peek over the view: `peek` as Settings
  * chooses, `peek-side` and `peek-center` as asked (Notion's peeks). */

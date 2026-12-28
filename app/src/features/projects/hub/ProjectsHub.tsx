@@ -130,20 +130,17 @@ export function ProjectsHub() {
   const reorderable = sort === "manual" && whole;
   useLeftScroll(vault, root, items !== null);
 
-  // "/" goes to the filter, C makes a project; A adds a to-do and N a page to the project the keys are on, O lists what was worked on last in it.
+  // C makes a project; A adds a to-do and N a page to the project the keys are on, O lists what was worked on last in it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.repeat || typingIn(event.target)) return;
       const letter = event.shiftKey ? "" : event.key.toLowerCase();
       // With several panes, only the one that has the focus answers; behind a dialog, none does.
-      if ((event.key !== "/" && !/^[cano]$/.test(letter)) || !usePrefs.getState().singleKeys || modalOpen() || !root.current || !inFocusedPane(root.current)) return;
-      const on = event.key === "/" || letter === "c" ? null : currentIn(root.current);
+      if (!/^[cano]$/.test(letter) || !usePrefs.getState().singleKeys || modalOpen() || !root.current || !inFocusedPane(root.current)) return;
+      const on = letter === "c" ? null : currentIn(root.current);
       if ((letter === "a" || letter === "o") && !on) return;
       event.preventDefault();
-      if (event.key === "/") {
-        field.current?.focus();
-        field.current?.select();
-      } else if (letter === "a") latest.current.edit(on!, "step");
+      if (letter === "a") latest.current.edit(on!, "step");
       else if (letter === "o") list.current("latest", on!);
       else if (on) addPage(on);
       else setMaking(true);
@@ -246,13 +243,13 @@ export function ProjectsHub() {
       title="Projects"
       count={items === null || all.length === 0 ? undefined : counts.all}
       middle={middle}
-      actions={[{ id: "new", label: "New project", icon: "plus", text: true, primary: items === null || items.length > 0, keys: "C", onSelect: () => setMaking(true) }]}
+      actions={items?.length === 0 ? [] : [{ id: "new", label: "New project", icon: "plus", text: true, keys: "C", onSelect: () => setMaking(true) }]}
       more={more}
     >
       <div className="kasten-hub" ref={root}>
         {all.length > 0 && (
           <HubBar
-            ref={field}
+            field={field}
             prefs={prefs}
             onPrefs={choose}
             onWay={setWay}

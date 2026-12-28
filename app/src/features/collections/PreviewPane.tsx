@@ -9,7 +9,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { SideEdge } from "../../ui/SideEdge";
-import { iconOf, titleOf } from "../workspace/names";
+import { iconOf, startOf, titleOf } from "../workspace/names";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { addToAiContext, peekNote } from "./actions";
 
@@ -40,7 +40,7 @@ export function PreviewPane({ note, onClose, onBoard }: { note: NoteMeta; onClos
           ))}
         </ul>
       )}
-      {note.excerpt ? <p className="whitespace-pre-wrap text-14 leading-relaxed">{note.excerpt}</p> : <p className="text-14 text-muted">Nothing written yet.</p>}
+      {note.excerpt ? <p className="whitespace-pre-wrap text-14 leading-relaxed">{startOf(note)}</p> : <p className="text-14 text-muted">Nothing written yet.</p>}
       {Object.keys(note.props).length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-13">
           {Object.entries(note.props)

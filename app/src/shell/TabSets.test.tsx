@@ -74,7 +74,7 @@ describe("tab sets", () => {
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     // Without the layout only the tabs of this pane are kept.
     expect(menu.getByRole("textbox", { name: "Name for the tabs open here" }).getAttribute("placeholder")).toBe("Name this tab…");
-    fireEvent.click(menu.getByRole("checkbox", { name: /Save layout too/ }));
+    fireEvent.click(menu.getByRole("checkbox", { name: /Save the layout too/ }));
     const name = menu.getByRole("textbox", { name: "Name for the tabs open here" });
     expect(name.getAttribute("placeholder")).toBe("Name these 2 tabs…");
     fireEvent.change(name, { target: { value: "Side by side" } });
@@ -98,10 +98,10 @@ describe("tab sets", () => {
     render(<NewTabButton pane={pane()} />);
     openSets();
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
-    expect((menu.getByRole("checkbox", { name: /Save layout too/ }) as HTMLInputElement).checked).toBe(false);
+    expect((menu.getByRole("checkbox", { name: /Save the layout too/ }) as HTMLInputElement).checked).toBe(false);
     fireEvent.click(menu.getByRole("button", { name: "Start a set called Presentation prep" }));
     expect((menu.getByRole("textbox", { name: "Name for the tabs open here" }) as HTMLInputElement).value).toBe("Presentation prep");
-    expect((menu.getByRole("checkbox", { name: /Save layout too/ }) as HTMLInputElement).checked).toBe(true);
+    expect((menu.getByRole("checkbox", { name: /Save the layout too/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(menu.getByRole("button", { name: "Save" }));
     expect(usePrefs.getState().tabSets[0]).toMatchObject({ name: "Presentation prep", layout: { panes: [{ tabs: [0] }] } });
   });

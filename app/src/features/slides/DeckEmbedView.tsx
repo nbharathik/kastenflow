@@ -122,7 +122,7 @@ export function DeckEmbedView({ path, slide }: { path: string; slide?: DeckSlide
         <span className="flex-1" />
         {slide && count > 1 && <IconButton icon="pin" label={kept ? "Begin at the first slide again" : "Always show this slide here"} size="sm" active={kept} onClick={keep} />}
         <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />
-        <IconButton icon="arrow-up-right" label="Open the deck" size="sm" onClick={() => openPath(path)} />
+        <IconButton icon="expand" label="Open the deck" size="sm" onClick={() => openPath(path)} />
       </div>
     </div>
   );

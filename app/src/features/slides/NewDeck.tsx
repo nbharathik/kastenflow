@@ -137,7 +137,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
           }}
         >
           <input autoFocus aria-label="Title" placeholder="Name (or its first title)" value={title} onChange={(event) => setTitle(event.target.value)} className="ui-field min-w-[130px] flex-1 basis-0" />
-          <select aria-label="Project" value={project} onChange={(event) => setProject(event.target.value)} className="sh-select h-8 max-w-[min(150px,18vw)]">
+          <select aria-label="Project" value={project} onChange={(event) => setProject(event.target.value)} className="ui-field w-auto max-w-[min(150px,18vw)]">
             <option value="">No project</option>
             {projects(notes).map((each) => (
               <option key={each.path} value={each.project ?? ""}>
@@ -146,7 +146,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
             ))}
           </select>
           {!own && !look && (
-            <select aria-label="Slide shape" value={size.name} onChange={(event) => setShape(event.target.value)} className="sh-select h-8">
+            <select aria-label="Slide shape" value={size.name} onChange={(event) => setShape(event.target.value)} className="ui-field w-auto">
               {shapes.map((each) => (
                 <option key={each.name}>{each.name}</option>
               ))}

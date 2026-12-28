@@ -9,32 +9,7 @@
 }
 
 .kasten-tasks-bar {
-  display: flex;
-  min-height: var(--bar-pane);
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1);
   padding: 0 var(--space-4);
-}
-
-.kasten-tasks-bar .ui-tabs {
-  min-width: 0;
-  overflow-x: auto;
-  /* Room for the focus ring, which the scrolling box would cut. */
-  padding: 2px;
-  scrollbar-width: none;
-  border-bottom: 0;
-}
-
-.kasten-tasks-bar .ui-tab {
-  height: 28px;
-  flex-shrink: 0;
-  border-bottom: 0;
-  border-radius: var(--radius-md);
-}
-
-.kasten-tasks-bar .ui-tab[aria-selected="true"] {
-  background: var(--color-selected);
 }
 
 .kasten-tasks-filters {
@@ -43,7 +18,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .kasten-tasks-filters .ui-search {
@@ -55,7 +31,6 @@
   display: flex;
   min-height: 0;
   flex: 1;
-  border-top: 1px solid var(--color-line);
 }
 
 .kasten-tasks-scroll {

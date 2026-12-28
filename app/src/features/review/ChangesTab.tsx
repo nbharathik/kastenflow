@@ -6,7 +6,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import type { CommitInfo } from "../../lib/vault/types";
-import { Icon } from "../../ui/Icon";
+import { SearchField } from "../../ui/SearchField";
 import { Segmented, type Choice } from "../../ui/Segmented";
 import { Wait } from "../../ui/Wait";
 import { entriesOf } from "../history/entries";
@@ -122,22 +122,12 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
   const more = kept.length > shown || full;
   return (
     <div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-canvas px-2.5 focus-within:border-accent">
-          <Icon name="search" className="size-4 shrink-0 text-muted" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a change: a note, a word, an agent"
-            aria-label="Find a change"
-            className="min-w-0 flex-1 bg-transparent text-13 outline-none placeholder:text-muted"
-          />
-        </label>
-        <Segmented label="Made by" value={by} choices={hasNames ? [...WHO, NAMED] : WHO} onChange={setWho} />
+      <div className="ui-tools">
+        <SearchField value={query} onChange={setQuery} placeholder="Find a change" main input={{ "aria-description": "By a note, a word or an agent" }} />
         <ChangeFilter commits={everything} value={narrow} onChange={setNarrow} />
+        <Segmented label="Made by" value={by} choices={hasNames ? [...WHO, NAMED] : WHO} onChange={setWho} />
+        <FilterChips value={narrow} onChange={setNarrow} />
       </div>
-      <FilterChips value={narrow} onChange={setNarrow} />
       {project !== null && ofProject.list === null ? (
         ofProject.error === null ? (
           <Wait className="py-10 text-center" label="Reading the project's history" />
@@ -164,13 +154,13 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
                 setNarrow(NO_NARROW);
               }}
             >
-              Clear the filter
+              Clear filters
             </button>
           </div>
         </div>
       ) : (
         groups.map((group) => (
-          <section key={group.day} aria-label={group.label} className="mt-5 first:mt-3">
+          <section key={group.day} aria-label={group.label} className="mt-5 [.ui-tools+&]:mt-0">
             <h2 className="sticky top-0 z-10 -mx-2 bg-canvas px-2 py-1.5 text-12 font-medium text-muted">{group.label}</h2>
             <ul className="space-y-px">
               {group.items.map((entry) =>

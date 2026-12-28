@@ -10,16 +10,18 @@ import { useDeferredValue, useEffect, useMemo } from "react";
 import { relativeTime, stampDay } from "../../../lib/dates";
 import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
 import { openMenuHandlers } from "../../../shell/open-menu";
+import { Button } from "../../../ui/Button";
+import { FilterButton, FilterChips, type FilterDef } from "../../../ui/FilterChips";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { SearchField } from "../../../ui/SearchField";
 import { Segmented } from "../../../ui/Segmented";
 import { BoardTile, DeckTile, NoteTile } from "../../dashboard/NoteTiles";
 import { useDiagrams } from "../../diagrams/store";
 import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
-import { DateFilterField } from "../../library/DateFilterField";
-import { Dropdown } from "../../library/Dropdown";
 import { useDayQuery, useFullText } from "../../library/data";
 import { parseQuery } from "../../library/filters";
+import { dateDef } from "../../library/library-filters";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { howFromView, useWorkspace } from "../../workspace/store";
@@ -66,32 +68,37 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
     patch({ filters: { ...filters, ...change } });
     setLimit(PAGE);
   };
+  const defs: FilterDef[] = [
+    {
+      id: "tag",
+      label: "Tag",
+      icon: "tag",
+      value: filters.tag === null ? null : `#${filters.tag}`,
+      chosen: filters.tag,
+      options: tags.map((t) => ({ value: t.tag, label: `#${t.tag}`, detail: String(t.count) })),
+      onPick: (tag) => setFilters({ tag }),
+      onClear: () => setFilters({ tag: null }),
+      list: true,
+    },
+    dateDef("updated", "Updated", "history", filters.updated, (updated) => setFilters({ updated })),
+    dateDef("created", "Created", "calendar", filters.created, (created) => setFilters({ created })),
+  ];
   const sortBy = (key: SortKey) => patch({ sort: sort.key === key ? { key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key, dir: firstDir(key) } });
 
   return (
     <div className="kasten-overview-all">
-      <div className="kasten-overview-controls" role="toolbar" aria-label="Find and filter">
-        <label className="flex h-9 min-w-[14rem] flex-1 items-center gap-2 rounded-lg border border-line bg-raised px-3 focus-within:border-accent">
-          <Icon name="search" className="size-4 text-muted" />
-          <input
-            type="search"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setLimit(PAGE);
-            }}
-            onKeyDown={(event) => {
-              // The first Esc empties the box; the next one reaches the view.
-              if (event.key !== "Escape" || !text) return;
-              event.stopPropagation();
-              setText("");
-            }}
-            placeholder="Find in this project…"
-            aria-label="Find in this project"
-            title="Words, tag:x, type:card, on:2026-10, created:, updated:, after:, before:"
-            className="min-w-0 flex-1 bg-transparent text-14 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-          />
-        </label>
+      <div className="ui-tools" role="toolbar" aria-label="Find and filter">
+        <SearchField
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            setLimit(PAGE);
+          }}
+          placeholder="Find in this project"
+          main
+          input={{ "aria-description": "By words, or tag:x, type:card, on:2026-10, created:, updated:, after:, before:" }}
+        />
+        <FilterButton filters={defs} />
         <Segmented
           label="Type"
           value={filters.kind}
@@ -105,27 +112,8 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
           ]}
           onChange={(kind) => setFilters({ kind })}
         />
-        <Dropdown
-          label="Tag"
-          value={filters.tag ?? ""}
-          active={filters.tag !== null}
-          onChange={(tag) => setFilters({ tag: tag || null })}
-          options={[{ value: "", label: "Any tag" }, ...tags.map((t) => ({ value: t.tag, label: `#${t.tag}`, detail: String(t.count) }))]}
-        />
-        <DateFilterField label="Updated" value={filters.updated} onChange={(updated) => setFilters({ updated })} />
-        <DateFilterField label="Created" value={filters.created} onChange={(created) => setFilters({ created })} />
-        {filtering && (
-          <button
-            type="button"
-            onClick={() => {
-              setText("");
-              setFilters(NO_FILTERS);
-            }}
-            className="h-8 rounded-lg px-2 text-13 text-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            Clear
-          </button>
-        )}
+        <FilterChips filters={defs} onClearAll={() => setFilters({ ...NO_FILTERS, kind: filters.kind })} />
+        <span className="flex-1" />
         <Segmented
           label="Show as"
           value={mode}
@@ -162,9 +150,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
           <p className="text-13 text-muted">
             Showing {drawn.length.toLocaleString()} of {shown.length.toLocaleString()}
           </p>
-          <button type="button" onClick={() => setLimit(limit + PAGE)} className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent">
-            Show {Math.min(PAGE, shown.length - drawn.length)} more
-          </button>
+          <Button onClick={() => setLimit(limit + PAGE)}>Show {Math.min(PAGE, shown.length - drawn.length)} more</Button>
         </div>
       )}
     </div>

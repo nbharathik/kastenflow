@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { HIGHLIGHT_DRAG, NOTE_DRAG } from "../../workspace/drag";
+import { TopBar } from "../../../shell/TopBar";
 import { settleStats } from "../../workspace/note-stats";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
@@ -83,7 +84,6 @@ describe("the whiteboard", () => {
     expect(await canvas.findByLabelText("Board: Inner")).toBeTruthy();
     // Edges show between nodes nobody has pointed at yet.
     expect(board.querySelector('.react-flow__edge[data-id="e1"] path')).toBeTruthy();
-    expect(within(canvas.getByRole("navigation", { name: "Board breadcrumb" })).getByText("Main")).toBeTruthy();
   });
 
   it("stars the cards whose notes have agent writing to review, asking once for the board", async () => {
@@ -226,16 +226,15 @@ describe("the whiteboard", () => {
     expect((await onDisk()).nodes.filter((n) => n.file === card)).toHaveLength(1);
   });
 
-  it("goes into a nested board with a double-click and back up by the breadcrumb", async () => {
+  it("goes into a nested board with a double-click and back up by the path above it", async () => {
     const first = await open();
     fireEvent.doubleClick(first.node("b1")!);
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: INNER });
     first.view.unmount();
-    const inner = await open(INNER);
-    const crumbs = within(inner.board).getByRole("navigation", { name: "Board breadcrumb" });
-    expect(crumbs.textContent).toContain("Main");
-    expect(crumbs.textContent).toContain("Inner");
-    fireEvent.click(within(crumbs).getByRole("button", { name: "Main" }));
+    render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} />);
+    const way = screen.getByRole("navigation", { name: "Where you are" });
+    expect([...way.querySelectorAll(".ui-panebar-name")].map((name) => name.textContent)).toEqual(["Whiteboards", "Main", "Inner"]);
+    fireEvent.click(within(way).getByText("Main"));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: MAIN });
   });
 
@@ -307,8 +306,8 @@ describe("the whiteboard", () => {
     const { board, node } = await open();
     fireEvent.contextMenu(node("c2")!);
     const menu = await screen.findByRole("menu", { name: "Board menu" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /Move note to trash/ }));
-    fireEvent.click(within(menu).getByRole("button", { name: "Move to trash" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Move note to Trash/ }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Move to Trash" }));
     await waitFor(async () => expect((await vault.list()).some((n) => n.path === PLAN)).toBe(false));
     expect((await vault.listTrash()).map((t) => t.original)).toContain(PLAN);
     await waitFor(() => expect(within(board).getByLabelText("Missing: plan.md")).toBeTruthy());

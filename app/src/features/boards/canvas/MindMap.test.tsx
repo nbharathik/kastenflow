@@ -2,7 +2,7 @@
 // Ctrl+Shift+Enter, and Tab while writing, grow a child, Shift+Enter or Ctrl+Enter a sibling,
 // and the Mind map layout lays out what is connected.
 
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -99,8 +99,8 @@ describe("mind-map mode", () => {
   it("lays out what is connected as a mind map from the Layout menu", async () => {
     const { board } = await open();
     fireEvent.click(within(board).getByRole("button", { name: "More" }));
-    fireEvent.click(within(board).getByRole("menuitem", { name: /^Layout/ }));
-    fireEvent.click(within(board).getByRole("menuitem", { name: "Mind map" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Layout/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mind map" }));
     await waitFor(async () => expect((await onDisk()).nodes.find((n) => n.id === "near")!.x).toBe(320 + ACROSS));
     const nodes = (await onDisk()).nodes;
     const at = (id: string) => nodes.find((n) => n.id === id)!;

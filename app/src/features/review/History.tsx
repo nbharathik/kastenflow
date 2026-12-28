@@ -98,6 +98,7 @@ export function History() {
       <Tabs
         label="History"
         ids="history"
+        className="is-seg"
         value={tab}
         onChange={setTab}
         tabs={[

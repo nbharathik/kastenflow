@@ -8,17 +8,16 @@ import "../pages/page/popups.css";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { VaultGraph } from "../../lib/vault/types";
+import { IconButton } from "../../ui/Button";
+import { FilterTag } from "../../ui/FilterChips";
 import { Icon } from "../../ui/Icon";
+import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
 import { Dropdown } from "../library/Dropdown";
 import { Popup } from "../pages/page/Popup";
 import { OPENS, OPENS_LABEL } from "../workspace/opens";
 import { findNodes, hasFilters, kindCounts, nodeName, oneOf, SHOW_ALL, type GraphFilters, type Model } from "./graph-model";
 import type { GraphOpens, ScopeChoice } from "./graph-prefs";
-
-const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
-const idle = "border-line bg-raised text-ink hover:bg-hover";
-const set = "border-accent/55 bg-accent/12 font-medium text-accent";
 
 export interface ScopeBarProps {
   choice: ScopeChoice;
@@ -78,7 +77,6 @@ export function SearchBox({ model, onPick }: SearchProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
   const found = findNodes(model, text);
   const current = Math.min(active, Math.max(0, found.length - 1));
   const pick = (index: number) => {
@@ -90,33 +88,28 @@ export function SearchBox({ model, onPick }: SearchProps) {
     if (event.key === "ArrowDown") setActive(Math.min(current + 1, found.length - 1));
     else if (event.key === "ArrowUp") setActive(Math.max(current - 1, 0));
     else if (event.key === "Enter" && found[current] !== undefined) pick(found[current]!);
-    else if (event.key === "Escape" && text) setText("");
     else return;
     event.preventDefault();
     event.stopPropagation();
   };
   return (
     <div className="kasten-graph-find">
-      <label className={`${control} ${idle} flex w-full items-center gap-2 px-2.5 focus-within:border-accent`}>
-        <Icon name="search" className="size-3.5 shrink-0 text-muted" />
-        <input
-          ref={input}
-          type="search"
-          role="combobox"
-          aria-expanded={found.length > 0}
-          aria-controls={`${id}-list`}
-          aria-activedescendant={found.length > 0 ? `${id}-${current}` : undefined}
-          aria-label="Find in the graph"
-          placeholder="Find…"
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onKey}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-        />
-      </label>
+      <SearchField
+        value={text}
+        onChange={(next) => {
+          setText(next);
+          setActive(0);
+        }}
+        placeholder="Find in the graph"
+        main
+        input={{
+          role: "combobox",
+          "aria-expanded": found.length > 0,
+          "aria-controls": `${id}-list`,
+          "aria-activedescendant": found.length > 0 ? `${id}-${current}` : undefined,
+          onKeyDown: onKey,
+        }}
+      />
       {found.length > 0 && (
         <ul id={`${id}-list`} role="listbox" aria-label="Matches" className="absolute left-0 top-full z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-raised p-1 shadow-pop">
           {found.map((index, i) => (
@@ -150,7 +143,7 @@ interface FilterProps {
   tags: readonly { tag: string; count: number }[];
 }
 
-/** Orphans, missing pages, kinds and tags, in one popup; the button shows how many are set. */
+/** Orphans, missing pages, kinds and tags, in one popup; beside the button stands how many are set. */
 export function FilterMenu({ graph, filters, onFilters, tags }: FilterProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -159,12 +152,8 @@ export function FilterMenu({ graph, filters, onFilters, tags }: FilterProps) {
   const count = Number(!filters.orphans) + Number(!filters.ghosts) + filters.hiddenKinds.length + filters.tags.length;
   const toggleKind = (kind: string) => onFilters({ ...filters, hiddenKinds: hidden.has(kind) ? filters.hiddenKinds.filter((k) => k !== kind) : [...filters.hiddenKinds, kind] });
   return (
-    <span className="relative inline-flex">
-      <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((was) => !was)} className={`${control} ${hasFilters(filters) ? set : idle} flex items-center gap-1.5 px-2.5`}>
-        <Icon name="filter" className="size-3.5" />
-        Filters
-        {count > 0 && <span className="rounded bg-accent/15 px-1 text-12 tabular-nums">{count}</span>}
-      </button>
+    <span className="relative inline-flex items-center gap-1">
+      <IconButton ref={button} icon="filter" label="Filter" aria-haspopup="dialog" aria-expanded={open} aria-description={count > 0 ? `${count} on` : undefined} onClick={() => setOpen((was) => !was)} />
       {open && (
         <Popup label="Graph filters" anchor={button} onClose={() => setOpen(false)} className="top-full mt-1 w-72 max-w-[calc(100vw-1rem)] p-3">
           <Inside>
@@ -206,6 +195,7 @@ export function FilterMenu({ graph, filters, onFilters, tags }: FilterProps) {
           </Inside>
         </Popup>
       )}
+      {count > 0 && <FilterTag label={count === 1 ? "1 filter is on" : `${count} filters are on`} onRemove={() => onFilters(SHOW_ALL)} />}
     </span>
   );
 }
@@ -263,6 +253,7 @@ export function LookControls({ colourBy, onColourBy, opens, onOpens }: LookProps
         options={[{ value: "auto", label: "As Settings say (to the right if the same tab)" }, ...OPENS.map((o) => ({ value: o, label: OPENS_LABEL[o] }))]}
         onChange={(value) => onOpens(value as GraphOpens)}
         filterable={false}
+        quiet
       />
     </>
   );

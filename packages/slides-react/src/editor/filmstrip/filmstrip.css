@@ -246,6 +246,11 @@
   padding: 0 8px 0 6px;
   white-space: nowrap;
 }
+/* In a strip with little room the words are cut before they reach the arrow. */
+.ks-fs-add > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ks-btn.ks-fs-add-more {
   flex: none;
   justify-content: center;

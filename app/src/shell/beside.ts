@@ -3,6 +3,8 @@
 // among, a view's the other views.
 
 import { boardTitle, useBoards } from "../features/boards/store";
+import { isDiagramPath } from "../features/diagrams/names";
+import { useDiagrams } from "../features/diagrams/store";
 import { journalOf } from "../features/journal/day-path";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { deckTitle, useDecks } from "../features/slides/store";
@@ -48,6 +50,7 @@ export function placesBeside({ view, path }: Place): Beside[] {
   const at = (p: string, icon: string, title: string): Beside => ({ id: p, icon, title, target: { view: view as ViewId, path: p } });
   if (view === "boards") return useBoards.getState().list.map((b) => ({ ...at(b.path, lineIcon("board"), boardTitle(useBoards.getState().list, b.path)), target: b.path }));
   if (view === "slides") return useDecks.getState().list.map((d) => ({ ...at(d.path, lineIcon("present"), deckTitle(useDecks.getState().list, d.path)), target: d.path }));
+  if (path && isDiagramPath(path)) return useDiagrams.getState().list.map((d) => ({ ...at(d.path, lineIcon("diagram"), d.title), target: d.path }));
   if (view === "highlights") return (useSources.getState().list ?? []).map((s) => at(s.path, lineIcon("book"), sourceTitle(useSources.getState().list, s.path)));
   if (view === "tags") return tagCounts(notes).map(({ tag }) => at(`#${tag}`, lineIcon("tag"), `#${tag}`));
   if (view === "overview") return projects(notes).map((p) => at(p.path, iconOf(p), titleOf(p)));

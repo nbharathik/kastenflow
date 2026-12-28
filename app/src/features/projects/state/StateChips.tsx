@@ -6,6 +6,7 @@ import "./state.css";
 import { PROJECT_HEALTHS, PROJECT_STATUSES } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Menu, type MenuItem } from "../../../shell/Menu";
+import type { MenuEntry } from "../../../shell/menu-types";
 import { Icon } from "../../../ui/Icon";
 import { changeProjectState, type StateChange } from "./state-actions";
 import { healthOfProps, statusOfProps, type HealthOrOther, type StatusOrOther } from "./status";
@@ -36,6 +37,21 @@ export function stateItems(current: { status: StatusOrOther; health: HealthOrOth
     "divider" as const,
     ...PROJECT_HEALTHS.map((health) => ({ label: `Health: ${health}`, checked: current.health === health, onSelect: () => current.health !== health && apply({ health }) })),
     ...(current.health !== null ? [{ label: "Clear health", icon: <Icon name="close" className="size-4" />, onSelect: () => apply({ health: null }) }] : []),
+  ];
+}
+
+/** The same as two rows that open their choices, for a menu with much more in it. */
+export function stateMenus(current: { status: StatusOrOther; health: HealthOrOther | null }, apply: (change: StateChange) => void): MenuEntry[] {
+  return [
+    { label: "Status", icon: <Icon name="circle-dot" className="size-4" />, submenu: PROJECT_STATUSES.map((status) => ({ label: status, checked: current.status === status, onSelect: () => current.status !== status && apply({ status }) })) },
+    {
+      label: "Health",
+      icon: <Icon name="gauge" className="size-4" />,
+      submenu: [
+        ...PROJECT_HEALTHS.map((health) => ({ label: health, checked: current.health === health, onSelect: () => current.health !== health && apply({ health }) })),
+        ...(current.health !== null ? ["divider" as const, { label: "Clear health", icon: <Icon name="close" className="size-4" />, onSelect: () => apply({ health: null }) }] : []),
+      ],
+    },
   ];
 }
 

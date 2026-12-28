@@ -1,6 +1,6 @@
 // What fits side by side in an open document's width. The files make way
 // first, then the PDF gets narrower, and at last the text and the PDF take
-// turns in one place, with a switch in the toolbar. What the person chose (the
+// turns in one place, with a switch in the row above. What the person chose (the
 // files open, the panels' widths) stays as it is and comes back with the room.
 
 /** The least the text and the PDF are given beside each other. */

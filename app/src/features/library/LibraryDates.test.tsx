@@ -147,7 +147,7 @@ describe("date filters", () => {
   });
 
   it("are read from the search box: on:, created: and updated:", async () => {
-    const search = screen.getByRole("searchbox", { name: "Find a card" });
+    const search = screen.getByRole("searchbox", { name: "Find a note" });
     fireEvent.change(search, { target: { value: "on:2026-09-20" } });
     await vi.waitFor(() => expect(titles()).toEqual(["Sunday note"]));
     fireEvent.change(search, { target: { value: "created:2026-09 updated:2026-09-21.." } });
@@ -160,7 +160,7 @@ describe("a card's menu", () => {
     const grid = () => screen.getByRole("grid", { name: "Cards" });
     const names = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent);
     expect(fireEvent.contextMenu(within(grid()).getByRole("row", { name: "Wednesday note" }), { clientX: 40, clientY: 50 })).toBe(false);
-    expect(names()).toEqual(expect.arrayContaining(["New tab", expect.stringMatching(/^Add a tag/), expect.stringMatching(/^Move to trash/)]));
+    expect(names()).toEqual(expect.arrayContaining(["Open", "Open beside", "Open in", expect.stringMatching(/^Add a tag/), expect.stringMatching(/^Move to Trash/)]));
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(fireEvent.contextMenu(within(grid()).getByText("Sunday note"), { clientX: 7, clientY: 9 })).toBe(false);

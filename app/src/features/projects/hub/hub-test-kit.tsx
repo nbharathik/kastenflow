@@ -105,4 +105,4 @@ export async function customize(id: string, name: RegExp | string): Promise<void
   fireEvent.click(after);
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 }
-export const filterField = (): HTMLInputElement => screen.getByRole("textbox", { name: "Find a project" });
+export const filterField = (): HTMLInputElement => screen.getByRole("searchbox", { name: "Find a project" });

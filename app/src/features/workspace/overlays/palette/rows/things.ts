@@ -15,7 +15,7 @@ export const THINGS_ASKED = 6;
 export function thingRows(things: readonly ThingHit[], q: string): PaletteRow[] {
   return things.flatMap((t, i) => {
     if (!t.node) return [];
-    const label = readable(t.snippet);
+    const label = readable(t.snippet, true);
     return {
       key: `thing:${t.path}:${t.node}:${i}`,
       icon: lineIcon(t.kind),

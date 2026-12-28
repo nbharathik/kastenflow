@@ -22,7 +22,7 @@ export function markMenuItems(marks: readonly Mark[], onComment: (m: Mark) => vo
   return [
     ...(one
       ? [
-          { label: "Open", icon: icon("arrow-up-right"), hint: "Enter", onSelect: () => openMark(only) },
+          { label: "Open", icon: icon("expand"), hint: "Enter", onSelect: () => openMark(only) },
           { label: "Open beside", icon: icon("peek-side"), hint: "Space", onSelect: () => openMark(only, "peek-side") },
           "divider" as const,
           ...(select ? [select] : []),

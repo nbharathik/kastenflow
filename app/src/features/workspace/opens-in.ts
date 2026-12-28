@@ -1,4 +1,4 @@
-// "Opens in": the way a page or a project was told to open, and everything
+// "Always open in": the way a page or a project was told to open, and everything
 // inside it. The choice stands in one file, in its `opens` key, and is worked
 // out from the list of notes each time something is opened: nothing is copied
 // into the pages inside, so a page that moves follows its new place at once.

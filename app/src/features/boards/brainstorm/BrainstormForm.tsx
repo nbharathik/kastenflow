@@ -115,7 +115,7 @@ export function BrainstormForm({ onClose }: { onClose: () => void }) {
       </div>
       <label className="kasten-brainstorm-row">
         <span>Model</span>
-        <select value={provider.name} disabled={running} onChange={(e) => setChosen(e.target.value)} aria-label="AI provider" title={`${provider.name} · ${model}`}>
+        <select className="ui-field w-auto max-w-[236px]" value={provider.name} disabled={running} onChange={(e) => setChosen(e.target.value)} aria-label="AI provider" title={`${provider.name} · ${model}`}>
           {providers.map((p) => (
             <option key={p.name} value={p.name}>
               {p.name} · {modelOf(p)}

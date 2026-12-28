@@ -67,9 +67,6 @@
   font-weight: 600;
 }
 .kasten-dash-count {
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
-  background: var(--color-well);
   color: var(--color-muted);
   font-size: var(--text-12);
   line-height: 18px;
@@ -103,6 +100,10 @@
   color: var(--color-muted);
   font-size: var(--text-13);
   font-weight: 500;
+}
+/* Its words end where the rows under it end. */
+.kasten-dash-action:last-child {
+  margin-right: -6px;
 }
 .kasten-dash-action:hover {
   background: var(--color-hover);

@@ -2,7 +2,7 @@ import "./library.css";
 
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 
-import { freeKey, inFocusedPane, modKey, modalOpen } from "../../lib/keys";
+import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { Button } from "../../ui/Button";
 import { FilterButton, FilterChips } from "../../ui/FilterChips";
 import { startsInField } from "../../ui/place";
@@ -181,11 +181,11 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
     search.current?.focus();
   });
 
-  // Ctrl+F (Cmd+F) and "/" find a card instead of searching the window's text.
+  // Ctrl+F (Cmd+F) finds a note, as "/" does (SearchField), instead of searching the window's text.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       // Only the Library in front answers: not one in another pane, nor one behind a dialog.
-      if (!(modKey(event, "f") || (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && freeKey(event))) || event.defaultPrevented || modalOpen() || !inFocusedPane(search.current)) return;
+      if (!modKey(event, "f") || event.defaultPrevented || modalOpen() || !inFocusedPane(search.current)) return;
       event.preventDefault();
       search.current?.focus();
       search.current?.select();
@@ -210,21 +210,23 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
   const counted = stats !== null;
   const defs = useMemo(() => libraryFilters(filters, (patch) => setPrefs({ filters: { ...filters, ...patch } }), { projects: places, tags, counted }), [filters, setPrefs, places, tags, counted]);
+  const noteKeys = useKeyLabel("new-card");
+  // In an empty vault the button stands in the middle (EmptyVault).
+  const newNote = useMemo(() => [{ id: "new-note", label: "New note", icon: "plus" as const, text: true, keys: noteKeys || undefined, onSelect: captureCard }], [noteKeys]);
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={animations ? undefined : rows.length} middle={animations ? undefined : modes} actions={animations ? NEW_ANIMATION : undefined}>
-      <div ref={edge} aria-hidden="true" className="h-px" />
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={animations ? undefined : rows.length || undefined} middle={animations ? undefined : modes} actions={animations ? NEW_ANIMATION : rows.length > 0 ? newNote : undefined}>
+      <div ref={edge} aria-hidden="true" className="-mb-px h-px" />
       <div className={`sticky top-0 z-20 space-y-2 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         {/* In a narrow pane the controls go to a line of their own. */}
-        <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <div className="ui-tools mb-0">
           <SearchField
             field={search}
             value={query}
             onChange={setQuery}
-            placeholder={animations ? "Find an animation" : "Find a card"}
-            keys="/"
-            className="min-w-[200px] flex-1"
+            placeholder={animations ? "Find an animation" : "Find a note"}
+            main
             input={{
               autoFocus: startsInField(),
               role: "searchbox",
@@ -246,7 +248,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
           />
           <FilterButton filters={defs} />
           {!animations && (
-            <span className="ml-auto flex flex-wrap items-center gap-1">
+            <span className="ui-tools-end">
               <GroupControl group={group} onGroup={(next) => setPrefs({ group: next })} />
               <SortControl sort={sort} onSort={(s) => setPrefs({ sort: s })} />
             </span>
@@ -341,7 +343,7 @@ const MODES: Choice<Mode>[] = [
 
 function EmptyVault() {
   const keys = useKeyLabel("new-card");
-  return <EmptyState icon="library" title="Every note you make shows here as a card." action={{ label: "New quick note", run: () => captureCard(), keys: keys || undefined }} />;
+  return <EmptyState icon="library" title="No notes yet" text="Every note you make shows here as a card." action={{ main: true, label: "New note", run: () => captureCard(), keys: keys || undefined }} />;
 }
 
 /** Nothing to show says what hides the cards: a filter may still be on from another day. */

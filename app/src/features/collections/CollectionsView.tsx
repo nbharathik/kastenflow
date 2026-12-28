@@ -45,7 +45,7 @@ export function CollectionsView({ path }: { path?: string }) {
 
   const examples = list ? missingExamples(list) : [];
   return (
-    <ViewFrame title="Collections" width="full" count={list?.length} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
+    <ViewFrame title="Collections" width="full" count={list?.length || undefined} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
       <div className="@container flex min-h-0 flex-1">
       <nav aria-label="Collections" className="kasten-collections-list relative flex w-[var(--side-collections,16rem)] shrink-0 @max-3xl:w-[var(--side-collections,11rem)] border-r border-line">
         <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-keep-scroll="collections">
@@ -58,9 +58,8 @@ export function CollectionsView({ path }: { path?: string }) {
             </li>
           ))}
         </ul>
-        {list && list.length === 0 && !error && <p className="px-1 text-13 text-muted">None yet. Search for something, then keep the search here.</p>}
         {examples.length > 0 && (
-          <section aria-label="Start from an example" className="border-t border-line pt-3">
+          <section aria-label="Start from an example" className={list && list.length > 0 ? "border-t border-line pt-3" : ""}>
             <h2 className="px-1 text-12 font-medium text-muted">Start from an example</h2>
             <ul className="mt-1 space-y-0.5">
               {examples.map((example) => (
@@ -90,7 +89,8 @@ export function CollectionsView({ path }: { path?: string }) {
             </Button>
           </div>
         ) : list ? (
-          <Empty onNew={() => setCreating(true)} />
+          // Its button is in the bar once there is one.
+          list.length === 0 ? <Empty onNew={() => setCreating(true)} /> : <EmptyState icon="bookmark" title="Choose a collection at the left" />
         ) : null}
       </main>
       </div>
@@ -132,5 +132,5 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
 }
 
 function Empty({ onNew }: { onNew(): void }) {
-  return <EmptyState icon="search" title="A collection keeps a search, and follows your notes." action={{ label: "New collection", run: onNew }} />;
+  return <EmptyState icon="bookmark" title="No collections yet" text="A collection keeps a search, and follows your notes." action={{ main: true, label: "New collection", run: onNew }} />;
 }

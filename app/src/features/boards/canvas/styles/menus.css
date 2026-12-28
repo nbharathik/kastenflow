@@ -52,13 +52,19 @@
   transform: none;
 }
 
-/* Under a button at the right edge, growing leftwards. */
-.kasten-pop.kasten-below-end {
-  top: calc(100% + 8px);
-  right: 0;
+/* In the board's top right corner, under the "…" of the row above. */
+.kasten-pop.kasten-corner {
+  top: 12px;
+  right: 12px;
   bottom: auto;
   left: auto;
   transform: none;
+  transform-origin: 100% 0;
+}
+
+/* Inside a page the board's own "More" is there. */
+.is-embedded .kasten-pop.kasten-corner {
+  top: 52px;
 }
 
 .kasten-pop:has(input[role="combobox"]) {
@@ -72,7 +78,6 @@
 }
 
 .kasten-add,
-.kasten-more,
 .kasten-zoom-menu {
   display: flex;
   flex-direction: column;

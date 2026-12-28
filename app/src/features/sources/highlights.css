@@ -6,6 +6,10 @@
   flex-direction: column;
   gap: 16px;
   padding-bottom: 96px;
+
+  & > .ui-tools {
+    margin-bottom: 0;
+  }
 }
 
 /* A PDF whose highlights file cannot be read. */

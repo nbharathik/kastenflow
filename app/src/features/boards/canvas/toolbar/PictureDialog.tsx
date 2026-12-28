@@ -79,7 +79,7 @@ function Choose({ board, start }: { board: BoardController; start: Part }) {
       <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-3">
         <label className="min-w-[180px] flex-1 text-13 text-muted">
           What to show
-          <select value={what} onChange={(e) => choose(e.target.value)} className="mt-1 block h-8 w-full rounded-lg border border-line-strong bg-canvas px-2 text-13 text-ink outline-none focus:border-accent">
+          <select value={what} onChange={(e) => choose(e.target.value)} className="ui-field mt-1 block">
             <option value="all">The whole board</option>
             {start.of === "picked" && <option value="picked">What is picked</option>}
             {sections.length > 0 && <option value={PAGES}>Each section on its own page</option>}

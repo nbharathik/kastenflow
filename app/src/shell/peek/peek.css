@@ -128,8 +128,8 @@
   opacity: 0;
 }
 
-/* The row that is open in the peek. */
-.kasten-pane .ui-row[data-open] {
+/* The row that is open in the peek. A list of names has its wash and its bold name for that, as the sidebar has. */
+.kasten-pane .ui-row[data-open]:not(.is-nav, .is-nav *) {
   box-shadow: var(--shadow-ring-accent);
 }
 

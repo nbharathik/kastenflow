@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 import { Menu, type MenuEntry } from "../../shell/Menu";
-import { Chip } from "../../ui/Chip";
+import { FilterTag } from "../../ui/FilterChips";
 import { Icon } from "../../ui/Icon";
 import { type DeckFilters, type FilterChoices, filterWords } from "./deck-filter";
 import type { DeckFind } from "./use-deck-find";
@@ -43,24 +43,19 @@ export function DeckFilter({ find }: { find: DeckFind }) {
     // The designs are read as somebody comes near the button, so that the menu has them as it opens.
     <div ref={box} className="flex min-w-0 flex-wrap items-center gap-2" onPointerEnter={find.wantDesigns} onFocus={find.wantDesigns}>
       {items.length > 0 && (
-        <Menu label="Filter the decks" align="left" items={items} buttonClass="ui-btn">
-          <Icon name="filter" className="size-4" />
-          Filter
+        <Menu label="Filter the decks" align="left" items={items} buttonClass="ui-icon-btn">
+          <Icon name="filter" />
         </Menu>
       )}
       {filterWords(filters, choices).map(({ key, words }) => (
-        <Chip
+        <FilterTag
           key={key}
           label={words}
           onRemove={() => {
             setFilters({ ...filters, [key]: null });
             back();
           }}
-        >
-          <span className="max-w-40 truncate" title={words}>
-            {words}
-          </span>
-        </Chip>
+        />
       ))}
       {on && (
         <span className="text-12 text-muted">

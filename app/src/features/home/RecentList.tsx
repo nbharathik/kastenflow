@@ -194,7 +194,7 @@ function Nothing({ counts, typed, type, project, onClear }: { counts: Record<Ite
       <p>{none && !narrowed ? "Nothing here yet. What you write shows up here." : words ? `${kind} called “${words}”${place}. A filter is on.` : `${kind}${place} yet. A filter is on.`}</p>
       {narrowed && (
         <button type="button" className="ui-btn is-sm" onClick={onClear}>
-          Clear the filter
+          Clear filter
         </button>
       )}
     </div>

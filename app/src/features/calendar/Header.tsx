@@ -7,6 +7,8 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Menu } from "../../shell/Menu";
 import { titleOf } from "../workspace/names";
 import { Button, IconButton } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
+import type { PaneAction } from "../../ui/PaneBar";
 import { Segmented } from "../../ui/Segmented";
 import type { CalendarActions } from "./actions";
 import type { Mode } from "./layout";
@@ -16,6 +18,19 @@ const MODES: readonly { value: Mode; label: string }[] = [
   { value: "week", label: "Week" },
   { value: "agenda", label: "Agenda" },
 ];
+
+/** The buttons at the bar's right end: a new to-do on the day you are on, as in every other view, and what the week shows. */
+export function barActions(add: (() => void) | null, week: { hours: boolean; onHours(): void; plan: boolean; onPlan(): void } | null): PaneAction[] {
+  return [
+    ...(add ? [{ id: "new", label: "New", icon: "plus" as const, text: true, keys: "C", onSelect: add }] : []),
+    ...(week
+      ? [
+          { id: "hours", label: "Hours", icon: "clock" as const, keys: "H", active: week.hours, onSelect: week.onHours },
+          { id: "plan", label: "Plan", icon: "todo" as const, keys: "P", active: week.plan, onSelect: week.onPlan },
+        ]
+      : []),
+  ];
+}
 
 interface SwitchProps {
   mode: Mode;
@@ -31,6 +46,7 @@ interface SwitchProps {
 
 export function Switches({ mode, scoped = false, dragging, drag, onMode, onStep, onToday }: SwitchProps) {
   const unit = mode === "week" ? "week" : "month";
+  const modes = scoped ? MODES.slice(0, 2) : MODES;
   // A click turns the page, and so does a chip held over it.
   const step = (way: 1 | -1, label: string) => (
     <IconButton
@@ -56,7 +72,12 @@ export function Switches({ mode, scoped = false, dragging, drag, onMode, onStep,
         Today
       </Button>
       {step(1, `Next ${unit}`)}
-      <Segmented label="Layout" value={mode} choices={scoped ? MODES.slice(0, 2) : MODES} onChange={onMode} />
+      {/* One of the two is in sight: side by side, or one button in a narrow pane. */}
+      <Segmented label="Layout" value={mode} choices={modes} onChange={onMode} />
+      <Menu label={`Layout: ${modes.find((m) => m.value === mode)?.label ?? ""}`} buttonClass="ui-btn is-quiet kasten-cal-modes" items={modes.map((m) => ({ label: m.label, checked: m.value === mode, onSelect: () => onMode(m.value) }))}>
+        {modes.find((m) => m.value === mode)?.label}
+        <Icon name="chevron-down" className="size-3.5" />
+      </Menu>
     </div>
   );
 }

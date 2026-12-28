@@ -3,22 +3,31 @@ import "./diagrams.css";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
 import { holdsFolder } from "../../lib/dropped-folder";
-import type { DiagramInfo } from "../../lib/vault/types";
+import { useWidth } from "../../lib/use-width";
+import { favouriteItem } from "../../shell/favourite-item";
 import type { MenuEntry } from "../../shell/menu-types";
+import { homeItem, openEntries } from "../../shell/open-menu";
+import { PointMenu } from "../../shell/PointMenu";
+import { FilterButton, FilterChips, type FilterDef } from "../../ui/FilterChips";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
+import { RowList } from "../../ui/RowList";
+import { SearchField } from "../../ui/SearchField";
 import { Segmented } from "../../ui/Segmented";
+import { useListField, useListKeys } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { projectTitle } from "../boards/store";
-import { renameDiagram, importDiagrams, newDiagram, IMPORT_ACCEPT } from "./actions";
+import { Dropdown } from "../library/Dropdown";
+import { importDiagrams, newDiagram, IMPORT_ACCEPT } from "./actions";
 import { drawFromScratch } from "./ai/actions";
-import { DiagramTile, type Place } from "./DiagramTile";
+import { diagramItems } from "./diagram-items";
+import { DiagramCard, DiagramRow } from "./DiagramTile";
 import { InstallNotice } from "./InstallNotice";
-import { RenameDialog } from "./RenameDialog";
 import { useDiagramEditor } from "./editor";
 import { useDiagramHost } from "./host-store";
 import { useDiagrams } from "./store";
-import { useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
+import { howFrom, useWorkspace } from "../workspace/store";
 
 type Sort = "title" | "newest";
 type Layout = "grid" | "list";
@@ -32,7 +41,11 @@ const readLayout = (): Layout => {
   }
 };
 
-const ALL = "\u0000all";
+/** The cards' least width and the gap between them: how many stand side by side is worked out from these, for the arrow keys. */
+const CARD = 228;
+const GAP = 16;
+
+/** The choice of the project filter for diagrams outside every project. */
 const NONE = "\u0000none";
 
 /** The Diagrams view: every diagram as a card with its picture (or a row), searched, filtered by project and sorted; a way to
@@ -42,13 +55,16 @@ export function DiagramsHome() {
   const loaded = useDiagrams((s) => s.loaded);
   const notes = useWorkspace((s) => s.notes);
   const installed = useDiagramEditor((s) => s.info?.installed ?? false);
-  const [query, setQuery] = useState("");
-  const [project, setProject] = useState(ALL);
-  const [sort, setSort] = useState<Sort>("title");
+  const [query, setQuery] = usePlaceState("query", "");
+  const [project, setProject] = usePlaceState<string | null>("project", null);
+  const [sort, setSort] = usePlaceState<Sort>("sort", "title");
   const [layout, setLayout] = useState<Layout>(readLayout);
-  const [renaming, setRenaming] = useState<DiagramInfo | null>(null);
+  const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const columns = Math.max(1, Math.floor((useWidth(box) + GAP) / (CARD + GAP)));
 
   useEffect(() => {
     void useDiagrams.getState().load();
@@ -62,21 +78,43 @@ export function DiagramsHome() {
   }, [list, installed]);
 
   const projects = useMemo(() => [...new Set(list.map((d) => d.project).filter((p): p is string => p !== null))].sort((a, b) => projectTitle(notes, a).localeCompare(projectTitle(notes, b))), [list, notes]);
-  const places = useMemo<Place[]>(
-    () => [
-      { folder: null, title: "the library" },
-      ...notes.filter((n) => n.kind === "project" && n.project).map((n): Place => ({ folder: n.project, title: n.title })),
-    ],
-    [notes],
-  );
 
   const words = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const kept = list.filter((d) => (project === ALL || (project === NONE ? d.project === null : d.project === project)) && (!words || d.title.toLowerCase().includes(words)));
+    const kept = list.filter((d) => (project === null || (project === NONE ? d.project === null : d.project === project)) && (!words || d.title.toLowerCase().includes(words)));
     return sort === "newest" ? [...kept].sort((a, b) => b.modified - a.modified || a.title.localeCompare(b.title)) : kept;
   }, [list, project, words, sort]);
 
-  const target = project === ALL || project === NONE ? null : project;
+  const target = project === NONE ? null : project;
+  const add = () => void newDiagram({ project: target });
+  const rows = useMemo(() => shown.map((d) => d.path), [shown]);
+  const keys = useListKeys({
+    rows,
+    layout: layout === "grid" ? "gallery" : "list",
+    columns,
+    main: true,
+    onOpen: (path, event) => useWorkspace.getState().openPath(path, howFrom(event)),
+    onNew: add,
+    onFilter: () => field.current?.focus(),
+    onMenu: (path, at) => setMenu({ path, ...at }),
+    textOf: (path) => list.find((d) => d.path === path)?.title ?? "",
+    actions: { trash: ([path]) => path && void useWorkspace.getState().trash(path) },
+  });
+  const typing = useListField(keys, "grid");
+  const asked = menu && list.find((d) => d.path === menu.path);
+  const filters: FilterDef[] = [
+    {
+      id: "project",
+      label: "Project",
+      icon: "project",
+      value: project === null ? null : project === NONE ? "Not in a project" : projectTitle(notes, project),
+      chosen: project,
+      options: [{ value: NONE, label: "Not in a project" }, ...projects.map((p) => ({ value: p, label: projectTitle(notes, p) }))],
+      onPick: setProject,
+      onClear: () => setProject(null),
+      list: true,
+    },
+  ];
   const choose = (next: Layout) => {
     setLayout(next);
     try {
@@ -106,7 +144,7 @@ export function DiagramsHome() {
       actions={[
         { id: "ai", label: "Draw with AI", icon: "sparkle", onSelect: () => drawFromScratch() },
         { id: "import", label: "Import…", icon: "upload", onSelect: () => file.current?.click() },
-        { id: "new", label: "New diagram", icon: "plus", text: true, onSelect: () => void newDiagram({ project: target }) },
+        ...(list.length === 0 ? [] : [{ id: "new", label: "New diagram", icon: "plus" as const, text: true, keys: "C", onSelect: add }]),
       ]}
       more={more}
     >
@@ -135,53 +173,55 @@ export function DiagramsHome() {
       <InstallNotice className="mb-4" />
 
       {list.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/15">
-            <Icon name="search" />
-            <input type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
-          </label>
-          <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2.5 text-13 text-ink">
-            <option value={ALL}>All projects</option>
-            <option value={NONE}>Not in a project</option>
-            {projects.map((p) => (
-              <option key={p} value={p}>
-                {projectTitle(notes, p)}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-9 rounded-lg border border-line bg-canvas px-2.5 text-13 text-ink">
-            <option value="title">By title</option>
-            <option value="newest">Newest first</option>
-          </select>
-          <Segmented
-            label="Layout"
-            value={layout}
-            iconsOnly
-            choices={[
-              { value: "grid", label: "Cards", icon: "gallery" },
-              { value: "list", label: "List", icon: "list" },
-            ]}
-            onChange={choose}
-            className="ml-auto"
-          />
+        <div className="ui-tools">
+          <SearchField value={query} onChange={setQuery} placeholder="Find a diagram" main field={field} input={typing} />
+          <FilterButton filters={filters} />
+          <FilterChips filters={filters} onClearAll={() => setProject(null)} />
+          <span className="ui-tools-end">
+            <Dropdown
+              quiet
+              label="Sort"
+              value={sort}
+              display={sort === "title" ? "Sort: title" : "Sort: newest"}
+              onChange={(next) => setSort(next as Sort)}
+              options={[
+                { value: "title", label: "Title" },
+                { value: "newest", label: "Newest first" },
+              ]}
+            />
+            <Segmented
+              label="Layout"
+              value={layout}
+              iconsOnly
+              choices={[
+                { value: "grid", label: "Cards", icon: "gallery" },
+                { value: "list", label: "List", icon: "list" },
+              ]}
+              onChange={choose}
+            />
+          </span>
         </div>
       )}
 
       {loaded && list.length === 0 && (
-        <EmptyState icon="diagram" title="No diagrams yet. Draw one, or drop a .drawio file here." action={{ label: "Draw your first diagram", run: () => void newDiagram({ project: target }) }} />
+        <EmptyState icon="diagram" title="No diagrams yet" text="Draw one, or drop a .drawio file here." action={{ main: true, label: "Draw your first diagram", run: add }} />
       )}
 
       {list.length > 0 && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No diagram matches.</p>}
 
-      {shown.length > 0 && (
-        <section aria-label="Diagrams" className={layout === "grid" ? "mt-6 grid grid-cols-[repeat(auto-fill,minmax(228px,1fr))] gap-4" : "mt-6 flex flex-col"}>
-          {shown.map((info) => (
-            <DiagramTile key={info.path} info={info} layout={layout} places={places} onRename={setRenaming} />
-          ))}
-        </section>
-      )}
-
-      {renaming && <RenameDialog title={renaming.title} onClose={() => setRenaming(null)} onRename={(title) => void renameDiagram(renaming.path, title)} />}
+      <div ref={box}>
+        {shown.length > 0 && (
+          <RowList label="Diagrams" keys={keys}>
+            <div role="presentation" className={layout === "grid" ? "grid" : undefined} style={layout === "grid" ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP } : undefined}>
+              {shown.map((info) => {
+                const Item = layout === "grid" ? DiagramCard : DiagramRow;
+                return <Item key={info.path} info={info} project={info.project && projectTitle(notes, info.project)} />;
+              })}
+            </div>
+          </RowList>
+        )}
+      </div>
+      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openEntries(asked.path), "divider", favouriteItem(asked.path), ...homeItem(asked.path), ...diagramItems(asked.path, notes)]} onClose={() => setMenu(null)} />}
       </div>
     </ViewFrame>
   );

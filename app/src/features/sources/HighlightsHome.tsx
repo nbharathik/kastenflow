@@ -8,6 +8,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent 
 
 import { noteLink } from "../../lib/kasten-links";
 import type { MenuEntry } from "../../shell/menu-types";
+import { openEntries } from "../../shell/open-menu";
 import { PointMenu } from "../../shell/PointMenu";
 import { selectEntry } from "../../shell/select-entry";
 import { IconButton } from "../../ui/Button";
@@ -55,12 +56,10 @@ type MenuFor = { marks: string[] } | { place: string };
 
 function placeMenu(place: MarkPlace): MenuEntry[] {
   if (place.source) return pdfMenuItems(place.source);
-  const { openPath, notes } = useWorkspace.getState();
-  const id = noteAt(notes, place.path)?.id;
+  const id = noteAt(useWorkspace.getState().notes, place.path)?.id;
   return [
-    { label: "Open", icon: <Icon name="arrow-up-right" className="size-4" />, onSelect: () => openPath(place.path) },
-    { label: "Open beside", icon: <Icon name="split" className="size-4" />, onSelect: () => openPath(place.path, "right") },
-    ...(id ? [{ label: "Copy link", icon: <Icon name="link" className="size-4" />, onSelect: () => copyWords(noteLink(id), "Copied the link") }] : []),
+    ...openEntries(place.path),
+    ...(id ? ["divider" as const, { label: "Copy link", icon: <Icon name="link" className="size-4" />, onSelect: () => copyWords(noteLink(id), "Copied the link") }] : []),
   ];
 }
 
@@ -177,7 +176,7 @@ export function HighlightsHome() {
       title="Highlights"
       count={total > 0 ? total : undefined}
       actions={[
-        ...(list && list.length > 1 ? [{ id: "compare", label: "Compare papers…", icon: "compose" as const, onSelect: () => openCompare({ sources: list.map((s) => s.path) }) }] : []),
+        ...(list && list.length > 1 ? [{ id: "compare", label: "Compare papers…", icon: "table" as const, onSelect: () => openCompare({ sources: list.map((s) => s.path) }) }] : []),
         ...(places.length === 0 ? [] : [{ id: "import", label: "Import PDF…", icon: "upload" as const, text: true, onSelect: pickPdfs }]),
       ]}
     >
@@ -185,7 +184,7 @@ export function HighlightsHome() {
         {!ready ? (
           <Wait label="Reading your highlights" view />
         ) : places.length === 0 ? (
-          <EmptyState icon="book" title="Drop a PDF here to read and highlight it" action={{ label: "Import PDF…", run: pickPdfs }} />
+          <EmptyState icon="book" title="Drop a PDF here to read and highlight it" action={{ main: true, label: "Import PDF…", run: pickPdfs }} />
         ) : (
           <>
             {list && list.length > 0 && <Shelf sources={list} matching={filtering ? new Set(kept.map((p) => p.path)) : null} />}
@@ -215,7 +214,7 @@ export function HighlightsHome() {
                         mark={<Icon name={p.kind === "pdf" ? "book" : "globe"} className="size-4" />}
                         actions={
                           <>
-                            <IconButton icon="arrow-up-right" size="sm" label={`Open ${p.title}`} title="Open" onClick={(event) => useWorkspace.getState().openPath(p.path, howFrom(event))} />
+                            <IconButton icon="expand" size="sm" label={`Open ${p.title}`} title="Open" onClick={(event) => useWorkspace.getState().openPath(p.path, howFrom(event))} />
                             <IconButton icon="more" size="sm" label={`More for ${p.title}`} title="More" aria-haspopup="menu" onClick={(event) => openFrom(() => ({ place: p.path }), event.currentTarget)} />
                           </>
                         }

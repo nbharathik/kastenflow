@@ -71,6 +71,18 @@ const LONG = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric
  * one formatter for the hundreds of labels a month draws. */
 export const fullDay = (day: string) => LONG.format(dateOf(day));
 
+const RANGE_BRIEF = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const MONTH_BRIEF = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
+
+/** The same for a narrow bar: "Sep 2026", "Sep 21 – 27". */
+export function periodBrief(anchor: string, mode: Mode, weekStart = 1): string {
+  if (mode !== "week") return MONTH_BRIEF.format(dateOf(anchor));
+  const week = weekOf(anchor, weekStart);
+  const [first, last] = [dateOf(week[0]!), dateOf(week[6]!)];
+  // Over the end of a year a range writes both years, which a narrow bar has no room for.
+  return first.getFullYear() === last.getFullYear() ? RANGE_BRIEF.formatRange(first, last) : `${RANGE_BRIEF.format(first)} – ${RANGE_BRIEF.format(last)}`;
+}
+
 /** "September 2026", or a week as "September 21 – 27, 2026" in the reader's language. */
 export function periodTitle(anchor: string, mode: Mode, weekStart = 1): string {
   if (mode !== "week") {

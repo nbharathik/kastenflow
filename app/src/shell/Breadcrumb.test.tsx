@@ -4,12 +4,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePeek } from "../features/peek/store";
+import { newPlace, TERMINAL_VIEW } from "../features/terminal/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
 import { fetchPutOff } from "../lib/later";
 import type { NoteMeta } from "../lib/vault/types";
+import { faceWithout } from "../plugins/off";
 import { OpenMenuHost } from "./open-menu";
 import { usePaneBars } from "./pane-bar";
 import { pagePath } from "./path";
@@ -126,7 +128,7 @@ describe("the breadcrumb", () => {
     const crumbs = bar();
     fireEvent.contextMenu(within(crumbs).getByRole("button", { name: "Two" }), { clientX: 30, clientY: 30 });
     const menu = screen.getByRole("menu", { name: "Open" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /^Side peek/ }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open beside" }));
     expect(usePeek.getState().peek).toEqual({ path: "projects/demo/pages/two.md", mode: "side" });
   });
 
@@ -167,6 +169,23 @@ describe("the breadcrumb", () => {
     expect(own().hasAttribute("data-away")).toBe(false);
   });
 
+  it("names a terminal as its view, never by its inner id", () => {
+    const { path } = newPlace();
+    useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: TERMINAL_VIEW, path })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    const where = screen.getByRole("navigation", { name: "Where you are" });
+    expect(where.textContent).toBe("Terminal");
+    // Nor on its tab while the plugin loads.
+    expect(faceWithout(TERMINAL_VIEW, path)?.title).toBe("Terminal");
+  });
+
+  it("shows a diagram under its project", () => {
+    useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "plugin:diagrams", path: "projects/demo/diagrams/Login-flow.drawio" })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    const where = screen.getByRole("navigation", { name: "Where you are" });
+    expect([...where.querySelectorAll("[data-crumb]")].map((c) => c.textContent)).toEqual(["Diagrams", "Demo", "Login flow"]);
+  });
+
   it("shows no dots when the chain is short", () => {
     const crumbs = bar("projects/demo/pages/two.md");
     expect(within(crumbs).queryByRole("button", { name: "Show the parents left out" })).toBeNull();
@@ -179,7 +198,7 @@ describe("the page menu", () => {
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
     // The entries load when the menu is first opened.
-    expect(await within(screen.getByRole("menu", { name: "Page options" })).findByRole("menuitem", { name: "Opens in" })).toBeTruthy();
+    expect(await within(screen.getByRole("menu", { name: "Page options" })).findByRole("menuitem", { name: "Always open in" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Open in" }));
     const labels = within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels).toContain("Side peek");

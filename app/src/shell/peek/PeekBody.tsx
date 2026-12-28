@@ -5,6 +5,7 @@ import { BlankDay } from "../../features/journal/BlankDay";
 import { journalDayOf, journalOf } from "../../features/journal/day-path";
 import { usePeek } from "../../features/peek/store";
 import { LazyNotePage } from "../../features/workspace/page/LazyNotePage";
+import { PEEK_TAB, TabContext } from "../../features/workspace/pane-context";
 import { openKind } from "../../features/workspace/open-kind";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
@@ -31,7 +32,10 @@ export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: U
   return (
     <div ref={body} className="kasten-peek-body" data-scroll-root="" onScrollCapture={onScroll}>
       {view === "boards" ? (
-        <LazyBoard key={path} path={path} />
+        // Present and its menu go into the row above (PeekBar).
+        <TabContext value={PEEK_TAB}>
+          <LazyBoard key={path} path={path} />
+        </TabContext>
       ) : view === "highlights" ? (
         <Suspense fallback={null}>
           <PdfReader key={path} path={path} />

@@ -84,7 +84,7 @@ describe("the Graph view", () => {
   it("hides pages with no links, missing pages and kinds from the filters, which are kept", async () => {
     render(<GraphView />);
     await waitFor(() => expect(status()).toContain("6 things"));
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Pages with no links" }));
     // Lonely and the project's page have no links.
     await waitFor(() => expect(status()).toMatch(/^4 things/));
@@ -100,7 +100,7 @@ describe("the Graph view", () => {
   it("shows only the pages tagged with a chosen tag", async () => {
     render(<GraphView />);
     await loaded();
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByRole("button", { name: /^Add a tag/ }));
     fireEvent.click(await screen.findByRole("option", { name: /#paper/ }));
     await waitFor(() => expect(status()).toMatch(/^1 thing/));

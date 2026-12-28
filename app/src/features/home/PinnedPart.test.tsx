@@ -24,7 +24,7 @@ describe("Home's pinned things", () => {
   it("draw nothing until there is one, come from the menu and go back with Undo", async () => {
     const view = render(<PinnedPart />);
     expect(view.container.textContent).toBe("");
-    const item = (label: string) => openItems("library/a.md").find((one) => one !== "divider" && one.label === label);
+    const item = (label: string) => openItems("library/a.md").find((one) => one !== "divider" && "label" in one && one.label === label);
     act(() => (item("Show on Home") as { onSelect(): void }).onSelect());
     expect(names()).toEqual(["Alpha"]);
     expect(item("Take off Home")).toBeTruthy();

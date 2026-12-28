@@ -46,7 +46,7 @@ export const NAV: readonly NavItem[] = [
   { id: "projects", label: "Projects", icon: "project", group: "organise" },
   { id: "library", label: "All notes", icon: "library", group: "organise", words: "card library" },
   { id: "tags", label: "Tags", icon: "tag", group: "organise", words: "tag database" },
-  { id: "collections", label: "Collections", icon: "filter", group: "organise" },
+  { id: "collections", label: "Collections", icon: "bookmark", group: "organise" },
   { id: "tasks", label: "Tasks", icon: "tasks", group: "organise" },
   { id: "calendar", label: "Calendar", icon: "calendar", group: "organise" },
   { id: "reviews", label: "Reviews", icon: "calendar-check", group: "organise" },

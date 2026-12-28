@@ -68,7 +68,7 @@ the focus: click in it, or press Tab until you are there.
 | `Esc` | Let go of what is picked, then close the page beside |
 | `C` | Make a new one |
 | `/` | Filter |
-| `S` `D` `M` `T` `Del` | Status, date, move, tag, and move to trash: for what is picked, or for the row you are on |
+| `S` `D` `M` `T` `Del` | Status, date, move, tag, and Move to Trash: for what is picked, or for the row you are on |
 | `Ctrl+K` | Everything that can be done with it |
 
 In a table, the arrows move from cell to cell, and the letters and `Space` act on a row only in
@@ -134,7 +134,7 @@ rest. A row that a filter hides is not picked.
 | **Tag** | `T` | Adds a tag, or takes one off |
 | **Move** | `M` | Moves the pages to a project, or to Pages |
 | **Set property** | | Sets or clears any other property |
-| **Move to trash** (the bin) | `Del` | Asks first when there are more than five pages, or a project among them |
+| **Move to Trash** (the bin) | `Del` | Asks first when there are more than five pages, or a project among them |
 | **All** | `Ctrl+K` | Everything in one list you can search, also **Put inside a page**, **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
 
 The same bar shows when you pick pages in the sidebar (**Select** in a page's menu) or in **All

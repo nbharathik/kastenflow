@@ -132,7 +132,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             </Button>
           )}
           {issue.go && (
-            <Button size="sm" tone="quiet" icon="open" aria-label={`${wordsOf(issue.go)}: ${issue.text}`} onClick={() => open(issue.go!)}>
+            <Button size="sm" tone="quiet" icon="expand" aria-label={`${wordsOf(issue.go)}: ${issue.text}`} onClick={() => open(issue.go!)}>
               {wordsOf(issue.go)}
             </Button>
           )}

@@ -55,11 +55,13 @@ const PlanRow = memo(function PlanRow({ entry, onDay }: { entry: TaskEntry; onDa
 interface Props {
   /** The seven days shown. */
   week: readonly string[];
+  /** Asked for in a calendar with little room, where it stays hidden otherwise (pref.ts). */
+  asked?: boolean;
   /** Puts the list away. */
   onClose(): void;
 }
 
-export function PlanList({ week, onClose }: Props) {
+export function PlanList({ week, asked = false, onClose }: Props) {
   const actions = useContext(ActionsContext);
   const notes = useWorkspace((s) => s.notes);
   const rows = useTaskList();
@@ -115,6 +117,7 @@ export function PlanList({ week, onClose }: Props) {
       ref={section}
       aria-label="Without a day"
       className={`kasten-plan${over ? " is-over" : ""}`}
+      data-asked={asked ? "" : undefined}
       onDragOver={(event) => setOver(actions?.overNoDay(event) ?? false)}
       onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setOver(false)}
       onDrop={(event) => {

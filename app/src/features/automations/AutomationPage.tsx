@@ -120,11 +120,11 @@ export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
             ]
           : []
       }
-      more={automation && draft ? [{ label: "Move to trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => ask.trash(automation) }] : undefined}
+      more={automation && draft ? [{ label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => ask.trash(automation) }] : undefined}
     >
       {!automation ? (
         loaded ? (
-          <EmptyState icon="zap" title="This automation is gone." text="Its file was moved or put in the trash." action={{ label: "All automations", run: () => openAutomation() }} />
+          <EmptyState icon="zap" title="This automation is gone" text="Its file was moved or put in the trash." action={{ label: "All automations", run: () => openAutomation() }} />
         ) : (
           <Wait view label="Reading the automation" />
         )
@@ -149,7 +149,7 @@ export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
           {!draft && (
             <p className="kasten-auto-state">
               <Button size="sm" onClick={() => ask.trash(automation)}>
-                Move to trash
+                Move to Trash
               </Button>
             </p>
           )}

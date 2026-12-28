@@ -11,6 +11,7 @@ import "../tasks/tasks.css";
 
 import { useCallback, useMemo, useState } from "react";
 
+import { Tick } from "../../ui/Tick";
 import { addDays } from "../../lib/dates";
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
@@ -208,7 +209,7 @@ export function Schedule() {
 function TaskPageRow({ entry }: { entry: TaskEntry }) {
   return (
     <li data-rove-row="" className="kasten-todo">
-      <input type="checkbox" data-rove="" checked={false} aria-label={entry.name} onChange={() => void tick([entry])} />
+      <Tick data-rove="" checked={false} aria-label={entry.name} onChange={() => void tick([entry])} />
       <button type="button" className="kasten-todo-text" onClick={(event) => useWorkspace.getState().openPath(entry.path, howFrom(event))}>
         {entry.name}
       </button>

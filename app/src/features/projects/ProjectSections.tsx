@@ -13,7 +13,7 @@ import { TodoList } from "../dashboard/TodoList";
 import { useDiagrams } from "../diagrams/store";
 import { openManyInTabs } from "../pick/open-tabs";
 import { startNewDeck, useDecks } from "../slides/store";
-import { titleOf } from "../workspace/names";
+import { startOf, titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { Capture } from "../workspace/views/Capture";
 import type { ProjectSection as SectionId } from "./home";
@@ -170,7 +170,7 @@ function Cards({ parts }: { parts: ProjectParts }) {
       ) : (
         <div className="kasten-dash-rows">
           {shown.map((note) => (
-            <NoteRow key={note.path} note={note} detail={note.excerpt ? note.excerpt.slice(0, 60) : undefined} />
+            <NoteRow key={note.path} note={note} detail={startOf(note).slice(0, 60) || undefined} />
           ))}
         </div>
       )}

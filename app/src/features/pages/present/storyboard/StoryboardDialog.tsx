@@ -23,7 +23,7 @@ import { type RowActions, RowEditor } from "./RowEditor";
 import { SCROLLS } from "./SlidePicture";
 import { type StoryboardRequest, useStoryboard } from "./state";
 
-const SELECT = "h-8 max-w-[180px] rounded-md border border-line bg-canvas px-2 text-13 text-ink";
+const SELECT = "ui-field w-auto max-w-[180px]";
 
 /** What to tell about a deck that was made, when there is something to tell. */
 function Report({ made, leftOut, onOpen }: { made: Generated; leftOut: string[]; onOpen(): void }) {
@@ -241,7 +241,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
                 data-own-undo=""
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                className="h-8 min-w-[200px] flex-1 rounded-md border border-line bg-canvas px-2.5 text-14 text-ink outline-none focus:border-accent"
+                className="ui-field min-w-[200px] flex-1 basis-0"
               />
               <select aria-label="Project" title="Project" value={project} onChange={(event) => setProject(event.target.value)} className={SELECT}>
                 <option value="">No project</option>

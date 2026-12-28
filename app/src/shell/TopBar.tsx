@@ -41,8 +41,9 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
   const page = usePageParts(note, pane.id, bar);
   const board = useBoardParts(place.view === "boards" && place.path ? place.path : null, pane.id);
   const day = useJournalParts(place.path, journal);
-  const actions = [...(day.actions ?? []), ...(page.actions ?? []), ...(board.actions ?? []), ...(parts?.actions ?? [])];
-  const more = [...(day.more ?? []), ...(page.more ?? []), ...(board.more ?? []), ...(parts?.more ?? [])];
+  // An open board's own come a moment later: first in the row, so that what stands there keeps its place, and its menu in place of the few rows that were there.
+  const actions = board.actions ? [...(parts?.actions ?? []), ...board.actions] : [...(day.actions ?? []), ...(page.actions ?? []), ...(parts?.actions ?? [])];
+  const more = board.more ? (parts?.more ?? board.more) : [...(day.more ?? []), ...(page.more ?? []), ...(parts?.more ?? [])];
 
   return (
     <>

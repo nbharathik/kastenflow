@@ -26,7 +26,7 @@ export function MenusSection() {
     { heading: "Other rows" },
     { label: "Move to", icon: <Icon name="folder" className="size-4" />, submenu: [{ label: "Inbox", onSelect: none }, { label: "Projects", onSelect: none }] },
     "divider",
-    { label: "Move to trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: none },
+    { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: none },
   ];
   return (
     <Section id="menus" title="Menus" note="The shared menu rows, as every menu draws them: plain, checked, hint keys, a submenu, danger and dividers.">

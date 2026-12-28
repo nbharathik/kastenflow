@@ -29,7 +29,7 @@ describe("the trash", () => {
     expect(vault.emptyTrash).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Empty trash" }).at(-1)!));
     expect(vault.emptyTrash).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByText("The trash is empty.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("The trash is empty")).toBeTruthy());
     const toast = useWorkspace.getState().toasts.at(-1)!;
     expect(toast.text).toBe("Emptied the trash");
     await act(async () => toast.action!.run());
@@ -61,7 +61,7 @@ describe("the keyboard in the trash", () => {
       await waitFor(() => expect(rows()).toHaveLength(left));
       if (left) expect(document.activeElement).toBe(rows()[0]);
     }
-    expect(document.activeElement?.textContent).toContain("The trash is empty.");
+    expect(document.activeElement?.textContent).toContain("The trash is empty");
   });
 
   it("stays where it is when the view opens beside something in use", async () => {
@@ -95,7 +95,7 @@ describe("finding, picking and reading in the trash", () => {
     expect(screen.getByText("Garden")).toBeTruthy();
     expect(screen.queryByText("Trip plans")).toBeNull();
     fireEvent.change(screen.getByRole("searchbox", { name: "Find in the trash" }), { target: { value: "zebra" } });
-    expect(screen.getByText("Nothing in the trash matches.")).toBeTruthy();
+    expect(screen.getByText("Nothing in the trash matches")).toBeTruthy();
   });
 
   it("brings several back at once, with one notice", async () => {
@@ -148,7 +148,7 @@ describe("finding, picking and reading in the trash", () => {
     await screen.findByText(/with 1 page and 1 whiteboard/);
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restore" })));
-    await screen.findByText("The trash is empty.");
+    await screen.findByText("The trash is empty");
     expect((await vault.boards()).map((b) => b.path)).toEqual(["projects/trip/boards/map.canvas"]);
   });
 

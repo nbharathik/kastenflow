@@ -11,11 +11,10 @@ import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
-import { organiseItems } from "../features/organise/menu";
 import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
-import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
+import { wholeProjectItem } from "../features/projects/whole-menu";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
 import { publishItem } from "../features/publish/request";
@@ -69,7 +68,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Split view": "split",
   "Side peek": "peek-page",
   "Own window": "own-window",
-  "Opens in": "page-opens",
+  "Always open in": "page-opens",
   "Pages inside open in": "page-opens",
   "Publish to the web…": "publish",
   "Published on the web…": "publish",
@@ -122,6 +121,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
+  "Export project…": "export-project",
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
@@ -271,7 +271,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
 
   return [
     { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
-    { label: "Open in", icon: icon("open"), submenu: opens },
+    { label: "Open in", icon: icon("layout"), submenu: opens },
     opensEntry(note),
     publishItem(note, icon("globe")),
     "divider",
@@ -281,7 +281,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [wholeProjectItem(note)] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
     ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),

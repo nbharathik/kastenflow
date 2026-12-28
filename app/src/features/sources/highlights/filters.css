@@ -1,35 +1,4 @@
-/* The Highlights view's row of controls; it wraps on a narrow pane. */
-
-.kasten-hls-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.kasten-hls-find {
-  width: 240px;
-  min-width: 160px;
-  flex: 0 1 auto;
-}
-
-.kasten-hls-chips {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    min-width: 0;
-  }
-
-  & .ui-chip {
-    max-width: 200px;
-  }
-}
+/* The colours a highlight is filtered by. */
 
 .kasten-hls-dot {
   display: inline-block;

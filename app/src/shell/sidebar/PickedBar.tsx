@@ -73,7 +73,7 @@ function Bar({ keys, asking, ask, chosen }: Props & { chosen: NoteMeta[] }) {
         />
         <PickAction icon="tag" label="Tag (T)" {...button("tag")} />
         <PickAction icon="board" label="Add to a whiteboard" {...button("board")} />
-        <PickAction iconOnly icon="trash" label="Move to trash (Del)" disabled={busy !== null} onPress={() => ask("trash")} />
+        <PickAction iconOnly icon="trash" label="Move to Trash (Del)" disabled={busy !== null} onPress={() => ask("trash")} />
         {asking && asking !== "trash" && !busy && <Panel key={asking} menu={asking} rows={chosen} acts={acts} within={bar} onClose={close} act={act} onDone={() => (close(), keys.clear())} />}
       </PickBar>
       {asking === "trash" && !busy && asksBeforeTrash(paths) && <TrashQuestion paths={paths} noun="page" onConfirm={trash} onClose={close} />}

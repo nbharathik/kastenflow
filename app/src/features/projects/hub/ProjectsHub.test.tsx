@@ -36,8 +36,8 @@ describe("a project's card", () => {
     await mountHub();
     usePrefs.setState({ projectOverview: "full" });
     fireEvent.click(within(cardOf("Photo organiser")).getByRole("button", { name: "More for Photo organiser" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "overview", path: "projects/photos/_project.md" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project overview" }));
+    await waitFor(() => expect(useWorkspace.getState().place).toEqual({ view: "overview", path: "projects/photos/_project.md" }));
     fireEvent.click(cardOf("Photo organiser"), { ctrlKey: true });
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["overview", "page"]);
     fireEvent.click(within(cardOf("Photo organiser")).getByText("Sort and back up the library"));

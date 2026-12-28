@@ -24,6 +24,6 @@ it("goes on to the view that took the place of one that was unpinned", async () 
 it("offers the ways to open Home, which cannot be unpinned or moved", async () => {
   render(<ViewList onBelow={() => {}} />);
   fireEvent.contextMenu(view("Home"));
-  expect(await screen.findByRole("menuitem", { name: /^New tab/ })).toBeTruthy();
+  expect(await screen.findByRole("menuitem", { name: /^Open in new tab/ })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: /pin/i })).toBeNull();
 });

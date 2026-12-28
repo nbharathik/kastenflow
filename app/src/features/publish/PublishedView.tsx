@@ -132,7 +132,7 @@ export function PublishedView() {
       ) : !published ? (
         <Wait view label="Reading what is published" />
       ) : items.length === 0 ? (
-        <EmptyState icon="globe" title="Nothing of yours is on the web." text="“Publish to the web” in the menu of a page or project puts it there, for anyone with the link." />
+        <EmptyState icon="globe" title="Nothing of yours is on the web" text="“Publish to the web” in the menu of a page or project puts it there, for anyone with the link." />
       ) : (
         <>
           <p className="kasten-publish-site">

@@ -11,7 +11,7 @@ import { Icon } from "../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../../../ui/Row";
 import { useListState, type ListKeys } from "../../../../ui/useListKeys";
-import { iconOf, titleOf } from "../../../workspace/names";
+import { iconOf, startOf, titleOf } from "../../../workspace/names";
 import { useParentTitle } from "../../sub-items";
 import { useCover } from "../cover";
 import { PageActionsButtons } from "../list/PageRow";
@@ -63,7 +63,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
         {cover && <span aria-hidden="true" className="kasten-card-cover" style={{ height: shape.top, background: cover }} />}
         {preview === "text" && (
           <span className="kasten-card-text" style={{ height: shape.top }}>
-            <span style={{ WebkitLineClamp: shape.lines }}>{note.excerpt}</span>
+            <span style={{ WebkitLineClamp: shape.lines }}>{startOf(note)}</span>
           </span>
         )}
         <span className="kasten-card-body">

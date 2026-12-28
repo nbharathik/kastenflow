@@ -26,12 +26,13 @@ interface Props {
 export function DeckTools({ row, keys, find, sort, onSort, view, onView }: Props) {
   const field = useListField(keys, "grid");
   return (
-    <div ref={row} className="mb-4 flex flex-wrap items-center gap-2">
-      <SearchField value={find.query} onChange={find.setQuery} placeholder="Find a deck" className="min-w-[140px] max-w-60 flex-1 basis-0" input={field} />
+    <div ref={row} className="ui-tools">
+      <SearchField value={find.query} onChange={find.setQuery} placeholder="Find a deck" main input={field} />
       <DeckFilter find={find} />
-      <span className="ml-auto" />
-      <Segmented<DeckSort> label="Sort decks by" value={sort} choices={HOME_SORTS} onChange={onSort} />
-      <Segmented<DeckView> label="Show decks as" value={view} choices={VIEWS.map((choice) => ({ ...choice, icon: ICONS[choice.value] }))} iconsOnly onChange={onView} />
+      <span className="ui-tools-end">
+        <Segmented<DeckSort> label="Sort decks by" value={sort} choices={HOME_SORTS} onChange={onSort} />
+        <Segmented<DeckView> label="Show decks as" value={view} choices={VIEWS.map((choice) => ({ ...choice, icon: ICONS[choice.value] }))} iconsOnly onChange={onView} />
+      </span>
     </div>
   );
 }

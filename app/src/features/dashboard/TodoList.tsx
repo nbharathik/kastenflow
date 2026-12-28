@@ -20,7 +20,7 @@ import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList, useTaskRows } from "./task-rows";
 import { openTodo, putTodos, tickTask } from "./todo-actions";
-import { Icon } from "../../ui/Icon";
+import { Tick } from "../../ui/Tick";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 import { useDelayed } from "../../ui/useDelayed";
@@ -114,7 +114,7 @@ interface TodoRowProps {
   row: TaskRow;
   today: string;
   showPage: boolean;
-  /** Names the project in place of the page; the page is in the tooltip, and a press opens it. */
+  /** Names the project the page is in, where it is in one; the page is in the tooltip, and a press opens it. */
   where?: "page" | "project";
   /** Its name among the rows that glide to their places. */
   flip?: string | undefined;
@@ -137,8 +137,7 @@ export function TodoRow({ row, today, showPage, where = "page", flip, timed = fa
   const open = (event: Parameters<typeof howFromView>[0]) => openTodo(row, howFromView(event));
   return (
     <li data-flip={flip} data-rove-row="" className={`kasten-todo${row.done ? " is-done" : ""}${showPage && where === "page" ? " is-placed" : ""}`}>
-      <input
-        type="checkbox"
+      <Tick
         data-rove=""
         checked={row.done}
         aria-label={name}
@@ -156,13 +155,13 @@ export function TodoRow({ row, today, showPage, where = "page", flip, timed = fa
           {name}
         </span>
         {showPage && (
-          <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
+          <button type="button" className="kasten-todo-page" data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
             {where === "page" ? (
               <>
                 <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}
               </>
             ) : (
-              (project ?? <Icon name="arrow-up-right" className="size-3.5" />)
+              (project ?? page)
             )}
           </button>
         )}

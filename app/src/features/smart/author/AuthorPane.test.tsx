@@ -207,9 +207,9 @@ describe("saving and the page beside it", () => {
   it("takes a file to the trash without asking, keeping index.html and smart.yaml out of reach", async () => {
     const { container, author } = mount();
     await ready(container);
-    expect(screen.queryByRole("button", { name: "Move to trash" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move to Trash" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "app.js" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Move to trash" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Trash" }));
     await waitFor(() => expect(author.removed).toEqual(["app.js"]));
   });
 });

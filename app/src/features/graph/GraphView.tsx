@@ -155,6 +155,8 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const view = (
     <div className={`kasten-graph${embedded ? " is-embedded" : ""}`}>
       <div className="kasten-graph-bar" role="toolbar" aria-label="Graph controls">
+        <SearchBox model={model} onPick={pick} />
+        {graph && <FilterMenu graph={graph} filters={prefs.filters} onFilters={(filters) => patch({ filters })} tags={tags} />}
         {!fixed && (
           <ScopeBar
             choice={choice}
@@ -170,8 +172,6 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
             anchor={anchor}
           />
         )}
-        <SearchBox model={model} onPick={pick} />
-        {graph && <FilterMenu graph={graph} filters={prefs.filters} onFilters={(filters) => patch({ filters })} tags={tags} />}
         <LookControls colourBy={prefs.colourBy} onColourBy={(colourBy) => patch({ colourBy })} opens={prefs.opens} onOpens={(next) => patch({ opens: next })} />
         <span className="flex-1" />
         <span className="kasten-graph-acts">

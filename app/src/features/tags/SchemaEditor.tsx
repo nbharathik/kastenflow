@@ -126,8 +126,8 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
       <ol className="kasten-schema-list">
         {drafts.map((d, i) => (
           <li key={i}>
-            <input aria-label="Property name" placeholder="name" value={d.key} onChange={(e) => edit(i, { key: e.target.value })} autoFocus={i === drafts.length - 1 && !d.key} />
-            <select aria-label={`Type of ${d.key || "the new property"}`} value={d.type} onChange={(e) => edit(i, { type: e.target.value })}>
+            <input className="ui-field" aria-label="Property name" placeholder="name" value={d.key} onChange={(e) => edit(i, { key: e.target.value })} autoFocus={i === drafts.length - 1 && !d.key} />
+            <select className="ui-field" aria-label={`Type of ${d.key || "the new property"}`} value={d.type} onChange={(e) => edit(i, { type: e.target.value })}>
               {PROPERTY_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.label}
@@ -135,7 +135,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
               ))}
             </select>
             {hasOptions(d.type) ? (
-              <input aria-label={`Options of ${d.key || "the new property"}`} placeholder="Options, separated by commas" title={'Separate options with commas; put one holding a comma in "double quotes"'} value={d.options} onChange={(e) => edit(i, { options: e.target.value })} />
+              <input className="ui-field" aria-label={`Options of ${d.key || "the new property"}`} placeholder="Options, separated by commas" title={'Separate options with commas; put one holding a comma in "double quotes"'} value={d.options} onChange={(e) => edit(i, { options: e.target.value })} />
             ) : (
               <span />
             )}

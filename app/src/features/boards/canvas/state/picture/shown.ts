@@ -1,6 +1,7 @@
 // What a picture needs from the vault: the titles and first lines of notes,
 // and the pictures on the board as data, so the file stands on its own.
 
+import { daysInWords } from "../../../../../lib/dates";
 import type { BoardNode, VaultClient } from "../../../../../lib/vault/types";
 import { diagramPng, pngOfSvg } from "../../../../diagrams/picture";
 import { titleOf } from "../../../../workspace/names";
@@ -60,7 +61,7 @@ export async function shownOn(board: BoardController, nodes: readonly BoardNode[
       const file = node.file ?? "";
       if (kind === "card") {
         const meta = noteAt(notes, file);
-        shown.set(node.id, meta ? { title: titleOf(meta), excerpt: meta.excerpt } : { title: node.title ?? nameOf(file) });
+        shown.set(node.id, meta ? { title: titleOf(meta), excerpt: daysInWords(meta.excerpt, "") } : { title: node.title ?? nameOf(file) });
       } else if (kind === "board" || kind === "file") {
         shown.set(node.id, { title: node.title ?? nameOf(file), excerpt: kind === "board" ? "Whiteboard" : file });
       } else if (kind === "image" || kind === "diagram") {

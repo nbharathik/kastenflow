@@ -3,7 +3,7 @@
 
 import type { Block, Inline } from "@kastenflow/web-viewer/render";
 
-import { readableDate } from "../../../lib/dates";
+import { daysInWords, readableDate } from "../../../lib/dates";
 import { resolveLink } from "../../../lib/vault/assets";
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { dateItems, dateRanges } from "../../calendar/dates";
@@ -23,7 +23,7 @@ const TILES_A_ROW = 3;
 
 /** The note's first words, when they say more than its title. */
 function excerptOf(note: NoteMeta): string {
-  const text = note.excerpt?.trim() ?? "";
+  const text = daysInWords(note.excerpt?.trim() ?? "", "");
   if (!text || text === titleOf(note)) return "";
   return text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()}…` : text;
 }

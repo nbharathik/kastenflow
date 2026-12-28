@@ -6,8 +6,10 @@
 import { type ReactNode, type RefObject } from "react";
 
 import { lazyNow } from "../lib/lazy-now";
+import { trailOf } from "../features/boards/canvas/trail";
 import { boardTitle, useBoards } from "../features/boards/store";
 import { dayOfPath, pageOfPlace } from "../features/journal/day-path";
+import { isDiagramPath, projectOfPath, titleOfPath } from "../features/diagrams/names";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { useSourceTitle } from "../features/sources/store";
 import { isDraft } from "../features/workspace/drafts";
@@ -21,6 +23,7 @@ import { longDay } from "../lib/dates";
 import { useToday } from "../lib/use-today";
 import { withoutPageEnding } from "../lib/vault/note-name";
 import type { NoteMeta } from "../lib/vault/types";
+import { viewById } from "../plugins/contributions";
 import { faceWithout } from "../plugins/off";
 import { lineIcon } from "../ui/glyph";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
@@ -124,15 +127,25 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, titleAway
     const way = project ? [viewCrumb("projects"), noteCrumb(notes, project)] : [top];
     return [...way, { id: path ?? label, label, siblings: siblings(label, () => placesBeside(place), pageOfPlace(place, today)), away: !titleAway }];
   }
-  if (parts?.path?.length) return [top, ...parts.path];
-  // While a plugin is off, or still loading, a file of it is named by itself.
-  const without = path ? faceWithout(view, path) : null;
-  if (without) return here(without.title, lineIcon(without.icon));
-  if (path && boards) {
-    const folder = boards.find((b) => b.path === path)?.project ?? (path.startsWith("projects/") ? path.split("/")[1] : undefined);
+  if (parts?.path?.length) return [{ ...top, named: path === undefined }, ...parts.path];
+  /** The project a whiteboard or a diagram is in, as the part before it. */
+  const projectAt = (at: string): PaneCrumb[] => {
+    const folder = projectOfPath(at);
     const project = folder ? projects(notes).find((p) => p.project === folder) : undefined;
+    return project ? [noteCrumb(notes, project)] : [];
+  };
+  if (path && isDiagramPath(path)) return [top, ...projectAt(path), ...here(titleOfPath(path)).slice(1)];
+  // A plugin's file is named as on its tab, and by itself while the plugin is off or still loading. What starts with "#" is no file.
+  const file = path && !path.startsWith("#") ? (viewById(view)?.face?.(place) ?? faceWithout(view, path)) : null;
+  if (file) return here(file.title, lineIcon(file.icon));
+  if (path && boards) {
     const [, board] = here(boardTitle(boards, path));
-    return [top, ...(project ? [noteCrumb(notes, project)] : []), board!];
+    // The boards it was reached through, one inside the other.
+    const through = trailOf(path).map((at): PaneCrumb => {
+      const label = boardTitle(boards, at);
+      return { id: at, label, onOpen: (event) => useWorkspace.getState().openPath(at, howFrom(event)), onContextMenu: openMenuHandlers(at).onContextMenu, ahead: at, siblings: siblings(label, () => placesBeside({ view, path: at }), at) };
+    });
+    return [top, ...projectAt(path), ...through, board!];
   }
   if (path && decks) return here(deckTitle(decks, path), lineIcon("present"));
   if (path && view === "tags") {

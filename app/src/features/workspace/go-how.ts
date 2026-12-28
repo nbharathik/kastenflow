@@ -1,6 +1,6 @@
 // What `go` does for a way to open a place, once everything that has a say in
 // it is known. In order: a key held or a way picked from a menu; the peek that
-// is open; the page's own "Opens in", else that of the page or project it is
+// is open; the page's own "Always open in", else that of the page or project it is
 // in; the view's or the link's own way; Settings.
 
 import type { PeekSide } from "../peek/store";
@@ -26,7 +26,7 @@ export interface Situation {
   peekOpen: PeekSide | null;
   /** The place is one of the rows of the list the open peek stands beside. */
   beside?: boolean;
-  /** "Opens in", of the place or the nearest it is in (opens-in.ts). */
+  /** "Always open in", of the place or the nearest it is in (opens-in.ts). */
   chosen?: Opens | null;
   /** It is a project's own page, which opens in full. */
   project?: boolean;

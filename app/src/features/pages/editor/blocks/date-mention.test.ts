@@ -127,13 +127,19 @@ describe("the calendar on a day", () => {
 describe("@ and a day as plain text", () => {
   const body = "Pay @2026-10-16, (@2026-10-07) not a@2026-10-07, `@2026-10-07` or [@2026-10-07]\n";
 
-  it("is drawn as a day and stays as it was written", () => {
+  it("is drawn as a day and stays as it was written", async () => {
     editor.open(body);
-    expect(words()).toEqual([mentionDay("2026-10-16", "2026-10-07"), "Today"]);
+    const both = [mentionDay("2026-10-16", "2026-10-07"), "Today"];
+    expect(words()).toEqual(both);
     expect(editor.save()).toBe(body);
-    // Its own words come back beside the caret.
+    // A page that is only read shows the day, wherever its caret is.
     editor.caret("Pay ", true);
-    expect(words()).toEqual(["Today"]);
+    expect(words()).toEqual(both);
+    // Its own words come back beside the caret once the page has the keyboard, and go again with it.
+    editor.view.focus();
+    await vi.waitFor(() => expect(words()).toEqual(["Today"]));
+    editor.view.dom.blur();
+    await vi.waitFor(() => expect(words()).toEqual(both));
   });
 
   it("changes to the day picked, without becoming a link", async () => {

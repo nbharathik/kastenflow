@@ -1,6 +1,6 @@
 // Where a plain click on a link, a sub-page or a row of the sidebar opens. In
 // order: the place it is clicked in (a peek or the side stack keeps its own),
-// then "Opens in" of the page it goes to or of what that page is in
+// then "Always open in" of the page it goes to or of what that page is in
 // (opens-in.ts), then the `opens` key of the page the link is in, then
 // Settings. Clicks with keys keep their own ways (`howFrom`).
 
@@ -44,7 +44,7 @@ function toldOf(to: string): Opens | null {
 }
 
 /** As `howFrom`, for a link or sub-page in the page at `from` that goes to
- * `to`: a plain click follows "Opens in", the page's `opens` or Settings, a
+ * `to`: a plain click follows "Always open in", the page's `opens` or Settings, a
  * click with a key means what the key says. */
 export function howFromPage(event: Parameters<typeof howFrom>[0], from?: string, to?: string): OpenHow {
   const how = howFrom(event);
