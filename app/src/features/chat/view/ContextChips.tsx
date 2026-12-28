@@ -95,7 +95,7 @@ export function ContextChips({ thread }: { thread: ComposerThread }) {
                   className="kasten-chat-pin"
                   aria-label={`${origin === "pinned" ? "Unpin" : "Pin"} ${chip.label}`}
                   aria-pressed={origin === "pinned"}
-                  title={origin === "pinned" ? "Pinned: it stays when the page changes. Press to let it follow again." : "Pin it, so it stays when the page changes"}
+                  title={origin === "pinned" ? "Let it follow the page again" : "Keep it when the page changes"}
                   onClick={() => useChat.getState().pinChip(thread.id, key, origin !== "pinned")}
                 >
                   <Icon name={origin === "pinned" ? "pin" : "pin-off"} className="size-3" />

@@ -9,7 +9,7 @@ import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Row } from "../../../ui/Row";
 import { COLOR_NAMES } from "../colors";
-import { makeCards, openCard } from "./mark-actions";
+import { openCard } from "./mark-actions";
 import { pageWords, type Mark } from "./marks";
 
 import "./rows.css";
@@ -55,10 +55,7 @@ export const MarkRow = memo(function MarkRow({ mark: m, showTitle, tight, onMore
         <span key="page">{page ?? (showTitle ? "Saved page" : "")}</span>,
       ]}
       actions={
-        <>
-          {!m.card && <IconButton icon="card" size="sm" label="Make card" onClick={() => void makeCards([m])} />}
-          <IconButton icon="more" size="sm" label="More" aria-haspopup="menu" onClick={(event) => onMore(m.id, event.currentTarget)} />
-        </>
+        <IconButton icon="more" size="sm" label={`More for ${name}`} title="More" aria-haspopup="menu" onClick={(event) => onMore(m.id, event.currentTarget)} />
       }
     >
       <q className="kasten-hls-quote">{m.text}</q>

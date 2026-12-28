@@ -148,7 +148,7 @@ describe("the calculations row", () => {
 
   it("starts from a column's menu, which shows the row", async () => {
     const { vault, grid } = await open("{name: C5, type: table, columns: [points]}");
-    fireEvent.click(screen.getByTitle("points · Number"));
+    fireEvent.click(screen.getByTitle("points"));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Calculate" })));
     await expect.poll(async () => (await view(vault)).calcs).toEqual({ points: "sum" });
     expect(grid.querySelector(".kasten-table-calcs")).not.toBeNull();
@@ -162,7 +162,7 @@ describe("the view bar's table settings", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Group by" }));
     await act(async () => fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "status" })));
     await expect.poll(async () => (await view(vault)).group_by).toBe("status");
-    fireEvent.click(screen.getByTitle("status · Select"));
+    fireEvent.click(screen.getByTitle("status"));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Remove grouping" })));
     await expect.poll(async () => (await view(vault)).group_by).toBeUndefined();
   });

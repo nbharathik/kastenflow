@@ -18,6 +18,7 @@ import type { MenuEntry } from "../../shell/Menu";
 import { showOpenMenu } from "../../shell/open-menu";
 import { loadMovePicker } from "../../shell/move-picker";
 import { PointMenu } from "../../shell/PointMenu";
+import { selectEntry } from "../../shell/select-entry";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { useListKeys, useListState, type OpenEvent } from "../../ui/useListKeys";
@@ -116,7 +117,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
     onPicked: setPicked,
     onOpen: openItem,
     onNew: () => root.current?.querySelector<HTMLElement>("[data-capture-box]")?.focus(),
-    onMenu: (path, { x, y }) => showOpenMenu({ clientX: x, clientY: y, preventDefault: () => {} }, path),
+    onMenu: (path, { x, y }) => showOpenMenu({ clientX: x, clientY: y, preventDefault: () => {} }, path, [selectEntry(keys, path)]),
     textOf: (path) => (byPath.has(path) ? titleOf(byPath.get(path)!) : ""),
     actions: { move: actOn("move"), tag: actOn("tag"), date: actOn("later"), trash: actOn("trash"), all: (paths) => menuAtRow(paths) },
     keys: {

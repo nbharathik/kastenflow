@@ -3,7 +3,7 @@
 // line each. The card is one of the list's rows, so the keys, the picks and
 // the menu are the list's.
 
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 
 import { isDoneIn } from "../../../../lib/done";
 import type { NoteMeta } from "../../../../lib/vault/types";
@@ -50,6 +50,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
       data-open={open ? "" : undefined}
       data-done={isDoneIn(note.props) ? "" : undefined}
       draggable
+      style={{ "--name-top": `${cover || preview === "text" ? shape.top : 0}px` } as CSSProperties}
       className="kasten-card"
       onPointerEnter={tipIfCut}
     >
@@ -66,7 +67,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
           </span>
         )}
         <span className="kasten-card-body">
-          <span className="kasten-card-title" data-cuts="">
+          <span className="kasten-card-title ui-card-name" data-cuts="">
             <span className="kasten-card-icon">
               <IconOrEmoji icon={iconOf(note)} />
             </span>
@@ -86,7 +87,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
             ))}
         </span>
       </span>
-      <span role="gridcell" className="kasten-card-actions">
+      <span role="gridcell" className="ui-card-more kasten-card-actions">
         <PageActionsButtons path={path} title={title} api={api} />
       </span>
     </div>

@@ -20,8 +20,8 @@ import { usePrefs } from "../workspace/prefs";
 import { toneStyle, useCalendarActions, type CalendarActions, type Dragged } from "./actions";
 import { addDays, type DateItem } from "./dates";
 import { ExternalChip } from "./external/ExternalChip";
-import { briefRange, chipTone, dayLabel, fullDay, isDone, isTaskPage, itemId, nudgeDays, rangeLabel, stretchDays, taskText, type Entry } from "./layout";
-import { rangeDays, rangeId, type DateRange } from "./ranges";
+import { briefRange, chipTone, dayLabel, isDone, isTaskPage, itemId, nudgeDays, rangeLabel, stretchDays, taskText, type Entry } from "./layout";
+import { rangeId, type DateRange } from "./ranges";
 import { taskId } from "./use-drag";
 
 interface ChipProps {
@@ -31,17 +31,6 @@ interface ChipProps {
 
 /** Keeps the middle button from starting to scroll, so it can open a tab. */
 export const noAutoScroll = (event: MouseEvent) => event.button === 1 && event.preventDefault();
-
-const MOVE_HINT = "Drag it to another day, or Alt+← → a day and Alt+↑ ↓ a week";
-
-export const RANGE_HINT = "Drag to move it, drag its right edge to change the last day; Alt+← / Alt+→ a day, Alt+↑ / Alt+↓ a week, Alt+Shift+← / → the last day";
-
-/** A range's tooltip: title, keys and days, and what moves it. */
-export function rangeTitle(range: DateRange): string {
-  const days = rangeDays(range);
-  const done = isDone(range.note) ? " (done)" : "";
-  return `${titleOf(range.note)}\n${range.startKey} → ${range.endKey}: ${rangeLabel(range.start, range.end, dayFrom(0))}, ${days} ${days === 1 ? "day" : "days"}${done}\n${RANGE_HINT}`;
-}
 
 /** Keys on a focused range, bar or chip: Alt+arrows move it, Alt+Shift+←/→ its end, Enter opens it. */
 export function onRangeKey(event: KeyboardEvent<HTMLElement>, range: DateRange, actions: CalendarActions): void {
@@ -63,9 +52,8 @@ interface LineProps extends ChipProps {
   id: string;
   kind: "note" | "range" | "task" | "mention" | "made" | "ghost";
   path: string;
-  /** What it is called to who does not see it, and its tooltip. */
+  /** What it is called to who does not see it. */
   label: string;
-  hint: string;
   mark: ReactNode;
   at?: string | null;
   words: string;
@@ -85,7 +73,7 @@ interface LineProps extends ChipProps {
 }
 
 /** The shared line. The mark stands beside the button that opens it, never inside: a button holds no button. */
-function Line({ id, kind, path, label, hint, mark, at, words, meta, span, tone, done, dragging, large, carry, onTick, onKey }: LineProps) {
+function Line({ id, kind, path, label, mark, at, words, meta, span, tone, done, dragging, large, carry, onTick, onKey }: LineProps) {
   const actions = useCalendarActions();
   const classes = [`kasten-cal-chip is-${kind}`, large && "is-large", tone && "has-tone", done && "is-done", dragging && "is-dragging"].filter(Boolean).join(" ");
   return (
@@ -107,7 +95,7 @@ function Line({ id, kind, path, label, hint, mark, at, words, meta, span, tone, 
         className="kasten-cal-chip-open"
         data-chip={id}
         aria-label={label}
-        title={hint}
+        title={words}
         onClick={(event) => actions.open(path, event)}
         onMouseDown={noAutoScroll}
         onAuxClick={(event) => event.button === 1 && actions.open(path, "tab")}
@@ -162,7 +150,6 @@ export const NoteChip = memo(function NoteChip({ item, tone, dragging, large }: 
       kind="note"
       path={item.path}
       label={title}
-      hint={`${title}\n${meta}: ${fullDay(item.day)}${done ? " (done)" : ""}\n${MOVE_HINT}`}
       mark={task ? <StatusButton status={status} tabIndex={-1} does={isOver(status) ? "Open it again" : "Tick it"} onPress={tick} /> : <PageMark icon={iconOf(note)} />}
       words={title}
       meta={meta}
@@ -192,7 +179,6 @@ export const RangeChip = memo(function RangeChip({ range, day, tone, dragging }:
       kind="range"
       path={range.path}
       label={`${title}, ${rangeLabel(range.start, range.end, dayFrom(0))}`}
-      hint={rangeTitle(range)}
       mark={<PageMark icon={iconOf(range.note)} />}
       words={title}
       span={briefRange(range.start, range.end, dayFrom(0))}
@@ -226,7 +212,6 @@ export const TaskChip = memo(function TaskChip({ task, dragging, large }: ChipPr
       kind="task"
       path={task.path}
       label={`${atLabel(task.at)}${words}`}
-      hint={`${atLabel(task.at)}To-do in “${task.title}”: ${task.text}\n${MOVE_HINT}; Space ticks it, Backspace takes its day away`}
       mark={<StatusButton status={task.done ? "done" : "todo"} tabIndex={-1} does={task.done ? "Open it again" : "Tick it"} onPress={tick} />}
       at={task.at}
       words={words}
@@ -257,7 +242,6 @@ const GhostChip = memo(function GhostChip({ task, day, large }: ChipProps & { ta
       kind="ghost"
       path={task.path}
       label={`${atLabel(task.at)}${words}, comes back this day`}
-      hint={`${atLabel(task.at)}${words}\nComes back this day once the one before it is ticked`}
       mark={<Icon name="refresh" className="size-3.5" />}
       at={task.at}
       words={words}
@@ -269,7 +253,7 @@ const GhostChip = memo(function GhostChip({ task, day, large }: ChipProps & { ta
 
 /** A note that names the day in its text (`[[2026-10-01]]`), or was made
  * on it: it opens, and it does not move (its day is not a property). */
-const LinkChip = memo(function LinkChip({ path, icon, title, why, kind, large, at }: ChipProps & { path: string; icon: string; title: string; why: string; kind: "mention" | "made"; at?: string | null }) {
+const LinkChip = memo(function LinkChip({ path, icon, title, kind, large, at }: ChipProps & { path: string; icon: string; title: string; kind: "mention" | "made"; at?: string | null }) {
   const meta = kind === "mention" ? "Mentions this day" : "Made this day";
   return (
     <Line
@@ -277,7 +261,6 @@ const LinkChip = memo(function LinkChip({ path, icon, title, why, kind, large, a
       kind={kind}
       path={path}
       label={`${atLabel(at)}${title}, ${meta.toLowerCase()}`}
-      hint={`${atLabel(at)}${title}\n${why}`}
       mark={<PageMark icon={icon} />}
       at={at}
       words={title}
@@ -297,9 +280,9 @@ export function EntryChip({ entry, colors, dragging, large, day }: ChipProps & {
     const { mention } = entry;
     // A journal page is called by its day: "Journal, October 2".
     const title = mention.kind === "journal" && isDay(mention.title) ? `Journal, ${dayLabel(mention.title, dayFrom(0))}` : mention.title;
-    return <LinkChip kind="mention" path={mention.path} icon={iconOf(mention)} title={title} why={`Mentions this day: “${mention.snippet}”`} large={large} at={mention.at} />;
+    return <LinkChip kind="mention" path={mention.path} icon={iconOf(mention)} title={title} large={large} at={mention.at} />;
   }
-  if (entry.kind === "made") return <LinkChip kind="made" path={entry.note.path} icon={iconOf(entry.note)} title={titleOf(entry.note)} why={`Made this day${entry.note.excerpt ? `: “${entry.note.excerpt.slice(0, 120)}”` : ""}`} large={large} />;
+  if (entry.kind === "made") return <LinkChip kind="made" path={entry.note.path} icon={iconOf(entry.note)} title={titleOf(entry.note)} large={large} />;
   if (entry.kind === "range") return <RangeChip range={entry.range} day={day} tone={chipTone(entry.range, colors)} dragging={dragging === rangeId(entry.range)} />;
   return <NoteChip item={entry.item} tone={chipTone(entry.item, colors)} dragging={dragging === itemId(entry.item)} large={large} />;
 }

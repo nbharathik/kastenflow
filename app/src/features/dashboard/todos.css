@@ -85,16 +85,13 @@
 .kasten-task-day.is-none {
   align-self: center;
   background: none;
-  opacity: 0;
+  color: var(--color-faint);
 }
 .kasten-task-day:hover {
   background: color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
 .kasten-task-day:active {
   background: color-mix(in srgb, var(--color-ink) 18%, transparent);
-}
-.kasten-todo:is(:hover, :focus-within) .kasten-task-day.is-none {
-  opacity: 1;
 }
 .kasten-task-day-field {
   width: 128px;
@@ -132,17 +129,9 @@
     margin-left: 23px;
   }
 }
-/* Outside a project there is only the way to the page, while the row is in use. */
+/* Outside a project there is only the way to the page. */
 .kasten-todo-page.is-quiet {
-  opacity: 0;
-}
-.kasten-todo:is(:hover, :focus-within) .kasten-todo-page.is-quiet {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-todo-page.is-quiet {
-    opacity: 1;
-  }
+  color: var(--color-faint);
 }
 .kasten-todo-page:hover {
   color: var(--color-ink);

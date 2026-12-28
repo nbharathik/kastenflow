@@ -1,20 +1,27 @@
-// Where the open button goes on its thing: over the right end of a row, left
-// of what the row can do itself; right after the last line of a link in text;
-// in the top right corner of a card. Only the thing it is for is measured.
+// Where the open button goes on its thing, so that it never lies on words: in
+// a link in text, in the place of its icon; on a row, in the free place
+// furthest to the right; on a card, at the end of its title's line. A name
+// that fills the line is cut a little earlier while the button is there. Where
+// there is no place there is no button: the right-click menu has every way to
+// open it. Only the thing it is for is measured.
 
 import { TEXT_LINK } from "./find";
+import { wordsOf, type Word } from "./words";
 
-export const HEIGHT = 24;
-/** Both parts and the border (open-button.css). */
-export const WIDTH = 42;
+/** The button in a row and on a card (open-button.css), and in a line of text. */
+export const SIZE = 24;
+export const SMALL = 20;
+/** Air between the button and what stands beside it. */
+const GAP = 4;
 /** Taller than this is a card and not a row. */
 const CARD = 80;
-/** Narrower than this is a chip, whose name the button would hide: it goes above. */
+/** Narrower than this is a chip, which has no place for it. */
 const CHIP = 140;
-/** A control of the thing's own is no larger than this; a larger one is the thing itself. */
-const CONTROL = 48;
-const CONTROLS = ".ui-row-actions, .kasten-page-block-open, button, a[href], input, [role='button'], [role='checkbox'], [data-check]";
-/** A few neighbours: a long list beside it is not walked. */
+/** What stays to be read of a name that makes room. */
+const NAME = 72;
+/** The letters of a line end a little inside its box, so a box may lie this far over it. */
+const AIR = 3;
+/** A few neighbours may lie over it: a long list beside it is not walked. */
 const NEAR = 6;
 
 export interface Box {
@@ -26,10 +33,15 @@ export interface Box {
 export interface Spot {
   left: number;
   top: number;
+  size: number;
+  /** The name that is cut earlier, and by how much. */
+  room?: { el: HTMLElement; width: number };
+  /** The icon it takes the place of. */
+  icon?: HTMLElement;
 }
 
 const both = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
-const meet = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const inside = (a: Box, b: Box) => a.left >= b.left - 1 && a.top >= b.top - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1;
 
 /** The part of the window `el` can be seen in: inside every box around it that scrolls or cuts. */
 function viewOf(el: HTMLElement): Box {
@@ -42,38 +54,55 @@ function viewOf(el: HTMLElement): Box {
   return view;
 }
 
-/** The small controls in the thing and right beside it, as boxes. Hidden ones count: their room is kept for them. */
-function controlsOf(el: HTMLElement): Box[] {
-  const beside = el.parentElement && el.parentElement.childElementCount <= NEAR ? [...el.parentElement.children].filter((one) => one !== el) : [];
-  const found = [...el.querySelectorAll(CONTROLS), ...beside.flatMap((one) => (one.matches(CONTROLS) ? [one] : [...one.querySelectorAll(CONTROLS)].slice(0, NEAR)))];
-  return found.map((one) => ({ own: one.matches(".ui-row-actions"), box: one.getBoundingClientRect() })).filter(({ own, box }) => box.width > 0 && (own || (box.width <= CONTROL && box.height <= CONTROL))).map(({ box }) => box);
+/** The line the button stands on: the middle of what has one line, else the line of the title. */
+function lineOf(words: readonly Word[], box: Box): number {
+  const read = words.filter((word) => word.text);
+  const above = read.reduce<Word | null>((top, word) => (top === null || word.top < top.top ? word : top), null);
+  if (!above || read.every((word) => word.top < above.bottom - 2)) return (box.top + box.bottom) / 2;
+  const title = read.filter((word) => word.strong).reduce<Word | null>((top, word) => (top === null || word.top < top.top ? word : top), null) ?? above;
+  return (title.top + title.bottom) / 2;
 }
 
-/** Where the button goes for a thing at `box`, of which `seen` is in sight. */
-export function spotIn(box: Box, seen: Box, view: Box, controls: readonly Box[], inText: boolean): Spot | null {
-  if (seen.right <= seen.left || seen.bottom <= seen.top) return null;
-  const middle = (seen.top + seen.bottom - HEIGHT) / 2;
-  if (inText) return { left: Math.min(box.right + 2, view.right - WIDTH), top: middle };
-  const width = box.right - box.left;
-  if (width < CHIP) {
-    const above = seen.top - HEIGHT + 4;
-    return { left: Math.max(view.left, seen.right - WIDTH), top: above >= view.top ? above : seen.bottom - 4 };
-  }
+/** The place on a row or a card at `box`, of which `seen` is in sight, among its `words`; null where there is none. */
+export function placeIn(words: readonly Word[], box: Box, seen: Box): Spot | null {
   const card = box.bottom - box.top > CARD;
-  const top = card ? seen.top + 8 : middle;
-  let right = seen.right - (card ? 8 : 6);
-  // From the right to the left, past each control in the way.
-  for (const control of [...controls].sort((a, b) => b.right - a.right)) {
-    if (meet(control, { left: right - WIDTH, right, top, bottom: top + HEIGHT })) right = control.left - 4;
+  const top = lineOf(words, box) - SIZE / 2;
+  const edge = seen.right - (card ? 2 * GAP : GAP);
+  const on = words.filter((word) => word.top < top + SIZE - AIR && word.bottom > top + AIR).sort((a, b) => b.right - a.right);
+  const at = (right: number): Spot | null => {
+    const spot = { left: right - SIZE, top, size: SIZE };
+    return inside({ ...spot, right, bottom: top + SIZE }, seen) ? spot : null;
+  };
+  if (on.length === 0) return at(edge);
+  let right = edge;
+  for (const word of on) {
+    if (word.right + GAP <= right - SIZE) return at(right);
+    right = Math.min(right, word.left - GAP);
   }
-  return { left: Math.max(seen.left, right - WIDTH), top };
+  // The widest name gives way, up to what stands right of it.
+  const name = on.filter((word) => word.name).sort((a, b) => b.name!.right - b.name!.left - (a.name!.right - a.name!.left))[0]?.name;
+  if (!name) return null;
+  const others = on.filter((word) => word.name?.el !== name.el);
+  const end = Math.min(edge, name.right, ...others.filter((word) => word.left > name.left + NAME).map((word) => word.left - GAP));
+  if (end - SIZE - GAP - name.left < NAME) return null;
+  const spot = at(end);
+  return spot && { ...spot, room: { el: name.el, width: Math.ceil(name.right - end + SIZE + GAP) } };
 }
 
 export function spotFor(el: HTMLElement): Spot | null {
-  const inText = el.matches(TEXT_LINK) && !el.classList.contains("is-block");
-  const box = inText ? [...el.getClientRects()].at(-1) : el.getBoundingClientRect();
-  if (!box) return null;
   const view = viewOf(el);
-  const spot = spotIn(box, both(box, view), view, inText ? [] : controlsOf(el), inText);
-  return spot && { left: Math.round(spot.left), top: Math.round(spot.top) };
+  if (el.matches(TEXT_LINK)) {
+    const icon = el.querySelector<HTMLElement>(".kasten-mention-icon");
+    const box = icon?.getBoundingClientRect();
+    if (!icon || !box || box.width === 0 || !inside(box, view)) return null;
+    const size = el.classList.contains("is-block") ? SIZE : SMALL;
+    return { left: Math.round((box.left + box.right - size) / 2), top: Math.round((box.top + box.bottom - size) / 2), size, icon };
+  }
+  const box = el.getBoundingClientRect();
+  if (box.width < CHIP || box.height < SIZE) return null;
+  const seen = both(box, view);
+  const beside = el.parentElement && el.parentElement.childElementCount <= NEAR ? [...el.parentElement.children].filter((one) => one !== el) : [];
+  const words = [el, ...beside].flatMap((one) => wordsOf(one)).filter((word) => word.left < box.right && word.right > box.left && word.top < box.bottom && word.bottom > box.top);
+  const spot = placeIn(words, box, seen);
+  return spot && { ...spot, left: Math.round(spot.left), top: Math.round(spot.top) };
 }

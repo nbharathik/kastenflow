@@ -39,11 +39,12 @@ describe("Whiteboards", () => {
     expect(within(loose).getByRole("row", { name: /^Reading map/ })).toBeTruthy();
   });
 
-  it("opens a board, and stars it for the sidebar", async () => {
+  it("opens a board, and stars it for the sidebar from its menu", async () => {
     await open();
     await act(async () => fireEvent.click(await screen.findByRole("row", { name: /^Reading map/ })));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: "library/reading.canvas" });
-    fireEvent.click(screen.getByRole("button", { name: "Add Reading map to Favourites" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for Reading map" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Add to Favourites/ }));
     expect(usePrefs.getState().favourites).toEqual(["library/reading.canvas"]);
   });
 

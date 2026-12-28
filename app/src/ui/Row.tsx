@@ -1,18 +1,18 @@
-// One line of a list: a mark, the title, quiet facts at the right, and
-// actions that show under the pointer, on the keyboard's row and always on a
-// touch screen. Their room is kept, so nothing shifts.
+// One line of a list: a mark, the title, quiet facts at the right, and what
+// can be done with it. Its buttons are always there; only "…" (`aria-haspopup`)
+// and Open beside (`data-beside`) wait for the pointer or the keyboard, in room
+// that is kept, so nothing shifts and little changes as the pointer passes by.
 //
 // In a RowList it is one of the list's rows: it reads its own state (current,
 // picked, open beside) from the list's keys, so a step draws two rows and not
 // the list, and the list hears its clicks. On its own it is a plain line whose
 // title is a button over the whole row: give it `onOpen`.
 //
-// Hidden actions are `visibility: hidden`, which also keeps them out of the
-// Tab order: Tab goes from the list into the current row's buttons only.
+// Tab goes from the list into the current row's buttons only (`useRowStops`).
 
 import "./rows.css";
 
-import { Children, memo, useSyncExternalStore, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Children, memo, useLayoutEffect, useRef, useSyncExternalStore, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "./Icon";
 import { useRowList, type ListContext } from "./RowList";
@@ -72,6 +72,16 @@ export function useRowState(id: string): { current: boolean; picked: boolean } {
   return { current: (flags & CURRENT) !== 0, picked: (flags & PICKED) !== 0 };
 }
 
+/** In a list of many rows Tab stops only at the buttons of the one the keys are on, though all of them are in sight. */
+export function useRowStops(inList: boolean, current: boolean): RefObject<HTMLSpanElement | null> {
+  const box = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!inList) return;
+    for (const button of box.current?.querySelectorAll<HTMLElement>("button, a") ?? []) button.tabIndex = current ? 0 : -1;
+  });
+  return box;
+}
+
 export const Row = memo(function Row({ id, title, children, mark, detail, facts, actions, done, onOpen, size, active, className = "", ...rest }: RowProps) {
   const list = useRowList();
   const read = () => (list ? flagsOf(list, id) : 0);
@@ -82,6 +92,7 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
   const pickable = grid && list.keys.options.pickable === true;
   // A row that cannot be picked among some that can keeps the room.
   const picks = pickable && (list.keys.options.mayPick?.(id) ?? true);
+  const buttons = useRowStops(list !== null, (flags & CURRENT) !== 0);
   // The last fact (a date, as a rule) has a place of its own. The others are laid out from the right, so last first: what does not fit falls off the far end.
   const kept = Children.toArray(facts).map((fact) => (typeof fact === "string" ? <span key={fact}>{fact}</span> : fact));
   const last = kept.pop();
@@ -151,7 +162,7 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
         </button>
       )}
       {actions !== undefined && list?.as !== "listbox" && (
-        <span role={cell} className="ui-row-actions">
+        <span ref={buttons} role={cell} className="ui-row-actions">
           {actions}
         </span>
       )}

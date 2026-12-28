@@ -41,7 +41,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* What was passed over, in one line whose room is always kept. */
+  /* What was passed over, in one line. */
   .kasten-w-problem {
     margin: var(--space-1) 0 0;
     overflow: hidden;
@@ -50,13 +50,6 @@
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .kasten-w-problem:not(.is-shown) {
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .kasten-widget:is(:hover, :focus-within) > .kasten-w-problem {
-    opacity: 1;
   }
   .kasten-w-problem.is-shown {
     white-space: normal;

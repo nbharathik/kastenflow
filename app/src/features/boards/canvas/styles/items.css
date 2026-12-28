@@ -69,15 +69,6 @@
   height: 20px;
   border-radius: var(--radius-md);
   color: var(--color-muted);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-
-.kasten-section-bar:hover .kasten-section-fold,
-.kasten-section-fold:focus-visible,
-.react-flow__node.selected .kasten-section-fold,
-.kasten-section.is-folded .kasten-section-fold {
-  opacity: 1;
 }
 
 /* At least 24 px to press, without a larger look. */

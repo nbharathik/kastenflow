@@ -8,6 +8,7 @@ import type { NoteMeta } from "../../../../lib/vault/types";
 import type { MenuEntry } from "../../../../shell/menu-types";
 import { copyLink } from "../../../../shell/open-menu/items";
 import { PointMenu } from "../../../../shell/PointMenu";
+import { selectItem } from "../../../../shell/select-entry";
 import { Icon, type IconName } from "../../../../ui/Icon";
 import type { PageActions } from "../../../pick/use-page-actions";
 import { titleOf } from "../../../workspace/names";
@@ -27,11 +28,13 @@ interface Options {
   takeOut?(paths: readonly string[]): void;
   /** What the keys S D M T Del and Ctrl+K do. */
   asked: PageActions;
+  /** Picks the row, or lets go of it. */
+  pick(path: string): void;
   /** The picked rows: the menu of one of several is for all of them. */
   picked: readonly NoteMeta[];
 }
 
-function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked }: Options): MenuEntry[] {
+function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked, picked, pick }: Options): MenuEntry[] {
   const { openPath, duplicate } = useWorkspace.getState();
   const own = movable(note);
   const sub = subItems(note);
@@ -41,6 +44,10 @@ function entriesFor(note: NoteMeta, { rename, subItems, takeOut, asked }: Option
     { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => openPath(note.path, "tab") },
     { label: "Open to the right", icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openPath(note.path, "right") },
     "divider",
+    selectItem(
+      picked.some((one) => one.path === note.path),
+      () => pick(note.path),
+    ),
     { label: "Rename", icon: icon("edit"), hint: "F2", onSelect: () => rename(note) },
     ...(own
       ? [

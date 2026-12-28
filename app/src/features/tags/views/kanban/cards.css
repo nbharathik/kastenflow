@@ -122,32 +122,35 @@
     color: var(--color-danger);
   }
 
-  /* The checkbox: under the pointer, on the keyboard's card, and on every card once one is picked. */
+  /* At the end of the name's line: the buttons, or the checkbox, on the keyboard's card and on every card once one is picked. */
+  .kasten-kanban-card-more,
   .kasten-kanban-pick {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    display: grid;
-    width: 28px;
-    height: 28px;
-    place-items: center;
+    top: calc(var(--name-top) + 7px);
+    right: 8px;
+    height: 24px;
   }
-  .kasten-kanban-pick .ui-row-check {
+  .kasten-kanban-name {
+    --card-more: 50px;
+  }
+  .ui-list[data-picking] .kasten-kanban-card-more,
+  .ui-list[data-by-keys] .kasten-kanban-card-more {
+    display: none;
+  }
+  .kasten-kanban-pick {
+    display: grid;
+    width: 24px;
+    place-items: center;
+    pointer-events: none;
+  }
+  .ui-list[data-picking] .kasten-kanban-pick {
+    pointer-events: auto;
+  }
+  .kasten-kanban-pick .ui-row-check[aria-checked="false"] {
     background: var(--color-raised);
   }
-  .kasten-kanban-pick .ui-row-check[aria-checked="true"] {
-    background: var(--color-accent);
-  }
-  .ui-list:not([data-by-keys]) .kasten-kanban-card:hover .ui-row-check,
   .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card[data-current] .ui-row-check {
     opacity: 1;
-  }
-
-  /* A long first line ends before the box while it shows, and does not run under it. */
-  .ui-list:not([data-by-keys]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover)):hover > .kasten-kanban-pick,
-  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover))[data-current] > .kasten-kanban-pick,
-  .ui-list[data-picking] .kasten-kanban-card:not(:has(> .kasten-kanban-cover)) > .kasten-kanban-pick {
-    background: inherit;
   }
 
   /* The copy of a card that is carried */

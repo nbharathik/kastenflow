@@ -62,10 +62,6 @@
     display: flex;
     flex: none;
     padding-right: 2px;
-    opacity: 0;
-  }
-  .kasten-w-set-parts > li:is(:hover, :focus-within, .is-picked) > .kasten-w-set-tools {
-    opacity: 1;
   }
 
   /* A label and its field on one line. */

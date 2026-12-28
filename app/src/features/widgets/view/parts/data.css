@@ -428,11 +428,9 @@
   .kasten-w-table th > button:hover {
     color: var(--color-ink);
   }
+  /* It keeps its room, so that the column stays as wide when it is sorted by. */
   .kasten-w-table th .is-off {
-    opacity: 0;
-  }
-  .kasten-w-table th > button:is(:hover, :focus-visible) .is-off {
-    opacity: 1;
+    visibility: hidden;
   }
   .kasten-w-table-open {
     border-radius: var(--radius-sm);
@@ -489,11 +487,7 @@
     height: 24px;
     place-items: center;
     border-radius: var(--radius-sm);
-    color: var(--color-muted);
-    opacity: 0;
-  }
-  .kasten-w-table tr:is(:hover, :focus-within) .kasten-w-table-tool > button {
-    opacity: 1;
+    color: var(--color-faint);
   }
   .kasten-w-table-tool > button:hover {
     background: var(--color-hover);

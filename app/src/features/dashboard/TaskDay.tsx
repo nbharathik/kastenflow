@@ -1,6 +1,5 @@
 // The day of a to-do in a list, in words ("Today", "Late · 2 Oct"). Pressed, it
-// is a date field in place; a to-do with no day shows a small calendar there
-// while its row is in use.
+// is a date field in place; a to-do with no day shows a small calendar there.
 
 import { useRef, useState } from "react";
 

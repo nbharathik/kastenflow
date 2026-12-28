@@ -54,8 +54,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kasten-animation-tile-title {
+.kasten-animation-tile-line {
+  display: flex;
+  height: 20px;
+  align-items: center;
+  gap: 4px;
   margin-top: 8px;
+}
+.kasten-animation-tile-title {
+  min-width: 0;
+  flex: 1;
   font-size: var(--text-13);
   font-weight: 500;
   line-height: 20px;
@@ -65,29 +73,6 @@
   font-size: var(--text-12);
   line-height: 18px;
 }
-.kasten-animation-tile-actions {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-canvas);
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.ui-list:not([data-by-keys]) .kasten-animation-tile:hover .kasten-animation-tile-actions,
-.ui-list:focus-within .kasten-animation-tile[data-current] .kasten-animation-tile-actions,
-.kasten-animation-tile:focus-within .kasten-animation-tile-actions {
-  visibility: visible;
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-animation-tile-actions {
-    visibility: visible;
-    opacity: 1;
-  }
-}
-
 /* The list, and the one that is looked at beside it. */
 .kasten-animation-shelf {
   container-type: inline-size;

@@ -19,7 +19,7 @@ export function OpenAgain() {
   const names = worth(last.set.tabs).map((tab) => faceOf(tab.place).title);
   const rest = names.length - NAMED;
   return (
-    <button type="button" data-rove="" className="kasten-part-row text-muted" title={names.join("\n")} onClick={() => resumeSet(last.set)}>
+    <button type="button" data-rove="" className="kasten-part-row text-muted" onClick={() => resumeSet(last.set)}>
       <Icon name="history" className="size-4" />
       <span className="kasten-part-row-text">
         Open again: {names.slice(0, NAMED).join(", ")}

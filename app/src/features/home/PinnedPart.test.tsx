@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { openItems } from "../../shell/open-menu";
+import { useOpenMenu } from "../../shell/open-menu/store";
 import { useWorkspace } from "../workspace/store";
 import { followPins, homePins, isOnHome, MOST_PINS, showOnHome, useHomePins } from "./home-pins";
 import { PinnedPart } from "./PinnedPart";
@@ -27,18 +28,24 @@ describe("Home's pinned things", () => {
     act(() => (item("Show on Home") as { onSelect(): void }).onSelect());
     expect(names()).toEqual(["Alpha"]);
     expect(item("Take off Home")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Take Alpha off Home" }));
+    act(() => (item("Take off Home") as { onSelect(): void }).onSelect());
     expect(isOnHome("library/a.md")).toBe(false);
     await act(async () => useWorkspace.getState().toasts.at(-1)!.action!.run());
     expect(names()).toEqual(["Alpha"]);
   });
 
-  it("keep the person's order, changed with Alt and the arrows", () => {
+  it("keep the person's order, changed with Alt and the arrows or from the row's menu", () => {
     showOnHome("library/a.md", true);
     showOnHome("library/b.md", true);
     render(<PinnedPart />);
     fireEvent.keyDown(screen.getByRole("button", { name: "Beta" }), { key: "ArrowUp", altKey: true });
     expect(names()).toEqual(["Beta", "Alpha"]);
+    fireEvent.click(screen.getByRole("button", { name: "More for Beta" }));
+    const { target, more } = useOpenMenu.getState().menu!;
+    expect(target).toBe("library/b.md");
+    expect(more!.map((one) => [one.label, one.disabled])).toEqual([["Move up", true], ["Move down", false]]);
+    act(() => more![1]!.onSelect());
+    expect(names()).toEqual(["Alpha", "Beta"]);
   });
 
   it("follow what moves, leave out what is gone, and stop at the most", () => {

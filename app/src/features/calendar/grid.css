@@ -123,9 +123,15 @@
   opacity: 0;
 }
 
-.kasten-cal-cell:hover .kasten-cal-add,
+/* It comes as the pointer rests on a day, not as it passes over the month. */
+.kasten-cal-cell:hover .kasten-cal-add {
+  opacity: 1;
+  transition-delay: 0ms, 0ms, var(--motion-rest);
+}
+
 .kasten-cal-cell:focus-within .kasten-cal-add {
   opacity: 1;
+  transition-delay: 0ms;
 }
 
 .kasten-cal-more {
@@ -388,18 +394,12 @@
   border-radius: var(--radius-lg);
   color: var(--color-muted);
   font-size: var(--text-13);
-  opacity: 0;
-  transition: background-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
+  transition: background-color var(--motion-fast), color var(--motion-fast);
 
   &:hover {
     background: var(--color-hover);
     color: var(--color-ink);
   }
-}
-
-.kasten-cal-col:hover .kasten-cal-col-add,
-.kasten-cal-col:focus-within .kasten-cal-col-add {
-  opacity: 1;
 }
 
 /* Narrow panes: weeks scroll sideways. */

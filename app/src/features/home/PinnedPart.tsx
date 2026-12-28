@@ -5,8 +5,10 @@
 import { useMemo, useRef } from "react";
 
 import { useFlip } from "../../lib/flip";
+import type { MenuItem } from "../../shell/Menu";
 import { openMenuHandlers } from "../../shell/open-menu";
-import { IconButton } from "../../ui/Button";
+import { OpenMore } from "../../shell/open-menu/OpenMore";
+import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { PinnedSlot } from "../collections/PinnedSlot";
 import { howFrom, useWorkspace } from "../workspace/store";
@@ -32,10 +34,14 @@ function Pins() {
   const box = useRef<HTMLUListElement>(null);
   useFlip(box, cards.map((card) => card.path).join("\n"));
   if (cards.length === 0) return null;
+  const places = (path: string, at: number) => (): MenuItem[] => [
+    { label: "Move up", icon: <Icon name="chevron-up" className="size-4" />, hint: "Alt+↑", disabled: at === 0, onSelect: () => movePin(path, -1) },
+    { label: "Move down", icon: <Icon name="chevron-down" className="size-4" />, hint: "Alt+↓", disabled: at === cards.length - 1, onSelect: () => movePin(path, 1) },
+  ];
   return (
     <Section name="Pinned">
       <ul ref={box} className="kasten-part-rows">
-        {cards.map(({ path, title, icon }) => (
+        {cards.map(({ path, title, icon }, at) => (
           <li key={path} data-flip={path} data-rove-row="" className="kasten-part-line">
             <button
               type="button"
@@ -48,13 +54,13 @@ function Pins() {
                 else return;
                 event.preventDefault();
               }}
-              {...openMenuHandlers(path)}
+              {...openMenuHandlers(path, places(path, at))}
             >
               <IconOrEmoji icon={icon} />
               <span className="kasten-part-row-text">{title}</span>
             </button>
             <span className="kasten-part-tools">
-              <IconButton icon="pin-off" size="sm" label={`Take ${title} off Home`} onClick={() => setOnHome(path, title, false)} />
+              <OpenMore target={path} title={title} more={places(path, at)} />
             </span>
           </li>
         ))}

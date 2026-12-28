@@ -43,8 +43,9 @@
       -webkit-line-clamp: 4;
     }
 
-    & .ui-row-actions {
+    & > .ui-row-actions {
       height: 43px;
+      translate: none;
     }
 
     &.is-tight {

@@ -42,8 +42,11 @@ export const AnimationCard = memo(function AnimationCard({ id, title, theme, pat
     >
       <div role="gridcell" className="min-w-0">
         <Still theme={theme} path={path} text={text} />
-        <span className="kasten-animation-tile-title" data-cuts="">
-          {title}
+        <span className="kasten-animation-tile-line">
+          <span className="kasten-animation-tile-title" data-cuts="">
+            {title}
+          </span>
+          {actions && <span className="ui-card-more">{actions}</span>}
         </span>
         {(facts || used) && (
           <span className="kasten-animation-tile-facts" data-cuts="">
@@ -52,11 +55,6 @@ export const AnimationCard = memo(function AnimationCard({ id, title, theme, pat
         )}
         {stale && <span className="kasten-animation-tile-facts">The picture is out of date</span>}
       </div>
-      {actions && (
-        <span role="gridcell" className="kasten-animation-tile-actions">
-          {actions}
-        </span>
-      )}
     </div>
   );
 });

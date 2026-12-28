@@ -1,35 +1,41 @@
-/* The open button on what is under the pointer or the focus (OpenButtonHost.tsx). It lies over the window and moves nothing in it. */
+/* The open button on what is under the pointer or the focus (OpenButtonHost.tsx). It lies in a free place, looks like a row's own buttons and moves nothing. */
 .kasten-open-button {
   position: fixed;
   z-index: var(--z-overlay);
-  display: flex;
-  box-sizing: border-box;
-  width: 42px;
-  height: 24px;
-  overflow: hidden;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-raised);
-  color: var(--color-muted);
   animation: kasten-fade var(--motion-fast) var(--ease-standard);
+
+  & > button {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    outline-offset: var(--focus-inset);
+    color: var(--color-muted);
+  }
+  & > button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--color-selected);
+    color: var(--color-ink);
+  }
 }
-.kasten-open-button > button {
-  display: grid;
-  height: 100%;
-  place-items: center;
-  outline-offset: var(--focus-inset);
+
+/* A name that fills its line is cut a little earlier while the button is there. */
+[data-open-room] {
+  padding-inline-end: var(--open-room) !important;
 }
-.kasten-open-button > .is-main {
-  width: 24px;
+/* The icon of a link in text gives the button its place. */
+[data-open-here] {
+  opacity: 0;
 }
-.kasten-open-button > .is-more {
-  width: 16px;
-  border-left: 1px solid var(--color-line);
-}
-.kasten-open-button > button:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--color-hover);
-  color: var(--color-ink);
-}
-.kasten-open-button > button:active {
-  background: var(--color-selected);
+/* With the pointer on the button, its row looks as it does under the pointer. */
+[data-open-over] {
+  background-color: var(--color-hover);
+
+  & > .ui-row-actions > [aria-haspopup="menu"] {
+    visibility: visible;
+    opacity: 1;
+  }
+  &.kasten-mention {
+    background-color: var(--notion-hover);
+  }
 }

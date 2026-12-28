@@ -5,6 +5,7 @@ import { lazy, memo, Suspense, useEffect, useRef, useState, type MouseEvent } fr
 
 import { daysBetween, nearDay } from "../../../../../lib/dates";
 import { openMenuHandlers } from "../../../../../shell/open-menu";
+import { selectItem } from "../../../../../shell/select-entry";
 import { lineIcon } from "../../../../../ui/glyph";
 import { Icon } from "../../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../../ui/IconOrEmoji";
@@ -106,6 +107,7 @@ export const Card = memo(function Card({ item, today, now, keys, tab, pinned, pi
   const over = s.archived || s.status === "Done";
   const waits = over || s.status === "Paused";
   const stop = tab ? 0 : -1;
+  const select = () => selectItem(picked, () => onPick(folder, false));
   return (
     <div
       ref={ref}
@@ -125,7 +127,7 @@ export const Card = memo(function Card({ item, today, now, keys, tab, pinned, pi
       onContextMenu={(event: MouseEvent) => {
         if (own(event)) return;
         event.preventDefault();
-        actions.menu(folder, { x: event.clientX, y: event.clientY }, null);
+        actions.menu(folder, { x: event.clientX, y: event.clientY }, null, select());
       }}
     >
       <button type="button" className="kasten-pcard-hit" data-hit={folder} tabIndex={stop} aria-label={`Open ${title}`} aria-describedby={hint} />
@@ -154,7 +156,7 @@ export const Card = memo(function Card({ item, today, now, keys, tab, pinned, pi
           tabIndex={stop}
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            actions.menu(folder, { x: box.left, y: box.bottom + 4 }, event.currentTarget);
+            actions.menu(folder, { x: box.left, y: box.bottom + 4 }, event.currentTarget, select());
           }}
         >
           <Icon name="more" className="size-4" />

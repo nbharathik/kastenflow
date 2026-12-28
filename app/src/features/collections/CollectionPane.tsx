@@ -220,7 +220,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
               )}
             </>
           )}
-          {menuAt && <PageRowMenu at={menuAt} asked={asked} onClose={() => setMenuAt(null)} />}
+          {menuAt && <PageRowMenu at={menuAt} keys={keys} asked={asked} onClose={() => setMenuAt(null)} />}
           <PagesBar
             keys={keys}
             asked={asked}

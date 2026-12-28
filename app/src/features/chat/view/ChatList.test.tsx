@@ -58,7 +58,8 @@ describe("the groups", () => {
 
   it("keeps a pinned chat in the list when it is archived, and remembers the pin", async () => {
     await show([summary("a", "Trip"), summary("b", "Budget", { updated: 1_600_000_000_000 })]);
-    fireEvent.click(screen.getByRole("button", { name: "Pin Budget" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for Budget" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Pin/ }));
     expect(names().slice(0, 1)).toEqual(["Budget"]);
     expect(JSON.parse(localStorage.getItem("kasten.chat.pins")!)).toEqual(["b"]);
     act(() => useChat.setState((s) => ({ saved: { ...s.saved, b: { ...s.saved["b"]!, archived: true } } })));

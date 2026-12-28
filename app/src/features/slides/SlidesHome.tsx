@@ -6,7 +6,9 @@ import { useKeptList } from "../../lib/kept-list";
 import { useToday } from "../../lib/use-today";
 import { useWidth } from "../../lib/use-width";
 import type { DeckInfo, VaultClient } from "../../lib/vault/types";
+import type { MenuItem } from "../../shell/menu-types";
 import { PointMenu } from "../../shell/PointMenu";
+import { selectEntry } from "../../shell/select-entry";
 import { EmptyState, ErrorState } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -170,8 +172,8 @@ export function SlidesHome() {
     start();
   };
 
-  const menuFor = (deck: DeckInfo) =>
-    deckMenu(deck, { starred: usePrefs.getState().favourites.includes(deck.path), hasNotes: findDeckNotes(deck.path, deck.title, notes) !== null, projects: allProjects }, deedsFor(deck, () => setNaming(deck.path)));
+  const menuFor = (deck: DeckInfo, select?: MenuItem) =>
+    deckMenu(deck, { starred: usePrefs.getState().favourites.includes(deck.path), hasNotes: findDeckNotes(deck.path, deck.title, notes) !== null, projects: allProjects, ...(select ? { select } : {}) }, deedsFor(deck, () => setNaming(deck.path)));
   const asked = menu ? byPath.get(menu.path) : undefined;
   return (
     <div className="flex min-h-full flex-col" onKeyDown={onKeyDown}>
@@ -234,7 +236,7 @@ export function SlidesHome() {
           y={menu.y}
           label={`More for ${asked.title}`}
           onClose={() => setMenu(null)}
-          items={menuFor(asked)}
+          items={menuFor(asked, selectEntry(keys, asked.path))}
         />
       )}
       {creating && inUse && (

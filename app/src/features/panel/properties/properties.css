@@ -34,10 +34,6 @@
       min-height: 30px;
       margin: 0;
     }
-
-    &:hover .kasten-prop-remove {
-      opacity: 1;
-    }
   }
 
   & .kasten-prop-input {
@@ -175,19 +171,10 @@
     color: var(--notion-text-3);
     font-size: var(--text-14);
     line-height: 1;
-    opacity: 0;
 
     &:hover {
       background: var(--notion-hover);
       color: var(--notion-text);
-    }
-
-    &:focus-visible {
-      opacity: 1;
-    }
-
-    @media (hover: none) {
-      opacity: 1;
     }
   }
 

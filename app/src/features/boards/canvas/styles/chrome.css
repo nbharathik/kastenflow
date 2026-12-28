@@ -249,12 +249,8 @@ button.kasten-crumb:hover {
 button.kasten-crumb.is-current svg {
   display: inline-block;
   margin-left: 4px;
-  opacity: 0;
-  vertical-align: -1px;
-}
-
-button.kasten-crumb.is-current:is(:hover, :focus-visible, [aria-expanded="true"]) svg {
   opacity: 0.7;
+  vertical-align: -1px;
 }
 
 .kasten-crumb-sep {

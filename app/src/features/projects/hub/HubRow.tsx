@@ -7,10 +7,12 @@ import "./hub-rows.css";
 import { memo, type ReactNode } from "react";
 
 import { daysBetween, longDay, nearDay } from "../../../lib/dates";
+import { selectEntry } from "../../../shell/select-entry";
 import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Row, useRowState } from "../../../ui/Row";
+import { useRowList } from "../../../ui/RowList";
 import { StatusButton, type Status } from "../../../ui/StatusMark";
 import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
@@ -76,7 +78,7 @@ function Deadline({ item, today, onEdit }: { item: ProjectItem; today: string; o
   }
   return (
     <button type="button" tabIndex={tab} className="kasten-prow-day" data-over={over || undefined} data-none={due === null || undefined} aria-haspopup="menu" aria-label={due ? `Deadline of “${title}”: ${longDay(due)}${over ? ", passed" : ""}` : `Set the deadline of “${title}”`} title={due ? `${longDay(due)} (D)` : "Set the deadline (D)"} onClick={onEdit}>
-      {due ? lower(nearDay(due, today)) : "Deadline"}
+      {due && lower(nearDay(due, today))}
     </button>
   );
 }
@@ -101,6 +103,7 @@ function Last({ item, now, onLatest }: { item: ProjectItem; now: number; onLates
 
 export const HubRow = memo(function HubRow({ item, now, today, keys, columns, pinned, since, onSince, onLatest, typing, onType, actions }: Props) {
   const { s, folder, title } = item;
+  const list = useRowList();
   const stands = standingLine(item.standing, today);
   const worry = item.standing?.state ?? (s.health === "Blocked" ? "Stuck" : s.health);
   const cells: Record<ColumnId, ReactNode> = {
@@ -130,13 +133,13 @@ export const HubRow = memo(function HubRow({ item, now, today, keys, columns, pi
           aria-haspopup="menu"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            actions.menu(folder, { x: box.left, y: box.bottom + 4 }, event.currentTarget);
+            actions.menu(folder, { x: box.left, y: box.bottom + 4 }, event.currentTarget, list ? selectEntry(list.keys, folder) : undefined);
           }}
         />
       }
     >
       <span className="kasten-prow-cells" data-columns={columns.join(" ")}>
-        <span className="kasten-prow-name" title={stands || s.summary || undefined}>
+        <span className="kasten-prow-name" title={title}>
           <IconOrEmoji icon={iconOf({ icon: s.icon, kind: "project" })} />
           <span className="kasten-prow-title">{title}</span>
           {pinned && (

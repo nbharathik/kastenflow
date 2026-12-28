@@ -11,6 +11,8 @@ import { inFocusedPane, modalOpen, modKey } from "../../lib/keys";
 import { formatCount } from "../../lib/format-count";
 import { useToday } from "../../lib/use-today";
 import type { ReplaceScope } from "../../lib/vault/replace-types";
+import { showOpenMenu } from "../../shell/open-menu";
+import { selectEntry } from "../../shell/select-entry";
 import { Button } from "../../ui/Button";
 import { lineIcon } from "../../ui/glyph";
 import { startsInField } from "../../ui/place";
@@ -140,6 +142,10 @@ export function SearchView({ query: saved }: { query?: string }) {
       show(id !== null && rows.of.has(id) ? id : null);
     },
     peek: beside.row,
+    onMenu: (id, { x, y }) => {
+      const row = rows.of.get(id);
+      if (row) showOpenMenu({ clientX: x, clientY: y, preventDefault: () => {} }, row.found.path, row.kind === "page" ? [selectEntry(keys, id)] : undefined);
+    },
     onFilter: () => focusField(),
   });
   const current = useListState(keys, (s) => s.current);

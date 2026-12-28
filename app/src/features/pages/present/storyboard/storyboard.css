@@ -86,17 +86,6 @@
     display: flex;
     flex-shrink: 0;
     gap: 2px;
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .sb-row:is(:hover, :focus-within, [data-out]) .sb-actions,
-  .sb-actions:has([aria-expanded="true"]) {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .sb-actions {
-      opacity: 1;
-    }
   }
 
   .sb-line {
@@ -168,12 +157,6 @@
   .sb-still {
     gap: var(--space-1);
     padding: 2px var(--space-2);
-  }
-  .sb-still > .ui-icon-btn {
-    opacity: 0;
-  }
-  .sb-still:is(:hover, :focus-within) > .ui-icon-btn {
-    opacity: 1;
   }
   .sb-piece {
     min-width: 0;
@@ -266,6 +249,9 @@
     flex: 1;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--space-6);
+  }
+  .sb-choose .ui-row-pick {
+    pointer-events: auto;
   }
   .sb-choose .ui-row-check {
     opacity: 1;

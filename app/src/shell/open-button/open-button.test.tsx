@@ -10,7 +10,8 @@ import { initialLayout } from "../../features/workspace/tabs";
 import { openMenuHandlers } from "../open-menu";
 import { OpenButton } from ".";
 import OpenButtonHost, { LEAVE_MS, REST_MS } from "./OpenButtonHost";
-import { spotIn, WIDTH } from "./spot";
+import { placeIn, SIZE, SMALL } from "./spot";
+import type { Word } from "./words";
 
 const SEED = {
   "library/a.md": "---\ntitle: Alpha\n---\nA\n",
@@ -57,10 +58,12 @@ function setup() {
       </button>
       <p>
         <span className="kasten-mention" data-link-path="library/b.md">
-          A link
+          <span className="kasten-mention-icon">□</span>
+          <span>A link</span>
         </span>
         <span className="kasten-mention" data-link-path="">
-          No page yet
+          <span className="kasten-mention-icon">□</span>
+          <span>No page yet</span>
         </span>
       </p>
       <div data-row="Pages|library/a.md" data-row-path="library/a.md">
@@ -146,10 +149,10 @@ describe("the open button", () => {
     expect(button()).toBeNull();
   });
 
-  it("lists the other ways, and does what is picked", async () => {
+  it("lists the other ways on a right-click, and does what is picked", async () => {
     setup();
     await restOn(screen.getByText("A card"));
-    fireEvent.click(screen.getByRole("button", { name: "Other ways to open Alpha" }));
+    fireEvent.contextMenu(button()!);
     const items = screen.getByRole("menu", { name: "Open Alpha" }).querySelectorAll("[data-menu-label]");
     expect([...items].map((el) => el.textContent)).toEqual(["Full page", "Side peek", "Center peek", "To the right", "New tab"]);
     fireEvent.click(screen.getByRole("menuitem", { name: /^Center peek/ }));
@@ -211,16 +214,52 @@ describe("the open button", () => {
 });
 
 describe("where it goes", () => {
-  const view = { left: 0, top: 0, right: 1000, bottom: 800 };
-  const at = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
-  it("is left of a row's own actions, after a link, and in a card's corner", () => {
-    const row = at(0, 100, 500, 134);
-    expect(spotIn(row, row, view, [], false)).toEqual({ left: 494 - WIDTH, top: 105 });
-    expect(spotIn(row, row, view, [at(450, 105, 500, 129)], false)).toEqual({ left: 446 - WIDTH, top: 105 });
-    const link = at(200, 100, 260, 120);
-    expect(spotIn(link, link, view, [], true)).toEqual({ left: 262, top: 98 });
-    const card = at(0, 100, 300, 300);
-    expect(spotIn(card, card, view, [], false)).toEqual({ left: 292 - WIDTH, top: 108 });
-    expect(spotIn(card, at(0, 100, 0, 100), view, [], false)).toBeNull();
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+  const text = (left: number, right: number, top = 108, more: Partial<Word> = {}): Word => ({ ...box(left, top, right, top + 18), text: true, ...more });
+  /** A name in a box that ends in "…" when it is too long. */
+  const name = (right: number, room: [number, number], top?: number): Word => text(room[0], right, top, { name: { el: document.body, left: room[0], right: room[1] } });
+  const lies = (words: readonly Word[], at: { left: number; top: number }) => words.some((word) => word.left < at.left + SIZE && at.left < word.right && word.top < at.top + SIZE - 3 && at.top + 3 < word.bottom);
+
+  it("is at the end of a row, or in the free place left of what stands there", () => {
+    const row = box(0, 100, 500, 134);
+    expect(placeIn([text(10, 90)], row, row)).toEqual({ left: 496 - SIZE, top: 105, size: SIZE });
+    const dated = [text(10, 90), text(420, 490)];
+    expect(placeIn(dated, row, row)).toEqual({ left: 416 - SIZE, top: 105, size: SIZE });
+    expect(lies(dated, placeIn(dated, row, row)!)).toBe(false);
+  });
+
+  it("cuts a long name earlier, and is not there when nothing gives way", () => {
+    const row = box(0, 100, 500, 134);
+    const long = [name(410, [10, 410]), text(420, 490)];
+    const spot = placeIn(long, row, row)!;
+    expect(spot.left).toBe(410 - SIZE);
+    // The name ends before the button.
+    expect(410 - spot.room!.width).toBeLessThan(spot.left);
+    expect(placeIn([text(10, 410), text(420, 490)], row, row)).toBeNull();
+    expect(placeIn([name(80, [10, 80]), text(84, 490)], row, row)).toBeNull();
+  });
+
+  it("is on the title's line of a card, and only where that line is in sight", () => {
+    const card = box(0, 100, 300, 300);
+    const words = [text(16, 280, 116), text(16, 280, 136), text(16, 120, 240, { strong: true }), text(16, 90, 262)];
+    expect(placeIn(words, card, card)).toEqual({ left: 292 - SIZE, top: 249 - SIZE / 2, size: SIZE });
+    expect(placeIn(words, card, box(0, 100, 300, 250))).toBeNull();
+  });
+
+  it("takes the place of a link's icon, which comes back", async () => {
+    setup();
+    await restOn(screen.getByText("A link"));
+    const icon = document.querySelector<HTMLElement>("[data-link-path='library/b.md'] .kasten-mention-icon")!;
+    expect(icon.dataset.openHere).toBe("");
+    expect(document.querySelector<HTMLElement>(".kasten-open-button")!.style.width).toBe(`${SMALL}px`);
+    fireEvent.pointerDown(document.body);
+    expect(icon.dataset.openHere).toBeUndefined();
+  });
+
+  it("is not on a chip", async () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...rect, right: 90, width: 80 });
+    setup();
+    await restOn(screen.getByText("A card"));
+    expect(button()).toBeNull();
   });
 });

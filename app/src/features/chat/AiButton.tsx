@@ -73,7 +73,9 @@ export function AiButton({ open, warm }: { open: boolean; warm: () => void }) {
 /** What the pages have for themselves, beside the side stack and the AI panels; null where a test has no window round it, undefined at first. */
 function usePagesRoom(): Element | null | undefined {
   const [room, setRoom] = useState<Element | null>();
-  useLayoutEffect(() => setRoom(document.querySelector("[data-peek-room]")), []);
+  useLayoutEffect(() => {
+    setRoom(document.querySelector("[data-peek-room]"));
+  }, []);
   return room;
 }
 

@@ -30,7 +30,7 @@ const TYPE_NAMES: Record<string, string> = {
   formula: "Formula",
 };
 
-export const typeName = (column: Column) => (column.kind === "builtin" ? "Note field" : (own(TYPE_NAMES, column.type) ?? column.type));
+const typeName = (column: Column) => (column.kind === "builtin" ? "Note field" : (own(TYPE_NAMES, column.type) ?? column.type));
 
 /** Arrow keys between a menu's items; the first takes focus when it opens. */
 export function useMenuKeys(onClose: () => void) {

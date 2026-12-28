@@ -157,6 +157,6 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
   const empty = notes.length === 0 && typing.at === null && typing.waiting.length === 0;
   // The first page typed into an empty view makes the first group: the field stays where it is.
   const plain = !groups || !canMakeIn || groups.length === 0 || typed(ALL);
-  const menu = menuAt && <PageRowMenu at={menuAt} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />;
+  const menu = menuAt && <PageRowMenu at={menuAt} keys={keys} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />;
   return { keys, label: label ?? `Notes tagged #${tag}`, notes, paths, byPath, defs, groups, spec, canMakeIn, empty, plain, newIn, typing, asked, api, root, handlers, menu };
 }

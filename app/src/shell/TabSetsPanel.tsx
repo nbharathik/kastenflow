@@ -133,7 +133,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
         <ul className="border-t border-line pt-1">
           {sets.map((set) => (
             <li key={set.name} className="group flex items-center rounded-[5px] hover:bg-hover">
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={`${set.name}\nOpen ${count(set.tabs.length)}${set.layout ? " in the layout they were saved with" : ""}`}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={set.name}>
                 <Icon name="layers" className="size-[15px] shrink-0 text-muted" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{set.name}</span>
@@ -167,7 +167,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
               const names = set.tabs.map((tab) => faceOf(tab.place).title);
               return (
                 <li key={when} className="rounded-[5px] hover:bg-hover">
-                  <button type="button" className="flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left" title={names.join("\n")} onClick={() => openSet(set)}>
+                  <button type="button" className="flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)}>
                     <Icon name="history" className="size-[15px] text-muted" />
                     <span className="min-w-0 flex-1 truncate">{names.join(", ")}</span>
                     <span className="shrink-0 text-12 text-muted">{relativeTime(when)}</span>

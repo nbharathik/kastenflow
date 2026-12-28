@@ -23,23 +23,9 @@
     min-width: 0;
   }
 
-  /* A narrow list still says what a chat is doing. The row's buttons come over
-     that and the end of the name, so nothing moves and the name has the room. */
+  /* A narrow list still says what a chat is doing. */
   & .ui-row-fact.is-last {
     display: block;
-  }
-
-  & .ui-row {
-    position: relative;
-  }
-
-  & .ui-row-actions {
-    position: absolute;
-    right: 4px;
-    margin: 0;
-    padding-left: 4px;
-    border-radius: var(--radius-md);
-    background: var(--kasten-chat-list-bg);
   }
 
   /* The headers stick over the rows on the ground the list is on. */
@@ -99,7 +85,7 @@
     position: relative;
   }
 
-  /* The row's "More" menu shows on hover, over the row's right end. */
+  /* The row's "…", in the room its button leaves at the right. */
   & li > span {
     position: absolute;
     top: 5px;

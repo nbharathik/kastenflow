@@ -4,7 +4,7 @@
 // the menu key.
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
-import type { MenuEntry } from "../../../shell/Menu";
+import type { MenuEntry, MenuItem } from "../../../shell/menu-types";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { hiddenItem } from "../../hidden-from-ai/switch";
 import { organiseItems } from "../../organise/menu";
@@ -28,6 +28,8 @@ const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
 export interface CardMenuContext {
   s: ProjectSummary;
+  /** "Select", from the list or the cards it stands in. */
+  select?: MenuItem | undefined;
   pinned: boolean;
   /** Moving a place earlier or later is allowed (a manual order, nothing filtered out). */
   earlier: boolean;
@@ -45,7 +47,7 @@ export interface CardMenuContext {
   onNextAction(s: ProjectSummary): void;
 }
 
-export function cardMenu({ s, next, keys, pinned, earlier, later, list, onShift, onNextAction, onLatest, actions }: CardMenuContext): MenuEntry[] {
+export function cardMenu({ s, select, next, keys, pinned, earlier, later, list, onShift, onNextAction, onLatest, actions }: CardMenuContext): MenuEntry[] {
   const [earlierKey, laterKey] = list ? ["Alt+↑", "Alt+↓"] : ["Alt+←", "Alt+→"];
   const resume = resumeFor(s.folder);
   const page = pageOf(s);
@@ -59,6 +61,7 @@ export function cardMenu({ s, next, keys, pinned, earlier, later, list, onShift,
     { label: "Open overview", icon: icon("expand"), onSelect: () => openOverviewOf(s) },
     ...(resume.length > 0 ? ["divider" as const, ...resume.map((r) => ({ label: r.label, icon: icon("restore"), onSelect: r.run }))] : []),
     "divider",
+    ...(select ? [select] : []),
     ...(next ? [{ label: "Tick the next step", title: `Tick “${next.title}”`, icon: icon("check"), hint: "T", onSelect: () => void tickStep(next, keys) }] : []),
     { label: "Add a to-do", icon: icon("plus"), hint: "A", onSelect: () => actions.edit(s.folder, "step") },
     { label: "New page in it", icon: icon("page"), hint: "N", onSelect: () => addPage(s.folder) },

@@ -14,7 +14,7 @@ import { lazyNow } from "../../../lib/lazy-now";
 import { useElementSize } from "../../../lib/use-element-size";
 import type { MenuItem } from "../../../shell/Menu";
 import { openMenuHandlers } from "../../../shell/open-menu";
-import { IconButton } from "../../../ui/Button";
+import { OpenMore } from "../../../shell/open-menu/OpenMore";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { usePlaceState } from "../../workspace/place-state";
@@ -116,8 +116,7 @@ const Card = memo(function Card({ card }: { card: GoOnCard }) {
         <span className="kasten-goon-facts">{facts || "Opened lately"}</span>
       </button>
       <span className="kasten-goon-tools">
-        <IconButton icon={pinned ? "pin-off" : "pin"} label={pinned ? `Unpin ${title}` : `Keep ${title} in front`} size="sm" onClick={() => setWorkPinned(path, !pinned)} />
-        <IconButton icon="close" label={`Not now: ${title}`} title="Not now" size="sm" onClick={() => notNow(card)} />
+        <OpenMore target={path} title={title} more={menu} />
       </span>
     </div>
   );

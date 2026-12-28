@@ -1,7 +1,7 @@
 // The menu of highlights: of one, or of all that are picked.
 
 import type { HighlightColor } from "../../../lib/vault/types";
-import type { MenuEntry } from "../../../shell/menu-types";
+import type { MenuEntry, MenuItem } from "../../../shell/menu-types";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { COLOR_NAMES, HIGHLIGHT_COLORS } from "../colors";
 import { insertEntries } from "./insert-marks";
@@ -13,8 +13,8 @@ const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 export const colourEntries = (marks: readonly Mark[], now: HighlightColor | null): MenuEntry[] =>
   HIGHLIGHT_COLORS.map((color) => ({ label: COLOR_NAMES[color], icon: <span className={`kasten-hls-dot is-${color}`} aria-hidden="true" />, checked: now === color, onSelect: () => void colourMarks(marks, color) }));
 
-/** `onComment` opens the highlight's popup, where its comment is written. */
-export function markMenuItems(marks: readonly Mark[], onComment: (m: Mark) => void): MenuEntry[] {
+/** `onComment` opens the highlight's popup, where its comment is written; `select` begins picking in its list. */
+export function markMenuItems(marks: readonly Mark[], onComment: (m: Mark) => void, select?: MenuItem): MenuEntry[] {
   const [only] = marks;
   if (!only) return [];
   const one = marks.length === 1;
@@ -25,6 +25,7 @@ export function markMenuItems(marks: readonly Mark[], onComment: (m: Mark) => vo
           { label: "Open", icon: icon("arrow-up-right"), hint: "Enter", onSelect: () => openMark(only) },
           { label: "Open beside", icon: icon("peek-side"), hint: "Space", onSelect: () => openMark(only, "peek-side") },
           "divider" as const,
+          ...(select ? [select] : []),
           { label: only.comment ? "Edit the comment…" : "Comment…", icon: icon("chat"), onSelect: () => onComment(only) },
         ]
       : []),

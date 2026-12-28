@@ -149,29 +149,24 @@
     -webkit-user-select: text;
   }
 
-  /* The tick and the actions lie on the picture, so nothing moves when they show; hidden ones are out of the Tab order too. */
-  .sh-pick,
-  .sh-actions {
+  /* As high as the line of the name, so that the line keeps its height. */
+  .sh-more {
+    height: 20px;
+    margin-left: auto;
+  }
+  /* The tick lies on the picture: on the keyboard's deck, and on every one once one is picked. */
+  .sh-pick {
     position: absolute;
     top: 6px;
+    left: 6px;
     visibility: hidden;
     opacity: 0;
     transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .sh-pick {
-    left: 6px;
     display: grid;
     width: 24px;
     height: 24px;
     place-items: center;
     border-radius: var(--radius-sm);
-  }
-  .sh-actions {
-    right: 6px;
-    display: flex;
-    border-radius: var(--radius-sm);
-    background: var(--color-raised);
-    box-shadow: var(--shadow-pop);
   }
   .sh-check {
     display: grid;
@@ -191,16 +186,13 @@
     background: var(--color-accent);
     color: var(--color-on-accent);
   }
-  .sh-decks:not([data-by-keys]) .sh-card:hover :is(.sh-pick, .sh-actions),
-  .sh-decks[data-by-keys]:is(:focus-within, [data-led]) .sh-card[data-current] :is(.sh-pick, .sh-actions),
-  .sh-decks[data-picking] .sh-pick,
-  .sh-card:focus-within .sh-actions {
+  .sh-decks[data-by-keys]:is(:focus-within, [data-led]) .sh-card[data-current] .sh-pick,
+  .sh-decks[data-picking] .sh-pick {
     visibility: visible;
     opacity: 1;
   }
   @media (hover: none) {
-    .sh-pick,
-    .sh-actions {
+    .sh-pick {
       visibility: visible;
       opacity: 1;
     }

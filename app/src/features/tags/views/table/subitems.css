@@ -1,7 +1,7 @@
 /* Sub-items in the table: the fold toggle in the title cell, the indent per
-   level, rows that show only for a match below them, the "+" on hover, and
-   the line that shows where a dragged row would land. Tokens only, so light
-   and dark follow the theme. */
+   level, rows that show only for a match below them, and the line that shows
+   where a dragged row would land. Tokens only, so light and dark follow the
+   theme. */
 
 .kasten-table {
   --sub-step: 18px;
@@ -46,37 +46,6 @@
     &.is-open .kasten-table-glyph {
       transform: rotate(90deg);
     }
-  }
-}
-
-/* The "+" under a row's title: shown on hover or when the row is active. */
-.kasten-table-add-sub {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-xs);
-  background: var(--cell-bg);
-  color: var(--color-muted);
-  opacity: 0;
-  transform: translateY(-50%);
-  transition:
-    opacity var(--motion-fast),
-    background-color var(--motion-fast),
-    color var(--motion-fast);
-
-  .kasten-table-row:hover &,
-  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
-  &:focus-visible {
-    opacity: 1;
-  }
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
   }
 }
 

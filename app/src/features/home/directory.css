@@ -48,12 +48,6 @@ button.kasten-directory-title:hover {
   place-items: center;
   border-radius: var(--radius-md);
   color: var(--color-muted);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.kasten-directory-group:hover .kasten-directory-add,
-.kasten-directory-add:focus-visible {
-  opacity: 1;
 }
 .kasten-directory-add:hover {
   background: var(--color-hover);
@@ -71,9 +65,4 @@ button.kasten-directory-title:hover {
 }
 .kasten-directory-more:hover {
   color: var(--color-ink);
-}
-@media (hover: none) {
-  .kasten-directory-add {
-    opacity: 1;
-  }
 }

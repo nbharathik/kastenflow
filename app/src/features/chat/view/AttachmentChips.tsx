@@ -119,7 +119,8 @@ function Chip({ item, thread, warn, open, onLook }: { item: Attached; thread: Co
       data-state={item.state}
       data-warn={warn ? "" : undefined}
       role={item.state === "error" ? "status" : undefined}
-      title={item.state === "error" ? item.error : [item.label, item.note, warn].filter(Boolean).join(" · ")}
+      title={item.state === "error" ? item.error : (warn ?? item.label)}
+      data-tip={item.state === "error" || warn ? "" : undefined}
     >
       {item.state === "busy" && <span className="kasten-chat-spinner" aria-hidden="true" />}
       {item.state === "error" && (

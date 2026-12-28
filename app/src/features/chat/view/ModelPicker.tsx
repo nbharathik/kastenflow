@@ -57,7 +57,7 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
         aria-label={mode ? `${name}. ${mode}` : name}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={[choice.provider, agent ? null : choice.model, mode].filter(Boolean).join(" · ")}
+        title={[choice.provider, agent ? null : choice.model, mode].filter(Boolean).join(", ")}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="kasten-chat-model-name">{agent ? choice.provider : shortModel(choice.model)}</span>

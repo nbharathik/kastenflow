@@ -121,10 +121,13 @@ export const DeckCard = memo(function DeckCard({ info, project, open, given, nam
               {info.title}
             </span>
             <Marks path={info.path} open={open} starred={starred} notes={notes} />
+            <span className="ui-card-more sh-more">
+              <CardActions info={info} onMenu={onMenu} />
+            </span>
           </span>
         )}
         <span className="sh-line text-12 text-muted">
-          <span className={`min-w-0 flex-1 truncate ${info.problem ? "text-danger" : ""}`} title={info.problem ?? undefined} data-cuts={info.problem ? undefined : ""}>
+          <span className={`min-w-0 flex-1 truncate ${info.problem ? "text-danger" : ""}`} title={info.problem ?? undefined} data-tip={info.problem ? "" : undefined} data-cuts={info.problem ? undefined : ""}>
             {facts}
           </span>
           <span className="shrink-0">{agoOf(info)}</span>
@@ -137,9 +140,6 @@ export const DeckCard = memo(function DeckCard({ info, project, open, given, nam
             </span>
           )}
         </span>
-      </span>
-      <span role="gridcell" className="sh-actions">
-        <CardActions info={info} starred={starred} notes={notes} onMenu={onMenu} />
       </span>
     </div>
   );
@@ -163,7 +163,7 @@ export const DeckRow = memo(function DeckRow({ info, project, open, given, namin
       onDragStart={(event) => onDrag(info.path, event)}
       mark={<CardPicture info={info} onDeck={setDeck} />}
       facts={[...facts, <span key="ago">{agoOf(info)}</span>]}
-      actions={<CardActions info={info} starred={starred} notes={notes} onMenu={onMenu} />}
+      actions={<CardActions info={info} onMenu={onMenu} />}
     >
       {naming ? (
         <DeckName info={info} onDone={onNamed} />

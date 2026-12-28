@@ -47,6 +47,8 @@ export const ButtonPart = memo(function ButtonPart({ part }: PartProps) {
         aria-busy={busy || undefined}
         aria-haspopup={deed?.asks || host.place === "chat" ? "dialog" : undefined}
         title={deed ? tells(deed) : (plan as { why: string }).why}
+        // The words on it are the page's own: this says what it really does.
+        data-tip=""
         onClick={() => {
           if (!deed) return;
           if (deed.asks) setAsking((open) => !open);

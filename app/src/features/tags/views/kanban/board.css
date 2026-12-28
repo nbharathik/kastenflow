@@ -95,27 +95,11 @@
     font-size: var(--text-12);
     font-variant-numeric: tabular-nums;
   }
-  /* Their room is kept, so that nothing shifts as they appear. */
   .kasten-kanban-tools {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     color: var(--color-muted);
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .kasten-kanban-col:hover > .kasten-kanban-head > .kasten-kanban-tools,
-  .kasten-kanban-tools:focus-within,
-  .kasten-kanban-tools:has([aria-expanded="true"]) {
-    opacity: 1;
-  }
-  .kasten-kanban[data-carrying] .kasten-kanban-tools {
-    opacity: 0;
-  }
-  @media (hover: none) {
-    .kasten-kanban-tools {
-      opacity: 1;
-    }
   }
 
   /* As high as the column, so that a card can be let go anywhere in it. */

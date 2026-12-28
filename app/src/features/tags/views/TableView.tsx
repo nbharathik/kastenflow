@@ -182,7 +182,7 @@ function Table(props: ViewProps) {
     grid.select({ row, col: 0 });
     grid.ctx.edit(path, "title");
   };
-  const rowMenu = useRowMenu({ rename: renameRow, subItems: sub.entries, takeOut, asked, picked: selection.chosen });
+  const rowMenu = useRowMenu({ rename: renameRow, subItems: sub.entries, takeOut, asked, picked: selection.chosen, pick: (path) => selection.api.pick(path, false) });
   const tools = useMemo<RowTools>(
     () => ({
       pick: selection.api.pick,

@@ -73,7 +73,7 @@ export function AllDayChip({ part }: { part: EventPart }) {
   const span = spanWords(part);
   return (
     <li>
-      <button ref={anchor} type="button" data-rove="" className="kasten-today-chip" aria-haspopup="dialog" aria-expanded={open} title={[event.title, "All day", span, calendar?.name].filter(Boolean).join(", ")} onClick={() => setOpen((o) => !o)}>
+      <button ref={anchor} type="button" data-rove="" className="kasten-today-chip" aria-haspopup="dialog" aria-expanded={open} title={event.title} aria-label={[event.title, "All day", span, calendar?.name].filter(Boolean).join(", ")} onClick={() => setOpen((o) => !o)}>
         <span className="kasten-feed-dot kasten-ext-dot" aria-hidden="true" style={{ background: swatch(calendar?.color)?.fg ?? "var(--color-accent)" }} />
         <span className="kasten-today-chip-title">{event.title}</span>
         {span && <span className="kasten-today-chip-note">{span}</span>}

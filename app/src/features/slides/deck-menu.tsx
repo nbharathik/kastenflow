@@ -1,5 +1,5 @@
 import type { DeckInfo } from "../../lib/vault/types";
-import type { MenuEntry } from "../../shell/Menu";
+import type { MenuEntry, MenuItem } from "../../shell/menu-types";
 import { Icon, type IconName } from "../../ui/Icon";
 import { hiddenItem } from "../hidden-from-ai/switch";
 import { publishItem } from "../publish/request";
@@ -27,7 +27,7 @@ export interface DeckDeeds {
 }
 
 /** What can be done with one deck, from its "more" button, a right-click or the menu key. */
-export function deckMenu(info: DeckInfo, { starred, hasNotes, projects }: { starred: boolean; hasNotes: boolean; projects: readonly ProjectChoice[] }, deeds: DeckDeeds): MenuEntry[] {
+export function deckMenu(info: DeckInfo, { starred, hasNotes, projects, select }: { starred: boolean; hasNotes: boolean; projects: readonly ProjectChoice[]; select?: MenuItem }, deeds: DeckDeeds): MenuEntry[] {
   const inOne = info.project ?? null;
   return [
     { label: "Open", icon: icon("present"), hint: "Enter", onSelect: () => deeds.open("here") },
@@ -35,6 +35,7 @@ export function deckMenu(info: DeckInfo, { starred, hasNotes, projects }: { star
     { label: "Open beside", icon: icon("split"), onSelect: deeds.beside },
     { label: hasNotes ? "Deck notes" : "Start deck notes", icon: icon("notebook"), onSelect: deeds.notes },
     "divider",
+    ...(select ? [select] : []),
     ...(info.problem
       ? []
       : ([

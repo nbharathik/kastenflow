@@ -1,13 +1,15 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import { useWidth } from "../../lib/use-width";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
+import { favouriteItem } from "../../shell/favourite-item";
 import { openItems } from "../../shell/open-menu";
 import { PointMenu } from "../../shell/PointMenu";
-import { IconButton } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { useRowState } from "../../ui/Row";
 import { RowList, useRowList } from "../../ui/RowList";
+import { RowMore } from "../../ui/RowMore";
 import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
 import { useListField, useListKeys, type ListGroup } from "../../ui/useListKeys";
@@ -72,7 +74,6 @@ export function BoardsHome() {
   const field = useRef<HTMLInputElement>(null);
   const columns = Math.max(1, Math.floor((useWidth(box) + GAP) / (TILE + GAP)));
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
-  const onMenu = useCallback((path: string, at: { x: number; y: number }) => setMenu({ path, ...at }), []);
   const beside = usePeek((s) => s.peek?.path ?? null);
   const peek = shown.some((b) => b.path === beside) ? beside : null;
   const keys = useListKeys({
@@ -85,7 +86,7 @@ export function BoardsHome() {
     onPeek: (path) => (path ? usePeek.getState().open(path, "side") : usePeek.getState().close()),
     onNew: start,
     onFilter: () => field.current?.focus(),
-    onMenu,
+    onMenu: (path, at) => setMenu({ path, ...at }),
     textOf: (path) => list.find((b) => b.path === path)?.title ?? "",
     actions: { trash: ([path]) => path && void useWorkspace.getState().trash(path) },
   });
@@ -124,7 +125,7 @@ export function BoardsHome() {
                 </h2>
                 <div role="presentation" className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP }}>
                   {group.boards.map((board) => (
-                    <BoardTile key={board.path} info={board} onMenu={onMenu} />
+                    <BoardTile key={board.path} info={board} />
                   ))}
                 </div>
               </div>
@@ -132,13 +133,13 @@ export function BoardsHome() {
           </RowList>
         )}
       </div>
-      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openItems(asked.path), "divider", ...boardItems(asked, notes)]} onClose={() => setMenu(null)} />}
+      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={asked.title} items={[...openItems(asked.path), "divider", favouriteItem(asked.path), ...boardItems(asked, notes)]} onClose={() => setMenu(null)} />}
     </ViewFrame>
   );
 }
 
 /** One board of the list. The clicks, the keys and the menu are the list's (RowList). */
-const BoardTile = memo(function BoardTile({ info, onMenu }: { info: BoardInfo; onMenu(path: string, at: { x: number; y: number }): void }) {
+const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
   const keys = useRowList()?.keys;
   const { current } = useRowState(info.path);
   const board = usePreview(info);
@@ -167,29 +168,18 @@ const BoardTile = memo(function BoardTile({ info, onMenu }: { info: BoardInfo; o
             {info.title}
           </span>
           <HiddenMark path={info.path} />
+          {favourite && (
+            <span role="img" aria-label="Favourite" className="shrink-0 text-favourite">
+              <Icon name="star" className="size-3.5 fill-current" />
+            </span>
+          )}
+          <span className="ui-card-more -my-0.5 -mr-1.5 ml-auto">
+            <RowMore id={info.path} title={info.title} />
+          </span>
         </div>
         <div className="mt-0.5 text-12 text-muted">
           {things} · {relativeTime(info.modified)}
         </div>
-      </div>
-      <div role="gridcell" className="kasten-board-tile-actions absolute right-2 top-2 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 shadow-card" data-on={favourite || undefined}>
-        <IconButton
-          icon="star"
-          size="sm"
-          label={favourite ? `Remove ${info.title} from Favourites` : `Add ${info.title} to Favourites`}
-          iconClass={favourite ? "size-4 fill-current text-favourite" : undefined}
-          onClick={() => usePrefs.getState().toggleFavourite(info.path)}
-        />
-        <IconButton
-          icon="more"
-          size="sm"
-          label={`More for ${info.title}`}
-          aria-haspopup="menu"
-          onClick={(event) => {
-            const at = event.currentTarget.getBoundingClientRect();
-            onMenu(info.path, { x: at.left, y: at.bottom + 4 });
-          }}
-        />
       </div>
     </div>
   );

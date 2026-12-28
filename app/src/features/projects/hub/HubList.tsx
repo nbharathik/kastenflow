@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
+import { selectEntry } from "../../../shell/select-entry";
 import { Icon } from "../../../ui/Icon";
 import { RowGroup } from "../../../ui/RowGroup";
 import { RowList } from "../../../ui/RowList";
@@ -88,7 +89,7 @@ export function HubList({ vault, items, groups, group: groupedBy, folded, onFold
     onPeek: (id) => actions.peek(id),
     onOpen: (id: string, event: OpenEvent) => actions.open(id, howFrom(event)),
     onFold: (id, shut) => onFolded(shut ? [...folded.filter((g) => g !== id), id] : folded.filter((g) => g !== id)),
-    onMenu: (id, at) => actions.menu(id, at, null),
+    onMenu: (id, at) => actions.menu(id, at, null, selectEntry(keys, id)),
     actions: {
       status: (ids) => ask("status", ids),
       date: (ids) => ask("date", ids),
@@ -100,7 +101,7 @@ export function HubList({ vault, items, groups, group: groupedBy, folded, onFold
       trash,
       all: (ids) => {
         const at = document.getElementById(keys.domId(ids[0]!))?.getBoundingClientRect();
-        if (at) actions.menu(ids[0]!, { x: at.left + 24, y: at.bottom }, null);
+        if (at) actions.menu(ids[0]!, { x: at.left + 24, y: at.bottom }, null, selectEntry(keys, ids[0]!));
       },
     },
     textOf: (id) => byFolder.get(id)?.title ?? "",

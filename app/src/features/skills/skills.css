@@ -82,12 +82,6 @@
     margin: var(--space-2) 0 0 var(--space-2);
   }
 
-  /* What these rows are for shows without the pointer. */
-  .kasten-skills-first .ui-row-actions {
-    visibility: visible;
-    opacity: 1;
-  }
-
   /* New skill: the ways at the top, then two columns, the right one read. */
   .kasten-skill-new {
     display: flex;

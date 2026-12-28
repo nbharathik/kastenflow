@@ -7,7 +7,7 @@ interface SectionProps {
   name: string;
   /** How many there are in all, where that says something. */
   count?: number | string | undefined;
-  /** One button (`SectionAction`), shown with the pointer or the keys in the part, always on a touch screen. */
+  /** One quiet button (`SectionAction`) at the right. */
   action?: ReactNode;
   /** For the order that waits while the hand is in the part (lib/calm-order.ts). */
   section?: Ref<HTMLElement>;

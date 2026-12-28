@@ -80,7 +80,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px 0;
+  /* At its end is the room for the "…". */
+  padding: 8px 36px 0 12px;
   font-size: var(--text-13);
   font-weight: 500;
   line-height: 18px;
@@ -101,14 +102,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* In the line of the name: its middle is 36px over the card's lower edge. */
 .kasten-goon-tools {
   position: absolute;
-  top: 6px;
   right: 6px;
-  display: flex;
-  gap: 2px;
-  border-radius: var(--radius-md);
-  background: var(--color-canvas);
+  bottom: 24px;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 }

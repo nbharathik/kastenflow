@@ -68,10 +68,23 @@ button.ks-bp-row:hover {
 .ks-bp-item {
   padding: 4px 0;
 }
+/* The slide it is on: pressed, it shows it. */
 .ks-bp-where {
   display: flex;
+  align-items: center;
   gap: 6px;
+  width: 100%;
+  min-height: 24px;
   padding: 0 6px;
+  border: 0;
+  border-radius: var(--ks-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.ks-bp-where:hover {
+  background: var(--ks-hover);
 }
 .ks-bp-number {
   flex: none;
@@ -85,47 +98,17 @@ button.ks-bp-row:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* What it is, and in the same place what can be done about it: the row keeps its height. */
+/* What it is, and beside it what can be done about it. */
 .ks-bp-second {
-  display: grid;
+  display: flex;
   align-items: center;
   height: 24px;
 }
-.ks-bp-second > * {
-  grid-area: 1 / 1;
-}
 .ks-bp-detail {
+  flex: 1;
   padding: 0 6px;
   color: var(--ks-muted);
   font-size: 12px;
-}
-.ks-bp-actions {
-  display: flex;
-  opacity: 0;
-}
-.ks-bp-detail,
-.ks-bp-actions {
-  transition: opacity var(--ks-fast) var(--ks-ease);
-}
-.ks-bp-item:is(:hover, :focus-within) .ks-bp-actions {
-  opacity: 1;
-}
-.ks-bp-item:is(:hover, :focus-within) .ks-bp-detail {
-  opacity: 0;
-}
-@media (hover: none) {
-  .ks-bp-actions {
-    opacity: 1;
-  }
-  .ks-bp-detail {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ks-bp-detail,
-  .ks-bp-actions {
-    transition: none;
-  }
 }
 .ks-btn.ks-bp-word {
   flex: none;

@@ -67,11 +67,7 @@
   }
 }
 
-/* Without a day the calendar comes last, and shows on the card in use. */
+/* Without a day the calendar comes last. */
 .kasten-line-card .kasten-task-day.is-none {
   order: 1;
-}
-
-.kasten-line-card:is(:hover, :focus-within) .kasten-task-day.is-none {
-  opacity: 1;
 }

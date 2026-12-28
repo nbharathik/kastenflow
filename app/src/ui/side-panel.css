@@ -148,38 +148,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The chevron shows where it says something: folded, or pointed at. */
   .ui-side-chevron {
     flex: none;
     color: var(--color-faint);
-    opacity: 0;
-    transition:
-      opacity var(--motion-fast) var(--ease-standard),
-      rotate var(--motion-fast) var(--ease-standard);
+    transition: rotate var(--motion-fast) var(--ease-standard);
   }
   .ui-side-fold[aria-expanded="true"] > .ui-side-chevron {
     rotate: 90deg;
-  }
-  .ui-side-fold:is(:hover, :focus-visible, [aria-expanded="false"]) > .ui-side-chevron {
-    opacity: 1;
   }
   .ui-side-acts {
     display: flex;
     flex: none;
     margin-right: -6px;
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .ui-side-group:is(:hover, :focus-within) > .ui-side-head > .ui-side-acts,
-  .ui-side-acts:has([aria-expanded="true"]) {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .ui-side-chevron,
-    .ui-side-acts,
-    .ui-side-row-acts {
-      opacity: 1;
-    }
   }
   .ui-side-content.is-unfolding {
     animation: kasten-fade var(--motion-base) var(--ease-standard);
@@ -213,9 +193,5 @@
     display: flex;
     flex: none;
     margin-left: auto;
-    opacity: 0;
-  }
-  .ui-side-row:is(:hover, :focus-within) > .ui-side-row-acts {
-    opacity: 1;
   }
 }

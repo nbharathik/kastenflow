@@ -6,6 +6,7 @@ import { isDay, shortDay, soonDay } from "../../lib/dates";
 import { lineIcon } from "../../ui/glyph";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
+import { RowMore } from "../../ui/RowMore";
 import { StatusButton } from "../../ui/StatusMark";
 import { isOver, type TaskEntry } from "./entries";
 import type { Grouping } from "./filters";
@@ -45,5 +46,5 @@ export const TaskLine = memo(function TaskLine({ entry, by, today, project, onTi
       {due && (by === "day" && !late ? (at ?? "") : `${late ? "Late · " : ""}${soonDay(due, today)}${at ? ` ${at}` : ""}`)}
     </span>,
   ].filter(Boolean);
-  return <Row id={entry.id} title={entry.name} done={over} mark={<StatusButton status={entry.status} does={over ? "Open it again" : "Tick it"} onPress={() => onTick([entry.id])} />} facts={facts} />;
+  return <Row id={entry.id} title={entry.name} done={over} mark={<StatusButton status={entry.status} does={over ? "Open it again" : "Tick it"} onPress={() => onTick([entry.id])} />} facts={facts} actions={<RowMore id={entry.id} title={entry.name} />} />;
 });

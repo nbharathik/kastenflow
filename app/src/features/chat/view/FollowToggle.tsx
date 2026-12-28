@@ -13,7 +13,6 @@ export function FollowToggle({ thread }: { thread: ComposerThread }) {
       role="menuitemcheckbox"
       aria-checked={follow}
       className="kasten-chat-follow"
-      title={follow ? "The first chip changes with the page you are looking at. Press to keep the one it names." : "The first chip stays as it is. Press to follow the page you are looking at."}
       onClick={() => useChat.getState().setFollow(thread.id, !follow)}
     >
       <Icon name="link" className="size-4" />

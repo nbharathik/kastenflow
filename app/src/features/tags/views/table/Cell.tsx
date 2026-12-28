@@ -27,6 +27,7 @@ import { RowToolsContext } from "./row-tools";
 import { TitleRename } from "./TitleRename";
 import type { Fold } from "./subitems";
 import { dragNotes } from "../../../workspace/drag";
+import { IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 
@@ -176,35 +177,33 @@ function TitleCell(props: CellProps) {
         </span>
       )}
       <span className="kasten-table-row-tools">
-        <button
-          type="button"
+        <IconButton
+          icon="peek-side"
+          size="sm"
           tabIndex={-1}
-          className="kasten-table-open"
-          aria-label={`Open ${titleOf(note)} beside the table`}
-          title="Open beside the table (Space)"
+          label={`Open ${titleOf(note)} beside the table`}
+          title="Open beside (Space)"
+          data-beside=""
           onClick={(e) => {
             e.stopPropagation();
             ctx.activate(row, col);
             tools.openSide(note.path);
           }}
-        >
-          Open
-        </button>
-        {tree && note.kind === "page" && (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="kasten-table-add-sub"
-            aria-label={`Add a sub-item to ${titleOf(note)}`}
-            title="Add a sub-item"
-            onClick={(e) => {
-              e.stopPropagation();
-              ctx.sub.current?.addUnder(note);
-            }}
-          >
-            <Glyph name="plus" />
-          </button>
-        )}
+        />
+        <IconButton
+          icon="more"
+          size="sm"
+          tabIndex={-1}
+          label={`More for ${titleOf(note)}`}
+          title="More"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            e.stopPropagation();
+            ctx.activate(row, col);
+            const { left, bottom } = e.currentTarget.getBoundingClientRect();
+            tools.menu(note, left, bottom + 4);
+          }}
+        />
       </span>
     </div>
   );
@@ -301,7 +300,7 @@ function FormulaCell(props: CellProps) {
   const why = useCellProblem(note.path, column.key);
   const text = formulaText(valueOf(note, column.key));
   return (
-    <div role="gridcell" id={id} aria-selected={active || ranged} aria-readonly="true" className={cellClass("is-formula", props)} title={why ?? CALCULATED} onClick={(e) => ctx.press(row, col, e)}>
+    <div role="gridcell" id={id} aria-selected={active || ranged} aria-readonly="true" className={cellClass("is-formula", props)} title={why ?? CALCULATED} data-tip={why ? "" : undefined} onClick={(e) => ctx.press(row, col, e)}>
       {why ? (
         <ProblemChip sentence={why} />
       ) : (

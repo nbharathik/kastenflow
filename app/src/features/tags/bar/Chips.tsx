@@ -150,7 +150,7 @@ function FilterChip({ text, filter, problem, fields, onFilter, onRemove }: Filte
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={button} type="button" className="kasten-bar-chip-main kasten-bar-tool" title={problem ?? text} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" className="kasten-bar-chip-main kasten-bar-tool" title={problem ?? text} data-tip={problem ? "" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name={problem ? "alert" : "filter"} className="size-3.5" />
         <span className="truncate">{text}</span>
         {problem && <span className="sr-only">. {problem}</span>}

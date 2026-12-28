@@ -39,8 +39,8 @@ function useWayBack(open: string | null): (button: string) => void {
   const button = useRef("");
   useLayoutEffect(() => {
     if (open !== null || !button.current) return;
-    const all = [...(document.getElementById(rowDomId("ai.providers"))?.querySelectorAll<HTMLElement>("[data-opens]") ?? [])];
-    if (focusIsLost()) giveFocus(all.find((one) => one.dataset.opens === button.current) ?? all.at(-1));
+    const all = [...(document.getElementById(rowDomId("ai.providers"))?.querySelectorAll<HTMLElement>("[data-asks]") ?? [])];
+    if (focusIsLost()) giveFocus(all.find((one) => one.dataset.asks === button.current) ?? all.at(-1));
     button.current = "";
   }, [open]);
   return (name) => void (button.current = name);
@@ -122,7 +122,7 @@ export function AIProviders() {
             <ProviderForm provider={null} taken={names} onDone={() => setEditing(null)} />
           ) : (
             <div className="kasten-set-foot">
-              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-opens="add" disabled={providers === null} onClick={() => edit(NEW, "add")}>
+              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-asks="add" disabled={providers === null} onClick={() => edit(NEW, "add")}>
                 Add an AI
               </Button>
             </div>
@@ -214,8 +214,8 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
         <Button size="sm" icon="zap" aria-label={`Test ${provider.name}`} disabled={checking} onClick={() => void test()}>
           <Words room="Testing…">{checking ? "Testing…" : "Test"}</Words>
         </Button>
-        <IconButton icon="edit" data-opens={`change ${provider.name}`} label={`Change ${provider.name}`} onClick={onEdit} />
-        <IconButton icon="trash" data-opens={`remove ${provider.name}`} label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
+        <IconButton icon="edit" data-asks={`change ${provider.name}`} label={`Change ${provider.name}`} onClick={onEdit} />
+        <IconButton icon="trash" data-asks={`remove ${provider.name}`} label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
       </div>
     </Row>
   );

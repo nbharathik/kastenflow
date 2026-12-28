@@ -5,6 +5,7 @@ import type { NoteStats } from "../../lib/vault/types";
 import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
+import { RowMore } from "../../ui/RowMore";
 import { useListState } from "../../ui/useListKeys";
 import { kindLabel, type Row, type Sort, type SortKey } from "./filters";
 import { GroupBox } from "./GroupBox";
@@ -158,6 +159,9 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }
           </span>
           {marked && <AgentStar />}
           <HiddenMark path={row.path} />
+          <span className="ui-card-more -my-1 ml-auto">
+            <RowMore id={row.path} title={row.title} />
+          </span>
         </span>
       </td>
       <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>

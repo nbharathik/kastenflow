@@ -123,7 +123,8 @@ describe("Home", () => {
     act(() => workedOn("library/other.md", "wrote"));
     act(() => workedOn("library/idea.md", "wrote"));
     const part = await screen.findByRole("region", { name: "Go on with" });
-    fireEvent.click(await within(part).findByRole("button", { name: "Not now: An idea" }));
+    fireEvent.click(await within(part).findByRole("button", { name: "More for An idea" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Not now/ }));
     await expect.poll(() => within(part).queryByRole("button", { name: /^An idea/ })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await within(part).findByRole("button", { name: /^An idea/ })).toBeTruthy();

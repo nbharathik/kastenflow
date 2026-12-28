@@ -1,6 +1,6 @@
 import "./talk-day.css";
 
-import { type KeyboardEvent, memo, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, memo, useCallback, useMemo, useRef, useState } from "react";
 
 import { useCalmOrder } from "../../../lib/calm-order";
 import { useToday } from "../../../lib/use-today";
@@ -12,7 +12,7 @@ import { Row, useRowState } from "../../../ui/Row";
 import { RowList, useRowList } from "../../../ui/RowList";
 import { useListKeys } from "../../../ui/useListKeys";
 import { howFrom } from "../../workspace/store";
-import { ShowActions } from "../cards/CardActions";
+import { CardActions, ShowActions } from "../cards/CardActions";
 import { presentDeckAt, rehearseDeck } from "../cards/deck-show";
 import { leafThrough } from "../cards/leaf";
 import { LeafPlace } from "../cards/LeafPanel";
@@ -81,12 +81,13 @@ function Coming({ talks: now, today, onFilter, onLeave }: { talks: readonly Talk
   const ids = useMemo(() => talks.map(idOf), [talks]);
   const byPath = useMemo(() => new Map(talks.map(({ info }) => [info.path, info])), [talks]);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const onMenu = useCallback((id: string, at: { x: number; y: number }) => setMenu({ id, ...at }), []);
   const asked = menu && talks.find((talk) => idOf(talk) === menu.id);
   const keys = useListKeys({
     rows: ids,
     onOpen: (id, event) => continueDeck(id, howFrom(event)),
     onTick: ([id]) => leafThrough(id, keys),
-    onMenu: (id, at) => setMenu({ id, ...at }),
+    onMenu,
     ...(onFilter ? { onFilter } : {}),
     textOf: (id) => talks.find((talk) => idOf(talk) === id)?.info.title ?? "",
   });
@@ -108,7 +109,13 @@ function Coming({ talks: now, today, onFilter, onLeave }: { talks: readonly Talk
       <RowList label="Coming talks" keys={keys} className="td-list">
         <LargeTalk key={first.info.path} talk={first} today={today} onMenu={(at) => setMenu({ id: first.info.path, ...at })} />
         {others.map((talk) => (
-          <Row key={talk.info.path} id={talk.info.path} title={talk.info.title} facts={[placeWords(talk.talk, today), capital(awayWords(talk.talk.day, today))].filter(Boolean)} actions={<ShowActions info={talk.info} />} />
+          <Row key={talk.info.path} id={talk.info.path} title={talk.info.title} facts={[placeWords(talk.talk, today), capital(awayWords(talk.talk.day, today))].filter(Boolean)} actions={
+              <>
+                <ShowActions info={talk.info} brief />
+                <CardActions info={talk.info} onMenu={onMenu} />
+              </>
+            }
+          />
         ))}
       </RowList>
       <LeafPlace keys={keys} byPath={byPath} />

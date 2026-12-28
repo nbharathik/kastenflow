@@ -53,7 +53,7 @@ afterEach(cleanup);
 describe("picking pages in the sidebar", () => {
   it("takes pages from a project and from Pages to the trash together, and back", async () => {
     await open();
-    await choose("Alpha", "Select");
+    await choose("Alpha", /^Select/);
     expect(bar().textContent).toContain("1 page");
     // A click on another row picks it rather than opening it.
     await unfold("Demo project");
@@ -74,7 +74,7 @@ describe("picking pages in the sidebar", () => {
 
   it("calls a project a project, in the bar, the question and the notice", async () => {
     await open();
-    await choose("Demo project", "Select");
+    await choose("Demo project", /^Select/);
     expect(bar().textContent).toContain("1 project");
     await click("Alpha");
     expect(bar().textContent).toContain("1 project and 1 page");
@@ -88,7 +88,7 @@ describe("picking pages in the sidebar", () => {
 
   it("puts picked pages inside another page", async () => {
     await open();
-    await choose("Alpha", "Select");
+    await choose("Alpha", /^Select/);
     await unfold("Demo project");
     await click("Roadmap");
     await press("Put inside a page");
@@ -102,7 +102,7 @@ describe("picking pages in the sidebar", () => {
 
   it("picks a run of rows with Shift+click, tags them at once, and takes the tag away again", async () => {
     await open();
-    await choose("Alpha", "Select");
+    await choose("Alpha", /^Select/);
     await click("Gamma", undefined, { shiftKey: true });
     expect(picked()).toEqual(["Alpha", "Beta", "Gamma"]);
     await key("t");
@@ -118,7 +118,7 @@ describe("picking pages in the sidebar", () => {
 
   it("ends picking with Escape, and clicks open pages again", async () => {
     await open();
-    await choose("Alpha", "Select");
+    await choose("Alpha", /^Select/);
     await key("Escape");
     expect(picked()).toEqual([]);
     await click("Beta");

@@ -141,7 +141,9 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
                 role="tab"
                 aria-selected={active}
                 aria-keyshortcuts={tab.pinned ? undefined : "Delete"}
-                title={face.where ? `${face.title} · ${face.where}` : face.title}
+                title={face.where ? `${face.title}, ${face.where}` : face.title}
+                // Two pages of one name are told apart by where they are.
+                data-tip={face.where && tab.place.view !== "web" ? "" : undefined}
                 tabIndex={active ? 0 : -1}
                 className="kasten-tab-face"
                 onPointerDown={(event) => {

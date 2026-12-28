@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type Deck, DeckEngine, loadSlides } from "@kasten-slides/wasm";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo, Proposal, VaultClient } from "../../../lib/vault/types";
@@ -180,7 +180,7 @@ describe("the large view", () => {
 });
 
 describe("presenting and rehearsing from a card", () => {
-  it("has a key and a button for each", async () => {
+  it("has a key and an entry in the deck's menu for each", async () => {
     await home();
     grid().focus();
     fireEvent.keyDown(grid(), { key: "ArrowRight" });
@@ -188,9 +188,13 @@ describe("presenting and rehearsing from a card", () => {
     expect(show.presentDeckAt).toHaveBeenCalledExactlyOnceWith(PATH);
     fireEvent.keyDown(grid(), { key: "r" });
     expect(show.rehearseDeck).toHaveBeenCalledExactlyOnceWith(PATH);
-    fireEvent.click(document.querySelector('[aria-label="Rehearse"]')!);
+    const menu = async () => {
+      fireEvent.click(document.querySelector(`[aria-label="More for ${INFO.title}"]`)!);
+      return screen.findByRole("menu", { name: `More for ${INFO.title}` });
+    };
+    fireEvent.click(within(await menu()).getByRole("menuitem", { name: /^Rehearse/ }));
     expect(show.rehearseDeck).toHaveBeenCalledTimes(2);
-    fireEvent.click(document.querySelector('[aria-label="Export"]')!);
+    fireEvent.click(within(await menu()).getByRole("menuitem", { name: "Export" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "As PDF" }));
     expect(show.exportDeck).toHaveBeenCalledExactlyOnceWith(INFO, "pdf");
     expect(openPath).not.toHaveBeenCalled();

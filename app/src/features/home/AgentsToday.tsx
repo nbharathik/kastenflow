@@ -157,7 +157,7 @@ function AgentRow({ session, trustedUntil, onTrust, onChanged }: AgentRowProps) 
         )}
       </p>
       {touched && (
-        <p className="kasten-agent-notes" title={session.notes.join(", ")}>
+        <p className="kasten-agent-notes" data-cuts="">
           {touched}
         </p>
       )}

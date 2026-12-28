@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { DeckHits, SlideHas, SlideHit } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { PointMenu } from "../../../shell/PointMenu";
+import { selectEntry } from "../../../shell/select-entry";
 import { Button } from "../../../ui/Button";
 import { Chip } from "../../../ui/Chip";
 import { RowGroup } from "../../../ui/RowGroup";
@@ -188,7 +189,7 @@ export function FoundSlides({ query, project = null, except, onPick }: Props) {
       onPick ? { label: `Insert ${these}`, hint: "Enter", onSelect: () => onPick(refs) } : { label: "Open", hint: "Enter", onSelect: () => openSlide(deck.path, hit.id) },
       ...(onPick ? [] : [{ label: "Open in new tab", hint: "Ctrl+Enter", onSelect: () => openSlide(deck.path, hit.id, "tab") }]),
       { label: "Show large", hint: "Space", onSelect: () => setLarge(id) },
-      { label: picked.includes(id) ? "Let go" : "Pick", hint: "X", onSelect: () => keys.pick(id) },
+      selectEntry(keys, id),
       ...(onPick
         ? []
         : (["divider", { label: `New deck from ${these}`, hint: "C", onSelect: () => void makeDeck(refs) }, { label: `Copy ${these} to…`, hint: "M", onSelect: () => copyTo(refs) }] satisfies MenuEntry[])),

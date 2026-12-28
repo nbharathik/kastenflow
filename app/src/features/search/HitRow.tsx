@@ -8,6 +8,7 @@ import { plainMarks } from "../../lib/plain-marks";
 import type { Span } from "../../lib/vault/search-types";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
+import { RowMore } from "../../ui/RowMore";
 import { rowDates } from "../library/filters";
 import { iconOf, titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
@@ -48,7 +49,7 @@ function PageRow({ hit, today, watch }: { hit: Extract<Hit, { kind: "page" }>; t
   const marks = shown === found.title ? found.titleMarks : [];
   const facts = note ? [note.kind === "project" ? "Project" : whereOf(note, notes), nearDay(rowDates(note).updatedDay, today)] : undefined;
   return (
-    <Row id={hit.id} title={shown} className="kasten-search-page" mark={<IconOrEmoji icon={iconOf(note ?? { icon: found.icon, kind: found.kind })} />} facts={facts}>
+    <Row id={hit.id} title={shown} className="kasten-search-page" mark={<IconOrEmoji icon={iconOf(note ?? { icon: found.icon, kind: found.kind })} />} facts={facts} actions={<RowMore id={hit.id} title={shown} />}>
       <span ref={title}>
         <Lit text={shown} marks={marks} />
       </span>

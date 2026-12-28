@@ -104,9 +104,8 @@
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
-.kasten-tasks-add:is(:hover, :focus-within) input::placeholder,
+.kasten-tasks-add:focus-within input::placeholder,
 .kasten-tasks-scroll > .kasten-tasks-add input::placeholder,
-.ui-group:hover > .kasten-tasks-add input::placeholder,
 .ui-group:last-child > .kasten-tasks-add input::placeholder {
   opacity: 1;
 }
@@ -168,12 +167,6 @@ button.kasten-tasks-due {
 
 .kasten-tasks-due.is-late {
   color: var(--color-danger);
-}
-
-/* What is overdue can be moved without looking for how. */
-.kasten-tasks-list .ui-row-actions:has(.kasten-tasks-late) {
-  visibility: visible;
-  opacity: 1;
 }
 
 .kasten-tasks-day-panel {

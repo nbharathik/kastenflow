@@ -21,12 +21,17 @@
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
-.kasten-page-widget:hover > .kasten-widget-tools,
+.kasten-page-widget:hover > .kasten-widget-tools {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: var(--motion-rest);
+}
 .kasten-page-widget:focus-within > .kasten-widget-tools,
 .kasten-page-widget.is-open > .kasten-widget-tools,
 .ProseMirror-selectednode .kasten-widget-tools {
   opacity: 1;
   pointer-events: auto;
+  transition-delay: 0ms;
 }
 
 .kasten-widget-settings {

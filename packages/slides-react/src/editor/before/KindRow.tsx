@@ -93,10 +93,10 @@ function Line({ findings, slides, fixable, onShow, onFix, onLeave, onDescribe }:
   const detail = details.length === 1 && title.startsWith((details[0] ?? "").replace(/…$/, "")) ? "" : details.join(", ");
   return (
     <li className="ks-bp-item">
-      <span className="ks-bp-where" title={title}>
+      <button type="button" className="ks-bp-where" aria-label={`Show ${where}`} title={title} onClick={() => onShow(findings)}>
         <span className="ks-bp-number">{slide ? at + 1 : ""}</span>
         <span className="ks-bp-title">{title}</span>
-      </span>
+      </button>
       {writing ? (
         <Describe
           name={[place, first.detail].filter((one) => one !== "").join(", ")}
@@ -110,29 +110,24 @@ function Line({ findings, slides, fixable, onShow, onFix, onLeave, onDescribe }:
           <span className="ks-bp-detail" title={detail}>
             {detail}
           </span>
-          <span className="ks-bp-actions">
-            <button type="button" className="ks-btn ks-bp-word" aria-label={`Show ${where}`} onClick={() => onShow(findings)}>
-              Show
+          {fixes.length > 0 || describes ? (
+            <button
+              type="button"
+              className="ks-btn ks-bp-word"
+              aria-label={`Fix ${where}`}
+              onClick={() => {
+                if (!describes) return onFix(fixes);
+                // With several pictures the one the words are for is the one selected.
+                if (findings.length > 1) onShow([first]);
+                setWriting(true);
+              }}
+            >
+              Fix
             </button>
-            {fixes.length > 0 || describes ? (
-              <button
-                type="button"
-                className="ks-btn ks-bp-word"
-                aria-label={`Fix ${where}`}
-                onClick={() => {
-                  if (!describes) return onFix(fixes);
-                  // With several pictures the one the words are for is the one selected.
-                  if (findings.length > 1) onShow([first]);
-                  setWriting(true);
-                }}
-              >
-                Fix
-              </button>
-            ) : null}
-            <button type="button" className="ks-btn ks-bp-word" aria-label={`Leave ${where} as it is`} onClick={() => onLeave(findings)}>
-              Leave it
-            </button>
-          </span>
+          ) : null}
+          <button type="button" className="ks-btn ks-bp-word" aria-label={`Leave ${where} as it is`} onClick={() => onLeave(findings)}>
+            Leave it
+          </button>
         </span>
       )}
     </li>

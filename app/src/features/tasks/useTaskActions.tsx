@@ -7,6 +7,7 @@ import { addDays, dateOf } from "../../lib/dates";
 import { PointMenu } from "../../shell/PointMenu";
 import type { MenuEntry } from "../../shell/menu-types";
 import { copyLink, openItems } from "../../shell/open-menu/items";
+import { selectEntry } from "../../shell/select-entry";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { DateField } from "../../ui/DateField";
 import { lineIcon } from "../../ui/glyph";
@@ -109,6 +110,7 @@ export function useTaskActions({ entries, options, today, onTick }: Options) {
             { label: "Add a tag…", icon: icon("tag"), hint: "T", onSelect: () => actions.tag(ids) },
           ] as const)
         : []),
+      ...(one && list.current ? [selectEntry(list.current, ids[0]!)] : []),
       ...(one ? (["divider", ...openItems(only.path).filter((item) => item === "divider" || !item.label.startsWith("Copy"))] as const) : []),
       ...(one ? [{ label: only.row ? "Copy link to its page" : "Copy link", icon: icon("link"), onSelect: () => copyLink(only.path) }] : []),
       ...(pages > 0 ? (["divider", { label: "Move to the trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => actions.trash(ids) }] as const) : []),

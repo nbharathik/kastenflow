@@ -95,10 +95,10 @@ describe("the Highlights view", () => {
 
   it("makes a highlight's card, which it then opens, and filters by the card's tags", async () => {
     const { vault, rows } = await open();
-    await act(async () => fireEvent.click(within(rows()[0]!).getByRole("button", { name: "Make card", hidden: true })));
+    fireEvent.click(within(rows()[0]!).getByRole("button", { name: /^More for/, hidden: true }));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: /^Make card/ })));
     const card = useSources.getState().highlights[PRIMER]!.find((h) => h.id === FIRST)!.card!;
     expect(card).toMatch(/^inbox\/.+\.md$/);
-    expect(within(rows()[0]!).queryByRole("button", { name: "Make card", hidden: true })).toBeNull();
     await act(async () => useWorkspace.getState().noteChanged((await vault.setTags(card, ["method"], [])).meta));
     fireEvent.click(within(rows()[0]!).getByRole("button", { name: "Card" }));
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: card });

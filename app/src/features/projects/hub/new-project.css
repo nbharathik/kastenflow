@@ -113,7 +113,7 @@
   font-size: var(--text-12);
   font-weight: 500;
 }
-/* One of the person's setups, with its rename and delete in the corner while it is hovered or has focus. */
+/* One of the person's setups, with its rename and delete in the corner. */
 .kasten-hub-mine {
   position: relative;
   display: grid;
@@ -127,12 +127,6 @@
   right: 4px;
   display: flex;
   gap: 2px;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.kasten-hub-mine:hover .kasten-hub-mine-actions,
-.kasten-hub-mine:focus-within .kasten-hub-mine-actions {
-  opacity: 1;
 }
 .kasten-hub-setup.is-editing {
   grid-template-areas:
@@ -142,11 +136,6 @@
 .kasten-hub-setup-field {
   grid-area: name;
   min-width: 0;
-}
-@media (hover: none) {
-  .kasten-hub-mine-actions {
-    opacity: 1;
-  }
 }
 
 .kasten-hub-plan {

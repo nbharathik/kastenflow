@@ -104,7 +104,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
               <span className="mt-0.5 flex flex-wrap gap-1 text-12 text-muted">
                 <span title={row.managed ? `In ${row.file}, which KastenFlow edits` : `In ${row.file}, which KastenFlow reads and does not change`}>{row.managed ? "Managed" : `External: ${row.file.slice(row.file.lastIndexOf("/") + 1)}`}</span>
                 {row.duplicate && <span className="text-warning">Repeated</span>}
-                {row.missing.length > 0 && <span title={`Missing: ${row.missing.join(", ")}`}>Incomplete</span>}
+                {row.missing.length > 0 && <span title={`Missing: ${row.missing.join(", ")}`} data-tip="">Incomplete</span>}
               </span>
             </td>
             <td className="truncate px-2 py-2" title={row.work.authors.join("; ")}>

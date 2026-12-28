@@ -224,19 +224,6 @@
   padding: 0;
   background: none;
 }
-/* The way to the whole view, and what changes a list, wait for the pointer or the keys. */
-.kasten-home :is(.kasten-dash-action, .kasten-home-quiet) {
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.kasten-home :is(section:hover, section:focus-within) > header :is(.kasten-dash-action, .kasten-home-quiet) {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-home :is(.kasten-dash-action, .kasten-home-quiet) {
-    opacity: 1;
-  }
-}
 .kasten-home :is(.kasten-dash-rows, .kasten-todo-list, .kasten-today-list) {
   margin: 0 -8px;
 }
@@ -471,20 +458,10 @@
   border-radius: var(--radius-md);
   color: var(--color-muted);
   font-size: var(--text-12);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
 
   &:hover {
     background: var(--color-hover);
     color: var(--color-ink);
-  }
-}
-.kasten-part:is(:hover, :focus-within) > .kasten-part-head > .kasten-part-action {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-part-action {
-    opacity: 1;
   }
 }
 .kasten-part-failed {
@@ -583,9 +560,13 @@
   align-items: baseline;
   gap: 12px;
 }
-/* A row with small buttons of its own at the end. */
+/* A row with a "…" of its own at the end, in room that is kept for it. */
 .kasten-part-line {
   position: relative;
+
+  & > .kasten-part-row {
+    padding-right: 32px;
+  }
 }
 .kasten-part-tools {
   position: absolute;

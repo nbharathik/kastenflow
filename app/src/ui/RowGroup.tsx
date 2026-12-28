@@ -1,5 +1,5 @@
-// A group of rows under its header: the mark, the name, how many, and buttons
-// under the pointer. The header sticks to the top while its rows scroll by,
+// A group of rows under its header: the mark, the name, how many, and its
+// buttons, which are always there. The header sticks to the top while its rows scroll by,
 // and folds them. The arrows reach a folded header; from a row ← goes to it.
 // Which groups are folded is the view's to keep (`rows` and `onFold` in
 // useListKeys); on its own, `folded` and `onFold` say it here.
@@ -12,7 +12,7 @@ import { useFoldGlide } from "../lib/fold-glide";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import { useRowList } from "./RowList";
-import { tipIfCut } from "./Row";
+import { tipIfCut, useRowStops } from "./Row";
 
 export interface RowGroupProps {
   /** The header's id, as in the list's groups. */
@@ -51,6 +51,7 @@ export const RowGroup = memo(function RowGroup({ id, name, mark, count, onNew, n
   useFoldGlide(box, !shut, keys ? { only: "hold" } : {});
   const many = count ?? lane?.items.length;
   const current = keys !== undefined && (flags & 1) === 1;
+  const buttons = useRowStops(keys !== undefined, current);
   const cell = keys ? "gridcell" : undefined;
   const canFold = keys ? keys.options.onFold !== undefined : onFold !== undefined;
   const face = (
@@ -87,7 +88,7 @@ export const RowGroup = memo(function RowGroup({ id, name, mark, count, onNew, n
           )}
         </span>
         {(onNew || actions) && (
-          <span role={cell} className="ui-row-actions">
+          <span ref={buttons} role={cell} className="ui-row-actions">
             {onNew && <IconButton icon="plus" size="sm" label={`${newLabel} in ${name}`} title={newLabel} onClick={() => onNew(id)} />}
             {actions}
           </span>

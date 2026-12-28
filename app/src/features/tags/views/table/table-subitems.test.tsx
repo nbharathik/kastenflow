@@ -182,9 +182,10 @@ describe("making sub-items", () => {
     expect(screen.queryByRole("textbox", { name: /sub-item of/ })).toBeNull();
   });
 
-  it("adds one with the + on a row", async () => {
+  it("adds one from the row's menu", async () => {
     const { grid } = await tree();
-    fireEvent.click(within(rowOf(grid, "Epic")).getByRole("button", { name: "Add a sub-item to Epic" }));
+    fireEvent.click(within(rowOf(grid, "Epic")).getByRole("button", { name: "More for Epic" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Add sub-item/ }));
     expect(screen.getByRole("textbox", { name: "Title of a new sub-item of Epic" })).toBeTruthy();
     // The row opened to show where it will go.
     expect(titles(grid)).toContain("Story one");

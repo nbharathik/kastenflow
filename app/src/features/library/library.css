@@ -21,8 +21,17 @@
     opacity: 0;
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
+  /* It stands in the place of a card's "…" once one is picked. */
+  .kasten-library-item > [data-pick] {
+    pointer-events: none;
+  }
+  .ui-list[data-picking] .kasten-library-item > [data-pick] {
+    pointer-events: auto;
+  }
+  .ui-list[data-picking] .kasten-library-item > .ui-card-more {
+    display: none;
+  }
   .ui-list[data-picking] .kasten-library-check,
-  .ui-list:not([data-by-keys]) .kasten-library-item:hover .kasten-library-check,
   .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-library-item[data-current] .kasten-library-check {
     opacity: 1;
   }

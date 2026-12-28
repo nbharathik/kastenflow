@@ -106,7 +106,9 @@
     position: absolute;
     top: 6px;
     right: 6px;
-    border-radius: var(--radius-md);
+    margin: 0;
+  }
+  .sf-more > .ui-icon-btn {
     background: var(--color-canvas);
   }
 

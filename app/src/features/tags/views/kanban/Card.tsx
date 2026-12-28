@@ -4,7 +4,7 @@
 // so the keys, the picks and the menu are the list's. Memoised: it redraws
 // only when its page, the properties or its own part of the list's state change.
 
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 
 import { isDoneIn } from "../../../../lib/done";
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
@@ -15,6 +15,7 @@ import { useListState } from "../../../../ui/useListKeys";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { ParentChip } from "../../sub-items";
 import { useCover } from "../cover";
+import { PageActionsButtons } from "../list/PageRow";
 import type { CardPreview, ShownDef } from "../shown";
 import { hasValue, ValueText } from "../value-text";
 import { useBoard } from "./context";
@@ -31,7 +32,7 @@ export interface CardLook {
 }
 
 export const Card = memo(function Card({ note, look: { defs, preview, colorBy, today } }: { note: NoteMeta; look: CardLook }) {
-  const { keys } = useBoard();
+  const { keys, api } = useBoard();
   const { path } = note;
   const { current, picked } = useRowState(path);
   const open = useListState(keys, (s) => s.peek === path);
@@ -54,6 +55,7 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
         data-picked={picked ? "" : undefined}
         data-open={open ? "" : undefined}
         data-done={isDoneIn(note.props) ? "" : undefined}
+        style={{ "--name-top": cover ? "58px" : "0px" } as CSSProperties}
         className="kasten-kanban-card"
         onPointerEnter={tipIfCut}
       >
@@ -66,7 +68,7 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
                 <IconOrEmoji icon={iconOf(note)} />
               </span>
             )}
-            <span className="kasten-kanban-name" data-cuts="">
+            <span className="kasten-kanban-name ui-card-name" data-cuts="">
               {title}
             </span>
           </span>
@@ -81,6 +83,9 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
               ))}
             </span>
           )}
+        </span>
+        <span role="gridcell" className="ui-card-more kasten-kanban-card-more">
+          <PageActionsButtons path={path} title={title} api={api} />
         </span>
         <span role="gridcell" className="kasten-kanban-pick" data-pick="">
           <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">

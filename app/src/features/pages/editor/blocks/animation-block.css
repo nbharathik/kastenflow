@@ -42,11 +42,15 @@
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
-.kasten-animation-live:hover .kasten-animation-bar,
+.kasten-animation-live:hover .kasten-animation-bar {
+  opacity: 1;
+  transition-delay: var(--motion-rest);
+}
 .kasten-animation-live:focus-within .kasten-animation-bar,
 .kasten-animation-block.selected .kasten-animation-bar,
 .kasten-animation-bar:has([aria-expanded="true"]) {
   opacity: 1;
+  transition-delay: 0ms;
 }
 
 .kasten-animation-resize {
@@ -68,9 +72,13 @@
   background: var(--color-muted);
   content: "";
 }
-.kasten-animation-block:hover .kasten-animation-resize,
+.kasten-animation-block:hover .kasten-animation-resize {
+  opacity: 1;
+  transition-delay: var(--motion-rest);
+}
 .kasten-animation-block.selected .kasten-animation-resize {
   opacity: 1;
+  transition-delay: 0ms;
 }
 .ProseMirror[contenteditable="false"] .kasten-animation-resize {
   display: none;

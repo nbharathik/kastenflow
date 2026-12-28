@@ -1,10 +1,11 @@
 // One small button for the whole window: it shows on what can be opened, a
 // row, a card or a link, while the pointer rests on it or the keyboard focus
-// is there. A click opens it beside; its other half lists the other ways.
+// is there. A click opens it beside; a right-click or the arrow down on it
+// lists the other ways.
 //
 // It listens once, on the document, and draws one thing, so a list of
-// thousands costs nothing. It lies over the window and moves nothing in it,
-// and goes at once when the view scrolls, a key is typed or a drag starts.
+// thousands costs nothing. It stands where nothing else does (spot.ts), and
+// goes at once when the view scrolls, a key is typed or a drag starts.
 
 import "./open-button.css";
 
@@ -20,10 +21,10 @@ import { FloatingMenu } from "../FloatingMenu";
 import { waysToOpen } from "../open-menu/items";
 import { isDeckTarget, openAs } from "../open-menu/target";
 import { findThing, focusedThing, pathOfThing, type Thing } from "./find";
-import { spotFor, type Spot } from "./spot";
+import { SIZE, spotFor, type Spot } from "./spot";
 
 /** The pointer rests this long before the button shows, so crossing a list draws nothing. */
-export const REST_MS = 60;
+export const REST_MS = 140;
 /** It stays this long after the pointer left its thing, to be reached over a small gap. */
 export const LEAVE_MS = 120;
 
@@ -37,6 +38,23 @@ const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
 /** The menu's own box, which is drawn elsewhere on the page. */
 const inMenu = (target: EventTarget | null) => target instanceof Element && target.closest(".kasten-popup") !== null;
 const moved = (a: DOMRect, b: DOMRect) => a.left !== b.left || a.top !== b.top || a.right !== b.right || a.bottom !== b.bottom;
+/** Lower than this is a row, which keeps its look with the pointer on the button. */
+const ROW = 80;
+
+/** Makes the button's place: the name ends earlier, or the link's icon goes. */
+function makePlace({ room, icon }: Spot): void {
+  if (icon) icon.dataset.openHere = "";
+  if (!room) return;
+  room.el.dataset.openRoom = "";
+  room.el.style.setProperty("--open-room", `${room.width}px`);
+}
+function leavePlace({ el, room, icon }: Shown): void {
+  delete el.dataset.openOver;
+  delete icon?.dataset.openHere;
+  if (!room) return;
+  delete room.el.dataset.openRoom;
+  room.el.style.removeProperty("--open-room");
+}
 
 interface Actions {
   menu(): void;
@@ -85,6 +103,7 @@ export default function OpenButtonHost() {
       if (!now) return;
       // The focus does not go with the button.
       if (inHost(document.activeElement)) quietly(now.focus ?? before);
+      leavePlace(now);
       now = null;
       watch.disconnect();
       cancelAnimationFrame(frame);
@@ -94,8 +113,10 @@ export default function OpenButtonHost() {
     };
     const show = (thing: Thing, focus: HTMLElement | null) => {
       forget();
+      if (now) leavePlace(now);
       const spot = thing.el.isConnected ? spotFor(thing.el) : null;
       if (!spot) return hide();
+      makePlace(spot);
       now = { ...thing, ...spot, focus, box: thing.el.getBoundingClientRect() };
       setShown(now);
       watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-opens", "data-link-path", "data-row"] });
@@ -122,7 +143,9 @@ export default function OpenButtonHost() {
     const onOver = (event: PointerEvent) => {
       if (listing) return;
       if (event.pointerType === "touch") return hide();
-      if (inHost(event.target)) return forget();
+      const within = inHost(event.target);
+      if (now) now.el.toggleAttribute("data-open-over", within && now.box.height <= ROW);
+      if (within) return forget();
       if (asleep || event.buttons !== 0) return;
       const thing = findThing(event.target);
       if (thing && thing.el === waiting) return;
@@ -262,12 +285,12 @@ export default function OpenButtonHost() {
   const name = note ? titleOf(note) : path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
   // A deck and a diagram have no peek.
   const alone = isDeckTarget(path);
-  const words = alone ? "Open to the right" : "Open beside";
+  const glyph = shown.size < SIZE ? "size-[15px]" : "size-4";
   return createPortal(
     <div
       ref={host}
       className="kasten-open-button"
-      style={{ left: shown.left, top: shown.top }}
+      style={{ left: shown.left, top: shown.top, width: shown.size, height: shown.size }}
       // The focus stays where it is while the pointer presses.
       onMouseDown={(event) => event.preventDefault()}
       onContextMenu={(event) => {
@@ -278,17 +301,13 @@ export default function OpenButtonHost() {
       <button
         ref={main}
         type="button"
-        className="is-main"
-        title={words}
+        title={alone ? "Open to the right" : "Open beside"}
         aria-label={alone ? `Open ${name} to the right` : `Open ${name} beside`}
         aria-description="Down arrow for other ways to open it"
+        aria-expanded={menu || undefined}
         onClick={() => act.current?.open(() => openAs(path, alone ? "right" : "peek-side"))}
       >
-        <Icon name={alone ? "split" : "peek-side"} className="size-[15px]" />
-      </button>
-      {/* Not a Tab stop of its own: the arrow down on the button opens the same menu. */}
-      <button type="button" tabIndex={-1} className="is-more" title="Other ways to open" aria-label={`Other ways to open ${name}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => (menu ? act.current?.shut() : act.current?.menu())}>
-        <Icon name="chevron-down" className="size-3" />
+        <Icon name={alone ? "split" : "peek-side"} className={glyph} />
       </button>
       {menu && <FloatingMenu label={`Open ${name}`} items={items} at="right" anchor={host} firstFocused={shown.focus !== null} onClose={() => act.current?.shut()} />}
     </div>,

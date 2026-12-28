@@ -42,8 +42,8 @@ export function findThing(target: EventTarget | null): Thing | null {
   if (!path || usePeek.getState().peek?.path === path) return null;
   const over = el.closest(OVER);
   if (over && !isPeek(over) && !inView(over)) return null;
-  // The rows of a tag's table, list and cards have an Open button of their own.
-  if (el.querySelector(".kasten-table-open, [data-beside]")) return null;
+  // The rows of a tag's table, list and cards have a button of their own for it.
+  if (el.querySelector("[data-beside]")) return null;
   return { el, path };
 }
 

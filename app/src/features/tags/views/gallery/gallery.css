@@ -106,37 +106,36 @@
     font-weight: 400;
   }
 
-  /* The checkbox and the buttons lie over the card's upper corners, on a ground of their own. */
+  /* Both stand in the line of the name, which may lie under a cover or the first lines: the buttons at its end, and the checkbox in the
+     place of its icon, on the keyboard's card and on every one once one is picked. */
   .kasten-card-pick,
   .kasten-card-actions {
     position: absolute;
-    top: 6px;
+    top: calc(var(--name-top) + 10px);
     z-index: 1;
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-md);
-    background: var(--color-canvas);
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
-  }
-  .kasten-card-pick {
-    left: 6px;
-    width: 24px;
-    height: 24px;
-    justify-content: center;
-  }
-  .kasten-card-pick > .ui-row-check {
-    opacity: 1;
   }
   .kasten-card-actions {
-    right: 6px;
+    right: 8px;
+  }
+  .kasten-card-title {
+    --card-more: 52px;
+  }
+  .kasten-card-pick {
+    left: 8px;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    pointer-events: none;
+  }
+  .ui-list[data-picking] .kasten-card-pick {
+    pointer-events: auto;
+  }
+  .ui-list[data-picking] .kasten-card-icon,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-card[data-current] .kasten-card-icon {
     visibility: hidden;
   }
-  .ui-list[data-picking] .kasten-card-pick,
-  .ui-list:not([data-by-keys]) .kasten-card:hover > :is(.kasten-card-pick, .kasten-card-actions),
-  .ui-list:focus-within .kasten-card[data-current] > :is(.kasten-card-pick, .kasten-card-actions),
-  .kasten-card:focus-within > .kasten-card-actions {
-    visibility: visible;
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-card[data-current] .ui-row-check {
     opacity: 1;
   }
 
@@ -195,10 +194,11 @@
   }
 
   @media (hover: none) {
-    .kasten-card-pick,
-    .kasten-card-actions {
-      visibility: visible;
-      opacity: 1;
+    .kasten-card-pick {
+      pointer-events: auto;
+    }
+    .kasten-card-icon {
+      visibility: hidden;
     }
   }
   @media (forced-colors: active) {

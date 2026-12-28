@@ -58,16 +58,6 @@
   display: flex;
   flex-shrink: 0;
   gap: 2px;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.kasten-animation-input:is(:hover, :focus-within) .kasten-animation-input-actions {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-animation-input-actions {
-    opacity: 1;
-  }
 }
 .kasten-animation-table {
   overflow: hidden;

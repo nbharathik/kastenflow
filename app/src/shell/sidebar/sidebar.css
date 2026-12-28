@@ -497,10 +497,6 @@
     border-top: 1px solid var(--color-line);
   }
   /* The pins are there at rest: which views stand in the sidebar is seen at a glance. */
-  .side-all .ui-row .ui-row-actions {
-    visibility: visible;
-    opacity: 1;
-  }
   .side-all .ui-row .ui-icon-btn {
     color: var(--color-ghost);
   }

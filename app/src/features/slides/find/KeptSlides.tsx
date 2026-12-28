@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DeckInfo } from "../../../lib/vault/types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { PointMenu } from "../../../shell/PointMenu";
+import { selectEntry } from "../../../shell/select-entry";
 import { Button, IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { useRowState } from "../../../ui/Row";
@@ -127,6 +128,7 @@ function Kept({ info, onPick }: { info: DeckInfo } & Props) {
       onPick ? { label: `Insert ${these}`, hint: "Enter", onSelect: () => onPick(refs(kept)) } : { label: "Open", hint: "Enter", onSelect: () => open(id) },
       // The dialog of an editor is about its one deck.
       ...(onPick ? [] : [{ label: `Copy ${these} to…`, hint: "M", onSelect: () => copy(kept) }]),
+      selectEntry(keys, id),
       { label: "Rename…", onSelect: () => setRenaming(one) },
       ...(from && !onPick && useDecks.getState().list.some((known) => known.path === from.deck) ? [{ label: `Open “${from.deckTitle}”`, onSelect: () => openSlide(from.deck, from.slide) }] : []),
       "divider",

@@ -2,6 +2,7 @@
 // timeline are drawn from the same items, in the same order, and ask the page
 // for the same things.
 
+import type { MenuItem } from "../../../../shell/menu-types";
 import type { OpenHow } from "../../../workspace/store";
 import type { TaskKeys } from "../../tasks/model";
 import type { ProjectItem } from "./item";
@@ -20,7 +21,7 @@ export interface HubActions {
   /** Opens the project's page. */
   open(folder: string, how?: OpenHow): void;
   /** The project's own menu, at a point; `from` is the button it was opened with. */
-  menu(folder: string, at: { x: number; y: number }, from: HTMLElement | null): void;
+  menu(folder: string, at: { x: number; y: number }, from: HTMLElement | null, select?: MenuItem): void;
   /** Shows the project beside, or closes that. */
   peek(folder: string | null): void;
   /** Asks for a next step, a deadline or a status, at the project's row or card (`data-row` or `data-card`). */

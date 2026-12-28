@@ -398,7 +398,7 @@ describe("where the layouts and templates are in the menus", () => {
     const menu = (id: string) => labelsOf(barMenus(kit).find((m) => m.id === id)!.items());
     expect(menu("slide")).toEqual(expect.arrayContaining(["Save slide as layout…", "Edit this layout…", "Reset slide to layout", "Manage layouts…"]));
     expect(menu("file")).toEqual(expect.arrayContaining(["Save as template…", "Look like another deck…"]));
-    expect(menu("view")).toContain("My default layout");
+    expect(menu("slide")).toContain("My default layout");
   });
 });
 

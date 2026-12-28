@@ -20,24 +20,11 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
-  /* The way back from a folded section stays in sight; the way to fold it shows when it is looked for. */
   .st-chevron {
     color: var(--color-muted);
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
   }
   .st-head > [aria-expanded="true"] .st-chevron {
     transform: rotate(90deg);
-  }
-  .st-section:hover .st-chevron,
-  .st-head > :focus-visible .st-chevron,
-  .st-head > [aria-expanded="false"] .st-chevron {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .st-chevron {
-      opacity: 1;
-    }
   }
 
   .st-row {

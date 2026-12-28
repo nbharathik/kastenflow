@@ -1,9 +1,14 @@
-// Tooltips for the whole window: any control with a `title` shows it after
-// a moment in the app's own style, with a shortcut at its end in brackets
-// drawn as a keycap: "Zoom in (+)". One layer serves every control, so the
-// words stay in each control's `title` (where screen readers find them
-// too) and the browser's slow grey box never shows. Nothing inside the
-// editor's text is touched: the editor owns that part of the page.
+// Tooltips for the whole window, in the app's own style. They say little, so
+// that nothing pops up as the pointer passes by: the name and the shortcut of
+// a control that shows only an icon, "Zoom in (+)" with the key as a keycap,
+// or a name in full where there was no room for it. Never contents, never
+// more than one line, and nothing that can be read already. The one exception
+// is what is wrong with a thing, which is said nowhere else (`data-tip`).
+//
+// One layer serves every control, so the words stay in each control's `title`
+// (where screen readers find them too) and the browser's grey box never
+// shows. Nothing inside the editor's text is touched: the editor owns that
+// part of the page.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -51,15 +56,49 @@ function placeTip(at: DOMRect, size: DOMRect): CSSProperties {
 function tipped(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>("[title], [data-tip-title]");
-  if (!el || el.closest(".ProseMirror, [contenteditable='true'], .kasten-tip")) return null;
+  // A frame's title is its name for screen readers.
+  if (!el || el.matches("iframe") || el.closest(".ProseMirror, [contenteditable='true'], .kasten-tip")) return null;
   return el;
 }
 
-/** Whether the tip would only repeat a name that can already be read in full. */
-export function saysNothingNew(el: HTMLElement, title: string): boolean {
-  const { text, keys } = splitTip(title);
-  if (keys || el.textContent?.trim() !== text) return false;
-  return ![el, ...el.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible");
+/** A name has letters in it: a number, an emoji or a key does not say what a control is. */
+const NAME = /\p{L}{2}/u;
+
+const spaced = (words: string) => words.replace(/\s+/g, " ").trim();
+
+/** Whether the words in it can be seen. */
+const inSight = (el: Element) => !el.matches(".sr-only, select, svg") && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
+
+/** The words a control shows, without those only a screen reader gets. */
+function shownWords(el: Element): string {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value || el.placeholder;
+  if (el instanceof HTMLSelectElement) return el.selectedOptions[0]?.textContent ?? "";
+  return [...el.childNodes].map((node) => (node instanceof Text ? node.data : node instanceof Element && inSight(node) ? ` ${shownWords(node)} ` : "")).join("");
+}
+
+/** The part of a control that has no room for its name. */
+function cutPart(el: HTMLElement): HTMLElement | undefined {
+  return [el, ...el.querySelectorAll<HTMLElement>("*")].find((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible" && NAME.test(shownWords(part)));
+}
+
+/** What stands in a part in full; several things beside each other (chips) as a list. */
+function inFull(part: HTMLElement): string {
+  const things = [...part.children].map((child) => spaced(shownWords(child))).filter(Boolean);
+  const alone = [...part.childNodes].every((node) => !(node instanceof Text) || node.data.trim() === "");
+  return alone && things.length > 1 ? things.join(", ") : spaced(shownWords(part));
+}
+
+/** What the tip of a control says, or null where it would say nothing new. */
+export function tipOf(el: HTMLElement, title: string): Omit<Tip, "at"> | null {
+  const said = splitTip(title.split("\n", 1)[0]!);
+  if (!said.text) return null;
+  const words = spaced(shownWords(el));
+  if (!NAME.test(words) || el.dataset.tip !== undefined || el.matches(":disabled, [aria-disabled='true']")) return said;
+  const part = cutPart(el);
+  if (part) return { ...said, text: inFull(part) };
+  // Cut by hand: "A long na…".
+  if (words.endsWith("…") && said.text.startsWith(words.slice(0, -1)) && said.text !== words) return said;
+  return said.keys ? said : null;
 }
 
 export function Tooltips() {
@@ -89,26 +128,32 @@ export function Tooltips() {
       setTip(null);
       setStyle(null);
     };
-    const show = (el: HTMLElement) => {
-      const title = el.getAttribute("title");
-      if (!title?.trim() || !el.isConnected || saysNothingNew(el, title)) return;
-      // Taken off while the tooltip shows, so the browser's own stays away.
+    /** Takes the title off for as long as the pointer is there, so that the browser's own box stays away. */
+    const hold = (el: HTMLElement): string => {
+      const title = el.getAttribute("title") ?? el.dataset.tipTitle ?? "";
       el.dataset.tipTitle = title;
       el.removeAttribute("title");
-      shown = true;
-      setTip({ ...splitTip(title), at: el.getBoundingClientRect() });
+      return title;
     };
-    const start = (el: HTMLElement) => {
+    const show = (el: HTMLElement) => {
+      const said = el.isConnected ? tipOf(el, hold(el)) : null;
+      if (!said) return;
+      shown = true;
+      setTip({ ...said, at: el.getBoundingClientRect() });
+    };
+    const start = (el: HTMLElement, pointer: boolean) => {
       if (el === target || el === pressed) return;
       hide();
       target = el;
+      // With the keys it stays a moment longer: a screen reader may say it.
+      if (pointer) hold(el);
       timer = setTimeout(() => show(el), performance.now() - lastShown < WARM_MS ? 0 : TIP_DELAY_MS);
     };
 
     const onOver = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       const el = tipped(event.target);
-      if (el) start(el);
+      if (el) start(el, true);
       else if (target) hide();
     };
     const onOut = (event: PointerEvent) => {
@@ -117,7 +162,7 @@ export function Tooltips() {
     };
     const onFocus = (event: FocusEvent) => {
       const el = tipped(event.target);
-      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el);
+      if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el, false);
     };
     const onLeave = () => target && hide();
     const onDown = (event: PointerEvent) => {

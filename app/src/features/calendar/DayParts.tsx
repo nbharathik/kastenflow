@@ -35,7 +35,6 @@ export function DayNumber({ day, today, label, className }: { day: string; today
       className={className}
       aria-current={today ? "date" : undefined}
       aria-label={`Journal for ${fullDay(day)}`}
-      title="Open this day’s journal"
       onClick={(event) => actions.openDay(day, event)}
       onMouseDown={(event) => event.button === 1 && event.preventDefault()}
       onAuxClick={(event) => event.button === 1 && actions.openDay(day, { button: 1 })}
@@ -54,7 +53,7 @@ export function JournalLink({ day, journal }: { day: string; journal: NoteMeta }
       tabIndex={-1}
       className="kasten-cal-journal"
       aria-label={`Journal page for ${fullDay(day)}`}
-      title="Open this day’s journal page"
+      title="Journal"
       onClick={(event) => actions.openDay(day, event)}
       onAuxClick={(event) => event.button === 1 && actions.open(journal.path, "tab")}
     >
@@ -73,7 +72,6 @@ export function JournalChip({ day, journal, large = false }: { day: string; jour
       tabIndex={-1}
       className={`kasten-cal-journal-chip${large ? " is-large" : ""}`}
       aria-label={`Journal page for ${fullDay(day)}`}
-      title={journal.excerpt ? `Journal\n${journal.excerpt.slice(0, 200)}` : "Journal"}
       onClick={(event) => actions.openDay(day, event)}
       onAuxClick={(event) => event.button === 1 && actions.open(journal.path, "tab")}
     >
@@ -84,7 +82,7 @@ export function JournalChip({ day, journal, large = false }: { day: string; jour
   );
 }
 
-/** "+", shown on hover: a menu of what to add on the day, and the journal
+/** "+", once the pointer rests on the day: a menu of what to add on it, and the journal
  * to write in. In a tag database's calendar it adds a note with the tag at
  * once. */
 export function AddMenu({ day, scopeTag, className = "kasten-cal-add", wide = false, children }: { day: string; scopeTag: string | null; className?: string; wide?: boolean; children?: ReactNode }) {
@@ -92,7 +90,7 @@ export function AddMenu({ day, scopeTag, className = "kasten-cal-add", wide = fa
   const face = children ?? <Icon name="plus" className="size-3.5" />;
   if (scopeTag) {
     return (
-      <button type="button" tabIndex={-1} className={className} aria-label={`Add on ${fullDay(day)}`} title="Add a page on this day" onClick={() => actions.addOn(day, "task")}>
+      <button type="button" tabIndex={-1} className={className} aria-label={`Add on ${fullDay(day)}`} title="Add a page" onClick={() => actions.addOn(day, "task")}>
         {face}
       </button>
     );

@@ -189,8 +189,14 @@
     outline-offset: -2px;
   }
 
-  &:is(:hover, :focus-within) .kasten-cal-add {
+  &:hover .kasten-cal-add {
     opacity: 1;
+    transition-delay: 0ms, 0ms, var(--motion-rest);
+  }
+
+  &:focus-within .kasten-cal-add {
+    opacity: 1;
+    transition-delay: 0ms;
   }
 }
 

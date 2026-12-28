@@ -6,7 +6,7 @@ import { memo, useRef, useState } from "react";
 
 import type { TagSchema, TagView } from "../../../../lib/vault/types";
 import { clampWidth, sortOf, type Column } from "./columns";
-import { AddColumn, ColumnMenu, typeName } from "./ColumnMenu";
+import { AddColumn, ColumnMenu } from "./ColumnMenu";
 import { Glyph, TitleMark } from "./icons";
 import type { ColumnDrag } from "./useColumnDrag";
 import type { Resizer } from "./useResize";
@@ -71,7 +71,7 @@ function HeaderCell({ column, index, count, width, view, schema, change, resize,
         className="kasten-table-th-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`${column.label} · ${typeName(column)}`}
+        title={column.label}
         onPointerDown={(e) => drag.start(e, index)}
         onKeyDown={(e) => drag.key(e, index)}
         onClick={() => setOpen((o) => !o)}

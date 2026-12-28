@@ -9,26 +9,13 @@
   margin-top: 2px;
   border-radius: var(--radius-lg);
   color: var(--notion-text-3);
-  opacity: 0;
   transition:
-    opacity var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
 
   &:hover {
     background: var(--notion-hover);
     color: var(--notion-text);
-  }
-}
-
-.kasten-chat-question:hover .kasten-chat-edit,
-.kasten-chat-question:focus-within .kasten-chat-edit {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .kasten-chat .kasten-chat-edit {
-    opacity: 1;
   }
 }
 

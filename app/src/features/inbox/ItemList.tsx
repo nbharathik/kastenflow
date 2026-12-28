@@ -9,6 +9,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Row } from "../../ui/Row";
+import { RowMore } from "../../ui/RowMore";
 import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
 import { SideEdge } from "../../ui/SideEdge";
@@ -107,5 +108,6 @@ const Item = memo(function Item({ note, today, onDrag }: { note: NoteMeta; today
   const site = typeof note.props.site === "string" ? note.props.site : "";
   const when = <span key="when">{whenOf(note, today)}</span>;
   const facts = isFromPhone(note) ? [<span key="phone">From your phone</span>, when] : [when];
-  return <Row id={note.path} title={titleOf(note)} detail={note.excerpt || site || "\u00a0"} facts={facts} draggable onDragStart={onDrag} />;
+  const title = titleOf(note);
+  return <Row id={note.path} title={title} detail={note.excerpt || site || "\u00a0"} facts={facts} actions={<RowMore id={note.path} title={title} />} draggable onDragStart={onDrag} />;
 });

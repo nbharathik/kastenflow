@@ -9,6 +9,7 @@ import { COMMANDS, isEnabled, runCommand } from "../commands/index.ts";
 import type { DecksHost } from "../decks-host.ts";
 import { expectFocusOn } from "../focus/testing.ts";
 import { barMenus } from "../menus/bar-menus.ts";
+import type { MenuItem } from "../ui/Menu.tsx";
 import { mountDialogs } from "./test-kit.tsx";
 import { importLayouts, previewDeck, readDeck, textStylesFor } from "./import-layouts.ts";
 
@@ -77,8 +78,9 @@ describe("the command", () => {
 describe("where it is offered", () => {
   it("is a row of the Slide menu and of the Layouts manager, there only for a host that keeps other decks", async () => {
     const kit = await mountDialogs();
-    const slideMenu = () => barMenus(kit).find((m) => m.id === "slide")!.items();
-    const row = () => slideMenu().find((item) => item.kind !== "separator" && item.kind !== "heading" && item.label === "Import layouts…");
+    /** The rows of a menu, those of its sub-menus included. */
+    const all = (items: readonly MenuItem[]): MenuItem[] => items.flatMap((item) => [item, ...("items" in item && item.items ? all(item.items) : [])]);
+    const row = () => all(barMenus(kit).find((m) => m.id === "slide")!.items()).find((item) => "label" in item && item.label === "Import layouts…");
     expect(row()).toMatchObject({ disabled: true });
     kit.host.decks = decksHost({});
     expect(row()).toMatchObject({ disabled: false });

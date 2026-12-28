@@ -166,7 +166,7 @@ describe("new rows from the keyboard", () => {
 });
 
 describe("columns by their headers", () => {
-  const button = (name: string) => screen.getByTitle(new RegExp(`^${name} · `));
+  const button = (name: string) => screen.getByTitle(name);
 
   it("move with Alt and the arrows, and by dragging; Escape puts a drag back", async () => {
     const { vault, grid } = await open("{name: M, type: table, columns: [status, points, urgent], widths: {title: 300, status: 100, points: 100, urgent: 100}}");

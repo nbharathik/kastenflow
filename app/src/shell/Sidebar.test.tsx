@@ -441,7 +441,7 @@ describe("a row", () => {
     expect(buttons("Small project")).toEqual(["Expand Small project", "More for Small project"]);
     expect(buttons("Loose beta")).toEqual(["More for Loose beta"]);
     // Picking has its box in the icon's place, once something is picked.
-    await choose("Loose beta", "Select");
+    await choose("Loose beta", /^Select/);
     expect(document.querySelector(".side-tree")!.hasAttribute("data-picking")).toBe(true);
     expect(within(row("Loose beta")).getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
   });

@@ -9,7 +9,7 @@ import { dayFrom } from "../../lib/dates";
 import type { Swatch } from "../panel/properties/schemas";
 import { iconOf, titleOf } from "../workspace/names";
 import { toneStyle, useCalendarActions } from "./actions";
-import { noAutoScroll, onRangeKey, rangeTitle } from "./Chip";
+import { noAutoScroll, onRangeKey } from "./Chip";
 import type { Bar } from "./lanes";
 import { briefRange, chipTone, isDone, rangeLabel } from "./layout";
 import { rangeId, type DateRange } from "./ranges";
@@ -87,7 +87,7 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
       // One that goes on in another week has a part in each: those take their places at once.
       data-flip={starts && ends ? rangeId(range) : undefined}
       aria-label={`${title}, ${rangeLabel(range.start, range.end, today)}`}
-      title={rangeTitle(range)}
+      title={title}
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}
       style={style}
       data-opens={range.path}
@@ -110,7 +110,6 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
           className="kasten-cal-bar-end"
           draggable
           aria-hidden="true"
-          title="Drag to change the last day"
           onClick={(event) => event.stopPropagation()}
           onDragStart={(event) => {
             // The handle's drag is its own, and shows the whole bar.

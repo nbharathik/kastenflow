@@ -79,7 +79,7 @@
   place-items: center;
   font-size: var(--text-16);
 }
-/* The box to pick it takes the icon's place under the pointer, on the keyboard's card, and while some are picked. */
+/* The box to pick it takes the icon's place on the keyboard's card, and on every card once one is picked. */
 .kasten-pcard-check {
   position: absolute;
   inset: 0;
@@ -101,9 +101,13 @@
 .kasten-pcard-check[aria-checked="true"] > svg {
   visibility: visible;
 }
-:is(.kasten-pcard-icon:hover, [data-picking] .kasten-pcard) .kasten-pcard-check,
+.kasten-pcard .kasten-pcard-check:not(:focus-visible) {
+  pointer-events: none;
+}
+[data-picking] .kasten-pcard .kasten-pcard-check,
 .kasten-pcard-check:focus-visible {
   opacity: 1;
+  pointer-events: auto;
 }
 .kasten-pcard-title {
   min-width: 0;

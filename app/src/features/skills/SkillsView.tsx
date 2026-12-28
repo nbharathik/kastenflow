@@ -11,6 +11,7 @@ import { dateOf, isoDay, nearDay } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import type { SkillKind } from "../../lib/vault/project-types";
 import { PointMenu } from "../../shell/PointMenu";
+import { selectEntry } from "../../shell/select-entry";
 import type { MenuEntry } from "../../shell/Menu";
 import { IconButton } from "../../ui/Button";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -158,6 +159,7 @@ export function SkillsView() {
     { label: "Open beside", icon: icon("peek-side"), onSelect: () => usePeek.getState().open(skill.path, "side") },
     { label: skill.on ? "Try it" : "Switch on and try it", icon: icon("chat"), onSelect: () => void trySkill(skill.path) },
     "divider",
+    selectEntry(keys, skill.path),
     { label: skill.on ? "Switch off" : "Switch on", icon: icon("check"), onSelect: () => void switchSkills([skill.path], !skill.on) },
     {
       label: "See its history",

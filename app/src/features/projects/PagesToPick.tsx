@@ -6,9 +6,11 @@ import { memo, useMemo } from "react";
 import { relativeTime } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { showOpenMenu } from "../../shell/open-menu";
+import { selectEntry } from "../../shell/select-entry";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
+import { RowMore } from "../../ui/RowMore";
 import { useListKeys, useListState } from "../../ui/useListKeys";
 import { PagesBar } from "../pick/PagesBar";
 import { usePageActions } from "../pick/use-page-actions";
@@ -23,7 +25,8 @@ export interface TopPage {
 
 const PageLine = memo(function PageLine({ note, inside }: { note: NoteMeta; inside: number }) {
   const fact = inside > 0 ? `${inside} sub-page${inside === 1 ? "" : "s"}` : relativeTime(note.modified);
-  return <Row id={note.path} title={titleOf(note)} mark={<IconOrEmoji icon={iconOf(note)} />} facts={fact} />;
+  const title = titleOf(note);
+  return <Row id={note.path} title={title} mark={<IconOrEmoji icon={iconOf(note)} />} facts={fact} actions={<RowMore id={note.path} title={title} />} />;
 });
 
 export function PagesToPick({ pages }: { pages: readonly TopPage[] }) {
@@ -33,7 +36,7 @@ export function PagesToPick({ pages }: { pages: readonly TopPage[] }) {
     rows,
     pickable: true,
     onOpen: (path, event) => useWorkspace.getState().openPath(path, howFrom(event)),
-    onMenu: (path, { x, y }) => showOpenMenu({ clientX: x, clientY: y, preventDefault: () => {} }, path),
+    onMenu: (path, { x, y }) => showOpenMenu({ clientX: x, clientY: y, preventDefault: () => {} }, path, [selectEntry(keys, path)]),
     actions: asked.actions,
     textOf: (path) => {
       const page = pages.find(({ note }) => note.path === path);

@@ -257,9 +257,14 @@
   width: 1.75px;
   height: 10px;
 }
-.ks-ol-gap:hover .ks-btn.ks-ol-plus,
+/* It comes as the pointer rests between two slides, not as it passes by. */
+.ks-ol-gap:hover .ks-btn.ks-ol-plus {
+  opacity: 1;
+  transition-delay: 250ms;
+}
 .ks-btn.ks-ol-plus:focus-visible {
   opacity: 1;
+  transition-delay: 0ms;
 }
 .ks-btn.ks-ol-plus:hover {
   background: var(--ks-accent);

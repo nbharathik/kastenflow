@@ -24,8 +24,10 @@ import { movable, projects, treeOf } from "../../features/workspace/tree";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
+import { favouriteItem } from "../favourite-item";
 import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
+import { selectItem } from "../select-entry";
 import { opensEntry } from "../PageOpens";
 import { showOverviewTab } from "../../features/projects/overview/overview-tab";
 import { duplicateFile, moveFile, projectOfFile } from "./file-acts";
@@ -69,11 +71,6 @@ export function stepProject(shown: readonly string[], key: string, step: -1 | 1)
   return at >= 0 && at + step >= start && at + step <= end && moveProject(shown, at, at + step);
 }
 
-const favouriteItem = (path: string): MenuItem => {
-  const { favourites, toggleFavourite } = usePrefs.getState();
-  return { label: favourites.includes(path) ? "Remove from Favourites" : "Add to Favourites", icon: icon("star"), onSelect: () => toggleFavourite(path) };
-};
-
 function projectItems(note: NoteMeta, row: SideRow, { projects: listed }: MenuAround): MenuEntry[] {
   if (row.quiet) return ["divider", { label: "Unarchive", icon: icon("undo"), onSelect: () => void setArchived(note, false) }];
   const key = projectKey(note);
@@ -105,7 +102,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
   const at = beside.findIndex((n) => n.path === path);
   const holder = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
   return [
-    { label: around.picked ? "Unpick" : around.picking ? "Pick" : "Select", icon: icon("circle-check"), hint: around.picking ? "Click" : undefined, onSelect: around.pick },
+    selectItem(around.picked, around.pick),
     "divider",
     favouriteItem(path),
     ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),

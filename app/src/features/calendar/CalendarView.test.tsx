@@ -280,7 +280,8 @@ describe("Calendar", () => {
       "library/notes.md": `---\ntitle: Meeting notes\ncreated: ${today}T09:00:00\n---\nFollow up on [[${tomorrow}]].\n`,
     });
     const mention = await within(cell(tomorrow)).findByRole("button", { name: "Meeting notes, mentions this day" });
-    expect(mention.getAttribute("title")).toContain(`Follow up on [[${tomorrow}]].`);
+    // Its name, for where it is cut: nothing of what is in it shows as the pointer passes by.
+    expect(mention.title).toBe("Meeting notes");
     // Notes made on a day wait until they are asked for.
     expect(within(cell(today)).queryByRole("button", { name: /made this day/ })).toBeNull();
 

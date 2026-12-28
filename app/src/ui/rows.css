@@ -85,13 +85,18 @@
     border-radius: 0;
   }
 
-  /* The checkbox: under the pointer, on the keyboard's row, and on every row once one is picked. */
+  /* The checkbox: on the keyboard's row, and on every row once one is picked ("Select" in a row's menu, or X). Its room is always
+     kept. While it does not show, a click there is the row's own. */
   .ui-row-pick {
     display: grid;
     width: 14px;
     height: 100%;
     flex-shrink: 0;
     place-items: center;
+    pointer-events: none;
+  }
+  .ui-list[data-picking] .ui-row-pick {
+    pointer-events: auto;
   }
   /* Easier to hit than it looks. */
   .ui-row-pick::before {
@@ -116,7 +121,6 @@
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
   .ui-list[data-picking] .ui-row-check,
-  .ui-list:not([data-by-keys]) .ui-row:hover .ui-row-check,
   .ui-list[data-by-keys]:is(:focus-within, [data-led]) .ui-row[data-current] .ui-row-check {
     opacity: 1;
   }
@@ -261,27 +265,60 @@
     white-space: nowrap;
   }
 
-  /* Actions keep their room; hidden ones are out of the Tab order too. */
+  /* What a row can do is always there, and quiet. Only its "…" and "Open beside" wait for the pointer, in room that is kept for them;
+     hidden ones are out of the Tab order too. */
   .ui-row-actions {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 2px;
     margin-right: -6px;
+  }
+  /* With two lines they stand in the first, with the name and its facts. */
+  .ui-row.is-two > .ui-row-actions {
+    translate: 0 -11px;
+  }
+  .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      visibility var(--motion-fast),
+      background-color var(--motion-fast) var(--ease-standard);
+  }
+  .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
+  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
+  .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
+  :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
+  .ui-row-actions:has([aria-expanded="true"]) :is([aria-haspopup="menu"], [data-beside]) {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* A card's "…" (and Open beside) stands at the right end of its name, in room that is kept for it: never on a picture or on words. */
+  .ui-card-more {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
     visibility: hidden;
     opacity: 0;
     transition:
       opacity var(--motion-fast) var(--ease-standard),
       visibility var(--motion-fast);
   }
-  .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
-  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
-  .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions,
-  :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions,
-  .ui-row-actions:has([aria-expanded="true"]) {
+  .ui-list:not([data-by-keys]) [data-row]:hover .ui-card-more,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) [data-row][data-current] .ui-card-more,
+  [data-row]:focus-within .ui-card-more {
     visibility: visible;
     opacity: 1;
-    transition-duration: 0s;
+  }
+  /* The room in the first line of a name that has several. */
+  .ui-card-name::before {
+    content: "";
+    float: right;
+    width: var(--card-more, 28px);
+    height: 20px;
   }
 
   /* A group's header. */
@@ -333,24 +370,21 @@
   }
   .ui-group-chevron {
     color: var(--color-faint);
-    opacity: 0;
     rotate: 90deg;
-    transition:
-      opacity var(--motion-fast) var(--ease-standard),
-      rotate var(--motion-base) var(--ease-standard);
+    transition: rotate var(--motion-base) var(--ease-standard);
   }
   .ui-group-head[data-folded] .ui-group-chevron {
     rotate: 0deg;
   }
-  .ui-group-head:is(:hover, :focus-within, [data-folded], [data-current]) .ui-group-chevron {
-    opacity: 1;
-  }
 
   /* No pointer to rest on a row: everything it can do is there. */
   @media (hover: none) {
+    .ui-row-pick {
+      pointer-events: auto;
+    }
     .ui-row-check,
-    .ui-group-chevron,
-    .ui-row-actions {
+    .ui-card-more,
+    .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
       visibility: visible;
       opacity: 1;
     }

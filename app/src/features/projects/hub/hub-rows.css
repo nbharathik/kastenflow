@@ -203,20 +203,9 @@
   border-radius: var(--radius);
   white-space: nowrap;
 }
-/* Shows where one can be set, not on every line. */
+/* An empty place that can be pressed, as in a table. */
 .kasten-prow-day[data-none] {
-  color: var(--color-faint);
-  opacity: 0;
-}
-.ui-list:not([data-by-keys]) .ui-row:hover .kasten-prow-day[data-none],
-.ui-list[data-by-keys] .ui-row[data-current] .kasten-prow-day[data-none],
-.kasten-prow-day[data-none]:focus-visible {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-prow-day[data-none] {
-    opacity: 1;
-  }
+  width: 100%;
 }
 .kasten-prow-day > :first-child,
 .kasten-prow-last > :first-child {

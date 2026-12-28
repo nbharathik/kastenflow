@@ -360,12 +360,17 @@
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
-.kasten-smart-block:hover > .kasten-smart-tools,
+.kasten-smart-block:hover > .kasten-smart-tools {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: var(--motion-rest);
+}
 .kasten-smart-block:focus-within > .kasten-smart-tools,
 .kasten-smart-tools[data-held],
 .kasten-smart-tools:has([aria-expanded="true"]) {
   opacity: 1;
   pointer-events: auto;
+  transition-delay: 0ms;
 }
 
 @media (hover: none) {

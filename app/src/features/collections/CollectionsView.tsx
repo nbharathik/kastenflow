@@ -114,7 +114,8 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
     <button
       type="button"
       aria-current={current ? "page" : undefined}
-      title={collection.problem ?? collection.query}
+      title={collection.problem ?? collection.name}
+      data-tip={collection.problem ? "" : undefined}
       onClick={() => openCollection(collection.path)}
       className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-selected font-medium" : ""}`}
     >

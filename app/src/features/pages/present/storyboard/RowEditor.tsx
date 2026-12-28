@@ -2,6 +2,7 @@ import type { StoryEntry } from "@kasten-slides/wasm";
 import { type KeyboardEvent, memo, useRef, useState } from "react";
 
 import { FoldBox } from "../../../../lib/FoldBox";
+import { Menu } from "../../../../shell/Menu";
 import { IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
 import { LayoutPicker } from "./LayoutPicker";
@@ -124,15 +125,24 @@ export const RowEditor = memo(function RowEditor({ row, index, count, slide, sli
           />
           <span className="sb-actions">
             {!leftOut && <LayoutPicker name={name} entry={entry} pictures={pictures} onPick={(layout) => actions.edit(key, { layout }, null)} />}
-            <IconButton icon="chevron-up" label={`Move up: ${name}`} title="Move up · Alt+↑" size="sm" disabled={index === 0} onClick={() => actions.move(key, -1)} />
-            <IconButton icon="chevron-down" label={`Move down: ${name}`} title="Move down · Alt+↓" size="sm" disabled={last} onClick={() => actions.move(key, 1)} />
-            {!leftOut && (
-              <>
-                <IconButton icon="split" label={`Split ${name} at the cursor`} title="Split: the line with the cursor starts the next slide · Ctrl+Enter" size="sm" disabled={!splits} onClick={() => actions.split(key, at.current)} />
-                <IconButton icon="stack" label={`Merge ${name} with the next slide`} title="Merge with the next slide · M on the picture" size="sm" disabled={last} onClick={() => actions.merge(key)} />
-              </>
+            <IconButton icon="chevron-up" label={`Move up: ${name}`} title="Move up (Alt+↑)" size="sm" disabled={index === 0} onClick={() => actions.move(key, -1)} />
+            <IconButton icon="chevron-down" label={`Move down: ${name}`} title="Move down (Alt+↓)" size="sm" disabled={last} onClick={() => actions.move(key, 1)} />
+            {leftOut ? (
+              <IconButton icon="eye" label={`Put back: ${name}`} title="Put back" size="sm" onClick={() => actions.leaveOut(key, false)} />
+            ) : (
+              <Menu
+                label={`More for ${name}`}
+                buttonClass="ui-icon-btn is-sm"
+                items={[
+                  // The line the cursor was in last starts the next slide.
+                  { label: "Split at the cursor", icon: <Icon name="split" className="size-4" />, hint: "Ctrl+Enter", disabled: !splits, onSelect: () => actions.split(key, at.current) },
+                  { label: "Merge with the next slide", icon: <Icon name="stack" className="size-4" />, hint: "M", disabled: last, onSelect: () => actions.merge(key) },
+                  { label: "Leave out", icon: <Icon name="eye-off" className="size-4" />, hint: "X", onSelect: () => actions.leaveOut(key, true) },
+                ]}
+              >
+                <Icon name="more" className="size-4" />
+              </Menu>
             )}
-            <IconButton icon={leftOut ? "eye" : "eye-off"} label={leftOut ? `Put back: ${name}` : `Leave out: ${name}`} title={`${leftOut ? "Put back" : "Leave out"} · X on the picture`} size="sm" onClick={() => actions.leaveOut(key, !leftOut)} />
           </span>
         </div>
         {leftOut ? (

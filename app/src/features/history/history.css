@@ -59,10 +59,11 @@
     font-variant-numeric: tabular-nums;
   }
   /* On the quiet second line, so that the times above stay in one column. */
-  .history-row .ui-row-actions {
+  .history-row.ui-row > .ui-row-actions {
     position: absolute;
     right: var(--space-1);
     bottom: 1px;
+    translate: none;
   }
   .history-unfold svg {
     transition: rotate var(--motion-base) var(--ease-standard);

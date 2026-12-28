@@ -85,16 +85,11 @@
     & > svg {
       flex: none;
       margin-left: 6px;
-      color: var(--color-muted);
-      opacity: 0;
+      color: var(--color-faint);
     }
 
     &:hover {
       background: var(--color-hover);
-    }
-
-    &:is(:hover, :focus-visible) > svg {
-      opacity: 1;
     }
   }
 }

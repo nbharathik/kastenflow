@@ -109,7 +109,6 @@ export function ChatList({ active, main = false, autoFocus = false, onDone }: Pr
       streaming={row.streaming}
       empty={row.empty}
       open={row.id === active}
-      pinned={pins.includes(row.id)}
       line={lines.get(row.id) ?? ""}
       renaming={renaming === row.id}
       onMore={setMenu}
@@ -175,7 +174,6 @@ interface LineProps {
   streaming: boolean;
   empty: boolean;
   open: boolean;
-  pinned: boolean;
   /** The line the words searched for were said in. */
   line: string;
   renaming: boolean;
@@ -183,7 +181,7 @@ interface LineProps {
   onName(id: string, title: string | null): void;
 }
 
-const ChatLine = memo(function ChatLine({ id, title, status, streaming, empty, open, pinned, line, renaming, onMore, onName }: LineProps) {
+const ChatLine = memo(function ChatLine({ id, title, status, streaming, empty, open, line, renaming, onMore, onName }: LineProps) {
   const unseen = useUnread((s) => s.unseen[id]);
   const word = status === "done" ? (unseen ? STATUS_WORDS.done : "") : STATUS_WORDS[status];
   const more = (event: MouseEvent<HTMLButtonElement>) => {
@@ -215,12 +213,7 @@ const ChatLine = memo(function ChatLine({ id, title, status, streaming, empty, o
         ) : undefined
       }
       actions={
-        empty ? undefined : (
-          <>
-            <IconButton size="sm" icon={pinned ? "pin-off" : "pin"} label={pinned ? `Unpin ${title}` : `Pin ${title}`} title={pinned ? "Unpin" : "Pin to the top"} onClick={() => usePins.getState().pin(id, !pinned)} />
-            <IconButton size="sm" icon="more" label={`More for ${title}`} title="More" aria-haspopup="menu" onClick={more} />
-          </>
-        )
+        empty ? undefined : <IconButton size="sm" icon="more" label={`More for ${title}`} title="More" aria-haspopup="menu" onClick={more} />
       }
     >
       {renaming ? <NameField name={title} onDone={(next) => onName(id, next)} /> : undefined}

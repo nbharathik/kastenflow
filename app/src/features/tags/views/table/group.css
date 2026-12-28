@@ -23,7 +23,7 @@
   border-radius: 50%;
 }
 
-/* A new page in the group: there on hover, for the row the pointer is on. */
+/* A new page in the group. */
 .kasten-table-group-add {
   display: grid;
   flex: none;
@@ -33,13 +33,6 @@
   margin-right: 6px;
   border-radius: var(--radius-sm);
   color: var(--color-muted);
-  opacity: 0;
-  transition: opacity var(--motion-fast);
-
-  .kasten-table-group:hover &,
-  &:focus-visible {
-    opacity: 1;
-  }
 
   &:hover {
     background: var(--color-hover);
@@ -162,12 +155,12 @@
   }
 }
 
-/* "Calculate" shows on hover or focus only, so an empty row stays calm. */
+/* The word stands once, under the titles; the other empty cells do the same and say so in their tooltip. */
 .kasten-table-calc-hint {
   opacity: 0;
-  transition: opacity var(--motion-fast);
 
-  .kasten-table-calc:is(:hover, :focus-visible) > & {
+  .kasten-table-calc-cell.is-title &,
+  .kasten-table-calc:focus-visible > & {
     opacity: 1;
   }
 }

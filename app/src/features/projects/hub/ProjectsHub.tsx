@@ -10,7 +10,7 @@ import "./hub.css";
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { inFocusedPane, modalOpen, typingIn } from "../../../lib/keys";
-import type { MenuEntry } from "../../../shell/menu-types";
+import type { MenuEntry, MenuItem } from "../../../shell/menu-types";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Icon } from "../../../ui/Icon";
 import { Segmented } from "../../../ui/Segmented";
@@ -68,6 +68,7 @@ interface MenuAt {
   folder: string;
   x: number;
   y: number;
+  select?: MenuItem | undefined;
 }
 
 export function ProjectsHub() {
@@ -160,12 +161,12 @@ export function ProjectsHub() {
         const s = state.current.byFolder.get(folder)?.s;
         if (s) openPageOf(s, how);
       },
-      menu: (folder, at, from) => {
+      menu: (folder, at, from, select) => {
         anchor.current = from;
         // What the menu does (a status, a pin, the archive) is the person's own doing.
         moved();
         // The "…" button of a row whose menu is open closes it, as a menu button does.
-        setMenu((was) => (from !== null && was?.folder === folder ? null : { what: "project", folder, x: at.x, y: at.y }));
+        setMenu((was) => (from !== null && was?.folder === folder ? null : { what: "project", folder, x: at.x, y: at.y, select }));
       },
       peek: setBeside,
       edit: (folder, what) => {
@@ -382,6 +383,7 @@ export function ProjectsHub() {
           onClose={() => setMenu(null)}
           items={menu.what === "latest" ? latestItems(menuItem, now) : menu.what === "since" ? sinceItems(since.get(menu.folder)) : cardMenu({
             s: menuItem.s,
+            select: menu.select,
             next: menuItem.next,
             keys,
             pinned: pinned.has(menu.folder),

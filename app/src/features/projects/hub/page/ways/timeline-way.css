@@ -263,18 +263,11 @@
   }
 }
 .kasten-ptl-give {
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  color: var(--color-faint);
 
   &:hover {
     background: var(--color-hover);
     color: var(--color-ink);
-  }
-  .kasten-ptl-row:is(:hover, :focus-within, [data-current]) & {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    opacity: 1;
   }
 }
 

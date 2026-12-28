@@ -58,6 +58,11 @@ const type = (line: HTMLElement, text: string) => {
 };
 const undo = () => fireEvent.keyDown(slides()[0]!, { key: "z", ctrlKey: true });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** Something in a slide's menu. */
+const choose = (slide: string, what: string) => {
+  click(`More for ${slide}`);
+  fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${what}`) }));
+};
 const read = async (path: string) => DeckEngine.open((await vault.deck(path)).text).deck;
 
 describe("the rows", () => {
@@ -83,7 +88,7 @@ describe("the rows", () => {
 
   it("can be left out and put back, and are counted", () => {
     open();
-    click("Leave out: Budget");
+    choose("Budget", "Leave out");
     expect(screen.getByText("2 slides after the title slide, 1 left out.")).toBeTruthy();
     expect(screen.getByText(/Left out: no slide is made/)).toBeTruthy();
     click("Put back: Budget");
@@ -142,7 +147,7 @@ describe("the rows", () => {
     type(evidence(1)[0]!, "t");
     type(evidence(1)[0]!, "trains");
     click("Move down: Plan");
-    click("Leave out: Budget");
+    choose("Budget", "Leave out");
     undo();
     expect(screen.getByText("3 slides after the title slide.")).toBeTruthy();
     undo();
@@ -201,17 +206,18 @@ describe("the rows", () => {
 
   it("can be merged with the next, and the last cannot", () => {
     open();
-    click("Merge Plan with the next slide");
+    choose("Plan", "Merge with the next slide");
     expect(titles()).toEqual(["Plan", "Photos"]);
     expect(lines(1)).toEqual(["flights", "guesthouse", "bed: 40"]);
     expect(within(slides()[0]!).getByText("From Seaside trip › Plan + Seaside trip › Budget")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Merge Photos with the next slide" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "More for Photos" }));
+    expect(screen.getByRole("menuitem", { name: /^Merge with the next slide/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("can be split at the line the cursor is in, and says what to do when nothing would stay before it", () => {
     open();
     evidence(1)[0]!.focus();
-    click("Split Plan at the cursor");
+    choose("Plan", "Split at the cursor");
     expect(screen.getByRole("status").textContent).toContain("Put the cursor in the line that starts the next slide");
     evidence(1)[1]!.focus();
     fireEvent.keyDown(evidence(1)[1]!, { key: "Enter", ctrlKey: true });
@@ -225,7 +231,7 @@ describe("the rows", () => {
 describe("making the deck", () => {
   it("makes it in the page's project from the rows that are not left out, and does not open it until the person has read what was left out", async () => {
     open();
-    click("Leave out: Photos");
+    choose("Photos", "Leave out");
     fireEvent.change(screen.getByRole("textbox", { name: "Name of the deck" }), { target: { value: "Trip talk" } });
     await act(async () => void click("Make the deck"));
     const report = await screen.findByRole("region", { name: "What was made" });
@@ -249,7 +255,7 @@ describe("making the deck", () => {
 
   it("reports what the slides could not have before opening: a picture from the web, and what was left out here", async () => {
     open();
-    click("Leave out: Budget");
+    choose("Budget", "Leave out");
     await act(async () => void click("Make the deck"));
     const report = await screen.findByRole("region", { name: "What was made" });
     expect(within(report).getByRole("list", { name: /Left out or not kept in step/ }).textContent).toContain("https://example.com/a.png");
@@ -262,7 +268,7 @@ describe("making the deck", () => {
 
   it("makes nothing when every slide is left out, and the page is never changed", async () => {
     open();
-    for (const name of ["Plan", "Budget", "Photos"]) click(`Leave out: ${name}`);
+    for (const name of ["Plan", "Budget", "Photos"]) choose(name, "Leave out");
     expect((screen.getByRole("button", { name: "Make the deck" }) as HTMLButtonElement).disabled).toBe(true);
     expect(await vault.decks()).toEqual([]);
     expect((await vault.read(PATH)).text).toBe(`---\ntitle: Seaside trip\n---\n${PAGE}`);

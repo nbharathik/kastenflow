@@ -291,7 +291,7 @@ function Grid({ part, title, columns, rows, opensAt, edit, how, sorted, onSort, 
                   const words = wordsOf(cell, column);
                   if (!edit) {
                     return (
-                      <td key={i} className={column.numbers ? "is-number" : undefined} title={cell.problem}>
+                      <td key={i} className={column.numbers ? "is-number" : undefined} title={cell.problem} data-tip={cell.problem ? "" : undefined}>
                         {i === opensAt && row.path ? (
                           <button type="button" className="kasten-w-table-open" {...opens(row.path)}>
                             {words || "Untitled"}
@@ -311,6 +311,7 @@ function Grid({ part, title, columns, rows, opensAt, edit, how, sorted, onSort, 
                       tabIndex={!typing && current?.row === row.at && current.column === i ? 0 : -1}
                       aria-readonly={column.calc || undefined}
                       title={cell.problem}
+                      data-tip={cell.problem ? "" : undefined}
                       onFocus={(e) => e.target === e.currentTarget && setAt(place)}
                       onClick={() => !inHand && begin(place)}
                       onKeyDown={(e) => onCellKey(e, place)}

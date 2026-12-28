@@ -1,7 +1,8 @@
 /* Picking rows, putting them in order by hand, and opening one beside the
-   table: the checkbox and grip in the title cell (they show on hover, with the
-   keyboard, or while rows are picked), the picked row's tint, the line where a
-   dragged row would land. Tokens only, so light and dark follow the theme. */
+   table: the checkbox in the title cell (with the keyboard, and in every row
+   once one is picked: "Select" in a row's menu, or X), the grip, the picked
+   row's tint, the line where a dragged row would land. Tokens only, so light
+   and dark follow the theme. */
 
 .kasten-table-pick {
   position: absolute;
@@ -13,15 +14,16 @@
   accent-color: var(--color-accent);
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--motion-fast);
 
-  .kasten-table-row:hover &,
   .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   .kasten-table.has-picks &,
   &:checked,
   &:indeterminate,
   &:focus-visible {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -63,38 +65,42 @@
   --row-hover: color-mix(in srgb, var(--color-accent) 12%, var(--color-canvas));
 }
 
-/* "Open" on hover: the row in the side peek. Beside the sub-item "+" when there is one. */
-.kasten-table-open {
+/* "Open beside" and "…" at the end of a title. The title gives up its end for them, so that they never lie on its words. */
+.kasten-table-row-tools {
   position: absolute;
   top: 50%;
-  right: 6px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--radius-xs);
-  background: var(--cell-bg);
-  color: var(--color-muted);
-  font-size: var(--text-11);
-  font-weight: 500;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  visibility: hidden;
   opacity: 0;
   transform: translateY(-50%);
   transition:
     opacity var(--motion-fast),
-    background-color var(--motion-fast),
-    color var(--motion-fast);
+    visibility var(--motion-fast);
 
-  .kasten-table-row:hover &,
-  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
-  &:focus-visible {
+  .kasten-table-row:hover .kasten-table-cell:not(.is-editing) > &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active:not(.is-editing) > & {
+    visibility: visible;
     opacity: 1;
   }
+}
 
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
+.kasten-table-row:hover > .kasten-table-cell.is-title:not(.is-editing),
+.kasten-table-scroll:focus .kasten-table-cell.is-title.is-active:not(.is-editing),
+/* Wrapped titles keep the room, or their lines would break anew as the pointer passes. */
+.kasten-table.is-wrap .kasten-table-cell.is-title {
+  padding-right: 58px;
+}
+
+/* No pointer to rest on a row: they are always there. */
+@media (hover: none) {
+  .kasten-table-row-tools {
+    visibility: visible;
+    opacity: 1;
   }
-
-  .kasten-table-cell:has(.kasten-table-add-sub) & {
-    right: 34px;
+  .kasten-table-cell.is-title:not(.is-editing) {
+    padding-right: 58px;
   }
 }
 

@@ -268,8 +268,7 @@
 .kasten-dash-customize li:not(.is-on) label {
   opacity: 0.72;
 }
-/* The grip shows a row can be dragged; the arrows are there for the keyboard and
-   show when the row is under the pointer or has the focus. */
+/* The grip shows a row can be dragged; the arrows are there for the keyboard. */
 .kasten-dash-customize-grip {
   display: grid;
   width: 14px;
@@ -279,16 +278,6 @@
 }
 .kasten-dash-customize-move {
   display: flex;
-  opacity: 0;
-}
-.kasten-dash-customize li:hover .kasten-dash-customize-move,
-.kasten-dash-customize li:focus-within .kasten-dash-customize-move {
-  opacity: 1;
-}
-@media (hover: none) {
-  .kasten-dash-customize-move {
-    opacity: 1;
-  }
 }
 .kasten-dash-customize input[type="checkbox"] {
   accent-color: var(--color-accent);

@@ -6,6 +6,7 @@ import { Icon } from "../../ui/Icon";
 import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
+import { RowMore } from "../../ui/RowMore";
 import { useListState } from "../../ui/useListKeys";
 import { readable } from "../workspace/names";
 import type { Row } from "./filters";
@@ -51,7 +52,10 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
         picked ? "border-accent/60 ring-1 ring-accent/40" : "border-line hover:border-line-hover hover:shadow-hover"
       }`}
     >
-      <span role="gridcell" data-pick="" title={picked ? "Let go" : "Pick"} className="absolute right-1.5 top-1.5 grid size-8 place-items-center">
+      <span role="gridcell" className="ui-card-more absolute right-2.5 top-[15px]">
+        <RowMore id={row.path} title={row.title} />
+      </span>
+      <span role="gridcell" data-pick="" className="absolute right-1.5 top-[11px] grid size-8 place-items-center">
         <span
           role="checkbox"
           aria-checked={picked}

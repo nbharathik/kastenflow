@@ -9,6 +9,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent 
 import { noteLink } from "../../lib/kasten-links";
 import type { MenuEntry } from "../../shell/menu-types";
 import { PointMenu } from "../../shell/PointMenu";
+import { selectEntry } from "../../shell/select-entry";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { RowGroup } from "../../ui/RowGroup";
@@ -168,7 +169,7 @@ export function HighlightsHome() {
     </RowWindow>
   );
   const menuPlace = menu && "place" in menu.about ? places.find((p) => p.path === (menu.about as { place: string }).place) : undefined;
-  const menuItems = !menu ? [] : "place" in menu.about ? (menuPlace ? placeMenu(menuPlace) : []) : markMenuItems(marksOf(menu.about.marks), onComment);
+  const menuItems = !menu ? [] : "place" in menu.about ? (menuPlace ? placeMenu(menuPlace) : []) : markMenuItems(marksOf(menu.about.marks), onComment, menu.about.marks.length === 1 ? selectEntry(keys, menu.about.marks[0]!) : undefined);
   const first = list?.[0];
 
   return (
@@ -189,7 +190,7 @@ export function HighlightsHome() {
           <>
             {list && list.length > 0 && <Shelf sources={list} matching={filtering ? new Set(kept.map((p) => p.path)) : null} />}
             {broken.map((p) => (
-              <p key={p.path} className="kasten-hls-problem" title={p.problem ?? undefined}>
+              <p key={p.path} className="kasten-hls-problem" title={p.problem ?? undefined} data-tip="">
                 <Icon name="alert" className="size-4" />
                 <span>The highlights of “{p.title}” cannot be read. Their file, {marksFile(p.path)}, is kept as it is.</span>
                 <button type="button" className="ui-btn is-sm" onClick={() => void showInFolder(marksFile(p.path))}>

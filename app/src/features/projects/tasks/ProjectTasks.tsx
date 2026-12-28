@@ -12,15 +12,17 @@ import { useToday } from "../../../lib/use-today";
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
 import { openMenuHandlers } from "../../../shell/open-menu";
 import { PointMenu } from "../../../shell/PointMenu";
+import { selectEntry } from "../../../shell/select-entry";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { Row } from "../../../ui/Row";
 import { RowGroup } from "../../../ui/RowGroup";
 import { RowList } from "../../../ui/RowList";
+import { RowMore } from "../../../ui/RowMore";
 import { RowWindow } from "../../../ui/RowWindow";
 import { SearchField } from "../../../ui/SearchField";
 import { Segmented } from "../../../ui/Segmented";
 import { EmptyState } from "../../../ui/States";
-import { STATUS_NAMES, STATUSES, StatusButton, StatusMark } from "../../../ui/StatusMark";
+import { StatusButton, StatusMark } from "../../../ui/StatusMark";
 import { useListField, useListKeys, useListState, type ListGroup, type ListKeys, type OpenEvent } from "../../../ui/useListKeys";
 import { Wait } from "../../../ui/Wait";
 import { asksBeforeTrash } from "../../library/bulk";
@@ -36,6 +38,7 @@ import { useProjectLines } from "./lines";
 import { openTodo } from "../../dashboard/todo-actions";
 import { findItems, groupItems, GROUPINGS, lineItems, noteItem, readPrefs, TASK_TAG, taskKeys, type ItemGroup, type TaskItem, type TasksPrefs } from "./model";
 import { NewTask } from "./NewTask";
+import { statusItems, taskItems } from "./row-menu";
 import { TasksBar, type BarMenu } from "./TasksBar";
 
 /** Rows of a group inside a page, before "Show more". */
@@ -107,6 +110,7 @@ const TaskRow = memo(function TaskRow({ item, today, showPage, dot, onMark }: Ta
           </time>
         ),
       ]}
+      actions={<RowMore id={item.id} title={item.title} />}
     />
   );
 });
@@ -148,6 +152,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
   const [menu, setMenu] = useState<BarMenu | null>(null);
   const [asking, setAsking] = useState<TaskItem[] | null>(null);
   const [statusAt, setStatusAt] = useState<{ ids: string[]; x: number; y: number } | null>(null);
+  const [menuAt, setMenuAt] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const shown = usePeek((s) => (s.peek?.mode === "side" ? s.peek.path : null));
   const [beside, setBeside] = useState<string | null>(null);
@@ -202,6 +207,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
       if (into) writeIn(into.id);
     },
     onFilter: () => field.current?.querySelector("input")?.focus(),
+    onMenu: (id, at) => setMenuAt({ id, ...at }),
     onFold: (id, folded) => change({ folded: folded ? [...prefs.folded, id] : prefs.folded.filter((f) => f !== id) }),
     actions: {
       status: (ids) => (keys.state.picked.size > 0 ? setMenu("status") : askStatus(ids)),
@@ -248,6 +254,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
     );
   }
   const open = items.filter((i) => i.filed !== "done" && i.filed !== "dropped").length;
+  const asked = menuAt ? byId.get(menuAt.id) : undefined;
   return (
     <div ref={root} className={`kasten-ptasks${inPage ? " is-in-page" : ""}`}>
       {!inPage && (
@@ -319,17 +326,21 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
         )}
       </PickedTasks>
       {statusAt && (
+        <PointMenu x={statusAt.x} y={statusAt.y} label="Status" onClose={() => setStatusAt(null)} items={statusItems(some(statusAt.ids), taskProps)} />
+      )}
+      {menuAt && asked && (
         <PointMenu
-          x={statusAt.x}
-          y={statusAt.y}
-          label="Status"
-          onClose={() => setStatusAt(null)}
-          items={STATUSES.filter((s) => taskProps.words[s] && (some(statusAt.ids).some((i) => i.note) || s === "todo" || s === "done")).map((s) => ({
-            label: STATUS_NAMES[s],
-            icon: <StatusMark status={s} label="" />,
-            checked: byId.get(statusAt.ids[0]!)?.status === s,
-            onSelect: () => void setStatus(some(statusAt.ids), s, taskProps),
-          }))}
+          x={menuAt.x}
+          y={menuAt.y}
+          label={`More for ${asked.title}`}
+          onClose={() => setMenuAt(null)}
+          items={taskItems(asked, taskProps, today, {
+            select: selectEntry(keys, asked.id),
+            onDay: () => act("date")([asked.id]),
+            onMove: () => act("move")([asked.id]),
+            onTag: () => act("tag")([asked.id]),
+            onTrash: () => trash([asked.id]),
+          })}
         />
       )}
       {asking && (

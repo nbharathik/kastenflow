@@ -1,4 +1,4 @@
-/* A divider in the page (divider-view.ts): its line, and on hover two icon buttons
+/* A divider in the page (divider-view.ts): its line, and as the pointer rests on it two icon buttons
    that fold the section it opens and present from it. The line carries no words. */
 
 .kasten-page-editor .kasten-divider {
@@ -29,10 +29,15 @@
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
 
-  &:hover .kasten-divider-tools,
+  &:hover .kasten-divider-tools {
+    opacity: 1;
+    transition-delay: var(--motion-rest);
+  }
+
   &:focus-within .kasten-divider-tools,
   &.is-folded .kasten-divider-tools {
     opacity: 1;
+    transition-delay: 0ms;
   }
 
   &.is-nested .kasten-divider-tools {

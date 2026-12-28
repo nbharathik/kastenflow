@@ -1,6 +1,6 @@
 /* The icon tools in an embed's head (embed-tools.ts): small, quiet, in a
-   comfortable 24px target. They show when the embed is pointed at, holds the
-   keyboard focus (so Tab reaches them) or is being worked on. */
+   comfortable 24px target. They show as the pointer rests on the embed, and at once
+   when it holds the keyboard focus (so Tab reaches them) or is being worked on. */
 
 .kasten-page-editor .kasten-embed {
   & .kasten-embed-tool {
@@ -28,11 +28,17 @@
     }
   }
 
-  &:hover .kasten-embed-tool,
+  &:hover .kasten-embed-tool:not(:hover) {
+    opacity: 1;
+    transition-delay: var(--motion-rest);
+  }
+
+  & .kasten-embed-tool:hover,
   &:focus-within .kasten-embed-tool,
   &[data-active="true"] .kasten-embed-tool,
   & .kasten-embed-tool:focus-visible {
     opacity: 1;
+    transition-delay: 0ms;
   }
 
   /* Nothing to do (an empty undo history): shown, but dimmed. */

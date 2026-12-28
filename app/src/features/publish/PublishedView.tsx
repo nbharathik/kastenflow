@@ -3,12 +3,14 @@
 
 import "./publish.css";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { openUrl } from "../../lib/api";
 import { copyOrSay, said } from "../../lib/said";
+import type { MenuEntry } from "../../shell/menu-types";
+import { PointMenu } from "../../shell/PointMenu";
 import { Button, IconButton } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
+import { Icon, type IconName } from "../../ui/Icon";
 import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { EmptyState, ErrorState } from "../../ui/States";
@@ -23,11 +25,16 @@ import { TakeBack } from "./TakeBack";
 import type { PublishedNow } from "./types";
 
 const ICONS = { page: "page", project: "project", deck: "present" } as const;
+const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 const openItem = (item: PublishedNow) => usePublish.getState().ask({ kind: item.kind, path: item.path, title: item.title, id: item.id });
 
-const ItemRow = memo(function ItemRow({ item, link, onTakeBack }: { item: PublishedNow; link: string | null; onTakeBack(item: PublishedNow): void }) {
+const copyLink = (link: string) => void copyOrSay(link, "the link").then((ok) => ok && useWorkspace.getState().toast("Copied the link"));
+
+type MenuAt = { id: string; x: number; y: number };
+
+const ItemRow = memo(function ItemRow({ item, link, onMore }: { item: PublishedNow; link: string | null; onMore(at: MenuAt): void }) {
   const since = sinceWords(item);
   return (
     <Row
@@ -48,9 +55,18 @@ const ItemRow = memo(function ItemRow({ item, link, onTakeBack }: { item: Publis
               Update
             </Button>
           )}
-          {link && <IconButton size="sm" icon="link" label={`Copy the link of ${item.title}`} onClick={() => void copyOrSay(link, "the link").then((ok) => ok && useWorkspace.getState().toast("Copied the link"))} />}
-          {link && <IconButton size="sm" icon="external" label={`Open ${item.title} on the web`} onClick={() => void openUrl(link).catch(said("Could not open the page"))} />}
-          <IconButton size="sm" icon="undo" label={`Take back ${item.title}`} onClick={() => onTakeBack(item)} />
+          {link && <IconButton size="sm" icon="link" label={`Copy the link of ${item.title}`} title="Copy the link" onClick={() => copyLink(link)} />}
+          <IconButton
+            size="sm"
+            icon="more"
+            label={`More for ${item.title}`}
+            title="More"
+            aria-haspopup="menu"
+            onClick={(event) => {
+              const { left, bottom } = event.currentTarget.getBoundingClientRect();
+              onMore({ id: item.id, x: left, y: bottom + 4 });
+            }}
+          />
         </>
       }
     />
@@ -64,6 +80,8 @@ export function PublishedView() {
   const [problem, setProblem] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
   const [leaving, setLeaving] = useState<PublishedNow | null>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const onMore = useCallback((at: MenuAt) => setMenu(at), []);
 
   useEffect(() => {
     let here = true;
@@ -86,9 +104,26 @@ export function PublishedView() {
     rows,
     main: true,
     onOpen: (id) => openItem(byId.get(id)!),
+    onMenu: (id, at) => setMenu({ id, ...at }),
     actions: { trash: ([id]) => id && setLeaving(byId.get(id) ?? null) },
     textOf: (id) => byId.get(id)?.title ?? "",
   });
+
+  const asked = menu ? byId.get(menu.id) : undefined;
+  const itemsOf = (item: PublishedNow): MenuEntry[] => {
+    const link = addressOf(published!, item);
+    return [
+      { label: "What is on the web…", icon: icon(ICONS[item.kind]), hint: "Enter", onSelect: () => openItem(item) },
+      ...(link
+        ? [
+            { label: "Open on the web", icon: icon("external"), onSelect: () => void openUrl(link).catch(said("Could not open the page")) },
+            { label: "Copy the link", icon: icon("link"), onSelect: () => copyLink(link) },
+          ]
+        : []),
+      "divider",
+      { label: "Take back…", icon: icon("undo"), hint: "Del", danger: true, onSelect: () => setLeaving(item) },
+    ];
+  };
 
   return (
     <ViewFrame title="Published" count={items.length || undefined}>
@@ -108,11 +143,12 @@ export function PublishedView() {
           </p>
           <RowList label="Published" keys={keys}>
             {items.map((item) => (
-              <ItemRow key={item.id} item={item} link={addressOf(published, item)} onTakeBack={setLeaving} />
+              <ItemRow key={item.id} item={item} link={addressOf(published, item)} onMore={onMore} />
             ))}
           </RowList>
         </>
       )}
+      {menu && asked && <PointMenu x={menu.x} y={menu.y} label={`More for ${asked.title}`} items={itemsOf(asked)} onClose={() => setMenu(null)} />}
       {leaving && <TakeBack item={leaving} publicly={published?.site?.public ?? false} onClose={() => setLeaving(null)} />}
     </ViewFrame>
   );

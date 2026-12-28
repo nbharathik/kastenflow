@@ -21,7 +21,9 @@ import { applyView, columnsOf, filterView, notesWith, type Column } from "../../
 import { strays } from "../../save-value";
 import { withRevealed } from "../../use-membership";
 import { useListPeek } from "../../../peek/order";
+import { openBeside } from "../beside";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
+import type { RowApi } from "../list/use-page-list";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
 import { shownDefs } from "../shown";
 import { useSchemaTools } from "../table/schema-tools";
@@ -244,7 +246,17 @@ export function Board(props: ViewProps & { def: PropDef }) {
     });
   });
 
-  const shared = useMemo<BoardShared>(() => ({ keys, press, redrawn, still: () => root.current?.hasAttribute("data-dropping") === true }), [keys, press, redrawn]);
+  const api = useMemo<RowApi>(
+    () => ({
+      beside(path) {
+        keys.goTo(path);
+        openBeside(path);
+      },
+      menu: (path, at) => keys.options.onMenu?.(path, at),
+    }),
+    [keys],
+  );
+  const shared = useMemo<BoardShared>(() => ({ keys, api, press, redrawn, still: () => root.current?.hasAttribute("data-dropping") === true }), [keys, api, press, redrawn]);
   const change = useCallback((next: TagView) => latest.current.props.onChange(next), []);
   const menu = useMemo(() => columnMenu(view, schema, def.key, change), [view, schema, def.key, change]);
   // The field for new pages as a column sees it while it is open in another one: typing there redraws one column.
@@ -275,7 +287,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
           Alt with ← or → moves the card to the column before or after, with ↑ or ↓ one place in its own.
         </p>
         <Foot keys={keys} notes={notes} properties={properties} asked={asked} takeOut={takeOut} />
-        {menuAt && <PageRowMenu at={menuAt} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />}
+        {menuAt && <PageRowMenu at={menuAt} keys={keys} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />}
       </div>
     </BoardContext.Provider>
   );

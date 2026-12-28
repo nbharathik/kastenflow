@@ -44,17 +44,9 @@
   margin-left: auto;
   border-radius: var(--radius-xs);
   color: var(--color-muted);
-  opacity: 0;
   transition:
-    opacity var(--motion-fast),
     background-color var(--motion-fast),
     color var(--motion-fast);
-
-  .kasten-table-cell:hover &,
-  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
-  &:focus-visible {
-    opacity: 1;
-  }
 
   &:hover {
     background: var(--color-hover);
