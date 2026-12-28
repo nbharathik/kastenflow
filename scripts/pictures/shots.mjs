@@ -16,10 +16,11 @@ const find = async (page, words) => {
   await page.waitForTimeout(700);
   await page.keyboard.press("Enter");
 };
+/** Without the ring that shows where the keyboard is. */
+const noRing = (page) => page.evaluate(() => document.activeElement?.blur());
 const boardReady = async (page) => {
   await page.locator(".react-flow").waitFor();
-  // Without the ring that shows where the keyboard is.
-  await page.evaluate(() => document.activeElement?.blur());
+  await noRing(page);
   await page.waitForTimeout(1000);
 };
 
@@ -90,6 +91,7 @@ export const SHOTS = [
     then: async (page) => {
       await find(page, "zettelkasten-primer");
       await page.waitForTimeout(4000);
+      await noRing(page);
     },
   }),
   site("references", { view: "references" }),
@@ -112,7 +114,7 @@ export const SHOTS = [
       await page.keyboard.press("Enter");
       await page.waitForTimeout(500);
       // Without the name of the colour that has the keyboard.
-      await page.evaluate(() => document.activeElement?.blur());
+      await noRing(page);
     },
   }),
   docs("import", { view: "home" }, {
