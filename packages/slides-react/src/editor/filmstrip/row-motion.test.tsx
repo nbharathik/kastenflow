@@ -1,4 +1,4 @@
-import { act, cleanup } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ROW, setup } from "./list-support.tsx";
@@ -113,6 +113,17 @@ describe("the filmstrip", () => {
     strip.style.setProperty("--ks-base", "0ms");
     act(() => session.redo());
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("takes its places at once when it is made wider: taller rows would lie over each other on their way", async () => {
+    const { container, session } = await setup({ slides: 4 });
+    const height = () => container.querySelector<HTMLElement>(".ks-fs-list")!.style.getPropertyValue("--fs-row");
+    const before = height();
+    fireEvent.keyDown(screen.getByRole("separator"), { key: "ArrowRight", shiftKey: true });
+    expect(height()).not.toBe(before);
+    expect(animate).not.toHaveBeenCalled();
+    act(() => session.slides.move([idsOf(session)[0]!], 2));
+    expect(animate).toHaveBeenCalled();
   });
 
   it("stands still while the host's motion setting is off", async () => {

@@ -235,6 +235,8 @@
 .kasten-pane {
   container-type: inline-size;
   container-name: pane;
+  /* On its way it goes over the sidebar's place, which must not shine through. */
+  background: var(--color-bg);
 }
 /* Not while something in it is shown over the whole window: it would be the frame of that and clip it (`useOverWindow`). */
 .kasten-pane[data-over-window] {

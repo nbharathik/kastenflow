@@ -17,10 +17,13 @@ export interface Area {
 }
 
 export const POPUP = { width: 380, height: 560, minWidth: 320, minHeight: 320, maxWidth: 720, maxHeight: 1000 } as const;
-/** To the window's edges, and to the AI button. */
-export const GAP = 16;
+/** From the pop-up, and from the AI button, to the window's edges. */
+export const GAP = 12;
+/** How large the AI button is (ai-button.css), and what stays free between it and what stands over it. */
+export const BUTTON = 32;
+export const APART = 8;
 /** The AI button with the room round it. */
-export const OVER_BUTTON = GAP + 40 + 8;
+export const OVER_BUTTON = GAP + BUTTON + APART;
 /** The tabs and the pane's row stay free. */
 export const UNDER_BARS = 84;
 /** Narrower than this, the pop-up has the whole width, from the bottom. */

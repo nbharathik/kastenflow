@@ -8,7 +8,7 @@ import type { DockName, EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
 import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
-import { usePassage } from "../chrome/usePassage.ts";
+import { useFromEdge, usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import "./dock.css";
 
@@ -44,7 +44,7 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
   const Notes = session.host.notesPanel;
   // Notes asked for where the host keeps none: nothing to show.
   const wanted = dock === "notes" && !Notes ? null : dock;
-  const { drawn: shown, going } = usePassage(aside, wanted, "16px 0");
+  const { drawn: shown, going } = usePassage(aside, wanted, useFromEdge(useUiValue(ui, (state) => state.panel !== null)));
 
 
   if (shown === null) return null;

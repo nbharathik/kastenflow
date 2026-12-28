@@ -364,10 +364,6 @@ button.kit-legend-item[aria-pressed="false"] { opacity: 0.45; text-decoration: l
 
 @media (prefers-reduced-motion: no-preference) {
   .kit-card, .kit-btn, .kit-gallery-img { transition: border-color var(--motion-base) var(--ease-standard), background var(--motion-fast) var(--ease-standard); }
-  .kit-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: kit-draw 600ms var(--ease-standard) forwards; }
-  .kit-bar { transform-origin: bottom; animation: kit-grow 400ms var(--ease-standard) both; transform-box: fill-box; }
-  @keyframes kit-draw { to { stroke-dashoffset: 0; } }
-  @keyframes kit-grow { from { transform: scaleY(0); } }
 }
 
 /* ---- print ---- */

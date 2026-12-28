@@ -8,6 +8,7 @@ import { memo, type KeyboardEvent, type MouseEvent, type ReactNode } from "react
 
 import { dayFrom, isDay } from "../../lib/dates";
 import type { TaskRow } from "../../lib/vault/types";
+import { showOpenMenu } from "../../shell/open-menu";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { StatusButton } from "../../ui/StatusMark";
@@ -83,6 +84,7 @@ function Line({ id, kind, path, label, mark, at, words, meta, span, tone, done, 
       data-task={kind === "task" ? "" : undefined}
       data-flip={kind === "note" || kind === "task" ? id : undefined}
       data-opens={path}
+      onContextMenu={(event) => showOpenMenu(event, path)}
       draggable={carry !== undefined}
       onDragStart={carry && ((event) => actions.dragStart(carry, event))}
       onDragEnd={carry && actions.dragEnd}

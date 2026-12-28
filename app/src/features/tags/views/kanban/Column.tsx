@@ -94,7 +94,7 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
           <Menu label={`More for ${label}`} items={menu} buttonClass="ui-icon-btn is-sm">
             <Icon name="more" className="size-[15px]" />
           </Menu>
-          {takes && <IconButton icon="plus" size="sm" label={`New in ${label}`} onClick={() => onNew(key)} />}
+          {takes && <IconButton icon="plus" size="sm" label={`New page in ${label}`} title="New page" onClick={() => onNew(key)} />}
         </span>
       </div>
       <div ref={list} role="presentation" className="kasten-kanban-cards" data-cards data-keep-scroll={`column ${key}`}>
@@ -110,7 +110,7 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
         )}
         {takes && (
           <div className="kasten-kanban-foot" data-foot="" role="presentation">
-            <NewLine head={key} group={label} typing={typing} keys={keys} onOpen={onNew} />
+            <NewLine head={key} group={label} typing={typing} keys={keys} />
           </div>
         )}
       </div>

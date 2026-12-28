@@ -1,11 +1,13 @@
-// The last line of a group: type the next one, then Enter. A day at the end
-// of the words shows as a chip before it is saved.
+// The line at the end of a group: type the next one, then Enter. The "+" in the
+// group's header opens it, and left empty it goes again. A day at the end of
+// the words shows as a chip before it is saved.
 
 import { useEffect, useRef } from "react";
 
 import { soonDay } from "../../lib/dates";
 import { readTodoLine } from "../../lib/todo-line";
 import { Icon } from "../../ui/Icon";
+import { leftEmpty } from "../../ui/last-input";
 import { Said } from "../../ui/Said";
 import { usePrefs } from "../workspace/prefs";
 import { useUnsent } from "../workspace/unsent";
@@ -20,12 +22,17 @@ interface Props {
   wanted: number;
   /** The cursor has come. */
   onHere(): void;
-  /** Escape, or ↑: back to the list. */
-  onLeave(): void;
+  /** Left: by Escape or ↑, `back` to the list, or for something else with nothing written. */
+  onLeave(back: boolean): void;
+  /** What it is called among the rows of its list, with which it glides. */
+  flip?: string;
 }
 
-export function AddTask({ name, to, today, wanted, onHere, onLeave }: Props) {
-  const [text, setText] = useUnsent(`task ${to.path ?? to.project ?? to.day ?? to.status ?? ""} ${name}`);
+/** Under which name the words of a group's line are kept. */
+export const lineName = (name: string, to: AddTo): string => `task ${to.path ?? to.project ?? to.day ?? to.status ?? ""} ${name}`;
+
+export function AddTask({ name, to, today, wanted, onHere, onLeave, flip }: Props) {
+  const [text, setText] = useUnsent(lineName(name, to));
   const input = useRef<HTMLInputElement>(null);
   const weekStart = usePrefs((s) => s.weekStart);
   const line = readTodoLine(text, { weekStart });
@@ -39,6 +46,7 @@ export function AddTask({ name, to, today, wanted, onHere, onLeave }: Props) {
   return (
     <form
       className="kasten-tasks-add"
+      data-flip={flip}
       onSubmit={(event) => {
         event.preventDefault();
         if (!line.text) return;
@@ -56,11 +64,13 @@ export function AddTask({ name, to, today, wanted, onHere, onLeave }: Props) {
         placeholder="Type the next one, then Enter"
         aria-label={name ? `Add a to-do in ${name}` : "Add a to-do"}
         onChange={(event) => setText(event.target.value)}
+        onFocus={onHere}
+        onBlur={(event) => leftEmpty(event.currentTarget, () => onLeave(false))}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || !(event.key === "Escape" || (event.key === "ArrowUp" && !text))) return;
           event.preventDefault();
           event.stopPropagation();
-          onLeave();
+          onLeave(true);
         }}
       />
       {day && (

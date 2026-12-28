@@ -54,6 +54,9 @@ function seenAt(el: HTMLElement, look: Look): Look {
   return { ...look, rect: new DOMRect(left + e, top + f, width * a, height * a), zoom: look.zoom * a };
 }
 
+/** A box of the size of `was` about the middle of `now`. */
+const about = (now: DOMRect, was: DOMRect): DOMRect => new DOMRect(now.left + (now.width - was.width) / 2, now.top + (now.height - was.height) / 2, was.width, was.height);
+
 /** The last glide of each stage. */
 const latest = new WeakMap<HTMLElement, Animation>();
 
@@ -71,15 +74,17 @@ function glideFrom(area: HTMLElement, el: HTMLElement, was: DOMRect, now: DOMRec
     { transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${scale})` },
     { transformOrigin: "0 0", transform: "translate(0px, 0px) scale(1)" },
   ];
-  // Seen larger than it will be, the page must not call for scroll bars it does not need when it has arrived: they would take room from it.
+  // Seen larger than it will be, the page must not call for scroll bars it does not need when it has arrived: they would take room from it. To
+  // the sides it is not cut off either: what comes there goes over it (chrome/usePassage.ts).
   const fits = area.scrollWidth <= area.clientWidth && area.scrollHeight <= area.clientHeight;
   const glide = play(el, frames, { duration, easing: EASE });
-  area.style.overflow = glide && fits ? "hidden" : "";
+  const spread = (on: boolean) => Object.assign(area.style, { overflow: on ? "visible" : "", clipPath: on ? "inset(0 -100vw)" : "" });
+  spread(glide !== null && fits);
   if (!glide) return null;
   latest.set(area, glide);
   // One that was turned round leaves the stage to the next.
   const free = () => {
-    if (latest.get(area) === glide) area.style.overflow = "";
+    if (latest.get(area) === glide) spread(false);
   };
   glide.finished.then(free, free);
   return glide;
@@ -128,15 +133,17 @@ export function useStageZoom({ stage, page, ui, zoom, request, room, beside }: O
     // The first drawing, and a "fit" that follows the window, have nothing to glide from.
     if (!before) return;
     if (before.request === request) {
-      if (performance.now() - moved.current.at < SOON) running.current = glideFrom(area, el, before.rect, rect);
+      // A panel of the window opens or closes, and moves the slide's room itself (`data-gliding`): only the size is left to change, about its middle.
+      const from = area.closest("[data-gliding]") ? about(rect, before.rect) : performance.now() - moved.current.at < SOON ? before.rect : null;
+      if (from) running.current = glideFrom(area, el, from, rect);
       return;
     }
     const how = ui.takeZoomIntent();
     const space = area.getBoundingClientRect();
-    const about = how.about ?? { x: space.left + space.width / 2, y: space.top + space.height / 2 };
-    // The place on the slide that was under `about` stays under it (or goes to `to`, when it is carried): the stage scrolls by what the new size moved it.
-    const slide = { x: (about.x - before.rect.left) / before.zoom, y: (about.y - before.rect.top) / before.zoom };
-    const { dx, dy } = scrollFor(rect, how.to ?? about, slide, zoom);
+    const place = how.about ?? { x: space.left + space.width / 2, y: space.top + space.height / 2 };
+    // The place on the slide that was under `place` stays under it (or goes to `to`, when it is carried): the stage scrolls by what the new size moved it.
+    const slide = { x: (place.x - before.rect.left) / before.zoom, y: (place.y - before.rect.top) / before.zoom };
+    const { dx, dy } = scrollFor(rect, how.to ?? place, slide, zoom);
     area.scrollLeft += dx;
     area.scrollTop += dy;
     const after = el.getBoundingClientRect();

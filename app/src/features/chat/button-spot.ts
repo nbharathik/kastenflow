@@ -8,13 +8,11 @@
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
+import { APART, BUTTON as SIZE, GAP as EDGE } from "./popup-place";
 
 /** Not the copy of a bar that is fading out: its place is free. */
 const IN_THE_CORNER = ".ui-pickbar:not([data-ghost]), .kasten-graph-foot > *, .kasten-ai-panels .kasten-chat-composer, [data-corner-bar]";
 export const CORNER_CHANGED = "kasten-corner";
-const SIZE = 40;
-const EDGE = 16;
-const APART = 8;
 
 interface Box {
   left: number;

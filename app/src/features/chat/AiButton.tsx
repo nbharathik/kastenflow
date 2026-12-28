@@ -3,8 +3,8 @@
 // finished or need you, and for a moment what the answer that just came
 // begins with. It steps aside where it would be in the way: in a deck and in
 // front of the Chat view, which have the chat in them, beside a chat at the
-// side, over a web page, while something is presented and in focus mode; and it moves up over
-// a bar that stands in its corner.
+// side or a page's own AI panel, over a web page, while something is presented and in focus mode;
+// and it moves up over a bar that stands in its corner.
 
 import "../pages/editor/styles/tokens.css";
 import "./ai-button.css";
@@ -22,6 +22,7 @@ import { foldChat } from "./focus";
 import { openChat, useFrame } from "./frame";
 import { activePlace } from "./open-pages";
 import { usePanelPrefs } from "./panel-prefs";
+import { usePanels } from "./panels/state";
 import { useButtonSpot } from "./button-spot";
 import { useUnread } from "./unread";
 import { useWebInView } from "../browser/web-in-view";
@@ -87,9 +88,11 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
   const presenting = useShowing((s) => s.count > 0);
   const view = useWorkspace((s) => activePlace(s)?.view);
   const deck = useWorkspace((s) => activePlace(s)?.view === "slides" && Boolean(activePlace(s)?.path));
+  // A page's own AI panel has its box right there.
+  const panel = usePanels((s) => s.list.length > 0);
   const { badge, describe } = useChatBackground();
   const [ready, seen] = useReady(open);
-  const away = focusMode || presenting || view === "chat" || (open ? fills : deck);
+  const away = focusMode || presenting || view === "chat" || (open ? fills : deck || panel);
   const up = useButtonSpot(!away);
   if (away || room === undefined) return null;
   const corner = (
@@ -126,7 +129,7 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
           else openChat();
         }}
       >
-        <Icon name={open ? "chevron-down" : "sparkle"} className="size-5" />
+        <Icon name={open ? "chevron-down" : "sparkle"} className="size-4" />
         {badge && !open && (
           <span className="ui-icon-badge" data-kind={badge.kind} aria-hidden="true">
             {badge.kind === "count" ? (badge.count > 9 ? "9+" : badge.count) : null}

@@ -10,7 +10,10 @@
 // piece; one that became wider or narrower is looked into, so that a column
 // in the middle moves half as far as the edge, and what is at the right of a
 // row not at all. `data-glide="still"` keeps a part out of it (a browser
-// tab's native view follows its place on the page).
+// tab's native view follows its place on the page). `data-glide="share"` is
+// for a grid whose columns share its width (the calendar's days): moved, they
+// would jump to their new width and leave an empty strip, so its width really
+// changes step by step, and with it that of every column.
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
@@ -27,13 +30,23 @@ const MOST_SEEN = 700;
 const MOST_MOVED = 160;
 /** These move as they are, whatever became of their width. */
 const WHOLE = ".ProseMirror, svg, canvas, button, input, textarea, iframe, video, img, table, [data-glide='whole']";
+/** These change their width on the way. */
+const SHARES = "[data-glide='share']";
 
 /** A window of its own over what is beside it: what is in it goes with its left edge, and it is as wide as it was until all stands. */
 const OWN_EDGE = /auto|scroll|hidden|clip/;
 /** What is lower than this and cuts off its text (a name in a row) is not held as wide as it was. */
 const LOWEST_HELD = 60;
-/** Boxes that are held as well though they cut off nothing: their ground is seen. */
+/** Boxes that are held as well though they are low: their ground is seen from edge to edge. */
 const GROUND = ".kasten-pane, .kasten-tabs, .kasten-page-cover";
+
+/** Whether a box draws something itself: with only what is in it moved, its ground and its edge would be seen to jump. */
+const draws = (style: CSSStyleDeclaration): boolean =>
+  !/^(|none|transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor) ||
+  !/^(|none)$/.test(style.backgroundImage) ||
+  !/^(|none)$/.test(style.boxShadow) ||
+  parseFloat(style.borderLeftWidth) > 0 ||
+  parseFloat(style.borderRightWidth) > 0;
 
 interface Edges {
   left: number;
@@ -58,7 +71,7 @@ export function places(box: Element): Places {
       }
       if (at.bottom < 0 || at.top > bottom) continue;
       found.set(el, { left: at.left, right: at.right, top: at.top });
-      if (!el.matches(WHOLE)) queue.push(el);
+      if (!el.matches(`${WHOLE}, ${SHARES}`)) queue.push(el);
     }
   }
   return found;
@@ -102,15 +115,18 @@ function endGlides(box: Element): void {
 }
 
 /** What is held as wide as it was, with its own styles. */
-const held = new Map<HTMLElement, { margin: string; padding: string }>();
+const held = new Map<HTMLElement, { margin: string; padding: string; width: string }>();
+
+function letOne(el: HTMLElement): void {
+  const own = held.get(el)!;
+  el.style.marginRight = own.margin;
+  el.style.paddingRight = own.padding;
+  el.style.width = own.width;
+  held.delete(el);
+}
 
 function letGo(box: Element): void {
-  for (const [el, own] of held) {
-    if (!box.contains(el)) continue;
-    el.style.marginRight = own.margin;
-    el.style.paddingRight = own.padding;
-    held.delete(el);
-  }
+  for (const el of [...held.keys()]) if (box.contains(el)) letOne(el);
 }
 
 /** Keeps boxes that became narrower and cut off what goes over their edge as wide as they were seen, so that no empty strip shows before
@@ -120,19 +136,16 @@ function hold(boxes: { el: HTMLElement; by: number }[]): void {
     const { paddingLeft, paddingRight } = getComputedStyle(el);
     return el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
   };
-  const own = boxes.map(({ el, by }) => ({ el, by, width: inner(el), margin: parseFloat(getComputedStyle(el).marginRight) || 0, padding: parseFloat(getComputedStyle(el).paddingRight) || 0 }));
+  const own = boxes.map(({ el, by }) => ({ el, by, outer: el.offsetWidth, width: inner(el), margin: parseFloat(getComputedStyle(el).marginRight) || 0, padding: parseFloat(getComputedStyle(el).paddingRight) || 0 }));
   for (const { el, by, margin, padding } of own) {
-    held.set(el, { margin: el.style.marginRight, padding: el.style.paddingRight });
+    held.set(el, { margin: el.style.marginRight, padding: el.style.paddingRight, width: el.style.width });
     el.style.marginRight = `${margin - by}px`;
     el.style.paddingRight = `${padding + by}px`;
   }
-  // One whose width is set some other way would lay out its content anew: not that one.
-  for (const { el } of own.filter(({ el, width }) => Math.abs(inner(el) - width) > 1)) {
-    const was = held.get(el)!;
-    el.style.marginRight = was.margin;
-    el.style.paddingRight = was.padding;
-    held.delete(el);
-  }
+  // A panel has its width from its own styles: that is made wider too. Any other box would lay out its content anew: not that one.
+  const other = () => own.filter(({ el, width }) => Math.abs(inner(el) - width) > 1);
+  for (const { el, by, outer } of other()) el.style.width = `${outer + by}px`;
+  for (const { el } of other()) letOne(el);
 }
 
 /** Whether what is in `el` can go to another line when there is less room. */
@@ -144,6 +157,8 @@ const wraps = (el: Element): boolean => {
 interface Move {
   el: Element;
   dx: number;
+  /** How much wider it was: its width changes on the way. */
+  wider?: number;
   /** It stands in another line now: it fades in there, for it would cross the others on its way. */
   anew?: true;
 }
@@ -174,10 +189,17 @@ function moves(box: Element, before: Places): { found: Move[]; wide: { el: HTMLE
         continue;
       }
       const same = Math.abs(left - right) < 1;
+      if (!same && el.matches(SHARES)) {
+        if (found.length === MOST_MOVED) return null;
+        found.push({ el, dx: left - by, wider: right - left });
+        continue;
+      }
       let dx = left;
       if (!same && !el.matches(WHOLE) && (el.firstElementChild || el.matches(GROUND))) {
-        // What scrolls cuts off what is in it, so it goes with its own edge, and what is in it comes the rest of the way.
-        const scrolls = el.matches(GROUND) || OWN_EDGE.test(getComputedStyle(el).overflowX);
+        // What scrolls cuts off what is in it, and what has a ground shows where it ends: it goes with its own edge, and what is in it
+        // comes the rest of the way.
+        const style = getComputedStyle(el);
+        const scrolls = el.matches(GROUND) || OWN_EDGE.test(style.overflowX) || draws(style);
         if (scrolls && right - left > 1 && (now.height > LOWEST_HELD || el.matches(GROUND))) wide.push({ el: el as HTMLElement, by: right - left });
         queue.push({ el, by: scrolls ? left : by });
         if (!scrolls) continue;
@@ -214,9 +236,11 @@ export function glideRoom(box: Element, before: Places, ms = ROOM_MS): void {
   const now = moves(box, before);
   if (!now) return;
   hold(now.wide);
-  for (const { el, dx, anew } of now.found) {
-    // Added to a place the part has by its own styles.
-    const glide = anew ? el.animate([{ opacity: 0 }, {}], { duration: ms, easing: EASE }) : el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration: ms, easing: EASE, composite: "add" });
+  for (const { el, dx, wider, anew } of now.found) {
+    // Added to a place, and a margin, the part has by its own styles.
+    const from: Keyframe = { translate: `${dx}px 0`, ...(wider !== undefined && { marginRight: `${-wider}px` }) };
+    const to: Keyframe = { translate: "0 0", ...(wider !== undefined && { marginRight: "0px" }) };
+    const glide = anew ? el.animate([{ opacity: 0 }, {}], { duration: ms, easing: EASE }) : el.animate([from, to], { duration: ms, easing: EASE, composite: "add" });
     running.set(el, glide);
     startEven(glide);
     glide.onfinish = () => running.get(el) === glide && running.delete(el);

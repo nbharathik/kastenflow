@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
 import { useTaskRows } from "../dashboard/task-rows";
@@ -92,15 +92,45 @@ describe("Tasks", () => {
     render(<Tasks />);
     await task("Fix the bike");
     const add = (group: string) => screen.getByRole("textbox", { name: `Add a to-do in ${group}` });
+    const start = (group: string) => fireEvent.click(screen.getByRole("button", { name: `New to-do in ${group}` }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    start("No day");
+    expect(document.activeElement).toBe(add("No day"));
     fireEvent.change(add("No day"), { target: { value: "Call the plumber tomorrow" } });
     expect(within(add("No day").closest("form")!).getByText("Tomorrow")).toBeTruthy();
     await act(async () => fireEvent.submit(add("No day").closest("form")!));
     await expect.poll(() => text(journalPath(TODAY))).toContain(`- [ ] Call the plumber @${dayFrom(1)}`);
 
     await filterBy("Where", "Seaside trip");
+    start("Today");
     fireEvent.change(add("Today"), { target: { value: "Buy sunscreen" } });
     await act(async () => fireEvent.submit(add("Today").closest("form")!));
     await expect.poll(() => text("projects/trip/_project.md")).toContain(`- [ ] Buy sunscreen @${TODAY}`);
+  });
+
+  it("opens one line to type in at a time, and only one with words in it stays", async () => {
+    render(<Tasks />);
+    await task("Fix the bike");
+    const lines = () => screen.queryAllByRole("textbox").map((el) => el.getAttribute("aria-label"));
+    const start = (group: string) => fireEvent.click(screen.getByRole("button", { name: `New to-do in ${group}` }));
+    start("Today");
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+    expect(lines()).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole("grid", { name: "Tasks" }));
+    start("Today");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Call Mara" } });
+    start("No day");
+    expect(lines()).toEqual(["Add a to-do in Today", "Add a to-do in No day"]);
+    // The window here never says that it has the focus.
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    act(() => screen.getByRole<HTMLInputElement>("textbox", { name: "Add a to-do in No day" }).blur());
+    focus.mockRestore();
+    expect(lines()).toEqual(["Add a to-do in Today"]);
+    // A folded group opens for it.
+    fireEvent.click(screen.getByRole("button", { name: /^No day/, expanded: true }));
+    start("No day");
+    expect(screen.getByRole("button", { name: /^No day/, expanded: true })).toBeTruthy();
+    expect(lines()).toHaveLength(2);
   });
 
   it("moves with the arrows and ticks with Space", async () => {

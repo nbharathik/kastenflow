@@ -1,5 +1,5 @@
-// The list of tasks in their groups, with a line to type the next one in at
-// the end of each. Only what is near the view is drawn.
+// The list of tasks in their groups. The "+" in a group's header opens a line
+// to type the next one in, at its end. Only what is near the view is drawn.
 
 import { useLayoutEffect, useMemo, type RefObject } from "react";
 
@@ -10,17 +10,20 @@ import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
 import { StatusMark } from "../../ui/StatusMark";
 import type { ListKeys } from "../../ui/useListKeys";
+import { hasUnsent } from "../workspace/unsent";
 import type { AddTo } from "./add";
-import { AddTask } from "./AddTask";
+import { AddTask, lineName } from "./AddTask";
 import type { TaskEntry } from "./entries";
 import { LATE, type Grouping, type TaskGroup } from "./filters";
 import { HEAD, heightOf, useGroupWindow } from "./group-window";
 import { TaskLine } from "./TaskLine";
 
-/** Where the cursor is wanted, for a new one: a group, and a number that is new each time. */
+/** The group whose line is open, for a new one, and a number that is new each time it is asked for. */
 export interface Wanted {
   group: string;
   n: number;
+  /** The cursor has come to it. */
+  here?: boolean;
 }
 
 interface Props {
@@ -41,20 +44,27 @@ interface Props {
   projectOf(where: string): string | null;
   onTick(ids: string[]): void;
   onNew(group: string): void;
-  onHere(): void;
+  /** The cursor is in the line of a group; and it has left it, `back` to the list. */
+  onHere(group: string): void;
+  onLeave(back: boolean): void;
   /** Moves what is overdue to today. */
   onToday(): void;
 }
 
-export function TaskList({ keys, scroller, groups, ids, folded, adds, entries, by, today, still, wanted, projectOf, onTick, onNew, onHere, onToday }: Props) {
+export function TaskList({ keys, scroller, groups, ids, folded, adds, entries, by, today, still, wanted, projectOf, onTick, onNew, onHere, onLeave, onToday }: Props) {
   const head = by === "none" ? 0 : HEAD;
-  const heights = useMemo(() => groups.map((group) => heightOf(group, head, folded.has(group.key), adds.has(group.key))), [groups, head, folded, adds]);
+  // The line to type in is there where it was asked for, where words wait in it, and where there is nothing else yet.
+  const lined = useMemo(() => {
+    const open = ({ key, label, items }: TaskGroup, to: AddTo) => by === "none" || items.length === 0 || wanted?.group === key || hasUnsent(lineName(label, to));
+    return new Set(groups.filter((group) => adds.has(group.key) && open(group, adds.get(group.key)!)).map((group) => group.key));
+  }, [groups, adds, by, wanted]);
+  const heights = useMemo(() => groups.map((group) => heightOf(group, head, folded.has(group.key), lined.has(group.key))), [groups, head, folded, lined]);
   const drawn = useGroupWindow(scroller, keys, heights, head);
   // The group a new one was asked for is drawn, wherever the list is scrolled to.
   const asked = wanted ? groups.findIndex((group) => group.key === wanted.group) : -1;
   const { toEnd } = drawn;
   useLayoutEffect(() => {
-    if (asked >= 0 && wanted) toEnd(asked);
+    if (asked >= 0 && !wanted?.here) toEnd(asked);
   }, [wanted, asked, toEnd]);
   const line = (id: string) => {
     const entry = entries.get(id);
@@ -63,7 +73,8 @@ export function TaskList({ keys, scroller, groups, ids, folded, adds, entries, b
   const draw = (group: TaskGroup) => {
     const to = adds.get(group.key);
     const rows = <RowWindow ids={ids.get(group.key) ?? []}>{line}</RowWindow>;
-    const add = to && <AddTask key="add" name={group.label} to={to} today={today} wanted={wanted?.group === group.key ? wanted.n : 0} onHere={onHere} onLeave={keys.focus} />;
+    const asks = wanted?.group === group.key && !wanted.here;
+    const add = to && lined.has(group.key) && <AddTask key="add" name={group.label} to={to} today={today} wanted={asks ? wanted.n : 0} onHere={() => onHere(group.key)} onLeave={onLeave} flip={`add ${group.key}`} />;
     if (by === "none") {
       return (
         <div key={group.key}>

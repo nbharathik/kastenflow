@@ -141,8 +141,8 @@ write in it.
 A task is a to-do in any page, or a page of its own tagged `#task`. **Tasks** (`G` and then
 `T`) shows them all under **Today**, **Upcoming**, **All**, **By project** and **Done**.
 
-- **Add one:** press `C` and type on the last line of a group. It goes to that day, project
-  or page.
+- **Add one:** press `C`, or the **+** in a group's header, and type in the line that opens.
+  It goes to that day, project or page.
 - **Tick one:** `Space`. `→` shows the task beside the list.
 - **Change several:** pick them with `X`, then `S` for the status or `D` for the day. `M`
   moves and `T` tags those that are pages of their own. One **Undo** takes it all back.

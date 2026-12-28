@@ -6,6 +6,7 @@
 import { memo, type CSSProperties, type DragEvent } from "react";
 
 import { dayFrom } from "../../lib/dates";
+import { showOpenMenu } from "../../shell/open-menu";
 import type { Swatch } from "../panel/properties/schemas";
 import { iconOf, titleOf } from "../workspace/names";
 import { toneStyle, useCalendarActions } from "./actions";
@@ -91,6 +92,7 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}
       style={style}
       data-opens={range.path}
+      onContextMenu={(event) => showOpenMenu(event, range.path)}
       onClick={(event) => actions.open(range.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(range.path, "tab")}

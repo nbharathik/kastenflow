@@ -330,6 +330,15 @@ describe("the pop-up", () => {
     act(() => usePanels.getState().clear());
   });
 
+  it("leaves the round button out while a page's own AI panel is open", async () => {
+    await openTwoPages();
+    await screen.findByRole("button", { name: chatButton });
+    act(() => void openAiPanel({ path: "library/plan.md" }));
+    expect(screen.queryByRole("button", { name: chatButton })).toBeNull();
+    act(() => usePanels.getState().clear());
+    expect(screen.getByRole("button", { name: chatButton })).toBeTruthy();
+  });
+
   it("leads the keyboard to setting up an AI when the list of them turns out empty", async () => {
     await openTwoPages();
     resetChat(scriptedChat([]));

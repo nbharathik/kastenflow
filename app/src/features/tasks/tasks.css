@@ -62,6 +62,8 @@
   position: relative;
   min-width: 0;
   flex: 1;
+  /* The last row can be scrolled clear of the AI button. */
+  padding-bottom: 52px;
   overflow-y: auto;
   /* Its headers stick over its rows, and under the page beside. */
   isolation: isolate;
@@ -100,14 +102,6 @@
 
 .kasten-tasks-add input::placeholder {
   color: var(--color-muted);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-
-.kasten-tasks-add:focus-within input::placeholder,
-.kasten-tasks-scroll > .kasten-tasks-add input::placeholder,
-.ui-group:last-child > .kasten-tasks-add input::placeholder {
-  opacity: 1;
 }
 
 .kasten-tasks-add:focus-within {

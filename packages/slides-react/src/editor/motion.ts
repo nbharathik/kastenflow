@@ -94,12 +94,13 @@ export function play(node: Element, keyframes: Keyframe[], options: KeyframeAnim
 const passing = new WeakMap<Element, Animation>();
 
 /**
- * Lets `node` come in from `side` (a `translate`, such as `12px 0`) or go out to it, with a fade. Asked again half-way, it turns round
+ * Lets `node` come in from `side` (a `translate`) or go out to it. By its whole width (`100% 0`) it slides over the edge of its room, which
+ * cuts it off meanwhile (`data-passing`); from a little beside its place (`12px 0`) it fades as well. Asked again half-way, it turns round
  * from where it is seen. Gone, it stays unseen until it is taken off the page. Answers null when nothing moves.
  */
 export function pass(node: HTMLElement, coming: boolean, side: string): Animation | null {
   const under = passing.get(node);
-  const away = { opacity: 0, translate: side };
+  const away = { opacity: side.includes("%") && motionOn() ? 1 : 0, translate: side };
   const here = { opacity: 1, translate: "0 0" };
   let from: Keyframe = coming ? away : here;
   if (under) {
@@ -113,7 +114,13 @@ export function pass(node: HTMLElement, coming: boolean, side: string): Animatio
     return null;
   }
   passing.set(node, passage);
-  const over = () => void (passing.get(node) === passage && coming && passing.delete(node));
+  const room = node.parentElement;
+  room?.toggleAttribute("data-passing", true);
+  const over = () => {
+    if (passing.get(node) !== passage) return;
+    room?.removeAttribute("data-passing");
+    if (coming) passing.delete(node);
+  };
   passage.finished.then(over, over);
   return passage;
 }

@@ -73,6 +73,10 @@
 .ks-center > .ks-notes-line {
   border-top: 1px solid var(--ks-line);
   background: var(--ks-canvas);
+  /* Its ground goes on to the edge of the slide's room, which is further to the right while a panel comes over it. */
+  box-shadow:
+    16vw 0 0 var(--ks-canvas),
+    32vw 0 0 var(--ks-canvas);
 }
 .ks-btn.ks-notes-line:hover {
   background: var(--ks-hover);

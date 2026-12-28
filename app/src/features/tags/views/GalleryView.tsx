@@ -62,7 +62,7 @@ function Cards(props: ViewProps) {
     [root, box],
   );
 
-  /** The cards after a group's pages: those on their way, and the one that makes a page. */
+  /** The cards after a group's pages: those on their way, and the one that makes a page. In a group it comes with the "+" of its header. */
   const after = (head: string, group?: string): ReactNode[] => [
     ...typing.waiting
       .filter((line) => line.head === head)
@@ -73,18 +73,22 @@ function Cards(props: ViewProps) {
           </span>
         </div>
       )),
-    <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-card is-new">
-      <span role="gridcell" className="kasten-card-new">
-        {typing.at === head ? (
-          <NewField head={head} group={group} typing={typing} keys={keys} />
-        ) : (
-          <button type="button" aria-label={group ? `New page in ${group}` : "New page"} onClick={() => list.newIn(head)}>
-            <Icon name="plus" className="size-4" />
-            New
-          </button>
-        )}
-      </span>
-    </div>,
+    ...(group !== undefined && typing.at !== head
+      ? []
+      : [
+          <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-card is-new">
+            <span role="gridcell" className="kasten-card-new">
+              {typing.at === head ? (
+                <NewField head={head} group={group} typing={typing} keys={keys} />
+              ) : (
+                <button type="button" aria-label="New page" onClick={() => list.newIn(head)}>
+                  <Icon name="plus" className="size-4" />
+                  New
+                </button>
+              )}
+            </span>
+          </div>,
+        ]),
   ];
   const cards = (ids: readonly string[], more: ReactNode[]) => (
     <CardWindow ids={ids} keys={keys} columns={columns} height={shape.height} after={more}>

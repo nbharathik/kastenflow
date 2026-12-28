@@ -1,11 +1,13 @@
 // The last line of a list, or the last card of a gallery: "New", which turns
-// into a field. Enter makes the page and the field stays, empty, for the next
+// into a field. In a group the "+" of its header opens the field, and there is
+// no line before. Enter makes the page and the field stays, empty, for the next
 // one; Esc closes it. Above it stand the pages typed that are not there yet.
 
 import { useEffect, useRef, type ClipboardEvent } from "react";
 
 import { Icon } from "../../../../ui/Icon";
 import { IconButton } from "../../../../ui/Button";
+import { leftEmpty } from "../../../../ui/last-input";
 import type { ListKeys } from "../../../../ui/useListKeys";
 import { titlesIn, type Typing, type Waiting } from "./use-typing";
 
@@ -58,8 +60,7 @@ export function NewField({ head, group, typing, keys }: FieldProps) {
           keys.focus();
         }
       }}
-      // Another window in front is no reason to close it.
-      onBlur={() => !text.trim() && document.hasFocus() && typing.close(true)}
+      onBlur={(event) => leftEmpty(event.currentTarget, () => typing.close(true))}
     />
   );
 }
@@ -83,14 +84,15 @@ export function WaitingWords({ line, typing }: { line: Waiting; typing: Typing }
 }
 
 interface NewLineProps extends FieldProps {
-  onOpen(head: string): void;
+  /** Opens the field from "New". Without it the field shows only where it was asked for, by the "+" of its group. */
+  onOpen?(head: string): void;
   /** It slides with the rows of its list. Not on a board, which takes everything that slides for a card. */
   glides?: boolean;
 }
 
 /** The list's own: the lines on their way, then "New". */
 export function NewLine({ onOpen, glides = false, ...field }: NewLineProps) {
-  const { head, group, typing } = field;
+  const { head, typing } = field;
   return (
     <>
       {typing.waiting
@@ -103,21 +105,23 @@ export function NewLine({ onOpen, glides = false, ...field }: NewLineProps) {
             </span>
           </div>
         ))}
-      <div role="row" data-new="" data-flip={glides ? `new ${head}` : undefined} className="kasten-newline">
-        <span role="gridcell" className="kasten-newline-cell">
-          {typing.at === head ? (
-            <>
-              <Icon name="plus" className="size-4" />
-              <NewField {...field} />
-            </>
-          ) : (
-            <button type="button" className="kasten-newline-button" aria-label={group ? `New page in ${group}` : "New page"} onClick={() => onOpen(head)}>
-              <Icon name="plus" className="size-4" />
-              New
-            </button>
-          )}
-        </span>
-      </div>
+      {(onOpen || typing.at === head) && (
+        <div role="row" data-new="" data-flip={glides ? `new ${head}` : undefined} className="kasten-newline">
+          <span role="gridcell" className="kasten-newline-cell">
+            {typing.at === head ? (
+              <>
+                <Icon name="plus" className="size-4" />
+                <NewField {...field} />
+              </>
+            ) : (
+              <button type="button" className="kasten-newline-button" aria-label="New page" onClick={() => onOpen?.(head)}>
+                <Icon name="plus" className="size-4" />
+                New
+              </button>
+            )}
+          </span>
+        </div>
+      )}
     </>
   );
 }

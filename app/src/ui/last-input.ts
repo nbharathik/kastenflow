@@ -9,6 +9,8 @@
 
 let keyboard = false;
 let tab = false;
+/** A press is under way: the pointer went down and has not come up. */
+let pressing = false;
 
 /** Also told to the styles, as `data-by-keys` on the root: what is picked by key shows more than what was clicked. */
 function used(keys: boolean): void {
@@ -31,11 +33,35 @@ if (typeof window !== "undefined") {
     () => {
       used(false);
       tab = false;
+      pressing = true;
     },
     true,
   );
+  for (const over of ["pointerup", "pointercancel"]) window.addEventListener(over, () => void (pressing = false), true);
   window.addEventListener("focusin", () => void document.documentElement.toggleAttribute("data-tabbed", tab), true);
 }
 
 /** Whether the last thing pressed was a key. */
 export const byKeyboard = (): boolean => keyboard;
+
+/** Does `then` once the press under way is over, or at once without one. For what goes when the focus leaves it: gone any sooner,
+ * the page would move under the pointer, and the click would land on something else. */
+export function afterPress(then: () => void): void {
+  if (!pressing) return then();
+  const over = () => {
+    window.removeEventListener("pointerup", over, true);
+    window.removeEventListener("pointercancel", over, true);
+    // The click comes after the pointer is up.
+    setTimeout(then);
+  };
+  window.addEventListener("pointerup", over, true);
+  window.addEventListener("pointercancel", over, true);
+}
+
+/** For `onBlur` of a field that goes when it is left empty: calls `gone` if it was. Another window in front is no reason to go. */
+export function leftEmpty(field: HTMLInputElement, gone: () => void): void {
+  if (!document.hasFocus()) return;
+  afterPress(() => {
+    if (field.isConnected && document.activeElement !== field && !field.value.trim()) gone();
+  });
+}

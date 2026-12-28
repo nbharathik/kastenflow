@@ -1,7 +1,7 @@
 import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { PANEL_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
-import { usePassage } from "../chrome/usePassage.ts";
+import { useFromEdge, usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import { useFocusBack, useFocusToHead } from "../focus/give-back.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -32,7 +32,7 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
   const width = useChromeValue(ui, (state) => state.panelWidth);
   const chrome = chromeOf(ui);
   const host = useRef<HTMLDivElement>(null);
-  const { going, drawn } = usePassage(host, open ? true : null, "16px 0");
+  const { going, drawn } = usePassage(host, open ? true : null, useFromEdge(useUiValue(ui, (state) => state.dock !== null)));
   const [dragging, setDragging] = useState(false);
   const latest = useRef(width);
   latest.current = width;

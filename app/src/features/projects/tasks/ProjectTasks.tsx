@@ -1,7 +1,7 @@
 // The Tasks tab of a project: its task pages and the to-do lines of its pages
-// in one list, by status, day or page. A new one is typed in the last row of
-// its group: a to-do on the project's page, or under "In progress" a page
-// tagged #task, since a line in a page is only open or done.
+// in one list, by status, day or page. A new one is typed in the line that the
+// "+" of its group opens: a to-do on the project's page, or under "In progress"
+// a page tagged #task, since a line in a page is only open or done.
 
 import "./project-tasks.css";
 
@@ -33,6 +33,7 @@ import { useTags } from "../../tags/store";
 import { titleOf } from "../../workspace/names";
 import { usePlaceState } from "../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../workspace/store";
+import { hasUnsent } from "../../workspace/unsent";
 import { addTask, moveTasks, setDay, setStatus, tagTasks, tick, trashTasks } from "./actions";
 import { useProjectLines } from "./lines";
 import { openTodo } from "../../dashboard/todo-actions";
@@ -133,6 +134,9 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
   const [whole, setWhole] = useState<readonly string[]>([]);
   /** An empty list that is being written in. */
   const [starting, setStarting] = useState(false);
+  /** The group whose line to type in is open. */
+  const [line, setLine] = useState<string | null>(null);
+  const wordsOf = (group: string) => `project task ${folder} ${group}`;
 
   const items = useMemo(() => {
     const pages = notesWith(notes, TASK_TAG).filter((n) => n.project === folder && n.kind !== "project");
@@ -160,6 +164,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
 
   const some = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []);
   const writeIn = (group: string) => {
+    setLine(group);
     if (prefs.folded.includes(group)) change({ folded: prefs.folded.filter((id) => id !== group) });
     requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>(`[data-new-in="${CSS.escape(group)}"]`)?.focus());
   };
@@ -219,8 +224,8 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
     textOf: (id) => byId.get(id)?.title ?? "",
   });
 
-  const latest = useRef({ byId, groups, taskProps, askStatus });
-  latest.current = { byId, groups, taskProps, askStatus };
+  const latest = useRef({ byId, groups, taskProps, askStatus, writeIn });
+  latest.current = { byId, groups, taskProps, askStatus, writeIn };
   const onMark = useCallback((id: string) => {
     const item = latest.current.byId.get(id);
     if (item?.line) void tick([item], latest.current.taskProps);
@@ -233,7 +238,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
     },
     [folder],
   );
-  const onNew = useCallback((group: string) => root.current?.querySelector<HTMLInputElement>(`[data-new-in="${CSS.escape(group)}"]`)?.focus(), []);
+  const onNew = useCallback((group: string) => latest.current.writeIn(group), []);
   // Read by every row: made again only when a tag's colour can have changed.
   const dots = useMemo(() => new Map((schemas ?? []).map((s) => [s.name.toLowerCase(), swatch(s.color)?.fg])), [schemas]);
 
@@ -275,14 +280,14 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
             return item ? <TaskRow key={id} item={item} today={today} showPage={prefs.by !== "page" || g.status !== undefined} dot={item.tag ? dots.get(item.tag.toLowerCase()) : undefined} onMark={onMark} /> : null;
           };
           return (
-            <RowGroup key={g.id} id={g.id} name={g.name} count={g.items.length} mark={g.status && <StatusMark status={g.status} label="" />} onNew={g.add && !prefs.folded.includes(g.id) && !text.trim() ? onNew : undefined} newLabel="New task">
+            <RowGroup key={g.id} id={g.id} name={g.name} count={g.items.length} mark={g.status && <StatusMark status={g.status} label="" />} onNew={g.add && !text.trim() ? onNew : undefined} newLabel="New task">
               {inPage ? ids.map(row) : <RowWindow ids={ids}>{row}</RowWindow>}
               {ids.length < g.items.length && (
                 <button type="button" className="kasten-ptasks-more" onClick={() => setWhole((all) => [...all, g.id])}>
                   Show {(g.items.length - ids.length).toLocaleString()} more
                 </button>
               )}
-              {g.add && !text.trim() && <NewTask group={g.id} name={g.name} onAdd={onAdd} />}
+              {g.add && !text.trim() && (line === g.id || hasUnsent(wordsOf(g.id))) && <NewTask group={g.id} name={g.name} words={wordsOf(g.id)} onAdd={onAdd} onHere={setLine} onLeave={() => setLine((at) => (at === g.id ? null : at))} />}
             </RowGroup>
           );
         })}

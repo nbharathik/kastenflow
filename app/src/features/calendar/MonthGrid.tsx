@@ -110,7 +110,7 @@ export function MonthGrid({ days, month, ...rest }: GridProps & { month: string 
   const grid = useRef<HTMLDivElement>(null);
   const lines = useLines(grid, days.length, rest.scopeTag !== null);
   return (
-    <div ref={grid} role="grid" aria-label="Month" className="kasten-cal-month" style={{ "--weeks": days.length } as CSSProperties}>
+    <div ref={grid} role="grid" aria-label="Month" data-glide="share" className="kasten-cal-month" style={{ "--weeks": days.length } as CSSProperties}>
       <div role="row" className="kasten-cal-weekdays">
         {names.map((name, i) => (
           <span key={i} role="columnheader" aria-label={long[i]}>

@@ -151,10 +151,11 @@ export function Tasks() {
     if (board) return change({ board: false });
     if (tab === "done") change({ tab: "today" });
     const home = near === null ? undefined : groups.find((group) => group.key === near || ids.get(group.key)!.includes(near));
-    const group = [home, ...groups].find((g) => g && adds.has(g.key) && !folded.has(g.key));
+    const group = [home, ...groups].find((g) => g && adds.has(g.key) && (g === home || !folded.has(g.key)));
+    if (group && folded.has(group.key)) useFlags.getState().toggle(flagOf(group.key), false);
     setWanted((was) => ({ group: group?.key ?? "", n: (was?.n ?? 0) + 1 }));
   };
-  const onHere = useCallback(() => setWanted((was) => was && { ...was, n: was.n, group: "\n" }), []);
+  const onHere = useCallback((group: string) => setWanted((was) => (was?.group === group && was.here ? was : { group, n: was?.n ?? 0, here: true })), []);
   const find = () => {
     setFinding(true);
     requestAnimationFrame(() => field.current?.focus());
@@ -183,6 +184,13 @@ export function Tasks() {
   useEffect(() => {
     tasks.list.current = keys;
   }, [tasks.list, keys]);
+  const onLeave = useCallback(
+    (back: boolean) => {
+      setWanted((was) => ({ group: "\n", n: was?.n ?? 0, here: true }));
+      if (back) keys.focus();
+    },
+    [keys],
+  );
   const listField = useListField(keys, "grid");
 
   const projectOf = useCallback((where: string) => (where.startsWith("project:") ? (titles.get(where.slice("project:".length)) ?? where.slice("project:".length)) : null), [titles]);
@@ -299,7 +307,7 @@ export function Tasks() {
             <Wait view label="Gathering tasks" />
           ) : groups.length === 0 ? (
             <>
-              {tab !== "done" && <AddTask name="" to={loose} today={today} wanted={wanted?.group === "" ? wanted.n : 0} onHere={onHere} onLeave={() => (document.activeElement as HTMLElement | null)?.blur()} />}
+              {tab !== "done" && <AddTask name="" to={loose} today={today} wanted={wanted?.group === "" && !wanted.here ? wanted.n : 0} onHere={() => onHere("")} onLeave={(back) => back && (document.activeElement as HTMLElement | null)?.blur()} />}
               {narrowed ? <EmptyState title="No task matches" action={{ label: "Clear filters", run: clearAll }} /> : <EmptyState icon="tasks" title={EMPTY[tab]} text={tab === "all" ? "Type [] and a space on any page to add a to-do, or type one here." : undefined} />}
             </>
           ) : (
@@ -319,6 +327,7 @@ export function Tasks() {
               onTick={onTick}
               onNew={startNew}
               onHere={onHere}
+              onLeave={onLeave}
               onToday={() => void setDay(late, today)}
             />
           )}

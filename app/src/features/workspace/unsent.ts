@@ -53,6 +53,9 @@ useWorkspace.subscribe((state, before) => {
   if (before.client && state.client !== before.client) unsent.clear();
 });
 
+/** Whether words wait in the box named `key`, which is not drawn now. */
+export const hasUnsent = (key: string): boolean => (unsent.get(key) ?? stored(key)) !== "";
+
 /** As `useState("")`, for the words in a box named `key`. They are kept as they are written, not when the box closes: a box
  * that closes because its words were sent and opened has them emptied after it is gone. */
 export function useUnsent(key: string): [string, (words: string | ((now: string) => string)) => void] {
