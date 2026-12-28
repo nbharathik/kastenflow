@@ -5,13 +5,18 @@
 
 import type { JournalOps, ProjectJournalRef } from "../../../lib/vault/journal-types";
 import type { NoteFile } from "../../../lib/vault/types";
+import { journalPath } from "../../journal/day-path";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { isOldJournalTemplate } from "./journal-template";
 import { MemoryReferences } from "./memory-references";
 import { eolOf } from "./memory-notes";
 import { slugify, stamps } from "./vault-text";
 
 export class MemoryJournals extends MemoryReferences implements JournalOps {
+  /** Journal days being made, by path. */
+  private readonly makingDays = new Map<string, Promise<NoteFile>>();
+
   /** The folder of a project named by folder or title; refused when there is none. */
   private journalFolder(project: string): string {
     const folder = slugify(project);
@@ -20,8 +25,28 @@ export class MemoryJournals extends MemoryReferences implements JournalOps {
     return folder;
   }
 
-  override async journal(date: string, project?: string | null): Promise<NoteFile> {
-    return super.journal(date, project ? this.journalFolder(project) : null);
+  async journal(date: string, project?: string | null): Promise<NoteFile> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a day: ${date}`);
+    const folder = project ? this.journalFolder(project) : null;
+    const path = journalPath(date, folder);
+    if (this.data.files[path]) return this.get(path);
+    // Two openings at once make one day, as the core's write lock has it.
+    const making = this.makingDays.get(path);
+    if (making) return making;
+    const made = this.create({ kind: "journal", title: date, date, project: folder, template: this.dayTemplate(folder) }).finally(() => this.makingDays.delete(path));
+    this.makingDays.set(path, made);
+    return made;
+  }
+
+  /** What a new day starts from: a project's own template for its days, else the one chosen in Settings, while the vault has them. */
+  private dayTemplate(project: string | null): string | null {
+    const { files, config } = this.data;
+    if (project !== null && files["templates/project-journal.md"]) return "project-journal";
+    const chosen = config?.journal_template?.trim() ?? "";
+    if (chosen && files[this.templateFile(chosen)]) return chosen;
+    // The old default template's two headings stay out, as in the core.
+    const saved = files["templates/journal.md"];
+    return saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
   }
 
   async journalAppend(date: string, markdown: string, heading?: string | null, project?: string | null): Promise<NoteFile> {

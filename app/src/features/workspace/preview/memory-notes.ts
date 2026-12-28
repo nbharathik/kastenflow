@@ -11,7 +11,6 @@ import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Sa
 import { isLayoutKey, LAYOUT_VALUES } from "../page/page-layout";
 import { dayAndTime, fillTemplate } from "../../templates/template-vars";
 import { relinkBoards } from "./board-extras";
-import { isOldJournalTemplate } from "./journal-template";
 import { merge3 } from "./merge";
 import { metaFor } from "./note-meta";
 import { fold, readQuery } from "./read-query";
@@ -43,8 +42,6 @@ export class MemoryNotes {
   readonly kept: "browser" | "memory";
   protected data: Stored;
   private readonly bases = new Map<string, string>();
-  /** Journal days being made, by path. */
-  private readonly makingDays = new Map<string, Promise<NoteFile>>();
   private readonly metas = new WeakMap<object, NoteMeta>();
   private readonly links = new WeakMap<object, Set<string>>();
   private readonly starters: Record<string, string>;
@@ -352,30 +349,6 @@ export class MemoryNotes {
   protected templateFile(name: string): string {
     const written = `templates/${name.trim()}.md`;
     return this.data.files[written] ? written : `templates/${slugify(name)}.md`;
-  }
-
-  /** `project`: the folder of the project whose journal it is. */
-  async journal(date: string, project: string | null = null): Promise<NoteFile> {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a day: ${date}`);
-    const path = journalPath(date, project);
-    if (this.data.files[path]) return this.get(path);
-    // Two openings at once make one day, as the core's write lock has it.
-    const making = this.makingDays.get(path);
-    if (making) return making;
-    const made = this.create({ kind: "journal", title: date, date, project, template: this.dayTemplate(project) }).finally(() => this.makingDays.delete(path));
-    this.makingDays.set(path, made);
-    return made;
-  }
-
-  /** What a new day starts from: a project's own template for its days, else the one chosen in Settings, while the vault has them. */
-  private dayTemplate(project: string | null): string | null {
-    const { files, config } = this.data;
-    if (project !== null && files["templates/project-journal.md"]) return "project-journal";
-    const chosen = config?.journal_template?.trim() ?? "";
-    if (chosen && files[this.templateFile(chosen)]) return chosen;
-    // The old default template's two headings stay out, as in the core.
-    const saved = files["templates/journal.md"];
-    return saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
   }
 
   async applyTemplate(path: string, template: string, date: string): Promise<NoteFile> {
