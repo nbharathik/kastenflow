@@ -93,18 +93,32 @@
 .ks-filmstrip-grip {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: -5px;
   bottom: 0;
-  z-index: 2;
-  width: 6px;
+  z-index: 5;
+  width: 9px;
   cursor: col-resize;
   touch-action: none;
-}
-.ks-filmstrip-grip:hover,
-.ks-filmstrip-grip:active,
-.ks-filmstrip-grip:focus-visible {
-  background: color-mix(in srgb, var(--ks-accent) 40%, transparent);
   outline: none;
+}
+.ks-filmstrip-grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3.5px;
+  width: 2px;
+  background: transparent;
+  transition: background var(--ks-fast) var(--ks-ease);
+}
+.ks-filmstrip-grip:hover::after {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  transition-delay: 120ms;
+}
+.ks-filmstrip-grip:focus-visible::after,
+.ks-filmstrip-grip:active::after {
+  background: var(--ks-accent);
+  transition-delay: 0ms;
 }
 .ks-side-panel {
   flex: none;

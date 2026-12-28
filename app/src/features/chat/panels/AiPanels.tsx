@@ -20,6 +20,7 @@ import { useLeaveGhost } from "../../../lib/presence";
 import { useTakesRoom } from "../../../lib/room-glide";
 import { Icon } from "../../../ui/Icon";
 import { focusIsLost, placeOf, returnTo } from "../../../ui/place";
+import { SideEdge } from "../../../ui/SideEdge";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { ChangeSetBar } from "../changes/ChangeSetBar";
@@ -239,9 +240,12 @@ function Column({ list }: { list: PanelEntry[] }) {
   useLeaveGhost(column, 140, true);
   return (
     <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
-      {list.map((entry) => (
-        <AiPanel key={entry.key} entry={entry} />
-      ))}
+      <div className="kasten-ai-panels-list">
+        {list.map((entry) => (
+          <AiPanel key={entry.key} entry={entry} />
+        ))}
+      </div>
+      <SideEdge of="ai-panels" label="Resize the AI panels" edge="left" min={280} max={720} rest={360} />
     </aside>
   );
 }

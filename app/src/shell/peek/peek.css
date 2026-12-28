@@ -86,35 +86,6 @@
   opacity: 0;
 }
 
-.kasten-peek-edge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -4px;
-  z-index: 6;
-  width: 8px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.kasten-peek-edge::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 3px;
-  width: 2px;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-}
-
-.kasten-peek-edge:is(:hover, :focus-visible, .is-dragging)::after {
-  background: var(--color-accent);
-}
-
-.kasten-peek-edge:focus-visible {
-  outline: none;
-}
-
 .kasten-peek-head {
   display: flex;
   height: 40px;

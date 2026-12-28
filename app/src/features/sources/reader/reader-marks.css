@@ -139,13 +139,19 @@
 /* The side list */
 
 .kasten-reader-list {
+  position: relative;
+  display: flex;
   flex: none;
-  width: 288px;
-  overflow: auto;
-  box-sizing: border-box;
-  padding: 0 8px 40px;
+  width: var(--side-highlights, 288px);
   border-left: 1px solid var(--color-line);
   background: var(--color-canvas);
+}
+
+.kasten-reader-list-scroll {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 40px;
 }
 
 .kasten-reader-list-head {

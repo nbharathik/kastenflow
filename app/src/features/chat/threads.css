@@ -3,10 +3,11 @@
    from the page palette (tokens.css). */
 
 .kasten-chat-threads {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 260px;
+  width: var(--side-chats, 260px);
   min-height: 0;
   border-right: 1px solid var(--notion-line-soft);
 }

@@ -9,7 +9,8 @@
 import "../pages/editor/styles/tokens.css";
 import "./ai-button.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useShell } from "../../lib/store";
 import { useChatBackground } from "../../shell/chat-background";
@@ -69,7 +70,15 @@ export function AiButton({ open, warm }: { open: boolean; warm: () => void }) {
   return on && !web ? <Shown open={open} warm={warm} /> : null;
 }
 
+/** What the pages have for themselves, beside the side stack and the AI panels; null where a test has no window round it, undefined at first. */
+function usePagesRoom(): Element | null | undefined {
+  const [room, setRoom] = useState<Element | null>();
+  useLayoutEffect(() => setRoom(document.querySelector("[data-peek-room]")), []);
+  return room;
+}
+
 function Shown({ open, warm }: { open: boolean; warm: () => void }) {
+  const room = usePagesRoom();
   // A chat at the side, or over the whole foot of a very narrow window, has a button of its own to fold it, and this one would stand on its Send.
   const fills = useFrame((s) => s.form === "side" || s.sheet);
   const focusMode = useShell((s) => s.focusMode);
@@ -80,8 +89,8 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
   const [ready, seen] = useReady(open);
   const away = focusMode || presenting || view === "chat" || (open ? fills : deck);
   const up = useButtonSpot(!away);
-  if (away) return null;
-  return (
+  if (away || room === undefined) return null;
+  const corner = (
     <div className="kasten-ai-corner" style={up ? { transform: `translateY(${-up}px)` } : undefined}>
       {ready && (
         <button
@@ -124,4 +133,5 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
       </button>
     </div>
   );
+  return room ? createPortal(corner, room) : corner;
 }

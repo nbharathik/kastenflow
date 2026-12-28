@@ -1,10 +1,5 @@
 /* A project beside the list of projects. */
 
-/* The list it follows stays in sight. */
-.kasten-peek-side[data-follows] {
-  width: min(100vw, 460px);
-}
-
 .kasten-hubpeek {
   display: flex;
   flex-direction: column;

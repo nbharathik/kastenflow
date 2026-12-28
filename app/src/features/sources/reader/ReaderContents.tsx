@@ -9,6 +9,7 @@ import { Row } from "../../../ui/Row";
 import { RowList } from "../../../ui/RowList";
 import { RowWindow } from "../../../ui/RowWindow";
 import { Segmented } from "../../../ui/Segmented";
+import { SideEdge } from "../../../ui/SideEdge";
 import { useListKeys } from "../../../ui/useListKeys";
 import { colorOf } from "../colors";
 import { densityOf, draw } from "./draw-queue";
@@ -16,6 +17,8 @@ import { layoutOf, pageAt, type PageLayout, type PageSize } from "./page-layout"
 import type { OutlineItem } from "./pdf-text";
 
 const THUMB = 104;
+/** Beside a small page, both sides together. */
+const AROUND = 71;
 /** Drawn after every page that is read itself. */
 const LATER = 1000;
 
@@ -76,14 +79,22 @@ const Thumb = memo(function Thumb({ doc, number, top, width, height, current, co
 
 function Pages({ doc, first, layout, current, highlights, onGo }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const small = useMemo(() => layoutOf(doc.numPages, new Map(layout.sizes.map((size, i) => [i + 1, size])), first, THUMB / first.width), [doc, first, layout.sizes]);
-  const [seen, setSeen] = useState({ from: 1, to: 12 });
+  const [thumb, setThumb] = useState(THUMB);
+  const small = useMemo(() => layoutOf(doc.numPages, new Map(layout.sizes.map((size, i) => [i + 1, size])), first, thumb / first.width), [doc, first, layout.sizes, thumb]);
+  const [seen, setSeen] = useState({ from: 1, to: Math.min(12, doc.numPages) });
   const look = () => {
     const root = scroller.current;
     if (!root) return;
     const next = { from: pageAt(small, root.scrollTop - 300), to: pageAt(small, root.scrollTop + root.clientHeight + 300) };
     setSeen((was) => (was.from === next.from && was.to === next.to ? was : next));
   };
+  // As wide as the column was made.
+  useEffect(() => {
+    const root = scroller.current!;
+    const watch = new ResizeObserver(() => root.offsetWidth > AROUND && setThumb(root.offsetWidth - AROUND));
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, []);
   // The page being read stays in view here too.
   useLayoutEffect(() => {
     const root = scroller.current;
@@ -155,6 +166,7 @@ export function ReaderContents(props: Props) {
         />
       )}
       {pages ? <Pages {...props} /> : <Chapters {...props} />}
+      <SideEdge of={pages ? "pdf-pages" : "pdf-chapters"} label="Resize the contents" edge="right" min={pages ? 128 : 200} max={pages ? 420 : 560} rest={320} />
     </nav>
   );
 }

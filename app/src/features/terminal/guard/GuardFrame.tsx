@@ -9,6 +9,7 @@ import { useLeaveGhost } from "../../../lib/presence";
 import { useTakesRoom } from "../../../lib/room-glide";
 import { say } from "../../../lib/say";
 import { useNarrow } from "../../../lib/use-narrow";
+import { SideEdge } from "../../../ui/SideEdge";
 import { setPanel, usePanel, useReport } from "./report";
 import { SessionBar } from "./SessionBar";
 import { copyWaits } from "./words";
@@ -75,6 +76,7 @@ function Beside({ room, children }: { room: RefObject<HTMLElement | null>; child
   return (
     <div ref={column} className="kg-beside">
       {children}
+      <SideEdge of="changes" label="Resize the changes" edge="left" min={300} max={900} rest={360} />
     </div>
   );
 }

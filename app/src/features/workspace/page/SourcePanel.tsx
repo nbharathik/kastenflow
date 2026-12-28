@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { SideEdge } from "../../../ui/SideEdge";
 import { passTyping } from "./open-page";
 import type { PageSession } from "./page-session";
 
@@ -29,6 +30,7 @@ export function SourcePanel({ session, client, body }: { session: PageSession; c
         </button>
       </div>
       <pre>{text}</pre>
+      <SideEdge of="markdown" label="Resize the Markdown file" edge="left" min={260} max={900} rest={360} />
     </aside>
   );
 }

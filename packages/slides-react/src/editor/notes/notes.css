@@ -27,7 +27,7 @@
   top: -4px;
   z-index: 5;
   height: 9px;
-  cursor: ns-resize;
+  cursor: row-resize;
   touch-action: none;
   outline: none;
 }
@@ -37,14 +37,18 @@
   left: 0;
   right: 0;
   top: 3px;
-  height: 3px;
+  height: 2px;
   background: transparent;
   transition: background var(--ks-fast);
 }
-.ks-notes-grip:hover::after,
+.ks-notes-grip:hover::after {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  transition-delay: 120ms;
+}
 .ks-notes-grip:focus-visible::after,
 .ks-notes-grip.is-active::after {
   background: var(--ks-accent);
+  transition-delay: 0ms;
 }
 
 /* The one line of the notes: all there is of them while they are folded, and the way to fold them while they are open. */

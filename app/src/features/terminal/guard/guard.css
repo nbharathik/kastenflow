@@ -54,7 +54,9 @@
   }
 
   .kg-beside {
+    position: relative;
     display: flex;
+    width: var(--side-changes, 400px);
     min-height: 0;
     flex-shrink: 0;
   }
@@ -63,9 +65,9 @@
   }
   .kg-panel {
     display: flex;
-    width: 400px;
+    min-width: 0;
     min-height: 0;
-    flex-shrink: 0;
+    flex: 1;
     flex-direction: column;
     border-left: 1px solid var(--color-line);
     background: var(--color-canvas);
@@ -76,11 +78,13 @@
     position: absolute;
     z-index: var(--z-sticky);
     inset: 0;
+    width: auto;
   }
   .kg-frame[data-over] .kg-panel {
-    width: auto;
-    flex: 1;
     border-left: 0;
+  }
+  .kg-frame[data-over] .kg-beside > .kasten-resize {
+    display: none;
   }
   .kg-panel-head {
     display: flex;

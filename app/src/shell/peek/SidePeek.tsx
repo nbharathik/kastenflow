@@ -186,8 +186,7 @@ function Edge({ fit, room }: { fit: Fit; room: number }) {
       aria-valuemax={Math.max(PEEK_WIDTH.min, Math.min(PEEK_WIDTH.max, room || PEEK_WIDTH.max))}
       aria-valuenow={fit.width}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
-      className={`kasten-peek-edge${dragging ? " is-dragging" : ""}`}
+      className={`kasten-resize is-left${dragging ? " is-dragging" : ""}`}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onDoubleClick={() => set(PEEK_WIDTH.initial, true)}

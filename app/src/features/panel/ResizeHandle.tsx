@@ -80,8 +80,7 @@ export function ResizeHandle({ pane }: { pane: string }) {
       aria-valuemax={PANEL_WIDTH.max}
       aria-valuenow={width}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
-      className={`kasten-panel-resize${dragging ? " is-dragging" : ""}`}
+      className={`kasten-resize is-left${dragging ? " is-dragging" : ""}`}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onDoubleClick={() => usePanel.getState().setWidth(pane, PANEL_WIDTH.initial, true)}

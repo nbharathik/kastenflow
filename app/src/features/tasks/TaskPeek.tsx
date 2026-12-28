@@ -7,6 +7,7 @@ import { IconButton } from "../../ui/Button";
 import { DateField } from "../../ui/DateField";
 import { lineIcon } from "../../ui/glyph";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { SideEdge } from "../../ui/SideEdge";
 import { STATUS_NAMES, StatusMark } from "../../ui/StatusMark";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
@@ -95,6 +96,7 @@ export function TaskPeek({ entry, place, of, where, onClose, onStep, onStatus, o
         </dl>
         {client && <LazyNotePage key={entry.path} client={client} path={entry.path} peek linksOpen="peek" />}
       </div>
+      <SideEdge of="task" label="Resize the task" edge="left" min={340} max={1000} rest={320} />
     </aside>
   );
 }

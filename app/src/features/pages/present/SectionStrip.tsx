@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEven
 
 import { droppedAt } from "../../../lib/drop";
 import { useFlip } from "../../../lib/flip";
+import { SideEdge } from "../../../ui/SideEdge";
 import type { PageEditorHandle } from "../editor/page-handle";
 import type { SectionInfo } from "../editor/sections/api";
 
@@ -109,6 +110,7 @@ export function SectionStrip({ editor, body, ready }: { editor: RefObject<PageEd
           </li>
         ))}
       </ol>
+      <SideEdge of="sections" label="Resize the list of sections" edge="right" min={120} max={420} rest={420} />
     </nav>
   );
 }

@@ -117,7 +117,7 @@ can read through many pages without leaving it.
   itself, **Ctrl+Shift+J** is the next page of the list and **Ctrl+Shift+K** the one before.
 - **Follow a link** in it, and that page shows in the peek too. **Back** goes through the pages
   you saw in it, then closes it.
-- **Make it wider or narrower:** drag its edge.
+- **Make it wider or narrower:** drag its edge. Double-click the edge for the usual width.
 - **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
   in the bar.
 - **Close it:** **Esc**, or a press on empty space beside it.

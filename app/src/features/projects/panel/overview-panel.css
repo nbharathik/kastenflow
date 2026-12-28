@@ -41,7 +41,12 @@
 
 /* The side peek: a readable column in its frame. */
 .kasten-projpanel-side {
+  width: var(--side-project, clamp(420px, 50vw, 820px));
   outline: none;
+}
+/* The list it follows stays in sight. */
+.kasten-projpanel-side[data-follows] {
+  width: var(--side-project-beside, min(100vw, 460px));
 }
 .kasten-projpanel-side .kasten-projpanel-name {
   margin-left: 0;

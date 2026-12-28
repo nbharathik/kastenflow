@@ -62,9 +62,6 @@
   .kasten-search-list[data-slow] {
     opacity: 0.6;
   }
-  .kasten-search-list:has(+ .kasten-search-reader) {
-    flex: 44 1 0;
-  }
 
   /* A page and its sentences read as one: the line is between pages. */
   .kasten-search-list .ui-row {
@@ -123,9 +120,10 @@
   }
 
   .kasten-search-reader {
+    position: relative;
     display: flex;
-    min-width: 0;
-    flex: 56 1 0;
+    width: var(--side-search, 56%);
+    flex: none;
     flex-direction: column;
     border-left: 1px solid var(--color-line);
     background: var(--color-canvas);

@@ -197,10 +197,11 @@
 
 /* The Markdown panel. */
 .kasten-page-source {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 380px;
+  width: var(--side-markdown, 380px);
   min-height: 0;
   border-left: 1px solid var(--notion-line-soft);
   background: var(--notion-code-bg);

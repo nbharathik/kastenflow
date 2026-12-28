@@ -2,20 +2,21 @@
    panel is only its header. Colours come from the page palette, so light and dark follow the theme. */
 
 .kasten-ai-panels {
+  position: relative;
   display: flex;
   flex: none;
-  flex-direction: column;
-  width: min(360px, 40%);
-  min-width: 280px;
+  width: var(--side-ai-panels, max(280px, min(360px, 40%)));
   min-height: 0;
-  overflow-y: auto;
   border-left: 1px solid var(--color-line);
   background: var(--notion-bg);
 }
 
-/* The AI button stands beside the panels, over the page as always: in its corner it would cover their Send. As wide as the column above. */
-.kasten-ai-panels ~ .kasten-ai-corner {
-  right: calc(max(280px, min(360px, 40%)) + 16px);
+.kasten-ai-panels-list {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
 }
 
 .kasten-ai-panels[data-state="closing"] {

@@ -4,17 +4,18 @@
 // width follows the pointer while dragging and is kept when it lets go;
 // Escape puts it back.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type Ref } from "react";
 
 interface Props {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   /** The panel's edge the handle sits on: on the right edge, moving right widens it. */
   edge: "left" | "right";
   width: number;
   min: number;
   max: number;
-  /** The usual width, for a double-click. */
-  initial: number;
+  /** The usual width, for a double-click; or what goes back to it, where the panel's styles say how wide that is. */
+  initial: number | (() => void);
   /** Each new width while dragging or stepping. */
   onChange(width: number): void;
   /** The width to keep, once a drag, a key or a double-click is done. */
@@ -25,7 +26,7 @@ interface Props {
 export const STEP = 16;
 export const BIG_STEP = 64;
 
-export function ResizeHandle({ label, edge, width, min, max, initial, onChange, onCommit }: Props) {
+export function ResizeHandle({ ref, label, edge, width, min, max, initial, onChange, onCommit }: Props) {
   const drag = useRef<{ x: number; width: number; last: number } | null>(null);
   const clamp = (w: number) => Math.round(Math.max(min, Math.min(max, w)));
   const set = (w: number) => {
@@ -46,10 +47,17 @@ export function ResizeHandle({ label, edge, width, min, max, initial, onChange, 
   };
 
   // The panel may go away under the pointer.
-  useEffect(() => () => quiet.current(), []);
+  useEffect(
+    () => () => {
+      quiet.current();
+      if (drag.current) document.body.classList.remove("kasten-resizing");
+    },
+    [],
+  );
 
   return (
     <div
+      ref={ref}
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
@@ -57,7 +65,6 @@ export function ResizeHandle({ label, edge, width, min, max, initial, onChange, 
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      title={`${label}: drag, or double-click for the usual width`}
       className={`kasten-resize is-${edge}`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -89,7 +96,7 @@ export function ResizeHandle({ label, edge, width, min, max, initial, onChange, 
       }}
       onPointerUp={(e) => end(e.currentTarget)}
       onPointerCancel={(e) => end(e.currentTarget)}
-      onDoubleClick={() => set(initial)}
+      onDoubleClick={() => (typeof initial === "number" ? set(initial) : initial())}
       onKeyDown={(e) => {
         const step = e.shiftKey ? BIG_STEP : STEP;
         const grow = edge === "right" ? "ArrowRight" : "ArrowLeft";

@@ -6,6 +6,7 @@ import { dayFrom } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { focusMovedOn, placeOf, returnTo } from "../../ui/place";
+import { SideEdge } from "../../ui/SideEdge";
 import { useEventDrop } from "../calendar/external/use-event-drop";
 import { useTaskList, type ListedTask } from "../dashboard/task-rows";
 import { Popup } from "../pages/page/Popup";
@@ -141,6 +142,7 @@ export function DayList({ project = null, today, current, pages, marks, onPick, 
           {shown.length === days.length && pages.has(days.at(-1)!) && <span>The first day of this journal</span>}
         </div>
       </div>
+      {!over && <SideEdge of="days" label="Resize the list of days" edge="left" min={220} max={560} rest={400} />}
     </aside>
   );
 }

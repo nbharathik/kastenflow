@@ -153,6 +153,9 @@ More: [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-ph
 
 - **All views**, the button at the foot of the sidebar, opens every view. Its pin keeps one in
   the sidebar. **Settings → Sidebar and Home** puts them, and the sections, in your order.
+- **Drag the edge** of anything that stands at the side to make it wider or narrower: the sidebar,
+  the list in the Inbox, the days in the Journal, a page beside a list and all the others. It
+  stays that wide on this computer. Double-click the edge for the usual width.
 - **Settings → Appearance** has light and dark, sizes, and what makes reading easier: more
   contrast, more space between lines and letters, underlined links and larger buttons.
 - **Settings → Keyboard shortcuts** changes any key.

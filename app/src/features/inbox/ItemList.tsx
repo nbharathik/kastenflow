@@ -11,6 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
+import { SideEdge } from "../../ui/SideEdge";
 import type { ListKeys } from "../../ui/useListKeys";
 import { WaitingLater } from "../automations/WaitingLater";
 import { caughtDay } from "../workspace/capture";
@@ -89,6 +90,7 @@ export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekO
         </RowList>
         {children}
       </div>
+      <SideEdge of="inbox" label="Resize the list" edge="right" min={240} max={640} rest={360} />
     </div>
   );
 }

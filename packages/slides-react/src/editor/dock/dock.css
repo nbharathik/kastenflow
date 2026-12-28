@@ -30,7 +30,7 @@
   top: 0;
   bottom: 0;
   width: 9px;
-  cursor: ew-resize;
+  cursor: col-resize;
   touch-action: none;
   outline: none;
 }
@@ -39,15 +39,19 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 3px;
-  width: 3px;
+  left: 3.5px;
+  width: 2px;
   background: transparent;
   transition: background var(--ks-fast) var(--ks-ease);
 }
-.ks-dock-edge:hover::after,
+.ks-dock-edge:hover::after {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  transition-delay: 120ms;
+}
 .ks-dock-edge:focus-visible::after,
 .ks-dock-edge.is-active::after {
   background: var(--ks-accent);
+  transition-delay: 0ms;
 }
 .ks-dock-head {
   flex: none;

@@ -503,6 +503,10 @@
     background: var(--color-accent);
     transition-delay: 0ms;
   }
+
+  &:focus-visible {
+    outline: none;
+  }
 }
 
 /* While a panel is being resized, the whole window shows the resize

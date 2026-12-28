@@ -10,6 +10,7 @@ import { fetchPutOff, laterPart } from "../../../lib/later";
 import { lazyNow } from "../../../lib/lazy-now";
 import { usePresence } from "../../../lib/presence";
 import { ROOM_MS, useSidePanel, useTakesOver } from "../../../lib/room-glide";
+import { useSideWidth } from "../../../ui/SideEdge";
 import { editorReady } from "../../pages/editor/pool";
 import { PANEL_SHARE, usePanelWidth } from "../../panel/panel-store";
 import { usePaneId } from "../pane-context";
@@ -49,12 +50,22 @@ export function RightPanel(props: ComponentProps<typeof Panel>) {
   );
 }
 
+/** The comments' room, as wide as they were left. */
+function CommentsPlace() {
+  return <div className="kasten-comments-place" style={{ width: useSideWidth("comments") }} aria-hidden="true" />;
+}
+
 export function CommentsColumn(props: ComponentProps<typeof Comments>) {
-  return <Comments {...props} waiting={<div className="kasten-comments-place" aria-hidden="true" />} />;
+  return <Comments {...props} waiting={<CommentsPlace />} />;
+}
+
+/** The Markdown file's room, as wide as it was left. */
+function SourcePlace() {
+  return <div className="kasten-page-source" style={{ width: useSideWidth("markdown") }} aria-hidden="true" />;
 }
 
 export function SourcePanel(props: ComponentProps<typeof Source>) {
-  return <Source {...props} waiting={<div className="kasten-page-source" aria-hidden="true" />} />;
+  return <Source {...props} waiting={<SourcePlace />} />;
 }
 
 /** The pages that may belong here, under the text; its code loads with the first page shown, and not when it is turned off. */

@@ -369,6 +369,17 @@ describe("finding the way in a PDF", () => {
     expect(scrolled()).toHaveBeenLastCalledWith({ top: pageTop(2) - 12 });
   });
 
+  it("shows the pages of a short PDF small, and goes to the one that is pressed", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /^Contents/ }));
+    const contents = screen.getByRole("navigation", { name: "Contents of this PDF" });
+    fireEvent.click(await within(contents).findByText("Pages"));
+    const pages = await within(contents).findAllByRole("option");
+    expect(pages.map((page) => page.getAttribute("aria-label")!.slice(0, 6))).toEqual(["Page 1", "Page 2"]);
+    fireEvent.click(pages[1]!);
+    expect(scrolled()).toHaveBeenLastCalledWith({ top: pageTop(2) - 12 });
+  });
+
   it("opens again on the page it was left on", async () => {
     localStorage.setItem("kasten.readerPages", JSON.stringify({ [PRIMER]: 2 }));
     await open();

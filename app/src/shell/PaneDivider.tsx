@@ -71,7 +71,6 @@ export function PaneDivider({ left, right }: { left: Pane; right: Pane }) {
         aria-valuemin={0}
         aria-valuemax={100}
         tabIndex={0}
-        title="Drag to resize the panes, or double-click to even them out"
         className="kasten-resize is-left"
         onPointerDown={(e) => {
           if (e.button !== 0) return;

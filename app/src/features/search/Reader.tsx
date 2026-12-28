@@ -8,6 +8,7 @@ import { useTakesRoom } from "../../lib/room-glide";
 import type { VaultClient } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { SideEdge } from "../../ui/SideEdge";
 import { iconOf, titleOf } from "../workspace/names";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
 import { usePageJump } from "../workspace/page/jump";
@@ -63,6 +64,7 @@ function Column({ room, children }: { room: Props["room"]; children: ReactNode }
   return (
     <aside ref={column} className="kasten-search-reader" aria-label="Page of the chosen hit">
       {children}
+      <SideEdge of="search" label="Resize the page beside" edge="left" min={340} max={1200} rest={320} />
     </aside>
   );
 }

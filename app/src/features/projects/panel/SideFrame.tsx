@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { useLeaveGhost } from "../../../lib/presence";
 import { openLayer } from "../../../ui/layers";
 import { focusMovedOn, placeOf, returnTo } from "../../../ui/place";
+import { SideEdge } from "../../../ui/SideEdge";
 import { boxOf } from "../../browser/bounds";
 import { useOccludes } from "../../browser/occlusion";
 import { usePeek } from "../../peek/store";
@@ -78,6 +79,7 @@ export function SideFrame({ label, onClose, follows = false, bar, children }: Pr
     <aside ref={side} tabIndex={-1} data-follows={follows || undefined} className="kasten-peek-side kasten-projpanel-side" role={follows ? "complementary" : "dialog"} aria-label={label}>
       <header className="kasten-peek-head">{bar}</header>
       <div className="kasten-projpanel kasten-projpanel-scroll">{children}</div>
+      <SideEdge of={follows ? "project-beside" : "project"} label="Resize the project" edge="left" min={360} max={1200} rest={follows ? 640 : 280} />
     </aside>,
     document.body,
   );

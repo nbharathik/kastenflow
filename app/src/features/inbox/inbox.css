@@ -9,8 +9,9 @@
     flex: 1;
   }
   .inbox-left {
+    position: relative;
     display: flex;
-    width: clamp(260px, 36%, 370px);
+    width: var(--side-inbox, clamp(260px, 36%, 370px));
     flex-shrink: 0;
     flex-direction: column;
     border-right: 1px solid var(--color-line);
@@ -189,6 +190,9 @@
   }
   .inbox[data-narrow]:not([data-open]) .inbox-right,
   .inbox[data-narrow][data-open] .inbox-left {
+    display: none;
+  }
+  .inbox:is([data-narrow], [data-empty]) .inbox-left > .kasten-resize {
     display: none;
   }
   /* Nothing waits: the field stands alone. */

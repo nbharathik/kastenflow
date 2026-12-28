@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
+import { SideEdge } from "../../ui/SideEdge";
 import { Wait } from "../../ui/Wait";
 import { useNews } from "../../lib/use-kept";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
@@ -111,7 +112,8 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
   const file = [bib.managed, ...bib.external].find((f) => f.path === row.file);
   const cited = uses ? uses.pages.length + uses.decks.length + uses.assets.length : 0;
   return (
-    <aside aria-labelledby={headId} className="flex h-full w-[26rem] max-w-full shrink-0 flex-col @max-[56rem]:absolute @max-[56rem]:inset-y-0 @max-[56rem]:right-0 @max-[56rem]:z-20 @max-[56rem]:shadow-pop overflow-y-auto border-l border-line bg-panel">
+    <aside aria-labelledby={headId} className="relative flex h-full w-[var(--side-reference,26rem)] max-w-full shrink-0 @max-[56rem]:absolute @max-[56rem]:inset-y-0 @max-[56rem]:right-0 @max-[56rem]:z-20 @max-[56rem]:w-[26rem] @max-[56rem]:shadow-pop @max-[56rem]:[&>.kasten-resize]:hidden border-l border-line bg-panel">
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
       <header className="flex items-start gap-2 p-4 pb-2">
         <div className="min-w-0 flex-1">
           <h2 id={headId} className="truncate font-mono text-14 font-semibold" title={entry.key}>
@@ -238,6 +240,8 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
           }}
         />
       )}
+      </div>
+      <SideEdge of="reference" label="Resize the details" edge="left" min={320} max={800} rest={400} />
     </aside>
   );
 }

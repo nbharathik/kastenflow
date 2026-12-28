@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { SideEdge } from "../../ui/SideEdge";
 import { ErrorLine } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { studioReadFile, type StudioFile } from "./studio-backend";
@@ -29,6 +30,7 @@ export function ViewSource({ project, files, version }: { project: string; files
   if (readable.length === 0) return <p className="kasten-studio-note">This Studio has no files yet.</p>;
   return (
     <section className="kasten-studio-source" aria-label="Source of this Studio">
+      <div className="kasten-studio-side">
       <ul className="kasten-studio-files" aria-label="Files">
         {readable.map((file) => (
           <li key={file.path}>
@@ -39,6 +41,8 @@ export function ViewSource({ project, files, version }: { project: string; files
           </li>
         ))}
       </ul>
+      <SideEdge of="studio" label="Resize the files" edge="right" min={140} max={420} rest={240} />
+      </div>
       {problem ? (
         <ErrorLine className="kasten-studio-problem" message={problem} onRetry={() => setRound((n) => n + 1)} />
       ) : text === null ? (

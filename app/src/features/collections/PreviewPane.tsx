@@ -8,6 +8,7 @@ import { relativeTime } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { SideEdge } from "../../ui/SideEdge";
 import { iconOf, titleOf } from "../workspace/names";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { addToAiContext, peekNote } from "./actions";
@@ -16,7 +17,8 @@ export function PreviewPane({ note, onClose, onBoard }: { note: NoteMeta; onClos
   const open = (event: MouseEvent) => useWorkspace.getState().openPath(note.path, howFrom(event));
   const where = note.project ? note.project : note.path.startsWith("inbox/") ? "Inbox" : "Pages";
   return (
-    <aside aria-label="Preview" className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-4 @max-2xl:max-h-[45%] @max-2xl:w-auto @max-2xl:border-t @max-2xl:border-l-0">
+    <aside aria-label="Preview" className="relative flex w-[var(--side-preview,20rem)] shrink-0 border-l border-line bg-panel @max-2xl:max-h-[45%] @max-2xl:w-auto @max-2xl:border-t @max-2xl:border-l-0 @max-2xl:[&>.kasten-resize]:hidden">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 text-18">
           <IconOrEmoji icon={iconOf(note)} />
@@ -65,6 +67,8 @@ export function PreviewPane({ note, onClose, onBoard }: { note: NoteMeta; onClos
           Add to AI context
         </Button>
       </div>
+      </div>
+      <SideEdge of="preview" label="Resize the preview" edge="left" min={240} max={720} rest={360} />
     </aside>
   );
 }
