@@ -42,7 +42,7 @@ export async function run({ browser, previewBase, shots, check }) {
   await step("opens a deck in a tab and edits it", async () => {
     await page.getByText(SAMPLE).first().click();
     await page.waitForFunction(() => window.__ks, null, LONG);
-    check("the editor shows its six slides", (await page.evaluate(() => window.__ks.session.deck.slides.length)) === 6);
+    check("the editor shows its seven slides", (await page.evaluate(() => window.__ks.session.deck.slides.length)) === 7);
     const title = await page.evaluate(() => window.__ks.session.slide.elements.find((e) => e.placeholder === "title").id);
     const box = await page.locator(`.ks-stage [data-el="${title}"]`).first().boundingBox();
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
@@ -62,7 +62,8 @@ export async function run({ browser, previewBase, shots, check }) {
         await page.getByRole("menuitem", { name: "File", exact: true }).first().click();
         await page.locator(".ks-popover").getByText("Export…", { exact: true }).click();
         await page.getByRole("radio", { name: "PowerPoint" }).click();
-        await page.getByRole("button", { name: "Export", exact: true }).click();
+        // The bar above the slide has a button of the same name.
+        await page.getByRole("dialog").getByRole("button", { name: "Export", exact: true }).click();
       })(),
     ]);
     const file = join(shots, download.suggestedFilename());
@@ -75,7 +76,7 @@ export async function run({ browser, previewBase, shots, check }) {
       check("unzip could read the file", false);
       return;
     }
-    check("it is a package of six slides with notes", /ppt\/slides\/slide6\.xml/.test(listing) && /notesSlide/.test(listing));
+    check("it is a package of seven slides with notes", /ppt\/slides\/slide7\.xml/.test(listing) && /notesSlide/.test(listing));
     check("with the edited title in it", execFileSync("unzip", ["-p", file, "ppt/slides/slide1.xml"]).toString().includes("Edited in Kasten"));
     writeFileSync(join(shots, "last-export.txt"), file);
   });
@@ -84,8 +85,10 @@ export async function run({ browser, previewBase, shots, check }) {
     await page.keyboard.press("Escape");
     await openSlides(page);
     await page.getByRole("button", { name: /new deck/i }).first().click();
-    await page.getByLabel("Title").fill("Made in the acceptance run");
-    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("menuitem", { name: /^From a design/ }).click();
+    const form = page.getByRole("dialog", { name: "New deck" });
+    await form.getByLabel("Title", { exact: true }).fill("Made in the acceptance run");
+    await form.getByRole("button", { name: "Create", exact: true }).click();
     await page.waitForFunction(() => window.__ks?.session.deck.title === "Made in the acceptance run", null, LONG);
     check("a new deck opens in the editor", true);
   });

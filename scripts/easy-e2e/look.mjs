@@ -194,7 +194,17 @@ function lookAt({ forced }) {
   return found;
 }
 
-export const lookOver = (page, forced) => page.evaluate(lookAt, { forced });
+/** Waits for what is on its way, such as a name that fades in: it is looked at where it ends. What never ends is not waited for. */
+const settled = (page) =>
+  page.evaluate(() => {
+    const ending = document.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Infinity);
+    return Promise.race([Promise.allSettled(ending.map((one) => one.finished)), new Promise((done) => setTimeout(done, 1500))]).then(() => {});
+  });
+
+export const lookOver = async (page, forced) => {
+  await settled(page);
+  return page.evaluate(lookAt, { forced });
+};
 
 /** What the browser tells a screen reader: things to press that have no name. */
 export async function nameless(page, cdp) {

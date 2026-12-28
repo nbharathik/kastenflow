@@ -32,6 +32,8 @@ const RUNS = {
 const SCREENS = ["Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tags", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "New page", "Show or hide the right panel"];
 /** Palette commands that open a dialog. */
 const DIALOGS = ["Move this page to…", "New page from a template…", "Add a starter kit…", "Add a paper…", "New collection…", "Keyboard shortcuts", "Settings", "Turn off slide numbers in every deck…", "Export a project…", "Compare papers…", "Set up backup", "Rename or merge a tag…"];
+/** Those that open a view of their own: the keyboard goes into that view, and stays there when the dialog closes. */
+const OWN_VIEW = new Set(["New collection…"]);
 
 const playwright = await loadPlaywright();
 if (!playwright) {
@@ -102,8 +104,9 @@ async function dialogs(page, run) {
       }
       await press(page, "Escape");
     }
-    const back = await until(page, (n) => n.id === before.id, 2500);
-    if (back.id !== before.id) wrong.push(`the focus did not come back to “${before.name}” (it is on “${back.name}”)`);
+    const home = (n) => (OWN_VIEW.has(name) ? !n.lost && !n.popup : n.id === before.id);
+    const back = await until(page, home, 2500);
+    if (!home(back)) wrong.push(`the focus did not come back to “${before.name}” (it is on “${back.name}”)`);
     check(`Dialog “${name}”`, wrong.length === 0, wrong.join("; ") || `starts on “${inIt.name}”`);
     for (let i = 0; i < 3 && (await at(page)).popup; i++) await press(page, "Escape");
   }

@@ -104,7 +104,7 @@ export async function run({ browser, base, shots, check }) {
   await step("the show ends", async () => {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(600);
-    check("the presenter is told the show has ended", (await popup.locator(".ks-pv-ended").count()) === 1);
+    check("the presenter is told the show has ended", (await popup.getByText("Waiting for the show").count()) === 1);
     await popup.screenshot({ path: join(shots, "presenter-ended.png") });
   });
 
