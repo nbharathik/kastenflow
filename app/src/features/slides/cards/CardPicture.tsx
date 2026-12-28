@@ -1,22 +1,17 @@
 import type { Deck } from "@kasten-slides/wasm";
-import { type MouseEvent, type PointerEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useElementSize } from "../../../lib/use-element-size";
-import { whenIdle } from "../../../lib/idle";
 import type { DeckInfo } from "../../../lib/vault/types";
 import { DeckThumb } from "../DeckThumb";
 import { useDeckPreview } from "../previews";
-import { makesPictures, RANK, type Wanted, wantPictures } from "./make-pictures";
-import { turnTo } from "./open-at";
+import { makesPictures, RANK, wantPictures } from "./make-pictures";
 import { ownSlide, useLeftAt } from "./own-slide";
 import { useNear } from "./near";
-import { type Stamps, pictureKey, widthFor } from "./picture-key";
+import { pictureKey, widthFor } from "./picture-key";
 import { keepFace, useFace, usePicture } from "./pictures";
 import { needStamps, useStamps } from "./stamps";
 import { useTurn } from "./turns";
-
-/** Slides of one deck made ahead to leaf through, at most: a long deck's others are made as the pointer comes to them. */
-const MOST_AHEAD = 60;
 
 /** The deck of a card and the slide it shows by itself. */
 export interface CardDeck {
@@ -37,35 +32,17 @@ export function useCardDeck(info: DeckInfo, near: boolean): CardDeck {
   return { deck, own: deck ? ownSlide(deck, left) : (left?.at ?? 0) };
 }
 
-/** The pictures of a deck a card wants: the slide under the pointer, its own, then, with `all`, the others. */
-function wantedOf(deck: Deck, own: number, leaf: number | null, width: number, stamps: Stamps, all: boolean): Wanted[] {
-  const list: Wanted[] = [];
-  const add = (index: number, rank: Wanted["rank"]) => {
-    const named = pictureKey(deck, index, width, stamps);
-    if (named) list.push({ ...named, deck, index, width, rank });
-  };
-  if (leaf !== null) add(leaf, RANK.now);
-  add(own, RANK.face);
-  if (all) for (let index = 0; index < Math.min(deck.slides.length, MOST_AHEAD); index++) if (index !== own && index !== leaf) add(index, leaf === null ? RANK.ahead : RANK.near);
-  return list;
-}
-
-/**
- * The picture of a deck. The pointer moved across it leafs through the slides, left to right, with a line at the foot for where; a press
- * then opens the deck at the slide shown. A kept picture shows at once; until there is one, the slide itself is drawn.
- */
-export function CardPicture({ info, leafs = false, numbered = false, onDeck }: { info: DeckInfo; leafs?: boolean; numbered?: boolean; onDeck?: (deck: Deck | null) => void }) {
+/** The picture of a deck: the slide it was left at, and always that one. A kept picture shows at once; until there is one, the slide itself is drawn. */
+export function CardPicture({ info, numbered = false, onDeck }: { info: DeckInfo; numbered?: boolean; onDeck?: (deck: Deck | null) => void }) {
   const [box, room] = useElementSize<HTMLSpanElement>();
   const near = useNear(box);
   const { deck, own } = useCardDeck(info, near);
   const face = useFace(info.path);
   const stamps = useStamps((s) => s.stamps);
-  const [leaf, setLeaf] = useState<number | null>(null);
   const [me] = useState(() => ({}));
   const width = widthFor(room.w);
   const count = deck?.slides.length ?? 0;
-  const index = leaf === null ? own : Math.max(0, Math.min(leaf, count - 1));
-  const named = useMemo(() => (deck && count > 0 ? pictureKey(deck, index, width, stamps) : null), [deck, count, index, width, stamps]);
+  const named = useMemo(() => (deck && count > 0 ? pictureKey(deck, own, width, stamps) : null), [deck, count, own, width, stamps]);
   // Before the deck is read, what its card showed last.
   const key = deck ? (named?.key ?? null) : (face?.key ?? null);
   const url = usePicture(key);
@@ -77,47 +54,19 @@ export function CardPicture({ info, leafs = false, numbered = false, onDeck }: {
     if (deck && near && count > 0 && named === null) needStamps();
   }, [deck, near, count, named]);
   useEffect(() => {
-    if (!deck || !near || count === 0 || !makesPictures()) return;
-    wantPictures(me, wantedOf(deck, own, leaf, width, stamps, false));
-    // Naming all slides takes a moment too, which a card that is only scrolled past does not need.
-    const stop = leafs ? whenIdle(() => wantPictures(me, wantedOf(deck, own, leaf, width, stamps, true))) : () => {};
-    return () => {
-      stop();
-      wantPictures(me, []);
-    };
-  }, [me, deck, near, count, own, leaf, width, stamps, leafs]);
-  // What the card shows by itself is what it begins with next time.
+    if (!deck || !near || !named || !makesPictures()) return;
+    wantPictures(me, [{ ...named, deck, index: own, width, rank: RANK.face }]);
+    return () => wantPictures(me, []);
+  }, [me, deck, near, named, own, width]);
+  // What the card shows is what it begins with next time.
   useEffect(() => {
-    if (leaf === null && url && named?.lasting) keepFace(info.path, { key: named.key, modified: info.modified, size: info.size });
-  }, [leaf, url, named, info.path, info.modified, info.size]);
+    if (url && named?.lasting) keepFace(info.path, { key: named.key, modified: info.modified, size: info.size });
+  }, [url, named, info.path, info.modified, info.size]);
 
-  const leafing = leafs && count > 1;
-  const onMove = (event: PointerEvent<HTMLElement>) => {
-    // A finger that moves scrolls. A list that scrolls under a still pointer sends moves of nothing.
-    if (event.pointerType === "touch" || (event.movementX === 0 && event.movementY === 0)) return;
-    const at = event.currentTarget.getBoundingClientRect();
-    if (at.width > 0) setLeaf(Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - at.left) / at.width) * count))));
-  };
-  // Before the list opens the deck: it opens where it was left, which is now here.
-  const onPress = (event: MouseEvent<HTMLElement>) => {
-    const slide = deck?.slides[index];
-    const picks = event.shiftKey && event.currentTarget.closest("[data-picking]") !== null;
-    if (leaf !== null && slide && event.button < 2 && !picks) turnTo(info.path, { slide: slide.id, at: index });
-  };
   return (
-    <span
-      ref={box}
-      data-thumb={near ? "drawn" : "waiting"}
-      data-slide-shown={count > 0 ? index + 1 : undefined}
-      className="sh-thumb"
-      onPointerMove={leafing ? onMove : undefined}
-      onPointerLeave={leafing ? () => setLeaf(null) : undefined}
-      onClick={leafing ? onPress : undefined}
-      onAuxClick={leafing ? onPress : undefined}
-    >
-      <Slide url={url} deck={near ? deck : null} index={index} near={near} />
-      {numbered && info.slides > 0 && <span className="sh-number">{`${index + 1} of ${count || info.slides}`}</span>}
-      {leaf !== null && <span className="sh-leaf" aria-hidden="true" style={{ left: `${(index / count) * 100}%`, width: `${100 / count}%` }} />}
+    <span ref={box} data-thumb={near ? "drawn" : "waiting"} data-slide-shown={count > 0 ? own + 1 : undefined} className="sh-thumb">
+      <Slide url={url} deck={near ? deck : null} index={own} near={near} />
+      {numbered && info.slides > 0 && <span className="sh-number">{`${own + 1} of ${count || info.slides}`}</span>}
     </span>
   );
 }

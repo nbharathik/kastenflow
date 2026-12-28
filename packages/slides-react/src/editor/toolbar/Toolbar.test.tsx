@@ -26,7 +26,7 @@ function barNames(): string[] {
 }
 
 /** The row as it always stands. */
-const ROW = ["Undo", "Redo", "Text box", "Picture", "Shape", "Icon", "Table", "Chart", "Diagram", "More to insert", "Layout", "Theme", "Design ideas"];
+const ROW = ["Undo", "Redo", "Text box", "Picture", "Shape", "Icon", "Table", "Chart", "Diagram", "More to insert", "Layout", "Theme", "Design ideas", "Format options"];
 
 describe("the toolbar", () => {
   it("has what goes on the slide, in words, and the slide's own at the right, and is a toolbar", async () => {
@@ -333,7 +333,7 @@ describe("a window too narrow for the groups", () => {
       expect(bar.dataset.room).toBe("icons");
       expect(barNames()).toEqual(ROW);
       await layout.resize(400);
-      expect(barNames()).toEqual(["Undo", "Redo", "Text box", "Picture", "Shape", "More to insert", "Layout", "Theme", "Design ideas"]);
+      expect(barNames()).toEqual(["Undo", "Redo", "Text box", "Picture", "Shape", "More to insert", "Layout", "Theme", "Design ideas", "Format options"]);
       click(button("More to insert"));
       click(row(/^Data/));
       expect(row(/^Table/)).toBeTruthy();

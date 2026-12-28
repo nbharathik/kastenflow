@@ -9,7 +9,6 @@ import { useSidebarShown } from "../../../shell/sidebar/shown";
 import { KEY_SECTIONS } from "../../shortcuts/catalog";
 import { TagsHome } from "../../tags/TagsHome";
 import { MemoryVault } from "../preview/memory-vault";
-import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { derive } from "../store-layout";
 import { initialLayout } from "../tabs";
@@ -43,14 +42,15 @@ it("asks for a new tag's name in the Tag Database it opens, once", () => {
   expect(screen.queryByRole("textbox", { name: "New tag name" })).toBeNull();
 });
 
-it("shows the sidebar for a new project's name, also in a deck that hides it", () => {
-  usePrefs.getState().set({ hideSidebarInDecks: true });
-  useWorkspace.getState().go({ view: "slides", path: "library/talk.deck" });
+it("leaves the sidebar as it is when a deck opens, and shows a hidden one for a new project's name", () => {
+  const openDeck = () => act(() => useWorkspace.getState().go({ view: "slides", path: "library/talk.deck" }));
   const Shown = () => <p>{useSidebarShown() ? "shown" : "hidden"}</p>;
   render(<Shown />);
+  openDeck();
+  expect(screen.getByText("shown")).toBeTruthy();
+  act(() => useShell.setState({ sidebarOpen: false }));
+  openDeck();
   expect(screen.getByText("hidden")).toBeTruthy();
   run("new-project");
   expect(screen.getByText("shown")).toBeTruthy();
-  act(() => useShell.getState().nameProject(false));
-  expect(screen.getByText("hidden")).toBeTruthy();
 });

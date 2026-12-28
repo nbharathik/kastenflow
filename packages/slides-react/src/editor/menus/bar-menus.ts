@@ -67,20 +67,31 @@ function editItems(ctx: CommandContext): MenuItem[] {
   );
 }
 
+/** Short enough for a low window: what is used most stands in it, the rest is in the sub-menus. */
 function viewItems(ctx: CommandContext): MenuItem[] {
-  const { present } = ctx.ui.actions;
+  const disabledIf = !ctx.ui.actions.present;
+  const all = (...ids: string[]) => ids.map((id) => commandItem(id, ctx));
   return groups(
-    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("see-as", "See it as…", seeAsItems(ctx), "eye"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
+    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("see-as", "See it as…", seeAsItems(ctx), "eye")],
     [
-      ...["view.notes", "view.filmstrip", "view.snap", "lint.badges"].map((id) => commandItem(id, ctx)),
-      ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),
+      ...all("view.notes", "view.filmstrip", "view.format-panel"),
+      submenu(
+        "panels",
+        "Panels",
+        all("view.themes-panel", "view.ideas-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])),
+        "panel-right",
+      ),
+    ],
+    [
+      submenu("guides", "Rulers & guides", all("view.snap", "view.guides", "view.rulers", "view.grid-lines"), "ruler"),
+      commandItem("lint.badges", ctx),
       commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
       commandItem("view.format-bar", ctx, { checked: chromeOf(ctx.ui).state.formatBar }),
     ],
-    ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])].map((id) => commandItem(id, ctx)),
-    [commandItem("view.full-screen", ctx)],
-    [commandItem("view.present", ctx, { disabledIf: !present }), commandItem("view.present-start", ctx, { disabledIf: !present })],
-    [commandItem("view.presenter", ctx, { disabledIf: !present }), commandItem("view.rehearse", ctx, { disabledIf: !present }), commandItem("view.present-scroll", ctx, { disabledIf: !present })],
+    [
+      commandItem("view.full-screen", ctx),
+      submenu("present", "Present", ["view.present", "view.present-start", "view.presenter", "view.rehearse", "view.present-scroll"].map((id) => commandItem(id, ctx, { disabledIf })), "monitor-play"),
+    ],
   );
 }
 
@@ -105,23 +116,23 @@ function formatItems(ctx: CommandContext): MenuItem[] {
 }
 
 function slideItems(ctx: CommandContext): MenuItem[] {
+  const all = (...ids: string[]) => ids.map((id) => commandItem(id, ctx));
   return groups(
-    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
-    keepSlideItems(ctx),
-    [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up")],
-    [submenu("steps", "Steps", stepItems(ctx), "list")],
-    // The layouts: one picked from the list, or from the dialog; saving this slide as one, editing the one in use, putting the slide's
-    // slots back and managing the deck's own.
+    [
+      commandItem("slide.new", ctx),
+      submenu("new-slides", "New slides start as", newSlidesItems(ctx), "plus"),
+      ...all("slide.duplicate", "slide.delete", "slide.skip"),
+      submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up"),
+      submenu("aside", "Keep for later", [...all("slide.archive", "slide.archive-copy", "slide.backup"), ...keepSlideItems(ctx)], "archive"),
+    ],
+    [submenu("steps", "Steps", stepItems(ctx), "list"), ...all("slide.transition", "slide.background", "slide.header-footer")],
+    // The layouts: one picked from the list, or from the dialog; saving this slide as one; then what is done with those there are.
     [
       submenu("apply-layout", "Apply layout", layoutItems(ctx), "layout-template"),
-      commandItem("slide.layout", ctx),
-      commandItem("slide.save-as-layout", ctx),
-      commandItem("layout.edit", ctx),
-      commandItem("slide.reset-layout", ctx),
-      commandItem("layout.manage", ctx),
-      commandItem("layout.import", ctx),
+      ...all("slide.layout", "slide.save-as-layout"),
+      submenu("layouts", "Edit layouts", all("layout.edit", "slide.reset-layout", "layout.manage", "layout.import"), "pen-line"),
     ],
-    ["slide.background", "slide.master", "slide.header-footer", "slide.transition", "view.themes-panel", "view.ideas-panel", "slide.theme"].map((id) => commandItem(id, ctx)),
+    all("slide.master", "slide.theme"),
   );
 }
 

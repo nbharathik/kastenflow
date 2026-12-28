@@ -1,5 +1,5 @@
-// Draws the pictures of slides one after the other while the window has nothing else to do: what is under the pointer first, then what the
-// cards in view show, then the slides behind them to leaf through, then the cards that were scrolled past.
+// Draws the pictures of slides one after the other while the window has nothing else to do: what the cards in view show first, then the
+// cards that were scrolled past.
 
 import type { Deck } from "@kasten-slides/wasm";
 
@@ -10,7 +10,7 @@ import { canKeep } from "./picture-disk";
 import { holds, keepPicture, recall } from "./pictures";
 import type { PictureKey } from "./picture-key";
 
-export const RANK = { now: 0, face: 1, near: 2, ahead: 3, gone: 4 } as const;
+export const RANK = { face: 0, gone: 1 } as const;
 export type Rank = (typeof RANK)[keyof typeof RANK];
 
 export interface Wanted extends PictureKey {
@@ -30,7 +30,7 @@ const wanted = new Map<object, readonly Wanted[]>();
 /** What cards showed that were scrolled past before their picture was made. It is made when nothing else is left to do, for the way back. */
 const passed = new Map<string, Wanted>();
 const MOST_PASSED = 100;
-/** Made once in this run. Where there are more than can be held, those to leaf through are not made over and over: one that went comes when it is shown. */
+/** Made once in this run. Where there are more than can be held, those of cards that were scrolled past are not made over and over: one that went comes when it is shown. */
 const done = new Set<string>();
 /** Slides that would not be drawn; they are shown as they are. */
 const failed = new Set<string>();
@@ -48,16 +48,16 @@ function next(): Wanted | null {
   let best: Wanted | null = null;
   for (const list of [...wanted.values(), passed.values()]) {
     for (const one of list) {
-      if ((best && one.rank >= best.rank) || holds(one.key) || failed.has(one.key) || (one.rank >= RANK.near && done.has(one.key))) continue;
+      if ((best && one.rank >= best.rank) || holds(one.key) || failed.has(one.key) || (one.rank === RANK.gone && done.has(one.key))) continue;
       best = one;
-      if (one.rank === RANK.now) return best;
+      if (one.rank === RANK.face) return best;
     }
   }
   return best;
 }
 
-/** Until the window is at rest: at most a moment for what is waited for, longer for the rest. */
-const rest = (rank: Rank): Promise<void> => new Promise((resolve) => void (rank === RANK.now ? setTimeout(resolve, 0) : whenIdle(resolve, rank === RANK.face ? 2000 : 10_000)));
+/** Until the window is at rest: at most a moment for a card in view, longer for the rest. */
+const rest = (rank: Rank): Promise<void> => new Promise((resolve) => void whenIdle(resolve, rank === RANK.face ? 2000 : 10_000));
 
 async function run(): Promise<void> {
   if (running) return;
@@ -65,7 +65,7 @@ async function run(): Promise<void> {
   try {
     for (let job = next(); job && makesPictures(); job = next()) {
       await rest(job.rank);
-      // The pointer may have gone elsewhere meanwhile.
+      // Another card may have come into view meanwhile.
       job = next();
       if (!job) break;
       passed.delete(job.key);

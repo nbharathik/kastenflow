@@ -235,7 +235,7 @@ describe("5. closing a toolbar dropdown or popover", () => {
     }
     click(bar("View"));
     await nextFrame();
-    click(row(/^Snap to guides/));
+    click(row(/^Filmstrip/));
     expect(screen.queryByRole("menu")).toBeNull();
     expectFocusIn(made.root);
     keysAct(made);

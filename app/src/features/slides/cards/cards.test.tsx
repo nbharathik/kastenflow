@@ -1,5 +1,5 @@
-// The cards of the Slides page: leafing with the pointer and by keyboard, opening a deck at the slide shown, the pictures that are kept,
-// presenting and rehearsing by key, and the one line for what waits.
+// The cards of the Slides page: a card that keeps still under the pointer, leafing by keyboard, opening a deck at the slide shown, the
+// pictures that are kept, presenting and rehearsing by key, and the one line for what waits.
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { useReview } from "../../review/store";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { openVaultWindow } from "../../workspace/vault-window";
-import { deckUi, keepDeckUi, leftAt, resetDeckUi } from "../deck-ui";
+import { keepDeckUi, leftAt, resetDeckUi } from "../deck-ui";
 import { resetPreviews } from "../previews";
 import { SlidesHome } from "../SlidesHome";
 import { useDecks } from "../store";
@@ -80,42 +80,18 @@ async function home(held: () => Deck = () => deck) {
 const thumb = () => document.querySelector<HTMLElement>(".sh-thumb")!;
 const grid = () => screen.getByRole("grid", { name: "Decks" });
 
-/** Puts the pointer at this part of the picture's width. */
-function point(part: number, pointerType = "mouse") {
-  thumb().getBoundingClientRect = () => ({ left: 100, width: 400, top: 0, height: 225 }) as DOMRect;
-  const event = new MouseEvent("pointermove", { bubbles: true, clientX: 100 + 400 * part });
-  Object.defineProperties(event, { pointerType: { value: pointerType }, movementX: { value: 3 }, movementY: { value: 0 } });
-  fireEvent(thumb(), event);
-}
-
-describe("leafing with the pointer", () => {
-  it("goes through the slides from left to right, and gives the card its own slide back", async () => {
+describe("the picture of a card", () => {
+  it("stays as it is while the pointer moves over it, and a press opens the deck where it was left", async () => {
     await home();
-    expect(thumb().dataset.slideShown).toBe("1");
-    point(0.3);
-    expect(thumb().dataset.slideShown).toBe("2");
-    expect(document.querySelector<HTMLElement>(".sh-leaf")!.style.left).toBe("25%");
-    point(0.99);
-    expect(thumb().dataset.slideShown).toBe("4");
-    fireEvent.pointerLeave(thumb());
-    expect(thumb().dataset.slideShown).toBe("1");
-    expect(document.querySelector(".sh-leaf")).toBeNull();
-  });
-
-  it("opens the deck at the slide shown", async () => {
-    await home();
-    point(0.6);
-    fireEvent.click(thumb());
-    expect(leftAt(PATH)).toEqual({ slide: "c", at: 2 });
-    expect(deckUi(PATH)?.slideId).toBe("c");
-    expect(openPath).toHaveBeenCalledExactlyOnceWith(PATH, "here");
-  });
-
-  it("does nothing under a finger", async () => {
-    await home();
-    point(0.6, "touch");
-    expect(thumb().dataset.slideShown).toBe("1");
-    fireEvent.click(thumb());
+    const card = thumb();
+    card.getBoundingClientRect = () => ({ left: 100, width: 400, top: 0, height: 225 }) as DOMRect;
+    for (const clientX of [140, 300, 490]) {
+      const event = new MouseEvent("pointermove", { bubbles: true, clientX });
+      Object.defineProperties(event, { pointerType: { value: "mouse" }, movementX: { value: 3 }, movementY: { value: 0 } });
+      fireEvent(card, event);
+      expect(card.dataset.slideShown).toBe("1");
+    }
+    fireEvent.click(card);
     expect(leftAt(PATH)).toBeUndefined();
     expect(openPath).toHaveBeenCalledExactlyOnceWith(PATH, "here");
   });
@@ -137,7 +113,7 @@ describe("leafing with the pointer", () => {
 });
 
 describe("the kept pictures", () => {
-  it("are made ahead for a card in view, and only the slide that changed is made again", async () => {
+  it("are made for the slide a card shows, and made again only when that slide changed", async () => {
     const drawn: string[] = [];
     drawPicturesWith(async (from, index) => {
       drawn.push(from.slides[index]!.id);
@@ -145,14 +121,17 @@ describe("the kept pictures", () => {
     });
     let held: Deck = { ...deck, slides: deck.slides.map((slide, i) => ({ ...slide, elements: [], name: `slide ${i}` })) } as Deck;
     await home(() => held);
-    await waitFor(() => expect([...drawn].sort()).toEqual(["a", "b", "c", "d"]));
-    expect(drawn[0]).toBe("a");
     await waitFor(() => expect(document.querySelector(".sh-shot")).not.toBeNull());
+    expect(drawn).toEqual(["a"]);
 
-    drawn.length = 0;
-    held = { ...held, slides: held.slides.map((slide, i) => (i === 2 ? { ...slide, name: "another" } : { ...slide, notes: slide.notes })) } as Deck;
-    act(() => useDecks.setState({ list: [{ ...INFO, modified: 20 }] }));
-    await waitFor(() => expect(drawn).toEqual(["c"]));
+    // Another slide than the one shown, then the one shown.
+    const rename = (index: number, modified: number) => {
+      held = { ...held, slides: held.slides.map((slide, i) => (i === index ? { ...slide, name: `another ${modified}` } : { ...slide })) } as Deck;
+      act(() => useDecks.setState({ list: [{ ...INFO, modified }] }));
+    };
+    rename(2, 20);
+    rename(0, 30);
+    await waitFor(() => expect(drawn).toEqual(["a", "a"]));
   });
 });
 

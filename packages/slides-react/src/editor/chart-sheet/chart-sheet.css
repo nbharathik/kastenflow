@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - 16px));
-  max-height: min(440px, calc(100vh - 16px));
+  max-height: min(440px, 100vh - 16px, var(--ks-pop-most, 100vh));
   overflow: hidden;
 }
 .ks-chs-head {

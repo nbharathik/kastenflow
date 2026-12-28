@@ -65,7 +65,7 @@ A picture, a table, code or a formula goes on the slide too. When a section is t
 ## Find your way on the Slides page
 
 - **Go on with** is the deck you left, at its slide. **Enter** opens it.
-- **Your decks** follow, the one edited last first, as cards or as rows. Move the pointer across a picture to leaf through the deck; a click opens it at that slide. **Space** shows a deck large beside the list, where the arrows turn its slides.
+- **Your decks** follow, the one edited last first, as cards or as rows. A click opens a deck where you left it. **Space** shows it large beside the list, where the arrows turn its slides.
 - **Find** a deck by its name or its project. Under the decks stand the single slides that hold your words.
 - **Filter** narrows the decks by project, design or year, and by whether the talk was given. The page says how many are left, with **show all** beside it.
 - **Pick** several decks with the box on a card, or with `X`. A bar then saves each as PDF or PowerPoint, moves or copies them, or moves them to the trash.
@@ -91,9 +91,9 @@ The slides remember the section they came from. When a page has changed, the dec
 
 ## Find your way in the editor
 
-- **The first row** has **Back**, the deck's name (click it to rename), the menus, **Assistant**, **Export** and **Present**.
-- **The second row** has what you can put on a slide: **Text**, **Picture**, **Shape**, **Icon**, **Table**, **Chart**, **Diagram** and **More**. At its right are **Layout**, **Theme** and **Design ideas**.
-- **A small bar** comes with what you pick, with the tools used most. **View → Format options** (`Ctrl+Alt+O`) opens a panel with everything that can be set.
+- **The first row** has **Back**, the deck's name (click it to rename) and the menus. The buttons at its right are **Assistant**, **Export** and **Present**; rest the pointer on one to read its name.
+- **The second row** has what you can put on a slide: **Text**, **Picture**, **Shape**, **Icon**, **Table**, **Chart**, **Diagram** and **More**. At its right are **Layout**, **Theme**, **Design ideas** and the button of the **Format options** (`Ctrl+Alt+O`), a panel with everything that can be set.
+- **A small bar** comes with what you pick, with the tools used most.
 - The magnifying glass beside the menus (`Ctrl+Shift+P`) finds any command, anything to insert and any slide by a few letters.
 - **Your notes** are under the slide: press **Add notes**.
 - **View → Views** switches between the slides, an outline to edit as text, and a grid of all slides.

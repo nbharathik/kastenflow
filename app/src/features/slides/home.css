@@ -40,14 +40,6 @@
     height: 100%;
     object-fit: contain;
   }
-  /* Which slide the pointer is at, among all of them. */
-  .sh-leaf {
-    position: absolute;
-    bottom: 0;
-    height: 2px;
-    background: var(--color-accent);
-    pointer-events: none;
-  }
   .sh-left {
     display: block;
     max-width: 100%;

@@ -56,8 +56,7 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
         data-tip={can ? `Present from this slide (${keysOf("view.present") ?? "Ctrl+Enter"})` : "Presenting is not available here"}
         onClick={() => void runCommand("view.present", ctx)}
       >
-        <Icon name="presentation" size={15} />
-        <span className="ks-present-label">Present</span>
+        <Icon name="presentation" />
       </button>
       <button type="button" className="ks-btn ks-text-btn is-primary ks-present-caret" aria-label="Ways to present" data-tip="Ways to present" disabled={!can} {...dd.trigger}>
         <Icon name="chevron-down" size={14} />

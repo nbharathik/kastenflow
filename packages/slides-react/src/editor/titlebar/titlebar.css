@@ -140,18 +140,7 @@
   background: var(--ks-canvas);
 }
 
-/* The star: quiet until the deck is a favourite, and out of sight until the pointer or the keyboard is at the name. */
-.ks-titlebar .ks-star:not(.is-on) {
-  opacity: 0;
-}
-.ks-title-block:is(:hover, :focus-within) .ks-star {
-  opacity: 1;
-}
-@media (hover: none) {
-  .ks-titlebar .ks-star:not(.is-on) {
-    opacity: 1;
-  }
-}
+/* The star beside the name: faint until the deck is a favourite. */
 .ks-titlebar .ks-star.ks-icon-btn {
   color: var(--ks-faint);
 }
@@ -246,44 +235,24 @@
   color: var(--ks-ink);
 }
 
-/* The buttons at the right: the assistant quiet, the exports with an edge, Present filled. */
-.ks-editor .ks-titlebar .ks-icon-btn.ks-title-ai {
-  margin-right: 6px;
+/* The buttons at the right: the assistant and the exports quiet, Present filled. */
+.ks-editor .ks-titlebar .ks-icon-btn:is(.ks-title-ai, .ks-title-export) {
   color: var(--ks-muted);
 }
-.ks-editor .ks-titlebar .ks-icon-btn.ks-title-ai:is(:hover, .is-on) {
+.ks-editor .ks-titlebar .ks-icon-btn:is(.ks-title-ai, .ks-title-export):is(:hover, .is-on):not(:disabled) {
   color: var(--ks-ink);
-}
-.ks-editor .ks-titlebar .ks-title-ai .ks-btn-text {
-  font-size: 13px;
-  font-weight: 500;
-}
-.ks-editor .ks-titlebar .ks-title-export {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-right: 4px;
-  padding: 0 11px 0 9px;
-  border: 1px solid var(--ks-line-strong);
-  background: var(--ks-canvas);
-  color: var(--ks-ink);
-  font-weight: 500;
-}
-.ks-editor .ks-titlebar .ks-title-export:is(:hover, [aria-expanded="true"]) {
-  background: var(--ks-hover);
 }
 
 /* Present, and the caret beside it. */
 .ks-present {
   display: inline-flex;
+  margin-left: 4px;
 }
 .ks-editor .ks-present .ks-present-main {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px 0 10px;
+  padding: 0 9px;
   border-radius: var(--ks-radius) 0 0 var(--ks-radius);
-  font-weight: 500;
 }
 .ks-editor .ks-present .ks-present-caret {
   display: inline-flex;
@@ -296,28 +265,10 @@
   opacity: 0.45;
 }
 
-/* A narrow editor, in two steps: the assistant and the exports keep only their marks, then Present does. */
-@container ks-titlebar (max-width: 1130px) {
-  .ks-title-word,
-  .ks-title-ai .ks-btn-text {
-    display: none;
-  }
-  .ks-editor .ks-titlebar .ks-title-export {
-    padding: 0 7px;
-  }
-  .ks-editor .ks-titlebar .ks-icon-btn.ks-title-ai {
-    width: var(--ks-control);
-    margin-right: 2px;
-    padding: 0;
-  }
-}
+/* A narrow editor: the way out of the full screen keeps only its mark, and the name gives way. */
 @container ks-titlebar (max-width: 480px) {
-  .ks-present-label,
   .ks-title-exit .ks-btn-text {
     display: none;
-  }
-  .ks-editor .ks-present .ks-present-main {
-    padding: 0 8px;
   }
   .ks-title-block {
     min-width: 100px;
@@ -332,9 +283,7 @@
 }
 
 /* The buttons at the right edge: their tooltips grow leftwards, so they stay in the window. */
-.ks-titlebar :is(.ks-present, .ks-title-export)[data-tip]:hover::after,
-.ks-titlebar .ks-present [data-tip]:hover::after,
-.ks-titlebar .ks-present [data-tip]:focus-visible::after {
+.ks-titlebar :is(.ks-title-ai, .ks-title-export, .ks-present [data-tip]):is(:hover, :focus-visible)::after {
   left: auto;
   right: 0;
   transform: none;

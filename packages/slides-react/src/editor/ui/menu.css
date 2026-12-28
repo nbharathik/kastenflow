@@ -28,8 +28,10 @@
   color: var(--ks-ink);
   border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-pop);
-  max-height: calc(100vh - 16px);
+  /* The room beside what opened it (Popover.tsx): a menu that is higher scrolls, and never lies over the bar it came from. */
+  max-height: min(100vh - 8px, var(--ks-pop-most, 100vh));
   overflow: auto;
+  overscroll-behavior: contain;
   transform-origin: var(--ks-origin, top left);
   /* A transition, so that nothing has to end before the next thing can begin; what is left of it fades out (motion.ts). */
   transition:

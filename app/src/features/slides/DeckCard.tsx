@@ -105,7 +105,7 @@ export const DeckCard = memo(function DeckCard({ info, project, open, given, nam
       className="sh-card"
     >
       <span role="gridcell" className="sh-picture">
-        <CardPicture info={info} leafs onDeck={setDeck} />
+        <CardPicture info={info} onDeck={setDeck} />
       </span>
       <span role="gridcell" className="sh-pick" data-pick="">
         <span role="checkbox" aria-checked={picked} aria-label={`Pick ${info.title}`} className="sh-check">

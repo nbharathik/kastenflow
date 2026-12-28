@@ -34,8 +34,8 @@ const MORE_BELOW = 560;
 /**
  * The slim bar at the top, one row: a way back when the host gives one, the deck's name (click to rename) with its star and a mark for
  * where saving stands, the menus File to Help (one Menu button in a narrow window) and the search over them, and at the right the file
- * that is being made (while there is one), the assistant, the exports and Present. While saving is paused the banner that says so takes
- * a row of its own under these.
+ * that is being made (while there is one), the assistant, the exports and Present, each an icon whose name is in its tooltip. While
+ * saving is paused the banner that says so takes a row of its own under these.
  */
 export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const status = useEditorValue(session, (state) => state.saving.status);
@@ -89,7 +89,6 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
         <>
           <IconButton
             icon="sparkles"
-            text="Assistant"
             label={aiStatus === "idle" ? "Assistant" : `Assistant, ${AI_WORDS[aiStatus]}`}
             on={dock === "ai"}
             className="ks-title-ai"

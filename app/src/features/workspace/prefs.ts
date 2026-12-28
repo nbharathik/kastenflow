@@ -105,8 +105,6 @@ interface Stored extends VaultLists, EasyRead {
   statusBar: boolean;
   /** The row of tabs is left out while there is one tab in one pane. */
   hideOneTab: boolean;
-  /** The sidebar is out of sight while a deck fills the window. */
-  hideSidebarInDecks: boolean;
   /** The slides of a talk show beside its page, and how wide they are there. */
   talkSlides: boolean;
   talkWidth: number;
@@ -232,7 +230,6 @@ const DEFAULTS: Stored = {
   keyTips: true,
   statusBar: false,
   hideOneTab: false,
-  hideSidebarInDecks: true,
   talkSlides: true,
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
@@ -303,7 +300,6 @@ function load(): Stored {
       keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
-      hideSidebarInDecks: saved.hideSidebarInDecks !== false,
       talkSlides: saved.talkSlides !== false,
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",

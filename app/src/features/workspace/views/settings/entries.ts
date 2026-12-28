@@ -105,14 +105,13 @@ export const ENTRIES: SettingEntry[] = [
   ),
   ...make("sidebar", [
     ["cards", "Show quick notes under projects", "Quick notes, and pages kept from the web, stay on their project's home and in the Inbox; turn this on to list them under the project as well.", "cards captures inbox"],
-    ["views", "Views and sections", "Turn on what you use every day and drag it into your order. The other views are in All views at the foot of the sidebar, and one that is open or in which something waits shows anyway.", "pin unpin order arrange navigation more all views sections customize favourites recent folders studios", { jump: true }],
+    ["views", "Views and sections", "Turn on what you use every day and drag it into your order. The other views are in All views at the foot of the sidebar; a dot on it says that something waits in one of them.", "pin unpin order arrange navigation more all views sections customize favourites recent folders studios", { jump: true }],
   ]),
   ...make(
     "home",
     HOME_SECTIONS.map((s): Spec => [s.id, s.label, s.hint, "section show hide customize"]),
   ),
   ...make("slides", [
-    ["sidebar", "Hide the sidebar in decks", "A deck has the whole window; the sidebar is back with the next page. Showing it in a deck turns this off.", "slides deck editor room space wide full window"],
     ["autoLists", "Make lists as you type", "- or 1. at the start of a line begins a list.", "slides deck text bullets numbers autocorrect typing"],
     ["autoLinks", "Make links as you type", "A web address followed by a space becomes a link.", "slides deck text url address autocorrect typing"],
     ["autocorrect", "Replace signs as you type", "-- becomes a dash, ... an ellipsis, (c) \u00a9, -> an arrow and :smile: a face.", "slides deck text symbols emoji correct typing"],

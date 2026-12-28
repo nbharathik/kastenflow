@@ -31,11 +31,12 @@ interface PopoverProps {
   role?: "dialog" | "none";
 }
 
-/** One open popover: its box, and the popover it was opened from (a submenu has its menu). */
+/** One open popover: its box, the popover it was opened from (a submenu has its menu), and the height above which nothing opened from it goes. */
 interface Open {
   box: HTMLElement | null;
   parent: Open | null;
   editor: HTMLElement | null;
+  least: number;
 }
 
 /** The popovers that are open, the innermost last: Escape closes that one alone. */
@@ -64,32 +65,48 @@ export function popoverWithin(root: Element | null): HTMLElement | null {
 
 const GAP = 4;
 
-/** Where a box of this size goes: next to its anchor, kept inside the window, and the corner it grows from. */
-function placeFor(anchor: Anchor, side: boolean | undefined, width: number, height: number) {
+/**
+ * Where a box of this size goes: next to its anchor, kept inside the window, the height it may have there, and the corner it grows from.
+ * One that opens from a button never lies over it: it stands under it, over it where only that has room, and otherwise at the side with
+ * more room, where it scrolls. One that opens to the side, or at a point, is moved up as far as it must be, though never over `least`.
+ */
+export function placeFor(anchor: Anchor, side: boolean | undefined, width: number, height: number, least: number = GAP) {
   const room = { w: window.innerWidth, h: window.innerHeight };
   let left = side ? anchor.right : anchor.left;
-  let top = side ? anchor.top : anchor.bottom + GAP;
   let flippedLeft = false;
-  let up = false;
   if (left + width > room.w - GAP) {
     left = side ? anchor.left - width : room.w - width - GAP;
     flippedLeft = side || left < anchor.left;
   }
-  if (top + height > room.h - GAP) {
-    top = side ? room.h - height - GAP : Math.max(GAP, anchor.top - height - GAP);
-    up = !side;
+  const under = anchor.bottom + GAP;
+  const below = room.h - GAP - under;
+  const above = anchor.top - 2 * GAP;
+  const point = anchor.top === anchor.bottom;
+  const up = !side && height > below && (height <= above || (!point && above > below));
+  let top = under;
+  let most = below;
+  if (up) {
+    most = above;
+    top = anchor.top - GAP - Math.min(height, above);
+  } else if (side || (point && height > below)) {
+    most = room.h - GAP - least;
+    top = Math.max(least, Math.min(side ? anchor.top : under, room.h - GAP - height));
   }
   // The popover grows out of the corner nearest the thing that opened it.
-  return { left: Math.max(GAP, left), top: Math.max(GAP, top), origin: `${flippedLeft ? "right" : "left"} ${up ? "bottom" : "top"}`, up };
+  return { left: Math.max(GAP, left), top: Math.max(GAP, top), most: Math.max(0, most), origin: `${flippedLeft ? "right" : "left"} ${up ? "bottom" : "top"}`, up };
 }
 
 type Placed = ReturnType<typeof placeFor>;
-const same = (a: Placed | null, b: Placed): boolean => a !== null && a.left === b.left && a.top === b.top && a.origin === b.origin && a.up === b.up;
+const same = (a: Placed | null, b: Placed): boolean => a !== null && a.left === b.left && a.top === b.top && a.most === b.most && a.origin === b.origin && a.up === b.up;
+
+/** How high a box would be if nothing held it in: with less room than that it scrolls. */
+const fullHeight = (box: HTMLElement): number => box.offsetHeight + Math.max(0, box.scrollHeight - box.clientHeight);
 
 /**
  * A floating panel next to something. It is drawn in a layer of its own on the page (so no container clips it or moves it), wearing the
- * look of the place it opened from. It stays inside the window, is placed again when its content changes size, closes on Escape (the
- * innermost one first) and on a press outside it and the popovers opened from it.
+ * look of the place it opened from. It stays inside the window and off what opened it, scrolls where it is higher than its room, is
+ * placed again when its content changes size, closes on Escape (the innermost one first) and on a press outside it and the popovers
+ * opened from it.
  */
 export function Popover({ anchor, onClose, children, className = "", side, keepFocus, keepEditing, label, role = "dialog" }: PopoverProps) {
   const mark = useRef<HTMLSpanElement>(null);
@@ -97,7 +114,7 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
   const ref = useRef<HTMLDivElement>(null);
   const parent = useContext(Parent);
   const [at, setAt] = useState<Placed | null>(null);
-  const entry = useRef<Open>({ box: null, parent, editor: null });
+  const entry = useRef<Open>({ box: null, parent, editor: null, least: GAP });
   const before = useRef<ReturnType<typeof focusedNow> | undefined>(undefined);
 
   // Before it is shown: it takes the look of where it was opened from, and is told apart from the popovers it was opened from.
@@ -121,7 +138,9 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
     const box = ref.current;
     if (!box) return;
     const place = () => {
-      const next = placeFor(anchor, side, box.offsetWidth, box.offsetHeight);
+      const next = placeFor(anchor, side, box.offsetWidth, fullHeight(box), parent?.least);
+      // What opens from a menu under a bar leaves the bar free too.
+      entry.current.least = parent?.least ?? (next.up || anchor.top === anchor.bottom ? GAP : anchor.bottom + GAP);
       setAt((now) => (same(now, next) ? now : next));
     };
     place();
@@ -132,7 +151,7 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
       watcher?.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [anchor, side]);
+  }, [anchor, side, parent]);
 
   // The focus goes back to where it was when the popover goes (its own opener may be gone by then), else to the editor's home, unless
   // something else has taken it on purpose. Without this a closed menu drops the keys on the page.
@@ -178,7 +197,7 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
             aria-label={role === "dialog" ? label : undefined}
             // Until it is measured it is see-through, not hidden: a hidden element cannot take the focus a menu asks for.
             data-placement={at?.up ? "top" : undefined}
-            style={{ left: at?.left ?? anchor.left, top: at?.top ?? anchor.bottom, ...(at ? { "--ks-origin": at.origin } : { opacity: 0, pointerEvents: "none" }) } as CSSProperties}
+            style={{ left: at?.left ?? anchor.left, top: at?.top ?? anchor.bottom, ...(at ? { "--ks-origin": at.origin, "--ks-pop-most": `${at.most}px` } : { opacity: 0, pointerEvents: "none" }) } as CSSProperties}
             onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
             {...(keepFocus || keepEditing ? { "data-ks-keep-focus": "" } : {})}
           >

@@ -31,10 +31,10 @@ const NO_SLOTS: readonly BarSlot[] = [];
 
 /**
  * The row of tools under the menus. It stays as it is whatever is picked: undo and redo, what can be put on the slide, each with its
- * word, and at the right the slide's layout, the theme and the design ideas. What is picked has its own small bar on the slide and the
- * format options beside it. Who wants the formatting up here turns on "Formatting in the toolbar" in the View menu: the row then swaps
- * to the controls for what is picked, sends what does not fit into a "more" menu, and has the format options at its right edge. Nothing
- * in the row takes the focus from a text box that is being edited.
+ * word, and at the right the slide's layout, the theme, the design ideas and, always at the very end, the button of the format options.
+ * What is picked has its own small bar on the slide too. Who wants the formatting up here turns on "Formatting in the toolbar" in the
+ * View menu: the row then swaps to the controls for what is picked and sends what does not fit into a "more" menu. Nothing in the row
+ * takes the focus from a text box that is being edited.
  *
  * The bar follows only the facts that decide its groups; each group follows only what it shows, so a change of selection, a save or a step
  * of undo draws only the groups it concerns, and a marquee dragged over the slide does not draw the bar again for each pixel.
@@ -105,7 +105,8 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
         {hidden.size > 0 ? <MoreMenu hidden={hidden}>{groups}</MoreMenu> : null}
       </div>
       <div ref={pinned} className="ks-tb-pinned">
-        {formatting ? <PanelTools session={session} ui={ui} /> : <SlideTools session={session} ui={ui} />}
+        {formatting ? null : <SlideTools session={session} ui={ui} />}
+        <PanelTools session={session} ui={ui} />
       </div>
       {tip ? <TipView tip={tip} /> : null}
     </div>

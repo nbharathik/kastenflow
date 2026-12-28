@@ -3,7 +3,7 @@
 // out of sight. Each then says so in a notice.
 
 import { useShell } from "../../../lib/store";
-import { onlyDecks, toggleSidebar } from "../../../shell/sidebar/shown";
+import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { activeTab, focusedPane } from "../tabs";
@@ -34,8 +34,8 @@ export function reopenTab(): void {
 
 export function switchSidebar(): void {
   const { focusMode, sidebarOpen } = shell();
-  // Focus mode hides it, so asking for it shows it. Decks have their own answer to that.
-  if (focusMode && !onlyDecks(workspace().layout)) return outOfFocusMode(() => sidebarOpen || toggleSidebar());
+  // Focus mode hides it, so asking for it shows it.
+  if (focusMode) return outOfFocusMode(() => sidebarOpen || toggleSidebar());
   toggleSidebar();
 }
 

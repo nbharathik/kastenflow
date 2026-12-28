@@ -4,7 +4,7 @@
   padding: 4px;
 }
 .ks-slash-list {
-  max-height: 292px;
+  max-height: min(292px, var(--ks-pop-most, 292px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

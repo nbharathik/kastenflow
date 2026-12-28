@@ -5,7 +5,7 @@ import { commandItem, groups } from "../menus/build.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 import type { EditorUi } from "../ui-state.ts";
-import { Icon } from "../ui/Icon.tsx";
+import { IconButton } from "../ui/Button.tsx";
 
 /** Export and the printer, for the More menu of a narrow bar. */
 export const exportItems = (ctx: CommandContext): MenuItem[] => {
@@ -16,18 +16,5 @@ export const exportItems = (ctx: CommandContext): MenuItem[] => {
 /** Export: the dialog that shows what the file will hold, one press away. */
 export function ExportButton({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const ctx = useMemo(() => ({ session, ui }), [session, ui]);
-  return (
-    <button
-      type="button"
-      className="ks-btn ks-text-btn ks-title-export"
-      aria-label="Export"
-      aria-haspopup="dialog"
-      data-tip="Save the deck as a file"
-      disabled={!ui.actions.exportAs}
-      onClick={() => void runCommand("file.export", ctx)}
-    >
-      <Icon name="share" size={15} />
-      <span className="ks-title-word">Export</span>
-    </button>
-  );
+  return <IconButton icon="download" label="Export" className="ks-title-export" aria-haspopup="dialog" disabled={!ui.actions.exportAs} onClick={() => void runCommand("file.export", ctx)} />;
 }

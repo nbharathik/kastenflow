@@ -39,7 +39,6 @@ describe("the panels", () => {
     const hits = flattenMenus(barMenus(c));
     const ids = (menu: string) => hits.filter((hit) => hit.path[0] === menu).map((hit) => hit.id);
     expect(ids("View")).toEqual(expect.arrayContaining(["view.ideas-panel", "view.history-panel"]));
-    expect(ids("Slide")).toContain("view.ideas-panel");
     expect(ids("Edit")).toContain("view.history-panel");
     const labels = commandItems(c).map((item) => item.label);
     expect(labels).toEqual(expect.arrayContaining(["Design ideas", "Undo history"]));

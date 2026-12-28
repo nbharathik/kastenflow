@@ -149,12 +149,12 @@ describe("New slide, the command and its key", () => {
   });
 });
 
-describe("View, New slides", () => {
+describe("Slide, New slides start as", () => {
   it("is a sub-menu with Blank and Same as current, one checked, that sets the choice", async () => {
     const { session, ui } = await openEditor();
     render(<MenuBar session={session} ui={ui} />);
-    click(bar("View"));
-    click(row(/^New slides/));
+    click(bar("Slide"));
+    click(row(/^New slides start as/));
     expect(row("Blank").getAttribute("aria-checked")).toBe("true");
     expect(row("Same as current").getAttribute("aria-checked")).toBe("false");
     fireEvent.click(row("Same as current"));
