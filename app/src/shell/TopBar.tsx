@@ -1,6 +1,6 @@
 // The one row under a pane's tabs: Back and Forward, where you are, and what
-// can be done here. It is calm at rest (ui/PaneBar.tsx); what is in it comes
-// from the page (bar-parts.tsx) or from the view (pane-bar.ts).
+// can be done here (ui/PaneBar.tsx). What is in it comes from the page
+// (bar-parts.tsx) or from the view (pane-bar.ts).
 
 import { useRef } from "react";
 
@@ -42,9 +42,7 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
   const board = useBoardParts(place.view === "boards" && place.path ? place.path : null, pane.id);
   const day = useJournalParts(place.path, journal);
   const actions = [...(day.actions ?? []), ...(page.actions ?? []), ...(board.actions ?? []), ...(parts?.actions ?? [])];
-  // The journal has two buttons of its own for the days, so its panel button is quiet.
-  const panel = page.panel ? { ...page.panel, quiet: journal } : board.panel;
-  const more = [...(page.more ?? []), ...(board.more ?? []), ...(parts?.more ?? [])];
+  const more = [...(day.more ?? []), ...(page.more ?? []), ...(board.more ?? []), ...(parts?.more ?? [])];
 
   return (
     <>
@@ -70,7 +68,7 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
           </>
         }
         actions={actions}
-        panel={panel}
+        panel={page.panel ?? board.panel}
         more={more}
         moreLabel={page.moreLabel ?? board.moreLabel}
         end={

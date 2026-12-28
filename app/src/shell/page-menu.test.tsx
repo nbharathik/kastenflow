@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../features/workspace/overlays/commands";
+import { useTags } from "../features/tags/store";
 import { usePrefs } from "../features/workspace/prefs";
-import type { NoteMeta } from "../lib/vault/types";
+import type { NoteMeta, TagSchema } from "../lib/vault/types";
 import { Menu } from "./Menu";
 import type { MenuEntry } from "./menu-types";
 import { PALETTE_IDS, pageMenuEntries } from "./page-menu";
@@ -45,6 +46,11 @@ describe("the page menu's structure", () => {
       "Publish to the web…",
       "-",
       "[style]",
+      "> Add",
+      "  Icon",
+      "  Cover",
+      "  Property",
+      "  Tag",
       "Duplicate",
       "Move to…",
       "Merge into…",
@@ -83,6 +89,12 @@ describe("the page menu's structure", () => {
     expect(list).not.toContain("> Opens in");
   });
 
+  it("Add has only what the page does not have yet, and a day of the journal has none", () => {
+    const adds = (n: NoteMeta) => outline(entries(n)).filter((row, i, all) => row === "> Add" || all.slice(0, i).lastIndexOf("> Add") >= 0).slice(1).filter((row, i, all) => row.startsWith("  ") && all.slice(0, i).every((r) => r.startsWith("  ")));
+    expect(adds(note({ icon: "🌱", cover: "gradient-1" }))).toEqual(["  Property", "  Tag"]);
+    expect(outline(entries(note({ kind: "journal", path: "journal/2026-10-22.md" })))).not.toContain("> Add");
+  });
+
   it("a locked page offers Unlock", () => {
     expect(labels(entries(note({ locked: true })))).toContain("Unlock for agents");
   });
@@ -99,7 +111,13 @@ describe("the page menu's structure", () => {
   it("offers Fold or Unfold properties only on a page that has some", () => {
     usePrefs.setState({ propsFold: "auto", propsFolded: {} });
     expect(labels(entries(note({})))).not.toContain("Fold properties");
-    expect(labels(entries(note({ tags: ["paper"] })))).toContain("Fold properties");
+    // A tag alone is no property, but what it asks for is, also while it is empty.
+    const paper = () => labels(entries(note({ tags: ["paper"] })));
+    useTags.setState({ schemas: [] });
+    expect(paper()).not.toContain("Fold properties");
+    useTags.setState({ schemas: [{ name: "Paper", properties: [{ key: "status", type: "text" }] } as unknown as TagSchema] });
+    expect(paper()).toContain("Fold properties");
+    useTags.setState({ schemas: null });
     const many = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };
     const folded = labels(entries(note({ id: "many", props: many })));
     expect(folded).toContain("Unfold properties");

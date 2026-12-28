@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { useBoards } from "../boards/store";
@@ -21,6 +21,8 @@ const SEED = {
 
 let vault: MemoryVault;
 
+// The sections load when a home is first opened: here before the first test's time runs.
+beforeAll(() => import("./HomeCards"), 60_000);
 beforeEach(() => {
   localStorage.clear();
   vault = new MemoryVault(SEED);
@@ -35,7 +37,9 @@ async function openProject() {
   await useWorkspace.getState().connect({ client: vault });
   useWorkspace.getState().openPath(PROJECT);
   render(<NotePage client={vault} path={PROJECT} />);
-  return screen.findByRole("region", { name: "Project home" }, { timeout: 20_000 });
+  // Its line is there with the page; the sections load after it.
+  await screen.findByRole("region", { name: "Recently edited" }, { timeout: 20_000 });
+  return screen.getByRole("region", { name: "Project home" });
 }
 
 const text = async (path: string) => (await vault.read(path)).text;
@@ -121,18 +125,23 @@ describe("a project's home", () => {
     await expect.poll(() => screen.queryByRole("region", { name: "Project home" })).toBeNull();
   });
 
-  it("opens the overview from an icon, named and with a tooltip, not from a word", async () => {
+  it("has one line like those of the properties and tags, with one button at its end while it is open", async () => {
     const home = await openProject();
-    const expand = within(home).getByRole("button", { name: "Open overview" });
-    expect(expand.textContent).toBe("");
-    expect(expand.title).toBe("Open the project overview full size");
-    expect(within(home).queryByText("Expand")).toBeNull();
+    const line = within(home).getByRole("button", { name: "Project home", expanded: true });
+    const buttons = () => within(line.closest<HTMLElement>(".kasten-head-line")!).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    // The overview is in the row of tabs over the page: not here a second time.
+    expect(buttons()).toEqual(["Project home", "Customize project home"]);
+    fireEvent.click(line);
+    expect(buttons()).toEqual(["Project home"]);
+    // Folded it is the same button at the same place.
+    expect(within(home).getByRole("button", { name: "Project home", expanded: false })).toBe(line);
+    fireEvent.click(line);
+    expect(within(home).getByRole("region", { name: "Summary" })).toBeTruthy();
   });
 
-  it("holds the home's place with six placeholder cards while its code arrives", () => {
-    // NotePage shows this while the lazy home loads (the chunk is already there in this file).
+  it("holds the cards' place with six placeholders while their code arrives", () => {
     const { container } = render(<HomeSkeleton />);
-    expect(screen.getByTestId("project-home-skeleton").children[1]!.children).toHaveLength(6);
+    expect(screen.getByTestId("project-home-skeleton").children).toHaveLength(6);
     expect(container.querySelector("[aria-hidden='true']")).toBeTruthy();
   });
 
@@ -148,12 +157,11 @@ describe("a project's home", () => {
 
   it("folds away and stays folded", async () => {
     const home = await openProject();
-    fireEvent.click(within(home).getByRole("button", { name: /Project home/ }));
+    fireEvent.click(within(home).getByRole("button", { name: "Project home" }));
     expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
     expect(localStorage.getItem("kasten.project-home.folded")).toBe('["trip"]');
-    // The way back stands in the line at the top of the page.
     fireEvent.click(screen.getByRole("button", { name: "Project home" }));
-    expect(screen.getByRole("region", { name: "Project home" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Summary" })).toBeTruthy();
     expect(localStorage.getItem("kasten.project-home.folded")).toBe("[]");
   });
 });

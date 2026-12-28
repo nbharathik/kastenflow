@@ -37,8 +37,8 @@ function Here({ id, place }: PluginViewProps & { id: string }) {
 
   const actions = useMemo<PaneAction[]>(
     () => [
-      ...(on ? [{ id: "find", label: "Find", icon: "search" as const, quiet: true, onSelect: () => findIn(id) }] : []),
-      { id: "new", label: "New terminal", icon: "plus", quiet: true, onSelect: () => void openTerminal(null) },
+      ...(on ? [{ id: "find", label: "Find", icon: "search" as const, onSelect: () => findIn(id) }] : []),
+      { id: "new", label: "New terminal", icon: "plus", onSelect: () => void openTerminal(null) },
     ],
     [on, id],
   );

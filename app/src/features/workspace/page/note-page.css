@@ -289,8 +289,7 @@
   overflow: visible;
 }
 
-.kasten-page.is-compact .kasten-page-cover,
-.kasten-page.is-compact .kasten-page-cover-actions {
+.kasten-page.is-compact .kasten-page-cover {
   display: none;
 }
 

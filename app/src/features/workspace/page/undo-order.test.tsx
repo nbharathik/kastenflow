@@ -41,8 +41,8 @@ async function open(): Promise<HTMLElement> {
   const editor = await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
   await expect.poll(() => editor.textContent, { timeout: 20_000 }).toContain("Intro.");
   // They stay unfolded for the tests after the first.
-  const unfold = screen.queryByRole("button", { name: "Unfold properties" });
-  if (unfold) fireEvent.click(unfold);
+  const line = screen.queryByRole("button", { name: "Properties", expanded: false });
+  if (line) fireEvent.click(line);
   return editor;
 }
 
@@ -80,7 +80,7 @@ describe("undo on a page", () => {
     await expect.poll(text).toContain("tags: [one, three]");
     expect(document.activeElement).toBe(remove("three"));
     await act(async () => fireEvent.click(remove("three")));
-    await expect.poll(() => document.activeElement?.textContent).toBe("+ Add tag");
+    await expect.poll(() => document.activeElement?.textContent).toBe(" Add tag");
     await expect.poll(steps).toEqual(["Took #two off “Draft”", "Took #three off “Draft”"]);
     await undo();
     await undo();

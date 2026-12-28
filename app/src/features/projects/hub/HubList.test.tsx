@@ -2,7 +2,7 @@
 // to several at once, and a new project from a name alone.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { usePrefs } from "../../workspace/prefs";
@@ -11,6 +11,8 @@ import { useTrashRequest } from "../trash/request";
 import { mountHub, rowOf, rowTitles, setup, theList } from "./hub-test-kit";
 import { garden, NOW, old, photos, summary, taxes, trip } from "./test-support";
 
+// What stands beside the list loads on first use: here before the first test's time runs.
+beforeAll(() => import("./page/peek/ProjectPeek"), 60_000);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);

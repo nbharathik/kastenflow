@@ -43,6 +43,7 @@ import { firstVisible } from "../../../shell/visible-dom";
 import type { Command } from "./commands";
 import { outOfFocusMode } from "./window-actions";
 import { openNote } from "./needs";
+import { TOP_COMMANDS } from "./top-commands";
 
 const workspace = () => useWorkspace.getState();
 
@@ -95,6 +96,7 @@ export const PAGE_COMMANDS: Command[] = [
     },
   },
   { id: "rename-page", label: "Rename this page", words: "title name", needs: "page", run: renameOpenPage },
+  ...TOP_COMMANDS,
   {
     id: "lock-page",
     label: "Lock or unlock this page for agents",

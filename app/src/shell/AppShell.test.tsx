@@ -203,17 +203,15 @@ describe("AppShell", () => {
     expect(await screen.findByText(/Moved “An idea” to Demo project/)).toBeTruthy();
   });
 
-  it("adds a loose page to a new project from the top bar", async () => {
-    const sidebar = await renderShell();
-    fireEvent.click(await within(sidebar).findByRole("treeitem", { name: "Welcome" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add to project" }));
+  it("moves a loose page to a new project from its menu", async () => {
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    await choose("Welcome", /^Move to…/);
     const picker = await screen.findByRole("dialog", { name: "Move to" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "Garden plans" } });
     expect(within(picker).getByRole("option", { name: /New project “Garden plans”/ })).toBeTruthy();
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));
     await expect.poll(async () => (await vault.list()).map((n) => n.path)).toEqual(expect.arrayContaining(["projects/garden-plans/_project.md", "projects/garden-plans/pages/welcome.md"]));
-    // In a project now, the page offers no "Add to project" any more.
-    await expect.poll(() => screen.queryByRole("button", { name: "Add to project" })).toBeNull();
   });
 
   it("sorts the inbox one note at a time with keys", async () => {

@@ -6,23 +6,29 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { TagSchema, VaultClient } from "../../../lib/vault/types";
 
 let cache: { client: VaultClient; path: string; schemas: Promise<TagSchema[]>; found?: TagSchema[] } | null = null;
+/** What was read last, for whichever page: what the next one starts with until its own are here. */
+let last: { client: VaultClient; schemas: TagSchema[] } | null = null;
 
 /** The vault's tag schemas, fetched again only when another page opens. */
 export function schemasFor(client: VaultClient, path: string): Promise<TagSchema[]> {
   if (!cache || cache.client !== client || cache.path !== path) {
     const mine: NonNullable<typeof cache> = { client, path, schemas: client.tagSchemas().catch(() => []) };
     cache = mine;
-    void mine.schemas.then((found) => (mine.found = found));
+    void mine.schemas.then((found) => {
+      mine.found = found;
+      if (cache === mine) last = { client, schemas: found };
+    });
   }
   return cache.schemas;
 }
 
 /** The schemas, when they are here already. */
-export const schemasNow = (client: VaultClient, path: string): TagSchema[] | null => (cache?.client === client && cache.path === path ? (cache.found ?? null) : null);
+export const schemasNow = (client: VaultClient, path: string): TagSchema[] | null => (cache?.client === client && cache.path === path && cache.found) || (last?.client === client ? last.schemas : null);
 
 /** Drops the cached schemas, after a tag's schema changed. */
 export function forgetSchemas(): void {
   cache = null;
+  last = null;
 }
 
 /** The schemas, or null while they load. */

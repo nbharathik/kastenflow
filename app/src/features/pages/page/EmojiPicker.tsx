@@ -1,16 +1,18 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { EMOJI, randomEmoji, searchEmoji } from "./emoji";
 import { Popup } from "./Popup";
 
 interface EmojiPickerProps {
+  /** The button that opens it, and closes it again. */
+  anchor?: RefObject<HTMLElement | null>;
   onPick: (emoji: string) => void;
   onRemove: () => void;
   onClose: () => void;
 }
 
 /** Notion's icon picker: search, random, remove, and a grid by group. */
-export function EmojiPicker({ onPick, onRemove, onClose }: EmojiPickerProps) {
+export function EmojiPicker({ anchor, onPick, onRemove, onClose }: EmojiPickerProps) {
   const [query, setQuery] = useState("");
   const found = query.trim() === "" ? null : searchEmoji(query);
   const grid = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ export function EmojiPicker({ onPick, onRemove, onClose }: EmojiPickerProps) {
   );
 
   return (
-    <Popup label="Page icon" className="kasten-emoji-picker" onClose={onClose}>
+    <Popup label="Page icon" className="kasten-emoji-picker" anchor={anchor} onClose={onClose}>
       <div className="kasten-popup-bar" onKeyDown={move}>
         <input
           ref={field}

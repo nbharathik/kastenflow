@@ -48,7 +48,7 @@ export function JournalView({ path }: { path?: string }) {
   const listOpen = narrow ? over : beside;
   const showDays = (open: boolean) => (narrow ? setOver(open) : usePrefs.getState().set({ journalDays: open }));
   usePaneBar({
-    actions: [{ id: "days", label: listOpen ? "Hide the days" : "Show the days", icon: listOpen ? "peek-close" : "peek-side", quiet: true, onSelect: () => showDays(!listOpen) }],
+    actions: [{ id: "days", label: listOpen ? "Hide the days" : "Show the days", icon: listOpen ? "peek-close" : "peek-side", onSelect: () => showDays(!listOpen) }],
   });
   // An event of a subscribed calendar dropped on the page makes a note for its day.
   const drop = useEventDrop(day);

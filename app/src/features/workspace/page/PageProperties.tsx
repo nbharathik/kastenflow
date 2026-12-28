@@ -1,7 +1,8 @@
-// A page's tags and properties under its title, as in Notion. Hidden while
-// the page has none; "Add property" in the header's controls shows them.
-// The editors are the right panel's (panel/properties), so a value edited
-// here or there is the same edit.
+// What a page says of itself, under its title: its properties, and its tags,
+// each a line of its own (HeadLine.tsx) that is there once there is something
+// in it. "Add" in the page's menu starts one, and so do the words above the
+// title of an empty page. The editors are the right panel's
+// (panel/properties), so a value edited here or there is the same edit.
 
 import "../../panel/properties/chips.css";
 import "../../panel/properties/properties.css";
@@ -16,24 +17,27 @@ import { focusIsLost } from "../../../ui/place";
 import type { PanelPage } from "../../panel/page-edit";
 import { PropField } from "../../panel/properties/fields";
 import { NewProperty, OtherRows } from "../../panel/properties/OtherProperties";
+import type { Adding } from "../../panel/properties/PropertiesGroup";
 import { TagEditor } from "../../panel/properties/TagEditor";
 import { usePropertyEdits } from "../../panel/properties/use-property-edits";
 import { propOf } from "../../panel/properties/values";
-import { useFoldedHome } from "../../projects/home-fold";
-import { VIEW_KEYS } from "./properties-fold";
-import { FoldBar, useFolded } from "./PropertiesFold";
+import { tagPlace } from "../../tags/place";
+import { howFrom, useWorkspace } from "../store";
+import { HeadLine } from "./HeadLine";
+import { FirstValues, foldedWords, useFolded } from "./PropertiesFold";
+import { setFoldChoice } from "./properties-fold";
 
 interface PagePropertiesProps {
   note: NoteMeta;
   page: PanelPage;
-  /** A new property is being named. */
-  adding: boolean;
-  onAdding(adding: boolean): void;
+  /** What is being added: its line shows for it. */
+  adding: Adding;
+  onAdding(adding: Adding): void;
 }
 
 export function PageProperties({ note, page, adding, onAdding }: PagePropertiesProps) {
   const { schemas, tags, props, groups, otherKeys, saveProp, changeTags } = usePropertyEdits(note, page);
-  const folded = useFolded(note, adding);
+  const folded = useFolded(note, adding === "property");
   // A property just added is ready for its value: the form that had the focus is gone.
   const list = useRef<HTMLDListElement>(null);
   // Cancelled, the form gives the keyboard back to the button it took the place of.
@@ -45,66 +49,80 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
     if (focusIsLost()) list.current?.querySelector<HTMLElement>(`[aria-label="${added}"]`)?.focus();
     setAdded(null);
   }, [here, added]);
-  // Folded by a shortcut from inside a row: the keyboard stays, on the line that took the rows' place.
-  const toggle = useRef<HTMLButtonElement>(null);
+  // Folded by a shortcut from inside a row: the keyboard stays, on the line over it.
+  const line = useRef<HTMLButtonElement>(null);
   const held = useRef<Element | null>(null);
   useEffect(() => {
-    if (folded && held.current && !held.current.isConnected && focusIsLost()) toggle.current?.focus({ preventScroll: true });
+    if (folded && held.current && !held.current.isConnected && focusIsLost()) line.current?.focus({ preventScroll: true });
     held.current = null;
   }, [folded]);
-  const home = useFoldedHome(note);
-  const none = !adding && tags.length === 0 && Object.keys(props).every((key) => VIEW_KEYS.has(key));
-  if (none && !home) return null;
+
   // One row per key, though two tags' schemas may both name it.
   const seen = new Set<string>();
-  const typed = groups.flatMap(({ tag, schema }) => schema.properties.filter((def) => !seen.has(def.key) && seen.add(def.key)).map((def) => ({ tag, def })));
-
+  const typed = groups.flatMap(({ schema }) => schema.properties.filter((def) => !seen.has(def.key) && seen.add(def.key)));
+  const some = adding === "property" || typed.length + otherKeys.length > 0;
+  const tagged = adding === "tag" || tags.length > 0;
+  if (!some && !tagged) return null;
   return (
-    <FoldBox as="section" open={!folded} className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
-      <FoldBar note={note} defs={typed.map((t) => t.def)} folded={folded} none={none} toggle={toggle} />
-      {!folded && !none && (
-      <div data-fold-body="">
-      <dl ref={list} className="kasten-props" onFocus={(e) => void (held.current = e.target)} onBlur={() => void (held.current = null)}>
-        <div className="kasten-prop is-tags">
-          <dt>
-            <Icon name="tag" className="size-4" /> Tags
-          </dt>
-          <dd>
-            <TagEditor tags={tags} schemas={schemas} onAdd={(tag) => void changeTags([tag], [])} onRemove={(tag) => void changeTags([], [tag])} />
-          </dd>
-        </div>
-        {typed.map(({ tag, def }) => (
-          <div key={def.key} className="kasten-prop">
-            <dt title={`#${tag}, ${def.type.replace("_", " ")}`}>
-              <Icon name="list" className="size-4" /> {def.key}
-            </dt>
-            <dd>
-              <PropField def={def} value={propOf(props, def.key)} label={def.key} self={note.path} onSave={(value) => void saveProp(def.key, value)} />
-            </dd>
-          </div>
-        ))}
-        {schemas !== null && <OtherRows keys={otherKeys} props={props} onSave={(key, value) => void saveProp(key, value)} />}
-      </dl>
-      {adding ? (
-        <NewProperty
-          taken={Object.keys(props)}
-          onCancel={() => {
-            setBack(true);
-            onAdding(false);
-          }}
-          onAdd={(key, value) => {
-            onAdding(false);
-            setAdded(key);
-            void saveProp(key, value);
-          }}
-        />
-      ) : (
-        <button type="button" className="kasten-page-props-add" autoFocus={back} onClick={() => onAdding(true)}>
-          <Icon name="plus" className="size-4" /> Add property
-        </button>
+    <div className="kasten-page-props">
+      {some && (
+        <FoldBox as="section" open={!folded} aria-label="Properties">
+          <HeadLine icon="list" name="Properties" button={line} open={!folded} onFold={() => setFoldChoice(note, !folded)} says={folded ? foldedWords(note) : undefined}>
+            {folded && <FirstValues note={note} defs={typed} />}
+          </HeadLine>
+          {!folded && (
+            <div data-fold-body="" className="kasten-page-props-rows">
+              <dl ref={list} className="kasten-props" onFocus={(e) => void (held.current = e.target)} onBlur={() => void (held.current = null)}>
+                {typed.map((def) => (
+                  <div key={def.key} className="kasten-prop">
+                    <dt title={def.key}>
+                      <span>{def.key}</span>
+                    </dt>
+                    <dd>
+                      <PropField def={def} value={propOf(props, def.key)} label={def.key} self={note.path} onSave={(value) => void saveProp(def.key, value)} />
+                    </dd>
+                  </div>
+                ))}
+                {schemas !== null && <OtherRows keys={otherKeys} props={props} onSave={(key, value) => void saveProp(key, value)} />}
+              </dl>
+              {adding === "property" ? (
+                <NewProperty
+                  taken={Object.keys(props)}
+                  onCancel={() => {
+                    setBack(true);
+                    onAdding(null);
+                  }}
+                  onAdd={(key, value) => {
+                    onAdding(null);
+                    setAdded(key);
+                    void saveProp(key, value);
+                  }}
+                />
+              ) : (
+                <button type="button" className="kasten-page-props-add" autoFocus={back} onClick={() => onAdding("property")}>
+                  <Icon name="plus" className="size-4" /> Add property
+                </button>
+              )}
+            </div>
+          )}
+        </FoldBox>
       )}
-      </div>
+      {tagged && (
+        <section aria-label="Tags">
+          <HeadLine icon="tag" name="Tags">
+            <TagEditor
+              words
+              tags={tags}
+              schemas={schemas}
+              onAdd={(tag) => void changeTags([tag], [])}
+              onRemove={(tag) => void changeTags([], [tag])}
+              onOpen={(tag, event) => useWorkspace.getState().go(tagPlace(tag), howFrom(event))}
+              adding={adding === "tag"}
+              onAdding={(on) => onAdding(on ? "tag" : null)}
+            />
+          </HeadLine>
+        </section>
       )}
-    </FoldBox>
+    </div>
   );
 }

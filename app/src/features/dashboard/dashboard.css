@@ -7,32 +7,7 @@
 
 .kasten-project-home {
   container-type: inline-size;
-  margin: 4px 0 26px;
   font-family: var(--font-sans);
-}
-
-.kasten-dash-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  margin-bottom: 8px;
-}
-
-.kasten-dash-fold {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px 0 4px;
-  border-radius: var(--radius);
-  color: var(--color-muted);
-  font-size: var(--text-13);
-  font-weight: 500;
-}
-.kasten-dash-fold:hover {
-  background: var(--color-hover);
-  color: var(--color-ink);
 }
 
 .kasten-dash-grid {
@@ -41,7 +16,7 @@
   gap: 12px;
 }
 /* The collections pinned to the project, under its sections. */
-.kasten-project-home > .kasten-dash-card {
+.kasten-project-home-body > .kasten-dash-card {
   margin-top: 12px;
 }
 .kasten-dash-cell {

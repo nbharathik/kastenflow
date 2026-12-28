@@ -79,11 +79,11 @@ describe("the breadcrumb", () => {
   });
 
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
-    // Each part is 120 wide, in a row of 460: the middle gives way.
+    // Each part is 120 wide, in a row of 704 with two buttons at its end: the middle gives way.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(460);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(704);
     const crumbs = bar();
-    const names = () => [...crumbs.querySelectorAll("button:not([tabindex])")].map((b) => b.textContent?.trim());
+    const names = () => [...crumbs.querySelectorAll("button:not(.ui-panebar-slot)")].map((b) => b.textContent?.trim());
     // The page's own name waits while its title is in sight, and its room goes to the way there.
     expect(names()).toEqual(["Demo", "…", "Two", "Three", "Four"]);
     act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
@@ -145,6 +145,18 @@ describe("the breadcrumb", () => {
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Tides"]);
     fireEvent.keyDown(field, { key: "Enter" });
     expect(state().place.path).toBe("projects/demo/pages/tides.md");
+  });
+
+  it("has an arrow before each part that lists what is beside it, also before the page's own name shows", async () => {
+    const crumbs = bar();
+    const arrows = within(crumbs).getAllByRole("button", { name: /^Beside / });
+    expect(arrows.map((b) => b.getAttribute("aria-label"))).toEqual(["Beside One", "Beside Two", "Beside Three", "Beside Four"]);
+    // Tab stops at the last one only: the others' names open the same list.
+    expect(arrows.map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    fireEvent.click(arrows[3]!);
+    const list = await screen.findByRole("dialog", { name: "Beside Four" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toContain("Four");
+    expect(arrows[3]!.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("names the page itself only once its title has scrolled away", () => {

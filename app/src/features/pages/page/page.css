@@ -68,43 +68,16 @@
   height: 30vh;
   min-height: 140px;
   max-height: 280px;
-
-  &:hover .kasten-page-cover-actions,
-  & .kasten-page-cover-actions:focus-within {
-    opacity: 1;
-  }
 }
 
-.kasten-page-cover-actions {
+/* All of the cover is the button that changes it. */
+.kasten-page-cover-open {
   position: absolute;
-  z-index: 2;
-  right: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
-  bottom: 12px;
-  display: flex;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--notion-menu-bg);
-  box-shadow: var(--notion-shadow);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  inset: 0;
 
-  /* Icons with a name and a tooltip, not words. */
-  & button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 28px;
-    padding: 0;
-    color: var(--notion-text-2);
-
-    &:hover {
-      background: var(--notion-hover);
-    }
-  }
-
-  & button + button {
-    border-left: 1px solid var(--notion-line-soft);
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -3px;
   }
 }
 
@@ -113,7 +86,7 @@
   /* With the row of controls 40px above the title. */
   padding-top: 4px;
   /* The icon reaches up into the cover; the heading's empty box around it
-     must not catch the pointer, or the cover's buttons cannot be clicked. */
+     must not catch the pointer, or the cover cannot be pressed there. */
   pointer-events: none;
 
   & > * {
@@ -155,8 +128,8 @@
   margin-top: calc(-7em / 12);
 }
 
-/* Quiet words above the title. Their room is always kept, so nothing moves
-   as they come and go. */
+/* What an empty page can have at its top, in quiet words above the title. Their
+   room is always kept, so the title stays where it is with the first word written. */
 .kasten-page-controls {
   display: flex;
   flex-wrap: wrap;
@@ -164,10 +137,7 @@
   gap: 2px;
   min-height: 28px;
   margin-left: -6px;
-  /* Not a margin: the pointer is near the title here too. */
   padding: 6px 0 2px;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
 
   & button {
     display: inline-flex;
@@ -185,22 +155,6 @@
       background: var(--notion-hover);
       color: var(--notion-text-2);
     }
-  }
-}
-
-/* With the pointer from just above the title to its foot, the keyboard in the
-   header, their own popup open, or nothing on the page yet. */
-.kasten-page-controls:is(:hover, .is-open),
-.kasten-page-controls:has(~ .kasten-page-title-row:hover),
-.kasten-page-header:has(:focus-visible) .kasten-page-controls,
-.kasten-page-header.is-fresh .kasten-page-controls {
-  opacity: 1;
-}
-
-/* No pointer to come near with. */
-@media (hover: none) {
-  .kasten-page-controls {
-    opacity: 1;
   }
 }
 

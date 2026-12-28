@@ -29,7 +29,9 @@ function OtherRow({ name, value, onSave }: { name: string; value: unknown; onSav
   }, [day]);
   return (
     <div data-item="" className="kasten-prop">
-      <dt title={name}>{name}</dt>
+      <dt title={name}>
+        <span>{name}</span>
+      </dt>
       <dd
         ref={cell}
         onFocus={(e) => {

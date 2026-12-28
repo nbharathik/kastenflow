@@ -59,13 +59,14 @@ interface TagEditorProps {
   onRemove(tag: string): void;
   /** Opens a tag's database: the tag's name is a button then. */
   onOpen?(tag: string, event: MouseEvent): void;
-  /** Whether a tag is being added, where the editor's owner has a button for that too; "Add tag" is only a plus then. */
+  /** Whether a tag is being added, where the editor's owner has a button for that too; "Add tag" is only a plus then, unless `words` says so. */
   adding?: boolean;
+  words?: boolean;
   /** `byKey`: closed with Escape. */
   onAdding?(adding: boolean, byKey: boolean): void;
 }
 
-export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: asked, onAdding }: TagEditorProps) {
+export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: asked, words, onAdding }: TagEditorProps) {
   const [own, setOwn] = useState(false);
   const adding = asked ?? own;
   const setAdding = (on: boolean, byKey = false) => (onAdding ? onAdding(on, byKey) : setOwn(on));
@@ -84,7 +85,7 @@ export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: aske
           ) : (
             <span className="kasten-chip-text">{tag}</span>
           )}
-          <button type="button" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
+          <button type="button" data-next="" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
             ×
           </button>
         </span>
@@ -99,13 +100,13 @@ export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: aske
             setAdding(false, byKey);
           }}
         />
-      ) : onAdding ? (
+      ) : onAdding && !words ? (
         <button type="button" className="kasten-chip-plus" aria-label="Add tag" title="Add tag" onClick={() => setAdding(true)}>
           <Icon name="plus" className="size-3.5" />
         </button>
       ) : (
         <button type="button" data-flip="+" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
-          + Add tag
+          <Icon name="plus" className="size-3.5" /> Add tag
         </button>
       )}
     </div>

@@ -4,11 +4,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { pageMenuEntries } from "../../../shell/page-menu";
+import type { MenuEntry } from "../../../shell/menu-types";
 import { useShell } from "../../../lib/store";
 import { actionFor, runFor } from "../shortcuts";
 import { MemoryVault } from "../preview/memory-vault";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
+import { addAtTop } from "./at-top";
 import { NotePage } from "./NotePage";
 import { firstValues, restWords } from "./PropertiesFold";
 import { FOLD_ABOVE, foldEveryPage, isFolded } from "./properties-fold";
@@ -23,6 +26,9 @@ const SEED = {
 let vault: MemoryVault;
 const text = async (path: string) => (await vault.read(path)).text;
 const props = () => screen.getByRole("region", { name: "Properties" });
+/** The line that folds and unfolds them. */
+const line = () => within(props()).getByRole("button", { name: "Properties" });
+const isOpen = () => line().getAttribute("aria-expanded") === "true";
 
 async function open(path: string) {
   useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], toasts: [] });
@@ -67,40 +73,44 @@ describe("the first values in the line", () => {
 describe("the end of the line", () => {
   it("counts what the line does not say, and leaves out what the page keeps for its views", () => {
     const rest = (props: Record<string, unknown>) => restWords({ props }, firstValues(props));
-    expect(rest({ a: "one", b: "two", c: "three" })).toBe("1 more property");
-    expect(rest({ a: "one", b: "", c: null, d: "" })).toBe("3 more properties");
+    expect(rest({ a: "one", b: "two", c: "three" })).toBe("1 more");
+    expect(rest({ a: "one", b: "", c: null, d: "" })).toBe("3 more");
     expect(rest({ a: "one", home: "notes" })).toBeNull();
-    expect(rest({ a: "", b: [] })).toBe("2 empty properties");
-    expect(rest({ done: true })).toBe("1 property");
-    expect(rest({})).toBe("Properties");
+    expect(rest({ a: "", b: [] })).toBe("Empty");
+    expect(rest({ done: true })).toBe("1");
+    expect(rest({})).toBe("Empty");
   });
 });
 
 describe("properties under the title", () => {
-  it("fold into one line past three properties, with the tags as links", async () => {
+  it("fold into one line past three properties, and the tags have a line of their own", async () => {
     await open("library/many.md");
-    const line = within(props());
-    expect(line.getByRole("button", { name: "Unfold properties" }).getAttribute("aria-expanded")).toBe("false");
-    expect(line.getByText("5 more properties")).toBeTruthy();
-    // The first values are in the line, in words.
-    expect(["one", "two"].every((value) => line.getByText(value))).toBe(true);
-    expect(line.getByRole("button", { name: "#paper" })).toBeTruthy();
-    expect(line.getByRole("button", { name: "#idea" })).toBeTruthy();
-    expect(line.queryByLabelText("a")).toBeNull();
-    expect(line.queryByRole("button", { name: /Add property/ })).toBeNull();
+    expect(isOpen()).toBe(false);
+    // The first values are in the line, in words, and how many more there are.
+    expect(["one", "two", "5 more"].every((words) => within(line()).getByText(words))).toBe(true);
+    expect(within(props()).queryByLabelText("a")).toBeNull();
+    expect(within(props()).queryByRole("button", { name: /Add property/ })).toBeNull();
+    const tags = within(screen.getByRole("region", { name: "Tags" }));
+    expect(["paper", "idea"].every((tag) => tags.getByRole("button", { name: tag }))).toBe(true);
+    // What the lines begin with is the same, in the same order.
+    const names = [...document.querySelectorAll(".kasten-head-line")].map((el) => el.querySelector(".kasten-head-name")!.textContent);
+    expect(names).toEqual(["Properties", "Tags"]);
   });
 
   it("show up to three, and a click folds them", async () => {
     await open("library/few.md");
     expect(await within(props()).findByLabelText("mood")).toBeTruthy();
-    await act(async () => fireEvent.click(within(props()).getByRole("button", { name: "Fold properties" })));
+    // One more is added in sight, not under the pointer.
+    expect(within(props()).getByRole("button", { name: "Add property" })).toBeTruthy();
+    await act(async () => fireEvent.click(line()));
+    expect(isOpen()).toBe(false);
     expect(within(props()).queryByLabelText("mood")).toBeNull();
     expect(within(props()).getByText("calm")).toBeTruthy();
   });
 
   it("unfold on a click and keep the page's choice", async () => {
     await open("library/many.md");
-    await act(async () => fireEvent.click(within(props()).getByRole("button", { name: "Unfold properties" })));
+    await act(async () => fireEvent.click(line()));
     expect(((await within(props()).findByLabelText("a")) as HTMLInputElement).value).toBe("one");
     cleanup();
     await open("library/many.md");
@@ -115,16 +125,15 @@ describe("properties under the title", () => {
 
   it("are a button the keyboard reaches, and Ctrl+Alt+P flips the page", async () => {
     await open("library/many.md");
-    const toggle = within(props()).getByRole("button", { name: "Unfold properties" });
-    expect(toggle.tagName).toBe("BUTTON");
-    toggle.focus();
-    expect(document.activeElement).toBe(toggle);
+    expect(line().tagName).toBe("BUTTON");
+    line().focus();
+    expect(document.activeElement).toBe(line());
     const key = new KeyboardEvent("keydown", { key: "p", ctrlKey: true, altKey: true });
     expect(actionFor(key)).toBe(runFor("toggle-properties"));
     await act(async () => actionFor(key)!());
     expect(await within(props()).findByLabelText("a")).toBeTruthy();
     await act(async () => actionFor(key)!());
-    expect(within(props()).getByRole("button", { name: "Unfold properties" })).toBeTruthy();
+    expect(isOpen()).toBe(false);
   });
 
   it("keep the keyboard when they fold from inside a row", async () => {
@@ -132,24 +141,20 @@ describe("properties under the title", () => {
     const field = await within(props()).findByLabelText("mood");
     field.focus();
     await act(async () => runFor("toggle-properties")!());
-    const toggle = within(props()).getByRole("button", { name: "Unfold properties" });
-    expect(document.activeElement).toBe(toggle);
-    expect(toggle.getAttribute("aria-description")).toBe("calm");
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(line());
+    expect(line().getAttribute("aria-description")).toBe("calm");
   });
 
-  it("fold from Customize layout, which Escape closes back to its button", async () => {
+  it("fold from the page's menu, which has its style too", async () => {
     await open("library/few.md");
-    const button = screen.getByRole("button", { name: "Customize layout" });
-    button.focus();
-    fireEvent.click(button);
-    const popup = await screen.findByRole("dialog", { name: "Customize layout" }, { timeout: 20_000 });
-    expect(within(popup).getByRole("radiogroup", { name: "Page width" })).toBeTruthy();
-    expect(popup.contains(document.activeElement)).toBe(true);
-    await act(async () => fireEvent.click(within(popup).getByRole("radio", { name: "Folded" })));
-    expect(within(props()).queryByLabelText("mood")).toBeNull();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Customize layout" })).toBeNull();
-    expect(document.activeElement).toBe(button);
+    const note = useWorkspace.getState().notes.find((n) => n.path === "library/few.md")!;
+    const rows = (list: MenuEntry[]): MenuEntry[] => list.flatMap((e) => (typeof e === "object" && "submenu" in e ? [e, ...rows(e.submenu)] : [e]));
+    const menu = rows(pageMenuEntries({ note, smart: false, hasMap: false, sourceOpen: false }));
+    expect(menu.some((e) => typeof e === "object" && "custom" in e && e.id === "style")).toBe(true);
+    const fold = menu.find((e) => typeof e === "object" && "label" in e && e.label === "Fold properties") as { onSelect(): void };
+    await act(async () => fold.onSelect());
+    expect(isOpen()).toBe(false);
   });
 
   it("follow the setting, and Fold on every page resets each page's choice", async () => {
@@ -158,15 +163,15 @@ describe("properties under the title", () => {
     expect(await within(props()).findByLabelText("a")).toBeTruthy();
     await act(async () => foldEveryPage());
     expect(usePrefs.getState().propsFolded).toEqual({});
-    expect(within(props()).getByRole("button", { name: "Unfold properties" })).toBeTruthy();
+    expect(isOpen()).toBe(false);
   });
 
-  it("unfold before Add property, and an edit still saves", async () => {
+  it("unfold for one more, and an edit still saves", async () => {
     await open("library/plain.md");
     usePrefs.setState({ propsFold: "folded" });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add property" })));
+    await act(async () => addAtTop("library/plain.md", "property"));
     const form = within(props()).getByRole("form", { name: "New property" });
-    expect(within(props()).getByRole("button", { name: "Fold properties" })).toBeTruthy();
+    expect(isOpen()).toBe(true);
     fireEvent.change(within(form).getByRole("textbox", { name: "Property name" }), { target: { value: "source" } });
     fireEvent.change(within(form).getByRole("textbox", { name: "Property value" }), { target: { value: "Library" } });
     await act(async () => fireEvent.submit(form));
@@ -175,8 +180,9 @@ describe("properties under the title", () => {
 
   it("never write the file when folded or unfolded", async () => {
     await open("library/many.md");
-    await act(async () => fireEvent.click(within(props()).getByRole("button", { name: "Unfold properties" })));
-    await act(async () => fireEvent.click(within(props()).getByRole("button", { name: "Fold properties" })));
+    await act(async () => fireEvent.click(line()));
+    expect(isOpen()).toBe(true);
+    await act(async () => fireEvent.click(line()));
     expect(await text("library/many.md")).toBe(MANY);
   });
 });

@@ -1,6 +1,6 @@
-// What a page, a whiteboard and the journal put in their pane's row. The
-// quiet ones (the star, the journal, the AI panel) show under the pointer and
-// are always in "more" as well.
+// What a page, a whiteboard and the journal put in their pane's row: the few
+// things a person goes to all the time, at the same place on every page. All
+// the rest is in "more".
 
 import { useCallback, useState, type ReactNode, type RefObject } from "react";
 
@@ -19,7 +19,6 @@ import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { saveNow } from "../features/workspace/page/save-notice";
-import { movable } from "../features/workspace/tree";
 import { addDays } from "../lib/dates";
 import { later } from "../lib/later";
 import { useShell } from "../lib/store";
@@ -46,7 +45,7 @@ export interface BarParts {
   actions?: PaneAction[];
   more?: MenuEntry[];
   moreLabel?: string;
-  panel?: { open: boolean; onToggle: () => void; keys?: string; quiet?: boolean };
+  panel?: { open: boolean; onToggle: () => void; keys?: string };
   /** What one of them opened, drawn beside the row. */
   opened?: ReactNode;
 }
@@ -56,7 +55,7 @@ const NONE: BarParts = {};
 /** The star, the same for whatever can be starred. */
 function star(path: string, on: boolean): PaneAction {
   const label = on ? "Remove from Favourites" : "Add to Favourites";
-  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, keys: path.endsWith(".md") ? keyHint("favourite-page") : undefined, onSelect: () => usePrefs.getState().toggleFavourite(path) };
+  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, keys: path.endsWith(".md") ? keyHint("favourite-page") : undefined, onSelect: () => usePrefs.getState().toggleFavourite(path) };
 }
 
 /** Saving is quick: only work that waits longer than this is said to be unsaved. */
@@ -113,10 +112,9 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const actions: PaneAction[] = [
     // A talk: the page alone, or the page and its slides.
     ...(talk ? [{ id: "talk-slides", label: "Page and slides", icon: "present", active: slidesShown, onSelect: () => toggleSlides(paneId) } as const] : []),
-    ...(movable(note) && !note.project && !note.parent ? [{ id: "add-to-project", label: "Add to project", icon: "move-to", quiet: true, onSelect: () => shell.setMoving(path) } as const] : []),
     star(path, favourite),
-    ...(project ? [{ id: "journal", label: "Project journal", icon: "journal", quiet: true, active: opened === "journal", onSelect: () => (opened === "journal" ? close() : setOpen({ what: "journal", path })) } as const] : []),
-    { id: "ai", label: "AI panel", icon: "sparkle", quiet: true, active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
+    ...(project ? [{ id: "journal", label: "Project journal", icon: "journal", active: opened === "journal", onSelect: () => (opened === "journal" ? close() : setOpen({ what: "journal", path })) } as const] : []),
+    { id: "ai", label: "AI panel", icon: "sparkle", active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
   ];
   return {
     aside: <PageSaved path={path} />,
@@ -160,7 +158,7 @@ export function useBoardParts(path: string | null, paneId: string | null): BarPa
   };
 }
 
-/** The journal's: a day back or forward, today, and the calendar. The view adds its list of days (JournalView). */
+/** The journal's: a day back or forward, and today; the calendar is in "more". The view adds its list of days (JournalView). */
 export function useJournalParts(path: string | undefined, shown: boolean): BarParts {
   const today = useToday();
   if (!shown) return NONE;
@@ -169,8 +167,8 @@ export function useJournalParts(path: string | undefined, shown: boolean): BarPa
     actions: [
       { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pickDay(addDays(day, -1)) },
       { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pickDay(addDays(day, 1)) },
-      { id: "today", label: "Today", icon: "calendar-check", quiet: true, disabled: day === today, onSelect: () => pickDay(today) },
-      { id: "calendar", label: "Calendar", icon: "calendar", quiet: true, keys: keyHint("calendar"), onSelect: () => useWorkspace.getState().go({ view: "calendar" }) },
+      { id: "today", label: "Today", icon: "calendar-check", disabled: day === today, onSelect: () => pickDay(today) },
     ],
+    more: [{ label: "Calendar", command: "calendar", icon: <Icon name="calendar" className="size-4" />, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) }],
   };
 }

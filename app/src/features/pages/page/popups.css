@@ -128,11 +128,17 @@
   }
 }
 
+/* It opens where the page's text begins, beside the icon. */
 .kasten-cover-picker {
-  right: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
+  --cover-text: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
   top: calc(100% - 8px);
+  left: max(16px, min(var(--cover-text), 100% - 436px));
   width: 420px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100% - 32px);
+
+  .has-icon & {
+    left: max(16px, min(var(--cover-text) + 88px, 100% - 436px));
+  }
 }
 
 .kasten-cover-grid {

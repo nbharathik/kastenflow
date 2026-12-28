@@ -3,6 +3,7 @@
 // folding never writes the file); without one, Settings → Pages decides.
 
 import type { NoteMeta } from "../../../lib/vault/types";
+import { useTags } from "../../tags/store";
 import { isDraft } from "../drafts";
 import { usePrefs, type PropsFold } from "../prefs";
 import { useWorkspace } from "../store";
@@ -20,8 +21,15 @@ export const foldKey = (note: Pick<NoteMeta, "id" | "path">): string => note.id 
  */
 export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview", "panel_sections", "pinned_pages"]);
 
-/** How many properties a note shows (its tags are listed beside the count). */
+/** How many properties a note has a value for. */
 export const propertyCount = (note: Pick<NoteMeta, "props">): number => Object.keys(note.props).filter((key) => !VIEW_KEYS.has(key)).length;
+
+/** Whether a note has any: its own, or one that a tag of it brings, which may still be empty. */
+export function hasProperties(note: Pick<NoteMeta, "props" | "tags">): boolean {
+  if (propertyCount(note) > 0) return true;
+  const brings = (tag: string) => useTags.getState().schemas?.some((schema) => schema.name.toLowerCase() === tag.toLowerCase() && schema.properties.length > 0) ?? false;
+  return note.tags.some(brings);
+}
 
 /** Whether the block is folded: the page's own choice, else the default for `count` properties. */
 export function isFolded(mode: PropsFold, choice: boolean | undefined, count: number): boolean {
@@ -38,8 +46,8 @@ export function setFoldChoice(note: Pick<NoteMeta, "id" | "path">, folded: boole
 
 /** Folds (true) or unfolds (false) the properties of `note`; says so when it has none. */
 export function foldProperties(note: NoteMeta, folded: boolean): void {
-  if (note.tags.length === 0 && propertyCount(note) === 0) {
-    useWorkspace.getState().toast("This page has no properties yet: Add property in its header starts them.");
+  if (!hasProperties(note)) {
+    useWorkspace.getState().toast("This page has no properties yet. Add in its menu starts one.");
     return;
   }
   setFoldChoice(note, folded);

@@ -39,7 +39,7 @@ import { usePrefs, type PageFont } from "../prefs";
 import { useWorkspace } from "../store";
 import { usePaneId, useTabId } from "../pane-context";
 import { isArchived } from "../project-order";
-import { movable, noteAt } from "../tree";
+import { noteAt } from "../tree";
 import { ArchivedBanner } from "./ArchivedBanner";
 import { ConflictBanner } from "./ConflictBanner";
 import { useMovedOn } from "./moved-on";
@@ -60,10 +60,9 @@ import { usePageLinks } from "./use-page-links";
 import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
-import { inProject, placeLabel } from "./place-label";
 import { BelongsHere, CommentsColumn, fetchPageParts, PanelRoom, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
-import { propertyCount } from "./properties-fold";
+import { hasProperties } from "./properties-fold";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
@@ -72,11 +71,9 @@ import { useSmartSide } from "../../smart/use-smart-side";
 import { useLook, useLookEnds, useLookPlace } from "../../history/looking";
 import { useStudios } from "../../studio/studios";
 
-import { HomeSkeleton } from "../../projects/HomeSkeleton";
+import { ProjectHome } from "../../projects/ProjectHome";
+import { useAtTop } from "./at-top";
 
-const ProjectHome = lazyNow(() => import("../../projects/ProjectHome").then((m) => m.ProjectHome));
-/** "Customize layout" loads when it is first asked for. */
-const CustomizeLayout = lazyNow(() => import("./CustomizeLayout").then((m) => m.CustomizeLayout));
 /** The line under the title of a page the assistant follows. */
 const SkillMark = lazyNow(() => import("../../skills/SkillMark").then((m) => m.default));
 /** The row of tabs over a project's page, and what an empty project can start from. */
@@ -246,9 +243,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   // What this page asks to reload goes by its own session, so an answer that comes late, after another page opened, is not taken for that page's.
   const reloadHere = useCallback<(note: Parameters<LoadedNoteReload>[0], keep?: Parameters<LoadedNoteReload>[1]) => void>((note, keep) => onReload(note, keep ?? null, session), [onReload, session]);
   const panelPage = useMemo(() => ({ client, session, onReload: reloadHere }), [client, session, reloadHere]);
-  const [addingProp, setAddingProp] = useState(false);
   const showProps = !headless && !compact && !journal;
-  const hasProps = live.tags.length > 0 || propertyCount(live) > 0;
+  // What is written on a smart page is on its other side.
+  const top = useAtTop(session.path, paneId, showProps && !peek, () => smartOn && setSide("notes"));
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
   const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId, onRestart });
@@ -265,8 +262,6 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const came = useLive((s) => !!s.came[session.path]) && !suggested;
   const pickTemplate = useTemplateFill(client, session, reloadHere, live);
   const blank = useBlank(typed, !journal && !compact);
-  // Where a blank page can be filed, named by its parent or project: a string, so the page is drawn again only when the name changes.
-  const placeName = useWorkspace((s) => (blank && !headless && movable(live) && inProject(live) ? placeLabel(live, s.notes) : null));
 
   const style = {
     "--page-font": FONTS[layout.font],
@@ -319,16 +314,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             autoFocusTitle={freshPage && !journal && !compact && first.keep?.caret == null}
             // Only in the pane in use, and not from a field the person went on to while the page loaded.
             mayFocusTitle={(title) => useWorkspace.getState().layout.focus === paneId && !movedOn(title)}
-            customize={
-              compact
-                ? undefined
-                : (anchor, onClose) => (
-                    <CustomizeLayout note={live} path={session.path} props={showProps && hasProps} anchor={anchor} onClose={onClose} />
-                  )
-            }
-            place={placeName !== null ? { label: placeName, onMove: () => useShell.getState().setMoving(session.path) } : undefined}
-            onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
+            onAddProperty={showProps && !hasProperties(live) && top.adding !== "property" ? () => top.onAdding("property") : undefined}
+            onAddTag={showProps && live.tags.length === 0 && top.adding !== "tag" ? () => top.onAdding("tag") : undefined}
             fresh={blank}
+            asked={top.dress}
+            onAsked={top.onDressed}
             files={files}
             mark={<HiddenMark path={session.path} className="kasten-page-mark" iconClass="size-[18px]" />}
             spellCheck={spellcheck}
@@ -338,14 +328,16 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && hasSkillTag(live) && live.kind !== "template" && (
           <SkillMark note={live} />
         )}
-        {showProps && <PageProperties note={live} page={panelPage} adding={addingProp} onAdding={setAddingProp} />}
+        {showProps && (
+          <div className="kasten-page-column kasten-head-lines">
+            <PageProperties note={live} page={panelPage} adding={top.adding} onAdding={top.onAdding} />
+            {live.kind === "project" && <ProjectHome project={live} />}
+          </div>
+        )}
         {!headless && source && <SourceStrip spot={source} />}
-        {!headless && !compact && live.kind === "project" && (
+        {showProps && blank && live.kind === "project" && (
           <div className="kasten-page-column">
-            {blank && (
-              <ProjectStart project={live} />
-            )}
-            <ProjectHome waiting={<HomeSkeleton />} project={live} />
+            <ProjectStart project={live} />
           </div>
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}

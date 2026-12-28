@@ -1,7 +1,7 @@
 // The Projects hub: the card's menu, the keyboard, and a long list.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { usePrefs } from "../../workspace/prefs";
@@ -11,6 +11,8 @@ import { useTrashRequest } from "../trash/request";
 import { cardOf, customize, filterField, mountHub, rowOf, rowTitles, setup, show, theList, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
 
+// What stands beside the list loads on first use: here before the first test's time runs.
+beforeAll(() => import("./page/peek/ProjectPeek"), 60_000);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);

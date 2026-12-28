@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { EmptyState, ErrorState } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
@@ -104,10 +105,10 @@ export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
               { id: "run", label: "Run now", icon: "zap", text: true, onSelect: () => void runNow(automation) },
               { id: "try", label: "Try it", icon: "eye", onSelect: () => ask.tryOut(draft) },
               { id: "edit", label: "Edit", icon: "edit", onSelect: () => ask.edit(automation) },
-              { id: "trash", label: "Move to trash", icon: "trash", quiet: true, onSelect: () => ask.trash(automation) },
             ]
           : []
       }
+      more={automation && draft ? [{ label: "Move to trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => ask.trash(automation) }] : undefined}
     >
       {!automation ? (
         loaded ? (

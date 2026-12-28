@@ -185,6 +185,10 @@
     &:focus-visible {
       opacity: 1;
     }
+
+    @media (hover: none) {
+      opacity: 1;
+    }
   }
 
   & .kasten-prop-raw {
@@ -324,34 +328,18 @@
     }
   }
 
-  /* "Add tag", at the end of the tags: there when they are pointed at or reached, with its room kept. */
+  /* "Add tag", at the end of the tags. */
   & .kasten-chip-plus {
     display: grid;
     width: 22px;
     height: 22px;
     place-items: center;
     border-radius: var(--radius-sm);
-    color: var(--color-muted);
-    opacity: 0;
+    color: var(--color-faint);
 
     &:hover {
       background: var(--color-hover);
       color: var(--color-ink);
-    }
-
-    &:focus-visible {
-      opacity: 1;
-    }
-  }
-
-  & .kasten-prop:hover .kasten-chip-plus {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    & .kasten-chip-plus,
-    & .kasten-prop-remove {
-      opacity: 1;
     }
   }
 }

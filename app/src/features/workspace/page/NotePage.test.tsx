@@ -61,10 +61,10 @@ describe("NotePage", () => {
     await open("library/welcome.md");
     fireEvent.click(screen.getByRole("button", { name: "Change icon" }));
     fireEvent.click(screen.getByRole("button", { name: "🚀" }));
-    // The cover's two tools are icons with a name and a tooltip.
-    expect(screen.getByRole("button", { name: "Change cover" }).textContent).toBe("");
-    expect(screen.getByRole("button", { name: "Remove cover" }).title).toBe("Remove cover");
-    fireEvent.click(screen.getByRole("button", { name: "Remove cover" }));
+    // The picture itself opens the covers, and taking it away is in there.
+    expect(screen.queryByRole("button", { name: "Remove cover" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change cover" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Page cover" })).getByRole("button", { name: "Remove" }));
     await act(flushOpenPage);
     const saved = await text("library/welcome.md");
     expect(saved).toContain("icon: 🚀\n");

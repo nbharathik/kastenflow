@@ -1,8 +1,8 @@
 // The page menu ("Page options" in the top bar): what it offers, in order. The
 // link and where to open the page, the style controls (font, size, width), what
-// is done to the page, then the submenus View, Present & export and Project, and
-// Ask AI. Move to Trash stays in view at the foot while the rest scrolls. Every
-// row has a palette command (PALETTE_IDS).
+// can be added at its top, what is done to the page, then the submenus View,
+// Present & export and Project, and Ask AI. Move to Trash stays in view at the
+// foot while the rest scrolls. Every row has a palette command (PALETTE_IDS).
 
 import { said } from "../lib/said";
 import { canReadAloud } from "../features/aloud/local-voices";
@@ -25,9 +25,10 @@ import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
 import { openInOwnWindow } from "../features/workspace/own-window";
+import { addAtTop, hasTop } from "../features/workspace/page/at-top";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
-import { foldKey, foldProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
+import { foldKey, foldProperties, hasProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
 import { usePrefs } from "../features/workspace/prefs";
 import { reloadLists } from "../features/workspace/reload";
 import { useWorkspace } from "../features/workspace/store";
@@ -72,6 +73,10 @@ export const PALETTE_IDS: Record<string, string> = {
   "Pages inside open in": "page-opens",
   "Publish to the web…": "publish",
   "Published on the web…": "publish",
+  Icon: "add-icon",
+  Cover: "add-cover",
+  Property: "add-property",
+  Tag: "add-tag",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Merge into…": "merge-page",
@@ -210,7 +215,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
           { label: "Unfold all sections", icon: icon("chevrons-up-down"), onSelect: () => foldSections(false, note) },
         ]
       : []),
-    ...(note.tags.length > 0 || propertyCount(note) > 0
+    ...(hasProperties(note)
       ? [
           propsFolded
             ? { label: "Unfold properties", icon: icon("chevrons-up-down"), hint: keyHint("toggle-properties"), onSelect: () => foldProperties(note, false) }
@@ -249,6 +254,14 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     hiddenItem(note.path, titleOf(note)),
   ];
 
+  // What is there already is changed where it stands.
+  const adds: MenuEntry[] = [
+    ...(note.icon ? [] : [{ label: "Icon", icon: icon("smile"), onSelect: () => addAtTop(note.path, "icon") }]),
+    ...(note.cover ? [] : [{ label: "Cover", icon: icon("image"), onSelect: () => addAtTop(note.path, "cover") }]),
+    { label: "Property", icon: icon("list-plus"), onSelect: () => addAtTop(note.path, "property") },
+    { label: "Tag", icon: icon("tag"), onSelect: () => addAtTop(note.path, "tag") },
+  ];
+
   const opens: MenuEntry[] = [
     { label: "New tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
@@ -263,6 +276,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     publishItem(note, icon("globe")),
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
+    ...(hasTop(note) ? [{ label: "Add", icon: icon("plus"), submenu: adds }] : []),
     ...pageRows,
     "divider",
     { label: "View", icon: icon("code"), submenu: view },

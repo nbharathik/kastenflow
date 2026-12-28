@@ -198,7 +198,7 @@
   .ui-panebar[data-measuring] .ui-panebar-crumb {
     flex-shrink: 0;
   }
-  .ui-panebar-crumb > :is(button, span:not(.ui-panebar-slot, [aria-hidden])) {
+  .ui-panebar-crumb > :is(button, span):not(.ui-panebar-slot) {
     display: flex;
     min-width: 0;
     height: var(--control-sm);
@@ -208,13 +208,13 @@
     border-radius: var(--radius-sm);
   }
   /* Where you are is written out as long as there is room; what leads there is not. */
-  .ui-panebar-crumb > :not([aria-current], .ui-panebar-slot, [aria-hidden]) {
+  .ui-panebar-crumb > :not([aria-current], .ui-panebar-slot) {
     max-width: 260px;
   }
   .ui-panebar-crumb:last-child {
     flex-shrink: 9999;
   }
-  .ui-panebar-crumb > button:is(:hover, [aria-expanded="true"]) {
+  .ui-panebar-crumb > button:not(.ui-panebar-slot):is(:hover, [aria-expanded="true"]) {
     background: var(--color-hover);
     color: var(--color-ink);
   }
@@ -225,11 +225,8 @@
     color: var(--color-ink);
     font-weight: 500;
   }
-  .ui-panebar-crumb > span > [aria-hidden] {
-    color: var(--color-faint);
-  }
   /* The name of the page waits until its title has scrolled away. It keeps its room, so the path never moves. */
-  .ui-panebar :is(.ui-panebar-crumb, .ui-panebar-slot > span) {
+  .ui-panebar :is(.ui-panebar-crumb, .ui-panebar-slot) {
     transition:
       opacity var(--motion-base) var(--ease-standard),
       visibility var(--motion-base);
@@ -238,38 +235,17 @@
     opacity: 0;
     visibility: hidden;
   }
-  /* Between two parts a stroke, and under the pointer the way to what is beside the first. */
+  /* From one part to the next: an arrow, and a press on it lists what else is there. */
   .ui-panebar-slot {
     display: grid;
     flex-shrink: 0;
     width: 20px;
     height: var(--control-sm);
     place-items: center;
+    border-radius: var(--radius-sm);
     color: var(--color-faint);
   }
-  .ui-panebar-slot > * {
-    grid-area: 1 / 1;
-  }
-  .ui-panebar-beside {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    place-items: center;
-    border-radius: var(--radius-sm);
-    color: var(--color-muted);
-    opacity: 0;
-  }
-  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-beside,
-  .ui-panebar-beside[aria-expanded="true"] {
-    opacity: 1;
-  }
-  /* By its class: with `span` here, every letter typed in a page had the browser look at all the spans of the window again. */
-  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot[data-beside] > .ui-panebar-stroke,
-  .ui-panebar-slot[data-open] > .ui-panebar-stroke {
-    opacity: 0;
-    transition: none;
-  }
-  .ui-panebar-beside:is(:hover, [aria-expanded="true"]) {
+  button.ui-panebar-slot:is(:hover, [aria-expanded="true"]) {
     background: var(--color-hover);
     color: var(--color-ink);
   }
@@ -278,19 +254,9 @@
     font-variant-numeric: tabular-nums;
     font-weight: 400;
   }
-  /* At rest a quiet one is out of sight, also one that is off just now. It comes at once and leaves softly. */
-  @media not all and (hover: none) {
-    .ui-panebar:not(:hover, :has(:focus-visible), :has([aria-expanded="true"])) [data-quiet] {
-      opacity: 0;
-      transition:
-        opacity var(--motion-base) var(--ease-standard),
-        background-color var(--motion-fast) var(--ease-standard);
-    }
-  }
-  /* In a very narrow pane the words have what the icons took, and a quiet panel button is in "more" only. */
+  /* In a very narrow pane the words have what the icons took. */
   @container pane (max-width: 300px) {
-    .ui-panebar-crumb > :is(button, [aria-current]) > :not(.ui-panebar-name, .ui-panebar-count),
-    .ui-panebar [data-fixed] > [data-quiet] {
+    .ui-panebar-crumb > :is(button, [aria-current]) > :not(.ui-panebar-name, .ui-panebar-count) {
       display: none;
     }
   }

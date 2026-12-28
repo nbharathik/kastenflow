@@ -63,7 +63,7 @@ describe("whiteboards in the sidebar", () => {
     expect(await screen.findByRole("tab", { name: "Launch plan" })).toBeTruthy();
     // The top bar says where the board lives, and stars it.
     const crumbs = screen.getByRole("navigation", { name: "Where you are" });
-    expect(crumbs.textContent).toMatch(/Whiteboards\/.*Demo project\/Launch plan$/);
+    expect(crumbs.textContent).toMatch(/Whiteboards.*Demo project.*Launch plan$/);
     fireEvent.click(screen.getByRole("button", { name: "Add to Favourites" }));
     expect(usePrefs.getState().favourites).toEqual([BOARD]);
     fireEvent.click(within(crumbs).getByRole("button", { name: "Whiteboards" }));

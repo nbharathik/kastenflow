@@ -69,13 +69,13 @@ The same views can stand inside a page; see
 
 ## Choose what the project's home shows
 
-**Customize project home**, the last button in the home's own row, turns sections on and
+**Customize project home**, the button at the end of the home's line, turns sections on and
 off and puts them in order. Among those that are off at first are a task board, decks,
 diagrams, upcoming dates and what changed since your last review. **Reset to the usual**
 brings the first set back.
 
-The arrow before **Project home** folds it. **Hide project home** in the project's menu
-takes it off the page.
+Click the line **Project home** to fold it or to open it again. **Hide project home** in the
+project's menu takes it off the page.
 
 ## See all projects
 

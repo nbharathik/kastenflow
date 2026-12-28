@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
 import { inTauri } from "../../lib/api";
+import type { MenuEntry } from "../../shell/menu-types";
 import { usePaneBars } from "../../shell/pane-bar";
+import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 import { useTabId } from "../workspace/pane-context";
@@ -65,8 +67,17 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
     return () => setTitleAway(tab, false);
   }, [tab]);
 
-  const fix = () => void import("./chat").then((m) => m.fixErrors(pagePath, title));
-  const improve = () => void import("./chat").then((m) => m.improveLayout(pagePath, title));
+  const fix = useCallback(() => void import("./chat").then((m) => m.fixErrors(pagePath, title)), [pagePath, title]);
+  const more = useMemo<MenuEntry[]>(
+    () =>
+      desktop && side === "smart"
+        ? [
+            { label: "Improve its layout with AI", command: "smart-improve", icon: <Icon name="layout" className="size-4" />, onSelect: () => void import("./chat").then((m) => m.improveLayout(pagePath, title)) },
+            { label: "Fix its errors with AI", command: "smart-fix-errors", icon: <Icon name="wand" className="size-4" />, onSelect: fix },
+          ]
+        : [],
+    [desktop, side, pagePath, title, fix],
+  );
   const code = { label: "Edit code", run: () => onSide("code") };
   const notes = { label: "Show its notes", run: () => onSide("notes") };
 
@@ -139,17 +150,11 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
     ? [
         ...(side === "smart" ? [{ id: "smart-reload", label: "Reload this page", icon: "refresh", onSelect: again } as const] : []),
         ...(side === "smart" || side === "code" ? [{ id: "smart-code", label: "Edit code", icon: "code", active: side === "code", onSelect: () => onSide(side === "code" ? "smart" : "code") } as const] : []),
-        ...(side === "smart"
-          ? ([
-              { id: "smart-improve", label: "Improve its layout with AI", icon: "layout", quiet: true, onSelect: improve },
-              { id: "smart-fix", label: "Fix its errors with AI", icon: "wand", quiet: true, onSelect: fix },
-            ] as const)
-          : []),
       ]
     : [];
 
   return (
-    <ViewFrame title={title} width="full" className="kasten-smart-page" middle={middle} actions={actions}>
+    <ViewFrame title={title} width="full" className="kasten-smart-page" middle={middle} actions={actions} more={more}>
       {side === "history" ? (
         <HistoryTab pagePath={pagePath} backend={asked} onRestored={again} />
       ) : side === "code" ? (

@@ -35,10 +35,11 @@ you leave untouched leaves no file behind.
   **Duplicate** and the rest. Drag the handle to move it.
 - **Write maths** as TeX between dollar signs: `$E = mc^2$` in a line, or `$$` on lines of its
   own. A price such as $5 stays text.
-- **Give the page a look:** **Add icon** and **Add cover** show above the title when you point
-  there. **Customize layout** has its font, text size and width.
-- **Add tags and properties** with **Add property** under the title. A tag can also be a table
-  of all its pages: see [Tables and databases](databases.md).
+- **Give the page a look:** an empty page offers **Add icon**, **Add cover**, **Add property** and
+  **Add tag** above its title. Later they are under **Add** in the page's ••• menu, which has the
+  font, the text size and the width too. Click an icon or a cover to change it.
+- **Tags and properties** each have a line under the title. A tag can also be a table of all its
+  pages: see [Tables and databases](databases.md).
 - **Show something else in the page:** `![[Page name]]` on a line of its own shows another page.
   `/whiteboard`, `/deck` and `/database` show those.
 - **Find in the page** with **Ctrl+F**, and replace with **Ctrl+Alt+F**. For many pages at once
@@ -234,9 +235,9 @@ paragraphs readable; Full uses the whole pane.
 
 ## Fold a page's properties
 
-The tags and properties under a title fold into one quiet line. Click the line, or press
-**Ctrl+Alt+P**, to fold or unfold them. Your choice for a page is remembered on this computer, and
-the file does not change.
+Folded, the line **Properties** under a title says the first values. Click anywhere on the line, or
+press **Ctrl+Alt+P**, to fold or unfold them. Your choice for a page is remembered on this computer,
+and the file does not change.
 
 Settings → Pages → **Properties on pages** sets how every page starts: **Shown**, **Folded** (as in
 a new installation) or **Folded when more than 3**. **Fold properties on every page** in the

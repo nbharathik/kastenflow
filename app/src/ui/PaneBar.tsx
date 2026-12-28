@@ -5,9 +5,8 @@
 // reach. Their widths are measured once for what they say; resizing only
 // adds up.
 //
-// At rest it is calm: a quiet action shows only while the pointer or the
-// focus is in the row (always on a touch screen, and while it is on). Its
-// room is kept, so nothing shifts, and it is in "more" as well.
+// It looks the same with the pointer in it and without: what is not worth a
+// button that always shows is in "more".
 
 import "./bars.css";
 
@@ -31,7 +30,7 @@ export interface PaneCrumb {
   ahead?: string;
   /** A quiet number after the name, such as how many a list holds. */
   count?: number | string;
-  /** The list of what is beside it, opened by the arrow after its name, ↓ on it or, for where you are, a press. */
+  /** The list of what is beside it, opened by the arrow before its name, ↓ on it or, for where you are, a press. */
   siblings?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
   /** A quiet mark after the name, such as "Hidden from AI". */
   mark?: ReactNode;
@@ -53,8 +52,6 @@ export interface PaneAction {
   /** A switch that is on. */
   active?: boolean;
   disabled?: boolean;
-  /** Shows only while the pointer or the focus is in the row, or while it is on; always in "more" too. */
-  quiet?: boolean;
   iconClass?: string;
 }
 
@@ -81,7 +78,7 @@ interface PaneBarProps {
   aside?: ReactNode;
   /** The most important first: it is the last to go into "more". */
   actions?: readonly PaneAction[];
-  panel?: { open: boolean; onToggle: () => void; label?: string; keys?: string; quiet?: boolean };
+  panel?: { open: boolean; onToggle: () => void; label?: string; keys?: string };
   /** What is always in "more"; without it and with room for every action there is no such button. */
   more?: MenuEntry[];
   moreLabel?: string;
@@ -91,6 +88,7 @@ interface PaneBarProps {
 
 /** The path keeps at least this much before actions give way. */
 const PATH_MIN = 128;
+const NO_ACTIONS: readonly PaneAction[] = [];
 /** A longer name of where you are counts as this wide: it is cut before the way there is left out. */
 const NAME_MAX = 260;
 const GAP = 2;
@@ -98,11 +96,9 @@ const ICON = 28;
 
 const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
 
-export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ top = false, start, back, forward, crumbs, middle, aside, actions: given = [], panel, more = [], moreLabel = "More", end }, ref) {
+export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ top = false, start, back, forward, crumbs, middle, aside, actions = NO_ACTIONS, panel, more = [], moreLabel = "More", end }, ref) {
   const bar = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => bar.current!, []);
-  // What matters most is first, and goes last; a quiet one is in "more" anyway.
-  const actions = useMemo(() => [...given.filter((a) => !a.quiet), ...given.filter((a) => a.quiet)], [given]);
   // Widths by what is drawn: a renamed page or another action is measured again, a resize is not.
   const wording = `${crumbs.map((c) => `${c.id} ${c.label} ${c.count ?? ""} ${c.mark ? 1 : 0}`).join("|")}#${actions.map((a) => `${a.id} ${a.text ? a.label : ""}`).join("|")}`;
   const [measured, setMeasured] = useState<{ wording: string; crumbs: number[]; actions: number[] } | null>(null);
@@ -147,10 +143,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     const space = room.path - Math.min(path, PATH_MIN);
     let shown = fitCount(measured.actions, space, GAP);
     // One that folds needs the "more" button, where there was none.
-    if (shown < actions.length && more.length === 0 && !actions.some((a) => a.quiet)) shown = fitCount(measured.actions, space - ICON - GAP, GAP);
-    // A quiet one is in "more" as well: it takes only the room the whole path leaves.
-    const loud = actions.findIndex((a) => a.quiet);
-    if (loud >= 0 && shown > loud) shown = Math.max(loud, Math.min(shown, fitCount(measured.actions, room.path - path, GAP)));
+    if (shown < actions.length && more.length === 0) shown = fitCount(measured.actions, space - ICON - GAP, GAP);
     const used = measured.actions.slice(0, shown).reduce((sum, w) => sum + w + GAP, 0);
     // The way there does: it gives way to a name that can be read, not to one that waits.
     if (unnamed) crumbs[last] = 0;
@@ -158,11 +151,9 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   }, [actions, measured, measuring, more.length, room, unnamed]);
 
   const panelLabel = panel?.label ?? "Outline and details";
-  const inMore: PaneAction[] = [...actions.filter((a, i) => i >= shown || a.quiet), ...(panel?.quiet ? [{ id: "panel", label: panelLabel, icon: "panel", keys: panel.keys, active: panel.open, onSelect: panel.onToggle } as const] : [])];
-  const folded = inMore.map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
+  const folded = actions.slice(shown).map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
   const entries: MenuEntry[] = [...folded, ...(folded.length > 0 && more.length > 0 ? ["divider" as const] : []), ...more];
   const [from, to] = hidden;
-  const last = crumbs.length - 1;
   const inRow = actions.slice(0, shown);
   const button = (action: PaneAction) =>
     action.text ? (
@@ -174,7 +165,6 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
       <IconButton
         key={action.id}
         data-action={action.id}
-        data-quiet={action.quiet && !action.active ? "" : undefined}
         icon={action.icon}
         iconClass={action.iconClass}
         label={action.label}
@@ -206,13 +196,11 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
                 >
                   …
                 </Menu>
-                <span aria-hidden="true" data-away={(to === last && unnamed) || undefined}>
-                  /
-                </span>
+                <Beside next={crumbs[to]!} />
               </span>
             );
           }
-          return <Crumb key={crumb.id} crumb={crumb} last={i === last} nextAway={i === last - 1 && crumbs[last]!.away === true} />;
+          return <Crumb key={crumb.id} crumb={crumb} next={crumbs[i + 1]} />;
         })}
       </nav>
       {middle !== undefined && (
@@ -225,15 +213,10 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
           {aside}
         </div>
       )}
-      {inRow.length > 0 && (
-        <div className="ui-panebar-actions">
-          {inRow.filter((a) => a.quiet).map(button)}
-          {inRow.filter((a) => !a.quiet).map(button)}
-        </div>
-      )}
+      {inRow.length > 0 && <div className="ui-panebar-actions">{inRow.map(button)}</div>}
       {(panel || entries.length > 0) && (
         <span data-fixed="" className="ui-panebar-actions">
-          {panel && <IconButton data-quiet={panel.quiet && !panel.open ? "" : undefined} icon="panel" label={panelLabel} title={withKeys(panelLabel, panel.keys)} active={panel.open} onClick={panel.onToggle} />}
+          {panel && <IconButton icon="panel" label={panelLabel} title={withKeys(panelLabel, panel.keys)} active={panel.open} onClick={panel.onToggle} />}
           {entries.length > 0 && (
             <Menu label={moreLabel} buttonClass="ui-icon-btn" items={entries}>
               <Icon name="more" />
@@ -250,10 +233,11 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   );
 });
 
-/** One part of the path, with the way to what is beside it. */
-function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nextAway: boolean }) {
+/** One part of the path, and the way on to the next. */
+function Crumb({ crumb, next }: { crumb: PaneCrumb; next: PaneCrumb | undefined }) {
   const [open, setOpen] = useState(false);
   const part = useRef<HTMLButtonElement>(null);
+  const last = next === undefined;
   const { siblings, onOpen } = crumb;
   const toggle = () => setOpen((was) => !was);
   const face = (
@@ -293,20 +277,33 @@ function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nex
           {face}
         </span>
       )}
-      {!last && (
-        <span data-beside={siblings ? "" : undefined} data-open={siblings && open ? "" : undefined} className="ui-panebar-slot">
-          <span aria-hidden="true" className="ui-panebar-stroke" data-away={nextAway || undefined}>
-            /
-          </span>
-          {siblings && (
-            <button type="button" tabIndex={-1} className="ui-panebar-beside" aria-label={`Beside ${crumb.label}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
-              <Icon name="chevron-down" className="size-3.5" />
-            </button>
-          )}
-        </span>
-      )}
       {open && siblings?.(part, () => setOpen(false))}
+      {next && <Beside next={next} />}
     </span>
+  );
+}
+
+/** The arrow to the next part of the path. A press lists what else is there, where a view knows it. */
+function Beside({ next }: { next: PaneCrumb }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const arrow = <Icon name="chevron" className="size-3.5" />;
+  if (!next.siblings) {
+    return (
+      <span aria-hidden="true" className="ui-panebar-slot" data-away={next.away || undefined}>
+        {arrow}
+      </span>
+    );
+  }
+  const name = `Beside ${next.label}`;
+  return (
+    <>
+      {/* Tab goes to the name after it, which opens the same list, while that one is in sight. */}
+      <button ref={button} type="button" tabIndex={next.away ? undefined : -1} className="ui-panebar-slot" title={name} aria-label={name} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+        {arrow}
+      </button>
+      {open && next.siblings(button, () => setOpen(false))}
+    </>
   );
 }
 

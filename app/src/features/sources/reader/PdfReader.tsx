@@ -423,8 +423,8 @@ export default function PdfReader({ path }: { path: string }) {
   const actions: PaneAction[] = [
     { id: "find", label: "Find in this PDF", icon: "search", keys: "Ctrl+F", disabled: off, active: finding, onSelect: () => (finding ? closeFind() : openFind()) },
     { id: "highlights", label: "Highlights", icon: "highlight", keys: "H", active: listOpen, onSelect: () => setListOpen((on) => !on) },
-    { id: "contents", label: "Contents", icon: "list", keys: "O", disabled: off, active: contents, quiet: true, onSelect: () => setContents((on) => !on) },
-    { id: "clip", label: "Clip a figure to the gallery", icon: "frame", disabled: off, active: clipping, quiet: true, onSelect: toggleClip },
+    { id: "contents", label: "Contents", icon: "list", keys: "O", disabled: off, active: contents, onSelect: () => setContents((on) => !on) },
+    { id: "clip", label: "Clip a figure to the gallery", icon: "frame", disabled: off, active: clipping, onSelect: toggleClip },
   ];
 
   const clicked = opened && highlights.find((h) => h.id === opened.id);
