@@ -25,15 +25,16 @@ The ten things you notice first. The [changelog](../CHANGELOG.md) has every chan
    [Your notes on your phone](on-your-phone.md)
 8. **Put a page on the web.** A page, a project or a deck becomes a website of your own, and
    can be taken back. [Publish a page](publishing.md)
-9. **Projects have tabs,** for tasks, a board, a timeline and pages. **Tidy** and
-   **Organise** propose a better order, and you tick what should happen.
+9. **Projects have tabs,** for tasks, a board, a timeline, pages and a journal of their own.
+   **Tidy** and **Organise** propose a better order, and you tick what should happen.
    [Projects](projects.md)
 10. **Agents work where you can see them.** Claude Code and Codex run in a terminal beside
     your notes, the Agents view shows what each one does, and automations do small jobs at
     a time you choose. [Agents](agents.md), [Automations](automations.md)
 
-Also good to know: a page can open beside a list, or in a window of its own
-([Pages](pages.md)). There is more contrast, more space and larger buttons in **Settings →
-Appearance** for those who want them.
+Also good to know: every view has the same row at the top, with one **•••** for the rest, and
+nothing pops up only because the pointer passes by. A page can open beside a list, or in a window
+of its own ([Pages](pages.md)). There is more contrast, more space and larger buttons in
+**Settings → Appearance** for those who want them.
 
 What you had stays: your files, your settings and your shortcuts work as before.

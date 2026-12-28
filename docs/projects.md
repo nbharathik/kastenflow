@@ -23,15 +23,15 @@ It is a folder in your vault with a page of its own.
 Press **+** beside **Projects** in the sidebar, type a name and press Enter. You are on the
 project's page and can write.
 
-An empty project offers two ways to begin, and both go away once you write:
+An empty project has one line, "Write below, or start from…". It goes away once you write. The words
+**start from…** open two short lists:
 
-- **Start from** adds a setup: a few pages, a whiteboard and sometimes a deck.
+- **Pages to begin with** adds a setup: a few pages, a whiteboard and sometimes a deck.
   **Research**, **Paper**, **Talk**, **Course**, **Experiment** and **Trip** come with the app, and your own setups
-  stand beside them. **More setups…** lists what each one makes before you choose.
-- The small pictures are layouts for the page itself: **Board + notes**,
-  **Timeline + tasks** and **Sub-pages in two columns**. They put views of the project
-  beside your text. **Change project layout** in `Ctrl+K` offers them again later, and what
-  you wrote stays.
+  stand beside them. **See what each one makes…** shows that before you choose.
+- **Layout of this page** has **Board + notes** and **Timeline + tasks**, and **Sub-pages in two columns**
+  once the project has pages. They put views of the project beside your text. **Change layout…** in the
+  project's ••• menu offers them again later, and what you wrote stays.
 
 Each is one change that **Undo** takes back, and no file you have is replaced.
 
@@ -162,7 +162,7 @@ pages, whiteboards, decks and diagrams to keep. The properties and views of its 
 along. Its cards, its comments and the text of the project's own page do not.
 
 A new project started from the setup gets copies of its own. Rename a setup, or move it to
-the trash, under **More setups…**.
+the trash, under **See what each one makes…** in the line of an empty project.
 
 ## Copy a project to another vault
 

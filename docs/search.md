@@ -75,7 +75,7 @@ You can turn this off under Settings → Privacy and safety → **Search in old 
 **All notes** (`G` and then `L`) shows every note as a card or in a table. Use it when you
 do not know the words, but do know the kind, the tag or the time.
 
-- The filter button narrows by type, project, tag and date. **On no board** and **Not
+- The filter button narrows by type, project, tag and date. **On no whiteboard** and **Not
   linked** find notes that are not connected to anything yet.
 - The group button puts the cards under headings by type, project, tag, month or week.
 - `Ctrl+click` several cards, or press `Space` on them, to tag, move or trash them together.
@@ -118,13 +118,14 @@ The graph draws your pages, whiteboards and decks as dots and the links between 
 lines. Choose **Open graph** in `Ctrl+K`, or **Graph around this page** for one page and its
 neighbours.
 
-- **Whole vault**, **A project** and **Around a page** choose how much you see.
-- Type a title in **Find** and press `Enter` to go to it.
+- **Whole vault**, **A project** and **A page** choose how much you see. For a page you also say how
+  many links away.
+- Type a title in the find field (`/`) and press `Enter` to go to it.
 - Click a dot to open it beside the graph. Drag a dot onto another to link the two, or onto
   empty space to make a page that is linked from it.
 - A hollow dot is a page that a link names and nobody has made yet. Click it to make the
   page.
-- **Filters** hides kinds, pages with no links and missing pages, or shows only some tags.
+- The filter button hides kinds, pages with no links and missing pages, or shows only some tags.
 
 ## Merge notes or split a long page
 

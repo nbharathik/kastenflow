@@ -14,6 +14,12 @@ vault from 1.2.5 opens as it is.
 - **Pages open faster, and nothing jumps.** The old page stays until the new one is
   complete. Panels, peeks, dialogs and menus come in the next moment and glide, and what
   you drag slides to its place. With reduced motion things only fade.
+- **Calm to look at.** Nothing pops up only because the pointer passes by. A row keeps
+  room for its one button, a tooltip says a name and a key, and **Open beside** never
+  lies on the text.
+- **The same everywhere.** Every view has one row at the top with its name, its buttons
+  and one ••• for the rest, the same field to find things and the same filter button.
+  What stands at the side can be made wider or narrower.
 - **Long pages and large tables stay quick**, and a large paste goes in while you go on
   working.
 - **Undo from anywhere.** `Ctrl+Z` outside a text takes back the last thing you did: a
@@ -71,7 +77,8 @@ vault from 1.2.5 opens as it is.
 
 ### Projects and whiteboards
 
-- **Projects** have tabs for tasks, board, timeline and pages, and layouts to start from.
+- **Projects** have tabs for tasks, board, timeline, pages and a journal of their own, and
+  layouts to start from.
 - **Tidy this project** finds copies, empty pages and broken links. **Organise with AI**
   proposes one plan; nothing changes until you tick it.
 - **Whiteboards** work without a mouse, start from templates, can be searched, and save
@@ -97,7 +104,7 @@ vault from 1.2.5 opens as it is.
 - **A terminal** for Claude Code, Codex or your shell. See what an agent changed, undo all
   of it, or let it work in a copy.
 - **Automations** do something at a time, when you capture, or when a note gets a tag.
-  An AI in an automation only proposes.
+  An AI in an automation only proposes, and you choose its model.
 - Setting up an AI takes three fields, or starts with what is already on your computer.
 
 ### Reading and capture
@@ -137,6 +144,10 @@ vault from 1.2.5 opens as it is.
 
 ### What works differently
 
+- The sidebar shows Home and the views you pinned. The others are under **All views** at
+  its foot, each with a pin.
+- The settings button at the foot of the sidebar stands where **Help** was. The keyboard
+  shortcuts, the tour and what is new are in **Settings**, and in `Ctrl+K`.
 - On Home, `Ctrl+Shift+Enter` asks the AI. `Ctrl+Enter` keeps the note and opens it, as before.
 - LaTeX documents made before 1.2.6 ask once before they are built.
 - A web link in a saved copy of a smart page shows its address and does not open.
