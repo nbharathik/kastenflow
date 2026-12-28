@@ -6,7 +6,8 @@ use serde_json::json;
 
 use super::changes::board;
 use super::{NOW, invalid};
-use crate::board::BoardChange;
+use crate::board::{BoardChange, Canvas};
+use crate::error::Error;
 
 #[test]
 fn removes_nodes_with_their_edges_and_refuses_unknown_ids_whole() {
@@ -145,4 +146,21 @@ fn refuses_positions_past_the_board_even_the_extremes() {
         };
         assert!(invalid(canvas.apply(&[place], NOW)).contains("Too far out"));
     }
+}
+
+/// JSON inside a text inside JSON, over and over: each layer is within the
+/// reader's limit for depth, all of them together are far beyond it. Read or
+/// refused, both are right: there has to be an answer.
+#[test]
+fn a_file_nested_without_end_gets_an_answer() {
+    let mut nested = "1".to_owned();
+    for _ in 0..400 {
+        let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+            .replace('\\', "\\u005c")
+            .replace('"', "\\u0022");
+        nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    let board = format!(r#"{{"nodes":[],"edges":[],"note":{nested}}}"#);
+    let read = Canvas::parse(&board);
+    assert!(matches!(read, Ok(_) | Err(Error::Invalid(_))));
 }

@@ -24,7 +24,7 @@ env:
   # size, which filled the Linux runner's disk.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   NODE_VERSION: "24"
-  PNPM_VERSION: "12.6.0"
+  PNPM_VERSION: "12.28.0"
 
 jobs:
   quick:

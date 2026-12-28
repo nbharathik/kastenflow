@@ -28,7 +28,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   NODE_VERSION: "24"
-  PNPM_VERSION: "12.6.0"
+  PNPM_VERSION: "12.28.0"
 
 jobs:
   # A full CI run started by hand on this very commit that passed already

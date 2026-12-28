@@ -325,6 +325,7 @@ mod tests {
             include_str!("../capabilities/default.json"),
             include_str!("../capabilities/capture.json"),
             include_str!("../capabilities/presenter.json"),
+            include_str!("../capabilities/page-window.json"),
         ] {
             let capability: serde_json::Value = serde_json::from_str(text).unwrap();
             assert!(capability.get("remote").is_none());
