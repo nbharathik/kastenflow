@@ -114,7 +114,9 @@ export function syncStateOf(facts: SyncFacts, backup: BackupStatus | null, clash
   const others: SyncState = { state: "pending", tone: "stale", label: "Changes from another computer", detail: "Another computer sent changes this one does not have yet.", action: NOW };
   // Refused only because the others' changes come first: nothing is broken.
   if (remote.behind) return others;
-  if (remote.state === "failing" && (remote.lastError || remote.failures > 0)) {
+  // The engine says "failing" after hours, as most failures pass by themselves. A first sync that did not work is told at once.
+  const neverWorked = !last && remote.failures > 0;
+  if (neverWorked || (remote.state === "failing" && (remote.lastError || remote.failures > 0))) {
     const why = remote.lastError ?? "The last tries to sync did not go through.";
     return attention(why, aboutSignIn(why) ? { id: "signIn", label: "Sign in again" } : AGAIN, "failing");
   }

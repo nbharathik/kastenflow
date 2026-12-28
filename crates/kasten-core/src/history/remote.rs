@@ -45,7 +45,7 @@ pub fn check_remote(url: &str) -> Result<()> {
     }
     if lower.contains("://") || lower.contains("::") {
         return refuse(
-            "starts with https:// or ssh://, or is a folder on this computer: other kinds send notes unprotected",
+            "has to start with https:// or ssh://, or be a folder on this computer: other kinds send notes unprotected",
         );
     }
     if url.starts_with("\\\\") || url.starts_with("//") {
@@ -75,5 +75,5 @@ pub fn check_remote(url: &str) -> Result<()> {
     {
         return Ok(());
     }
-    refuse("is a folder given by its full path, or starts with https:// or ssh://")
+    refuse("has to be a folder given by its full path, or start with https:// or ssh://")
 }

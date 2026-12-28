@@ -47,6 +47,15 @@ describe("the sync's one state", () => {
     expect(stateOf(facts({ state: "stale", lastPush: null })).label).toBe("Not synced yet");
   });
 
+  it("tells at once why the first sync did not work, and does not promise that it starts by itself", () => {
+    const first = (over: Partial<VaultStatus["backup"]>) => stateOf(facts({ state: "stale", lastPush: null, ...over }));
+    expect(first({ failures: 1, lastError: "The repository was not found." })).toMatchObject({ state: "attention", tone: "failing", detail: "The repository was not found.", action: { id: "sync", label: "Try again" } });
+    expect(first({ failures: 1, lastError: "GitHub did not take the sign-in." }).action?.id).toBe("signIn");
+    expect(first({ failures: 2, lastError: "Could not reach GitHub.", offline: true }).state).toBe("offline");
+    // One that worked before and failed a moment ago stays calm: the engine says when it has gone on for long.
+    expect(stateOf(facts({ failures: 1, lastError: "The server is full." })).state).toBe("upToDate");
+  });
+
   it("does not make an alarm of being offline", () => {
     const offline = stateOf(facts({ state: "failing", failures: 9, lastError: "Could not reach GitHub.", offline: true }), richer({ unpushed: 2 }));
     expect(offline).toMatchObject({ state: "offline", tone: "off", label: "Offline, will sync later", action: null });
