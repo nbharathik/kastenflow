@@ -1,6 +1,7 @@
 // Where the open button goes on its thing, so that it never lies on words: in
-// a link in text, in the place of its icon; on a row, in the free place
-// furthest to the right; on a card, at the end of its title's line. A name
+// a link in text, in the place of its icon; on a row, and on a link that has a
+// line to itself, in the free place furthest to the right, since the icon there
+// is the box to pick it; on a card, at the end of its title's line. A name
 // that fills the line is cut a little earlier while the button is there. Where
 // there is no place there is no button: the right-click menu has every way to
 // open it. Only the thing it is for is measured.
@@ -91,12 +92,11 @@ export function placeIn(words: readonly Word[], box: Box, seen: Box): Spot | nul
 
 export function spotFor(el: HTMLElement): Spot | null {
   const view = viewOf(el);
-  if (el.matches(TEXT_LINK)) {
+  if (el.matches(TEXT_LINK) && !el.classList.contains("is-block")) {
     const icon = el.querySelector<HTMLElement>(".kasten-mention-icon");
     const box = icon?.getBoundingClientRect();
     if (!icon || !box || box.width === 0 || !inside(box, view)) return null;
-    const size = el.classList.contains("is-block") ? SIZE : SMALL;
-    return { left: Math.round((box.left + box.right - size) / 2), top: Math.round((box.top + box.bottom - size) / 2), size, icon };
+    return { left: Math.round((box.left + box.right - SMALL) / 2), top: Math.round((box.top + box.bottom - SMALL) / 2), size: SMALL, icon };
   }
   const box = el.getBoundingClientRect();
   if (box.width < CHIP || box.height < SIZE) return null;

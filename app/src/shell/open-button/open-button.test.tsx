@@ -256,6 +256,24 @@ describe("where it goes", () => {
     expect(icon.dataset.openHere).toBeUndefined();
   });
 
+  it("is at the end of a link with a line to itself, whose icon is the box to pick it", async () => {
+    render(
+      <>
+        <p>
+          <span className="kasten-mention is-block" data-link-path="library/b.md" data-pick="">
+            <span className="kasten-mention-icon">□</span>
+            <span className="kasten-mention-title">A link alone</span>
+          </span>
+        </p>
+        <OpenButtonHost />
+      </>,
+    );
+    await restOn(screen.getByText("A link alone"));
+    expect(document.querySelector<HTMLElement>(".kasten-mention-icon")!.dataset.openHere).toBeUndefined();
+    const { left, width } = document.querySelector<HTMLElement>(".kasten-open-button")!.style;
+    expect([left, width]).toEqual([`${410 - 4 - SIZE}px`, `${SIZE}px`]);
+  });
+
   it("is not on a chip", async () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...rect, right: 90, width: 80 });
     setup();

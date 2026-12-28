@@ -249,8 +249,9 @@
 }
 
 /* React Flow's credit, kept as its makers ask of those not on its Pro
-   plan, and kept quiet: small, faint, in the corner nothing else uses. */
+   plan, and kept quiet: small, faint, at the foot, left of the AI button. */
 .kasten-board .react-flow__attribution {
+  margin-right: 44px;
   padding: 2px 6px;
   background: transparent;
 
@@ -261,4 +262,7 @@
       color: var(--color-muted);
     }
   }
+}
+.is-embedded .react-flow__attribution {
+  margin-right: 0;
 }
