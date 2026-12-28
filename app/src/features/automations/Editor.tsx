@@ -25,13 +25,15 @@ interface Props {
   draft: Draft;
   /** The file it changes; none for a new one. */
   of?: Pick<Automation, "path" | "hash">;
+  /** What the person came for: its list is open. */
+  at?: "model";
   onSaved(saved: Automation): void;
   onTry(draft: Draft): void;
   /** Closed without saving, with what was changed in it, if anything was. */
   onClose(unsaved: Draft | null): void;
 }
 
-export function Editor({ draft: start, of, onSaved, onTry, onClose }: Props) {
+export function Editor({ draft: start, of, at: came, onSaved, onTry, onClose }: Props) {
   const id = useId();
   const client = useWorkspace((s) => s.client);
   const [draft, setDraft] = useState(start);
@@ -135,7 +137,7 @@ export function Editor({ draft: start, of, onSaved, onTry, onClose }: Props) {
                   onDown={canMove(draft.steps, at, 1) ? () => move(at, 1) : null}
                   onRemove={() => remove(at)}
                 >
-                  {step.kind === "ask" && <AskFields step={step} engines={engines} prompt={draft.prompt} problem={shown.prompt} modelProblem={shown.model} onChange={(next) => change(at, next)} onPrompt={(prompt) => patch({ prompt })} />}
+                  {step.kind === "ask" && <AskFields step={step} engines={engines} prompt={draft.prompt} problem={shown.prompt} modelProblem={shown.model} choosing={came === "model"} onChange={(next) => change(at, next)} onPrompt={(prompt) => patch({ prompt })} />}
                 </StepRow>
               ))}
             </ol>

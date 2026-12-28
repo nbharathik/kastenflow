@@ -32,11 +32,13 @@ The last hundred runs, and every one that still waits, are in the history on the
 
 ## Asking an agent
 
-The last step can ask Claude Code, Codex or KastenFlow's own chat. The agent can read your notes and propose changes. What it reads is sent to that provider, as in the chat.
+The last step can ask Claude Code, Codex or KastenFlow's built-in chat. The agent can read your notes and propose changes. What it reads is sent to that provider, as in the chat.
+
+**Choose the model** in the same step. The list has the models that agent takes: Haiku, Sonnet, Opus and Fable for Claude Code, and for the built-in chat those your provider offers. A model that is not in the list can be named: type it and press `Enter`. If you choose none, your usual model is asked. The automation's own page says which agent and model it asks; press that line to change it.
 
 **Claude Code and Codex** are the programs on your computer, used with your own sign-in. KastenFlow does not read or keep that sign-in. Each run counts towards your plan or your bill. Providers have their own rules for automatic use, and these change: check your provider's current terms before you turn one on.
 
-**The chat** uses a provider you set up in Settings, and that provider's key or plan pays.
+**The built-in chat** uses a provider you set up in Settings, and that provider's key or plan pays.
 
 The figures shown are estimates. Your provider's own page says what was really used.
 

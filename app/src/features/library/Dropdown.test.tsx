@@ -131,6 +131,30 @@ describe("Dropdown", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("offers what was typed as a choice of its own where that is asked for, and no option is the same", () => {
+    const onChange = vi.fn();
+    render(<Pick label="Tag" options={MANY} onChange={onChange} free={(typed) => (typed.includes(" ") ? null : `Use “${typed}”`)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Tag: Any tag" }));
+    const box = screen.getByRole("textbox", { name: "Find in Tag" });
+    const shown = () => screen.queryAllByRole("option").map((o) => o.textContent);
+    fireEvent.change(box, { target: { value: "TAG-3" } });
+    expect(shown()).toEqual(["#tag34"]);
+    fireEvent.change(box, { target: { value: "two words" } });
+    expect(shown()).toEqual([]);
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(shown()).toEqual(["Use “zzz”"]);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("zzz");
+  });
+
+  it("is at the chosen option also when the options come after it opened", () => {
+    const { rerender } = render(<Dropdown label="Model" value="b" options={[{ value: "", label: "Usual" }]} startOpen filterable onChange={() => {}} />);
+    const current = () => document.getElementById(screen.getByRole("textbox").getAttribute("aria-activedescendant")!)?.textContent;
+    expect(current()).toBe("Usual");
+    rerender(<Dropdown label="Model" value="b" options={[{ value: "", label: "Usual" }, { value: "a", label: "A" }, { value: "b", label: "B" }]} startOpen filterable onChange={() => {}} />);
+    expect(current()).toBe("B");
+  });
+
   it("can find an option by its count", () => {
     render(<Pick label="Tag" options={MANY} />);
     fireEvent.click(screen.getByRole("button", { name: "Tag: Any tag" }));

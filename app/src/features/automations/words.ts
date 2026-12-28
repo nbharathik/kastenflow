@@ -2,10 +2,35 @@
 // and the question before it is turned on. It says honestly when nothing is
 // looked at before it is written. Pure.
 
-import type { Draft, Engine, Into, Report, Run, RunState, Step, When, Why } from "./types";
+import type { AskStep, Draft, Engine, Into, Report, Run, RunState, Step, When, Why } from "./types";
 import { WEEKDAYS } from "./when";
 
+/** In a sentence, and on their own. */
 export const ENGINE_NAMES: Record<Engine, string> = { "claude-code": "Claude Code", codex: "Codex", chat: "the built-in chat" };
+export const ENGINE_LABELS: Record<Engine, string> = { ...ENGINE_NAMES, chat: "Built-in chat" };
+
+/** What no model of its own means. */
+export const USUAL_MODEL = "Your usual model";
+
+/** A few words on the names Claude Code has for its models, after its own guide. */
+export const MODEL_WORDS: ReadonlyMap<string, string> = new Map([
+  ["haiku", "Fast, for simple tasks"],
+  ["sonnet", "For light, clear tasks"],
+  ["opus", "For most work"],
+  ["fable", "For the hardest work"],
+]);
+
+/** A model as it is shown: "Opus" for Claude Code's "opus", any other as it is written. */
+export const modelName = (engine: Engine, model: string): string => (engine === "claude-code" && MODEL_WORDS.has(model) ? opening(model) : model);
+
+/** The agent a step asks and with which model: "Claude Code, Opus". */
+export function askedWords({ engine, provider, model }: AskStep): string {
+  const by = provider ? [ENGINE_LABELS[engine], provider] : [ENGINE_LABELS[engine]];
+  return [...by, model ? modelName(engine, model) : USUAL_MODEL.toLowerCase()].join(", ");
+}
+
+/** With a capital, for the start of a line. */
+export const opening = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The name of a project from its folder, for one the window does not know. */
 type NameOf = (folder: string) => string;
@@ -124,9 +149,6 @@ export function lengthWords(run: Pick<Run, "started" | "ended">, now = Date.now(
   const rest = seconds % 60;
   return `${Math.floor(seconds / 60)} min${rest ? ` ${rest} s` : ""}`;
 }
-
-/** With a capital, for the start of a line. */
-export const opening = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 export const dollarsWords = (dollars: number): string => (dollars > 0 && dollars < 0.01 ? "under $0.01" : `$${dollars.toFixed(2)}`);
 

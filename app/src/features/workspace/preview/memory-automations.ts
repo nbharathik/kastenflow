@@ -16,9 +16,9 @@ import { contentHash, slugify } from "./vault-text";
 const WORKS = 1500;
 
 const ENGINES: EngineInfo[] = [
-  { engine: "claude-code", label: "Claude Code", ready: true, note: "Uses your own sign-in and counts towards your plan.", providers: [] },
-  { engine: "codex", label: "Codex", ready: false, note: "Codex is not installed on this computer.", providers: [] },
-  { engine: "chat", label: "Built-in chat", ready: true, note: "Uses your own key; the provider bills you.", providers: ["Example provider"] },
+  { engine: "claude-code", label: "Claude Code", ready: true, note: "Uses your own sign-in and counts towards your plan.", providers: [], models: ["haiku", "sonnet", "opus", "fable"], usual: null },
+  { engine: "codex", label: "Codex", ready: false, note: "Codex is not installed on this computer.", providers: [], models: ["gpt-6.1-sol", "gpt-6-sol", "gpt-5.6-sol"], usual: null },
+  { engine: "chat", label: "Built-in chat", ready: true, note: "Uses your own key; the provider bills you.", providers: ["Preview"], models: [], usual: null },
 ];
 
 /** One of the preview's automations: what the file would hold, and what the computer keeps of it. */

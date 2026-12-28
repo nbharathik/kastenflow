@@ -2,7 +2,7 @@
 // and what stands in the way of saving it, said beside the field it is about.
 // The core checks a file again before it takes it. Pure.
 
-import type { Draft, Limits, Report, Step, When } from "./types";
+import type { AskStep, Draft, Limits, Report, Step, When } from "./types";
 import { hasNote, isTime } from "./when";
 
 export const LIMITS: Limits = { turns: 20, minutes: 10, tokens: 200_000, dollars: 0.5, "runs-a-day": 10 };
@@ -40,7 +40,7 @@ export const REPORTS: readonly { id: Report; label: string }[] = [
 /** These change the note that started it, so they need one. */
 const NEEDS_NOTE: ReadonlySet<StepKind> = new Set(["add-tag", "remove-tag", "move"]);
 
-export const asks = (draft: Pick<Draft, "steps">): Extract<Step, { kind: "ask" }> | undefined => draft.steps.find((step) => step.kind === "ask");
+export const asks = (draft: Pick<Draft, "steps">): AskStep | undefined => draft.steps.find((step) => step.kind === "ask");
 
 /** The steps that can be added: those that fit the start, and an agent only once. */
 export function stepsFor(draft: Pick<Draft, "when" | "steps">): StepKind[] {
@@ -134,6 +134,9 @@ function stepProblem(step: Step, when: When): string | undefined {
   }
 }
 
+/** What stands against `name` as a model's name. */
+export const modelProblem = (name: string): string | undefined => (/^-|\s/.test(name) ? "A model’s name has no spaces, and does not begin with a dash" : undefined);
+
 export function problemsOf(draft: Draft): Problems {
   const found: Problems = { steps: {}, limits: {} };
   if (!draft.title.trim()) found.title = "Give it a name";
@@ -144,8 +147,8 @@ export function problemsOf(draft: Draft): Problems {
     const problem = stepProblem(step, draft.when);
     if (problem) found.steps[at] = problem;
   });
-  const model = asks(draft)?.model;
-  if (model !== undefined && /^-|\s/.test(model)) found.model = "A model’s name has no spaces, and does not begin with a dash";
+  const model = modelProblem(asks(draft)?.model ?? "");
+  if (model) found.model = model;
   if (asks(draft) && !draft.prompt.trim()) found.prompt = "Write what the agent should do";
   for (const { key, min, max } of LIMIT_FIELDS) {
     const value = draft.limits[key];

@@ -4,6 +4,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PREVIEW_PROVIDER } from "../chat/preview/fake-chat";
+import { resetChat, scriptedChat } from "../chat/test-kit";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { AutomationsView } from "./AutomationsView";
@@ -159,6 +161,58 @@ describe("making one", () => {
     expect(await within(editor).findByText("Not ready")).toBeTruthy();
     fireEvent.click(within(editor).getByRole("radio", { name: /Codex/ }));
     expect(editor.textContent).toContain("Codex is not installed on this computer.");
+  });
+
+  it("lets the model be picked from those the agent takes, or named, and keeps it in the file", async () => {
+    const [week] = (await vault.automations()).filter((a) => a.title === "Sort the inbox");
+    const save = vi.spyOn(vault, "automationSave");
+    await show(week!.path);
+    // The page says who is asked, and leads straight to the choice.
+    fireEvent.click(await screen.findByRole("button", { name: "Claude Code, your usual model" }));
+    const editor = await screen.findByRole("dialog", { name: "Edit automation" });
+    const list = within(editor).getByRole("listbox", { name: "Model" });
+    await waitFor(() => expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Your usual model", "HaikuFast, for simple tasks", "SonnetFor light, clear tasks", "OpusFor most work", "FableFor the hardest work"]));
+    fireEvent.click(within(list).getByRole("option", { name: /^Opus/ }));
+    expect(within(editor).queryByRole("listbox")).toBeNull();
+    const model = () => within(editor).getByRole("button", { name: /^Model: / });
+    expect(model().textContent).toBe("Opus");
+
+    // Any other name can be typed, unless it could not be one.
+    fireEvent.click(model());
+    const find = within(editor).getByRole("textbox", { name: "Find in Model" });
+    fireEvent.change(find, { target: { value: "two words" } });
+    expect(within(within(editor).getByRole("listbox", { name: "Model" })).queryAllByRole("option")).toEqual([]);
+    fireEvent.change(find, { target: { value: "claude-of-my-own" } });
+    fireEvent.keyDown(find, { key: "Enter" });
+    expect(model().textContent).toBe("claude-of-my-own");
+    fireEvent.click(button("Save", editor));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]![2].steps).toEqual([{ kind: "ask", engine: "claude-code", model: "claude-of-my-own" }]);
+    // The question before it is turned on says it too.
+    expect((await screen.findByRole("dialog", { name: "Turn on “Sort the inbox”" })).textContent).toContain("Claude Code, claude-of-my-own");
+  });
+
+  it("asks the chat's provider for its models once the choice is opened", async () => {
+    const chat = scriptedChat([{ ...PREVIEW_PROVIDER, model: "model-large" }]);
+    chat.models = ["model-large", "model-small"];
+    resetChat(chat);
+    vi.spyOn(vault, "automations").mockResolvedValue([]);
+    await show();
+    fireEvent.click(await screen.findByRole("button", { name: /Your own/ }));
+    const editor = await screen.findByRole("dialog", { name: "New automation" });
+    fireEvent.click(button("Add a step", editor));
+    pickFromMenu("Ask an agent");
+    fireEvent.click(await within(editor).findByRole("radio", { name: /Built-in chat/ }));
+    expect(button("Provider: The one the chat uses", editor)).toBeTruthy();
+    expect(chat.drafts).toEqual([]);
+    fireEvent.click(button("Model: Your usual model", editor));
+    expect((await within(editor).findByRole("option", { name: "model-small" })).textContent).toBe("model-small");
+    expect(within(editor).getByRole("option", { name: "Your usual model model-large" })).toBeTruthy();
+    expect(chat.drafts.map((d) => [d.provider.name, d.key])).toEqual([[PREVIEW_PROVIDER.name, null]]);
+    fireEvent.click(within(editor).getByRole("option", { name: "model-small" }));
+    // Another agent has other models.
+    fireEvent.click(within(editor).getByRole("radio", { name: /Codex/ }));
+    expect(button("Model: Your usual model", editor)).toBeTruthy();
   });
 
   it("does not lose what was typed when it is closed", async () => {

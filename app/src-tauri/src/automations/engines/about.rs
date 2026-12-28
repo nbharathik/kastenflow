@@ -23,8 +23,13 @@ pub struct EngineInfo {
     pub ready: bool,
     /// Why not, or what to know: who pays, and what its provider says of automatic use.
     pub note: Option<String>,
-    /// For the chat: the providers that can be picked.
+    /// For the chat: the providers that can be picked. The first is the one asked when none is.
     pub providers: Vec<String>,
+    /// Models it is known to take, though any other can be named. None for the
+    /// chat, whose providers have lists of their own.
+    pub models: Vec<String>,
+    /// The model it asks when none is named, where one is set in Settings.
+    pub usual: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,6 +48,15 @@ const CLAUDE: &str = "Uses your own Claude Code sign-in; each run counts against
 const CODEX: &str = "Uses your own Codex sign-in; each run counts against its plan or bill. OpenAI's documentation names an API key as the usual way for automatic runs.";
 const CHAT: &str = "Uses a provider from Settings; its key or plan pays for each run.";
 
+/// The names of models an engine is known to take.
+pub(super) fn known_models(engine: Engine) -> &'static [&'static str] {
+    match engine {
+        Engine::ClaudeCode => &super::claude::MODELS,
+        Engine::Codex => &crate::chat::chatgpt::models::DEFAULTS,
+        Engine::Chat => &[],
+    }
+}
+
 fn info(engine: Engine, label: &str, problem: Option<String>, note: &str) -> EngineInfo {
     EngineInfo {
         engine,
@@ -50,17 +64,22 @@ fn info(engine: Engine, label: &str, problem: Option<String>, note: &str) -> Eng
         ready: problem.is_none(),
         note: Some(problem.unwrap_or_else(|| note.to_owned())),
         providers: Vec::new(),
+        models: known_models(engine)
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
+        usual: None,
     }
 }
 
 /// The engines on this computer. Nothing is asked of a provider.
 pub fn engine_infos(app: &AppHandle) -> Vec<EngineInfo> {
     let state = app.try_state::<ChatState>();
-    let command = state
+    let prefs = state
         .as_ref()
-        .map(|s| saved(s).claude_code.command)
+        .map(|s| saved(s).claude_code)
         .unwrap_or_default();
-    let claude = resolve_with_command(Agent::ClaudeCode, &command)
+    let claude = resolve_with_command(Agent::ClaudeCode, &prefs.command)
         .is_none()
         .then(|| {
             "Claude Code was not found on this computer. Settings, AI agents, says how to install it."
@@ -78,11 +97,14 @@ pub fn engine_infos(app: &AppHandle) -> Vec<EngineInfo> {
         .is_empty()
         .then(|| "The chat has no provider yet. Add one in Settings, AI providers.".to_owned());
     vec![
-        info(Engine::ClaudeCode, "Claude Code", claude, CLAUDE),
+        EngineInfo {
+            usual: Some(prefs.model).filter(|model| !model.is_empty()),
+            ..info(Engine::ClaudeCode, "Claude Code", claude, CLAUDE)
+        },
         info(Engine::Codex, "Codex", codex, CODEX),
         EngineInfo {
             providers,
-            ..info(Engine::Chat, "KastenFlow chat", chat, CHAT)
+            ..info(Engine::Chat, "Built-in chat", chat, CHAT)
         },
     ]
 }

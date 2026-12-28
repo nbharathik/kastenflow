@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use kasten_core::automation::{Engine, Limits};
 
+use super::super::about::known_models;
 use super::super::program::{claude_at, codex_at, server};
 use super::super::watch::Bounds;
 use super::{Run, bounds, everything};
@@ -116,6 +117,41 @@ fn a_codex_that_cannot_leave_the_persons_settings_out_is_not_run() {
     let why = codex_at(&job, &found, &ours, &bounds()).unwrap_err();
     assert!(why.contains("Update Codex"), "{why}");
     assert!(!dir.0.join("seen.txt").exists());
+}
+
+/// The argument after `--model`, as the program was given it.
+fn model_asked(dir: &Path) -> Option<String> {
+    let (_, rest) = seen(dir);
+    let mut lines = rest.lines().skip_while(|line| *line != "--model");
+    lines.next().and_then(|_| lines.next()).map(str::to_owned)
+}
+
+#[test]
+fn a_run_asks_for_the_model_its_file_names_and_else_the_usual_one() {
+    let (v, dir) = (vault(), Scratch::new());
+    let run = Run::new(&v.kasten);
+    let mut job = run.job(&v.kasten, Engine::ClaudeCode, Limits::default());
+    let ours = server(&job, Path::new("/apps/kastenflow"));
+    let found = program(&dir.0, CLAUDE);
+    claude_at(&job, &found, &ours, "", &bounds()).unwrap();
+    assert_eq!(model_asked(&dir.0), None);
+    claude_at(&job, &found, &ours, "sonnet", &bounds()).unwrap();
+    assert_eq!(model_asked(&dir.0).as_deref(), Some("sonnet"));
+    // Each name the editor offers can be asked for.
+    for name in known_models(Engine::ClaudeCode) {
+        job.model = Some(name);
+        claude_at(&job, &found, &ours, "claude-from-settings", &bounds()).unwrap();
+        assert_eq!(model_asked(&dir.0).as_deref(), Some(*name));
+    }
+
+    let found = program(&dir.0, CODEX);
+    fs::write(dir.0.join("help.txt"), "  --ignore-user-config\n").unwrap();
+    for name in known_models(Engine::Codex) {
+        let mut job = run.job(&v.kasten, Engine::Codex, Limits::default());
+        job.model = Some(name);
+        codex_at(&job, &found, &ours, &bounds()).unwrap();
+        assert_eq!(model_asked(&dir.0).as_deref(), Some(*name));
+    }
 }
 
 #[test]

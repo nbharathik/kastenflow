@@ -21,6 +21,10 @@ use crate::chat::cli::{Agent, SERVER};
 /// agents: taken away with `--tools ""` already, and refused by name as well.
 pub const REFUSED: &str = "Bash,PowerShell,Read,Write,Edit,MultiEdit,NotebookEdit,Glob,Grep,WebFetch,WebSearch,Task,Agent,Skill";
 
+/// The names Claude Code has for its models. Each means the newest of its kind
+/// that the person's plan has, so none of them grows old.
+pub const MODELS: [&str; 4] = ["haiku", "sonnet", "opus", "fable"];
+
 /// `text` in one line, without the quotes a batch file's interpreter reads.
 fn one_line(text: &str) -> String {
     text.replace('`', "")

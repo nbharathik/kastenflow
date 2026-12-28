@@ -20,7 +20,8 @@ import { loadAutomations, useAutomations } from "./useAutomations";
 /** What the list and a page ask of the view. */
 export interface Ask {
   make(draft?: Draft): void;
-  edit(automation: Automation): void;
+  /** Opens it to be changed, at its agent's model when that is what was pressed. */
+  edit(automation: Automation, at?: "model"): void;
   tryOut(draft: Draft): void;
   turnOn(automation: Automation): void;
   trash(automation: Automation): void;
@@ -29,6 +30,7 @@ export interface Ask {
 interface Editing {
   draft: Draft;
   of?: Automation;
+  at?: "model";
 }
 
 export function AutomationsView({ path }: { path?: string }) {
@@ -47,7 +49,7 @@ export function AutomationsView({ path }: { path?: string }) {
 
   const ask: Ask = {
     make: (draft) => (draft ? setEditing({ draft }) : setMaking(true)),
-    edit: (automation) => automation.draft && setEditing({ draft: automation.draft, of: automation }),
+    edit: (automation, at) => automation.draft && setEditing({ draft: automation.draft, of: automation, at }),
     tryOut: setTrying,
     turnOn: setTurning,
     trash: (automation) => void trashAutomation(automation).then((gone) => gone && path === automation.path && openAutomation()),
@@ -81,7 +83,7 @@ export function AutomationsView({ path }: { path?: string }) {
           onClose={() => setMaking(false)}
         />
       )}
-      {editing && <Editor key={editing.of?.path ?? "new"} draft={editing.draft} of={editing.of} onSaved={(made) => void saved(made, editing.of)} onTry={setTrying} onClose={closed} />}
+      {editing && <Editor key={editing.of?.path ?? "new"} draft={editing.draft} of={editing.of} at={editing.at} onSaved={(made) => void saved(made, editing.of)} onTry={setTrying} onClose={closed} />}
       {trying && <TryIt draft={trying} onClose={() => setTrying(null)} />}
       {turning && <TurnOn automation={turning} onClose={() => setTurning(null)} />}
     </>

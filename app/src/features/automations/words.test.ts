@@ -4,7 +4,7 @@ import { emptyDraft, problemsOf, stepsFor, withStep } from "./draft";
 import { STARTERS } from "./starters";
 import type { Draft, Run } from "./types";
 import { nextTime, withChoice } from "./when";
-import { lengthWords, sentence, usedWords, waitingWords } from "./words";
+import { askedWords, lengthWords, sentence, usedWords, waitingWords } from "./words";
 
 const draft = (part: Partial<Draft>): Draft => ({ ...emptyDraft(), title: "One", ...part });
 
@@ -32,6 +32,12 @@ describe("an automation in a sentence", () => {
   it("says honestly when nothing is looked at first", () => {
     const direct = draft({ when: { kind: "capture" }, steps: [{ kind: "add-tag", tag: "new" }, { kind: "journal", text: "x" }], withoutReview: true });
     expect(sentence(direct)).toBe("When something is captured: give it #new and add a line to the journal, without asking you.");
+  });
+
+  it("names the agent and its model", () => {
+    expect(askedWords({ kind: "ask", engine: "claude-code", model: "opus" })).toBe("Claude Code, Opus");
+    expect(askedWords({ kind: "ask", engine: "codex", model: "gpt-6-sol" })).toBe("Codex, gpt-6-sol");
+    expect(askedWords({ kind: "ask", engine: "chat", provider: "OpenRouter" })).toBe("Built-in chat, OpenRouter, your usual model");
   });
 
   it("has words for every start, and for what is not filled in yet", () => {

@@ -1,32 +1,37 @@
 // The agent a draft asks: which one, whether it is ready and what to know
 // about it, its model, and what it is asked.
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import { Dropdown } from "../library/Dropdown";
+import { ModelChoice } from "./ModelChoice";
 import { Problem } from "./StepFields";
-import type { Engine, EngineInfo, Step } from "./types";
-import { ENGINE_NAMES, opening } from "./words";
-
-type Ask = Extract<Step, { kind: "ask" }>;
+import type { AskStep, Engine, EngineInfo } from "./types";
+import { ENGINE_LABELS } from "./words";
 
 interface Props {
-  step: Ask;
+  step: AskStep;
   /** Null while they are looked for. */
   engines: readonly EngineInfo[] | null;
   prompt: string;
   problem?: string;
   modelProblem?: string;
-  onChange(step: Ask): void;
+  /** Came to choose the model: its list is open. */
+  choosing: boolean;
+  onChange(step: AskStep): void;
   onPrompt(prompt: string): void;
 }
 
-const ENGINES = Object.keys(ENGINE_NAMES) as Engine[];
-const nameOf = (engine: Engine, engines: Props["engines"]) => engines?.find((one) => one.engine === engine)?.label ?? opening(ENGINE_NAMES[engine]);
+const ENGINES = Object.keys(ENGINE_LABELS) as Engine[];
 
-export function AskFields({ step, engines, prompt, problem, modelProblem, onChange, onPrompt }: Props) {
+export function AskFields({ step, engines, prompt, problem, modelProblem, choosing, onChange, onPrompt }: Props) {
   const id = useId();
+  // Only at first: another agent's models are not opened by themselves.
+  const [came, setCame] = useState(choosing);
   const info = engines?.find((one) => one.engine === step.engine);
   const providers = info?.providers ?? [];
+  // One that is gone is still named, so that saving does not change it unseen.
+  const named = step.provider && !providers.includes(step.provider) ? [step.provider, ...providers] : providers;
   return (
     <>
       <div role="radiogroup" aria-label="Agent" className="kasten-auto-engines">
@@ -34,8 +39,8 @@ export function AskFields({ step, engines, prompt, problem, modelProblem, onChan
           const ready = engines?.find((one) => one.engine === engine)?.ready;
           return (
             <label key={engine}>
-              <input type="radio" name={id} checked={step.engine === engine} onChange={() => onChange({ kind: "ask", engine })} />
-              <span>{nameOf(engine, engines)}</span>
+              <input type="radio" name={id} checked={step.engine === engine} onChange={() => (setCame(false), onChange({ kind: "ask", engine }))} />
+              <span>{ENGINE_LABELS[engine]}</span>
               {engines && <span className={ready ? "kasten-auto-quiet" : "kasten-auto-warn"}>{ready ? "Ready" : "Not ready"}</span>}
             </label>
           );
@@ -44,23 +49,16 @@ export function AskFields({ step, engines, prompt, problem, modelProblem, onChan
       {info?.note && <p className="kasten-auto-hint">{info.note}</p>}
       <div className="kasten-auto-pair">
         {step.engine === "chat" && (
-          <label>
-            Provider
-            <select className="ui-field" value={step.provider ?? ""} onChange={(event) => onChange({ ...step, provider: event.target.value || undefined })}>
-              <option value="">The one the chat uses</option>
-              {step.provider && !providers.includes(step.provider) && <option value={step.provider}>{step.provider}</option>}
-              {providers.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div>
+            <span aria-hidden="true">Provider</span>
+            {/* Another provider has other models. */}
+            <Dropdown field label="Provider" value={step.provider ?? ""} options={[{ value: "", label: "The one the chat uses", detail: providers[0] }, ...named.map((name) => ({ value: name, label: name }))]} onChange={(name) => onChange({ kind: "ask", engine: step.engine, provider: name || undefined })} />
+          </div>
         )}
-        <label>
-          Model
-          <input className="ui-field" placeholder="Its own choice" autoComplete="off" spellCheck={false} aria-invalid={modelProblem !== undefined || undefined} aria-describedby={modelProblem ? `${id}-model` : undefined} value={step.model ?? ""} onChange={(event) => onChange({ ...step, model: event.target.value || undefined })} />
-        </label>
+        <div>
+          <span aria-hidden="true">Model</span>
+          <ModelChoice key={step.engine} step={step} info={info} startOpen={came} problem={modelProblem && `${id}-model`} onChange={(model) => onChange({ ...step, model })} />
+        </div>
       </div>
       <Problem id={`${id}-model`}>{modelProblem}</Problem>
       <label>

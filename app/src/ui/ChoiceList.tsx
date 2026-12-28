@@ -31,16 +31,22 @@ interface ChoiceListProps {
   /** The field to type in; by default for more than eight options. */
   filterable?: boolean;
   placeholder?: string;
+  /** Offers what was typed as a choice too, in these words; null when it cannot be one. */
+  free?(typed: string): string | null;
   onPick(value: string): void;
 }
 
-export function ChoiceList({ label, value, options, filterable = options.length > SHORT, placeholder = "Type to filter…", onPick }: ChoiceListProps) {
+export function ChoiceList({ label, value, options, filterable = options.length > SHORT, placeholder = "Type to filter…", free, onPick }: ChoiceListProps) {
   const id = useId();
   const [typed, setTyped] = useState("");
-  const [asked, setAsked] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)));
-  const q = typed.trim().toLowerCase();
-  const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
-  const current = Math.min(asked, Math.max(0, shown.length - 1));
+  // Null until something is typed or moved: at the chosen one, also when the options come later.
+  const [asked, setAsked] = useState<number | null>(null);
+  const own = typed.trim();
+  const q = own.toLowerCase();
+  const matching = options.filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q) || o.value.toLowerCase() === q);
+  const offer = own && !options.some((o) => o.value.toLowerCase() === q) ? free?.(own) : null;
+  const shown: readonly ChoiceOption[] = offer ? [...matching, { value: own, label: offer }] : matching;
+  const current = Math.min(asked ?? Math.max(0, shown.findIndex((o) => o.value === value)), Math.max(0, shown.length - 1));
   const drawn = shown.slice(0, Math.max(MOST, current + 20));
 
   useEffect(() => {

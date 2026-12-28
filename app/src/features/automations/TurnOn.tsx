@@ -13,7 +13,7 @@ import { asks } from "./draft";
 import type { Automation, Draft, EngineInfo, Estimate } from "./types";
 import { loadAutomations } from "./useAutomations";
 import { momentWords, nextTime } from "./when";
-import { dollarsWords, opening, sentence, whenWords } from "./words";
+import { askedWords, dollarsWords, opening, sentence, whenWords } from "./words";
 
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   <div>
@@ -94,10 +94,15 @@ export function TurnOn({ automation, onClose }: { automation: Automation; onClos
         <dl className="kasten-auto-facts">
           <Fact name="Next run">{next ? opening(momentWords(next.getTime())) : whenWords(draft.when)}</Fact>
           <Fact name="What it uses">{!ask ? "No model is asked, so it costs nothing." : estimate ? <UseWords estimate={estimate} draft={draft} /> : problem ? "Not known" : "Working it out…"}</Fact>
-          {ask && engine && (!engine.ready || engine.note) && (
-            <Fact name={engine.label}>
-              {!engine.ready && <strong className="kasten-auto-warn">Not ready. </strong>}
-              {engine.note}
+          {ask && (
+            <Fact name="Agent">
+              <p>{askedWords(ask)}</p>
+              {engine && (!engine.ready || engine.note) && (
+                <p>
+                  {!engine.ready && <strong className="kasten-auto-warn">Not ready. </strong>}
+                  {engine.note}
+                </p>
+              )}
             </Fact>
           )}
           <Fact name="When it runs">Only while this computer and KastenFlow are on. Another computer runs it as well if you turn it on there.{draft.when.kind === "time" && " A run that was missed is made up for once."}</Fact>

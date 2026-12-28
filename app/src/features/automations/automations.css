@@ -273,6 +273,26 @@
   display: block;
   color: var(--color-muted);
 }
+/* It can be pressed, which its arrow says; its words stand in line with those above and below. */
+.kasten-auto-agent {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  & > svg {
+    flex-shrink: 0;
+    color: var(--color-muted);
+  }
+  &:hover {
+    background: var(--color-hover);
+  }
+}
 /* What the agent is asked can be long: its start says which one this is. */
 .kasten-auto-facts dd.kasten-auto-asked {
   display: -webkit-box;
@@ -422,10 +442,15 @@
   gap: var(--space-2) var(--space-3);
 
   & > .ui-field,
+  & > div,
   & > label:not(.kasten-auto-inline) {
     width: auto;
     min-width: 180px;
     flex: 1 1 180px;
+  }
+  & > div > span:first-child {
+    display: block;
+    margin-bottom: var(--space-1);
   }
 }
 .kasten-auto-form .kasten-auto-inline {

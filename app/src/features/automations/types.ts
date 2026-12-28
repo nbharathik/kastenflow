@@ -14,6 +14,7 @@ export type Step =
   | { kind: "create"; template: string; title: string; project?: string }
   | { kind: "fill"; what: Report; into: Into }
   | { kind: "ask"; engine: Engine; provider?: string; model?: string };
+export type AskStep = Extract<Step, { kind: "ask" }>;
 
 export interface Limits {
   turns: number;
@@ -96,8 +97,12 @@ export interface EngineInfo {
   ready: boolean;
   /** Why not, or what to know (who pays, what its provider says of automatic use). */
   note: string | null;
-  /** For the chat: the providers that can be picked. */
+  /** For the chat: the providers that can be picked, the first being the one it asks by itself. */
   providers: string[];
+  /** Models it is known to take, though any other can be named; none for the chat, whose providers have lists of their own. */
+  models: string[];
+  /** The model it asks when none is named, where one is set in Settings. */
+  usual: string | null;
 }
 
 export interface Estimate {

@@ -11,7 +11,7 @@ import { noteAt } from "../workspace/tree";
 import { canUndo, runNow, stopRun, undoRun } from "./actions";
 import type { Run, RunState } from "./types";
 import { momentWords } from "./when";
-import { ENGINE_NAMES, lengthWords, opening, STATE_WORDS, usedWords, WHY_WORDS } from "./words";
+import { ENGINE_LABELS, lengthWords, opening, STATE_WORDS, usedWords, WHY_WORDS } from "./words";
 
 /** The colour of a state: only what went wrong and what waits have one. */
 export const toneOf = (state: RunState): string => (state === "failed" ? "text-danger" : state === "waiting" ? "text-warning" : "");
@@ -92,7 +92,7 @@ function InFull({ run }: { run: Run }) {
         )}
         {used && (
           <Fact name="Used">
-            {run.engine && `${opening(ENGINE_NAMES[run.engine])}: `}
+            {run.engine && `${ENGINE_LABELS[run.engine]}: `}
             {used}
           </Fact>
         )}

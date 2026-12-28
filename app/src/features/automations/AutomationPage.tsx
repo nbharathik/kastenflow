@@ -20,7 +20,7 @@ import { Result } from "./Result";
 import { Runs, toneOf } from "./Runs";
 import type { Automation, Run } from "./types";
 import { momentWords } from "./when";
-import { opening, sentence, STATE_WORDS } from "./words";
+import { askedWords, opening, sentence, STATE_WORDS } from "./words";
 
 /** The history shows this many, the newest first. */
 const SHOWN = 50;
@@ -54,9 +54,10 @@ function useRuns(path: string, turn: number) {
 
 const nextWords = ({ on, next, draft }: Automation): string => (!on ? "None, it is off" : next !== null ? opening(momentWords(next)) : draft?.when.kind === "button" ? "When you press Run now" : "With the next note");
 
-/** When it runs next, how the last run went (one that waits stands below, in full), and what its agent is asked. */
-function Glance({ automation, last }: { automation: Automation; last: Run | null }) {
-  const asked = automation.draft && asks(automation.draft) ? automation.draft.prompt.trim() : "";
+/** When it runs next, how the last run went (one that waits stands below, in full), which agent it asks with which model, and what. */
+function Glance({ automation, last, onModel }: { automation: Automation; last: Run | null; onModel(): void }) {
+  const step = automation.draft ? asks(automation.draft) : undefined;
+  const asked = step ? automation.draft!.prompt.trim() : "";
   return (
     <dl className="kasten-auto-facts kasten-auto-glance">
       <div>
@@ -75,6 +76,17 @@ function Glance({ automation, last }: { automation: Automation; last: Run | null
             ) : (
               "It has not run yet"
             )}
+          </dd>
+        </div>
+      )}
+      {step && (
+        <div>
+          <dt>Agent</dt>
+          <dd>
+            <button type="button" className="kasten-auto-agent" title="Choose its model" onClick={onModel}>
+              {askedWords(step)}
+              <Icon name="chevron-down" className="size-3.5" />
+            </button>
           </dd>
         </div>
       )}
@@ -132,7 +144,7 @@ export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
               </Button>
             </p>
           ) : (
-            draft && <Glance automation={automation} last={runs?.[0] ?? automation.last} />
+            draft && <Glance automation={automation} last={runs?.[0] ?? automation.last} onModel={() => ask.edit(automation, "model")} />
           )}
           {!draft && (
             <p className="kasten-auto-state">
