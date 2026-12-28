@@ -69,15 +69,24 @@ function useOverPage(open: boolean, edge: boolean) {
   return { over, slide, come: () => wait(() => setOver(true), REST_MS), stay, leave };
 }
 
-/** The keyboard does not go out of sight with the sidebar: it goes on in the page, and comes back with the sidebar, unless the person has gone on in the page since. */
+/** The sidebar's button: the one in it, or the one in the row of tabs. */
+const BUTTON = '[aria-controls="sidebar"]';
+
+/** The keyboard does not go out of sight with the sidebar: it goes on in the page, and comes back with the sidebar, unless the person has gone on in the page since.
+ * From the sidebar's button it goes to the button that stands there then, so that a second press undoes the first. */
 function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown: boolean): void {
   /** What got the focus when the sidebar went, while nothing was done with it. */
   const lent = useRef<Element | null>(null);
   const was = useRef(shown);
   /** The keys were in the sidebar last: a browser may take them out of what is hidden before it is asked where they are. */
   const inside = useRef(false);
+  const onButton = useRef(false);
   useEffect(() => {
-    const onFocus = (event: FocusEvent) => void (inside.current = event.target instanceof Node && slide.current?.contains(event.target) === true);
+    const onFocus = (event: FocusEvent) => {
+      const at = event.target instanceof Element ? event.target : null;
+      inside.current = at !== null && slide.current?.contains(at) === true;
+      onButton.current = at?.matches(BUTTON) === true;
+    };
     document.addEventListener("focusin", onFocus);
     return () => document.removeEventListener("focusin", onFocus);
   }, [slide]);
@@ -96,10 +105,15 @@ function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown
     if (!shown) {
       if (!slide.current?.contains(now) && !(focusIsLost() && byKeyboard())) return;
       const own = slide.current?.contains(now) || inside.current;
+      const button = onButton.current && byKeyboard() ? document.querySelector<HTMLElement>(`.kasten-pane ${BUTTON}`) : null;
+      if (button) return button.focus();
       goToPage();
       // Lost with something else that went (the panel, the row over the page, in focus mode), they stay in the page afterwards.
       lent.current = own ? document.activeElement : null;
-    } else if (open && byKeyboard() && (focusIsLost() || now === lent.current)) goToSidebar();
+    } else if (open && byKeyboard() && (focusIsLost() || now === lent.current)) {
+      if (onButton.current) slide.current?.querySelector<HTMLElement>(BUTTON)?.focus();
+      else goToSidebar();
+    }
   }, [slide, open, shown]);
 }
 

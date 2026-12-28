@@ -151,8 +151,8 @@ More: [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-ph
 
 ## Make it yours
 
-- **Customize sidebar**, at its end, chooses which views are there. The button at the lower
-  right of the sidebar opens all the others.
+- **All views**, the button at the foot of the sidebar, opens every view. Its pin keeps one in
+  the sidebar. **Settings → Sidebar and Home** puts them, and the sections, in your order.
 - **Settings → Appearance** has light and dark, sizes, and what makes reading easier: more
   contrast, more space between lines and letters, underlined links and larger buttons.
 - **Settings → Keyboard shortcuts** changes any key.

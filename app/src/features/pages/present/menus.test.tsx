@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe("the page menu", () => {
   const menu = () => {
-    render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} first />);
+    render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} />);
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
     return screen.getByRole("menu", { name: "Page options" });
   };

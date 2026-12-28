@@ -138,7 +138,7 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
           // The menu key has no row under it: the current one, at its left.
           const hit = rowOf(event.target)?.id;
           const id = hit ?? keys.state.current;
-          if (id === null || keys.shape.heads.has(id)) return;
+          if (id === null || (keys.shape.heads.has(id) && !keys.options.headMenus)) return;
           event.preventDefault();
           const at = hit ? null : document.getElementById(keys.domId(id))?.getBoundingClientRect();
           keys.goTo(id, false);

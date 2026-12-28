@@ -306,8 +306,7 @@ describe("AppShell", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Preview: vault, backup and settings" }));
-    expect(screen.getByText(/^Your notes are kept (in this browser|until you reload)\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Kept (in this browser|until you reload)$/)).toBeTruthy();
   });
 
   it("takes the keys to the page as the sidebar goes, and back into it as it comes again", async () => {
@@ -414,7 +413,7 @@ describe("AppShell", () => {
     await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
     expect(row("Pages").getAttribute("aria-expanded")).toBe("true");
-    const arrow = () => fireEvent.click(row("Pages").querySelector(".side-head-fold")!);
+    const arrow = () => fireEvent.click(row("Pages").querySelector(".side-fold")!);
     act(arrow);
     expect(row("Pages").getAttribute("aria-expanded")).toBe("false");
     expect(noRow("Welcome")).toBe(true);

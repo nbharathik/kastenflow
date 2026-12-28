@@ -1,5 +1,5 @@
 // The small mark in the top bar that says autonomous agents are at work: only
-// while any scope is autonomous; its card opens on hover, focus or a click and
+// while any scope is autonomous; its card opens on a press and
 // says where and until when, with Turn off and a way to the settings.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -72,51 +72,45 @@ describe("the autonomous mark in the top bar", () => {
     expect(beats()).toBe(none);
   });
 
-  it("opens on hover with where and until when, and closes when the pointer leaves", async () => {
+  it("opens on a press with where and until when, and on nothing less", async () => {
     // A fixed mid-morning clock: an hour later is the same day, whatever time the suite runs.
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 29, 10, 0) });
     await open({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
     fireEvent.mouseEnter(mark()!);
+    act(() => mark()!.focus());
+    expect(card()).toBeNull();
+    fireEvent.click(mark()!);
     const info = card()!;
+    expect(mark()!.getAttribute("aria-expanded")).toBe("true");
     expect(info.textContent).toContain("Autonomous agents are on");
     expect(info.textContent).toContain("WhereAll your notes");
     expect(info.textContent).toMatch(/ForUntil \d{1,2}:\d{2}/);
     expect(within(info).getByRole("button", { name: "Turn off" })).toBeTruthy();
     expect(within(info).getByRole("button", { name: "Agent settings" })).toBeTruthy();
     fireEvent.mouseLeave(mark()!);
+    expect(card()).toBeTruthy();
+    fireEvent.click(mark()!);
     expect(card()).toBeNull();
   });
 
-  it("opens on keyboard focus, stays while focus is inside, and Escape closes it", async () => {
+  it("stays while the keys are in it, closes with Escape, and goes when they go on", async () => {
     await open({ mode: "autonomous", until: null, projects: {} });
     act(() => mark()!.focus());
+    fireEvent.click(mark()!);
     expect(card()!.textContent).toContain("ForUntil you turn it off");
-    // Tab on to the buttons in the card: it stays.
     act(() => within(card()!).getByRole("button", { name: "Turn off" }).focus());
     expect(card()).toBeTruthy();
     fireEvent.keyDown(card()!, { key: "Escape" });
     expect(card()).toBeNull();
-    // Focus leaving closes it too.
-    act(() => mark()!.focus());
-    expect(card()).toBeTruthy();
-    act(() => mark()!.blur());
-    expect(card()).toBeNull();
-  });
-
-  it("opens on a click (touch) and stays until clicked again", async () => {
-    await open({ mode: "autonomous", until: null, projects: {} });
+    expect(document.activeElement).toBe(mark());
     fireEvent.click(mark()!);
-    expect(card()).toBeTruthy();
-    expect(mark()!.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.mouseLeave(mark()!);
-    expect(card()).toBeTruthy();
-    fireEvent.click(mark()!);
+    fireEvent.pointerDown(document.body);
     expect(card()).toBeNull();
   });
 
   it("names the projects when only they are autonomous", async () => {
     await open({ mode: "balanced", until: null, projects: { "note-taking": "autonomous", thesis: "review" } });
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     expect(card()!.textContent).toContain("WhereNote taking");
   });
 
@@ -124,13 +118,13 @@ describe("the autonomous mark in the top bar", () => {
     await open({ mode: "balanced", until: null, projects: { "my-thesis": "autonomous" } });
     const project = (await vault.create({ kind: "project", title: "My Thesis: 2027", template: null, date: "2026-12-25" })).meta;
     await act(async () => useWorkspace.setState({ notes: [{ ...project, project: "my-thesis" }] }));
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     expect(card()!.textContent).toContain("WhereMy Thesis: 2027");
   });
 
   it("turns off with one click, and the mark goes", async () => {
     await open({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     await act(async () => fireEvent.click(within(card()!).getByRole("button", { name: "Turn off" })));
     expect(mark()).toBeNull();
     expect(await vault.agentPolicy()).toMatchObject({ mode: "balanced", until: null, active: "balanced" });
@@ -139,14 +133,14 @@ describe("the autonomous mark in the top bar", () => {
 
   it("leaves the stricter project modes when it turns off", async () => {
     await open({ mode: "balanced", until: null, projects: { talks: "autonomous", thesis: "review" } });
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     await act(async () => fireEvent.click(within(card()!).getByRole("button", { name: "Turn off" })));
     expect(await vault.agentPolicy()).toMatchObject({ projects: { thesis: "review" }, autonomousProjects: [] });
   });
 
   it("opens the agent settings at the mode and closes the card", async () => {
     await open({ mode: "autonomous", until: null, projects: {} });
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     fireEvent.click(within(card()!).getByRole("button", { name: "Agent settings" }));
     expect(opened).toHaveBeenCalledWith({ group: "agents", row: "agents.mode" });
     expect(card()).toBeNull();
@@ -155,7 +149,7 @@ describe("the autonomous mark in the top bar", () => {
   it("keeps the mark and says why when turning off fails", async () => {
     await open({ mode: "autonomous", until: null, projects: {} });
     vi.spyOn(vault, "setAgentPolicy").mockRejectedValueOnce(new Error("Could not write the settings"));
-    fireEvent.mouseEnter(mark()!);
+    fireEvent.click(mark()!);
     await act(async () => fireEvent.click(within(card()!).getByRole("button", { name: "Turn off" })));
     expect(mark()).toBeTruthy();
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Could not write the settings");

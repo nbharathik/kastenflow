@@ -23,9 +23,11 @@ export function slotsFor(mode: Omit<BarMode, "selected">): BarSlot[] {
 /** What the row of words has room for: the tools with their words, the same as icons, or only the first few of them. */
 export type RowRoom = "words" | "icons" | "few";
 
-/** The widths, in pixels, under which the words go and under which most of the tools go into More. */
-const WORDS_FROM = 1000;
-const ALL_FROM = 520;
+/** The widths, in pixels, the row takes with its words and as icons, as they were measured; 0 while one is not known. */
+export interface RowNeeds {
+  words: number;
+  icons: number;
+}
 
-/** How the row stands at this width; one that is not known yet (nothing is laid out) has room for everything. */
-export const rowRoom = (width: number): RowRoom => (width === 0 || width >= WORDS_FROM ? "words" : width >= ALL_FROM ? "icons" : "few");
+/** How the row stands at this width: the fullest way that has room. What is not measured yet is tried, and one that is not laid out has room for everything. */
+export const rowRoom = (width: number, needs: RowNeeds): RowRoom => (width === 0 || width >= needs.words ? "words" : width >= needs.icons ? "icons" : "few");

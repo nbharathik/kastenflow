@@ -53,7 +53,7 @@ function bar(path = "projects/demo/pages/four.md") {
   useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "page", path })), stack: [], stackOpen: false, recent: [], toasts: [] });
   render(
     <>
-      <TopBar pane={state().layout.panes[0]!} first />
+      <TopBar pane={state().layout.panes[0]!} />
       <OpenMenuHost />
     </>,
   );

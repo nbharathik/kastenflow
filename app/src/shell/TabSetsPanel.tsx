@@ -1,5 +1,5 @@
-// What the button of the tab sets opens (TabSets.tsx): a name for the tabs open
-// here, the sets saved so far, and the tabs of earlier windows.
+// The panel of the tab sets (TabSets.tsx): a name for the tabs open here, the
+// sets saved so far, and the tabs of earlier windows.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
@@ -29,7 +29,7 @@ export function TabSetsPanel({ pane, button, onClose }: { pane: Pane; button: Re
   useLayoutEffect(() => {
     if (!button.current) return;
     const rect = button.current.getBoundingClientRect();
-    setAt({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.right - WIDTH, window.innerWidth - WIDTH - 8)) });
+    setAt({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)) });
   }, [button]);
   return (
     <div className="fixed z-50" style={{ ...at, width: WIDTH }}>

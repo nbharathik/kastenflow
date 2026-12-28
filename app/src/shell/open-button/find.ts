@@ -1,7 +1,7 @@
 // What can be opened under the pointer or the keyboard focus: anything that
 // says so (`data-opens`, from openMenuHandlers), a link to a page in a page's
-// text, a page's row in the sidebar, and a row of any list whose id is a
-// page's path.
+// text, and a row of any list whose id is a page's path. Not in the sidebar,
+// whose rows have it in their menu.
 
 import { usePeek } from "../../features/peek/store";
 import { useWorkspace } from "../../features/workspace/store";
@@ -37,7 +37,7 @@ export function pathOfThing(el: HTMLElement): string | null {
 export function findThing(target: EventTarget | null): Thing | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>(THINGS);
-  if (!el) return null;
+  if (!el || el.closest(".side")) return null;
   const path = pathOfThing(el);
   if (!path || usePeek.getState().peek?.path === path) return null;
   const over = el.closest(OVER);

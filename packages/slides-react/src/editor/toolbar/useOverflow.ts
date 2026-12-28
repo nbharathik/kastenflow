@@ -10,7 +10,7 @@ import type { BarSlot } from "./slots.ts";
 export const MORE_WIDTH = 32;
 
 /** The room the bar keeps for its own padding. */
-const PADDING = 16;
+export const PADDING = 16;
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
 

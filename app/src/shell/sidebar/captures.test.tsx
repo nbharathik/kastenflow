@@ -76,9 +76,10 @@ describe("no Captures entry in the sidebar", () => {
     expect(screen.queryByRole("button", { name: "Pin Captures to the sidebar" })).toBeNull();
   });
 
-  it("keeps the Tag Database in sight while the Captures database is open, so it has a place to land", () => {
+  it("stays as it is while the Captures database is open", () => {
     render(<Sidebar />);
+    const before = names();
     act(() => useWorkspace.getState().go(capturesPlace));
-    expect(names()).toContain("Tags");
+    expect(names()).toEqual(before);
   });
 });

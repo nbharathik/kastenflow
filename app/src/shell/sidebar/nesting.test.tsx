@@ -2,7 +2,7 @@
 // to put it inside, take it out again from its menu or by dropping it on its
 // project, and undo a move from its notice.
 
-import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NOTE_DRAG } from "../../features/workspace/drag";
@@ -10,7 +10,7 @@ import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
 import { dragAt, freshWindow, renderShell, SEED, transfer } from "./test-shell";
-import { choose, row, unfold } from "./test-tree";
+import { choose, press, row, unfold } from "./test-tree";
 
 const VAULT = {
   ...SEED,
@@ -103,8 +103,14 @@ describe("pages inside pages in the sidebar", () => {
     usePrefs.setState({ sidebarShowCards: true });
     await renderShell(new MemoryVault({ ...VAULT, "projects/beta/cards/idea.md": "---\ntitle: Idea\ntype: card\n---\n" }));
     await unfold("Beta");
-    expect(within(row("Beta")).getByRole("button", { name: "Add a page to Beta" })).toBeTruthy();
-    expect(within(row("Plan")).getByRole("button", { name: "Add a sub-page to Plan" })).toBeTruthy();
-    expect(within(row("Idea")).queryByRole("button", { name: "Add a sub-page to Idea" })).toBeNull();
+    const offers = async (title: string) => {
+      await press(title, `More for ${title}`);
+      const found = screen.queryAllByRole("menuitem", { name: /^Add a (sub-)?page/ }).map((el) => el.textContent);
+      await press(title, `More for ${title}`);
+      return found;
+    };
+    expect(await offers("Beta")).toEqual(["Add a page"]);
+    expect(await offers("Plan")).toEqual(["Add a sub-page"]);
+    expect(await offers("Idea")).toEqual([]);
   });
 });

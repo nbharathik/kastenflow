@@ -37,7 +37,6 @@ export function GlobalActions() {
         label="Side stack"
         title={keyTitle("Side stack: find pages and keep them beside this one", "stack")}
         size="sm"
-        data-quiet=""
         active={stackOpen}
         aria-pressed={stackOpen}
         onClick={() => useWorkspace.getState().toggleStack()}

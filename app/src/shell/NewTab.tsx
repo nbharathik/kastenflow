@@ -1,7 +1,7 @@
 // The "+" at the end of a pane's tabs. A plain click makes a Home tab (in
 // the pane to the right when "New tabs open to the right" is on), or another
 // browser tab when the tab in front is one; the small arrow beside it and a
-// right-click show the other ways to start one.
+// right-click show the other ways to start one, and the tab sets.
 
 import { useRef, useState } from "react";
 
@@ -13,18 +13,20 @@ import { smartAvailable } from "../features/smart/availability";
 import { startNewDeck } from "../features/slides/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
+import type { Pane } from "../features/workspace/tabs";
 import { Icon } from "../ui/Icon";
 import type { MenuEntry } from "./Menu";
 import { availableNav } from "./nav";
 import { PointMenu } from "./PointMenu";
-import { openHome } from "./tab-actions";
+import { openHome, useTabSetsOpen } from "./tab-actions";
+import { TabSets } from "./TabSets";
 
 const icon = (name: Parameters<typeof Icon>[0]["name"]) => <Icon name={name} className="size-4" />;
 
 /** What the "+" menu offers: pages and journal days in a new tab or to the
- * right, the Slides view, a new deck or whiteboard, the Graph, and the
- * switch that sends a plain "+" to the right. */
-export function newTabItems(): MenuEntry[] {
+ * right, the Slides view, a new deck or whiteboard, the Graph, the tab sets,
+ * and the switch that sends a plain "+" to the right. */
+export function newTabItems(pane: string): MenuEntry[] {
   const ws = useWorkspace.getState();
   const prefs = usePrefs.getState();
   return [
@@ -45,11 +47,12 @@ export function newTabItems(): MenuEntry[] {
     // What plugins start, after the app's own.
     ...newItems().map((item) => ({ label: item.label, icon: icon(item.icon), onSelect: item.run })),
     "divider",
+    { label: "Tab sets and earlier tabs…", icon: icon("layers"), command: "tab-sets", onSelect: () => useTabSetsOpen.setState({ pane }) },
     { label: "New tabs open to the right", checked: prefs.plusOpensRight, onSelect: () => prefs.set({ plusOpensRight: !prefs.plusOpensRight }) },
   ];
 }
 
-export function NewTabButton() {
+export function NewTabButton({ pane }: { pane: Pane }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const more = useRef<HTMLButtonElement>(null);
   return (
@@ -78,7 +81,6 @@ export function NewTabButton() {
         title="More ways to start a tab"
         aria-haspopup="menu"
         aria-expanded={menu !== null}
-        data-quiet=""
         className="kasten-tab-new-more"
         onClick={() => {
           const box = more.current?.getBoundingClientRect();
@@ -87,7 +89,8 @@ export function NewTabButton() {
       >
         <Icon name="chevron-down" className="size-3" />
       </button>
-      {menu && <PointMenu x={menu.x} y={menu.y} label="New tab" items={newTabItems()} anchor={more} onClose={() => setMenu(null)} />}
+      {menu && <PointMenu x={menu.x} y={menu.y} label="New tab" items={newTabItems(pane.id)} anchor={more} onClose={() => setMenu(null)} />}
+      <TabSets pane={pane} anchor={more} />
     </>
   );
 }

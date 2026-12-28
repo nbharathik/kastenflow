@@ -80,6 +80,8 @@ export interface ListOptions {
   keys?: Partial<Record<string, (ids: string[]) => void>>;
   /** A row's own menu, on right-click and the menu key. */
   onMenu?(id: string, at: { x: number; y: number }): void;
+  /** A group's header has a menu as well: `onMenu` gets its id. */
+  headMenus?: boolean;
   /** A row's name, for finding it by typing while single letters are off. */
   textOf?(id: string): string;
   /** Gets a row's page ready, as it is about to be opened. */

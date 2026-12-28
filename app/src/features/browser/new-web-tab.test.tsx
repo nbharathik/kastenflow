@@ -93,7 +93,7 @@ describe("Ctrl+T and the tab strip's plus", () => {
 
   it("do the same from the plus", () => {
     show(openTab(initialLayout({ view: "home" }), { view: "web", url: "https://example.com/" }));
-    render(<NewTabButton />);
+    render(<NewTabButton pane={useWorkspace.getState().layout.panes[0]!} />);
     fireEvent.click(screen.getByRole("button", { name: "New tab" }));
     expect(tabs()).toEqual([{ view: "home" }, { view: "web", url: "https://example.com/" }, { view: "web" }]);
     show(initialLayout({ view: "page", path: "a.md" }));

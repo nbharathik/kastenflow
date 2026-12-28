@@ -2,7 +2,7 @@
 // and screen readers, drawing only the rows in view. The rows are plain
 // (SideRow.tsx); what a click, a key, a drag or a menu does is here, once.
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
 import { movePageToTrash } from "../../features/projects/trash/request";
@@ -18,10 +18,11 @@ import { SearchField } from "../../ui/SearchField";
 import { PointMenu } from "../PointMenu";
 import { projectKey } from "../../features/workspace/project-order";
 import { TreeDrag } from "./drag";
+import { headMenu } from "./head-menu";
 import { listedProjects } from "./landing";
 import { addTo, foldRow, foldSection, startRename } from "./open-row";
 import type { PickedMenu } from "./PickedBar";
-import { addPage, hasMenu, rowMenu } from "./row-menu";
+import { hasMenu, rowMenu } from "./row-menu";
 import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
 import { SideRow } from "./SideRow";
@@ -86,11 +87,9 @@ interface Props {
   onAbove(): void;
   /** Takes the keys to the first row, from what stands above the tree. */
   enter: RefObject<(() => void) | null>;
-  /** What stands under the last row and scrolls with the tree; it is given what is drawn, to glide along as that changes. */
-  after?: (drawn: unknown) => ReactNode;
 }
 
-export function SideTree({ onAbove, enter, after }: Props) {
+export function SideTree({ onAbove, enter }: Props) {
   const sections = useSideRows();
   const tree = useTree(sections);
   const filter = useTreeState((s) => s.filter);
@@ -106,7 +105,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
     makes: (section) => addTo(section.id, newStudio),
     menu: (id, at) => {
       const row = tree.row(id);
-      if (row && hasMenu(row)) setMenu({ id, ...at });
+      if (!row || hasMenu(row)) setMenu({ id, ...at });
     },
     // One page goes the way its own menu sends it; several, by the bar.
     move: (ids) => {
@@ -190,16 +189,15 @@ export function SideTree({ onAbove, enter, after }: Props) {
     keys.stand(id);
     if (what === "fold" && row) foldRow(row);
     else if (what === "fold" && section) foldSection(section.id, !section.folded);
-    else if (what === "add" && row) addPage(row);
-    else if (what === "menu" && row) {
+    else if (what === "menu") {
       const at = el.closest("[data-do]")!.getBoundingClientRect();
       setMenu((open) => (open?.id === id ? null : { id, x: at.left, y: at.bottom + 4 }));
     } else if (what === "new" && section) addTo(section.id, newStudio);
-    else if (what === "filter") setFilter("");
   };
 
   const picking = useListState(keys, (s) => s.picked.size > 0);
   const row = menu && tree.row(menu.id);
+  const head = menu && !row ? sections.find((s) => s.head === menu.id) : undefined;
   const around = (of: Row) => ({
     picked: keys.state.picked.has(of.id),
     picking,
@@ -231,18 +229,26 @@ export function SideTree({ onAbove, enter, after }: Props) {
               if (of && keys.state.picked.size === 0) startRename(of);
             }}
           >
-            {sections.map((section, i) => (
-              <SectionRows key={section.id} section={section} first={i === 0} menu={menu?.id ?? null} />
+            {sections.map((section) => (
+              <SectionRows key={section.id} section={section} menu={menu?.id ?? null} />
             ))}
           </RowList>
           <div ref={line} className="side-line" aria-hidden="true" hidden />
         </div>
-        {after?.(sections)}
       </div>
       {picking && (
         <PickedBar keys={keys} asking={asking} ask={setAsking} />
       )}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
+      {menu && head && (
+        <PointMenu
+          x={menu.x}
+          y={menu.y}
+          label={`More for ${head.id}`}
+          items={headMenu(head.id, { drawn: sections.map((s) => s.id), makes: () => addTo(head.id, newStudio), filter: () => setFilter("") })}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {makingStudio && (
         <NewStudioDialog onClose={() => askNewStudio(false)} />
       )}
@@ -251,13 +257,13 @@ export function SideTree({ onAbove, enter, after }: Props) {
 }
 
 /** A section: its header, and those of its rows that are in view. */
-function SectionRows({ section, first, menu }: { section: SideSection; first: boolean; menu: string | null }) {
+function SectionRows({ section, menu }: { section: SideSection; menu: string | null }) {
   const height = usePrefs((p) => ROW[p.sidebarDensity]);
   const byId = useMemo(() => new Map(section.rows.map((r) => [r.id, r])), [section.rows]);
   const ids = useMemo(() => (section.folded ? [] : section.rows.map((r) => r.id)), [section]);
   return (
     <div role="group" aria-label={section.id} data-section={section.id} className="side-section">
-      <SectionHead id={section.id} head={section.head} folded={section.folded} first={first} />
+      <SectionHead id={section.id} head={section.head} folded={section.folded} menuOpen={menu === section.head} />
       <RowWindow ids={ids} height={height}>
         {(id) => <SideRow row={byId.get(id)!} menuOpen={menu === id} />}
       </RowWindow>

@@ -1,12 +1,11 @@
-// The views at the top of the sidebar: Home, the pinned ones in the person's
-// order, and any other that is open or in which something waits. One stop in
-// the Tab order: the arrows go between them, and on down into the tree.
+// The views at the top of the sidebar: Home and the pinned ones in the
+// person's order, whatever is open. One stop in the Tab order: the arrows go
+// between them, and on down into the tree.
 
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
 import { howFrom, useWorkspace } from "../../features/workspace/store";
-import { keyTitle } from "../../features/shortcuts/store";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
 import { Icon } from "../../ui/Icon";
@@ -24,13 +23,12 @@ const openNow = (s: ReturnType<typeof useWorkspace.getState>): string =>
 interface RowProps {
   item: ViewItem;
   count?: number;
-  pinned: boolean;
   /** The one Tab goes to. */
   stop: boolean;
   onMenu: (event: MouseEvent) => void;
 }
 
-function ViewRow({ item, count = 0, pinned, stop, onMenu }: RowProps) {
+function ViewRow({ item, count = 0, stop, onMenu }: RowProps) {
   const active = useActive(item.id);
   return (
     <button
@@ -38,10 +36,9 @@ function ViewRow({ item, count = 0, pinned, stop, onMenu }: RowProps) {
       tabIndex={stop ? 0 : -1}
       aria-current={active ? "page" : undefined}
       aria-description={count > 0 ? countWords(item.id, count) : undefined}
-      title={keyTitle(item.label, item.id)}
       data-nav-main=""
       data-view={item.id}
-      data-pinned={pinned ? "" : undefined}
+      data-pinned={item.id === "home" ? undefined : ""}
       data-flip={item.id}
       draggable={item.id !== "home"}
       onDragStart={(event) => dragView(event, item.id)}
@@ -57,7 +54,7 @@ function ViewRow({ item, count = 0, pinned, stop, onMenu }: RowProps) {
       <Icon name={item.icon} className="size-4" />
       <span className="side-view-name">{item.label}</span>
       {count > 0 && (
-        <span className="side-count" aria-hidden="true" title={countWords(item.id, count)}>
+        <span className="side-count" aria-hidden="true">
           {count.toLocaleString()}
         </span>
       )}
@@ -72,8 +69,8 @@ export function ViewList({ onBelow }: { onBelow: () => void }) {
   const pins = useNavPins();
   const { onMenu, menu } = useNavMenu(pins);
   const open = useWorkspace(openNow);
-  const { counts, waiting } = useViewCounts();
-  const shown = sidebarNav(pins.pinned, { open, counted: waiting });
+  const { counts } = useViewCounts();
+  const shown = sidebarNav(pins.pinned);
   const [last, setLast] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
@@ -111,9 +108,9 @@ export function ViewList({ onBelow }: { onBelow: () => void }) {
 
   return (
     <div ref={box} role="group" aria-label="Views" className="side-views" onKeyDown={onKeyDown} onFocus={onFocus} {...takes}>
-      <ViewRow item={HOME} pinned={false} stop={stop === "home"} onMenu={(event) => onMenu(event, HOME)} />
+      <ViewRow item={HOME} stop={stop === "home"} onMenu={(event) => onMenu(event, HOME)} />
       {shown.map((item) => (
-        <ViewRow key={item.id} item={item} count={counts[item.id]} pinned={pins.pinned.includes(item.id)} stop={stop === item.id} onMenu={(event) => onMenu(event, item)} />
+        <ViewRow key={item.id} item={item} count={counts[item.id]} stop={stop === item.id} onMenu={(event) => onMenu(event, item)} />
       ))}
       <div ref={line} className="side-line" aria-hidden="true" hidden />
       {menu}

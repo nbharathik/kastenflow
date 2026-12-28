@@ -9,7 +9,7 @@ import { MemoryVault } from "../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../features/workspace/store";
 import { TopBar } from "./TopBar";
 
-const bar = () => render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} first />);
+const bar = () => render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} />);
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);

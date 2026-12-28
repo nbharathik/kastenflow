@@ -163,8 +163,8 @@ Each vault has its own tabs. Open another vault and come back, and the window is
 
 ### Keep a set of tabs
 
-**Tab sets**, the layers button at the end of a pane's tabs, saves the open tabs under a name and
-brings them back together. Opening a set never closes what is open.
+**Tab sets**, in the list of the arrow beside the **+** of a pane's tabs, saves the open tabs under a
+name and brings them back together. Opening a set never closes what is open.
 
 - **Save layout too** keeps every pane, the sidebar and the panel.
 - **Link to project** puts **Resume workspace** on that project's card and overview.
@@ -174,7 +174,7 @@ brings them back together. Opening a set never closes what is open.
 ## Sub-pages
 
 A page can hold other pages. Click **New sub-page** at its foot, type the title and press
-**Enter**. In the sidebar, **+** on a row does the same.
+**Enter**. In the sidebar, the **•••** of a page has **Add a sub-page**.
 
 ### Order of sub-pages
 

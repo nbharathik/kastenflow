@@ -341,6 +341,8 @@ export const ENTRIES: SettingEntry[] = [
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [
+    ["news", "What’s new", "What changed in the version you have.", "release notes changes changelog latest features help", { only: "desktop" }],
+    ["tour", "Take the tour", "A page that shows the first steps, each to try in place.", "help learn start begin guide introduction welcome"],
     ["version", "Version", "The version, and the licence: MIT.", "version build core mit"],
     ["updates", "Updates", "See whether a newer KastenFlow is out.", "check new version release upgrade"],
     ["autoCheck", "Check for new versions", "Once a day, and when KastenFlow starts, asks GitHub for the latest release. Off until you turn it on.", "automatic daily update github"],

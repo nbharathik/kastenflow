@@ -2,7 +2,7 @@
 
 An automation is something KastenFlow does for you by itself: put your week on a page every Friday, move a note when you give it a tag, or ask an agent to propose homes for what is in the Inbox.
 
-Open **Automations** from **All views**, or press `Ctrl+K` and type "Go to Automations". **Customize sidebar** puts it in the sidebar.
+Open **Automations** from **All views**, or press `Ctrl+K` and type "Go to Automations". Its pin in **All views** keeps it in the sidebar.
 
 ## Make one
 

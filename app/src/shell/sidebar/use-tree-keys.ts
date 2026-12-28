@@ -13,6 +13,7 @@ import { wentTo } from "../../features/workspace/went";
 import type { ListGroup } from "../../ui/list-core";
 import { useListKeys, type ListKeys } from "../../ui/useListKeys";
 import { openView } from "../NavRow";
+import { stepSection } from "./head-menu";
 import { foldRow, foldSection, newNear, openRow, pathOfRow, startRename, stepRow } from "./open-row";
 import type { SideRow, SideSection } from "./rows";
 import { SECTION_VIEW } from "./sections";
@@ -94,7 +95,7 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
     },
     onOpenGroup: (head, event) => {
       const to = SECTION_VIEW[tree.section(head)!.id];
-      if (to) openView(to.view, howFromPage(event));
+      if (to) openView(to, howFromPage(event));
       return to !== undefined;
     },
     onFold: (head, folded) => foldSection(tree.section(head)!.id, folded),
@@ -123,6 +124,7 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
     },
     onFilter: acts.filter,
     onMenu: acts.menu,
+    headMenus: true,
     actions: { move: acts.move, tag: acts.tag, trash: acts.trash },
   });
 
@@ -152,6 +154,9 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
     if (event.key === "F2" && row) done = startRename(row);
     else if (plain && event.altKey && step && row && section) {
       stepRow(row, section, step);
+      done = true;
+    } else if (plain && event.altKey && step && section) {
+      stepSection(section.id, sections.map((s) => s.id), step);
       done = true;
     } else if (plain && !event.altKey && event.key === "ArrowUp" && keys.shape.order.find((id) => keys.shape.where.has(id) || keys.shape.lanes[keys.shape.heads.get(id)!]!.folded) === current) {
       acts.above();

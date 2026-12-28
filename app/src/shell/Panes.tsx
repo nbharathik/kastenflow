@@ -100,7 +100,7 @@ function Pane({ pane, first, last, focused, bare, added }: PaneProps) {
       <PaneContext.Provider value={pane.id}>
         {!bare && !noTabs && <TabStrip pane={pane} first={first} actions={last} />}
         {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
-        {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} first={first} alone={noTabs} />}
+        {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} alone={noTabs} />}
         <KeepAlive
           items={tabs}
           active={settled.id}

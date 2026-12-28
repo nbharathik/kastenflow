@@ -93,7 +93,7 @@ describe("a plugin turned on", () => {
     expect(matchChoices(slashChoices(), "dummyword").map((c) => c.key)).toEqual(["dummy-block"]);
     expect(newActions().map((a) => a.id)).toContain("dummy-new");
     expect(slashActions().map((a) => a.id)).toContain("dummy-new");
-    expect(newTabItems().some((i) => i !== "divider" && "label" in i && i.label === "New dummy")).toBe(true);
+    expect(newTabItems("pane").some((i) => i !== "divider" && "label" in i && i.label === "New dummy")).toBe(true);
     expect(availableNav().map((n) => n.id)).toContain("plugin:dummy");
     expect(findNav("plugin:dummy")?.label).toBe("Dummy");
     expect(pageMenuItems().map((m) => ("label" in m ? m.label : ""))).toEqual(["Dummy action"]);

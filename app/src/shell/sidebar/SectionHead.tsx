@@ -1,6 +1,6 @@
 // The header of a section of the sidebar's tree: the arrow that folds it, its
-// name, which opens the page of all that is in it, and its small buttons. The "+" of Projects and of Pages is always there;
-// the rest come under the pointer and on the keyboard's row.
+// name, which opens the page of all that is in it, "•••" as on every row, and
+// the "+" that makes one, which is always there.
 
 import { memo } from "react";
 
@@ -10,28 +10,20 @@ import { Icon } from "../../ui/Icon";
 import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { useActive } from "../NavRow";
-import { SECTION_VIEW, type SectionId } from "./sections";
-
-/** What the "+" of a section makes; the others have none. */
-const MAKES: Partial<Record<SectionId, { label: string; command?: string }>> = {
-  Projects: { label: "New project", command: "new-project" },
-  Pages: { label: "New page", command: "new-page" },
-  Studios: { label: "New Studio" },
-};
+import { MAKES, SECTION_VIEW, type SectionId } from "./sections";
 
 interface Props {
   id: SectionId;
   head: string;
   folded: boolean;
-  /** The first section also has the button that filters them all. */
-  first: boolean;
+  menuOpen: boolean;
 }
 
-export const SectionHead = memo(function SectionHead({ id, head, folded, first }: Props) {
+export const SectionHead = memo(function SectionHead({ id, head, folded, menuOpen }: Props) {
   const { current } = useRowState(head);
   const keys = useRowList()?.keys;
   const page = SECTION_VIEW[id];
-  const open = useActive(page?.view ?? "");
+  const open = useActive(page ?? "");
   const makes = MAKES[id];
   return (
     <div
@@ -41,7 +33,6 @@ export const SectionHead = memo(function SectionHead({ id, head, folded, first }
       aria-level={1}
       aria-expanded={!folded}
       aria-current={page && open ? "page" : undefined}
-      title={page ? `Open ${page.label}` : undefined}
       data-row={head}
       data-flip={head}
       data-sticky=""
@@ -50,17 +41,16 @@ export const SectionHead = memo(function SectionHead({ id, head, folded, first }
       className="ui-row side-row side-head"
     >
       {/* Its place is before the name, where every tree has it. The keys have → and ← for it. */}
-      <span className="side-head-fold" data-do="fold" aria-hidden="true" title={folded ? "Show" : "Fold away"}>
+      <span className="side-fold" data-do="fold" aria-hidden="true">
         <Icon name="chevron" className="side-chevron size-3" />
       </span>
       <span className="side-head-name">{id}</span>
-      <span className="flex-1" />
-      {first && (
-        <span className="ui-row-actions side-actions">
-          <IconButton icon="filter" size="sm" label="Filter pages" title="Filter pages (/)" data-do="filter" />
-        </span>
-      )}
-      {makes && <IconButton icon="plus" size="sm" label={makes.label} title={makes.command && keyTitle(makes.label, makes.command)} className={`side-add ${id === "Studios" ? "is-quiet" : ""}`} data-do="new" />}
+      <span className="ui-row-actions side-actions">
+        <button type="button" data-do="menu" aria-label={`More for ${id}`} aria-haspopup="menu" aria-expanded={menuOpen} className="ui-icon-btn is-sm">
+          <Icon name="more" className="size-4" />
+        </button>
+      </span>
+      {makes && <IconButton icon="plus" size="sm" label={makes.label} title={makes.command && keyTitle(makes.label, makes.command)} className="side-add" data-do="new" />}
     </div>
   );
 });

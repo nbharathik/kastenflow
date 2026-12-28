@@ -168,8 +168,8 @@
     height: var(--control-sm);
   }
 
-  /* A small mark on an icon button: a dot that pulses while something works,
-     or the count of things that need a look. Drawn over the icon's corner. */
+  /* A small mark on an icon button: a dot for something to look at, one that pulses while something
+     works, or the count of things that need a look. Drawn over the icon's corner. */
   .ui-icon-badge {
     position: absolute;
     top: 1px;
@@ -183,6 +183,12 @@
     color: var(--color-on-accent);
     font: 600 var(--text-11)/1 var(--font-sans);
     pointer-events: none;
+  }
+  .ui-icon-badge[data-kind="dot"] {
+    top: 3px;
+    right: 3px;
+    min-width: 7px;
+    height: 7px;
   }
   .ui-icon-badge[data-kind="working"] {
     animation: ui-badge-pulse 1s ease-in-out infinite;

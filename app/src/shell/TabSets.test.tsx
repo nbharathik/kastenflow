@@ -8,7 +8,7 @@ import { derive } from "../features/workspace/store-layout";
 import { focusedPane, initialLayout } from "../features/workspace/tabs";
 import { redoLast, undoLast } from "../features/workspace/undo";
 import { openVaultWindow } from "../features/workspace/vault-window";
-import { TabSets } from "./TabSets";
+import { NewTabButton } from "./NewTab";
 import { fetchPutOff } from "../lib/later";
 
 // Fetched while the window rests; here at once, so that a press shows what it opens.
@@ -16,6 +16,11 @@ beforeAll(fetchPutOff);
 
 const page = (path: string) => ({ view: "page" as const, path });
 const pane = () => focusedPane(useWorkspace.getState().layout);
+/** From the arrow beside the "+". */
+function openSets() {
+  fireEvent.click(screen.getByRole("button", { name: "More ways to start a tab" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Tab sets/ }));
+}
 const openPaths = () => pane().tabs.map((t) => t.place.path ?? t.place.view);
 
 beforeEach(() => {
@@ -29,8 +34,8 @@ afterEach(cleanup);
 describe("tab sets", () => {
   it("saves the tabs open here and opens them all again, pinned ones pinned", async () => {
     act(() => useWorkspace.getState().openTabs([page("library/a.md"), page("library/b.md")], [page("library/b.md")]));
-    const { rerender } = render(<TabSets pane={pane()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    const { rerender } = render(<NewTabButton pane={pane()} />);
+    openSets();
     const menu = screen.getByRole("dialog", { name: "Tab sets" });
     const name = within(menu).getByRole("textbox", { name: "Name for the tabs open here" });
     expect(name.getAttribute("placeholder")).toBe("Name these 2 tabs…");
@@ -49,9 +54,9 @@ describe("tab sets", () => {
 
     // Close them all, then bring the set back.
     act(() => useWorkspace.setState({ ...derive(initialLayout()) }));
-    rerender(<TabSets pane={pane()} />);
+    rerender(<NewTabButton pane={pane()} />);
     // The menu belongs to a pane, and this is a new one.
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    openSets();
     await act(async () => fireEvent.click(within(screen.getByRole("dialog", { name: "Tab sets" })).getByRole("button", { name: /^Reading/ })));
     expect(openPaths()).toEqual(["library/b.md", "home", "library/a.md"]);
     expect(pane().tabs[0]!.pinned).toBe(true);
@@ -64,8 +69,8 @@ describe("tab sets", () => {
       useWorkspace.getState().splitRight(page("library/b.md"));
     });
     expect(useWorkspace.getState().layout.panes).toHaveLength(2);
-    render(<TabSets pane={pane()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    render(<NewTabButton pane={pane()} />);
+    openSets();
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     // Without the layout only the tabs of this pane are kept.
     expect(menu.getByRole("textbox", { name: "Name for the tabs open here" }).getAttribute("placeholder")).toBe("Name this tab…");
@@ -90,8 +95,8 @@ describe("tab sets", () => {
 
   it("starts a name from Reading, Writing or Presentation prep, which keeps the layout", () => {
     act(() => useWorkspace.getState().openTabs([page("library/a.md")], []));
-    render(<TabSets pane={pane()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    render(<NewTabButton pane={pane()} />);
+    openSets();
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     expect((menu.getByRole("checkbox", { name: /Save layout too/ }) as HTMLInputElement).checked).toBe(false);
     fireEvent.click(menu.getByRole("button", { name: "Start a set called Presentation prep" }));
@@ -104,8 +109,8 @@ describe("tab sets", () => {
   it("says when a set takes the place of one with the same name, or is forgotten, and can undo both", async () => {
     const names = () => usePrefs.getState().tabSets.map((s) => [s.name, ...s.tabs.map((t) => t.place.path)]);
     act(() => useWorkspace.getState().openTabs([page("library/a.md")], []));
-    const { rerender } = render(<TabSets pane={pane()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    const { rerender } = render(<NewTabButton pane={pane()} />);
+    openSets();
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     const save = (name: string) => {
       const field = menu.getByRole("textbox", { name: "Name for the tabs open here" });
@@ -116,7 +121,7 @@ describe("tab sets", () => {
     save("Trip");
     expect(useWorkspace.getState().toasts).toEqual([]);
     act(() => useWorkspace.getState().openTab(page("library/b.md")));
-    rerender(<TabSets pane={pane()} />);
+    rerender(<NewTabButton pane={pane()} />);
     save("reading");
     expect(names()).toEqual([["reading", "library/a.md", "library/b.md"], ["Trip", "library/a.md"]]);
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Replaced the tab set “Reading”");
@@ -146,8 +151,8 @@ describe("tab sets", () => {
     act(() => useWorkspace.setState({ notes: [] }));
     useWorkspace.setState({ notes: await vault.list() });
     act(() => useWorkspace.getState().openTabs([page("library/a.md")], []));
-    render(<TabSets pane={pane()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    render(<NewTabButton pane={pane()} />);
+    openSets();
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     expect(menu.getAllByRole("option").map((o) => o.textContent)).toEqual(["None", "Trip plan"]);
     fireEvent.change(menu.getByRole("combobox", { name: "Link to project" }), { target: { value: "trip" } });

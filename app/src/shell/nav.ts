@@ -2,10 +2,9 @@
 // (Diagrams, Graph, Browser) needs one line here: an id, a label, an icon, a
 // group and, while its view is not there yet, an `available` that says no.
 //
-// The sidebar shows the pinned views (the person's choice: "All views",
-// "Customize sidebar" and Settings change it) and keeps a view that is not
-// pinned in sight while it is the one open or something waits in it.
-// Everything else is one click away in "All views".
+// The sidebar shows the pinned views, which the person chooses in "All views"
+// and in Settings, and no others: opening a view never changes the list. All
+// of them are one click away in "All views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
 import { usePublish } from "../features/publish/request";
@@ -113,15 +112,10 @@ export function pinnedIds(saved: readonly string[] | null): NavId[] {
   return [...new Set(renamed)].filter((id): id is NavId => known.has(id) || id.startsWith("plugin:"));
 }
 
-/** What shows in the sidebar's views list: the pinned views in their
- * order, then the others that must stay in sight, the view open and the views
- * with a count, in the registry's order. Views that are not there yet never show. */
-export function sidebarNav(pinned: readonly string[], keep: { open?: string; counted?: ReadonlySet<string> }, items: readonly NavItem[] = availableNav()): NavItem[] {
+/** What shows in the sidebar's views list: the pinned views in their order, less those that are not there yet. */
+export function sidebarNav(pinned: readonly string[], items: readonly NavItem[] = availableNav()): NavItem[] {
   const byId = new Map(items.map((item) => [item.id as string, item]));
-  const list = pinned.map((id) => byId.get(id)).filter((item): item is NavItem => item !== undefined);
-  const have = new Set(list.map((item) => item.id as string));
-  const stays = items.filter((item) => !have.has(item.id) && (item.id === keep.open || keep.counted?.has(item.id)));
-  return [...list, ...stays];
+  return pinned.map((id) => byId.get(id)).filter((item): item is NavItem => item !== undefined);
 }
 
 /** `items` by group, each group in the registry's order, keeping those whose label or other words have `query` in them (any case); empty groups left out. */

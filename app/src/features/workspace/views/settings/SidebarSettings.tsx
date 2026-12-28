@@ -1,5 +1,5 @@
 // Settings → Sidebar and Home: which views and sections the sidebar shows, in which
-// order (the same lists as its own "Customize sidebar"), and what it lists.
+// order, and what it lists.
 
 import { ArrangeSidebar, resetSidebar, useUsualSidebar } from "../../../../shell/sidebar/ArrangeSidebar";
 import { usePrefs } from "../../prefs";

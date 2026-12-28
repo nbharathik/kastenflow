@@ -283,12 +283,18 @@ describe("the keyboard", () => {
 });
 
 describe("a window too narrow for the groups", () => {
-  /** jsdom has no layout: gives the row a width and each group 150 pixels, and answers something to tell the bar when the width changes. */
+  /** jsdom has no layout: gives the row a width, its tools 850 pixels with their words and 450 as icons, and each group 150, and answers something to tell the bar when the width changes. */
   function withLayout() {
     const state = { client: 1000 };
     const watchers: (() => void)[] = [];
     const proto = HTMLElement.prototype;
     const saved = { client: Object.getOwnPropertyDescriptor(proto, "clientWidth"), offset: Object.getOwnPropertyDescriptor(proto, "offsetWidth") };
+    Object.defineProperty(proto, "scrollWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest<HTMLElement>(".ks-toolbar")?.dataset.room === "words" ? 850 : 450;
+      },
+    });
     Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => state.client });
     Object.defineProperty(proto, "offsetWidth", {
       configurable: true,
@@ -318,6 +324,7 @@ describe("a window too narrow for the groups", () => {
         else Reflect.deleteProperty(proto, "clientWidth");
         if (saved.offset) Object.defineProperty(proto, "offsetWidth", saved.offset);
         else Reflect.deleteProperty(proto, "offsetWidth");
+        Reflect.deleteProperty(proto, "scrollWidth");
       },
     };
   }
@@ -332,6 +339,11 @@ describe("a window too narrow for the groups", () => {
       await layout.resize(800);
       expect(bar.dataset.room).toBe("icons");
       expect(barNames()).toEqual(ROW);
+      // They come back the moment there is room for all of them.
+      await layout.resize(895);
+      expect(bar.dataset.room).toBe("icons");
+      await layout.resize(896);
+      expect(bar.dataset.room).toBe("words");
       await layout.resize(400);
       expect(barNames()).toEqual(["Undo", "Redo", "Text box", "Picture", "Shape", "More to insert", "Layout", "Theme", "Design ideas", "Format options"]);
       click(button("More to insert"));

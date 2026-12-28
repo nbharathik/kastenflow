@@ -14,7 +14,7 @@ const PAGE = "projects/trip/pages/seaside.md";
 async function show(path = PAGE) {
   await useWorkspace.getState().connect({ client: new MemoryVault(SEED) });
   useWorkspace.getState().openPath(path);
-  render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} first />);
+  render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} />);
 }
 
 beforeEach(() => {

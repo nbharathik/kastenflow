@@ -17,7 +17,7 @@ const SETTLE_MS = 1500;
 export interface ViewCounts {
   /** By a view's id. */
   counts: Readonly<Record<string, number>>;
-  /** The views in which something waits for the person: those stay in sight though they are not pinned. */
+  /** The views in which something waits for the person: "All views" has a dot while one of them is not in the sidebar. */
   waiting: ReadonlySet<string>;
 }
 

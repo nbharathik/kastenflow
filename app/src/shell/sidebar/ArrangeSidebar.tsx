@@ -1,20 +1,18 @@
 // Arranging the sidebar: which views and which sections it shows, and in
 // which order. Every change shows in the sidebar at once (a dragged one as it
-// is let go). The same lists are
-// in "Customize sidebar" and in Settings.
+// is let go). It stands in Settings; the menu of a view or a section in the
+// sidebar does the same to that one.
 
 import "./sidebar.css";
 
-import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
-import { Popup } from "../../features/pages/page/Popup";
 import { useReview } from "../../features/review/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { inTauri } from "../../lib/api";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
-import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { putAt, useReorder } from "../../ui/reorder";
@@ -154,35 +152,13 @@ export function useUsualSidebar(): boolean {
 
 export const resetSidebar = (): void => usePrefs.getState().set({ navPinned: null, sidebarSections: null, sidebarOff: null });
 
-export function ResetSidebar() {
-  const usual = useUsualSidebar();
-  return (
-    <Button size="sm" icon="undo" disabled={usual} onClick={resetSidebar}>
-      Reset to the usual
-    </Button>
-  );
-}
-
 export function ArrangeSidebar() {
   return (
     <div className="side-arrange">
-      {/* The short list first: the views fill more than one screen of the panel. */}
       <h3 className="side-arrange-head">Sections</h3>
       <Sections />
       <h3 className="side-arrange-head">Views</h3>
       <Views />
     </div>
-  );
-}
-
-/** "Customize sidebar", over the line under the pages that opens it. */
-export function CustomizePanel({ anchor, onClose }: { anchor: RefObject<HTMLElement | null>; onClose(): void }) {
-  return (
-    <Popup label="Customize sidebar" anchor={anchor} onClose={onClose} className="side-customize-panel">
-      <ArrangeSidebar />
-      <div className="side-arrange-foot">
-        <ResetSidebar />
-      </div>
-    </Popup>
   );
 }

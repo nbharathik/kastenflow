@@ -7,6 +7,7 @@ import type { NoteMeta } from "../lib/vault/types";
 import { useBoards } from "../features/boards/store";
 import { useDecks } from "../features/slides/store";
 import { useWorkspace } from "../features/workspace/store";
+import { useSettingsJump } from "../features/workspace/views/settings/jump";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
 import { useShell } from "../lib/store";
@@ -231,7 +232,7 @@ describe("opening from the sidebar", () => {
 
 describe("a section's header", () => {
   const word = (id: string) => section(id).querySelector(".side-head-name")!;
-  const arrow = (id: string) => section(id).querySelector(".side-head-fold")!;
+  const arrow = (id: string) => section(id).querySelector(".side-fold")!;
 
   it("opens its page by its name, and folds by its arrow or the keys", async () => {
     mount();
@@ -296,18 +297,22 @@ const names = () => [...views().querySelectorAll(".side-view-name")].map((el) =>
 const view = (name: string) => within(views()).getByRole("button", { name });
 
 describe("the views list", () => {
-  it("shows Home and the pinned views, and any other only while it is open or something waits in it", () => {
+  it("shows Home and the pinned views, whatever is open, and All views says when something waits elsewhere", () => {
     usePrefs.setState({ navPinned: ["tasks"] });
     useWorkspace.setState({ notes: [...vault(), note("inbox/idea.md")] });
     mount();
-    // The Inbox is not pinned, but has one to sort.
-    expect(names()).toEqual(["Home", "Tasks", "Inbox"]);
-    expect(view("Inbox").textContent).toContain("1");
+    const all = () => screen.getByRole("button", { name: "All views" });
+    // The Inbox is not pinned, and has one to sort.
+    expect(names()).toEqual(["Home", "Tasks"]);
+    expect(all().getAttribute("aria-description")).toBe("Inbox: 1 waiting");
+    expect(all().querySelector(".ui-icon-badge")).toBeTruthy();
     act(() => state().go({ view: "journal" }));
-    expect(view("Journal").getAttribute("aria-current")).toBe("page");
-    act(() => state().go({ view: "trash" }));
-    expect(view("Trash").getAttribute("aria-current")).toBe("page");
-    expect(names()).not.toContain("Journal");
+    act(() => state().go({ view: "boards" }));
+    expect(names()).toEqual(["Home", "Tasks"]);
+    act(() => usePrefs.setState({ navPinned: ["tasks", "inbox"] }));
+    expect(view("Inbox").textContent).toContain("1");
+    expect(all().getAttribute("aria-description")).toBeNull();
+    expect(all().querySelector(".ui-icon-badge")).toBeNull();
   });
 
   it("opens a view the way a click says", () => {
@@ -393,25 +398,51 @@ describe("All views", () => {
   });
 });
 
-describe("Customize sidebar", () => {
-  const open = () => fireEvent.click(within(sidebar()).getByRole("button", { name: "Customize sidebar" }));
+describe("a section's menu", () => {
   const sections = () => within(screen.getByRole("tree")).getAllByRole("group").map((g) => g.dataset.section);
+  const pick = async (name: string, item: string) => {
+    await press(name, `More for ${name}`);
+    await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${item}`) })));
+  };
 
-  it("turns views and sections on and off, moves them, and puts it all back", async () => {
-    useWorkspace.setState({ recent: ["library/Loose beta.md"] });
+  it("moves the section and hides it, and leads to Settings, which brings it back", async () => {
     mount();
-    open();
     expect(sections()).toEqual(["Projects", "Pages"]);
-    fireEvent.click(screen.getByRole("switch", { name: "Recent" }));
-    expect(titles("Recent")).toEqual(["Loose beta"]);
-    fireEvent.keyDown(screen.getByRole("switch", { name: "Pages" }), { key: "ArrowUp", altKey: true });
-    expect(sections().indexOf("Pages")).toBeLessThan(sections().indexOf("Projects"));
-    fireEvent.click(within(screen.getByRole("list", { name: "Sections in the sidebar" })).getByRole("switch", { name: "Projects" }));
-    expect(sections()).not.toContain("Projects");
-    fireEvent.click(screen.getByRole("switch", { name: "Whiteboards" }));
-    expect(names()).toContain("Whiteboards");
-    fireEvent.click(screen.getByRole("button", { name: "Reset to the usual" }));
-    expect(sections()).toEqual(["Projects", "Pages"]);
-    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
+    await pick("Pages", "Move up");
+    expect(sections()).toEqual(["Pages", "Projects"]);
+    fireEvent.contextMenu(row("Projects"), { clientX: 20, clientY: 20 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Hide this section" }));
+    expect(sections()).toEqual(["Pages"]);
+    await pick("Pages", "Arrange the sidebar");
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: "sidebar.views" });
+  });
+
+  it("filters the pages, and makes one", async () => {
+    mount();
+    await pick("Projects", "Filter pages");
+    expect(screen.getByRole("combobox", { name: "Filter pages" })).toBeTruthy();
+    await pick("Projects", "New project");
+    expect(useShell.getState().namingProject).toBe(true);
+  });
+
+  it("moves with Alt and the arrows, as a view does", async () => {
+    mount();
+    fireEvent.click(row("Pages").querySelector(".side-fold")!);
+    await key("ArrowUp", { altKey: true });
+    expect(sections()).toEqual(["Pages", "Projects"]);
+  });
+});
+
+describe("a row", () => {
+  it("has its arrow, icon and marks in sight, and one button more, whatever it is", async () => {
+    usePrefs.setState({ pinnedProjects: ["small"] });
+    mount();
+    const buttons = (title: string) => within(row(title)).getAllByRole("button").map((el) => el.getAttribute("aria-label"));
+    expect(buttons("Small project")).toEqual(["Expand Small project", "More for Small project"]);
+    expect(buttons("Loose beta")).toEqual(["More for Loose beta"]);
+    // Picking has its box in the icon's place, once something is picked.
+    await choose("Loose beta", "Select");
+    expect(document.querySelector(".side-tree")!.hasAttribute("data-picking")).toBe(true);
+    expect(within(row("Loose beta")).getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
   });
 });

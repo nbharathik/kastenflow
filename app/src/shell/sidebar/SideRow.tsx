@@ -1,7 +1,7 @@
-// One row of the sidebar's tree: its icon and its name, and nothing more at
-// rest. Under the pointer, on the keyboard's row and always on a touch screen
-// the arrow takes the icon's place (where the row holds something), and the
-// checkbox, "•••" and "+" come in the room that is kept for them.
+// One row of the sidebar's tree: the arrow that opens it (where it holds
+// something), its icon, its name and its marks. All of that stands still:
+// under the pointer, and on the keyboard's row, only "•••" comes, in room that
+// is always kept for it. While rows are picked a checkbox has the icon's place.
 //
 // It has no handlers of its own: the tree hears its clicks, keys and drags
 // once for all rows (SideTree.tsx), by `data-row` and `data-do`.
@@ -10,7 +10,6 @@ import { memo, useRef, type CSSProperties, type KeyboardEvent } from "react";
 
 import { HIDDEN_LABEL, HiddenMark } from "../../features/hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../../features/hidden-from-ai/store";
-import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
 import { useTypedTitle } from "../../features/workspace/page/typed-title";
 import { useWorkspace } from "../../features/workspace/store";
 import { Icon } from "../../ui/Icon";
@@ -40,7 +39,6 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const folder = kind === "folder";
   const hidden = useHiddenFromAi(kind === "note" || kind === "file" || folder ? row.path : null, folder);
   const pickable = note !== null && kind === "note";
-  const adds = kind === "note" && note !== null && HOLDS_PAGES.has(note.kind);
   const dot = kind === "note" && row.extra ? DOTS[row.extra] : undefined;
   if (kind === "none") {
     return (
@@ -73,6 +71,11 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
       style={indented(row.depth)}
       onPointerEnter={tipIfCut}
     >
+      {row.fold !== null && (
+        <button type="button" tabIndex={-1} data-do="fold" className="side-fold" aria-label={`${row.open ? "Collapse" : "Expand"} ${title}`}>
+          <Icon name="chevron" className="side-chevron size-3" />
+        </button>
+      )}
       {pickable && (
         <span className="side-pick" data-pick="">
           <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">
@@ -80,24 +83,15 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
           </span>
         </span>
       )}
-      {kind !== "more" && (
-        <span className="side-lead">
-          {row.icon !== null && (
-            <span className="side-icon" aria-hidden="true">
-              <IconOrEmoji icon={row.icon} />
-            </span>
-          )}
-          {row.fold !== null && (
-            <button type="button" tabIndex={-1} data-do="fold" className={`side-fold ${row.icon === null ? "is-shown" : ""}`} aria-label={`${row.open ? "Collapse" : "Expand"} ${title}`}>
-              <Icon name="chevron" className="side-chevron size-3.5" />
-            </button>
-          )}
+      {row.icon !== null && (
+        <span className="side-icon" aria-hidden="true">
+          <IconOrEmoji icon={row.icon} />
         </span>
       )}
       {renaming ? (
         <RenameField row={row} />
       ) : (
-        <span className="ui-row-title side-title" data-cuts={kind === "note" || kind === "view" ? "" : undefined} data-row-title={kind === "note" ? "" : undefined} title={kind === "file" ? `${title} (${row.extra})` : kind === "folder" ? row.path! : undefined}>
+        <span className="ui-row-title side-title" data-cuts="" data-row-title={kind === "note" ? "" : undefined}>
           {typed ?? title}
         </span>
       )}
@@ -120,22 +114,9 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
       )}
       {hasMenu(row) && !renaming && (
         <span className="ui-row-actions side-actions">
-          <button type="button" data-do="menu" aria-label={`More for ${title}`} title={`More for ${title}`} aria-haspopup="menu" aria-expanded={menuOpen} className="ui-icon-btn is-sm">
+          <button type="button" data-do="menu" aria-label={`More for ${title}`} aria-haspopup="menu" aria-expanded={menuOpen} className="ui-icon-btn is-sm">
             <Icon name="more" className="size-4" />
           </button>
-          {adds && (
-            <button
-              type="button"
-              // For the pointer: the row's menu has the same for the keys, so it is no stop of its own.
-              tabIndex={-1}
-              data-do="add"
-              aria-label={note!.kind === "project" ? `Add a page to ${title}` : `Add a sub-page to ${title}`}
-              title={note!.kind === "project" ? "Add a page" : "Add a sub-page"}
-              className="ui-icon-btn is-sm"
-            >
-              <Icon name="plus" className="size-3.5" />
-            </button>
-          )}
         </span>
       )}
     </div>

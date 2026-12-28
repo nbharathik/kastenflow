@@ -13,12 +13,13 @@ import { MoreMenu } from "./MoreMenu.tsx";
 import { usePaintBrush } from "./paint.ts";
 import { PanelTools } from "./PanelTools.tsx";
 import { ShapeTools } from "./ShapeTools.tsx";
-import { type BarSlot, rowRoom, slotsFor } from "./slots.ts";
+import { type BarSlot, slotsFor } from "./slots.ts";
 import { SlideTools } from "./SlideTools.tsx";
 import { TextGroups } from "./TextTools.tsx";
 import { TipView, useTips } from "./Tips.tsx";
 import { useBarMode } from "./useBarMode.ts";
 import { useOverflow } from "./useOverflow.ts";
+import { useRowRoom } from "./useRowRoom.ts";
 import "./toolbar.css";
 
 /** Buttons and fields the arrow keys can go between: the ones in the bar itself, not in a menu opened from it. */
@@ -26,7 +27,7 @@ function stops(bar: HTMLElement): HTMLElement[] {
   return [...bar.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")].filter((el) => !el.closest(".ks-popover"));
 }
 
-/** The row of words has no groups to send away: it gives up its words first, and then all but its first tools (`rowRoom`). */
+/** The row of words has no groups to send away: it gives up its words first, and then all but its first tools (`useRowRoom`). */
 const NO_SLOTS: readonly BarSlot[] = [];
 
 /**
@@ -70,7 +71,7 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
     to.focus();
   };
 
-  const room = formatting ? "words" : rowRoom(w);
+  const room = useRowRoom(box, pinned, w, `${density} ${String(ui.designing)}`, !formatting);
   const groups = formatting ? (
     <>
       <HistoryTools session={session} ui={ui} brush />

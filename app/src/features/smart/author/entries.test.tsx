@@ -71,7 +71,7 @@ describe("+ New", () => {
   });
 
   it("is in the tab + menu too", () => {
-    expect(labels(newTabItems())).toContain("New smart page");
+    expect(labels(newTabItems("pane"))).toContain("New smart page");
   });
 });
 
@@ -168,7 +168,7 @@ describe("while smart pages are off (the plugin's default)", () => {
   it("leaves New smart page out of the + New menu, the capture field's /smart and the tab + menu", () => {
     expect(newActions().find((a) => a.id === "smart")).toBeUndefined();
     expect(matchingActions(slashActions(), "smart")).toEqual([]);
-    expect(labels(newTabItems())).not.toContain("New smart page");
+    expect(labels(newTabItems("pane"))).not.toContain("New smart page");
   });
 
   it("leaves out the palette commands that start or change a smart page, and keeps the way back", () => {

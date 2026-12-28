@@ -8,6 +8,7 @@ import { type KeyboardEvent, type RefObject } from "react";
 import { Icon } from "../../../../ui/Icon";
 import { Kbd } from "../../../../ui/Kbd";
 import { SearchField } from "../../../../ui/SearchField";
+import { useUpdates } from "../../../updates/store";
 import { GROUPS, type Found, type GroupId } from "./index";
 
 interface NavProps {
@@ -25,6 +26,7 @@ interface NavProps {
 }
 
 export function SettingsNav({ query, onQuery, onEnter, found, current, onPick, search, listed }: NavProps) {
+  const news = useUpdates((s) => s.news !== undefined);
   const groups = GROUPS.filter((g) => found === null || (found.byGroup.get(g.id) ?? 0) > 0);
   // The one stop of the list for Tab: the open group, or the first shown.
   const stop = groups.find((g) => g.id === current)?.id ?? groups[0]?.id;
@@ -73,6 +75,7 @@ export function SettingsNav({ query, onQuery, onEnter, found, current, onPick, s
                 <Icon name={g.icon} className="size-4" />
                 <span className="kasten-set-item-title">{g.title}</span>
                 {found && <span className="kasten-set-count">{found.byGroup.get(g.id)}</span>}
+                {news && g.id === "about" && !found && <span role="img" aria-label="Something new" className="kasten-set-dot" />}
               </button>
             </li>
           ))}

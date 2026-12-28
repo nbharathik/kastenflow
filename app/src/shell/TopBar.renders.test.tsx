@@ -20,7 +20,7 @@ let commits = 0;
 function bar() {
   render(
     <Profiler id="bar" onRender={() => void commits++}>
-      <TopBar pane={useWorkspace.getState().layout.panes[0]!} first />
+      <TopBar pane={useWorkspace.getState().layout.panes[0]!} />
     </Profiler>,
   );
 }

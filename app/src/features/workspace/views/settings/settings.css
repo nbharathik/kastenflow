@@ -54,6 +54,14 @@
   white-space: nowrap;
 }
 
+/* Something new to see in the group. */
+.kasten-set-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
 .kasten-set-count {
   min-width: 18px;
   padding: 0 5px;

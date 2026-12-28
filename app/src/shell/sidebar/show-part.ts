@@ -1,5 +1,5 @@
-// What was just turned on or moved in "Customize sidebar" comes into view in
-// the sidebar beside it, which may be scrolled to somewhere else.
+// What was just turned on or moved, in Settings or from its menu, comes into
+// view in the sidebar, which may be scrolled to somewhere else.
 
 import { useLayoutEffect, type RefObject } from "react";
 import { create } from "zustand";

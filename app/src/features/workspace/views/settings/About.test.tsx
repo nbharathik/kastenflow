@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useWorkspace } from "../../store";
 import { About } from "./About";
+import { openSettingsAt, useSettingsJump } from "./jump";
 
 afterEach(() => {
   cleanup();
@@ -27,6 +29,16 @@ describe("Settings: About", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show" })));
     expect(fetched).toHaveBeenCalledWith("./third-party-notices.txt");
     vi.unstubAllEnvs();
+  });
+
+  it("starts the tour, and the window goes", async () => {
+    const takeTour = vi.fn(async () => {});
+    useWorkspace.setState({ takeTour });
+    openSettingsAt("about");
+    render(<About />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(takeTour).toHaveBeenCalled();
+    expect(useSettingsJump.getState().open).toBe(false);
   });
 
   it("shows how long this start took, from the page's marks", () => {

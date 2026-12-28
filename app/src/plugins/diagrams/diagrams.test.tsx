@@ -117,7 +117,7 @@ describe("with the plugin on", () => {
     expect({ id: item.id, label: item.label, icon: item.icon, words: item.words }).toEqual(NEW);
     expect(newActions().map((a) => a.id).slice(-1)).toEqual(["diagram"]);
     expect(slashActions().some((a) => a.id === "diagram")).toBe(true);
-    expect(newTabItems().some((i) => i !== "divider" && "label" in i && i.label === "New diagram")).toBe(true);
+    expect(newTabItems("pane").some((i) => i !== "divider" && "label" in i && i.label === "New diagram")).toBe(true);
   });
 
   it("lists the sidebar row under Think between the whiteboards and the slides", async () => {

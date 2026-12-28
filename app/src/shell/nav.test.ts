@@ -105,33 +105,18 @@ describe("what the sidebar shows", () => {
   const pinned = ["inbox", "journal", "tasks", "calendar"];
 
   it("shows the pinned views, in the order pinned", () => {
-    expect(ids(sidebarNav(["tasks", "inbox"], {}))).toEqual(["tasks", "inbox"]);
-    expect(ids(sidebarNav(pinned, {}))).toEqual(pinned);
-  });
-
-  it("keeps an unpinned view in sight while it is open", () => {
-    expect(ids(sidebarNav(pinned, { open: "slides" }))).toEqual([...pinned, "slides"]);
-    // A pinned one open is not shown twice.
-    expect(ids(sidebarNav(pinned, { open: "tasks" }))).toEqual(pinned);
-    // A view with no row (Home, a page) adds nothing.
-    expect(ids(sidebarNav(pinned, { open: "home" }))).toEqual(pinned);
-  });
-
-  it("keeps an unpinned view with a count in sight", () => {
-    expect(ids(sidebarNav(["journal"], { counted: new Set(["inbox"]) }))).toEqual(["journal", "inbox"]);
-    expect(ids(sidebarNav(["journal"], { open: "trash", counted: new Set(["inbox", "history"]) }))).toEqual(["journal", "inbox", "history", "trash"]);
+    expect(ids(sidebarNav(["tasks", "inbox"]))).toEqual(["tasks", "inbox"]);
+    expect(ids(sidebarNav(pinned))).toEqual(pinned);
   });
 
   it("never shows a view that is not there", () => {
-    expect(ids(sidebarNav(["browser", "inbox"], { open: "browser", counted: new Set(["browser"]) }))).toEqual(["inbox"]);
+    expect(ids(sidebarNav(["browser", "inbox"]))).toEqual(["inbox"]);
   });
 
-  it("shows Review when proposals wait, where it keeps its rule", () => {
+  it("shows Review, once pinned, while proposals wait", () => {
     const waiting: NavItem[] = NAV.map((item) => (item.id === "review" ? { ...item, available: () => true } : item)).filter((i) => i.available?.() ?? true);
-    // Counted, not pinned: it shows.
-    expect(ids(sidebarNav(pinned, { counted: new Set(["review"]) }, waiting))).toEqual([...pinned, "review"]);
-    // Without a count it does not.
-    expect(ids(sidebarNav(pinned, {}, waiting))).toEqual(pinned);
+    expect(ids(sidebarNav(["review", "inbox"], waiting))).toEqual(["review", "inbox"]);
+    expect(ids(sidebarNav(["review", "inbox"]))).toEqual(["inbox"]);
   });
 
   it("narrows the list by label, any case, dropping groups left empty", () => {

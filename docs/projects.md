@@ -48,7 +48,7 @@ The row of tabs is the same everywhere in the project.
 | **Pages** | Everything in it: pages, cards, whiteboards, decks and diagrams |
 | **Captures** | Pages you saved from the web. The tab shows once there are some |
 
-In the sidebar, the arrow before a project unfolds its pages, and **+** adds one.
+In the sidebar, the arrow before a project unfolds its pages, and its **•••** has **Add a page**.
 
 To keep the project in sight while you work on one of its pages, open the right panel
 (`Ctrl+.`) and its **Project** tab: status, progress, pinned pages, the page tree and
@@ -149,7 +149,8 @@ Locked pages are left alone, and so is a page that changed after the plan was ma
 ## Move things into and out of a project
 
 - Drag a page in the sidebar onto a project, or use **Move this page to…** in `Ctrl+K`.
-- For several pages, tick them in the sidebar and press `M`.
+- For several pages, choose **Select** in the **•••** of one in the sidebar, click the others and
+  press `M`.
 - A whiteboard has **Move to project** in its menu, and so do diagrams in theirs.
 - Notes in the Inbox: see [Sort the Inbox](day.md#sort-the-inbox).
 

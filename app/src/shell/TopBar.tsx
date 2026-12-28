@@ -19,12 +19,12 @@ import { usePath } from "./path";
 import { GlobalActions } from "./GlobalActions";
 import { NewTabButton } from "./NewTab";
 import { Trouble } from "./StatusAway";
-import { ShowSidebar } from "./ShowSidebar";
+import { ShowSidebar } from "./SidebarButton";
 import { StepButton } from "./StepButton";
 
 /** A deck has a row of its own, with the way back in it, so this one is left out there.
- * `alone`: the row of tabs is left out (Settings), so what stands at its end stands here. */
-export function TopBar({ pane, first, alone = false }: { pane: Pane; first: boolean; alone?: boolean }) {
+ * `alone`: the row of tabs is left out (Settings), so what stands at its ends stands here. */
+export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean }) {
   const { id: tab, place } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
   const parts = usePaneBars((s) => s.of[tab]);
@@ -50,9 +50,10 @@ export function TopBar({ pane, first, alone = false }: { pane: Pane; first: bool
     <>
       <PaneBar
         ref={bar}
+        top={alone}
         start={
           <>
-            {first && <ShowSidebar />}
+            {alone && <ShowSidebar />}
             <StepButton pane={pane} way="back" />
             <StepButton pane={pane} way="forward" />
           </>
@@ -61,8 +62,8 @@ export function TopBar({ pane, first, alone = false }: { pane: Pane; first: bool
         middle={parts?.middle}
         aside={
           <>
-            {first && <AutonomousMark />}
-            {first && <Trouble />}
+            {alone && <AutonomousMark />}
+            {alone && <Trouble />}
             {page.aside}
             {board.aside}
             {parts?.aside}
@@ -75,7 +76,7 @@ export function TopBar({ pane, first, alone = false }: { pane: Pane; first: bool
         end={
           alone && (
             <span className="kasten-tabs-end">
-              <NewTabButton />
+              <NewTabButton pane={pane} />
               <GlobalActions />
             </span>
           )

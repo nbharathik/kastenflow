@@ -1,13 +1,18 @@
-// Settings → About: the version, updates, and the open-source licences
+// Settings → About: what is new, the tour, the version, updates, and the open-source licences
 // the app ships (scripts/notices.mjs writes them for builds that are
 // released).
 
 import { useEffect, useState } from "react";
 
-import { appInfo } from "../../../../lib/api";
+import { appInfo, inTauri } from "../../../../lib/api";
+import { said } from "../../../../lib/said";
 import { startupDetail, startupLine, startupMarks } from "../../../../lib/startup-timing";
 import { Button } from "../../../../ui/Button";
 import { Wait } from "../../../../ui/Wait";
+import { openNews } from "../../../updates/news";
+import { useUpdates } from "../../../updates/store";
+import { useWorkspace } from "../../store";
+import { closeSettings } from "./jump";
 import { Group, Row } from "./parts";
 import { Updates } from "./Updates";
 
@@ -46,8 +51,28 @@ export function About() {
     }
   };
 
+  const news = useUpdates((s) => s.news !== undefined);
   return (
     <Group title="About">
+      {inTauri() && (
+        <Row id="about.news">
+          <Button size="sm" tone={news ? "primary" : "secondary"} icon="sparkle" onClick={() => void appInfo().then((info) => info?.releases && openNews(info), said("Could not open what is new"))}>
+            Open
+          </Button>
+        </Row>
+      )}
+      <Row id="about.tour">
+        <Button
+          size="sm"
+          icon="map"
+          onClick={() => {
+            closeSettings();
+            void useWorkspace.getState().takeTour();
+          }}
+        >
+          Start
+        </Button>
+      </Row>
       <Row id="about.version">
         <span className="text-13 text-muted">
           {version ? `Version ${version}${core ? ` · core ${core}` : ""} · MIT licence` : "MIT licence"}

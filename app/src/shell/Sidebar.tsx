@@ -1,15 +1,12 @@
-// The sidebar: search and a new page, the views, the tree of pages, the line
-// that arranges it all, and the foot with the vault's name. Its parts are in
-// shell/sidebar/.
+// The sidebar: its button, search and a new page, the views, the tree of
+// pages, and the foot with the vault's name. Its parts are in shell/sidebar/.
 
 import "./sidebar/sidebar.css";
 
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef } from "react";
 
 import { keyTitle, useKeyLabel } from "../features/shortcuts/store";
 import { useWorkspace } from "../features/workspace/store";
-import { useFlip } from "../lib/flip";
-import { laterPart } from "../lib/later";
 import { useShell } from "../lib/store";
 import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -18,14 +15,11 @@ import { useShowPart } from "./sidebar/show-part";
 import { SideFoot } from "./sidebar/SideFoot";
 import { SideTree } from "./sidebar/SideTree";
 import { ViewList } from "./sidebar/ViewList";
-
-const CustomizePanel = laterPart(() => import("./sidebar/ArrangeSidebar").then((m) => m.CustomizePanel));
+import { HideSidebar } from "./SidebarButton";
 
 export function Sidebar() {
   const paletteKey = useKeyLabel("palette");
   const nav = useRef<HTMLElement>(null);
-  const [arranging, setArranging] = useState(false);
-  const line = useRef<HTMLButtonElement>(null);
   useShowPart(nav);
   // The arrows go on from the views into the tree, and back.
   const enter = useRef<() => void>(null);
@@ -35,6 +29,7 @@ export function Sidebar() {
   return (
     <nav ref={nav} id="sidebar" aria-label="Sidebar" data-peek-closes className="side">
       <div className="side-top">
+        <HideSidebar />
         <button type="button" className="side-search" onClick={() => useShell.getState().setPalette(true)}>
           <Icon name="search" className="size-4" />
           <span className="flex-1">Search</span>
@@ -43,27 +38,8 @@ export function Sidebar() {
         <IconButton icon="compose" label="New page" title={keyTitle("New page", "new-page")} onClick={() => useWorkspace.getState().newPage()} />
       </div>
       <ViewList onBelow={below} />
-      <SideTree
-        onAbove={above}
-        enter={enter}
-        after={(drawn) => <CustomizeLine line={line} open={arranging} drawn={drawn} onPress={() => setArranging((o) => !o)} />}
-      />
+      <SideTree onAbove={above} enter={enter} />
       <SideFoot />
-      {arranging && <CustomizePanel anchor={line} onClose={() => setArranging(false)} />}
     </nav>
-  );
-}
-
-/** The quiet line under the pages. It glides as the rows over it fold. */
-function CustomizeLine({ line, open, drawn, onPress }: { line: RefObject<HTMLButtonElement | null>; open: boolean; drawn: unknown; onPress(): void }) {
-  const box = useRef<HTMLDivElement>(null);
-  useFlip(box, drawn);
-  return (
-    <div ref={box} className="side-customize">
-      <button ref={line} type="button" data-flip="customize" aria-haspopup="dialog" aria-expanded={open} onClick={onPress}>
-        <Icon name="sliders" className="size-4" />
-        Customize sidebar
-      </button>
-    </div>
   );
 }

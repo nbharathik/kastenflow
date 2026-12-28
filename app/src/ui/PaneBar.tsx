@@ -67,6 +67,8 @@ interface Step {
 }
 
 interface PaneBarProps {
+  /** It is the pane's first row, as the tabs are left out: it stands where they would. */
+  top?: boolean;
   /** Before the path: the button that brings the sidebar back, and steps with more to them than a press. */
   start?: ReactNode;
   back?: Step;
@@ -96,7 +98,7 @@ const ICON = 28;
 
 const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
 
-export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ start, back, forward, crumbs, middle, aside, actions: given = [], panel, more = [], moreLabel = "More", end }, ref) {
+export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ top = false, start, back, forward, crumbs, middle, aside, actions: given = [], panel, more = [], moreLabel = "More", end }, ref) {
   const bar = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => bar.current!, []);
   // What matters most is first, and goes last; a quiet one is in "more" anyway.
@@ -184,7 +186,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     );
 
   return (
-    <header ref={bar} className="ui-panebar" data-measuring={measuring || undefined}>
+    <header ref={bar} className={`ui-panebar${top ? " is-top" : ""}`} data-measuring={measuring || undefined}>
       <span data-fixed="" className="ui-panebar-actions">
         {start}
         {back && <IconButton icon="back" label="Back" title={withKeys("Back", back.keys)} disabled={!back.can} onClick={back.onPress} />}

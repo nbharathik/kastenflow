@@ -10,6 +10,11 @@
   background: var(--color-panel);
 }
 
+/* Where the sidebar's own top row has it. */
+.kasten-tabs > .side-button {
+  margin-left: var(--space-2);
+}
+
 .kasten-tab-list {
   display: flex;
   min-width: 0;
@@ -223,21 +228,6 @@
 .kasten-tab-new-more:is(:hover, [aria-expanded="true"]) {
   background: var(--color-hover);
   color: var(--color-ink);
-}
-
-/* What is seldom used waits until the pointer or the keyboard is in the row. Its room is kept. */
-.kasten-tabs [data-quiet]:not([aria-expanded="true"], [aria-pressed="true"]) {
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-standard);
-}
-.kasten-tabs:is(:hover, :has(:focus-visible)) [data-quiet] {
-  opacity: 1;
-  transition-duration: 0s;
-}
-@media (hover: none) {
-  .kasten-tabs [data-quiet] {
-    opacity: 1;
-  }
 }
 
 /* Panes size their pages to their own width: narrow splits get a smaller

@@ -1,5 +1,5 @@
 // What is new in the version that runs: its page among the releases, opened
-// from the notice after an update or from Help, which has a dot until then.
+// from the notice after an update or from About in Settings, which has a dot until then.
 
 import { openUrl, type AppInfo } from "../../lib/api";
 import { said } from "../../lib/said";

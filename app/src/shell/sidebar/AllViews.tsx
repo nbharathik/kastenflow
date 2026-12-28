@@ -41,7 +41,7 @@ function ViewRow({ item, count = 0, pins }: { item: NavItem; count?: number; pin
       facts={count > 0 ? <span title={countWords(item.id, count)}>{count.toLocaleString()}</span> : undefined}
       className={pinned ? "is-pinned" : ""}
       actions={
-        <IconButton icon={pinned ? "pin" : "pin-off"} size="sm" label={says} title={pinned ? "Unpin from the sidebar" : "Pin to the sidebar"} aria-pressed={pinned} onClick={() => (pinned ? pins.unpin(item.id) : pins.pin(item.id))} />
+        <IconButton icon="pin" size="sm" label={says} title={pinned ? "Unpin from the sidebar" : "Pin to the sidebar"} aria-pressed={pinned} onClick={() => (pinned ? pins.unpin(item.id) : pins.pin(item.id))} />
       }
     />
   );

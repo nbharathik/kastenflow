@@ -1,7 +1,8 @@
 // A pane's tabs. They switch on the press, as a browser's do; a middle click
 // or × closes one, dragging puts it elsewhere (tab-drag.ts), a right-click
-// shows the rest. The right-most pane's row ends with the window's own
-// actions.
+// shows the rest. The left-most pane's row begins with the sidebar's button
+// while the sidebar is away, and has what the window needs to say; the
+// right-most one ends with the window's own actions.
 
 import "./tabs.css";
 
@@ -13,7 +14,7 @@ import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window"
 import { useTypedTitle } from "../features/workspace/page/typed-title";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
-import { activeTab, type Pane, type Place, type Tab } from "../features/workspace/tabs";
+import type { Pane, Place, Tab } from "../features/workspace/tabs";
 import { useFlip } from "../lib/flip";
 import { viewById } from "../plugins/contributions";
 import { usePluginsVersion } from "../plugins/registry";
@@ -25,14 +26,12 @@ import { GlobalActions } from "./GlobalActions";
 import type { MenuEntry } from "./menu-types";
 import { NewTabButton } from "./NewTab";
 import { PointMenu } from "./PointMenu";
-import { ShowSidebar } from "./ShowSidebar";
-import { isDeckPlace } from "./sidebar/shown";
+import { ShowSidebar } from "./SidebarButton";
 import { Trouble } from "./StatusAway";
 import { useScrollEdges } from "./scroll-edges";
 import { moveTabBy, openHome, sendTabAcross } from "./tab-actions";
 import { isSettling, pressTab } from "./tab-drag";
 import { useTabFace, type TabFace } from "./tab-face";
-import { TabSets } from "./TabSets";
 
 interface MenuAt {
   tab: Tab;
@@ -46,9 +45,7 @@ export const useTabsHidden = (): boolean => {
   return usePrefs((s) => s.hideOneTab) && single;
 };
 
-/** `first`: the pane at the left, whose row holds what the window has to say while a deck leaves no other row for it. */
 export function TabStrip({ pane, first = false, actions = false }: { pane: Pane; first?: boolean; actions?: boolean }) {
-  const alone = first && isDeckPlace(activeTab(pane).place);
   const inUse = useWorkspace((s) => s.layout.focus === pane.id);
   const faceOf = useTabFace();
   // A plugin that arrives names its own tabs.
@@ -106,7 +103,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
   return (
     // A press on a tab leaves a text box that is open on a slide as it is, for when its tab comes back.
     <div ref={row} className="kasten-tabs" data-pane={pane.id} data-ks-keep-focus="">
-      {alone && <ShowSidebar />}
+      {first && <ShowSidebar />}
       <div
         ref={list}
         role="tablist"
@@ -169,12 +166,11 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
       </div>
       {/* Outside the scrolling tabs, so it stays in reach however many there are. */}
       <div className="kasten-tab-more" data-flip="+">
-        <NewTabButton />
+        <NewTabButton pane={pane} />
       </div>
       <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => openHome()} />
-      {alone && <AutonomousMark />}
-      {alone && <Trouble />}
-      <TabSets pane={pane} />
+      {first && <AutonomousMark />}
+      {first && <Trouble />}
       {actions && <GlobalActions />}
       {menu && <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} />}
     </div>

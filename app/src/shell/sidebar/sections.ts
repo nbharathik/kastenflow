@@ -10,7 +10,7 @@ export type SectionId = "Favourites" | "Recent" | "Projects" | "Studios" | "Page
 export interface SectionInfo {
   id: SectionId;
   icon: IconName;
-  /** What it lists, for the panel that arranges them. */
+  /** What it lists, for Settings, where they are arranged. */
   hint: string;
 }
 
@@ -24,10 +24,14 @@ export const SECTIONS: readonly SectionInfo[] = [
   { id: "Folders", icon: "folder-open", hint: "Your own folders" },
 ];
 
-/** The sections with a page of their own, which their name opens, by its view. The name of the others folds them. */
-export const SECTION_VIEW: Partial<Record<SectionId, { view: string; label: string }>> = {
-  Projects: { view: "projects", label: "All projects" },
-  Pages: { view: "library", label: "Card Library" },
+/** The sections with a page of their own, which their name opens: its view. The name of the others folds them. */
+export const SECTION_VIEW: Partial<Record<SectionId, string>> = { Projects: "projects", Pages: "library" };
+
+/** What the "+" of a section makes; the others have none. */
+export const MAKES: Partial<Record<SectionId, { label: string; command?: string }>> = {
+  Projects: { label: "New project", command: "new-project" },
+  Pages: { label: "New page", command: "new-page" },
+  Studios: { label: "New Studio" },
 };
 
 /** Not shown until asked for. */
