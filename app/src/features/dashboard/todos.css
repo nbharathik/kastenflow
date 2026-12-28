@@ -148,12 +148,13 @@
   align-items: center;
   margin: 0 -4px 2px;
 }
+/* The round mark of the to-dos under it, only lighter: there is nothing to tick yet. */
 .kasten-todo-box {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  border: 1.5px dashed var(--color-line-strong);
-  border-radius: 3px;
+  border: 1.6px solid var(--color-line-strong);
+  border-radius: 50%;
 }
 .kasten-todo-understood {
   flex-basis: 100%;

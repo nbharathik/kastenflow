@@ -117,7 +117,8 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
     const back = place.current;
     if (root) openedFrom(root, back);
     if (takesFocus && root && !root.contains(document.activeElement)) {
-      const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled], [aria-disabled='true']), [tabindex='0']") : null;
+      // A hidden field (the one that takes a file) cannot have it: the focus would stay outside.
+      const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled], [hidden]), button:not([disabled], [aria-disabled='true']), [tabindex='0']") : null;
       (first ?? root).focus({ preventScroll: true });
     }
     return () => {

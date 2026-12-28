@@ -38,4 +38,14 @@ describe("a popup", () => {
     expect(screen.queryByRole("dialog", { name: "Pick one" })).toBeNull();
     expect(document.activeElement).toBe(open);
   });
+
+  it("goes past a field nobody sees, such as the one that takes a file", () => {
+    render(
+      <Popup label="Page cover" onClose={() => {}}>
+        <input type="file" hidden aria-label="Picture" />
+        <button type="button">Upload a picture</button>
+      </Popup>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Upload a picture" }));
+  });
 });

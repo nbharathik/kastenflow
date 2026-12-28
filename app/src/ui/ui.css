@@ -536,10 +536,11 @@
     transition-delay: 120ms;
   }
 
+  /* At once: it says where the keyboard is, and that the edge is held. */
   &:focus-visible::after,
   &.is-dragging::after {
     background: var(--color-accent);
-    transition-delay: 0ms;
+    transition: none;
   }
 
   &:focus-visible {

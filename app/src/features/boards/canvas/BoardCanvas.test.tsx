@@ -63,6 +63,16 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
+it("says its name as the one heading of the view, and none inside a page", async () => {
+  const view = render(<BoardCanvas path={MAIN} />);
+  expect(await view.findAllByRole("heading", { level: 1 })).toHaveLength(1);
+  expect(view.getByRole("heading", { level: 1, name: "Main" })).toBeTruthy();
+  cleanup();
+  const inPage = render(<BoardCanvas path={MAIN} embedded />);
+  await inPage.findByLabelText(/^Whiteboard:/);
+  expect(inPage.queryByRole("heading", { level: 1 })).toBeNull();
+});
+
 /** Opens a board and waits for its canvas. */
 async function open(path = MAIN) {
   const view = render(<BoardCanvas path={path} />);

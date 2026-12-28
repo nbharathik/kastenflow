@@ -9,6 +9,7 @@ import { isDay, nearDay, shortDay, stampDay } from "../../../../lib/dates";
 import { rowName } from "../../../../lib/repeat";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
+import { Tick } from "../../../../ui/Tick";
 import { rowKeys, type ListedTask } from "../../../dashboard/task-rows";
 import { tickTask } from "../../../dashboard/todo-actions";
 import { iconOf, titleOf } from "../../../workspace/names";
@@ -91,7 +92,7 @@ function TaskItem({ task, today, here, current }: { task: ListedTask; today: str
   const day = task.due ? `${late ? "Late · " : ""}${nearDay(task.due, today)}${task.at ? ` ${task.at}` : ""}` : "";
   return (
     <li className={`kasten-w-item${task.done ? " is-done" : ""}`}>
-      <input type="checkbox" tabIndex={-1} checked={task.done} aria-label={`Done: ${words}`} onChange={() => void tickTask(task)} />
+      <Tick tabIndex={-1} checked={task.done} aria-label={`Done: ${words}`} onChange={() => void tickTask(task)} />
       <button type="button" className="kasten-w-item-main" tabIndex={current ? 0 : -1} aria-keyshortcuts="Space" title={`Open ${page}`} {...opens(task.path)}>
         <span className="kasten-w-item-text">{words || "Empty to-do"}</span>
         {day && (

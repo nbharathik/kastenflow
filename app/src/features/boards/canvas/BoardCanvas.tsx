@@ -67,6 +67,7 @@ export function BoardView({ board, embedded = false }: { board: BoardController;
   // The panel is the pane's: a board in a peek has none.
   const peeked = useTabId() === PEEK_TAB;
   const listed = useShell((s) => !embedded && !peeked && s.panels.includes(pane));
+  const title = useBoards((s) => boardTitle(s.list, board.path));
   return (
     <BoardContext.Provider value={board}>
       {embedded ? (
@@ -76,6 +77,8 @@ export function BoardView({ board, embedded = false }: { board: BoardController;
       ) : (
         <div className="flex h-full min-h-0">
           <div className="relative min-w-0 flex-1">
+            {/* The row above shows it; as a heading it is for whoever listens. */}
+            <h1 className="sr-only">{title}</h1>
             <ReactFlowProvider>
               <Canvas />
             </ReactFlowProvider>

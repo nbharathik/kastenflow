@@ -841,7 +841,7 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 
 ## When something in a vault is damaged
 
-A vault opens even when a part of it cannot be used. The app then works without that part, says so in the status bar, and offers the way out in Settings → Vault health. Nothing is deleted on the way.
+A vault opens even when a part of it cannot be used. The app then works without that part, says so at the top of the window (or in the status bar, where that is shown), and offers the way out in Settings → Vault health. Nothing is deleted on the way.
 
 - **The history.** A `.git` that cannot be used stays as it is until you choose: start a new history, or bring it back from the backup repository or a backup file. The damaged folder is moved to `.git-damaged-<time>` in the vault first, and never deleted. Small damage (git's own list of files, its settings, the name of the newest entry) is mended by itself, and the damaged file is kept beside the new one.
 - **A part of the history.** A version, or a list of a folder, that was emptied or cut short is written again from the file or from git's own list, before the next entry, and the damaged one is kept in `.git/damaged-objects/`. A version that no file holds any more is lost; the app says which one, and history goes on. When an entry itself is lost, History shows the ones after it, and the check names what is missing. When a backup cannot take what is damaged, new versions are kept on this computer only, and Vault health offers the ways back.
