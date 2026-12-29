@@ -9,7 +9,11 @@ configure({ asyncUtilTimeout: 10_000 });
 // jsdom lacks layout APIs that editor UI plugins (menus, tooltips, drag
 // handles) call on creation. Parsing and serializing never depend on them.
 
-import { expect } from "vitest";
+import { afterAll, expect, vi } from "vitest";
+
+// Some modules start loading another one by themselves, as the window does with the browser's example vault. A file
+// whose tests end sooner waits for it here: what still loads once its page is gone fails the whole run.
+afterAll(() => vi.dynamicImportSettled());
 
 // What is only read out to a screen reader (lib/say.ts) is not what a test
 // means by a text on the screen: a notice shows its words and says them.
