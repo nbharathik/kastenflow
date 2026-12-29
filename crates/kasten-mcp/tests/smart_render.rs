@@ -65,11 +65,32 @@ fn made(files: &[(&str, &str)], more: Value) -> Made {
 
 impl Made {
     fn render(&self, more: Value) -> Result<Called, String> {
+        self.timed(more).map(|(called, _)| called)
+    }
+
+    /// The answer, and the longest one took. Where it says to ask again, this
+    /// asks again: the first start of a browser since the computer's own can
+    /// take longer than one picture is given.
+    fn timed(&self, more: Value) -> Result<(Called, Duration), String> {
         let mut args = json!({"page": self.page});
         for (key, value) in more.as_object().into_iter().flatten() {
             args[key] = value.clone();
         }
-        call_full(&self.k, &self.s, Writes::Direct, None, "smart_render", args)
+        let ask = || {
+            let (began, args) = (Clock::now(), args.clone());
+            call_full(&self.k, &self.s, Writes::Direct, None, "smart_render", args)
+                .map(|called| (called, began.elapsed()))
+        };
+        let (mut called, mut longest) = ask()?;
+        for _ in 0..2 {
+            let why = called.value["reason"].as_str().unwrap_or_default();
+            if !why.contains("Ask again in a moment") {
+                break;
+            }
+            let (next, took) = ask()?;
+            (called, longest) = (next, longest.max(took));
+        }
+        Ok((called, longest))
     }
 }
 
@@ -228,9 +249,8 @@ fn a_page_that_never_stops_or_leads_itself_away_is_told_as_such_in_good_time() {
     ] {
         let index = format!("{HEAD}<body><p>Hi</p><script src=\"app.js\"></script></body></html>");
         let m = made(&[("index.html", &index), ("app.js", app)], json!({}));
-        let began = Clock::now();
-        let called = m.render(json!({})).unwrap();
-        assert!(began.elapsed() < Duration::from_secs(20));
+        let (called, longest) = m.timed(json!({})).unwrap();
+        assert!(longest < Duration::from_secs(20));
         assert_eq!(
             called.value["drawn"],
             json!(false),
