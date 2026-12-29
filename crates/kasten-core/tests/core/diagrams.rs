@@ -523,7 +523,7 @@ fn renaming_takes_both_files_along_and_keeps_every_embed_and_card_pointing_at_th
     .unwrap();
     fs::write(
         t.vault.root().join("library/embeds.md"),
-        "# Embeds\n\n![[Login-flow.drawio]]\n\nSee [[library/Login-flow.drawio|the flow]] and [[Login-flow.drawio#x]].\n\nNot [[Login flow.md]] nor `[[Login-flow.drawio]]` in code.\n",
+        "# Embeds\n\n![[Login-flow.drawio]]\n\nSee [[library/Login-flow.drawio|the flow]] and [[Login-flow.drawio#x]].\n\n![[Login-flow.drawio.svg]] [[library/Login-flow.drawio.svg|picture]]\n\nNot [[Login flow.md]] nor `[[Login-flow.drawio]]` in code.\n",
     )
     .unwrap();
     let board = k.create_board(&Actor::Human, "Map", None, NOW).unwrap();
@@ -557,7 +557,7 @@ fn renaming_takes_both_files_along_and_keeps_every_embed_and_card_pointing_at_th
     assert_eq!(k.diagram(&moved.path).unwrap().preview, Preview::Fresh);
     assert_eq!(
         text_of(&t, "library/embeds.md"),
-        "# Embeds\n\n![[Sign-in.drawio]]\n\nSee [[library/Sign-in.drawio|the flow]] and [[Sign-in.drawio#x]].\n\nNot [[Login flow.md]] nor `[[Login-flow.drawio]]` in code.\n"
+        "# Embeds\n\n![[Sign-in.drawio]]\n\nSee [[library/Sign-in.drawio|the flow]] and [[Sign-in.drawio#x]].\n\n![[Sign-in.drawio.svg]] [[library/Sign-in.drawio.svg|picture]]\n\nNot [[Login flow.md]] nor `[[Login-flow.drawio]]` in code.\n"
     );
     let card = k
         .board(&board)

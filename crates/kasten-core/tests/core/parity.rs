@@ -136,7 +136,17 @@ fn set_note_meta_sets_a_header_key_and_refuses_the_lock_the_title_and_bad_values
     assert!(why.contains("person only"), "{why}");
     assert!(refused(&k, &s, &set("title", Some("X"))).contains("rename_note"));
     assert!(refused(&k, &s, &set("font", Some("comic"))).contains("serif"));
-    assert!(refused(&k, &s, &set("opens", Some("tab"))).contains("icon, cover"));
+    assert!(refused(&k, &s, &set("parent", Some("tab"))).contains("icon, cover"));
+    done(k.agent_run(&s, &set("opens", Some("tab")), NOW).unwrap());
+    assert_eq!(
+        k.read(&p.meta.path).unwrap().meta.opens.as_deref(),
+        Some("tab")
+    );
+    let why = refused(&k, &s, &set("opens", Some("window")));
+    assert!(
+        why.contains("one of: here, tab, right, peek-side, peek-center, stack"),
+        "{why}"
+    );
     lock(&k, &p.meta.path);
     assert!(refused(&k, &s, &set("icon", Some("📗"))).contains("locked"));
 }
@@ -284,6 +294,29 @@ fn set_task_changes_one_check_box_and_refuses_a_stale_hash_and_a_line_that_is_no
 }
 
 #[test]
+fn the_to_dos_of_a_note_are_read_from_its_file_in_the_words_the_lists_show() {
+    let (t, k, _s) = open();
+    let note = with_tasks(&k);
+    let path = &note.meta.path;
+    let mut listed = k.tasks().unwrap();
+    listed.retain(|r| &r.path == path);
+    assert_eq!(k.note_tasks(path).unwrap().tasks, listed);
+
+    // Written outside the app a moment ago: the index does not know it yet.
+    let body = kasten_core::frontmatter::split(&note.text).body;
+    let text = note.text.replacen(
+        body,
+        &format!("- [ ] **First** of [[Plans|all]]\n{body}"),
+        1,
+    );
+    std::fs::write(t.vault.root().join(path), text).unwrap();
+    let now = k.note_tasks(path).unwrap();
+    assert_eq!(now.tasks.len(), listed.len() + 1);
+    assert_eq!(now.tasks[0].text, "First of all");
+    assert_eq!(now.note.hash, k.read(path).unwrap().hash);
+}
+
+#[test]
 fn set_task_waits_in_review_and_a_proposal_gone_stale_is_refused_when_accepted() {
     let (_t, k, s) = open();
     let note = with_tasks(&k);
@@ -321,6 +354,7 @@ fn comments_are_added_resolved_and_refused_on_a_locked_page() {
         path: p.meta.path.clone(),
         anchor: anchor(),
         text: text.into(),
+        reply_to: None,
     };
     let told = done(
         k.agent_run(&s, &add("Check the second claim"), NOW)
@@ -355,6 +389,7 @@ fn a_comment_waits_in_review_and_is_signed_by_the_agent_when_accepted() {
         path: p.meta.path.clone(),
         anchor: anchor(),
         text: "Look here".into(),
+        reply_to: None,
     };
     let id = pending(k.agent_run(&s, &op, NOW).unwrap());
     assert!(k.comments(&p.meta.path).unwrap().is_empty());

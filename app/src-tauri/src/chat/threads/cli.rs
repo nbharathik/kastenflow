@@ -11,9 +11,9 @@ use std::sync::Arc;
 use kasten_core::{Instant, Kasten};
 
 use super::cli_run::{Job, failed, run_blocking};
-use super::launch::queued_event;
-use super::send::{Work, compose};
-use super::{AdoptReason, Chats, Settled, day, repair};
+use super::launch::{Guard, hidden_event, queued_event};
+use super::send::{Work, compose, left_out, may_go};
+use super::{AdoptReason, Chats, Kept, Settled, day, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::cli::drive::Limits;
 use crate::chat::cli::resolve::Found;
@@ -23,7 +23,7 @@ use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Reply, Stop};
 use crate::chat::prompt;
 use crate::chat::turn::Ending;
-use crate::chat::{ChatRequest, ChatTurn};
+use crate::chat::{ChatRequest, ChatTurn, WriteMode};
 
 /// What a CLI turn needs besides the thread.
 #[derive(Clone)]
@@ -40,30 +40,12 @@ pub struct Setup {
     pub limits: Limits,
 }
 
-/// Ends a turn dropped half way, as a model's turn is.
-struct Guard {
-    chats: Chats,
-    events: Arc<dyn Events>,
-    chat: String,
-    turn: String,
-    armed: bool,
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        if self.armed {
-            self.chats.abort(&self.chat, &self.turn);
-            let mut event = ChatEvent::new(&self.chat, &self.turn, EventKind::Error);
-            event.error = Some("The chat stopped unexpectedly".to_owned());
-            self.events.emit(event);
-        }
-    }
-}
-
-/// The words the CLI is sent for a message: the person's, with the context
-/// they attached before them.
-fn words(message: &Message) -> String {
-    message.user_text().unwrap_or_default().to_owned()
+/// The pages and files the chips of a message name.
+fn named(request: &ChatRequest) -> Vec<String> {
+    let passages = request.context.iter().filter_map(|c| c.selection.as_ref());
+    let passages = passages.map(|s| s.source.path.clone());
+    let refs = request.context.iter().flat_map(|c| c.refs.iter().cloned());
+    refs.chain(passages).collect()
 }
 
 /// A coding agent reads text only: the pictures are left out of what it is sent, and each is named in the message as one that was
@@ -107,6 +89,7 @@ pub fn send_cli(
     if !kasten.has_history() {
         return Err("This vault keeps no history, so the chat's changes could not be undone. Turn on history in Settings first.".to_owned());
     }
+    may_go(&kasten, &request)?;
     // Text the person attached goes with the message; pictures are not sent to the CLI, and the message says so.
     let attached = match chats.files() {
         Some(files) => text_only(files.resolve(&request.attachments)),
@@ -140,11 +123,17 @@ pub fn send_cli(
             text: request.text.clone(),
             message,
         };
+        let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
+        chats.refer_to(&chat, &ids);
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
-                let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
-                chats.refer_to(&chat, &ids);
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
+                hidden_event(
+                    events.as_ref(),
+                    &chat,
+                    &waiting.turn,
+                    &left_out(&kasten, &request),
+                );
                 let answer = ChatTurn {
                     chat,
                     session: waiting.session,
@@ -156,7 +145,11 @@ pub fn send_cli(
             Err(queued) => ready = Some(queued.message),
         }
     }
-    let begun = chats.begin_on(&chat, Instant::now(), &today, prompt::system)?;
+    let attached_now = named(&request);
+    let blocks = request.blocks;
+    let begun = chats.begin_on(&chat, Instant::now(), &today, Some(blocks), |day| {
+        prompt::system(&kasten, day, blocks)
+    })?;
     let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
     chats.started(&chat, &request, &ids);
     let answer = ChatTurn {
@@ -171,15 +164,52 @@ pub fn send_cli(
         chat: chat.clone(),
         turn: begun.turn.clone(),
         armed: true,
+        before: None,
     };
     let chats = chats.clone();
+    let look = request.writes == WriteMode::Look;
     let work = async move {
         let mut guard = guard;
+        let mut messages = begun.messages;
+        repair(&mut messages);
+        let before = messages.len();
+        let (message, hidden) = match ready {
+            Some(message) => (message, Vec::new()),
+            None => {
+                let (reader, session) = (Arc::clone(&kasten), begun.session.clone());
+                tokio::task::spawn_blocking(move || {
+                    let message = compose(&reader, &session, &request, &attached);
+                    (message, left_out(&reader, &request))
+                })
+                .await
+                .unwrap_or_else(|err| {
+                    let said = format!("(The attached context could not be read: {err})");
+                    (Message::User(said), Vec::new())
+                })
+            }
+        };
+        hidden_event(events.as_ref(), &chat, &begun.turn, &hidden);
+        let mut said = vec![message.clone()];
+        messages.push(message);
+        // Kept before the agent is asked, as a model's turn is.
+        guard.before = Some(before);
+        chats.checkpoint(&chat, &begun.turn, &messages, &begun.plan);
+        let kept = |messages: &[Message], unanswered: bool| Kept {
+            session: &begun.session,
+            messages: messages.to_vec(),
+            plan: begun.plan.clone(),
+            unanswered,
+        };
         let Some(_place) = chats
             .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
             .await
         else {
-            let _ = chats.settle(&chat, &begun.turn, None, &Ending::Done { stopped: true });
+            let _ = chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept(&messages, true)),
+                &Ending::Done { stopped: true },
+            );
             guard.armed = false;
             let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
             event.stopped = Some(true);
@@ -187,22 +217,6 @@ pub fn send_cli(
             chats.persist(&chat);
             return;
         };
-        let mut messages = begun.messages;
-        repair(&mut messages);
-        let before = messages.len();
-        let message = match ready {
-            Some(message) => message,
-            None => {
-                let (reader, session) = (Arc::clone(&kasten), begun.session.clone());
-                tokio::task::spawn_blocking(move || compose(&reader, &session, &request, &attached))
-                    .await
-                    .unwrap_or_else(|err| {
-                        Message::User(format!("(The attached context could not be read: {err})"))
-                    })
-            }
-        };
-        let mut text = words(&message);
-        messages.push(message);
         let ending = loop {
             let job = Job {
                 setup: setup.clone(),
@@ -210,12 +224,23 @@ pub fn send_cli(
                 events: Arc::clone(&events),
                 chat: chat.clone(),
                 turn: begun.turn.clone(),
+                session: begun.session.id.clone(),
                 cancel: Arc::clone(&begun.cancel),
-                text: text.clone(),
+                said: said.clone(),
+                before: messages[..messages.len() - said.len()].to_vec(),
+                screen: chats.screen(&chat),
+                attached: attached_now.clone(),
+                look,
+                blocks,
             };
             let outcome = tokio::task::spawn_blocking(move || run_blocking(job))
                 .await
                 .unwrap_or_else(|err| failed(format!("The agent stopped unexpectedly: {err}")));
+            if let Some(used) = outcome.used {
+                let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Used);
+                event.used = Some(chats.add_used(&chat, used));
+                events.emit(event);
+            }
             let answered = !outcome.text.trim().is_empty();
             if answered {
                 messages.push(Message::Assistant(Reply {
@@ -225,22 +250,26 @@ pub fn send_cli(
                     blocks: None,
                     items: None,
                 }));
-            } else if matches!(outcome.ending, Ending::Error { .. }) && messages.len() == before + 1
-            {
-                // Nothing came back: the message leaves no trace, so it can be sent again.
-                messages.truncate(before);
             }
-            let kept = Some((&begun.session, messages.clone(), begun.plan.clone()));
-            match chats.settle(&chat, &begun.turn, kept, &outcome.ending) {
+            // Nothing came back: the message leaves no trace, so it can be sent again.
+            let unanswered = !answered
+                && matches!(outcome.ending, Ending::Error { .. })
+                && messages.len() == before + 1;
+            match chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept(&messages, unanswered)),
+                &outcome.ending,
+            ) {
                 Settled::Over => break outcome.ending,
                 Settled::More(waiting) => {
-                    let mut said = Vec::new();
+                    said.clear();
                     for queued in waiting {
                         queued_event(events.as_ref(), &chat, &begun.turn, &queued.text, true);
-                        said.push(words(&queued.message));
+                        said.push(queued.message.clone());
                         messages.push(queued.message);
                     }
-                    text = said.join("\n\n");
+                    chats.checkpoint(&chat, &begun.turn, &messages, &begun.plan);
                 }
             }
         };
@@ -248,7 +277,12 @@ pub fn send_cli(
         let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
         match ending {
             Ending::Done { stopped } => event.stopped = Some(stopped),
-            Ending::Error { message, kind } => {
+            Ending::Error {
+                message,
+                detail,
+                kind,
+            } => {
+                event.error_detail = detail;
                 event.kind = EventKind::Error;
                 event.error = Some(message);
                 event.error_kind = Some(kind);

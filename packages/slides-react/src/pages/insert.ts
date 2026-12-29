@@ -19,6 +19,7 @@ import type { HostPage, HostPageText, SlidesHost } from "../editor/host.ts";
 import { insertPlaced } from "../editor/insert-composite.ts";
 import { CLICK_SIZE } from "../editor/shapes.ts";
 import type { EditorSession } from "../editor/session/session.ts";
+import { blockNow, changedByHand, isBlock, updateOperations } from "../editor/from-page/update.ts";
 import { makePageLink } from "./links.ts";
 
 /** The four ways a page goes on a slide. "slides" is contents again, cut at its headings into a slide each. */
@@ -43,13 +44,13 @@ export class PageError extends Error {}
 const SIZE_LIMIT = 40;
 
 /** A page as the host reads it now, with the Markdown cut down to the page's body. */
-export async function readBody(host: SlidesHost, path: string): Promise<(HostPageText & { body: string }) | undefined> {
+export async function readBody(host: Pick<SlidesHost, "readPage">, path: string): Promise<(HostPageText & { body: string }) | undefined> {
   const text = await host.readPage?.(path);
   return text ? { ...text, body: pageBody(text.markdown) } : undefined;
 }
 
 /** The words of one section of a page (found by its heading, as written or without marks), or of the whole page when none is named. */
-export async function readPart(host: SlidesHost, path: string, section: string | null | undefined): Promise<{ page: HostPageText; markdown: string }> {
+export async function readPart(host: Pick<SlidesHost, "readPage">, path: string, section: string | null | undefined): Promise<{ page: HostPageText; markdown: string }> {
   const page = await readBody(host, path);
   if (!page) throw new PageError("That page could not be found. It may have been moved or deleted.");
   if (!section) return { page, markdown: page.body };
@@ -76,7 +77,7 @@ export async function sectionsOf(host: SlidesHost, path: string): Promise<Sectio
 }
 
 /** The pictures a page names, by the path the page writes them with, and their size in pixels where the host knows it: so they keep their shape. */
-export async function picturesOf(host: SlidesHost, markdown: string): Promise<Record<string, [number, number]>> {
+export async function picturesOf(host: Pick<SlidesHost, "assetInfo">, markdown: string): Promise<Record<string, [number, number]>> {
   const sizes: Record<string, [number, number]> = {};
   const sources = [...new Set(pageBlocks(markdown).flatMap((block) => (block.type === "image" ? [block.src] : [])))].slice(0, SIZE_LIMIT);
   await Promise.all(
@@ -121,7 +122,7 @@ export async function insertPage(session: EditorSession, choice: PageChoice): Pr
       design: { ...PAGE_DESIGN },
       source: sourceOf(info, "embed", { markdown, hash: pageFingerprint(markdown), ...(choice.sync ? { sync: true } : {}) }),
     } as unknown as Element;
-    return insertPlaced(session, element, embedSize(true));
+    return insertPlaced(session, element, embedSize(true), { slots: "block" });
   }
   const sizes = await picturesOf(host, markdown);
   if (mode === "slides") {
@@ -139,6 +140,16 @@ export async function insertPage(session: EditorSession, choice: PageChoice): Pr
   session.setTool("select");
   session.select([done.output.id]);
   return done.output.id;
+}
+
+/** The box of a link's words: as wide as they are likely to run on one line, and as tall as their lines where the slide is too narrow for that. */
+function linkSize(session: EditorSession, words: string): { w: number; h: number } {
+  const { size = 20 } = session.deck.theme.textStyles.body ?? {};
+  const type = (size * 96) / 72;
+  const widest = session.deck.size.w - 128;
+  const long = words.length * type * 0.52 + 24;
+  const w = Math.min(Math.max(Math.ceil(long), CLICK_SIZE.text.w), widest);
+  return { w, h: Math.max(Math.ceil(Math.ceil(long / widest) * type * 1.3 + 16), CLICK_SIZE.text.h) };
 }
 
 /** A link to a page (or to a section of one) as words on the slide, or as a card. */
@@ -163,16 +174,16 @@ function insertLink(session: EditorSession, page: HostPage, section: string | nu
     name: `Link: ${page.title}`,
     source,
   } as unknown as Element;
-  return insertPlaced(session, element, CLICK_SIZE.text);
+  return insertPlaced(session, element, linkSize(session, words));
 }
 
 /** What an element says about the page it came from, when it came from one. */
 export const sourceOfElement = (element: Element | undefined): PageSource | null => element?.source ?? null;
 
-/** Whether an element was made from a page in a way that "Update from page" can make again (its contents, a section, or an embedded page). */
+/** Whether an element was made from a page in a way that "Update from page" can make again (its contents, a section, some blocks, or an embedded page). */
 export const updatable = (element: Element | undefined): boolean => {
   const kind = element?.source?.kind;
-  return kind === "contents" || kind === "section" || kind === "embed";
+  return kind === "contents" || kind === "section" || kind === "embed" || isBlock(element);
 };
 
 /** How an element that came from a page stands with it. */
@@ -183,6 +194,10 @@ export async function standingOf(host: SlidesHost, element: Element): Promise<St
   const source = element.source;
   if (!source || !updatable(element)) return "current";
   try {
+    if (isBlock(element)) {
+      const now = await blockNow({ host }, element);
+      return now === null || now.state === "missing" ? "missing" : now.state === "same" ? "current" : "changed";
+    }
     const { markdown } = await readPart(host, source.page, source.section ?? null);
     return source.hash && source.hash === pageFingerprint(markdown) ? "current" : "changed";
   } catch {
@@ -213,6 +228,17 @@ export async function updateFromPages(session: EditorSession, ids?: readonly str
   for (const { slide, element } of jobs) {
     const source = element.source as PageSource;
     try {
+      if (isBlock(element)) {
+        const now = await blockNow(session, element);
+        if (now === null || now.state === "missing") result.missing += 1;
+        else if (now.state === "same") result.same += 1;
+        else if (await changedByHand(session, slide, element)) result.edited = (result.edited ?? 0) + 1;
+        else {
+          operations.push(...(await updateOperations(session, slide, element.id, now)));
+          result.updated += 1;
+        }
+        continue;
+      }
       const { page, markdown } = await readPart(host, source.page, source.section ?? null);
       if (source.hash === pageFingerprint(markdown) && (element.type !== "embed" || source.markdown === markdown)) {
         result.same += 1;

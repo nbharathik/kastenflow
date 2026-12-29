@@ -35,17 +35,21 @@ const refresh = vi.fn(async () => {});
 let reads: Digest[];
 let undoSession: (id: string) => Promise<Undone>;
 let activityDigest: ReturnType<typeof vi.fn>;
+let trusted: Record<string, number>;
+const stopTrusting = vi.fn(async (id: string) => void delete trusted[id]);
 
 function useClient(first: Digest[]) {
   reads = [...first];
   activityDigest = vi.fn(async () => (reads.length > 1 ? reads.shift()! : reads[0]!));
-  const client = { activityDigest, undoSession: (id: string) => undoSession(id) } as unknown as VaultClient;
+  const client = { activityDigest, undoSession: (id: string) => undoSession(id), untrustSession: stopTrusting, trustedSessions: async () => ({ ...trusted }) } as unknown as VaultClient;
   useWorkspace.setState({ client, notes: [{ path: "library/plan.md", title: "The plan" }] as never, ...derive(initialLayout()), go, toast, refresh });
 }
 
 beforeEach(() => {
   go.mockClear();
   toast.mockClear();
+  stopTrusting.mockClear();
+  trusted = {};
   undoSession = async () => ({ reverted: ["a", "b", "c"], conflict: null });
 });
 afterEach(cleanup);
@@ -89,6 +93,20 @@ describe("Home's Agents today", () => {
     expect(screen.queryByRole("button", { name: /^Undo everything/ })).toBeNull();
   });
 
+  it("says until when a session is trusted, and stops it for that one alone", async () => {
+    trusted = { S1: Date.now() + 3_600_000, S5: Date.now() + 3_600_000 };
+    useClient([digest(["S1", "S2", "S3", "S4", "S5"].map((id) => session({ id, client: `agent-${id}` })))]);
+    render(<AgentsToday />);
+    const card = await screen.findByRole("region", { name: "Agents today" });
+    const stop = await within(card).findByRole("button", { name: "Stop trusting agent-S1" });
+    expect(within(card).getAllByRole("button", { name: /^Stop trusting/ })).toHaveLength(1);
+    expect(within(card).getAllByText(/Trusted until/)).toHaveLength(2);
+    fireEvent.click(stop);
+    await waitFor(() => expect(within(card).queryByRole("button", { name: /^Stop trusting/ })).toBeNull());
+    expect(stopTrusting).toHaveBeenCalledWith("S1");
+    expect(within(card).getAllByText(/Trusted until/)).toHaveLength(1);
+  });
+
   it("says where an undo stopped and offers History", async () => {
     useClient([digest([session()])]);
     undoSession = async () => ({ reverted: [], conflict: { commit: "x", summary: "append: Plan", path: "library/plan.md", detail: "It was edited on the same lines" } });
@@ -112,7 +130,7 @@ describe("Home's Agents today", () => {
     useClient([digest([session({ id: "A", client: "agent-a" }), session({ id: "B", client: "agent-b", proposalsWaiting: 1 }), session({ id: "C", client: "agent-c", proposalsWaiting: 3 })])]);
     render(<AgentsToday />);
     const card = await screen.findByRole("region", { name: "Agents today" });
-    await within(card).findByText("3 agents · 9 changes · 4 waiting for you");
+    await within(card).findByText("3 agents, 9 changes, 4 waiting for you");
     const order = within(card)
       .getAllByRole("button", { name: /^See .* in History$/ })
       .map((b) => b.getAttribute("aria-label"));

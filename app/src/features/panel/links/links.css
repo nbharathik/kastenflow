@@ -1,90 +1,107 @@
-/* The Links tab: backlinks and unlinked mentions, each with its snippet. */
+/* The panel's links: one list, with quiet filters above it. */
 
-.kasten-side-panel {
-  & .kasten-links {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0 -6px;
-    padding: 0;
-    list-style: none;
-  }
+.kasten-links-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 -8px var(--space-1);
 
-  & .kasten-link {
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
-    border-radius: var(--radius-lg);
-    transition: background-color var(--motion-fast) var(--ease-standard);
+  & > button {
+    height: var(--control-sm);
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    white-space: nowrap;
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-      background: var(--notion-hover);
+      color: var(--color-ink);
+    }
+
+    &:active,
+    &[aria-pressed="true"] {
+      background: var(--color-selected);
+      color: var(--color-ink);
+      transition-duration: 0s;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-inset);
     }
   }
 
-  & .kasten-link-open {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    padding: 6px;
-    border-radius: var(--radius-lg);
-    text-align: left;
+  @media (forced-colors: active) {
+    & > button[aria-pressed="true"] {
+      outline: 1px solid Highlight;
+      outline-offset: -1px;
+    }
+  }
+}
+
+/* The rows' words stand on the panel's margin; their hover reaches past it. */
+.kasten-links-list {
+  margin: 0 -8px;
+
+  /* The title's line, and 16px for the line of context under it. LinkList.tsx knows this height. */
+  & .ui-row.is-two {
+    --row-h: 44px;
   }
 
-  & .kasten-link-title {
-    overflow: hidden;
-    font-size: var(--text-13);
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  & .ui-row-main {
+    gap: 0;
   }
 
-  & .kasten-link-where {
-    color: var(--notion-text-2);
-    font-weight: 400;
+  & .ui-row-line {
+    line-height: 20px;
   }
 
-  & .kasten-link-snippet {
-    display: -webkit-box;
-    overflow: hidden;
-    color: var(--notion-text-2);
+  & .ui-row-mark {
+    width: 16px;
+  }
+
+  /* On the title's line, not between the two. */
+  & .is-two > .ui-row-mark {
+    align-self: flex-start;
+    height: 20px;
+    margin-top: 4px;
+  }
+
+  & .ui-row-detail {
     font-size: var(--text-12);
-    line-height: 1.45;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    line-height: 16px;
 
     & mark {
-      padding: 0 1px;
-      border-radius: var(--radius-xs);
-      background: var(--notion-yellow-bg);
-      color: inherit;
+      background: none;
+      color: var(--color-ink);
+      font-weight: 500;
     }
   }
 
-  & .kasten-link-it {
-    margin: 6px 6px 0 0;
-  }
+  & .ui-row-actions {
+    margin-right: -4px;
 
-  & .kasten-link-badge {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--notion-hover);
-    color: var(--notion-text-2);
-    font-size: var(--text-11);
-    font-weight: 500;
-    vertical-align: 1px;
+    & .ui-btn {
+      font-size: var(--text-12);
+    }
   }
+}
 
-  /* A link that finds no page. */
-  & .kasten-link.is-broken .kasten-link-title {
-    color: var(--color-muted);
-  }
+.kasten-links-more {
+  margin-left: -8px;
+}
 
-  & .kasten-link-broken-count {
-    color: var(--color-danger);
-    font-weight: 400;
-  }
+/* The small graph keeps its room while its code loads. */
+.kasten-links-graph {
+  height: 260px;
+  margin-bottom: var(--space-2);
+}
+
+.kasten-links-line {
+  margin: 0 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-13);
 }

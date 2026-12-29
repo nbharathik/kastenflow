@@ -1,0 +1,122 @@
+[
+ {
+  "title": "October 2nd, 2026",
+  "create-time": 1790899200000,
+  "edit-time": 1790935200000,
+  "children": [
+   {
+    "string": "Finished the first draft of [[Thesis/Chapter 1]]. #writing #[[slow living]]",
+    "uid": "dayBlock1",
+    "create-time": 1790899200000
+   },
+   {
+    "string": "{{[[TODO]]}} Send it to Ben by [[October 5th, 2026]]",
+    "uid": "dayBlock2"
+   },
+   {
+    "string": "{{[[DONE]]}} Print it",
+    "uid": "dayBlock3"
+   }
+  ]
+ },
+ {
+  "title": "Thesis/Chapter 1",
+  "create-time": 1788000000000,
+  "edit-time": 1790000000000,
+  "children": [
+   {
+    "string": "Status:: draft",
+    "uid": "attrStat1"
+   },
+   {
+    "string": "Words:: 4200",
+    "uid": "attrWord1"
+   },
+   {
+    "string": "Argument",
+    "uid": "headArg01",
+    "heading": 2,
+    "children": [
+     {
+      "string": "Notes work when they are **small** and __linked__.",
+      "uid": "claimOne1",
+      "children": [
+       {
+        "string": "Source:: [[Luhmann]]",
+        "uid": "attrSrc01"
+       },
+       {
+        "string": "![](https://firebasestorage.googleapis.com/v0/b/made-up/o/slip.png?alt=media)",
+        "uid": "picture01"
+       }
+      ]
+     },
+     {
+      "string": "^^Not yet sure^^ about the second part",
+      "uid": "claimTwo2"
+     }
+    ]
+   },
+   {
+    "string": "Steps",
+    "uid": "stepsList",
+    "view-type": "numbered",
+    "children": [
+     {
+      "string": "Read",
+      "uid": "stepRead1"
+     },
+     {
+      "string": "Write",
+      "uid": "stepWrit1"
+     }
+    ]
+   },
+   {
+    "string": "```javascript\nconst a = 1;\nconst b = a;```",
+    "uid": "codeBlock1"
+   }
+  ]
+ },
+ {
+  "title": "Reading",
+  "children": [
+   {
+    "string": "As I wrote: ((claimOne1)) and [so](((claimTwo2)))",
+    "uid": "readRefs1"
+   },
+   {
+    "string": "{{[[embed]]: ((headArg01))}}",
+    "uid": "readEmbed"
+   },
+   {
+    "string": "{{[[query]]: {and: [[TODO]] [[writing]]}}}",
+    "uid": "readQuery"
+   },
+   {
+    "string": "{{[[youtube]]: https://videos.example/watch?v=abc}}",
+    "uid": "readVideo"
+   },
+   {
+    "string": "{{[[kanban]]}}",
+    "uid": "readKanba",
+    "children": [
+     {
+      "string": "To do",
+      "uid": "kanTodo01",
+      "children": [
+       {
+        "string": "Index",
+        "uid": "kanIndex1"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Luhmann",
+  "children": []
+ }
+]

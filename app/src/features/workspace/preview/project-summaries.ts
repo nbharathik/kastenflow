@@ -2,27 +2,29 @@
 // `project_summaries` returns (index/projects.rs), worked out from the notes
 // the preview holds. Pure.
 
-import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
+import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../../lib/vault/types";
 import { PROJECT_HEALTHS, PROJECT_STATUSES, type ProjectSummary, type TaskCounts } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { newestStanding } from "./project-standing";
 import { tasksIn } from "../tasks";
-import { dueAt } from "./day-times";
+import { dayOf } from "../../../lib/dates";
+import { dueAt } from "../../../lib/due";
 
 export interface SummaryInput {
   notes: readonly NoteMeta[];
   /** The text of the note at a path. */
   textOf(path: string): string;
+  /** When the person last changed the file at a path (changed at `modified`); null when they did not. */
+  ownAt(path: string, modified: number): number | null;
   boards: readonly BoardInfo[];
   decks: readonly DeckInfo[];
+  diagrams: readonly DiagramInfo[];
   /** The person's day, `YYYY-MM-DD`. */
   today: string;
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
-const day = (value: unknown): string | null => {
-  const found = text(value);
-  return found && /^\d{4}-\d{2}-\d{2}/.test(found) ? found.slice(0, 10) : null;
-};
+const day = (value: unknown): string | null => dayOf(text(value));
 const has = (tags: readonly string[], tag: string) => tags.some((t) => t.toLowerCase() === tag);
 const counts = (): TaskCounts => ({ open: 0, done: 0, overdue: 0 });
 
@@ -41,7 +43,7 @@ export function healthOf(props: Record<string, unknown>): ProjectSummary["health
 
 export const isArchived = (props: Record<string, unknown>) => props.archived === true || (typeof props.archived === "string" && props.archived.trim().toLowerCase() === "true");
 
-export function summarise({ notes, textOf, boards, decks, today }: SummaryInput): ProjectSummary[] {
+export function summarise({ notes, textOf, ownAt, boards, decks, diagrams, today }: SummaryInput): ProjectSummary[] {
   const byFolder = new Map<string, NoteMeta[]>();
   for (const note of notes) {
     if (note.kind === "template" || !note.project) continue;
@@ -58,7 +60,11 @@ export function summarise({ notes, textOf, boards, decks, today }: SummaryInput)
     const others = inside.filter((n) => n.path !== page.path);
     const props = page.props;
     const archived = isArchived(props);
-    const status = statusOf(props);
+    const paused = statusOf(props) === "Paused";
+    const until = paused ? day(props.paused_until) : null;
+    // Its day has come: it is Active again, and nothing is written.
+    const back = until !== null && until <= today;
+    const status = back ? "Active" : statusOf(props);
     const tasks = counts();
     for (const note of others.filter((n) => has(n.tags, "task"))) {
       const done = text(note.props.status)?.toLowerCase() === "done";
@@ -82,7 +88,21 @@ export function summarise({ notes, textOf, boards, decks, today }: SummaryInput)
     }
     const ownBoards = boards.filter((b) => b.project === folder);
     const ownDecks = decks.filter((d) => d.project === folder);
-    const newest = [...inside].sort((a, b) => b.modified - a.modified)[0];
+    const ownDiagrams = diagrams.filter((d) => d.project === folder);
+    const things = [
+      ...inside.map(({ modified, path, title, kind }) => ({ modified, path, title, kind: kind as string })),
+      ...ownBoards.map(({ modified, path, title }) => ({ modified, path, title, kind: "board" })),
+      ...ownDecks.map(({ modified, path, title }) => ({ modified, path, title, kind: "deck" })),
+      ...ownDiagrams.map(({ modified, path, title }) => ({ modified, path, title, kind: "diagram" })),
+    ];
+    // The first of the newest: a note before a board, a deck and a diagram of the same moment.
+    const newest = things.sort((a, b) => b.modified - a.modified)[0];
+    const mine = things
+      .flatMap((t) => {
+        const at = ownAt(t.path, t.modified);
+        return at === null ? [] : [{ ...t, modified: at }];
+      })
+      .sort((a, b) => b.modified - a.modified)[0];
     const updates = others
       .filter((n) => has(n.tags, "project-update"))
       .map((n) => ({ note: n, date: day(n.props.date) ?? day(n.created) }))
@@ -99,6 +119,8 @@ export function summarise({ notes, textOf, boards, decks, today }: SummaryInput)
       summary: text(props.summary),
       archived,
       status,
+      pausedUntil: back ? null : until,
+      pausedFor: paused && !back ? text(props.paused_for) : null,
       health: healthOf(props),
       nextAction: next?.id ? { id: next.id, path: next.path, title: next.title, done: text(next.props.status)?.toLowerCase() === "done" } : null,
       lastReview: day(props.last_review),
@@ -106,11 +128,14 @@ export function summarise({ notes, textOf, boards, decks, today }: SummaryInput)
       reviewDue: reviewAfter !== null && reviewAfter <= today && status !== "Done" && !archived,
       tasks,
       checklist,
-      latest: newest ? { modified: newest.modified, path: newest.path, title: newest.title, kind: newest.kind } : null,
+      latest: newest ?? null,
+      mine: mine ?? null,
       lastUpdate: updates[0] ? { path: updates[0].note.path, title: updates[0].note.title, date: updates[0].date } : null,
+      standing: newestStanding(splitFrontmatter(textOf(page.path)).body),
       notes: others.length,
       boards: ownBoards.length,
       decks: ownDecks.length,
+      diagrams: ownDiagrams.length,
     });
   }
   return out.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.path.localeCompare(b.path));

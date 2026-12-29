@@ -2,7 +2,7 @@
 // the library), turning an open page into one without touching its text, going
 // back, keeping one as a template, saving a copy, and showing one full screen.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import { usePageLayouts } from "../../workspace/page/page-layout";
@@ -10,11 +10,11 @@ import { useWorkspace } from "../../workspace/store";
 import { exportSmartHtml, newSmartPage, presentingSmart, saveSmartTemplate, togglePresentSmart, turnIntoSmartPage } from "./flows";
 import { forgetSnapshot, record, recorderFor } from "./snapshot";
 import { FakeAuthor } from "./test-support/fake-author";
-import { EXPORT_NEEDS_VIEW } from "./words";
+import { EXPORT_NEEDS_VIEW, KEPT_CODE } from "./words";
 
-const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: ReturnType<typeof vi.fn> }, undo: vi.fn(), fill: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: Mock<() => Promise<void>> }, undo: vi.fn(), fill: vi.fn() }));
 
-vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session }));
+vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session, flushPath: async () => mocks.session?.flush() }));
 vi.mock("../../workspace/reload", () => ({ reloadLists: vi.fn(async () => {}) }));
 vi.mock("../../../lib/fullscreen", () => ({
   fillScreen: async (onLeft: () => void) => {
@@ -106,6 +106,25 @@ describe("turning a page into a smart page", () => {
     expect(toasts[0]).toBe("The page could not be turned into a smart page: index.html is too large");
   });
 
+  it("gives a page drawn as sections its sections back when the folder could not be made, and leaves a smart page smart", async () => {
+    const author = new FakeAuthor();
+    author.turnInto = async () => {
+      throw new Error("index.html is too large");
+    };
+    for (const layout of ["sections", "smart"] as const) {
+      usePageLayouts.setState({ of: new Map([[mocks.session as never, { layout }]]) });
+      expect(await turnIntoSmartPage("library/a.md", "gallery", author)).toBe(false);
+      expect(mocks.session!.editHeader).toHaveBeenLastCalledWith("layout", layout);
+    }
+  });
+
+  it("says that the code the page had is what shows, when the folder was there already", async () => {
+    const author = new FakeAuthor();
+    author.turnInto = async (page) => ({ page, id: "01OLD", title: "Old", files: 0 });
+    expect(await turnIntoSmartPage("library/a.md", "gallery", author)).toBe(true);
+    expect(toasts).toEqual([KEPT_CODE]);
+  });
+
   it("works for a page that is not open too", async () => {
     mocks.session = null;
     const author = new FakeAuthor();
@@ -119,7 +138,7 @@ describe("a template of the person's own", () => {
     const author = new FakeAuthor();
     expect(await saveSmartTemplate("library/a.md", "Reading list", author)).toBe(true);
     expect(author.templates).toEqual([{ page: "library/a.md", name: "Reading list" }]);
-    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Your templates when you start a new smart page.");
+    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Yours when you start a new smart page.");
   });
 
   it("says why it could not be kept", async () => {
@@ -159,7 +178,7 @@ describe("saving a copy as an HTML file", () => {
     expect(saved[0]!.type).toBe("text/html");
     expect(saved[0]!.text).toContain("A note");
     expect(saved[0]!.text).toContain("document.title = 'ok';");
-    expect(saved[0]!.text).not.toMatch(/postMessage/);
+    expect(saved[0]!.text).toContain('sandbox="allow-scripts"');
     expect(toasts[0]).toContain("cannot change anything");
   });
 

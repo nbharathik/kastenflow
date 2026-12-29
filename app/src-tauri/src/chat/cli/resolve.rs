@@ -64,14 +64,14 @@ pub fn shim_refuses(program: &Path, args: &[String]) -> Option<String> {
     let bad = args.iter().find(|a| a.contains(CMD_SPECIAL))?;
     let shown: String = bad.chars().take(40).collect();
     Some(format!(
-        "{} is a batch file, which Windows runs through its command interpreter, and an argument for it (“{shown}”) has a character that interpreter reads as a command. Set the program's own file (the .exe) in Settings, Agents, or remove that argument.",
+        "{} is a batch file, which Windows runs through its command interpreter, and an argument for it (“{shown}”) has a character that interpreter reads as a command. Set the program's own file (the .exe) in Settings, AI agents, or remove that argument.",
         program.display()
     ))
 }
 
 /// The folders to look in, in order: `PATH`'s absolute entries, then where
 /// each CLI's own installer and the usual package managers put it.
-fn folders(places: &Places) -> Vec<PathBuf> {
+pub fn folders(places: &Places) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     if let Some(path) = &places.path {
         out.extend(std::env::split_paths(path).filter(|p| p.is_absolute()));
@@ -99,6 +99,29 @@ fn folders(places: &Places) -> Vec<PathBuf> {
         fresh
     });
     out
+}
+
+/// A program that is no agent: the first of `names` in `PATH`, in the usual
+/// folders, then in the package managers' own and `extra`.
+pub fn find(
+    names: &[&str],
+    extra: &[PathBuf],
+    places: &Places,
+    exists: &dyn Fn(&Path) -> bool,
+) -> Option<Found> {
+    // A windowed app on a Mac is not given the PATH the person's shell has.
+    let usual = ["/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from);
+    let mut all = folders(places);
+    all.extend(usual.into_iter().filter(|_| !places.windows));
+    all.extend(extra.iter().cloned());
+    all.into_iter()
+        .filter(|dir| dir.is_absolute())
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+        .find(|path| exists(path))
+        .map(|path| Found {
+            shim: places.windows && is_shim(&path),
+            path,
+        })
 }
 
 /// Every path the program may be at, best first.
@@ -138,6 +161,19 @@ pub fn resolve_with_command(agent: Agent, command: &str) -> Option<Found> {
         shim: cfg!(windows) && is_shim(&path),
         path,
     })
+}
+
+/// A program the chat does not run, by its file names, looked for in the same places.
+pub fn resolve_named(names: &[&str]) -> Option<Found> {
+    let places = Places::from_env();
+    folders(&places)
+        .into_iter()
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+        .find(|p| p.is_file())
+        .map(|path| Found {
+            shim: places.windows && is_shim(&path),
+            path,
+        })
 }
 
 /// `resolve_with` on this computer's files.

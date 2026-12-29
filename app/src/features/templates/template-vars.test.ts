@@ -9,7 +9,7 @@ const TEMPLATE = "{{weekday}} {{date}} at {{time}}, {{week}}, {{month}} {{year}}
 describe("template variables", () => {
   it("fill the weekday, week, month, year and time", () => {
     expect(fillTemplate(TEMPLATE, "Plan {{date}}", "2026-09-28T14:05", "")).toBe("Monday 2026-09-28 at 14:05, 2026-W40, September 2026: Plan {{date}}");
-    expect(fillTemplate("{{time}}", "", "2026-09-24", "", new Date("2026-09-24T08:00:00Z"))).toBe("08:00 UTC");
+    expect(fillTemplate("{{time}}", "", "2026-09-24", "", new Date(2026, 8, 24, 8, 0))).toBe("08:00");
   });
 
   it("count ISO weeks across the new year, as the core does", () => {

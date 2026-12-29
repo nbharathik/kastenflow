@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use kasten_core::Instant;
-use kasten_core::assets::{AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset};
+use kasten_core::assets::{AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset, TableFile};
+use kasten_core::{Instant, TrashedAssets};
 use tauri::State;
 use tauri::ipc::{InvokeBody, Request, Response};
 
@@ -104,11 +104,41 @@ pub fn assets_usage(state: State<'_, OpenVault>) -> Result<BTreeMap<String, Asse
     state.run(|k| k.assets_usage())
 }
 
+/// The CSV files in `assets/`, the last changed first.
+#[tauri::command(async)]
+pub fn asset_tables(state: State<'_, OpenVault>) -> Result<Vec<TableFile>, String> {
+    state.run(|k| Ok(k.asset_tables()))
+}
+
+/// The text of a CSV file in `assets/`.
+#[tauri::command(async)]
+pub fn asset_table(state: State<'_, OpenVault>, path: String) -> Result<String, String> {
+    state.run(|k| k.asset_table(&path))
+}
+
 /// The bytes of a picture kept in `assets/`, for a slide export to pack.
 /// They travel as the response's raw body.
 #[tauri::command(async)]
 pub fn read_asset(state: State<'_, OpenVault>, path: String) -> Result<Response, String> {
     state.run(|k| k.read_asset(&path)).map(Response::new)
+}
+
+/// Moves files of assets/ that nothing uses to the trash, as one change; those still in use stay and are named.
+#[tauri::command(async)]
+pub fn trash_assets(
+    state: State<'_, OpenVault>,
+    paths: Vec<String>,
+) -> Result<TrashedAssets, String> {
+    state.run(|k| k.trash_assets(&HUMAN, &paths, Instant::now()))
+}
+
+/// Brings trashed files of assets/ back, as one change; where they are now.
+#[tauri::command(async)]
+pub fn restore_assets(
+    state: State<'_, OpenVault>,
+    trashed: Vec<String>,
+) -> Result<Vec<String>, String> {
+    state.run(|k| k.restore_assets(&HUMAN, &trashed))
 }
 
 /// `%XX` escapes turned back into bytes, read as UTF-8; None when an escape

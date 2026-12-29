@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habit tracker</title>
+  <link rel="stylesheet" href="smart://kit/1/kit.css">
+  <link rel="stylesheet" href="smart://kit/1/kit-visual.css">
+  <style>
+    main { max-width: 48rem; }
+    .habits { display: grid; gap: 0.75rem; }
+    .grid-wrap { overflow-x: auto; }
+    .habits table { border-collapse: collapse; width: 100%; }
+    .habits th { font-size: var(--text-12); font-weight: 400; color: var(--color-muted); text-align: center; padding: 0 0 0.25rem; }
+    .habits tbody th { width: 40%; min-width: 9rem; padding: 0.125rem 0.75rem 0.125rem 0; font-size: var(--text-14); text-align: left; color: var(--color-ink); }
+    .habits thead th[data-today] { color: var(--color-ink); font-weight: 600; }
+    .habits .kit-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+    .habits .kit-link:hover { color: var(--color-accent); }
+    .habits td { padding: 0.125rem; }
+    .day { display: block; margin: auto; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); background: none; cursor: pointer; }
+    .day:hover { background: var(--color-hover); }
+    .day[aria-pressed="true"] { background: var(--kit-accent); border-color: transparent; }
+    .habits td.streak { width: 4.5rem; padding-left: 0.75rem; text-align: right; white-space: nowrap; font-size: var(--text-12); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 data-setting="title">Habit tracker</h1>
+    <div id="empty" class="kit-state" role="status" hidden></div>
+    <div id="content" hidden></div>
+  </main>
+  <script src="smart://kit/1/kit.js"></script>
+  <script src="smart://kit/1/lib/dom.js"></script>
+  <script src="smart://kit/1/lib/dates.js"></script>
+  <script src="smart://kit/1/lib/format.js"></script>
+  <script src="smart://kit/1/lib/keys.js"></script>
+  <script src="smart://kit/1/lib/ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

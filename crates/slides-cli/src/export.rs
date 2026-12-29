@@ -1,7 +1,9 @@
-//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final]`: the
+//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final|animate] [--hidden]`: the
 //! deck as a PowerPoint file (or, for `-o out.pdf`, `out.png` and `out.html`, drawn by a browser: see `drawn`). Pictures are read from the assets folder, which is the
 //! deck's own folder unless `--assets` names another. A slide with steps is a slide
-//! for each state, or with `--steps final` just the state after the last click. A
+//! for each state, or with `--steps final` just the state after the last click. Hidden and backup
+//! slides stay out unless `--hidden` asks for them, and a warning says how many. The
+//! cropped part of a picture is cut out of it unless `--keep-cropped` leaves it, hidden, in the file. A
 //! citation is written as the editor draws it (its label or number, the list of
 //! references) from the `.bib` files beside the deck, and as its keys where there are none.
 
@@ -11,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 use slides_pptx::{Media, Options, StepsMode, export_with, pages};
 
 use crate::args::Args;
-use crate::commands::Failure;
+use crate::commands::{Failure, count};
 use crate::{deckfile, drawn, refs};
 
 /// The pictures of a deck, read from a folder and never from outside it.
@@ -62,12 +64,20 @@ fn steps_mode(args: &Args) -> Result<StepsMode, Failure> {
 
 pub fn run(args: &Args) -> Result<(), Failure> {
     let (deck_path, out) = drawn::paths(args, "export")?;
+    if args.has("step") {
+        return Err(Failure::Usage(
+            "export takes --steps; --step is for `slides render`".to_owned(),
+        ));
+    }
     // PDF, PNG pictures and the offline web page are drawn by a browser; PowerPoint is written.
     if let Some(format) = drawn::Format::of(args, out.as_deref())? {
         return drawn::export(args, &deck_path, out, format);
     }
     let options = Options {
         steps: steps_mode(args)?,
+        include_hidden: args.has("hidden"),
+        cut_cropped: !args.has("keep-cropped"),
+        today: Some(deckfile::today()),
         ..Options::default()
     };
     let out = out.unwrap_or_else(|| deck_path.with_extension("pptx"));
@@ -100,9 +110,10 @@ pub fn run(args: &Args) -> Result<(), Failure> {
         format!(" from {} in the deck", deck.slides.len())
     };
     println!(
-        "Wrote {} ({written} slides{from}, {} warnings)",
+        "Wrote {} ({}{from}, {})",
         out.display(),
-        exported.warnings.len()
+        count(written, "slide"),
+        count(exported.warnings.len(), "warning")
     );
     Ok(())
 }

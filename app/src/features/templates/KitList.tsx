@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { KitInfo } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { addKit, hasKit, kitContents } from "./kits";
+import { Words } from "../../ui/Words";
 
 export function KitList({ onOpened }: { onOpened?: () => void }) {
   const client = useWorkspace((s) => s.client);
@@ -55,7 +56,7 @@ export function KitList({ onOpened }: { onOpened?: () => void }) {
               </button>
             ) : (
               <button type="button" className="ui-btn is-sm is-primary" aria-label={`Add ${kit.name}`} disabled={busy !== null} onClick={() => void add(kit)}>
-                {busy === kit.id ? "Adding…" : "Add"}
+                <Words room="Adding…">{busy === kit.id ? "Adding…" : "Add"}</Words>
               </button>
             )}
           </li>

@@ -39,12 +39,34 @@
   --ks-base: 140ms;
   --ks-slow: 200ms;
   --ks-ease: cubic-bezier(0.2, 0, 0, 1);
+  /* How far a small thing rises as it comes, and the size a menu or a dialog grows from. */
+  --ks-rise: 4px;
+  --ks-pop-from: 0.97;
   /* The height of the bars and of a control in them: the compact density takes a little off both. */
   --ks-bar: 40px;
   --ks-control: 28px;
   color: var(--ks-ink);
   font: 13px/1.4 var(--ks-font);
   color-scheme: light;
+}
+
+/* The computer asks for less motion and the host has no setting of its own: short fades, and nothing moves or grows. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .ks-editor {
+    --ks-base: 90ms;
+    --ks-slow: 90ms;
+    --ks-rise: 0px;
+    --ks-pop-from: 1;
+  }
+}
+
+/* What is left of a menu, a dialog or a panel as it goes (motion.ts) fades as a whole: nothing in it starts again. */
+[data-ghost],
+[data-ghost] *,
+[data-ghost] *::before,
+[data-ghost] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 .ks-editor[data-density="compact"] {
@@ -161,6 +183,14 @@
     background var(--ks-fast) var(--ks-ease),
     filter var(--ks-fast) var(--ks-ease);
 }
+/* An icon and words are one line (the page's base makes a drawing a block, which puts it above them). */
+.ks-text-btn:where(:has(> svg)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 .ks-text-btn:hover:not(:disabled) {
   background: var(--ks-hover);
 }
@@ -250,6 +280,23 @@
   background: var(--ks-canvas);
   color: inherit;
   font: inherit;
+}
+select:is(.ks-input, .ks-select) {
+  min-width: 0;
+  padding-right: 26px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23817e79' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+  background-size: 14px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  select:is(.ks-input, .ks-select) {
+    appearance: auto;
+    background-image: none;
+  }
 }
 .ks-input:focus {
   outline: 2px solid var(--ks-accent);

@@ -185,7 +185,8 @@ describe("inserting a composite", () => {
     await runCommand("insert.step-label", c);
     insertComposite(c.session, "citation");
     const [label, cite] = composites(c);
-    expect([label?.x, label?.y]).toEqual([712, 484]);
+    // The number of the slide has the corner, so the label stands beside it.
+    expect([label?.x, label?.y]).toEqual([678, 484]);
     expect([cite?.x, cite?.y]).toEqual([64, 484]);
   });
 
@@ -194,7 +195,7 @@ describe("inserting a composite", () => {
     c.session.elements.insert([textBox({ x: 700, y: 480, w: 240, h: 50 }, "A footer")]);
     await runCommand("insert.step-label", c);
     const [, label] = c.session.slide.elements;
-    expect([label?.x, label?.y]).not.toEqual([712, 484]);
+    expect([label?.x, label?.y]).not.toEqual([678, 484]);
   });
 
   it("is one step of undo also when the palette or a menu is the way in", async () => {

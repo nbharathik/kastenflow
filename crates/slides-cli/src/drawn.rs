@@ -54,15 +54,22 @@ pub fn assets_dir(args: &Args, deck: &Path) -> Result<PathBuf, Failure> {
     })
 }
 
-/// Writes a file in one step, so that a crash never leaves half of one.
+/// Writes a file in one step, so that a crash never leaves half of one. What could not be written
+/// to the end, or could not take its place, is taken away again.
 pub fn write_file(out: &Path, bytes: &[u8]) -> Result<(), Failure> {
     let mut temporary = out.as_os_str().to_owned();
     temporary.push(".tmp");
     let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, bytes)
-        .map_err(|e| Failure::Error(format!("cannot write {}: {e}", temporary.display())))?;
-    fs::rename(&temporary, out)
-        .map_err(|e| Failure::Error(format!("cannot replace {}: {e}", out.display())))
+    let written = fs::write(&temporary, bytes)
+        .map_err(|e| Failure::Error(format!("cannot write {}: {e}", temporary.display())))
+        .and_then(|()| {
+            fs::rename(&temporary, out)
+                .map_err(|e| Failure::Error(format!("cannot replace {}: {e}", out.display())))
+        });
+    if written.is_err() {
+        fs::remove_file(&temporary).ok();
+    }
+    written
 }
 
 fn failure(e: slides_render::Error) -> Failure {
@@ -302,6 +309,12 @@ pub fn export(
     let one = number(args, "slide", 1, "the slide's number, counted from 1")?
         .map(|n| Scope::Slide(n as usize - 1));
     let scale = scale(args, 2.0)?;
+    if args.has("notes") && format != Format::Pdf {
+        return Err(Failure::Usage(
+            "--notes is for a PDF: pictures and the web page have no speaker notes in them"
+                .to_owned(),
+        ));
+    }
     let deck: Deck = deckfile::read(deck_path)?;
     let out = out.unwrap_or_else(|| deck_path.with_extension(format.extension()));
     let renderer = renderer(args, deck_path)?;

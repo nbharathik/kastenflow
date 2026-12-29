@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::citations::Refs;
+use crate::list::level;
 use crate::model::{Deck, Element, Paragraph, Run, Slide, Text, Theme};
 
 use super::model::{Measure, Measures};
@@ -16,8 +17,8 @@ use super::scene::{Leaf, Scene, expanded_with, is_blank};
 use super::texts::{breaks_anywhere, is_mono, parts, size_of, style_of};
 
 /// The space between a box's edge and its text when the text names none: across (left and right together), and down (top and bottom).
-const DEFAULT_ACROSS: f64 = 19.2;
-const DEFAULT_DOWN: f64 = 9.6;
+pub(super) const DEFAULT_ACROSS: f64 = 19.2;
+pub(super) const DEFAULT_DOWN: f64 = 9.6;
 
 /// A size in points as slide units.
 fn to_units(points: f64) -> f64 {
@@ -49,6 +50,44 @@ fn glyph(c: char, mono: bool) -> f64 {
 fn word_width(word: &str, size: f64, bold: bool, mono: bool) -> f64 {
     let em: f64 = word.chars().map(|c| glyph(c, mono)).sum();
     em * size * if bold { 1.06 } else { 1.0 }
+}
+
+/// The pieces of a word a line may break between: after a hyphen that joins two words, as in `air-filled`.
+fn pieces(word: &str) -> impl Iterator<Item = &str> {
+    let mut rest = word;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let joint = rest.char_indices().find(|(at, c)| {
+            let (before, after) = (&rest[..*at], &rest[at + c.len_utf8()..]);
+            *c == '-'
+                && before.ends_with(char::is_alphanumeric)
+                && after.starts_with(char::is_alphabetic)
+        });
+        let (piece, left) = rest.split_at(joint.map_or(rest.len(), |(at, _)| at + 1));
+        rest = left;
+        Some(piece)
+    })
+}
+
+/// The word of a text that needs the most room and cannot be broken, for a message to name.
+pub(super) fn widest_word(theme: &Theme, base: &str, text: &Text) -> Option<String> {
+    let mut widest: Option<(f64, &str)> = None;
+    for p in &text.paragraphs {
+        let style = style_of(theme, base, p);
+        for run in &p.runs {
+            let (size, mono) = (size_of(theme, base, p, run), is_mono(style, run));
+            let words = run.t.split_whitespace();
+            for word in words.filter(|w| !breaks_anywhere(w, mono)).flat_map(pieces) {
+                let width = word_width(word, size, run.bold, mono);
+                if widest.is_none_or(|(most, _)| width > most) {
+                    widest = Some((width, word));
+                }
+            }
+        }
+    }
+    widest.map(|(_, word)| word.to_owned())
 }
 
 /// The room text needs: `width` is the widest word plus the insets (what it
@@ -89,7 +128,7 @@ fn paragraph(theme: &Theme, base: &str, p: &Paragraph, available: f64, scale: f6
     } else if let (true, Some(mark)) = (shown.is_empty(), p.runs.first()) {
         to_units(size_of(theme, base, p, mark)) * scale
     } else {
-        to_units(style.map_or(18.0, |s| s.size)) * scale
+        to_units(style.map_or(18.0, |s| s.size_at(level(p)))) * scale
     };
     let tallest = shown
         .iter()
@@ -113,7 +152,9 @@ fn paragraph(theme: &Theme, base: &str, p: &Paragraph, available: f64, scale: f6
                 let w = word_width(word, size, bold, mono);
                 // A word that may be broken anywhere (an address, code) is broken to fit and is no hindrance to the width.
                 if !breaks_anywhere(word, mono) {
-                    widest = widest.max(w);
+                    widest = pieces(word)
+                        .map(|piece| word_width(piece, size, bold, mono))
+                        .fold(widest, f64::max);
                 }
                 let gap = if k == 0 {
                     0.0
@@ -164,13 +205,10 @@ fn marker_points(theme: &Theme, base: &str, p: &Paragraph) -> f64 {
         .find(|r| !r.t.is_empty())
         .or_else(|| p.runs.first());
     let size = first.map_or_else(
-        || style_of(theme, base, p).map_or(18.0, |s| s.size),
+        || style_of(theme, base, p).map_or(18.0, |s| s.size_at(level(p))),
         |run| size_of(theme, base, p, run),
     );
-    size * p
-        .bullet_size
-        .filter(|s| s.is_finite() && *s > 0.0)
-        .unwrap_or(1.0)
+    size * crate::list::bullet_scale(p, style_of(theme, base, p))
 }
 
 /// The room `text` needs in a box `box_w` wide, set in the theme text style `base`.
@@ -297,25 +335,34 @@ fn measure_of(scene: &Scene, leaf: &Leaf) -> Option<Measure> {
     let (area_w, area_h) = area_of(leaf.el, rect.w, rect.h);
     let mut all: Option<Measure> = None;
     for part in parts(scene, leaf) {
-        if is_blank(part.text) {
+        if is_blank(&part.text) {
             continue;
         }
-        let size = text_size(&scene.deck.theme, &part.base, part.text, area_w);
+        let width = part.width.unwrap_or(area_w);
+        let size = text_size(&scene.deck.theme, &part.base, &part.text, width);
+        let one = Measure {
+            text_width: size.width,
+            text_height: size.height,
+            area_width: Some(width),
+            area_height: Some(area_h),
+        };
         all = Some(match all {
-            Some(m) => Measure {
-                text_width: m.text_width.max(size.width),
-                text_height: m.text_height.max(size.height),
-                ..m
-            },
-            None => Measure {
-                text_width: size.width,
-                text_height: size.height,
-                area_width: Some(area_w),
-                area_height: Some(area_h),
-            },
+            Some(before) => worse(before, one),
+            None => one,
         });
     }
     all
+}
+
+/// Two pieces of one element as one measure: the taller height, and the width that is shortest of room.
+fn worse(a: Measure, b: Measure) -> Measure {
+    let short = |m: &Measure| m.text_width / m.area_width.unwrap_or(1.0).max(1.0);
+    let text_height = a.text_height.max(b.text_height);
+    let wide = if short(&b) > short(&a) { b } else { a };
+    Measure {
+        text_height,
+        ..wide
+    }
 }
 
 /// Estimated measures of every text of a slide, by element id.
@@ -374,9 +421,9 @@ mod tests {
             &Text::plain("Hello world this is a longer line of words that wraps"),
             200.0,
         );
-        // 22 pt is 29.3 units; one line of 1.15 and 6 pt after, plus the insets.
+        // 22 pt is 29.3 units; one line of 1.32 and 9 pt after, plus the insets.
         assert!(
-            (one.height - (29.33 * 1.15 + 8.0 + 9.6)).abs() < 1.0,
+            (one.height - (29.33 * 1.32 + 12.0 + 9.6)).abs() < 1.0,
             "{one:?}"
         );
         assert!(two.height > one.height * 2.0, "{two:?} {one:?}");

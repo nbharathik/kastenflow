@@ -2,6 +2,6 @@
 
 export type ApplyTheme = { 
 /**
- * A built-in theme: `Light`, `Dark`, `Serif`, `Lecture`, `Minimal`, `Bold`, `Modern`, `Academic`, `Pitch`, `Dark Studio` or `Warm Paper`.
+ * A built-in theme: `Light`, `Classic`, `Warm Paper`, `Academic`, `Lecture`, `Modern`, `Minimal`, `Bold` or `Report`, or the dark version of one (`Dark`, `Classic Dark` and so on).
  */
 name: string, };

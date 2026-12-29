@@ -4,32 +4,36 @@
 // (engine/projects.rs, setups.rs, revision.rs and health.rs).
 
 import { dayFrom, isoDay } from "../../../lib/dates";
+import { isRealDay } from "../../../lib/due";
 import type { ActivityFacts, Health } from "../../../lib/vault/health-types";
-import type { AppliedSetup, ProjectStateChange, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget } from "../../../lib/vault/project-types";
+import type { AppliedSetup, ProjectStateChange, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget, StandingInput, StandingSaved } from "../../../lib/vault/project-types";
 import type { Revision } from "../../../lib/vault/revision-types";
 import type { NoteFile, VaultEvents } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { MemoryAnimations } from "./memory-animations";
 import { parseSchema, propsBlock } from "./memory-extras";
-import { isConflictCopy, previewHealth } from "./memory-health";
+import { isConflictCopy, originalOf, previewHealth } from "./memory-health";
 import { eolOf } from "./memory-notes";
-import { MemoryPictures } from "./memory-pictures";
 import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
 import { appliedFrom, planSetup, setupInfos, type Planned } from "./memory-setups";
 import { checkProps } from "./props-check";
-import { findTask, stateProps } from "./project-state";
+import { findTask, settlePause, stateProps } from "./project-state";
+import { addStanding, checkStanding, healthFor, newestStanding } from "./project-standing";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
 
-export class MemoryProjects extends MemoryPictures {
+const DESKTOP_ONLY = "Putting a vault right needs the desktop app";
+
+export class MemoryProjects extends MemoryAnimations {
   /** Made when first asked for or first written to (see `persist`). */
   private ledger?: Revisions;
 
   /** A fingerprint of each kind of file the preview holds; a class that keeps another kind adds its own. */
   protected revisionSigns(): Signs {
-    const { files, boards, decks, diagrams, drawings, tags, sidecars } = this.data;
-    return { notes: sign(files), boards: sign(boards), decks: sign({ ...decks, ...diagrams, ...drawings }), tags: sign(tags), annotations: sign(sidecars) };
+    const { files, boards, decks, diagrams, drawings, tags, sidecars, maths } = this.data;
+    return { notes: sign(files), boards: sign(boards), decks: sign({ ...decks, ...diagrams, ...drawings }), tags: sign(tags), annotations: sign(sidecars), references: sign(maths ? { maths } : {}) };
   }
 
   private revisions(known = true): Revisions {
@@ -43,6 +47,11 @@ export class MemoryProjects extends MemoryPictures {
     else this.ledger.update(this.revisionSigns());
   }
 
+  /** A change that is in none of the kinds of file the counters tell apart, such as a setting. */
+  protected touched(): void {
+    this.revisions().touch();
+  }
+
   async revision(): Promise<Revision> {
     return this.revisions().revision;
   }
@@ -54,13 +63,32 @@ export class MemoryProjects extends MemoryPictures {
 
   async projectSummaries(today: string = dayFrom()): Promise<ProjectSummary[]> {
     const notes = await this.list();
-    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), today });
+    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", ownAt: (path, modified) => this.ownAt(path, modified), boards: await this.boards(), decks: await this.decks(), diagrams: await this.diagrams(), today });
   }
 
-  async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
+  /** When the person last changed the file at `path`; null when only agents did. A file with no versions is the person's. */
+  private ownAt(path: string, modified: number): number | null {
+    const versions = this.data.versions?.[path] ?? [];
+    if (!versions.at(-1)?.session) return modified;
+    return versions.findLast((v) => !v.session)?.time ?? null;
+  }
+
+  async projectStanding(path: string, input: StandingInput, today: string = dayFrom()): Promise<StandingSaved> {
+    if (!isRealDay(today)) throw new Error(`Today is a day written YYYY-MM-DD, not “${today}”`);
+    const said = checkStanding(input);
+    const changes = this.checkedState(path, { health: healthFor(said.state) });
+    const { text } = this.get(path);
+    const { body } = splitFrontmatter(text);
+    const newest = newestStanding(body);
+    const known = newest?.day === today && newest.state === said.state && newest.text === said.text;
+    return { note: this.writeProps(path, changes, known ? body : addStanding(body, said, today, eolOf(text))), commit: null };
+  }
+
+  /** The properties `change` gives the project page at `path`, checked as the core checks them (the next action apart). */
+  private checkedState(path: string, change: ProjectStateChange): Record<string, unknown> {
     if (!/^projects\/[^/]+\/_project\.md$/.test(path)) throw new Error("Only a project page has a status, a health and a next action");
     const current = this.get(path);
-    const changes: Record<string, unknown> = stateProps(change);
+    const changes = settlePause(stateProps(change), current.meta.props, dayFrom());
     // The page's own tags may define these properties: their rules hold too.
     const schemas = Object.entries(this.data.tags ?? {}).map(([p, yaml]) => parseSchema(p, yaml));
     try {
@@ -69,25 +97,30 @@ export class MemoryProjects extends MemoryPictures {
       const owner = schemas.find((s) => current.meta.tags.some((t) => t.toLowerCase() === s.name.toLowerCase()) && s.properties.some((p) => p.key in changes));
       throw new Error(`${err instanceof Error ? err.message : String(err)}${owner ? ` (the tag #${owner.name} defines it)` : ""}`, { cause: err });
     }
+    return changes;
+  }
+
+  async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
+    const changes = this.checkedState(path, change);
     if (change.nextAction !== undefined) changes.next_action = change.nextAction === null ? null : this.parentId(findTask(await this.list(), change.nextAction).path);
     // Read after: the next action's task may be this very page.
     return this.writeProps(path, changes);
   }
 
-  /** The page's `props:` with `changes` merged in (null removes a key); nothing is written when nothing changes. */
-  private writeProps(path: string, changes: Record<string, unknown>): NoteFile {
+  /** The page's `props:` with `changes` merged in (null removes a key), and its text when `text` gives another; nothing is written when nothing changes. */
+  private writeProps(path: string, changes: Record<string, unknown>, text?: string): NoteFile {
     const current = this.get(path);
     const merged: Record<string, unknown> = { ...current.meta.props };
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) delete merged[key];
       else merged[key] = value;
     }
-    if (JSON.stringify(merged) === JSON.stringify(current.meta.props)) return current;
-    const eol = eolOf(current.text);
     const { prefix, body } = splitFrontmatter(current.text);
+    if (JSON.stringify(merged) === JSON.stringify(current.meta.props) && (text ?? body) === body) return current;
+    const eol = eolOf(current.text);
     const block = propsBlock(merged, eol);
     const withProps = setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
-    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).rfc3339, eol) + body);
+    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).stamp, eol) + (text ?? body));
   }
 
   /** The setups saved from projects, for the session (inside the app they are files in the vault). */
@@ -99,7 +132,9 @@ export class MemoryProjects extends MemoryPictures {
   }
 
   private async sourceHost(): Promise<SourceHost> {
-    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
+    const { boards, decks, diagrams, drawings } = this.data;
+    const fileOf = (path: string) => boards?.[path] ?? decks?.[path] ?? diagrams?.[path] ?? drawings?.[path];
+    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", things: [...(await this.boards()), ...(await this.decks()), ...(await this.diagrams())], fileOf, tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
   }
 
   async previewProjectSetup(project: string): Promise<SetupSource> {
@@ -148,8 +183,8 @@ export class MemoryProjects extends MemoryPictures {
 
   /** Whether the preview holds a file of any kind at `path`. */
   private hasFile(path: string): boolean {
-    const { files, boards, decks, tags } = this.data;
-    return Boolean(files[path] || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
+    const { files, boards, decks, diagrams, drawings, tags } = this.data;
+    return Boolean(files[path] || diagrams?.[path] !== undefined || drawings?.[path] !== undefined || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
   }
 
   async previewSetup(id: string, target: SetupTarget): Promise<SetupPlan> {
@@ -168,6 +203,8 @@ export class MemoryProjects extends MemoryPictures {
     for (const { path, text } of planned.files) {
       if (path.endsWith(".canvas")) (this.data.boards ??= {})[path] = text;
       else if (path.endsWith(".deck")) (this.data.decks ??= {})[path] = text;
+      else if (path.endsWith(".drawio")) (this.data.diagrams ??= {})[path] = text;
+      else if (path.endsWith(".drawio.svg")) (this.data.drawings ??= {})[path] = text;
       else if (path.endsWith(".yaml")) (this.data.tags ??= {})[path] = text;
       else this.put(path, text);
     }
@@ -192,6 +229,7 @@ export class MemoryProjects extends MemoryPictures {
       trash: trash.length,
       conflicts: notes.map((n) => n.path).filter(isConflictCopy),
       indexed: notes.length,
+      held: new Set(notes.map((n) => n.path)),
     });
   }
 
@@ -202,4 +240,48 @@ export class MemoryProjects extends MemoryPictures {
 
   /** The preview keeps no index and no watcher: nothing to read again. */
   async rescanVault(): Promise<void> {}
+
+  async keepCopy(copy: string, original: string): Promise<string | null> {
+    if (!isConflictCopy(copy) || originalOf(copy) !== original) throw new Error(`${copy} is no copy of ${original}`);
+    const { body } = splitFrontmatter(this.get(copy).text);
+    const page = this.get(original);
+    await this.saveBody(original, body, page.hash);
+    await this.trash(copy);
+    return null;
+  }
+
+  // The preview keeps no history, settings file or backup that could need this.
+  async trustGitFolder(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async cleanGitFolder(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async startHistoryAgain(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async historyFromBackup(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async writeSettingsAgain(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async vaultMoved(): Promise<null> {
+    return null;
+  }
+
+  async answerVaultMoved(): Promise<void> {}
+
+  async vaultId(): Promise<null> {
+    return null;
+  }
+
+  async joinDesk(): Promise<null> {
+    return null;
+  }
 }

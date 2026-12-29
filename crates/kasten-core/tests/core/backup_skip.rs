@@ -189,3 +189,19 @@ fn a_big_file_in_a_vault_with_no_history_yet_stays_out_of_the_first_commit() {
     assert!(remote.holds_file("main", SKIP_FILE));
     assert_eq!(k.backup_status(NOW.millis).skipped.len(), 1);
 }
+
+#[test]
+fn files_history_does_not_hold_are_counted() {
+    let (t, k, _remote) = with_backup();
+    let root = t.vault.root();
+    k.commit_external().unwrap();
+    assert_eq!(k.files_outside_history().unwrap(), 0);
+    // Two ignored in a folder, one that is too big; the app's own cache is nobody's work.
+    drop_in(root, ".git/info/exclude", ".kasten/cache/\nprivate/\n");
+    drop_in(root, "private/a.md", "a");
+    drop_in(root, "private/deep/b.md", "b");
+    drop_in(root, "seen.md", "seen");
+    sparse(&root.join("huge.bin"), 101);
+    k.commit_external().unwrap();
+    assert_eq!(k.files_outside_history().unwrap(), 3);
+}

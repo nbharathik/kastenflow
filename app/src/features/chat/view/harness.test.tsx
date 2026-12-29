@@ -88,6 +88,38 @@ describe("a message sent while it works", () => {
   });
 });
 
+describe("Stop with a message still waiting", () => {
+  it("puts its words back in the box, with what was typed since after them", async () => {
+    const { id, box } = await show();
+    await ask(box, "Tidy the deck");
+    chat.queueNext();
+    await ask(box, "Also fix the footer");
+    type(box, "and the");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop" })));
+    emit(id, { kind: "done", stopped: true });
+    expect(within(log()).queryByLabelText("Waiting to be sent")).toBeNull();
+    expect(box.value).toBe("Also fix the footer\n\nand the");
+  });
+});
+
+describe("a chat that cannot be saved", () => {
+  it("says so above the box, with a way to try at once, until it is saved", async () => {
+    const save = chat.saveUi;
+    chat.saveUi = async () => {
+      throw new Error("The chat could not be kept: No space left on device");
+    };
+    const { box } = await show();
+    await ask(box, "Tidy the deck");
+    const said = await screen.findByText(/This chat could not be saved/);
+    const line = said.closest("[role=alert]") as HTMLElement;
+    expect(line.textContent).toContain("No space left on device");
+    chat.saveUi = save;
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Try now" })));
+    expect(screen.queryByText(/This chat could not be saved/)).toBeNull();
+    expect(chat.uis.length).toBeGreaterThan(0);
+  });
+});
+
 describe("the plan", () => {
   const plan = [
     { id: "1", text: "Read the deck", status: "done" },
@@ -159,13 +191,13 @@ describe("the list of threads", () => {
     act(() => chat.emit({ chat: c, turn: "turn-3", kind: "done" }));
     render(<ThreadList active={a} />);
     const list = screen.getByRole("complementary", { name: "Chats" });
-    const row = (name: string) => within(list).getByRole("button", { name }).closest("li") as HTMLElement;
+    const row = (name: string) => within(list).getByText(name, { selector: ".ui-row-title" }).closest("[data-row]") as HTMLElement;
     expect(row("Alpha").textContent).toContain("Working");
     expect(row("Beta").textContent).toContain("Paused");
     expect(row("Gamma").textContent).toContain("Done");
     expect(within(row("Gamma")).getByRole("img", { name: "Not seen yet" })).toBeTruthy();
-    // The state is in the name's description, not its name: the buttons keep their names.
-    expect(within(list).getByRole("button", { name: "Beta" }).getAttribute("aria-description")).toBe("Paused");
+    expect(row("Beta").getAttribute("aria-description")).toBe("Paused");
+    expect(row("Alpha").getAttribute("aria-description")).toBe("Open now, Working");
     // Opened, it is seen: nothing says Done any more.
     act(() => void useUnread.getState().view(c));
     expect(row("Gamma").textContent).not.toContain("Done");
@@ -189,8 +221,8 @@ describe("the list of threads", () => {
     await useChat.getState().loadSaved();
     render(<ThreadList active={id} />);
     const list = screen.getByRole("complementary", { name: "Chats" });
-    const kept = within(list).getByRole("button", { name: "Plan the trip" });
-    expect(kept.closest("li")!.textContent).toContain("Interrupted");
+    const kept = within(list).getByText("Plan the trip").closest("[data-row]") as HTMLElement;
+    expect(kept.textContent).toContain("Interrupted");
     await act(async () => fireEvent.click(kept));
     await act(async () => {});
     expect(useChat.getState().active).toBe("old");

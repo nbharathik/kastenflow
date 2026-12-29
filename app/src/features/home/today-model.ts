@@ -4,7 +4,8 @@
 // so the clock is an argument.
 
 import type { TaskRow } from "../../lib/vault/types";
-import { byUrgency } from "../dashboard/task-rows";
+import { byUrgency, listedDone, type ListedTask } from "../dashboard/task-rows";
+import type { TaskEntry } from "../tasks/entries";
 import type { EventPart } from "../calendar/external/types";
 
 /** Things shown in a group before "+N more". */
@@ -45,7 +46,20 @@ export interface TodayModel {
 }
 
 /** The to-dos that are due on `day`, open ones only, most urgent first. */
-export const dueOn = (rows: readonly TaskRow[] | null, day: string): TaskRow[] => (rows ?? []).filter((r) => !r.done && r.due === day && !r.path.startsWith("templates/")).sort(byUrgency);
+export const dueOn = (rows: readonly ListedTask[] | null, day: string): ListedTask[] => (rows ?? []).filter((r) => !listedDone(r) && r.due === day && !r.path.startsWith("templates/")).sort(byUrgency);
+
+/** The open to-dos and task pages whose day has passed, as the Tasks view has them under Overdue. */
+export const lateBefore = (entries: readonly TaskEntry[], today: string): TaskEntry[] => entries.filter((e) => !e.done && e.due !== null && e.due < today);
+
+/** The task pages due on `day`. */
+export const pagesOn = (entries: readonly TaskEntry[], day: string): TaskEntry[] => entries.filter((e) => e.note !== null && !e.done && e.due === day);
+
+/** What could be done today when nothing is planned: the to-dos that come next, then those without a day. */
+export const couldDo = (rows: readonly ListedTask[] | null, today: string): ListedTask[] =>
+  (rows ?? []).filter((r) => !listedDone(r) && (r.due === null || r.due > today) && !r.path.startsWith("templates/")).sort(byUrgency).slice(0, 3);
+
+/** From this hour on the day after is looked at. */
+export const EVENING = 18 * 60;
 
 export function buildToday(parts: readonly EventPart[], rows: readonly TaskRow[] | null, day: string, now: number): TodayModel {
   const allDay: EventPart[] = [];

@@ -7,7 +7,9 @@ import { createTable } from "@milkdown/kit/preset/gfm";
 import { NodeSelection, Selection, TextSelection, type Command, type Transaction } from "@milkdown/kit/prose/state";
 
 import { rememberColor, type NotionColor } from "../blocks/color";
+import { ridersOf } from "../talk/riders";
 import type { BlockKind, InsertKind } from "./catalog";
+import { joinListsAt } from "./join-lists";
 
 /** The position just after what the last replace step inserted. */
 function insertionEnd(tr: Transaction): number | null {
@@ -78,9 +80,9 @@ export function duplicateBlock(pos: number): Command {
   return (state, dispatch) => {
     const node = state.doc.nodeAt(pos);
     if (!node) return false;
-    const after = pos + node.nodeSize;
-    const tr = state.tr.insert(after, node);
-    tr.setSelection(Selection.near(tr.doc.resolve(after + 1)));
+    const { to: after, before, after: below } = ridersOf(state.doc, pos, pos + node.nodeSize);
+    const tr = state.tr.insert(after, before.addToEnd(node).append(below));
+    tr.setSelection(Selection.near(tr.doc.resolve(after + before.size + 1)));
     dispatch?.(tr.scrollIntoView());
     return true;
   };
@@ -99,9 +101,13 @@ export function deleteBlock(pos: number): Command {
       from = $pos.before(depth);
       to = $pos.after(depth);
     }
+    ({ from, to } = ridersOf(state.doc, from, to));
     const tr = state.tr;
     if (from === 0 && to === state.doc.content.size) tr.replaceWith(from, to, state.schema.nodes.paragraph!.create());
-    else tr.deleteRange(from, to);
+    else {
+      tr.deleteRange(from, to);
+      joinListsAt(tr, tr.mapping.map(from));
+    }
     tr.setSelection(Selection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
     dispatch?.(tr.scrollIntoView());
     return true;

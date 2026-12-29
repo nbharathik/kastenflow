@@ -7,6 +7,7 @@
 mod html;
 mod net;
 mod queries;
+mod settings;
 
 use std::collections::HashSet;
 
@@ -237,6 +238,8 @@ pub(crate) fn smart_check(k: &Kasten, a: SmartCheckArgs) -> Result<Value> {
     }
     if let Some(manifest) = &listing.manifest {
         found.extend(queries::findings(k, manifest));
+        found.extend(settings::unknown_kinds(manifest));
+        found.extend(settings::values(k, &page, manifest));
         for (name, view) in &manifest.views {
             if let Some(entry) = &view.entry
                 && !listing.files.iter().any(|f| f.path == *entry)
@@ -290,6 +293,9 @@ pub(crate) fn smart_check(k: &Kasten, a: SmartCheckArgs) -> Result<Value> {
             ));
         }
         found.extend(net::findings(&f.path, &text));
+        if let Some(manifest) = &listing.manifest {
+            found.extend(settings::in_file(&f.path, &text, manifest));
+        }
         if ext != "html" {
             continue;
         }
@@ -368,7 +374,7 @@ pub(crate) fn smart_check(k: &Kasten, a: SmartCheckArgs) -> Result<Value> {
     let left_out = found.len().saturating_sub(TOTAL);
     found.truncate(TOTAL);
     let summary = if errors + warnings == 0 {
-        "Found no problems in the files. That is not a promise that the page is safe or that it works: this reads the text and does not run the page. Open the page in the app, then read it with smart_read to see the errors it reports.".to_owned()
+        "Found no problems in the files. That is not a promise that the page is safe or that it works: this reads the text and does not run the page. smart_render draws it and tells its errors, and smart_read has the errors it reported in the app.".to_owned()
     } else {
         format!(
             "{errors} error{} and {warnings} warning{} to fix",

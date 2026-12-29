@@ -9,12 +9,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::layout::placeholder_element;
-use super::theme::{LOGO, check_theme, keep_own_layouts, logo_of, set_logo};
+use super::theme::{LOGO, check_theme, keep_own_layouts, logo_of, set_logo, step_aside};
 use super::{Cx, Engine, Op, Scope, op_types};
 use crate::canonical::check_structure;
 use crate::error::{Error, Result};
 use crate::ids::{DECK, ELEMENT, IdGen, SLIDE};
-use crate::model::{Deck, Element, Size, Slide, Text, Theme, is_false};
+use crate::model::{Deck, Element, Present, Size, Slide, Text, Theme, is_false};
 use crate::resize::{Fit, checked, scale_deck, scale_theme};
 
 /// A slide on the layout a deck starts from, its slots empty; the title slot holds `title`.
@@ -49,6 +49,14 @@ fn unmarked(mut slide: Slide) -> Slide {
     slide
 }
 
+/// The settings without the day the deck is given: that is one deck's, and a copy is another talk.
+fn undated(present: &Present) -> Present {
+    Present {
+        talk_day: None,
+        ..present.clone()
+    }
+}
+
 /// The deck's look as a deck of its own to start others from, called `title`. With `keep_slides` the
 /// slides come along as the examples of what the layouts are for; without, the template holds one
 /// empty slide of its title layout and none of the deck's words. `seed` starts its ids.
@@ -74,6 +82,7 @@ pub fn template_of(deck: &Deck, title: &str, keep_slides: bool, seed: u64) -> De
         sections,
         // Slides put aside are the deck's own work, not part of a look.
         archive: Vec::new(),
+        present: undated(&deck.present),
         ..deck.clone()
     }
 }
@@ -109,6 +118,7 @@ impl Engine {
             slides,
             sections,
             archive: Vec::new(),
+            present: undated(&template.present),
             ..template.clone()
         };
         check_structure(&deck)?;
@@ -165,7 +175,8 @@ impl Op for ApplyTemplate {
         {
             set_logo(&mut theme, &logo, &cx.deck.size);
         }
-        keep_own_layouts(old, &mut theme);
+        step_aside(cx.deck, &theme);
+        keep_own_layouts(cx.deck, &mut theme);
         cx.deck.theme = theme;
         Ok(())
     }

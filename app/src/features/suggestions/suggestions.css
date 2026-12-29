@@ -1,0 +1,172 @@
+/* What agents suggest for a page: the bar at its foot, and what stands beside
+   each change. The changes themselves are drawn by changes/draw.css. */
+
+.sg-place {
+  padding-bottom: var(--space-4);
+}
+
+.sg-bar {
+  flex-wrap: nowrap;
+}
+
+/* A notice about a change never covers the bar the next one is decided in. */
+body:has(.sg-bar) .kasten-toasts {
+  bottom: 76px;
+}
+
+.sg-who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--space-2);
+}
+
+.sg-dots {
+  display: flex;
+  flex: none;
+  gap: 3px;
+
+  & i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: hsl(var(--kr-hue) 60% 50%);
+  }
+}
+
+.sg-words {
+  overflow: hidden;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  & b {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+}
+
+.sg-apart {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* Too narrow for one line: it takes a second. */
+@container pane (max-width: 640px) {
+  .sg-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+.kasten-page-editor .sg-beside {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: 0 0 0 1px var(--color-line);
+  color: var(--color-ink);
+  font: 400 var(--text-12)/1 var(--font-sans);
+  white-space: nowrap;
+  user-select: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  /* On its own ground in the margin it needs none. */
+  &.is-in-margin {
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Over the text it shows only for the change that is meant: pointed at, stepped to, or with the keyboard in it. */
+  &:not(.is-in-margin, .is-near, :focus-within, [data-chosen]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  & .sg-by {
+    padding: 0 4px 0 6px;
+    color: var(--color-muted);
+  }
+
+  & button {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+
+    &:active {
+      background: var(--color-selected);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-inset);
+    }
+  }
+
+  & .sg-keep {
+    color: var(--color-accent);
+    font-weight: 500;
+
+    &:hover {
+      color: var(--color-accent);
+    }
+  }
+
+  /* Decided: it shows which at once, while the page is written. */
+  &[data-chosen] {
+    pointer-events: none;
+
+    & button {
+      opacity: 0.4;
+    }
+  }
+
+  &[data-chosen="keep"] .sg-keep,
+  &[data-chosen="undo"] .sg-undo {
+    background: var(--color-selected);
+    opacity: 1;
+  }
+}
+
+.kasten-popup.sg-wish-popup {
+  position: fixed;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+
+  & form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  & input {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .sg-dots i {
+    background: CanvasText;
+  }
+
+  .kasten-page-editor .sg-beside {
+    border: 1px solid CanvasText;
+  }
+}

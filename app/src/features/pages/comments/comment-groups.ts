@@ -6,9 +6,12 @@
 
 import type { PageComment } from "../../../lib/vault/annotation-types";
 import type { Place } from "../../annotations/anchor";
+import { versionTime } from "../../panel/history/versions";
 
 export interface PlacedComment {
   comment: PageComment;
+  /** The answers to it, in the order they were given. */
+  answers?: readonly PageComment[];
   place: Place;
 }
 
@@ -48,6 +51,12 @@ export function stacksOf(placed: readonly PlacedComment[], sections: number): St
 
 /** How many comments are open (not resolved) among `list`. */
 export const openIn = (list: readonly PlacedComment[]): number => list.filter((item) => !item.comment.resolved).length;
+
+/** When a comment was made, for people. */
+export function saidAt(created: string | null | undefined): string | null {
+  const time = created ? Date.parse(created) : Number.NaN;
+  return Number.isFinite(time) ? versionTime(time) : null;
+}
 
 /** Who wrote a comment, for people: the agent's name for an agent's. */
 export function authorName(author: string): { name: string; agent: boolean } {

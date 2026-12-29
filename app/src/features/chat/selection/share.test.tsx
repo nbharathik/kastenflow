@@ -202,7 +202,7 @@ describe("the line in the chat panel", () => {
   it("says a client is connected while the selection is shared, in plain words, and not otherwise", () => {
     const id = open();
     const thread = store().threads[id]!;
-    const view = render(<ContextChips thread={thread} page={null} />);
+    const view = render(<ContextChips thread={thread} />);
     expect(screen.queryByText("Shared with a connected client")).toBeNull();
     act(() => useSharing.setState({ shared: true }));
     const line = screen.getByText("Shared with a connected client");

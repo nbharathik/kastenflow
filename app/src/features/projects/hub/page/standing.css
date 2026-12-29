@@ -1,0 +1,81 @@
+/* How a project stands: its newest sentence, and the small form for the next. */
+
+.kasten-standing {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.kasten-standing-words {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kasten-standing-words > * + *::before {
+  content: " ";
+}
+.kasten-standing-words time {
+  margin-left: 6px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+.kasten-standing-state {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.kasten-standing-state[data-state="At risk"] {
+  color: var(--color-warning);
+}
+.kasten-standing-state[data-state="Stuck"] {
+  color: var(--color-danger);
+}
+.kasten-standing-add {
+  height: 28px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+.kasten-standing-add:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-standing-form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kasten-standing-line {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+.kasten-standing-line > input {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Pausing: what it waits for, and until when. */
+.kasten-pause-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  font-size: var(--text-13);
+}
+.kasten-pause-form > p,
+.kasten-pause-form > .ui-dialog-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.kasten-pause-form > p {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}

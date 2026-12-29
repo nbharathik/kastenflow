@@ -1,7 +1,14 @@
-// What the find bar remembers between pages and sessions: Match case and
-// Whole word, in the browser's storage for this window.
+// What the find bars of pages and PDFs remember between them and between
+// sessions: Match case and Whole word, in the browser's storage for this window.
 
-import { NO_OPTIONS, type FindOptions } from "./find";
+export interface FindOptions {
+  /** Capitals must agree. */
+  matchCase: boolean;
+  /** No letter, digit or underscore beside the match. */
+  wholeWord: boolean;
+}
+
+export const NO_OPTIONS: FindOptions = { matchCase: false, wholeWord: false };
 
 const KEY = "kasten.find";
 

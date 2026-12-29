@@ -1,20 +1,33 @@
-// The page menu ("Page options" in the top bar): what it offers, in order. Icon
-// rows first, then Page, then the submenus View, Present & export and Project,
-// then Ask AI and Move to Trash. The style controls (font, size, width) sit
-// between the icon rows and Page. Every row has a palette command (PALETTE_IDS).
+// The page menu ("Page options" in the top bar): what it offers, in order. The
+// link and where to open the page, the style controls (font, size, width), what
+// can be added at its top, what is done to the page, then the submenus View,
+// Present & export and Project, and Ask AI. Move to Trash stays in view at the
+// foot while the rest scrolls. Every row has a palette command (PALETTE_IDS).
 
+import { said } from "../lib/said";
+import { canReadAloud } from "../features/aloud/local-voices";
+import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
-import { homeItem, saveSetupItem, smartProjectItems, templateItems } from "../features/projects/home-menu";
+import { hiddenItem } from "../features/hidden-from-ai/switch";
+import { askToExportPage } from "../features/projects/export/request";
+import { hasSkillTag, toggleSkill } from "../features/skills/page";
+import { movePageToTrash } from "../features/projects/trash/request";
+import { wholeProjectItem } from "../features/projects/whole-menu";
+import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
+import { publishItem } from "../features/publish/request";
+import { editorKeys } from "../features/shortcuts/editor-keys";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
+import { openInOwnWindow } from "../features/workspace/own-window";
+import { addAtTop, hasTop } from "../features/workspace/page/at-top";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
-import { foldKey, foldProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
+import { foldKey, foldProperties, hasProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
 import { usePrefs } from "../features/workspace/prefs";
 import { reloadLists } from "../features/workspace/reload";
 import { useWorkspace } from "../features/workspace/store";
@@ -26,6 +39,8 @@ import { pageMenuItems } from "../plugins/contributions";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import type { MenuEntry, MenuItem } from "./menu-types";
+import { languageRows } from "./page-language";
+import { opensEntry } from "./PageOpens";
 import { PageStyle } from "./PageStyle";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -36,10 +51,12 @@ export interface PageMenuState {
   smart: boolean;
   /** The page is a smart page (`layout: smart`). */
   smartPage?: boolean;
+  /** The page is a talk (`layout: talk`), with its slides beside it. */
+  talk?: boolean;
+  /** The language the page says it is in; undefined for a page that is not open. */
+  language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
-  /** Opens "Open links from this page in…". */
-  chooseOpens: () => void;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -47,20 +64,34 @@ export interface PageMenuState {
 /** The palette command each row has, by the row's label. */
 export const PALETTE_IDS: Record<string, string> = {
   "Copy link": "copy-link",
-  "Open links from this page in…": "page-opens",
-  "Open in new tab": "new-tab",
-  "Open in split view": "split",
-  "Open in side peek": "peek-page",
+  "New tab": "new-tab",
+  "Split view": "split",
+  "Side peek": "peek-page",
+  "Own window": "own-window",
+  "Always open in": "page-opens",
+  "Pages inside open in": "page-opens",
+  "Publish to the web…": "publish",
+  "Published on the web…": "publish",
+  Icon: "add-icon",
+  Cover: "add-cover",
+  Property: "add-property",
+  Tag: "add-tag",
   Duplicate: "duplicate",
   "Move to…": "move",
+  "Merge into…": "merge-page",
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
+  "Hide from AI": "hide-from-ai",
+  "Show to AI": "hide-from-ai",
+  "Show to AI anyway": "hide-from-ai",
   "Show Markdown file": "markdown",
   "Hide Markdown file": "markdown",
   // The sections layout keeps its old command id, so keys a person set for it still work.
   "Sections layout": "smart-layout",
   "Smart layout": "smart-page-layout",
+  "Write this page as a talk": "talk-page",
+  "Show as a plain page": "talk-page",
   "Turn into smart page…": "smart-turn-into",
   "Edit code": "smart-edit-code",
   "Back to a normal page": "smart-back",
@@ -76,21 +107,35 @@ export const PALETTE_IDS: Record<string, string> = {
   "Open mind map": "page-mind-map",
   "Present this page": "present-page",
   "Turn sections into a deck": "sections-deck",
+  "Make a talk from pages…": "project-talk",
   "Copy as Markdown": "copy-markdown",
+  "Export…": "export-page",
   "Print or save as PDF": "print",
   "Show in folder": "reveal-page",
   "Template for new pages…": "project-template",
   "Change the template for new pages…": "project-template",
   "New pages start blank": "project-template",
   "Save as a setup…": "save-project-setup",
+  "Tidy this project…": "project-tidy",
+  "Organise with AI…": "project-organise",
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
+  "Export project…": "export-project",
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Read this page aloud": "read-page-aloud",
+  "Use as an AI skill": "page-skill",
+  "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
 };
+
+/** Has the assistant follow this page, or no longer; the skills' code loads when it is used. */
+function skillItem(note: NoteMeta): MenuItem {
+  const skill = hasSkillTag(note);
+  return { label: skill ? "Stop using as a skill" : "Use as an AI skill", icon: icon("wand"), onSelect: () => toggleSkill(note) };
+}
 
 const smartFlows = () => import("../features/smart/author/flows");
 
@@ -110,6 +155,9 @@ export function foldSections(folded: boolean, note: NoteMeta): void {
   if (foldAllSections(folded, note.id || note.path) === 0) useWorkspace.getState().toast("This page has no sections yet: a line of --- starts one.");
 }
 
+/** Asks which page `note` goes into, and merges it (loaded when used). */
+export const mergePage = (note: NoteMeta): Promise<unknown> => import("../features/workspace/page/merge-pages").then((m) => m.mergePages([note.path]));
+
 /** Opens the page's mind map, making it only when it has none. */
 export async function mapPage(note: NoteMeta): Promise<void> {
   const { client, openPath, toast } = useWorkspace.getState();
@@ -122,13 +170,30 @@ export async function mapPage(note: NoteMeta): Promise<void> {
     openPath(path);
     if (created) toast(`Made “${note.title} map”: Tab on a branch grows it`);
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
+}
+
+/** The rows with the key of the command each one shares, so the person's own keys show at the right. */
+function withKeys(entries: MenuEntry[]): MenuEntry[] {
+  return entries.map((entry) => {
+    if (entry !== "divider" && "foot" in entry) return { foot: withKeys(entry.foot) as MenuItem[] };
+    if (entry === "divider" || !("label" in entry)) return entry;
+    // A list with a command of its own opens as a whole: its rows are that command's choices.
+    if ("submenu" in entry && PALETTE_IDS[entry.label]) return entry;
+    if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
+    const command = PALETTE_IDS[entry.label];
+    return command && !entry.hint && !entry.command ? { ...entry, command } : entry;
+  });
 }
 
 /** The page menu's rows for `state`. */
 export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  return withKeys(rowsOf(state));
+}
+
+function rowsOf(state: PageMenuState): MenuEntry[] {
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -139,6 +204,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 
   const view: MenuEntry[] = [
     { label: sourceOpen ? "Hide Markdown file" : "Show Markdown file", icon: icon("code"), onSelect: shell.toggleSource },
+    ...(canBeTalk(note) && !smartPage ? [{ label: talk ? "Show as a plain page" : "Write this page as a talk", icon: icon(talk ? "page" : "present"), onSelect: () => toggleTalk(note) }] : []),
     { label: "Sections layout", checked: smart, onSelect: () => toggleSmartLayout(note) },
     ...(smartOn || smartPage ? [{ label: "Smart layout", checked: smartPage, onSelect: () => toggleSmartPage(note) }] : []),
     ...smartRows(note, smartPage, smartOn),
@@ -149,7 +215,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
           { label: "Unfold all sections", icon: icon("chevrons-up-down"), onSelect: () => foldSections(false, note) },
         ]
       : []),
-    ...(note.tags.length > 0 || propertyCount(note) > 0
+    ...(hasProperties(note)
       ? [
           propsFolded
             ? { label: "Unfold properties", icon: icon("chevrons-up-down"), hint: keyHint("toggle-properties"), onSelect: () => foldProperties(note, false) }
@@ -157,6 +223,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
         ]
       : []),
     { label: hasMap ? "Open mind map" : "Mind map from this page", icon: icon("board"), onSelect: () => void mapPage(note) },
+    ...languageRows(note.path, language, icon("globe")),
     // Off unless turned on: pages then tint what an agent wrote today, with Keep and Undo on hover.
     { label: "Tint what agents wrote", icon: icon("agent"), checked: agentTint, onSelect: () => usePrefs.getState().set({ agentTint: !agentTint }) },
   ];
@@ -167,7 +234,8 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
     // Plugins (Send to LaTeX, ...) add their rows here when they are on.
     ...pageMenuItems(),
     { label: "Copy as Markdown", icon: icon("copy"), onSelect: () => void copyAsMarkdown(note) },
-    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => window.print() },
+    { label: "Export…", icon: icon("upload"), onSelect: () => askToExportPage(note.path) },
+    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => askToExportPage(note.path, "pdf") },
     ...(smartPage && smartOn ? [{ label: "Export as HTML file", icon: icon("download"), onSelect: () => void smartFlows().then((m) => m.exportSmartHtml(note.path, note.title)) }] : []),
     ...(inTauri() ? [{ label: "Show in folder", icon: icon("folder"), onSelect: () => void showInFolder(note.path) }] : []),
   ];
@@ -177,29 +245,47 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
       ? [
           { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
           { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
+          // A smart page is its code: another page's text has no place in it, nor it in another page.
+          ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
+    hiddenItem(note.path, titleOf(note)),
+  ];
+
+  // What is there already is changed where it stands.
+  const adds: MenuEntry[] = [
+    ...(note.icon ? [] : [{ label: "Icon", icon: icon("smile"), onSelect: () => addAtTop(note.path, "icon") }]),
+    ...(note.cover ? [] : [{ label: "Cover", icon: icon("image"), onSelect: () => addAtTop(note.path, "cover") }]),
+    { label: "Property", icon: icon("list-plus"), onSelect: () => addAtTop(note.path, "property") },
+    { label: "Tag", icon: icon("tag"), onSelect: () => addAtTop(note.path, "tag") },
+  ];
+
+  const opens: MenuEntry[] = [
+    { label: "New tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => ws().openPath(note.path, "tab") },
+    { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
+    { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
+    ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
   ];
 
   return [
-    { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)) },
-    { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
-    { label: "Open in split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
-    { label: "Open in side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
-    { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
+    { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
+    { label: "Open in", icon: icon("layout"), submenu: opens },
+    opensEntry(note),
+    publishItem(note, icon("globe")),
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
-    { heading: "Page" },
+    ...(hasTop(note) ? [{ label: "Add", icon: icon("plus"), submenu: adds }] : []),
     ...pageRows,
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [wholeProjectItem(note)] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
-    "divider",
-    { label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void ws().trash(note.path) },
+    ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),
+    ...(own ? [skillItem(note)] : []),
+    { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

@@ -6,3 +6,8 @@ queries:
     tag: tracked
 size:
   height: 600
+settings:
+  - { key: title, label: Title, type: text, default: Dashboard }
+  - { key: tag, label: Notes tagged, type: tag, default: tracked }
+  - { key: group, label: Count by property, type: text, default: status }
+  - { key: color, label: Colour, type: color, default: accent }

@@ -2,12 +2,14 @@
 // of rows. Each feature is tested alone elsewhere; this pins how they meet.
 
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { usePrefs } from "../../../workspace/prefs";
+import { loadPagesBar } from "../../../pick/PagesBar";
 import { fakeBatch, press, toasts } from "./select-testing";
 import { count, openTable, rowOf, taskYaml } from "./testing";
 
+beforeAll(loadPagesBar);
 afterEach(cleanup);
 beforeEach(() => usePrefs.setState({ subItemsOpen: {} }));
 
@@ -30,7 +32,7 @@ async function open() {
 const names = (grid: HTMLElement) => [...grid.querySelectorAll(".kasten-table-title")].map((e) => e.textContent);
 const heads = (grid: HTMLElement) => [...grid.querySelectorAll(".kasten-table-group-name")].map((e) => e.textContent);
 const counts = (grid: HTMLElement) => [...grid.querySelectorAll(".kasten-table-group-count")].map((e) => e.textContent);
-const bar = () => screen.getByRole("toolbar", { name: "Selected rows" });
+const bar = () => screen.getByRole("toolbar", { name: "Picked rows" });
 
 describe("groups, sub-items, a sort, a filter and a selection together", () => {
   it("groups the top-level rows, hides what the filter hides, and greys a parent only kept for its match", async () => {
@@ -58,15 +60,15 @@ describe("groups, sub-items, a sort, a filter and a selection together", () => {
     fireEvent.click(within(rowOf(grid, "Story one")).getByRole("checkbox", { name: "Select Story one" }));
     fireEvent.click(within(grid).getByRole("checkbox", { name: "Select all in Done" }));
     // Done holds only Loud child among the matching rows (the quiet parent is shown for it).
-    expect(bar().textContent).toContain("2 selected");
-    fireEvent.click(within(bar()).getByRole("button", { name: /Select all/ }));
-    expect(bar().textContent).toContain(`${names(grid).filter((n) => n !== "Quiet parent").length} selected`);
-    fireEvent.click(within(bar()).getByRole("button", { name: "Clear selection" }));
-    expect(screen.queryByRole("toolbar", { name: "Selected rows" })).toBeNull();
+    expect(bar().textContent).toContain("2 picked");
+    fireEvent.click(within(bar()).getByRole("button", { name: /Pick all/ }));
+    expect(bar().textContent).toContain(`${names(grid).filter((n) => n !== "Quiet parent").length} picked`);
+    fireEvent.click(within(bar()).getByRole("button", { name: "Let go" }));
+    expect(screen.queryByRole("toolbar", { name: "Picked rows" })).toBeNull();
     fireEvent.click(within(rowOf(grid, "Story one")).getByRole("checkbox", { name: "Select Story one" }));
     fireEvent.click(within(rowOf(grid, "Solo")).getByRole("checkbox", { name: "Select Solo" }));
-    fireEvent.click(within(bar()).getByRole("button", { name: "Add tag…" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Add tag" }), { target: { value: "fresh" } });
+    fireEvent.click(within(bar()).getByRole("button", { name: /^Tag/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Tag" }), { target: { value: "fresh" } });
     fireEvent.click(await screen.findByRole("option", { name: "Add #fresh" }));
     await expect.poll(() => runBatch.mock.calls.length).toBe(1);
     const sent = runBatch.mock.calls[0]![0] as { kind: string; path: string }[];

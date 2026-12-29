@@ -4,48 +4,76 @@
 
 import { create } from "zustand";
 
+import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
+import { journalDayOf, journalOf, journalPath } from "../journal/day-path";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { mark } from "../../lib/trace";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
+import { isReviewPath } from "../review-screens/place";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
-import { loadRecent, MAX_RECENT, saveRecent } from "./recent";
+import { opening, openingAgain, withoutFatal } from "./opening";
+import { isProjectPage, opensChoice } from "./opens-in";
+import { inOwnWindow } from "./own-window";
+import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
-import { usePeek } from "../peek/store";
+import { isBeside, usePeek } from "../peek/store";
+import { keepNotice, noticeOf, useNoticeLog, withNotice } from "./notices";
 import { usePrefs } from "./prefs";
-import { derive, layoutSlice, loadLayout } from "./store-layout";
+import { names } from "./saved";
+import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
-import { findByTitle, noteAt } from "./tree";
+import { findByTitle, noteAt, treeOf } from "./tree";
+import { forgetTyped } from "./page/typed-spots";
+import { forgetSteps, offered, type Say } from "./undo";
+import { keepYesterday } from "./earlier";
+import { homePins } from "../home/home-pins";
+import { worked } from "./worked";
+import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
+import { withMarks } from "./with-marks";
+import { withSaves } from "./with-saves";
 
 export type { Place, ViewId } from "./tabs";
 export type { OpenHow } from "./store-layout";
 export { howFrom, howFromName, howFromView } from "./store-layout";
 
 import type { WorkspaceState } from "./store-types";
+import { isPagePath } from "../../lib/vault/note-name";
 export type { Draft, Toast, WorkspaceState } from "./store-types";
 
-/** A journal day's page: `journal/2026/2026-09-24.md`. */
-const JOURNAL_DAY = /^journal\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/;
+/** Whether the journal `path` is in is there: the vault's always, a project's while the project is. */
+const hasJournal = (path: string, notes: readonly NoteMeta[]): boolean => {
+  const project = journalOf(path);
+  return project === null || treeOf(notes).projectNote.has(project);
+};
+
+/** Whether `path` is a day of a journal, written in or not. A page of another kind under a day's name is the page it is. */
+const isJournalDay = (path: string, notes: readonly NoteMeta[]): boolean =>
+  journalDayOf(path) !== null && (noteAt(notes, path)?.kind ?? "journal") === "journal" && hasJournal(path, notes);
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 let nextToast = 1;
 
+/** What keeps the lists the same on every computer, once it is loaded: not before the first screen. */
+let desk: typeof import("./desk") | undefined;
+
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
-  /** Runs a vault call, showing its error instead of throwing. */
-  async function attempt<T>(run: (client: VaultClient) => Promise<T>): Promise<T | null> {
+  /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
+   * offered beside it. */
+  async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = get().toast, again?: () => unknown): Promise<T | null> {
     const { client } = get();
     if (!client) return null;
     try {
       return await run(client);
     } catch (err) {
-      get().toast(message(err));
+      say(message(err), { failed: true, again });
       return null;
     }
   }
@@ -78,8 +106,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     set({ notes });
   }
 
-  const saved = loadLayout();
-  const { apply, actions } = layoutSlice(set as never, get);
+  const { apply, opened, actions } = layoutSlice(set as never, get);
   const noteOps = noteActions(set, get, {
     attempt,
     upsert,
@@ -94,10 +121,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     choosing: false,
     ready: false,
     notes: [],
-    ...derive(saved.layout),
-    stack: saved.stack,
-    stackOpen: saved.stackOpen,
-    recent: loadRecent(),
+    ...derive(tabs.initialLayout()),
+    stack: [],
+    stackOpen: false,
+    recent: [],
     navigated: false,
     toasts: [],
     ...actions,
@@ -105,15 +132,53 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     async connect({ client: vault, problem, choose }) {
       // New pages are drafts until written in: the client makes them then,
-      // and the tabs follow each to its page.
-      const client = vault ? withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }) : null;
+      // and the tabs follow each to its page. What waits in an open page is
+      // saved before anything else changes, moves or hands it on.
+      const client = vault ? withMarks(withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }))) : null;
+      // What could be undone belongs to the vault that was open.
+      forgetSteps();
+      forgetTyped();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
+      desk?.leaveDesk();
+      // The list is asked for at once: the vault says its id meanwhile.
+      const listed = client ? get().refresh() : null;
+      const id = client ? await client.vaultId().catch(() => null) : null;
+      if (get().client !== client) return;
+      const { kept, fresh } = client ? openVaultWindow(client.label, id) : { kept: null, fresh: false };
+      // What was worked on in it, for the first frame of Home.
+      if (client) {
+        worked();
+        homePins();
+      }
+      let leftOut: string[] = [];
+      if (kept) {
+        const { left, ...rest } = withoutFatal(kept, readLayout(kept));
+        const { layout, stack, stackOpen } = rest;
+        leftOut = left;
+        opening(rest);
+        // Someone may have gone somewhere while the vault was opening: that stays in front.
+        set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
+        usePrefs.setState(readLists(kept));
+      }
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");
       performance.clearMarks?.("kasten:listed");
       performance.mark?.("kasten:connected");
-      if (client) await get().refresh();
+      await listed;
       performance.mark?.("kasten:listed");
+      if (kept) keepYesterday(get().layout, get().notes, true);
+      for (const path of leftOut) {
+        const title = noteAt(get().notes, path)?.title ?? path;
+        get().toast(`The window closed while it opened “${title}”, so it starts without it`, { label: "Try again", run: () => (openingAgain(path), get().openPath(path)) });
+      }
+      const lists = fresh ? ownShare(get().notes) : null;
+      if (lists) usePrefs.getState().set(lists);
+      if (client)
+        void import("./desk").then((loaded) => {
+          desk = loaded;
+          // Another vault may have opened while it loaded.
+          if (get().client === client) return desk.openDesk(client, get().toast);
+        });
       if (client) reportStartup();
       // Tabs and stack cards for notes that are gone (deleted meanwhile) close.
       if (client) {
@@ -121,13 +186,13 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         const openAtStart = new Set(tabs.openPaths(get().layout));
         const stack = get().stack.filter((p) => known.has(p));
         if (stack.length !== get().stack.length) set({ stack, stackOpen: get().stackOpen && stack.length > 0 });
-        // Boards, decks and diagrams are listed together, and after the window is ready: their tabs close
+        // Boards, decks, diagrams and PDFs are listed together, and after the window is ready: their tabs close
         // when their file is gone, and while the lists are on their way they stay open. A list that cannot
         // be read leaves its tabs open.
-        void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams())]).then(([boards, decks, diagrams]) => {
+        void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams()), attempt((c) => c.sources())]).then(([boards, decks, diagrams, sources]) => {
           if (get().client !== client) return;
           // A tag's database (`#tag`) stays open too.
-          // So does a journal day, written in or not.
+          // So does a journal day, written in or not, and a review, which is a place and not a file.
           // Only what was open when the window began is judged: a page made meanwhile is not in these lists yet.
           const current = new Set(get().notes.map((n) => n.path));
           const kept = (path: string) =>
@@ -135,21 +200,26 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             known.has(path) ||
             current.has(path) ||
             path.startsWith("#") ||
-            JOURNAL_DAY.test(path) ||
+            isReviewPath(path, get().notes) ||
+            isJournalDay(path, get().notes) ||
             (path.endsWith(".canvas") && (!boards || boards.some((b) => b.path === path))) ||
             (path.endsWith(".deck") && (!decks || decks.some((d) => d.path === path))) ||
-            (path.endsWith(".drawio") && (!diagrams || diagrams.some((d) => d.path === path)));
-          let layout = get().layout;
-          for (const path of tabs.openPaths(layout)) if (!kept(path)) layout = tabs.forgetPath(layout, path);
+            (path.endsWith(".drawio") && (!diagrams || diagrams.some((d) => d.path === path))) ||
+            (/\.pdf$/i.test(path) && (!sources || sources.some((s) => s.path === path))) ||
+            // What names no file of these kinds is a place in a view (the Inbox one note at a time, a collection): it is no page that went.
+            (!/\.(md|markdown|canvas|deck|drawio|pdf)$/i.test(path) && hasJournal(path, get().notes));
+          // Left out, with a pane that had nothing else: a row of Home tabs in their place would be tabs nobody opened.
+          const layout = tabs.dropPlaces(get().layout, ({ path }) => path !== undefined && !kept(path));
           if (layout !== get().layout) apply(layout);
         });
       }
       set({ ready: true });
       // The very first time, open the guide when the vault has one, unless
       // the person went somewhere while the window was opening.
+      // The example opens on Home, which shows it best.
       // Vaults made before the KastenFlow name have the guide by its old title.
       const welcome = findByTitle(get().notes, "Welcome to KastenFlow") ?? findByTitle(get().notes, "Welcome to Kasten");
-      if (welcome && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
+      if (welcome && !exampleOpen() && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
     },
 
     async refresh() {
@@ -168,11 +238,12 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     async filesChanged(paths) {
+      if (paths.length > 200 || paths.includes(".kasten/desk.json")) void desk?.followDesk();
       // A big change (a pull, a bulk edit) or a folder moved as a whole
       // (reported without its files) reloads everything at once.
       const folder = paths.some((p) => !/\.[a-z0-9]+$/i.test(p.slice(p.lastIndexOf("/") + 1)));
       if (paths.length > 200 || folder) return get().refresh();
-      const wanted = paths.filter((p) => p.endsWith(".md"));
+      const wanted = paths.filter((p) => isPagePath(p));
       if (wanted.length === 0) return;
       const found = await attempt((c) => c.notesAt(wanted));
       if (!found) return;
@@ -187,17 +258,30 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ notes });
     },
 
-    go(place, how = "here") {
+    go(place, how = "full") {
       if (!get().navigated) set({ navigated: true });
+      // A page's own window shows one place: a link is followed in it.
+      if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const { newTabs, peekMode } = usePrefs.getState();
-      const way = wayToOpen(how, place, { current: get().place, layout: get().layout, newTabs, peekMode, peekOpen: usePeek.getState().peek?.mode ?? null });
-      if ("peek" in way) return usePeek.getState().open(place.path!, way.peek ?? undefined);
+      const { peek } = usePeek.getState();
+      const { path } = place;
+      const way = wayToOpen(how, place, {
+        current: get().place,
+        layout: get().layout,
+        newTabs,
+        peekMode,
+        peekOpen: peek?.mode ?? null,
+        beside: Boolean(path && isBeside(path)),
+        chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
+        project: Boolean(path && isProjectPage(get().notes, path)),
+      });
+      // Another row of the list beside is one more look along it: Back closes the peek rather than going through every row.
+      if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined, { along: how === "peek-side" && Boolean(path && isBeside(path)) });
       if (way.how === "tab") return get().openTab(place);
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);
       if (way.how === "stack" && place.path) return get().openInStack(place.path);
-      apply(tabs.navigate(get().layout, place));
-      get().recentVisit(place);
+      opened(tabs.navigate(get().layout, place), place);
     },
 
     recentVisit(place) {
@@ -207,19 +291,11 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ recent });
     },
 
-    goBack() {
-      apply(tabs.goBack(get().layout));
-    },
-
-    goForward() {
-      apply(tabs.goForward(get().layout));
-    },
-
     openPath(path, how) {
       mark("open:wanted", path);
-      // A journal day opens in the journal, beside the other days.
+      // A journal day opens in its journal, beside the other days.
       const kind = openKind(path);
-      get().go({ view: kind === "page" && JOURNAL_DAY.test(path) ? "journal" : kind, path }, how);
+      get().go({ view: kind === "page" && isJournalDay(path, get().notes) ? "journal" : kind, path }, how);
     },
 
     async openTitle(title, how) {
@@ -234,13 +310,20 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     async openJournal(date = isoDay(new Date()), how) {
       // The page is made on writing, not on looking (JournalView).
-      get().go({ view: "journal", path: `journal/${date.slice(0, 4)}/${date}.md` }, how);
+      get().go({ view: "journal", path: journalPath(date) }, how);
     },
 
-    toast(text, action) {
-      const id = nextToast++;
+    toast(text, how) {
+      const notice = noticeOf(nextToast++, text, how, Date.now());
+      const asked = notice.action;
+      // Its Undo is also what Ctrl+Z takes back (undo.ts).
+      if (asked) Object.assign(notice, offered(text, asked));
+      // What is still going on says how it ended in a notice of its own.
+      if (!notice.busy) keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
-      set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, action }] }));
+      const { shown, pushedOut } = withNotice(get().toasts, notice);
+      set({ toasts: shown });
+      if (pushedOut.some((t) => t.failed)) useNoticeLog.setState({ missed: true });
     },
 
     dismiss(id) {

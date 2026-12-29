@@ -3,7 +3,7 @@
 
 import "./deck-notes.css";
 
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { usePeek } from "../peek/store";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
@@ -95,9 +95,7 @@ export function DeckNotesPanel({ deckPath, deckTitle }: { deckPath: string; deck
         </nav>
       ) : null}
       <div className="min-h-0 flex-1 overflow-auto">
-        <Suspense fallback={null}>
-          <LazyNotePage key={path} client={client} path={path} peek linksOpen="peek-side" />
-        </Suspense>
+        <LazyNotePage key={path} client={client} path={path} peek linksOpen="peek-side" />
       </div>
     </div>
   );

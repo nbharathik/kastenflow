@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Binary search</title>
+<desc>A sorted row of numbers. To find 23, the middle number is looked at and the half that cannot hold it is left out, until it is found after three looks.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Binary search",
+  "description": "A sorted row of numbers. To find 23, the middle number is looked at and the half that cannot hold it is left out, until it is found after three looks.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Ten numbers in order",
+      "at": 0,
+      "seconds": 1.05
+    },
+    {
+      "name": "Look at 16",
+      "at": 1.05,
+      "seconds": 2.2
+    },
+    {
+      "name": "Look at 56",
+      "at": 3.25,
+      "seconds": 2.4
+    },
+    {
+      "name": "Look at 23",
+      "at": 5.65,
+      "seconds": 1.6
+    }
+  ],
+  "still": {
+    "of": "fd60cb0526bed6d8",
+    "step": 3,
+    "time": 1.6
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Looking for 23 in a sorted row");
+const list = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91];
+const row = cells(list, { size: 70, gap: 8, y: 270, fontSize: 26 });
+let low = 0, high = list.length - 1, look = 0;
+
+step("Ten numbers in order");
+play(stagger(row.all.map((c) => fadeIn(c, { from: "bottom" })), 0.05));
+const pointer = arrow([0, 160], [0, 222], { color: "accent2", thickness: 4 });
+pointer.x = row.cell(4).x;
+const says = text("", { y: 390, size: 28 });
+
+while (low <= high) {
+  const middle = Math.floor((low + high) / 2);
+  const n = list[middle];
+  step(`Look at ${n}`);
+  look++;
+  if (look === 1) play(fadeIn(pointer));
+  else play(pointer.to({ x: row.cell(middle).point()[0] }));
+  says.text = n === 23 ? `${n} is it. Found after ${look} looks.` : n < 23 ? `${n} is too small: leave out the left part.` : `${n} is too large: leave out the right part.`;
+  play(fadeIn(says), row.cell(middle).to({ fill: n === 23 ? "good" : "accent2" }));
+  if (n === 23) break;
+  const out = row.all.slice(n < 23 ? low : middle, n < 23 ? middle + 1 : high + 1);
+  play(...out.map((c) => c.to({ opacity: 0.25 })));
+  if (n < 23) low = middle + 1;
+  else high = middle - 1;
+}
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="490.61" x="-245.3" y="12.07">Looking for 23 in a sorted row</tspan></text></g><g opacity="0.25" transform="translate(129 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="16.11" x="-8.06" y="9.23">2</tspan></text></g><g opacity="0.25" transform="translate(207 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="15.79" x="-7.9" y="9.23">5</tspan></text></g><g opacity="0.25" transform="translate(285 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="16.5" x="-8.25" y="9.23">8</tspan></text></g><g opacity="0.25" transform="translate(363 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="27" x="-13.5" y="9.23">12</tspan></text></g><g opacity="0.25" transform="translate(441 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#c2500a" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="27.4" x="-13.7" y="9.23">16</tspan></text></g><g transform="translate(519 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#1a7f52" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="32.53" x="-16.26" y="9.23">23</tspan></text></g><g transform="translate(597 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="32.92" x="-16.46" y="9.23">38</tspan></text></g><g opacity="0.25" transform="translate(675 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#c2500a" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#ffffff" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="32.3" x="-16.15" y="9.23">56</tspan></text></g><g opacity="0.25" transform="translate(753 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="31.03" x="-15.51" y="9.23">72</tspan></text></g><g opacity="0.25" transform="translate(831 270)"><path d="M-29 -35H29A6 6 0 0 1 35 -29V29A6 6 0 0 1 29 35H-29A6 6 0 0 1 -35 29V-29A6 6 0 0 1 -29 -35Z" fill="#f4f3f1" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="27.4" x="-13.7" y="9.23">91</tspan></text></g><g transform="translate(519 0)"><path d="M0 160L0 222" fill="none" stroke="#c2500a" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M6.87 207.77L0 222L-6.87 207.77" fill="none" stroke="#c2500a" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></g><g transform="translate(480 390)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="28" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="368.18" x="-184.09" y="9.94">23 is it. Found after 3 looks.</tspan></text></g>
+</svg>

@@ -22,8 +22,8 @@ export interface SectionsHandle {
   foldAll(folded: boolean): number;
   /** Starts presenting at the slide holding `pos` (the first when null); returns how many slides there are, 0 when there is nothing to show. */
   present(pos: number | null): number;
-  /** Goes to another slide while presenting. */
-  step(to: SlideStep): void;
+  /** Goes to another slide while presenting: a step, or the slide with this number, from 0. */
+  step(to: SlideStep | number): void;
   /** Ends the presentation. */
   stop(): void;
   /** The slides' words, each as Markdown. */
@@ -32,9 +32,15 @@ export interface SectionsHandle {
 
 const open = new Set<SectionsHandle>();
 
+const arrivals = new Set<() => void>();
+
 /** Registers an editor; returns how to forget it. */
 export function registerSections(handle: SectionsHandle): () => void {
   open.add(handle);
+  // The editor is still being made: whoever waits for it is told once it stands.
+  setTimeout(() => {
+    for (const arrived of [...arrivals]) arrived();
+  });
   return () => void open.delete(handle);
 }
 
@@ -71,6 +77,19 @@ export function presentPage(page?: string, pos: number | null = null): number {
 /** Goes to another slide of the presentation of the page `page` (a note id or path) or of the editor with this element. */
 export function stepPresenting(page: string | HTMLElement, to: SlideStep): void {
   showing(page)?.step(to);
+}
+
+/** Presents the page of the editor inside `frame` from slide `index`, as soon as it has one; returns how to stop waiting for it. */
+export function presentAgain(frame: HTMLElement, index: number): () => void {
+  const start = (): void => {
+    const handle = [...open].find((one) => frame.contains(one.dom));
+    if (!handle || handle.present(null) === 0) return;
+    arrivals.delete(start);
+    handle.step(index);
+  };
+  arrivals.add(start);
+  start();
+  return () => void arrivals.delete(start);
 }
 
 /** Ends the presentation of the page `page` (a note id or path) or of the editor with this element. */

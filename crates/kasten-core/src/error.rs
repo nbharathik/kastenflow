@@ -14,6 +14,9 @@ pub enum Error {
     Invalid(String),
     /// The vault's git history failed.
     Git(String),
+    /// The backup could not be reached, read or written: a whole sentence
+    /// that says what to do.
+    Backup(String),
     /// The search index failed; it can always be rebuilt from the files.
     Index(String),
 }
@@ -26,7 +29,7 @@ impl fmt::Display for Error {
             Error::Io(err) => write!(f, "{err}"),
             Error::NotFound(path) => write!(f, "No note at {path}"),
             Error::InvalidPath(path) => write!(f, "Not a note path in this vault: {path}"),
-            Error::Invalid(why) => f.write_str(why),
+            Error::Invalid(why) | Error::Backup(why) => f.write_str(why),
             Error::Git(why) => write!(f, "History: {why}"),
             Error::Index(why) => write!(f, "Index: {why}"),
         }

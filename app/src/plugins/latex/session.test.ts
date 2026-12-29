@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { leftUnsaved, nextRun, unsavedFor, writeUnsavedNow } from "../../features/workspace/page/unsaved";
 import { useDiagnostics } from "./diagnostics";
 import { useLatexPrefs } from "./prefs";
 import { Session } from "./session";
@@ -39,6 +40,32 @@ describe("a LaTeX session", () => {
     const off = await started();
     expect(off.backend.build).not.toHaveBeenCalled();
     off.session.dispose();
+  });
+
+  it("keeps the entry of a cited reference with the document, and shows the new file", async () => {
+    const t = await started();
+    const bib = `${FOLDER}/references.bib`;
+    t.backend.keepReferences.mockImplementationOnce((_folder, keys) => {
+      t.disk[bib] = `@misc{${keys[0]}}`;
+      return Promise.resolve({ added: bib, loads: true });
+    });
+    await t.session.cited(["knuth84"], true);
+    expect(t.backend.keepReferences).toHaveBeenCalledWith(FOLDER, ["knuth84"]);
+    expect(t.session.snapshot().files.map((f) => f.path)).toContain(bib);
+    expect(t.session.snapshot().notice).toBeNull();
+    t.backend.keepReferences.mockResolvedValueOnce({ added: null, loads: false });
+    await t.session.cited(["knuth84"], false);
+    expect(t.session.snapshot().notice?.text).toContain("no list of references");
+    t.session.dispose();
+  });
+
+  it("says when a file cannot be opened, and stays on the one shown", async () => {
+    const t = await started();
+    t.backend.source.mockRejectedValueOnce("It is not there any more");
+    await t.session.openFile(INTRO);
+    expect(t.session.snapshot().open).toBe(MAIN);
+    expect(t.session.snapshot().notice?.text).toContain("intro.tex could not be opened");
+    t.session.dispose();
   });
 
   it("says a build was asked for at once, before any event", async () => {
@@ -239,6 +266,78 @@ describe("a LaTeX session", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(t.backend.build).not.toHaveBeenCalled();
     expect(t.backend.saveSource).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads its files after the last save of the document closed before it", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    let land: () => void = () => {};
+    t.backend.saveSource.mockImplementationOnce((path, _base, text) => {
+      return new Promise((resolve) => {
+        land = () => {
+          t.disk[path] = text;
+          resolve({ status: "written", file: { path, text, hash: "late" } });
+        };
+      });
+    });
+    t.session.edit(MAIN, typed("the last words"));
+    t.session.dispose();
+    const again = new Session(t.backend, DOC);
+    const opening = again.start();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(again.snapshot().open).toBeNull();
+    land();
+    await opening;
+    expect(again.textOf(MAIN)).toBe(typed("the last words"));
+    again.dispose();
+  });
+
+  it("puts back what could not be saved the next time the app opens the document, and keeps nothing that is on disk", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    t.backend.saveSource.mockRejectedValue(new Error("disk full"));
+    const base = (await t.backend.source(MAIN)).hash;
+    t.session.edit(MAIN, typed("the last words"));
+    await vi.advanceTimersByTimeAsync(600);
+    writeUnsavedNow();
+    nextRun();
+    expect(leftUnsaved()).toMatchObject([{ path: MAIN, title: "main.tex", body: typed("the last words"), base }]);
+
+    const later = fakeBackend(t.disk);
+    const again = new Session(later.backend, DOC);
+    await again.start();
+    expect(again.textOf(MAIN)).toBe(typed("the last words"));
+    expect(again.snapshot().notice?.text).toMatch(/put back/);
+    await vi.advanceTimersByTimeAsync(500);
+    // As typed on the version it was typed on, whatever the file says now.
+    expect(later.backend.saveSource).toHaveBeenCalledWith(MAIN, base, typed("the last words"));
+    expect(unsavedFor(MAIN)).toBeNull();
+
+    // In the copy a conflict made it is on disk too, and so is what is typed after it.
+    later.state.saveAnswer = (path, _base, text) =>
+      path === MAIN ? { status: "conflict", copy: `${MAIN}.mine`, file: { path: MAIN, text: "theirs", hash: "h9" } } : { status: "written", file: { path, text, hash: "h10" } };
+    again.edit(MAIN, typed("mine"));
+    expect(unsavedFor(MAIN)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(unsavedFor(MAIN)).toBeNull();
+    again.edit(MAIN, typed("mine and more"));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(unsavedFor(MAIN)).toBeNull();
+    again.dispose();
+  });
+
+  it("opens all the same when that save does not end", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    t.backend.saveSource.mockImplementationOnce(() => new Promise(() => {}));
+    t.session.edit(MAIN, typed("words that hang"));
+    t.session.dispose();
+    const again = new Session(t.backend, DOC);
+    const opening = again.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    await opening;
+    expect(again.snapshot().open).toBe(MAIN);
+    again.dispose();
   });
 
   it("reports a document that cannot be opened in a sentence", async () => {

@@ -103,7 +103,7 @@ op_types! {
 impl Op for AddDiagram {
     type Output = AddedDiagram;
     const NAME: &'static str = "add_diagram";
-    const ABOUT: &'static str = "Draw a diagram: a box for each of `nodes` and an arrow attached to the boxes for each of `edges`, laid out in layers, left to right (the default) or top down, inside `box` (default: the free area under the slide's title). Boxes never overlap, arrows stay attached when boxes move, the type is 14 pt or more, and a diagram that cannot fit is refused with advice. Use it instead of placing boxes and connectors by hand. Node `id`s are short names the edges use; `emphasis` fills one box in the accent colour; `color` sets a fill; `shape` picks a preset (roundRect, rect, ellipse, diamond ...). Returns the element ids of the boxes and arrows.";
+    const ABOUT: &'static str = "Draw a diagram: a box for each of `nodes` and an arrow attached to the boxes for each of `edges`, laid out in layers, left to right (the default) or top down, inside `box` (default: the free area under the title). Use it instead of placing boxes and connectors by hand: nothing overlaps, the type is 14 pt or more, and one that cannot fit is refused with advice. Node `id`s are short names the edges use; `emphasis` fills a box in the accent colour; `color` sets a fill; `shape` picks a preset (roundRect, rect, ellipse, diamond ...). Returns the element ids.";
 
     fn scope(&self, _: &Deck) -> Scope {
         Scope::slide(&self.slide)
@@ -176,13 +176,17 @@ impl Op for AddDiagram {
             let id = cx.ids.fresh(ELEMENT, |c| taken.contains(c));
             taken.insert(id.clone());
             let (from, to) = (index[&edge.from], index[&edge.to]);
+            let middle = |node: usize| {
+                let rect = &plan.rects[node];
+                match direction {
+                    Direction::LeftToRight => rect.y + rect.h / 2.0,
+                    Direction::TopDown => rect.x + rect.w / 2.0,
+                }
+            };
             let flow = Flow {
                 direction,
                 back: layering.back[e],
-                level: (plan.rects[from].y + plan.rects[from].h / 2.0
-                    - (plan.rects[to].y + plan.rects[to].h / 2.0))
-                    .abs()
-                    < 0.5,
+                level: (middle(from) - middle(to)).abs() < 0.5,
             };
             made.push(connector(
                 &id,

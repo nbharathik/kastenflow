@@ -48,7 +48,7 @@ describe("the health page's sections", () => {
     for (const s of sections) expect(s.title.length, s.id).toBeGreaterThan(0);
     for (const id of ["saving", "backup", "external", "proposals", "linked"] as const) expect(section(sections, id).level, id).toBe("ok");
     expect(section(sections, "saving").summary).toBe("All changes are saved.");
-    expect(section(sections, "backup").summary).toContain("Backed up 2 hours ago");
+    expect(section(sections, "backup").summary).toContain("Synced 2 hours ago");
     expect(section(sections, "backup").summary).toContain("History is on");
   });
 
@@ -64,6 +64,8 @@ describe("the health page's sections", () => {
     expect(indexing.summary).toContain("2 files");
     const waiting = section(sectionsOf(input({ health: report({ history: { on: true, pending: 3, lastCommit: NOW, busy: false } }) })), "saving");
     expect(waiting.summary).toContain("3 edits");
+    const mended = report({ notices: ["The search index was made again"] });
+    expect(section(sectionsOf(input({ health: mended })), "saving")).toMatchObject({ level: "info", summary: "The search index was made again." });
   });
 
   it("warns when the vault's settings file cannot be read, and keeps saving failures first", () => {
@@ -78,8 +80,8 @@ describe("the health page's sections", () => {
   it("describes the backup: off is a choice, stale warns, failing fails", () => {
     const off = section(sectionsOf(input({ health: report({ backup: { state: "off", lastPush: null, failures: 0, lastError: null } }) })), "backup");
     expect(off.level).toBe("info");
-    expect(off.summary).toContain("Backup is off");
-    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 3 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
+    expect(off.summary).toContain("Sync is off");
+    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 2 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
     expect(stale.level).toBe("warn");
     const failing = section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "no route" } }) })), "backup");
     expect(failing.level).toBe("fail");
@@ -88,18 +90,104 @@ describe("the health page's sections", () => {
     expect(noHistory.level).toBe("info");
     expect(noHistory.summary).toContain("History is off");
     // Each of them leads to the settings that fix it.
-    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "history" });
+    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "backup" });
+    expect(noHistory.issues[0]?.go).toEqual({ settings: "history", row: "history.history" });
   });
 
-  it("lists each copy kept after a change outside, with the page it came from and a repair that trashes only the copy", () => {
-    const copy = "library/Plan (conflict 2026-10-11 09-30).md";
-    const sections = sectionsOf(input({ health: report({ conflicts: [copy, "library/Gone (conflict 2026-10-11 09-31).md"] }), notes: [note("library/Plan.md"), note(copy)] }));
+  it("lists each second version with what left it: compare it with its original, or, without one, trash only the copy", () => {
+    const copy = { path: "library/Plan-LAPTOP-7QK2M9XA.md", original: "library/Plan.md", by: "OneDrive" };
+    const gone = { path: "library/Gone (conflict 2026-10-11 09-31).md", original: null, by: "KastenFlow" };
+    const sections = sectionsOf(input({ health: report({ conflicts: [copy.path, gone.path], copies: [copy, gone] }) }));
     const external = section(sections, "external");
     expect(external.level).toBe("warn");
     expect(external.issues).toHaveLength(2);
-    expect(external.issues[0]).toMatchObject({ go: { path: copy }, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
+    expect(external.issues[0]).toMatchObject({ text: copy.path, compare: copy });
+    expect(external.issues[0]!.detail).toContain("OneDrive");
+    expect(external.issues[0]!.repair).toBeUndefined();
     // The original is gone or was renamed: the repair says so (original null).
     expect(external.issues[1]!.repair).toMatchObject({ kind: "trash-copy", original: null });
+  });
+
+  it("lists the pages two computers changed under Sync, with the choice between them", () => {
+    const copy = "library/Plan (from other computer 2026-10-11 09-30).md";
+    const sections = sectionsOf(input({ health: report({ conflicts: [copy] }), notes: [note("library/Plan.md"), note(copy)] }));
+    const sync = section(sections, "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues).toHaveLength(1);
+    expect(sync.issues[0]).toMatchObject({ choose: copy, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
+    expect(section(sections, "external").level).toBe("ok");
+    // Its page is gone: there is nothing to choose between, and it is still listed.
+    const alone = section(sectionsOf(input({ health: report({ conflicts: [copy] }) })), "backup");
+    expect(alone.issues[0]!.choose).toBeUndefined();
+  });
+
+  it("says when changes from outside are only looked for now and then", () => {
+    const external = section(sectionsOf(input({ health: report({ watching: false }) })), "external");
+    expect(external.level).toBe("info");
+    expect(external.summary).toContain("every few minutes");
+  });
+
+  it("says why the history is off and lists the ways back, the backup only when there is one", () => {
+    const off = { on: false, pending: 0, lastCommit: null, busy: false, trouble: { what: "its files are damaged" } };
+    const repairs = (inBackup: boolean) => section(sectionsOf(input({ health: report({ history: { ...off, inBackup } }) })), "backup").issues.map((i) => i.repair?.kind);
+    expect(repairs(true)).toEqual(["history-from-backup", "history-from-file", "start-history"]);
+    expect(repairs(false)).toEqual(["history-from-file", "start-history"]);
+    const backup = section(sectionsOf(input({ health: report({ history: off }) })), "backup");
+    expect(backup.level).toBe("warn");
+    expect(backup.summary).toContain("History is off: its files are damaged.");
+    expect(backup.summary).toContain("Your pages open and save as always");
+    const unsent = section(sectionsOf(input({ health: report({ history: { ...off, on: true, trouble: { what: "a version is damaged", off: false } } }) })), "backup");
+    expect(unsent.summary).toBe("Nothing is backed up: a version is damaged. New versions are kept on this computer only.");
+  });
+
+  it("asks about a .git folder that can start programs, the careful answer first", () => {
+    const trouble = { what: "this vault's .git folder can start programs", asks: { found: ["core.sshCommand"], mark: "m1" } };
+    const backup = section(sectionsOf(input({ health: report({ history: { on: false, pending: 0, lastCommit: null, busy: false, trouble, inBackup: true } }) })), "backup");
+    expect(backup.issues.map((i) => i.repair)).toEqual([{ kind: "clean-git", mark: "m1" }, { kind: "trust-git", mark: "m1" }]);
+    expect(backup.issues[1]!.detail).toContain("core.sshCommand");
+  });
+
+  it("names what is in no backup, even when the backup is fine", () => {
+    const backup = section(sectionsOf(input({ health: report({ backup: { state: "ok", lastPush: NOW, failures: 0, lastError: null, leftOut: [{ path: "a/b.md", why: "another program holds it" }] } }) })), "backup");
+    expect(backup.level).toBe("warn");
+    expect(backup.issues.at(-1)).toMatchObject({ text: "Not in the history or the backup: a/b.md", go: { path: "a/b.md" } });
+    expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
+  });
+
+  it("says when the backup was tried, and what did not come back", () => {
+    const trial = { at: 0, from: "backup", files: 12, changed: 0, problems: [] as string[] } as const;
+    const tried = (problems: string[]) => section(sectionsOf(input({ health: report({ trial: { ...trial, problems } }) })), "backup");
+    expect(tried([]).summary).toContain("12 files, all there.");
+    expect(tried(["a.md did not come back"])).toMatchObject({ level: "fail", issues: expect.arrayContaining([expect.objectContaining({ text: "a.md did not come back" })]) });
+  });
+
+  it("says which pages the person's own .gitignore keeps out, without a warning", () => {
+    const sync = section(sectionsOf(input({ health: report({ keptOut: ["private/diary.md"] }) })), "backup");
+    expect(sync.level).toBe("info");
+    expect(sync.summary).toContain("Your .gitignore keeps 1 page out");
+    expect(sync.issues.at(-1)).toMatchObject({ go: { path: "private/diary.md" } });
+  });
+
+  it("names what is too big for GitHub, and what to do about it", () => {
+    const backup = { skipped: [{ path: "library/talk.mp4", size: 200 * 1024 * 1024, since: "" }] } as unknown as HealthInput["backup"];
+    const sync = section(sectionsOf(input({ backup })), "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues.at(-1)).toMatchObject({ text: "Too big for the backup: library/talk.mp4", go: { path: "library/talk.mp4" } });
+    expect(sync.issues.at(-1)!.detail).toContain("100 MB");
+  });
+
+  it("names the pages and folders that are in no list, and has no such part when there are none", () => {
+    expect(section(sectionsOf(input()), "unlisted")).toBeUndefined();
+    const left = section(sectionsOf(input({ health: report({ unread: ["private"], unlisted: [{ path: "big.md", why: "it is over 16 MB" }] }) })), "unlisted");
+    expect(left.level).toBe("warn");
+    expect(left.summary).toContain("1 folder and 1 page");
+    expect(left.issues.map((i) => i.text)).toEqual(["private", "big.md"]);
+    expect(left.issues[1]!.detail).toBe("It is over 16 MB.");
+  });
+
+  it("offers to write a damaged settings file again", () => {
+    const saving = section(sectionsOf(input({ health: report({ configProblem: "bad" }) })), "saving");
+    expect(saving.issues.map((i) => i.repair?.kind)).toEqual(["write-settings"]);
   });
 
   it("counts proposals and leads to Review", () => {
@@ -107,6 +195,17 @@ describe("the health page's sections", () => {
     expect(proposals.level).toBe("info");
     expect(proposals.summary).toContain("2 changes");
     expect(proposals.issues[0]!.go).toEqual({ view: "review" });
+  });
+
+  it("names the automations whose last run failed, and has no such part when none did", () => {
+    expect(section(sectionsOf(input()), "automations")).toBeUndefined();
+    expect(section(sectionsOf(input({ health: report({ automations: [] }) })), "automations")).toBeUndefined();
+    const failed = { path: "automations/week.md", title: "Weekly review", problem: "it reached the limit of 20 requests", when: NOW - 3_600_000 };
+    const automations = section(sectionsOf(input({ health: report({ automations: [failed] }) })), "automations");
+    expect(automations.level).toBe("warn");
+    expect(automations.summary).toContain("1 automation could not finish");
+    expect(automations.issues[0]).toMatchObject({ text: "Weekly review", go: { view: "automations" } });
+    expect(automations.issues[0]!.detail).toBe("It reached the limit of 20 requests. Last run 1 hour ago.");
   });
 
   it("says nothing was checked yet, or what the last check found, or lists the problems of a check just run", () => {
@@ -148,7 +247,7 @@ describe("the health page's sections", () => {
     expect(byId("deck-image")[0]).toMatchObject({ go: { path: "decks/talk.deck" }, text: expect.stringContaining("Image is missing") });
     expect(byId("diagram-picture")[0]!.repair).toMatchObject({ kind: "redraw-picture", diagram: "library/flow.drawio" });
     expect(byId("frontmatter")).toHaveLength(1);
-    expect(byId("remote")[0]!.go).toEqual({ settings: "history" });
+    expect(byId("remote")[0]!.go).toEqual({ settings: "history", row: "history.check" });
   });
 
   it("lists the diagram pictures that are out of date or missing, and those that cannot be read", () => {

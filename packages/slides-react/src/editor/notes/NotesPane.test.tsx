@@ -8,6 +8,7 @@ import { toMarkdown } from "./to-markdown.ts";
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("ks-notes-open", "1");
 });
 afterEach(() => {
   cleanup();
@@ -61,6 +62,16 @@ describe("what it shows", () => {
 });
 
 describe("writing", () => {
+  it("reaches the deck while somebody types on without a pause", async () => {
+    const { session, ids } = await setup();
+    for (let i = 1; i <= 30; i++) {
+      type("a".repeat(i));
+      wait(100);
+    }
+    expect(notesOf(session, ids[0]!)?.length).toBeGreaterThanOrEqual(20);
+    expect(value()).toBe("a".repeat(30));
+  });
+
   it("keeps what is typed to itself until a moment after the last key, then writes it as one step", async () => {
     const { session, ids } = await setup();
     const before = session.deck;
@@ -318,7 +329,9 @@ describe("the height", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    await setup();
+    const { ui } = await setup();
+    // Nothing was kept, so the notes start folded.
+    act(() => ui.toggleNotes());
     expect(heightOf()).toBe("112px");
     fireEvent.keyDown(grip(), { key: "ArrowUp" });
     expect(heightOf()).toBe("128px");

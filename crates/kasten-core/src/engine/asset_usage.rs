@@ -1,20 +1,37 @@
-//! Where a picture is used, worked out by looking at every note, whiteboard
-//! and deck, so it can never be out of date. One scan answers for all the
-//! pictures at once; asking about one takes that scan too. A note, board or
-//! deck that is as it was since the last scan is not read again (see
+//! Where a picture is used, worked out by looking at every note, whiteboard,
+//! deck and animation, so it can never be out of date. One scan answers for
+//! all the pictures at once; asking about one takes that scan too. A file
+//! that is as it was since the last scan is not read again (see
 //! `file_cache`), so a repeat scan costs the walk of the vault.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 use super::Kasten;
-use super::asset_files::walk;
+use super::asset_files::{Found, walk};
+use super::file_cache::{AnimationFacts, Entry};
+use crate::animation;
 use crate::assets::refs::Ref;
 use crate::assets::{AssetUsage, DeckUse, Place, SlideUse};
 use crate::error::{Error, Result};
+use crate::vault::FileStat;
+
+fn stat_of(found: &Found) -> FileStat {
+    let modified = found.meta.modified().ok();
+    FileStat {
+        path: found.rel.clone(),
+        modified: modified
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as u64),
+        size: found.meta.len(),
+    }
+}
 
 impl Kasten {
     /// Where the picture at `path` is used: the notes that show it, the
-    /// boards with a card for it, and the slides of decks that place it.
+    /// boards with a card for it, the slides of decks that place it, and the
+    /// animations that are given it (a table as well as a picture).
     /// A picture that is not there (a broken link) is still reported where
     /// it is named.
     pub fn asset_usage(&self, path: &str) -> Result<AssetUsage> {
@@ -33,7 +50,16 @@ impl Kasten {
 
         // Files in assets/ by name, for `![[name.png]]`.
         let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for found in walk(&self.vault) {
+        let files = walk(&self.vault);
+        for (path, facts) in self.animation_facts(&files) {
+            for file in facts.files.iter().filter(|file| in_assets(file)) {
+                out.entry(file.clone()).or_default().animations.push(Place {
+                    path: path.clone(),
+                    title: facts.title.clone(),
+                });
+            }
+        }
+        for found in files {
             let name = found
                 .rel
                 .rsplit('/')
@@ -124,5 +150,53 @@ impl Kasten {
             });
         }
         Ok(out)
+    }
+
+    /// The animations among these files, in path order, with the files they
+    /// are given: from the cache when the file is as it was. One that cannot
+    /// be read is left out.
+    fn animation_facts(&self, files: &[Found]) -> Vec<(String, Arc<AnimationFacts>)> {
+        let found: Vec<FileStat> = files
+            .iter()
+            .filter(|file| animation::is_path(&file.rel))
+            .map(stat_of)
+            .collect();
+        let since = self.file_cache().forgotten;
+        let mut out = Vec::new();
+        for stat in &found {
+            let known = match self.file_cache().animations.get(&stat.path) {
+                Some(entry) if entry.holds(stat) => Some(entry.facts.clone()),
+                _ => None,
+            };
+            let facts = known.unwrap_or_else(|| {
+                let facts = self.read_animation_facts(&stat.path).map(Arc::new);
+                let mut cache = self.file_cache();
+                // A change counted while the file was read may have made it old.
+                if cache.forgotten == since {
+                    let entry = Entry {
+                        modified: stat.modified,
+                        size: stat.size,
+                        facts: facts.clone(),
+                    };
+                    cache.animations.insert(stat.path.clone(), entry);
+                }
+                facts
+            });
+            out.extend(facts.map(|facts| (stat.path.clone(), facts)));
+        }
+        let seen: BTreeSet<&str> = found.iter().map(|stat| stat.path.as_str()).collect();
+        self.file_cache()
+            .animations
+            .retain(|path, _| seen.contains(path.as_str()));
+        out
+    }
+
+    fn read_animation_facts(&self, path: &str) -> Option<AnimationFacts> {
+        let file = animation::read(&self.animation(path).ok()?.text).ok()?;
+        let files: BTreeSet<String> = file.inputs().into_iter().filter_map(|i| i.asset).collect();
+        Some(AnimationFacts {
+            title: file.title().to_owned(),
+            files: files.into_iter().collect(),
+        })
     }
 }

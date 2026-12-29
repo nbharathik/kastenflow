@@ -1,0 +1,13 @@
+{
+  "name": "Lens studio",
+  "version": 1,
+  "bridge": 1,
+  "reads": [
+    {
+      "project": "lens-studio"
+    }
+  ],
+  "createNotesIn": [],
+  "data": true,
+  "apps": []
+}

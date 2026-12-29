@@ -109,7 +109,7 @@ describe("lint's rules on the way out", () => {
   it("says which rules could not be checked here", async () => {
     const here = await over([text("t")]);
     const report = await runPreflight(here.session, here.host, "pptx");
-    expect(report.unchecked.join(" ")).toContain("unresolved-citation");
+    expect(report.unchecked.join(" ")).toContain("Citations");
   });
 
   it("looks only at what the host can say when asked to leave lint out", async () => {

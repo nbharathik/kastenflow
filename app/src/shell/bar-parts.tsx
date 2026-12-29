@@ -1,0 +1,156 @@
+// What a page, a whiteboard and the journal put in their pane's row: the few
+// things a person goes to all the time, at the same place on every page. All
+// the rest is in "more".
+
+import { useCallback, useState, type ReactNode, type RefObject } from "react";
+
+import { useLocalVoices } from "../features/aloud/local-voices";
+import { lazyNow } from "../lib/lazy-now";
+import { mapKey } from "../features/boards/map-key";
+import { boardTitle, useBoards } from "../features/boards/store";
+import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
+import { useHiddenFromAi } from "../features/hidden-from-ai/store";
+import { hiddenItem } from "../features/hidden-from-ai/switch";
+import { dayOfPath, journalOf } from "../features/journal/day-path";
+import { pickDay } from "../features/journal/pick-day";
+import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { keyHint } from "../features/shortcuts/store";
+import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
+import { usePrefs } from "../features/workspace/prefs";
+import { useWorkspace } from "../features/workspace/store";
+import { saveNow } from "../features/workspace/page/save-notice";
+import { addDays } from "../lib/dates";
+import { later } from "../lib/later";
+import { useShell } from "../lib/store";
+import { useToday } from "../lib/use-today";
+import type { NoteMeta } from "../lib/vault/types";
+import { Icon } from "../ui/Icon";
+import type { PaneAction } from "../ui/PaneBar";
+import { useAfter } from "../ui/Wait";
+import { starAction } from "./favourite-item";
+import type { MenuEntry } from "./menu-types";
+import { openInEntry } from "./open-menu";
+import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
+
+/** The page menu's rows and all they can do; fetched as soon as a page is shown. */
+const pageMenu = later(() => import("./page-menu"));
+/** In the menu, should it be opened before that. */
+const COMING: MenuEntry[] = [{ id: "coming", custom: <p className="px-2 py-1.5 text-13 text-muted">Opening…</p> }];
+
+/** Loaded when they are first asked for, not with the window. */
+const MapChip = lazyNow(() => import("../features/boards/MapChip").then((m) => m.MapChip));
+
+export interface BarParts {
+  middle?: ReactNode;
+  aside?: ReactNode;
+  actions?: PaneAction[];
+  more?: MenuEntry[];
+  moreLabel?: string;
+  panel?: { open: boolean; onToggle: () => void; keys?: string };
+  /** What one of them opened, drawn beside the row. */
+  opened?: ReactNode;
+}
+
+const NONE: BarParts = {};
+
+/** Saving is quick: only work that waits longer than this is said to be unsaved. */
+const UNSAVED_MS = 1000;
+
+/** Nothing while a page is saved. What waits shows after a moment, what failed at once. */
+function PageSaved({ path }: { path: string }) {
+  const state = useShell((s) => s.saveStates[path] ?? "saved");
+  return state === "saved" ? null : <Unsaved key={state} failed={state === "failed"} />;
+}
+
+function Unsaved({ failed }: { failed: boolean }) {
+  const late = useAfter(UNSAVED_MS);
+  if (!failed && !late) return null;
+  if (!failed) return <span className="mr-1 rounded-sm px-1.5 py-0.5 text-12 text-muted">Saving…</span>;
+  return (
+    <button type="button" title="Try to save it again" aria-label="Not saved: try again" className="mr-1 rounded-sm bg-danger/10 px-1.5 py-0.5 text-12 text-danger hover:bg-danger/20" onClick={() => void saveNow()}>
+      Not saved
+    </button>
+  );
+}
+
+/** A page's own parts, or none without a page. */
+export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: RefObject<HTMLElement | null>): BarParts {
+  const path = note?.path ?? "";
+  const key = note ? panelKey(note) : "";
+  const panelOpen = useShell((s) => s.panels.includes(paneId));
+  const sourceOpen = useShell((s) => s.sourceOpen);
+  const favourite = usePrefs((s) => s.favourites.includes(path));
+  const aiOpen = usePanels((s) => s.list.some((p) => p.key === key));
+  const smart = useSmartLayout(path);
+  const smartPage = useSmartPage(path);
+  const language = usePageLanguage(path);
+  const talk = useTalk(path);
+  const slidesShown = useSlidesShown(paneId);
+  // A page has one mind map: the menu opens it once it exists.
+  const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
+  /** The page whose list of where it opens is shown. */
+  const [opensOf, setOpensOf] = useState<string | null>(null);
+  const choose = useCallback(() => setOpensOf(path), [path]);
+  const close = useCallback(() => setOpensOf(null), []);
+  // The menu's row says how it stands.
+  useHiddenFromAi(path);
+  useAskedPageOpens(path, bar, choose);
+  // The menu offers Read aloud from the moment a voice is found.
+  useLocalVoices((s) => s.any);
+  const menu = pageMenu.useCode(note !== undefined);
+  if (!note) return NONE;
+
+  const shell = useShell.getState();
+  const actions: PaneAction[] = [
+    // A talk: the page alone, or the page and its slides.
+    ...(talk ? [{ id: "talk-slides", label: "Page and slides", icon: "present", active: slidesShown, onSelect: () => toggleSlides(paneId) } as const] : []),
+    starAction(path, favourite),
+    { id: "ai", label: "AI panel", icon: "sparkle", active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
+  ];
+  return {
+    aside: <PageSaved path={path} />,
+    actions,
+    panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
+    moreLabel: "Page options",
+    opened: opensOf === path && <PageOpensMenu path={path} anchor={bar} onClose={close} />,
+  };
+}
+
+/** A whiteboard's: its star, its right panel where it stands in a pane, and on a page's map what brings it in step with the page. Present and its whole menu come with the board (BoardTop.tsx); here is what can be done before. */
+export function useBoardParts(path: string | null, paneId: string | null): BarParts {
+  const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  const title = useBoards((s) => (path === null ? "" : boardTitle(s.list, path)));
+  useHiddenFromAi(path);
+  const panelOpen = useShell((s) => paneId !== null && s.panels.includes(paneId));
+  if (path === null) return NONE;
+  return {
+    aside: (
+      <MapChip path={path} />
+    ),
+    actions: [starAction(path, favourite)],
+    ...(paneId === null ? {} : { panel: { open: panelOpen, onToggle: () => useShell.getState().togglePanel(paneId), keys: keyHint("panel") } }),
+    more: [
+      openInEntry(path),
+      hiddenItem(path, title),
+      { foot: [{ label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void useWorkspace.getState().trash(path) }] },
+    ],
+    moreLabel: "Board actions",
+  };
+}
+
+/** The journal's: a day back or forward, and today; the calendar is in "more". The view adds its list of days (JournalView). */
+export function useJournalParts(path: string | undefined, shown: boolean): BarParts {
+  const today = useToday();
+  if (!shown) return NONE;
+  const day = dayOfPath(path, today);
+  const pick = (to: string) => pickDay(to, undefined, journalOf(path));
+  return {
+    actions: [
+      { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pick(addDays(day, -1)) },
+      { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pick(addDays(day, 1)) },
+      { id: "today", label: "Today", icon: "calendar-check", disabled: day === today, onSelect: () => pick(today) },
+    ],
+    more: [{ label: "Calendar", command: "calendar", icon: <Icon name="calendar" className="size-4" />, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) }],
+  };
+}

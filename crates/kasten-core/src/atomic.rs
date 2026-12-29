@@ -12,7 +12,7 @@ use crate::time::Instant;
 
 /// A hidden name of its own, short whatever the target's name: a note named
 /// near the file system's limit can still be saved.
-fn temp_path(target: &Path) -> PathBuf {
+pub(crate) fn temp_path(target: &Path) -> PathBuf {
     target.with_file_name(format!(".kasten-{}.tmp", ulid_at(Instant::now().millis)))
 }
 
@@ -39,6 +39,12 @@ pub(crate) fn sweep_stale(root: &Path) {
     if let Some(before) = SystemTime::now().checked_sub(Duration::from_secs(3600)) {
         sweep(root, before, true);
     }
+}
+
+/// The same in one folder and those in it, however new they are: for a
+/// folder only an op that was cut short wrote in.
+pub(crate) fn sweep_now(dir: &Path) {
+    sweep(dir, SystemTime::now() + Duration::from_secs(1), false);
 }
 
 fn sweep(dir: &Path, before: SystemTime, top: bool) {
@@ -76,10 +82,25 @@ fn sync_dir(dir: &Path) {
     }
 }
 
-fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
-    if let Some(dir) = target.parent() {
-        fs::create_dir_all(dir)?;
+/// Makes the folder `target` goes in. For one of the vault's own files only
+/// while the vault is there: a program that goes on after its folder was moved
+/// away would leave a `.kasten` in the old place, which then looks like it.
+pub(crate) fn make_folder_of(target: &Path) -> io::Result<()> {
+    let vault = target
+        .ancestors()
+        .find(|at| at.file_name().is_some_and(|name| name == ".kasten"))
+        .and_then(Path::parent);
+    if let Some(gone) = vault.filter(|vault| !vault.as_os_str().is_empty() && !vault.is_dir()) {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("The vault's folder is not at {} any more", gone.display()),
+        ));
     }
+    target.parent().map_or(Ok(()), fs::create_dir_all)
+}
+
+fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    make_folder_of(target)?;
     let temp = temp_path(target);
     let result = (|| {
         let mut file = OpenOptions::new()
@@ -96,39 +117,21 @@ fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     Ok(temp)
 }
 
-/// Windows readers may briefly deny delete sharing (including file scanners).
-/// Retry only the atomic rename; never remove the destination to make it work.
-/// Allow up to two seconds: a reader can retain its handle for over a second.
-fn replace_temp(temp: &Path, target: &Path) -> io::Result<()> {
-    let mut retries = 0;
-    loop {
-        match fs::rename(temp, target) {
-            Err(error)
-                if cfg!(windows)
-                    && matches!(error.raw_os_error(), Some(5 | 32 | 33))
-                    && retries < 80 =>
-            {
-                retries += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            result => return result,
-        }
-    }
-}
-
 /// Replaces `target` with `bytes` atomically, creating folders as needed.
 /// On Unix the file keeps its mode; Windows keeps only a read-only flag,
 /// which would stop the new file from replacing it anyway.
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     // A running batch keeps what the file held, to put it back if it fails.
     crate::preimage::note_before(target);
+    // An agent's change is noted on disk first, in case the program is ended.
+    crate::underway::writing(target, bytes)?;
     let temp = write_temp(target, bytes)?;
     if cfg!(unix)
         && let Ok(meta) = fs::metadata(target)
     {
         let _ = fs::set_permissions(&temp, meta.permissions());
     }
-    if let Err(err) = replace_temp(&temp, target) {
+    if let Err(err) = crate::in_use::rename(&temp, target) {
         let _ = fs::remove_file(&temp);
         return Err(err);
     }
@@ -142,6 +145,7 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
 /// replacing one that is there.
 pub fn create_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     crate::preimage::note_before(target);
+    crate::underway::writing(target, bytes)?;
     let temp = write_temp(target, bytes)?;
     // A hard link fails if the target exists, unlike rename. Unsupported
     // filesystems fail safely: an existence check followed by rename can

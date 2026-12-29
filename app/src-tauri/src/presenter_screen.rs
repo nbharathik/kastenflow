@@ -4,7 +4,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Window};
 
 use crate::closing::MAIN;
 use crate::presenter::Rect;
@@ -52,7 +52,7 @@ pub(crate) fn origin() -> Option<Restore> {
     active().as_ref().map(|a| a.origin)
 }
 
-pub(crate) fn outer_rect(window: &WebviewWindow) -> Option<Rect> {
+pub(crate) fn outer_rect(window: &Window) -> Option<Rect> {
     let at = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     Some(Rect {
@@ -100,9 +100,7 @@ pub fn present_enter(app: AppHandle, choice: String) -> Result<(), String> {
     if active().is_some() {
         return Ok(());
     }
-    let window = app
-        .get_webview_window(MAIN)
-        .ok_or("The main window is not open")?;
+    let window = app.get_window(MAIN).ok_or("The main window is not open")?;
     let displays = displays_of(&app);
     let before = outer_rect(&window).ok_or("The window has no place to be read")?;
     let maximized = window.is_maximized().unwrap_or(false);
@@ -152,7 +150,7 @@ pub fn present_enter(app: AppHandle, choice: String) -> Result<(), String> {
 #[tauri::command]
 pub fn present_leave(app: AppHandle) {
     let noted = active().take();
-    let Some(window) = app.get_webview_window(MAIN) else {
+    let Some(window) = app.get_window(MAIN) else {
         return;
     };
     let _ = window.set_fullscreen(false);

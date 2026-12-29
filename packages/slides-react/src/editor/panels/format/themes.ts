@@ -1,14 +1,21 @@
-import { DeckEngine, type Colors, type Deck, builtInThemes } from "@kasten-slides/wasm";
+import { DeckEngine, type Colors, type Deck, type Theme, type ThemeCard, builtInThemes, themeCards } from "@kasten-slides/wasm";
 
 /** A built-in theme, and its colours for a strip on its card. */
 export interface ThemeChoice {
   name: string;
+  /** What it is for, in a few words. */
+  about: string;
+  /** Kept from an earlier version, as it was. */
+  earlier: boolean;
   colors: Colors | null;
   /** A deck of the theme with its example slides, for drawing a card's thumbnail; null where the engine is not loaded. */
   sample: Deck | null;
 }
 
-const FALLBACK = ["Light", "Dark", "Serif", "Lecture", "Minimal", "Bold", "Modern", "Academic", "Pitch", "Dark Studio", "Warm Paper"];
+const FALLBACK = ["Light", "Dark", "Classic", "Warm Paper", "Academic", "Lecture", "Modern", "Minimal", "Bold", "Report"];
+
+/** A choice known by its name alone. */
+const named = (card: Pick<ThemeCard, "name" | "about" | "earlier">): ThemeChoice => ({ name: card.name, about: card.about, earlier: card.earlier, colors: null, sample: null });
 
 let known: ThemeChoice[] | null = null;
 
@@ -18,9 +25,11 @@ export const knownThemeChoices = (): ThemeChoice[] | null => known;
 /** The themes by name alone, which costs nothing: for a card to be drawn at once, and its drawing to follow. */
 export function themeNames(): ThemeChoice[] {
   try {
-    return builtInThemes().map((name) => ({ name, colors: null, sample: null }));
+    const cards = new Map(themeCards().map((card) => [card.name, card]));
+    return builtInThemes().map((name) => named(cards.get(name) ?? { name, about: "", earlier: false }));
   } catch {
-    return FALLBACK.map((name) => ({ name, colors: null, sample: null }));
+    // The engine is not loaded (a page that has not opened a deck).
+    return FALLBACK.map((name) => named({ name, about: "", earlier: false }));
   }
 }
 
@@ -28,15 +37,27 @@ export function themeNames(): ThemeChoice[] {
 export function themeChoices(): ThemeChoice[] {
   if (known) return known;
   try {
-    known = builtInThemes().map((name) => {
-      const engine = DeckEngine.create("Your title", name, 1, { examples: true });
+    known = themeNames().map((choice) => {
+      const engine = DeckEngine.create("Your title", choice.name, 1, { examples: true });
       const sample = engine.deck;
       engine.dispose();
-      return { name, colors: sample.theme.colors, sample };
+      return { ...choice, colors: sample.theme.colors, sample };
     });
     return known;
   } catch {
-    // The engine is not loaded (a page that has not opened a deck): names only.
-    return FALLBACK.map((name) => ({ name, colors: null, sample: null }));
+    return themeNames();
   }
 }
+
+/**
+ * Whether a deck's theme is this one. A deck made before the designs carries a theme of the same name with another look
+ * (nothing in it says its parts are calm), and may still be given today's.
+ */
+export const isChosen = (choice: ThemeChoice, theme: Theme): boolean => choice.name === theme.name && (choice.earlier || theme.parts === "calm");
+
+/** The themes as a gallery groups them: today's designs, then the ones kept from earlier versions. */
+export const themeGroups = (choices: readonly ThemeChoice[]): { label: string; choices: ThemeChoice[] }[] =>
+  [
+    { label: "Themes", choices: choices.filter((choice) => !choice.earlier) },
+    { label: "Earlier designs", choices: choices.filter((choice) => choice.earlier) },
+  ].filter((group) => group.choices.length > 0);

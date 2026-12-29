@@ -79,7 +79,7 @@ export function TransitionsPanel({ session, ui }: PanelProps): JSX.Element {
           <Segmented<MotionDirection>
             label="Direction"
             value={side}
-            options={DIRECTIONS.map((d) => ({ value: d.value, label: d.label.replace("From ", ""), title: d.label }))}
+            options={DIRECTIONS.map((d) => ({ value: d.value, label: d.label.replace(/^From (.)/, (_, first: string) => first.toUpperCase()), title: d.label }))}
             onPick={(picked) => set(kind, seconds, picked)}
           />
         ) : null}

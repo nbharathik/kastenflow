@@ -40,6 +40,16 @@ describe("a press on the title bar", () => {
   });
 });
 
+describe("a press on a tool with the keys elsewhere", () => {
+  it("gives the editor the keys, so Undo works on what the tool did", async () => {
+    const { container } = await open();
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.pointerDown(container.querySelector<HTMLElement>(".ks-toolbar button")!, { button: 0 });
+    expect(container.contains(document.activeElement)).toBe(true);
+  });
+});
+
 describe("a press on a panel", () => {
   it("lets go on the part of it that holds nothing, and not between or on its controls", async () => {
     const { session, a, ui, container } = await open();

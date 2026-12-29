@@ -10,7 +10,7 @@
 
 use serde_json::Value;
 
-use super::ImageEl;
+use super::{Base, Extra, ImageEl};
 
 impl ImageEl {
     /// The field that says how the picture is fitted to its box.
@@ -21,6 +21,19 @@ impl ImageEl {
     /// Whether the picture fills its box without being stretched, cut to the shape of the box.
     pub fn covers(&self) -> bool {
         self.extra.get(Self::FIT).and_then(Value::as_str) == Some(Self::COVER)
+    }
+
+    /// An empty place for a picture: whatever is put in it fills it without being stretched.
+    pub fn slot(base: Base) -> ImageEl {
+        let mut made = ImageEl {
+            base,
+            src: String::new(),
+            crop: None,
+            mask: None,
+            extra: Extra::new(),
+        };
+        made.cover();
+        made
     }
 
     /// Makes the picture fill its box without being stretched.
@@ -35,7 +48,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::model::{Base, Element, Extra};
+    use crate::model::Element;
 
     fn image() -> ImageEl {
         ImageEl {

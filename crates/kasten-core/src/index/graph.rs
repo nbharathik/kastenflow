@@ -30,7 +30,9 @@ impl Index {
             .conn
             .query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))
             .unwrap_or(-1);
-        (version, i128::from(self.conn.total_changes()))
+        // An index that was made again counts its changes from the start.
+        let renewed = i128::from(self.renewed) << 64;
+        (version, renewed + i128::from(self.conn.total_changes()))
     }
 
     /// Changes only when another connection to the same file changed it (the
@@ -53,7 +55,7 @@ impl Index {
     pub fn graph_inputs(&self) -> Result<(Vec<NoteMeta>, Vec<LinkRow>)> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT n.num, n.path, n.title, n.kind, n.project FROM notes n
-             WHERE n.kind NOT IN ('template', 'ai-action') ORDER BY n.path",
+             WHERE n.kind NOT IN ('template', 'ai-action', 'automation') ORDER BY n.path",
         )?;
         let mut at: HashMap<i64, usize> = HashMap::new();
         let mut notes: Vec<NoteMeta> = Vec::new();
@@ -77,6 +79,9 @@ impl Index {
                 words: 0,
                 props: serde_json::Value::Null,
                 locked: false,
+                // The graph is drawn for the person, whatever is hidden from AI.
+                hidden_from_ai: None,
+                opens: None,
                 children_order: Vec::new(),
             });
         }

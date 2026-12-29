@@ -19,15 +19,19 @@ import "./wizard.css";
 const TITLES: Record<Step, string> = {
   where: "Where should your backup go?",
   signin: "Sign in to GitHub",
-  repo: "Choose the repository",
-  first: "Your first backup",
+  repo: "A private repository",
+  first: "First sync",
   host: "Another git host",
   folder: "A folder or drive",
   next: "How your backup works",
 };
 
-/** Steps on the way to a backup on GitHub, for "Step 2 of 4". */
-const GITHUB_STEPS: Step[] = ["signin", "repo", "first", "next"];
+/** The steps on the way to GitHub, as the line above the title names them. */
+const GITHUB_STEPS: { step: Step; name: string }[] = [
+  { step: "signin", name: "Sign in" },
+  { step: "repo", name: "A private repository" },
+  { step: "first", name: "First sync" },
+];
 
 export function Wizard({ onClose }: { onClose: () => void }) {
   const step = useBackupWizard((s) => s.step);
@@ -38,14 +42,19 @@ export function Wizard({ onClose }: { onClose: () => void }) {
     heading.current?.focus({ preventScroll: true });
   }, [step]);
 
-  const place = GITHUB_STEPS.indexOf(step);
+  const place = GITHUB_STEPS.findIndex((s) => s.step === step);
   return (
     <div className="kasten-wiz">
       <header className="kasten-wiz-head">
-        {where === "github" && place >= 0 && (
-          <p className="kasten-wiz-count" aria-hidden="true">
-            Step {place + 1} of {GITHUB_STEPS.length}
-          </p>
+        {(where === "github" || where === "both") && place >= 0 && (
+          <ol className="kasten-wiz-steps" aria-label="Steps">
+            {GITHUB_STEPS.map(({ step: its, name }, i) => (
+              <li key={its} aria-current={i === place ? "step" : undefined}>
+                {i + 1}. {name}
+                {i < place && <span className="sr-only"> (done)</span>}
+              </li>
+            ))}
+          </ol>
         )}
         <h2 id="kasten-wiz-title" ref={heading} tabIndex={-1} className="kasten-wiz-title">
           {TITLES[step]}

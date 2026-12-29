@@ -7,6 +7,10 @@ use crate::error::{Error, Result};
 /// The `format` every deck states.
 pub const FORMAT: &str = "kasten-deck";
 
+/// The mark, `true`, of the deck that holds the slides a person keeps for use again. An older app keeps the field and
+/// passes it over.
+pub const KEPT: &str = "x-kept";
+
 /// The largest deck core reads or writes: a deck holds text and paths, and
 /// its images are separate files.
 pub const MAX_BYTES: usize = 32 << 20;
@@ -17,6 +21,8 @@ pub struct Head {
     pub title: Option<String>,
     pub slides: usize,
     pub version: u64,
+    /// Whether it is the deck of kept slides.
+    pub kept: bool,
 }
 
 fn not_a_deck(why: &str) -> Error {
@@ -55,6 +61,7 @@ pub fn head_of(text: &str) -> Result<Head> {
         title,
         slides,
         version,
+        kept: deck.get(KEPT).and_then(Value::as_bool) == Some(true),
     })
 }
 

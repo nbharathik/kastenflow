@@ -5,13 +5,18 @@
 import type { Deck } from "@kasten-slides/wasm";
 import type { ComponentType } from "react";
 
+import type { VoiceHost } from "../voice/voice.ts";
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
+import type { ShowReport } from "../present/show-log.ts";
 import type { PresentSync } from "../present/sync.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
+import type { AnimationHost } from "./animation-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust } from "./code-picture/types.ts";
+import type { ChartTagsHost } from "./chart-sheet/source-host.ts";
 import type { DecksHost } from "./decks-host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
+import type { KeepHost } from "./keep/keep-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
 import type { ScriptsHost } from "./scripts/types.ts";
@@ -26,6 +31,15 @@ export type SaveOutcome =
   | { status: "saved" }
   /** The file changed since the editor read it. `theirs` is what is there now; `copy` is where the editor's text was kept, if the host kept it. */
   | { status: "conflict"; theirs: string; copy?: string | null };
+
+/** The Undo of a notice about something just done. */
+export interface NoticeUndo {
+  label: "Undo";
+  /** Takes it back; answers whether that worked. */
+  run(): boolean;
+  /** Whether it still can: nothing else was changed since. */
+  fits(): boolean;
+}
 
 /** An image the host holds, with what it remembers of it. Everything past `name` is optional: a host tells what it knows. */
 export interface HostImage {
@@ -68,6 +82,8 @@ export interface ImageUse {
   boards: { path: string; title: string }[];
   /** Decks that show it: the slides (from 1) and whether the deck's theme does. */
   decks: { path: string; title: string; slides: { number: number; id: string }[]; theme: boolean }[];
+  /** Animations that are given it as an input. */
+  animations?: { path: string; title: string }[];
 }
 
 /**
@@ -174,6 +190,41 @@ export interface AiPanelProps {
   acceptAll(): void;
 }
 
+/** Blocks of a page of the host, dragged or copied out of its page editor. */
+export interface PageBlocks {
+  /** The page they are from, by the path a deck keeps. */
+  page: string;
+  markdown: string;
+}
+
+/** The slide, as a place that blocks of a page are let go on. The pointer's place is in the window's coordinates. */
+export interface BlockTarget {
+  /** Whether they could be let go here; the slide shows where they would go. */
+  over(blocks: PageBlocks, x: number, y: number): boolean;
+  leave(): void;
+  /** They were let go; false when that was not over the slide. */
+  drop(blocks: PageBlocks, x: number, y: number): boolean;
+}
+
+/** A slide's speaker notes, to be read aloud. */
+export interface NotesToRead {
+  /** The slide, in words ("Slide 3"). */
+  label: string;
+  markdown: string;
+}
+
+export interface AloudHost {
+  /** Whether there is a voice to read with now. */
+  ready(): boolean;
+  /** Whether this deck's notes are being read. */
+  reading(): boolean;
+  /** Hears when either changes; returns how to stop. */
+  watch(onChange: () => void): () => void;
+  /** Reads notes, and asks `next` for more when they are done; null ends the reading. */
+  read(notes: NotesToRead, next: () => NotesToRead | null): void;
+  stop(): void;
+}
+
 export interface SlidesHost {
   /** Where the deck being edited is kept, as the host names decks (the gallery leaves it out of the other decks that use an image). */
   readonly deckPath?: string;
@@ -208,6 +259,8 @@ export interface SlidesHost {
   imageUsage?(): Promise<Record<string, ImageUse>>;
   /** Changes an image's tags, caption or citation key; resolves to the image as it is now. */
   setImageMeta?(path: string, edit: ImageEdit): Promise<HostImage | undefined>;
+  /** Moves images that nothing uses to the host's trash; the host says what went, what stayed and how to undo it. Without it an unused image is only shown. */
+  trashImages?(paths: string[]): Promise<void>;
   /** Asks for captions to be written for these images (an agent does it); the host says so when it is done. */
   describe?(paths: string[]): Promise<void>;
   /** Calls `onChange` when the images the host holds changed (added elsewhere, an agent's); returns how to stop. */
@@ -253,6 +306,8 @@ export interface SlidesHost {
   generatorTrust?: GeneratorTrust;
   /** The code pictures kept for every deck ("Save to library", and the library among the templates). Left out, the editor offers no library. */
   generatorLibrary?: GeneratorLibraryHost;
+  /** The living animations of the image store: opened, kept and changed. Left out, a deck shows their stills and the editor offers none. */
+  animations?: AnimationHost;
   /** The scripts saved beside the deck (File, Scripts…): read, saved, run in the host's sandbox, and applied to the deck. Left out, the editor offers no scripts. */
   scripts?: ScriptsHost;
   /**
@@ -276,10 +331,20 @@ export interface SlidesHost {
   pageSections?(path: string): Promise<HostPageSection[]>;
   /** The pages the host holds, newest first: what a link to a page is checked against. Left out, links to pages are not checked. */
   listPages?(): Promise<HostPage[]>;
+  /**
+   * The pages that carry a tag, as a table: what a chart can take its numbers from besides a table in a page. Left out, a chart takes them
+   * from pages only (`pickPage` and `readPage`).
+   */
+  chartTags?: ChartTagsHost;
   /** Opens a page of the host (a link followed in the editor). `section` is a heading to go to. */
   openPage?(path: string, how?: OpenPageWay, section?: string | null): void;
   /** Calls `onChange` with the paths of pages that changed (edited here, or somewhere else); returns how to stop. */
   watchPages?(onChange: (paths: string[]) => void): () => void;
+  /**
+   * Tells `target` of the blocks that a page editor of the host drags by the pointer, which is no drag of the browser's; returns how to
+   * stop. What the browser drags or copies out of a page says so itself, under `PAGE_BLOCKS_TYPE` (`from-page/blocks.ts`).
+   */
+  takeBlocks?(target: BlockTarget): () => void;
   /**
    * A calm panel for a page, drawn by the host over the presentation: a link to a page opens it at the side, and Esc puts it away
    * and returns to the slide. Left out, a link to a page does nothing while presenting.
@@ -323,8 +388,11 @@ export interface SlidesHost {
   systemFonts?(): Promise<string[]>;
   /** The words, of those given, that the system's dictionary does not know. Left out, the spelling check asks the browser's own checker. */
   misspelled?(words: string[]): Promise<string[]>;
-  /** Tells the person something short. */
-  notify?(message: string): void;
+  /**
+   * Tells the person something short; `"failed"` for something that went wrong, which should stay until it is read. With a `NoticeUndo` the
+   * notice has an Undo button; a host whose notices have no buttons shows the words alone.
+   */
+  notify?(message: string, how?: "failed" | NoticeUndo): void;
   /**
    * Opens the presenter's window and resolves to the link to it, or null when it could not be opened. Without this the
    * editor opens a browser window on the page's own address (`?presenter=…`), which the page has to show as the presenter's view.
@@ -345,6 +413,11 @@ export interface SlidesHost {
    * nothing else (the show stays on its display). Left out, the F key gives the screen back and takes it again with `fillScreen`.
    */
   toggleFullScreen?(): Promise<void>;
+  /**
+   * A presentation is over and people asked questions in it: what they asked, at which slide, and how long each slide was up. The host
+   * writes it where the person finds it again. Left out, the questions wait in this browser.
+   */
+  showEnded?(report: ShowReport): Promise<void>;
   /**
    * Which display a presentation fills, where the host has more than one to choose from. The slideshow options offer the choice
    * ("Present on"); the host keeps it for this computer and uses it in `fillScreen`. Left out, the menu has no such row.
@@ -370,6 +443,10 @@ export interface SlidesHost {
   templates?: TemplatesHost;
   /** The other decks the host keeps, so that layouts can be brought in from one of them. A host without them leaves this out, and the editor offers no import of layouts. */
   decks?: DecksHost;
+  /** Lets the person find slides in the host's other decks and puts what they choose after the slide `after`, as one step of undo. A host with one deck leaves it out, and the editor does not offer Insert → Slides from another deck. */
+  insertSlides?(after: string): void;
+  /** Copying slides to another deck, slides kept for use again, and versions kept by name. A host with one deck (the standalone page) leaves it out, and the editor offers none of it. */
+  keep?: KeepHost;
   /**
    * The layouts the host keeps for every deck ("My layouts"): saved from any deck, offered in the layout picker of all of them, and
    * copied into a deck when used, so the deck stays self-contained. A host without a library (the standalone page) leaves this out,
@@ -393,6 +470,10 @@ export interface SlidesHost {
    * the vault. Left out, they are kept in the page's local storage, the last ten for each deck.
    */
   rehearsals?: RehearsalStore;
+  /** Where what the person says on each slide is kept. Left out, a rehearsal records no voice and "Your voice" is not offered. */
+  voice?: VoiceHost;
+  /** Reads speaker notes aloud with a voice of this computer. Left out, the notes have no "Read aloud". */
+  aloud?: AloudHost;
   /**
    * Whether the deck is a favourite of the host's (a star beside its name), and how to change that. A host without favourites leaves
    * this out, and the title bar shows no star.
@@ -411,6 +492,8 @@ export interface SlidesHost {
    * the page's IndexedDB is used where there is one; a page without one keeps nothing and offers no recovery.
    */
   recovery?: RecoveryJournal;
+  /** Names the place `deckPath` is a path in (in Kasten, the folder of the vault), so that the unsaved edits of two decks with the same path in two places are kept apart. */
+  recoveryName?: string;
 }
 
 /**

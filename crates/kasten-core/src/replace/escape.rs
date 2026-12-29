@@ -10,40 +10,63 @@ fn entity_at(chars: &[char], at: usize) -> bool {
     name > 0 && chars.get(at + 1 + name) == Some(&';')
 }
 
-/// Where the `.` or `)` of a list number such as `12.` sits at the start of
-/// `chars`, if it starts with one.
-fn number_marker(chars: &[char]) -> Option<usize> {
-    let digits = chars.iter().take_while(|c| c.is_ascii_digit()).count();
-    ((1..=9).contains(&digits) && matches!(chars.get(digits), Some('.' | ')'))).then_some(digits)
+/// Which of `chars` stand in a web address: its marks are part of it.
+fn in_address(chars: &[char]) -> Vec<bool> {
+    let mut out = vec![false; chars.len()];
+    let mut i = 0;
+    while i < chars.len() {
+        let starts = ["http://", "https://"]
+            .iter()
+            .any(|p| chars[i..].iter().take(p.len()).copied().eq(p.chars()));
+        if starts && (i == 0 || !chars[i - 1].is_alphanumeric()) {
+            while i < chars.len() && !chars[i].is_whitespace() {
+                out[i] = true;
+                i += 1;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
 }
 
 /// `with` as Markdown prose. Marks that would format are escaped with a
-/// backslash; an underscore inside a word is not one. At the start of a
-/// line (`line_start`), what would make a heading, a list or a rule is
-/// escaped too.
-pub(super) fn prose(with: &str, line_start: bool) -> String {
+/// backslash; an underscore inside a word is not one, nor is any mark of a
+/// web address that may stand in one. What would start a list or a heading
+/// depends on the text after it: see `marks::block_at`.
+pub(super) fn prose(with: &str) -> String {
     let chars: Vec<char> = with.chars().collect();
-    let list_number = if line_start {
-        number_marker(&chars)
-    } else {
-        None
-    };
+    let address = in_address(&chars);
     let mut out = String::with_capacity(with.len() + 8);
     for (i, &c) in chars.iter().enumerate() {
         let inside_word = i > 0
             && chars[i - 1].is_alphanumeric()
             && chars.get(i + 1).is_some_and(|n| n.is_alphanumeric());
         let escape = match c {
-            '\\' | '`' | '*' | '[' | ']' | '<' | '>' | '|' | '~' | '$' => true,
-            '_' => !inside_word,
+            '\\' | '`' | '[' | ']' | '<' | '>' | '|' => true,
+            '*' | '~' | '$' => !address[i],
+            '_' => !inside_word && !address[i],
             '&' => entity_at(&chars, i),
-            '#' | '-' | '+' | '=' => line_start && i == 0,
-            '.' | ')' => list_number == Some(i),
             _ => false,
         };
         if escape {
             out.push('\\');
         }
+        out.push(c);
+    }
+    out
+}
+
+/// A pipe in a row of a table ends the cell, also in code and formulas,
+/// unless a backslash stands before it.
+pub(super) fn in_row(with: &str) -> String {
+    let mut out = String::with_capacity(with.len() + 2);
+    let mut escaped = false;
+    for c in with.chars() {
+        if c == '|' && !escaped {
+            out.push('\\');
+        }
+        escaped = c == '\\' && !escaped;
         out.push(c);
     }
     out

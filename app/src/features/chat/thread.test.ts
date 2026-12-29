@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { answerText, applyEvent, endTurn, newThread, startTurn, threadTitle, turnStarted, type Answer, type Chip, type Thread } from "./thread";
+import { answerText, newThread, threadTitle, type Answer, type Chip, type Thread } from "./thread";
+import { applyEvent, endTurn, startTurn, turnStarted } from "./thread-turn";
 import type { ChatEvent } from "./types";
 
 const ev = (event: Partial<ChatEvent> & Pick<ChatEvent, "kind">): ChatEvent => ({ chat: "c1", turn: "t1", ...event });
@@ -17,6 +18,19 @@ describe("chat threads", () => {
     expect(answer(thread)).toMatchObject({ role: "assistant", turn: null, status: "streaming", provider: "Claude", model: "model-small" });
     expect(threadTitle(thread)).toBe("Plan the trip");
     expect(threadTitle(newThread())).toBe("New chat");
+  });
+
+  it("puts each result on its own row when a server counts its calls from the start again at every step", () => {
+    let thread = asked();
+    const call = (name: string) => ev({ kind: "tool", tool: { id: "call_0", name, input: {} } });
+    const result = (summary: string) => ev({ kind: "toolResult", result: { id: "call_0", ok: true, summary, paths: [] } });
+    for (const e of [call("search"), result("Found 3 notes"), call("read_note"), result("Read Plan"), call("list_tags")]) thread = applyEvent(thread, e);
+    const rows = () => answer(thread).parts.map((p) => (p.kind === "tool" ? [p.call.name, p.result?.summary ?? null] : null));
+    expect(rows()).toEqual([["search", "Found 3 notes"], ["read_note", "Read Plan"], ["list_tags", null]]);
+    // Two calls of one step with the same id: their results come in the same order.
+    thread = applyEvent(applyEvent(thread, call("backlinks")), result("Listed 9 tags"));
+    thread = applyEvent(thread, result("2 links"));
+    expect(rows().slice(2)).toEqual([["list_tags", "Listed 9 tags"], ["backlinks", "2 links"]]);
   });
 
   it("builds text and tool rows in the order they stream", () => {

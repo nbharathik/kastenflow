@@ -7,7 +7,8 @@ import { expect } from "vitest";
 import { dayFrom, longDay } from "../../lib/dates";
 import { AppShell } from "../../shell/AppShell";
 import { MemoryVault } from "../workspace/preview/memory-vault";
-import { monthGrid, monthTitle } from "./dates";
+import { monthTitle } from "./dates";
+import { periodDays } from "./layout";
 
 // fixtures/dev-vault/tags/task.yaml and travel.yaml
 export const TASK_YAML = [
@@ -36,8 +37,8 @@ export const TRAVEL_YAML = [
 
 export const today = dayFrom(0);
 
-/** This month's grid as the Calendar draws it: six weeks from Monday. */
-export const shownGrid = () => monthGrid(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1);
+/** This month's grid as the Calendar draws it: the weeks from Monday that hold a day of it. */
+export const shownGrid = () => periodDays(today, "month");
 
 /** Opens the whole window on `seed` and goes to the Calendar, once its tag
  * schemas and to-dos are in. */
@@ -53,8 +54,11 @@ export async function openCalendar(seed: Record<string, string>): Promise<Memory
   return vault;
 }
 
-/** A day's cell (month) or column (week). */
-export const cell = (day: string) => screen.getByRole("group", { name: longDay(day) });
+/** A day's cell (month), column (week) or row (agenda): its name starts with the full date. */
+export const cell = (day: string) => screen.getByRole("gridcell", { name: (name) => name === longDay(day) || name.startsWith(`${longDay(day)}, `) });
+
+/** Every day shown. */
+export const dayCells = () => screen.getAllByRole("gridcell").filter((el) => el.dataset.day);
 
 /** A DataTransfer for jsdom. */
 export function transfer() {

@@ -9,6 +9,7 @@ use std::io::Cursor;
 use image::{ImageFormat, ImageReader};
 
 use crate::package::Package;
+use crate::photo;
 
 /// Where a deck's pictures come from.
 pub trait Media {
@@ -42,7 +43,7 @@ impl Stored {
     }
 
     /// The address of the part from a part in `ppt/slides`, `ppt/slideMasters` or `ppt/slideLayouts`.
-    pub fn target(&self) -> String {
+    fn target(&self) -> String {
         format!("../media/image{}.{}", self.index + 1, self.ext)
     }
 }
@@ -62,6 +63,9 @@ struct Entry {
     bytes: Vec<u8>,
     stored: Stored,
     content_type: &'static str,
+    /// Whether something in the file shows it. A picture that was read and is not shown, such as the
+    /// whole of one that is cropped, does not go in.
+    used: bool,
 }
 
 /// The pictures of one export.
@@ -70,6 +74,8 @@ pub struct Images {
     entries: Vec<Entry>,
     by_hash: HashMap<u64, Vec<usize>>,
     by_path: HashMap<String, Result<Picture, String>>,
+    /// What is left of pictures that are cropped, by their path and what is cut.
+    by_cut: HashMap<(String, [u64; 4]), Option<Picture>>,
 }
 
 /// What the bytes are.
@@ -100,6 +106,12 @@ fn kind_of(bytes: &[u8]) -> Kind {
 
 fn format_name(format: ImageFormat) -> String {
     format!("{format:?}").to_uppercase()
+}
+
+/// Whether the SVG at `path` is an animation that still has its program.
+fn holds_a_program(path: &str, bytes: &[u8]) -> bool {
+    path.to_ascii_lowercase().ends_with(".animation.svg")
+        && String::from_utf8_lossy(bytes).contains("<metadata")
 }
 
 fn is_svg(bytes: &[u8]) -> bool {
@@ -138,16 +150,28 @@ impl Images {
         result
     }
 
+    /// The film a deck names by `path`, or why it cannot be used. It has no size here: its poster gives it one.
+    pub fn film(&mut self, media: &dyn Media, path: &str) -> Result<Stored, String> {
+        let bytes = media
+            .read(path)
+            .ok_or_else(|| format!("the film `{path}` was not found"))?;
+        if bytes.get(4..8) != Some(b"ftyp") {
+            return Err(format!("the film `{path}` is not an MP4"));
+        }
+        Ok(self.store(bytes, "mp4", "video/mp4", 0, 0))
+    }
+
     fn read(&mut self, media: &dyn Media, path: &str) -> Result<Picture, String> {
         let bytes = media
             .read(path)
             .ok_or_else(|| format!("the picture `{path}` was not found"))?;
         match kind_of(&bytes) {
             Kind::Raster(ext, content_type) => {
-                let raster = self.raster(path, bytes, ext, content_type)?;
-                let caution = (ext == "webp").then(|| {
+                let (raster, telling) = self.raster(path, bytes, ext, content_type)?;
+                let caution = (raster.ext == "webp").then(|| {
                     format!("`{path}` is a WebP picture, which PowerPoint before Microsoft 365 cannot show")
                 });
+                let caution = telling.or(caution);
                 Ok(Picture {
                     raster,
                     svg: None,
@@ -161,16 +185,67 @@ impl Images {
         }
     }
 
+    /// Keeps a picture without what a camera wrote into it, the right way up; and a word of caution
+    /// about one that could only be kept as it was.
     fn raster(
         &mut self,
         path: &str,
         bytes: Vec<u8>,
         ext: &'static str,
         content_type: &'static str,
-    ) -> Result<Stored, String> {
-        let (width, height) = dimensions(&bytes)
-            .ok_or_else(|| format!("the picture `{path}` is damaged: its size cannot be read"))?;
-        Ok(self.store(bytes, ext, content_type, width, height))
+    ) -> Result<(Stored, Option<String>), String> {
+        let damaged = || format!("the picture `{path}` is damaged: its size cannot be read");
+        dimensions(&bytes).ok_or_else(damaged)?;
+        let (bytes, caution) = match photo::upright(&bytes) {
+            Some(plain) => (plain, None),
+            None => (
+                bytes,
+                Some(format!(
+                    "`{path}` could not be read to its end, so it may still say where and when it was taken"
+                )),
+            ),
+        };
+        // One that was drawn again can be of another kind.
+        let (ext, content_type) = match kind_of(&bytes) {
+            Kind::Raster(ext, content_type) => (ext, content_type),
+            _ => (ext, content_type),
+        };
+        let (width, height) = dimensions(&bytes).ok_or_else(damaged)?;
+        let stored = self.store(bytes, ext, content_type, width, height);
+        Ok((stored, caution))
+    }
+
+    /// Only what `cuts` leave of the picture at `path`. Of a drawing it is the picture beside it: the
+    /// drawing would still hold all of itself.
+    pub fn cut(&mut self, media: &dyn Media, path: &str, cuts: [f64; 4]) -> Option<Picture> {
+        let key = (path.to_owned(), cuts.map(f64::to_bits));
+        if let Some(known) = self.by_cut.get(&key) {
+            return known.clone();
+        }
+        let whole = self.load(media, path).ok()?;
+        let made = photo::cut(&self.entries[whole.raster.index].bytes, cuts)
+            .and_then(|bytes| {
+                let Kind::Raster(ext, content_type) = kind_of(&bytes) else {
+                    return None;
+                };
+                let (width, height) = dimensions(&bytes)?;
+                Some(self.store(bytes, ext, content_type, width, height))
+            })
+            .map(|raster| Picture {
+                raster,
+                svg: None,
+                caution: None,
+            });
+        self.by_cut.insert(key, made.clone());
+        made
+    }
+
+    /// The address of a picture or a film from a part that shows it, which puts it in the file.
+    pub fn target_of(&mut self, stored: &Stored) -> String {
+        if let Some(entry) = self.entries.get_mut(stored.index) {
+            entry.used = true;
+        }
+        stored.target()
     }
 
     /// An SVG needs a PNG beside it for the programs that cannot draw one:
@@ -186,12 +261,15 @@ impl Images {
                 continue;
             };
             if let Kind::Raster("png", content_type) = kind_of(&png) {
-                let raster = self.raster(&twin, png, "png", content_type)?;
-                let svg = self.store(bytes, "svg", "image/svg+xml", raster.width, raster.height);
+                let (raster, caution) = self.raster(&twin, png, "png", content_type)?;
+                // An animation's file has its program in it, which nobody expects in slides: the PNG stands for it.
+                let svg = (!holds_a_program(path, &bytes)).then(|| {
+                    self.store(bytes, "svg", "image/svg+xml", raster.width, raster.height)
+                });
                 return Ok(Picture {
                     raster,
-                    svg: Some(svg),
-                    caution: None,
+                    svg,
+                    caution,
                 });
             }
         }
@@ -230,14 +308,15 @@ impl Images {
             bytes,
             stored,
             content_type,
+            used: false,
         });
         self.by_hash.entry(key).or_default().push(index);
         stored
     }
 
-    /// Adds the pictures to the package.
+    /// Adds the pictures that are shown to the package.
     pub fn add_to(self, package: &mut Package) {
-        for entry in self.entries {
+        for entry in self.entries.into_iter().filter(|entry| entry.used) {
             package.add_media(
                 &entry.stored.part_name(),
                 entry.stored.ext,
@@ -380,6 +459,20 @@ mod tests {
         );
         assert_eq!(picture.svg.map(|s| s.ext), Some("svg"));
         assert_eq!(images.len(), 2);
+    }
+
+    #[test]
+    fn an_animation_goes_without_its_program() {
+        let whole = br#"<svg xmlns="http://www.w3.org/2000/svg"><metadata>code</metadata></svg>"#;
+        let still = br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#;
+        let png = samples::solid(4, 4, [5, 5, 5]);
+        for (svg, kept) in [(&whole[..], false), (&still[..], true)] {
+            let files = Files::default()
+                .with("a.animation.svg", svg)
+                .with("a.animation.svg.png", &png);
+            let picture = Images::new().load(&files, "a.animation.svg").unwrap();
+            assert_eq!(picture.svg.is_some(), kept);
+        }
     }
 
     #[test]

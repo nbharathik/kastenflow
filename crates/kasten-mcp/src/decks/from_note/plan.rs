@@ -22,7 +22,7 @@ const LINKED_SLIDES: usize = 4;
 #[derive(Debug, Clone, Default)]
 pub(super) struct Planned {
     pub title: String,
-    /// Markdown lines of the list, nested ones indented by two spaces.
+    /// What is on the slide, as lines of Markdown: a list (nested points indented by two spaces), a sentence, a quotation or a table.
     pub lines: Vec<String>,
     /// Speaker notes, in Markdown.
     pub notes: String,
@@ -146,8 +146,15 @@ pub(super) fn of_note(source: &Source, path: &str, most: usize) -> Result<NotePl
             .first()
             .map(|s| Body::read(&s.lines))
             .unwrap_or_default();
+        let main = slide(source, path, "Overview", &lead, &mut plan.warnings);
+        plan.slides.push(main);
+        let on_main = usize::from(lead.lines.is_empty());
         plan.slides
-            .push(slide(source, path, "Overview", &lead, &mut plan.warnings));
+            .extend(lead.tables.iter().skip(on_main).map(|table| Planned {
+                title: "Overview".to_owned(),
+                lines: table.clone(),
+                ..Planned::default()
+            }));
         plan.slides.truncate(most);
         return Ok(plan);
     };
@@ -171,6 +178,15 @@ pub(super) fn of_note(source: &Source, path: &str, most: usize) -> Result<NotePl
         let main = slide(source, path, &name, &body, &mut plan.warnings);
         let keys = main.keys.clone();
         plan.slides.push(main);
+        let on_main = usize::from(body.lines.is_empty());
+        for table in body.tables.iter().skip(on_main) {
+            plan.slides.push(Planned {
+                title: name.clone(),
+                lines: table.clone(),
+                keys: keys.clone(),
+                ..Planned::default()
+            });
+        }
         for (n, picture) in body.pictures.iter().enumerate() {
             let Some(src) = picture_path(source, path, &picture.src) else {
                 plan.warnings.push(format!(
@@ -224,7 +240,18 @@ fn slide(
             .iter()
             .find(|p| !p.is_empty() && !p.starts_with("```"))
     {
-        lines.push(format!("- {}", first_sentence(first, LINE_CHARS * 2)));
+        // One sentence is not a list of one point.
+        lines.push(first_sentence(first, LINE_CHARS * 2));
+    }
+    if !body.quote.is_empty() && body.quote.iter().map(|q| q.chars().count()).sum::<usize>() <= 260
+    {
+        lines = body.quote.iter().map(|q| format!("> {q}")).collect();
+    }
+    // A table is what its section shows: what is said about it is for the speaker.
+    if body.lines.is_empty()
+        && let Some(table) = body.tables.first()
+    {
+        lines.clone_from(table);
     }
     if !spare.is_empty() {
         notes.push(String::new());
@@ -283,28 +310,71 @@ pub(super) fn of_deck(source: &Source, path: &str, linked: bool) -> Result<Plan,
             }
             seen.push(target.clone());
             let other = of_note(source, &target, LINKED_SLIDES)?;
-            let lines = if other.lead.is_empty() {
-                Vec::new()
-            } else {
-                vec![format!("- {}", first_sentence(&other.lead, 150))]
-            };
-            plan.slides.push(Planned {
-                title: other.title.clone(),
-                lines,
-                notes: other.lead.clone(),
-                layout: Some("section"),
-                ..Planned::default()
-            });
+            plan.slides.push(opening(&other));
             plan.slides.extend(other.slides);
             plan.warnings.extend(other.warnings);
             plan.from.push(target);
         }
     }
+    cut_to_size(&mut plan);
+    Ok(plan)
+}
+
+/// The slide that opens a note's part of a deck: its title, and the first sentence of what it says before its first heading.
+fn opening(note: &NotePlan) -> Planned {
+    let lines = if note.lead.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!("- {}", first_sentence(&note.lead, 150))]
+    };
+    Planned {
+        title: note.title.clone(),
+        lines,
+        notes: note.lead.clone(),
+        layout: Some("section"),
+        ..Planned::default()
+    }
+}
+
+/// Keeps what a deck has room for, and says so when that is not all.
+fn cut_to_size(plan: &mut Plan) {
     if plan.slides.len() > MOST_SLIDES - 1 {
         plan.warnings.push(format!(
             "The deck has room for {MOST_SLIDES} slides; the rest of the note was left out."
         ));
         plan.slides.truncate(MOST_SLIDES - 1);
     }
+}
+
+/// What a deck of these notes is called: the note's own title for one, their project's for several of one project, else the first one's.
+pub(super) fn name_of(source: &Source, paths: &[String]) -> Result<String, String> {
+    let mut metas = Vec::with_capacity(paths.len());
+    for path in paths {
+        metas.push(source.read(path).map_err(|e| e.to_string())?.meta);
+    }
+    let first = metas.first().ok_or("There is no note to name it after.")?;
+    let shared = first.project.as_ref().filter(|project| {
+        metas.len() > 1 && metas.iter().all(|m| m.project.as_ref() == Some(project))
+    });
+    // A project whose page cannot be read gives no name.
+    let project = shared.and_then(|p| source.read(&format!("projects/{p}/_project.md")).ok());
+    let title = project.as_ref().map_or(&first.title, |p| &p.meta.title);
+    Ok(title.trim().to_owned())
+}
+
+/// The deck for several notes: each opens with a slide that names it.
+pub(super) fn of_several(source: &Source, paths: &[String]) -> Result<Plan, String> {
+    let mut plan = Plan {
+        title: name_of(source, paths)?,
+        from: paths.to_vec(),
+        ..Plan::default()
+    };
+    for path in paths {
+        let note = of_note(source, path, MOST_SLIDES - 1)?;
+        plan.slides.push(opening(&note));
+        plan.slides.extend(note.slides);
+        plan.warnings.extend(note.warnings);
+    }
+    cut_to_size(&mut plan);
     Ok(plan)
 }

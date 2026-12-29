@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readableDate } from "../../../../lib/dates";
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import { calcOf, calcsFor, calculate, calcText, defaultCalc, kindOf, showsCalcs, withCalc, withCalcRow, type CalcFn } from "./calc";
 
@@ -34,8 +35,8 @@ describe("calculate", () => {
     ["min", "points", "number", 3, "3"],
     ["max", "points", "number", 10, "10"],
     ["range", "points", "number", 7, "7"],
-    ["earliest", "due", "date", "2026-09-30", "2026-09-30"],
-    ["latest", "due", "date", "2026-10-12", "2026-10-12"],
+    ["earliest", "due", "date", "2026-09-30", readableDate("2026-09-30")],
+    ["latest", "due", "date", "2026-10-12", readableDate("2026-10-12")],
     ["range", "due", "date", 12, "12 days"],
   ];
   it.each(cases)("%s of %s", (fn, key, kind, value, text) => {
@@ -114,14 +115,16 @@ describe("the saved calculations", () => {
     expect(set.calcs).toEqual({ points: "sum", status: "sum", due: "latest" });
     expect(set.extra).toBe(1);
     expect(view.calcs).toEqual({ points: "sum", status: "sum" });
-    // Clearing the last one leaves the row shown, empty.
-    expect(withCalc({ name: "V", type: "table", calcs: { points: "sum" } }, "points", null).calcs).toEqual({});
+    // Clearing the last one takes the row away.
+    expect(withCalc({ name: "V", type: "table", calcs: { points: "sum" } }, "points", null).calcs).toBeUndefined();
   });
 
-  it("show the calculations row once the view has a calcs setting", () => {
+  it("show the calculations row while a column has one; showing it starts with a count", () => {
     const plain: TagView = { name: "V", type: "table", keep: 1 };
     expect(showsCalcs(plain)).toBe(false);
     expect(showsCalcs({ ...plain, calcs: [] as unknown as Record<string, string> })).toBe(false);
+    expect(showsCalcs({ ...plain, calcs: {} })).toBe(false);
+    expect(withCalcRow(plain, true).calcs).toEqual({ title: "count" });
     expect(showsCalcs(withCalcRow(plain, true))).toBe(true);
     expect(withCalcRow(plain, true).keep).toBe(1);
     expect(showsCalcs(withCalcRow(view, false))).toBe(false);

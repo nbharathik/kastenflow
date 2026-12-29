@@ -75,9 +75,14 @@ fn reach(change: &BoardChange) -> Reach {
         BoardChange::Unlink { .. } => Reach::Agent("board_edit: unlink"),
         BoardChange::CardSize { .. } => Reach::Agent("board_edit: card_size"),
         BoardChange::Collapse { .. } => Reach::Agent("board_edit: collapse"),
+        BoardChange::Stack { .. } => Reach::Agent("board_edit: stack"),
         BoardChange::Restore { .. } => Reach::Editor(
             "puts back what was taken off, which is the editor's undo; an agent has undo_session",
         ),
+        BoardChange::Note { .. } | BoardChange::Unnote { .. } => Reach::Editor(
+            "makes notes of stickies in one undo; an agent has create_note and add_to_board",
+        ),
+        BoardChange::Swap { .. } => Reach::Editor("takes that back, which is the editor's undo"),
         BoardChange::Shape { .. } => Reach::Agent("board_edit: add_shape"),
         BoardChange::Reshape { .. } => Reach::Agent("board_edit: reshape"),
         BoardChange::Draw { .. } => Reach::Editor(
@@ -102,6 +107,7 @@ fn every_change_the_board_editor_sends_is_a_step_a_tool_or_named_as_the_editors_
         BoardChange::Restore {
             nodes: vec![],
             edges: vec![],
+            order: vec![],
         },
         BoardChange::Draw {
             points: String::new(),

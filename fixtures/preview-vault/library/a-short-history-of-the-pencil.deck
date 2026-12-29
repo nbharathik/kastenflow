@@ -1,0 +1,1135 @@
+{
+  "format": "kasten-deck",
+  "formatVersion": 1,
+  "id": "d-prca2772",
+  "present": {
+    "slideNumbers": false,
+    "stepLabel": "Step {n} / {total}"
+  },
+  "size": {
+    "h": 540,
+    "w": 960
+  },
+  "slides": [
+    {
+      "elements": [
+        {
+          "id": "e-1q5ppkjc",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A short history of the pencil"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-cr4d8stq",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Five minutes, one stick of wood"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-ekgef0xy",
+      "layout": "title",
+      "notes": "Hold one up. Do not say anything for three seconds."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-cnlkyotj",
+          "placeholder": "number",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "0"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-ee0ilqy3",
+          "placeholder": "label",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "grams of lead in a lead pencil"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-f8isr7oe",
+      "layout": "big-number",
+      "notes": "Wait for the laugh, then: it was never lead."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-se6lu6w0",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "It is graphite"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-bs0dz7dh",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Found in the ground, black and soft"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Taken for a kind of lead, and the name stayed"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-7bvq8epb",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-3hpehow6",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Then somebody added clay"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-xg4uz7ec",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "More clay: hard and pale"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Less clay: soft and black"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "One recipe, twenty pencils"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-c9qrakxh",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-anyw5ba1",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "And the wood?"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-yz52hu1k",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "It is there so that your fingers stay clean"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-s0ky73ui",
+      "layout": "section"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-wzny4c70",
+          "placeholder": "quote",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "The pencil is the only machine that tells you how much is left."
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-8jb6vsdo",
+          "placeholder": "caption",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Heard in a drawing class"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-iej2sswn",
+      "layout": "quote"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-azu141ur",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Go and draw something"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-8f92ynoy",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "There is one under every chair"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-mm7zb7g5",
+      "layout": "thanks"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "accent1": "#c2183b",
+      "accent2": "#b0562f",
+      "accent3": "#8b6a19",
+      "accent4": "#3b7a58",
+      "accent5": "#6b5ca5",
+      "accent6": "#3b7887",
+      "bg1": "#ffffff",
+      "bg2": "#f2f2f4",
+      "text1": "#101114",
+      "text2": "#505460"
+    },
+    "dimmedOpacity": 0.25,
+    "fonts": {
+      "body": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Roboto"
+      },
+      "code": {
+        "fallback": [
+          "Consolas",
+          "monospace"
+        ],
+        "family": "Roboto Mono"
+      },
+      "heading": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Roboto"
+      }
+    },
+    "highlight": {
+      "color": "accent1",
+      "width": 2
+    },
+    "layouts": [
+      {
+        "hideMaster": true,
+        "label": "Title",
+        "name": "title",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the title of the talk",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 113.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add your name, the place and the date",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 345.2
+          }
+        ]
+      },
+      {
+        "background": {
+          "color": "bg2"
+        },
+        "hideMaster": true,
+        "label": "Section",
+        "name": "section",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the name of this part",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 113.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add one line on what it is about",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 345.2
+          }
+        ]
+      },
+      {
+        "label": "Agenda",
+        "name": "agenda",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "number",
+            "prompt": "Click to add the parts of the talk, one on each line",
+            "role": "body",
+            "style": "agenda",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Text",
+        "name": "title-body",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add three or four short points",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Title only",
+        "name": "title-only",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          }
+        ]
+      },
+      {
+        "label": "Two columns",
+        "name": "two-columns",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the first column",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 167.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the second column",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Comparison",
+        "name": "comparison",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 48.6,
+            "kind": "text",
+            "prompt": "Click to name the first",
+            "role": "label",
+            "style": "label",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 167.2
+          },
+          {
+            "h": 48.6,
+            "kind": "text",
+            "prompt": "Click to name the second",
+            "role": "label2",
+            "style": "label",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 167.2
+          },
+          {
+            "h": 268.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 54.4,
+            "y": 216.2
+          },
+          {
+            "h": 268.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 411.2,
+            "x": 494.4,
+            "y": 216.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Picture right",
+        "name": "title-image",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 403.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 285.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 54.4,
+            "y": 199.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 496,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "label": "Picture left",
+        "name": "image-left",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 403.2,
+            "x": 502.4,
+            "y": 35.2
+          },
+          {
+            "h": 285.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 502.4,
+            "y": 199.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 0,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Full picture",
+        "name": "image-full",
+        "placeholders": [
+          {
+            "h": 432,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 960,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 71.6,
+            "kind": "text",
+            "prompt": "Click to add one line about the picture",
+            "role": "title",
+            "style": "lead",
+            "valign": "top",
+            "w": 755.2,
+            "x": 54.4,
+            "y": 443.2
+          }
+        ]
+      },
+      {
+        "label": "Picture with caption",
+        "name": "image-caption",
+        "placeholders": [
+          {
+            "h": 384,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 40
+          },
+          {
+            "h": 53.6,
+            "kind": "text",
+            "prompt": "Click to add what the picture shows and who made it",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 431.2
+          }
+        ]
+      },
+      {
+        "label": "Table",
+        "name": "table",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 256,
+            "kind": "text",
+            "prompt": "Click to add a table",
+            "role": "table",
+            "style": "body",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 180
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Chart",
+        "name": "chart",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add what the chart shows, in one sentence",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 256,
+            "kind": "text",
+            "prompt": "Click to add a chart",
+            "role": "chart",
+            "style": "body",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 180
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Big number",
+        "name": "big-number",
+        "placeholders": [
+          {
+            "h": 265.6,
+            "kind": "text",
+            "prompt": "Click to add a number",
+            "role": "number",
+            "style": "big-number",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 131.6,
+            "kind": "text",
+            "prompt": "Click to add what it counts",
+            "role": "label",
+            "style": "lead",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 353.2
+          }
+        ]
+      },
+      {
+        "label": "Quote",
+        "name": "quote",
+        "placeholders": [
+          {
+            "h": 261.6,
+            "kind": "text",
+            "prompt": "Click to add the words",
+            "role": "quote",
+            "style": "quote",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 73.6,
+            "kind": "text",
+            "prompt": "Click to add who said it, and where",
+            "role": "caption",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 359.2
+          }
+        ]
+      },
+      {
+        "label": "Code",
+        "name": "code",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add code",
+            "role": "code",
+            "style": "code",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 175.2
+          }
+        ]
+      },
+      {
+        "label": "References",
+        "name": "references",
+        "placeholders": [
+          {
+            "h": 125.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 35.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "prompt": "Click to add the works you used, one on each line",
+            "role": "body",
+            "style": "reference",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Thanks",
+        "name": "thanks",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add a word of thanks",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 113.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add how to reach you",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 345.2
+          }
+        ]
+      },
+      {
+        "label": "Blank",
+        "name": "blank",
+        "placeholders": []
+      }
+    ],
+    "master": [
+      {
+        "h": 24,
+        "id": "master-number",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "right",
+              "runs": [
+                {
+                  "field": "slideNumber",
+                  "t": "‹#›"
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 80,
+        "x": 825.6,
+        "y": 490
+      }
+    ],
+    "name": "Bold",
+    "parts": "calm",
+    "textStyles": {
+      "agenda": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 28,
+        "spaceAfter": 18
+      },
+      "big-number": {
+        "bold": true,
+        "color": "accent1",
+        "font": "heading",
+        "lineSpacing": 1,
+        "minSize": 48,
+        "size": 180,
+        "tracking": -0.025
+      },
+      "body": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "levels": [
+          21,
+          18
+        ],
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 25,
+        "spaceAfter": 11
+      },
+      "caption": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.35,
+        "minSize": 12,
+        "size": 14,
+        "tabular": true
+      },
+      "citation": {
+        "color": "text2",
+        "font": "body",
+        "size": 12
+      },
+      "code": {
+        "color": "text1",
+        "font": "code",
+        "lineSpacing": 1.4,
+        "minSize": 12,
+        "size": 16
+      },
+      "display": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 48,
+        "size": 66,
+        "tracking": -0.025
+      },
+      "label": {
+        "bold": true,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.25,
+        "minSize": 16,
+        "size": 23
+      },
+      "lead": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 30,
+        "spaceAfter": 0
+      },
+      "quote": {
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.3,
+        "minSize": 22,
+        "size": 35,
+        "tracking": -0.01
+      },
+      "reference": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 12,
+        "size": 16,
+        "spaceAfter": 8
+      },
+      "running": {
+        "color": "text2",
+        "font": "body",
+        "size": 12,
+        "tabular": true
+      },
+      "small": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 14,
+        "size": 21,
+        "spaceAfter": 4
+      },
+      "subtitle": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 24,
+        "spaceAfter": 0
+      },
+      "table": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.2,
+        "size": 19,
+        "tabular": true
+      },
+      "title": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 26,
+        "size": 36,
+        "tracking": -0.01
+      }
+    }
+  },
+  "title": "A short history of the pencil"
+}

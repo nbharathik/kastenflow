@@ -1,19 +1,23 @@
 // What the browser preview keeps in its storage: notes, the trash, versions,
 // boards, slide decks, tag schemas, highlight sidecars and settings, as one JSON value.
 
-import type { VaultConfig } from "../../../lib/vault/types";
+import type { Proposal, VaultConfig } from "../../../lib/vault/types";
 
 export interface Version {
   id: string;
   time: number;
   summary: string;
   text: string | null;
+  /** The name a person gave it. */
+  label?: string;
   /** An agent's version: its session and client (agent-sessions.ts). */
   session?: string;
   client?: string;
   /** The version this one undid. */
   undoes?: string;
-  /** A board's version: the board before it, as a person's board edits keep no versions. */
+  /** Only links were rewritten here, as another page was renamed or moved. */
+  followed?: boolean;
+  /** What was there before, where no version says so: a board's or a deck's (a person's edits of those keep no versions), and that of a note's first version when the note is older. */
   before?: string | null;
 }
 
@@ -26,15 +30,28 @@ export interface Stored {
   boards?: Record<string, string>;
   /** Slide decks (`.deck` JSON) by path. */
   decks?: Record<string, string>;
+  /** When each deck was last edited, by path. A deck without one is as old as the first look at it. */
+  deckTimes?: Record<string, number>;
   /** Diagram sources (`.drawio` XML) by path, and the pictures beside them (`.drawio.svg`, stamped) by their own path. */
   diagrams?: Record<string, string>;
   drawings?: Record<string, string>;
+  /** When a board or deck the preview started with was last changed, while it still says `text`. */
+  ages?: Record<string, { text: string; at: number }>;
   tags?: Record<string, string>;
   /** Highlight sidecars (`sources/*.highlights.json`) by path. */
   sidecars?: Record<string, string>;
   /** Saved collections (`views/*.yaml`) by path. */
   views?: Record<string, string>;
+  /** Trusted agent sessions, with when that ends. */
+  trust?: Record<string, number>;
+  /** The person's own maths commands (`templates/macros.tex`). */
+  maths?: string;
   config?: VaultConfig;
+  /** Folders, decks, boards and diagrams hidden from AI, or shown in a hidden folder, by path. */
+  hidden?: Record<string, boolean>;
+  /** Agents' changes that wait for review, and the lists as they were before each decision, for its Undo (memory-proposals.ts). */
+  proposals?: Proposal[];
+  decisions?: Record<string, Proposal[]>;
 }
 
 export interface PreviewStorage {

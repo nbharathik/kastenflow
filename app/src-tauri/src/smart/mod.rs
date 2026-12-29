@@ -8,15 +8,21 @@
 //! the agent `smart:<page path>`, so the project's agent mode applies to
 //! them as it does to any agent (`writes`).
 
+mod animation;
 pub mod author;
 pub mod bridge;
 mod closing;
+mod code;
 pub mod commands;
+mod door;
 pub mod errors;
+pub mod frames;
 pub mod generator;
 pub mod guard;
 mod kit;
+pub mod listing;
 mod page;
+pub mod page_settings;
 pub mod protocol;
 pub(crate) mod reads;
 mod runtime;

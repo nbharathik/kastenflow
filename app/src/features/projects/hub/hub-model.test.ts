@@ -75,6 +75,9 @@ describe("filtering", () => {
     expect(folders(filterProjects(list, { ...ALL, focus: "overdue" }, NOW))).toEqual(["beta"]);
     expect(folders(filterProjects(list, { ...ALL, focus: "review" }, NOW))).toEqual(["gamma"]);
     expect(folders(filterProjects(list, { ...ALL, focus: "stale" }, NOW))).toEqual(["zeta"]);
+    // Counted and shown alike: a finished project is late with nothing.
+    const done = [...list, summary("eta", { status: "Done", tasks: { open: 1, done: 0, overdue: 1 } })];
+    expect(filterProjects(done, { ...ALL, focus: "overdue" }, NOW)).toHaveLength(hubStats(done, NOW).projectsOverdue);
   });
 
   it("combines them", () => {

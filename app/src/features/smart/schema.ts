@@ -4,13 +4,11 @@
 // has an id to answer to, and is dropped when it has none.
 
 import {
-  isBridgeError,
-  parseBridgeRequest,
-  requestIdOf,
   type BridgeCall,
   type BridgeError,
   type BridgeRequest,
 } from "../../lib/vault/smart-types";
+import { isBridgeError, parseBridgeRequest, requestIdOf } from "../../lib/vault/smart-parse";
 
 /**
  * The sandbox of a smart page's frame: its own scripts and nothing else. No

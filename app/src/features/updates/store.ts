@@ -24,6 +24,8 @@ export interface UpdatesState {
   open: boolean;
   /** A release the person chose to skip. */
   skipped: string | undefined;
+  /** The app was updated to this version, and what is new in it has not been opened yet. */
+  news: string | undefined;
   /** This build installs new versions in place. */
   canInstall: boolean;
   phase: InstallPhase;
@@ -46,6 +48,7 @@ export const useUpdates = create<UpdatesState>()((set, get) => ({
   checkedAt: null,
   open: false,
   skipped: loadUpdates().skipped,
+  news: loadUpdates().news,
   canInstall: false,
   phase: "idle",
   progress: null,
@@ -55,6 +58,9 @@ export const useUpdates = create<UpdatesState>()((set, get) => ({
     set({ checking: true, error: null });
     try {
       const info = await run();
+      // A download that failed, or was for an older release than the one out now, starts afresh.
+      const { phase, info: before } = get();
+      if (phase === "failed" || (phase === "ready" && info?.latest !== before?.latest)) set({ phase: "idle", progress: null, installError: null });
       set({ info, checking: false, checkedAt: Date.now() });
       return info;
     } catch (err) {

@@ -11,6 +11,7 @@ import type { AddLayout } from "./AddLayout";
 import type { AddMermaid } from "./AddMermaid";
 import type { AddPageContents } from "./AddPageContents";
 import type { AddPageSlides } from "./AddPageSlides";
+import type { AddPart } from "./AddPart";
 import type { AddSection } from "./AddSection";
 import type { AddSlide } from "./AddSlide";
 import type { AddSlides } from "./AddSlides";
@@ -23,6 +24,7 @@ import type { AddedLayout } from "./AddedLayout";
 import type { AddedMermaid } from "./AddedMermaid";
 import type { AddedPageContents } from "./AddedPageContents";
 import type { AddedPageSlides } from "./AddedPageSlides";
+import type { AddedPart } from "./AddedPart";
 import type { AddedReply } from "./AddedReply";
 import type { AddedSlide } from "./AddedSlide";
 import type { AddedSlides } from "./AddedSlides";
@@ -54,6 +56,8 @@ import type { ExpandedComposite } from "./ExpandedComposite";
 import type { FormatParagraphs } from "./FormatParagraphs";
 import type { GroupElements } from "./GroupElements";
 import type { Grouped } from "./Grouped";
+import type { GrowPart } from "./GrowPart";
+import type { GrownPart } from "./GrownPart";
 import type { ImportLayouts } from "./ImportLayouts";
 import type { ImportedLayouts } from "./ImportedLayouts";
 import type { InsertColumns } from "./InsertColumns";
@@ -66,6 +70,8 @@ import type { PageSize } from "./PageSize";
 import type { PasteElements } from "./PasteElements";
 import type { PatchElements } from "./PatchElements";
 import type { PutSlide } from "./PutSlide";
+import type { RearrangeSlide } from "./RearrangeSlide";
+import type { RearrangedSlide } from "./RearrangedSlide";
 import type { RemoveSection } from "./RemoveSection";
 import type { RenameSection } from "./RenameSection";
 import type { ReorderElements } from "./ReorderElements";
@@ -85,6 +91,7 @@ import type { SetCellBorders } from "./SetCellBorders";
 import type { SetCellFill } from "./SetCellFill";
 import type { SetCells } from "./SetCells";
 import type { SetDeckFonts } from "./SetDeckFonts";
+import type { SetDeckLanguage } from "./SetDeckLanguage";
 import type { SetDictionary } from "./SetDictionary";
 import type { SetGuides } from "./SetGuides";
 import type { SetHeaderFooter } from "./SetHeaderFooter";
@@ -105,6 +112,8 @@ import type { SetTableStyle } from "./SetTableStyle";
 import type { SetText } from "./SetText";
 import type { SetTitle } from "./SetTitle";
 import type { SetTransition } from "./SetTransition";
+import type { SplitOutput } from "./SplitOutput";
+import type { SplitSlide } from "./SplitSlide";
 import type { TableSize } from "./TableSize";
 import type { TransformElements } from "./TransformElements";
 import type { UngroupElement } from "./UngroupElement";
@@ -112,7 +121,9 @@ import type { Ungrouped } from "./Ungrouped";
 import type { UnmergeCells } from "./UnmergeCells";
 import type { UpdateMermaid } from "./UpdateMermaid";
 import type { UpdatePageContents } from "./UpdatePageContents";
+import type { UpdateTalkSlides } from "./UpdateTalkSlides";
 import type { UpdatedPageContents } from "./UpdatedPageContents";
+import type { UpdatedTalkSlides } from "./UpdatedTalkSlides";
 
 /** Each operation with the type of its input and of what it returns. */
 export interface OpMap {
@@ -152,6 +163,10 @@ export interface OpMap {
   set_notes: { input: SetNotes; output: null };
   set_background: { input: SetBackground; output: null };
   add_elements: { input: AddElements; output: AddedElements };
+  add_part: { input: AddPart; output: AddedPart };
+  grow_part: { input: GrowPart; output: GrownPart };
+  rearrange_slide: { input: RearrangeSlide; output: RearrangedSlide };
+  split_slide: { input: SplitSlide; output: SplitOutput };
   add_diagram: { input: AddDiagram; output: AddedDiagram };
   add_mermaid: { input: AddMermaid; output: AddedMermaid };
   update_mermaid: { input: UpdateMermaid; output: AddedMermaid };
@@ -161,6 +176,7 @@ export interface OpMap {
   add_page_slides: { input: AddPageSlides; output: AddedPageSlides };
   add_storyboard_slides: { input: AddStoryboardSlides; output: AddedStoryboard };
   acknowledge_source: { input: AcknowledgeSource; output: Acknowledged };
+  update_talk_slides: { input: UpdateTalkSlides; output: UpdatedTalkSlides };
   patch_elements: { input: PatchElements; output: null };
   transform_elements: { input: TransformElements; output: null };
   delete_elements: { input: DeleteElements; output: null };
@@ -192,6 +208,7 @@ export interface OpMap {
   set_guides: { input: SetGuides; output: null };
   set_dictionary: { input: SetDictionary; output: null };
   set_deck_fonts: { input: SetDeckFonts; output: null };
+  set_deck_language: { input: SetDeckLanguage; output: null };
   replace_picture: { input: ReplacePicture; output: null };
   replace_all: { input: ReplaceAll; output: Replaced };
   accept_marks: { input: AcceptMarks; output: Accepted };
@@ -241,6 +258,10 @@ export const OP_NAMES = [
   "set_notes",
   "set_background",
   "add_elements",
+  "add_part",
+  "grow_part",
+  "rearrange_slide",
+  "split_slide",
   "add_diagram",
   "add_mermaid",
   "update_mermaid",
@@ -250,6 +271,7 @@ export const OP_NAMES = [
   "add_page_slides",
   "add_storyboard_slides",
   "acknowledge_source",
+  "update_talk_slides",
   "patch_elements",
   "transform_elements",
   "delete_elements",
@@ -281,6 +303,7 @@ export const OP_NAMES = [
   "set_guides",
   "set_dictionary",
   "set_deck_fonts",
+  "set_deck_language",
   "replace_picture",
   "replace_all",
   "accept_marks",

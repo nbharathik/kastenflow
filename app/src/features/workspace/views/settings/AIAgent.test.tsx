@@ -85,7 +85,7 @@ describe("Agent limits", () => {
       throw new Error("Steps must be from 1 to 1000");
     };
     typeInto(steps, "5");
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Steps must be from 1 to 1000"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Steps must be from 1 to 1000", "failed"));
     expect(chat.budgetValues.rounds).toBe(80);
   });
 });
@@ -128,6 +128,7 @@ describe("Connection report", () => {
     expect(chat.clearedOutcomes).toBe(1);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText(/No requests yet/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Refresh" }));
     expect((screen.getByRole("button", { name: "Copy report" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

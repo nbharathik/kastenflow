@@ -10,6 +10,7 @@ use super::read::slide_id;
 use super::session::Agent;
 use super::store::Store;
 use super::{ToolError, ToolResult};
+use crate::error::Error;
 use crate::markdown;
 use crate::model::{Deck, Element, Text};
 use crate::ops::{self, Engine};
@@ -79,6 +80,9 @@ fn prepare(deck: &Deck, op: &str, input: &mut Value) -> Result<(), ToolError> {
         let id = slide_id(deck, &input["slide"])?;
         input["slide"] = Value::String(id);
     }
+    if op == super::talk_pages::OP {
+        super::talk_pages::pick(deck, input)?;
+    }
     if op == "add_elements"
         && let Some(elements) = input.get_mut("elements")
     {
@@ -112,6 +116,9 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
+    "set_deck_language",
+    // Takes items of a part out too, with what a person placed in them.
+    "grow_part",
 ];
 
 /// Whether an assistant's batch may not hold the operation.
@@ -126,6 +133,7 @@ const ALIASES: &[(&str, &str)] = &[("apply_layout", "set_layout")];
 fn removes(op: &str) -> Option<&'static str> {
     match op {
         "delete_slides" => Some("before delete_slides"),
+        super::talk_pages::OP => Some("before update_talk_slides"),
         _ => None,
     }
 }
@@ -152,7 +160,7 @@ pub(super) fn apply_all(
         prepare(engine.deck(), &op, &mut input).map_err(|e| step_error(n, total, &op, e))?;
         // Raw elements are made by an import, not by an assistant.
         let applied = super::raw::refuse(engine.deck(), &op, &input)
-            .and_then(|()| engine.apply(&op, input).map_err(ToolError::from));
+            .and_then(|()| engine.apply(&op, input).map_err(|e| refusal(&op, e)));
         match applied {
             Ok(applied) => results.push(applied.output),
             Err(e) => {
@@ -164,6 +172,15 @@ pub(super) fn apply_all(
         }
     }
     Ok(results)
+}
+
+/// Why an operation was refused. A comment that is not there, or one without words, is no fault of the deck, so it is not
+/// told as one.
+fn refusal(op: &str, e: Error) -> ToolError {
+    match e {
+        Error::Invalid { message } if op.ends_with("_deck_comment") => ToolError::new(message),
+        other => ToolError::from(other),
+    }
 }
 
 /// A failed operation, said plainly for a single one and with its place in a batch for several.
@@ -241,6 +258,12 @@ pub fn update_elements(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
             item.get("input").cloned().unwrap_or_else(|| json!({})),
         ));
     }
+    if operations.iter().any(|(op, _)| op == super::talk_pages::OP) {
+        let now = store.read(&name)?;
+        let deck =
+            crate::canonical::parse(&now.text).map_err(|e| super::newer::unreadable(&name, &e))?;
+        super::talk_pages::fill(store, &deck, &mut operations)?;
+    }
     let keep = operations.iter().find_map(|(op, _)| removes(op));
     let count = operations.len();
     let edited = agent.edit(store, &name, keep, |engine| apply_all(engine, operations))?;
@@ -264,6 +287,13 @@ pub fn duplicate_slide(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
         return Err(ToolError::new(format!(
             "`count` is between 1 and {MOST_COPIES}."
         )));
+    }
+    let named = args.get("from").and_then(Value::as_str).map(str::trim);
+    if let Some(from) = named.filter(|f| !f.is_empty()) {
+        let source = store.read(&super::session::full_name(from))?;
+        if source.name != name {
+            return super::copy_slide::copy(agent, store, args, &name, &source, count);
+        }
     }
     let edited = agent.edit(store, &name, None, |engine| {
         let id = slide_id(engine.deck(), args.get("slide").unwrap_or(&Value::Null))?;

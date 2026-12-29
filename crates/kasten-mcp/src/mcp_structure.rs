@@ -36,7 +36,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Starts a new project, empty or from a setup (research, writing or presentation) with its pages and whiteboard. An existing project is never touched: the new one takes the next free name. A setup that adds tag schemas waits for review."
+        description = "Starts a new project, empty or from a setup (list_setups names them) with its pages. An existing project is never touched: the new one takes the next free name. A setup that adds tag schemas waits for review."
     )]
     async fn create_project(
         &self,
@@ -56,7 +56,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Saves a project as a setup new projects can start from (pages, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
+        description = "Saves a project as a setup new projects can start from (pages, the whiteboards, decks and diagrams you name, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
     )]
     async fn save_project_setup(
         &self,
@@ -68,7 +68,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets a project's status, health, next action and review days. Every value is checked first and a bad one changes nothing. This is the only way to change them: update_props refuses those keys on a project page."
+        description = "Sets a project's status, health, next action and review days, or proposes how it stands in one sentence (`standing`), which waits for the user. Every value is checked first and a bad one changes nothing. This is the only way to change them: update_props refuses those keys on a project page."
     )]
     async fn set_project_state(
         &self,
@@ -80,7 +80,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline: start and optional end date properties, optional group_by, scale week, month or quarter), keeping the tag's colour and properties as they are. A view can sort and filter by a formula property (like days_left). Views are checked first. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
+        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline with its start and optional end date, group_by and scale week, month or quarter, or chart with chart column, bar, line, area, pie, ring or number, group_by, interval for dates, measure count, sum, average, min or max of the number property value, and color_by); its colour and properties stay. Views can sort and filter by a formula property. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
     )]
     async fn set_tag_views(
         &self,
@@ -89,6 +89,17 @@ impl KastenServer {
     ) -> CallToolResult {
         self.agent(&context, move |k| tools::set_tag_views(k, a))
             .await
+    }
+
+    #[tool(
+        description = "Gives a tag another name everywhere, or merges it into a tag there is: in notes, its database and views, collections, project tables, smart pages and links, as one change with one undo. Use it instead of adding and removing tags note by note. Always waits for review. Refused for the app's own tags (task, skill, capture) and when a locked note has the tag."
+    )]
+    async fn rename_tag(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<RenameTagArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::rename_tag(k, a)).await
     }
 
     #[tool(

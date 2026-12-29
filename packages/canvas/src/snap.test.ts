@@ -227,3 +227,8 @@ describe("guides helpers", () => {
     ]);
   });
 });
+
+it("has only the targets to line up with on a canvas without edges", () => {
+  expect(snapMove(box(2, 2), [], null)).toEqual(none);
+  expect(snapMove(box(403, 100), [target], null)).toMatchObject({ dx: -3, dy: 0 });
+});

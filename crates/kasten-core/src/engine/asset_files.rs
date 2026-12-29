@@ -128,7 +128,7 @@ fn head(file: &std::path::Path) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn millis(meta: &fs::Metadata) -> u64 {
+pub(super) fn millis(meta: &fs::Metadata) -> u64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())

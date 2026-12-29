@@ -1,0 +1,7 @@
+{
+  "icon": "🧭",
+  "name": "Trip",
+  "summary": "The days, the bookings and a packing list for a trip.",
+  "home": "pages/days.md",
+  "props": {"status": "Active"}
+}

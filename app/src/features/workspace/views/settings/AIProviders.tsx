@@ -1,31 +1,50 @@
-// Settings → AI providers: the endpoints chats talk to,
-// the Anthropic API, any OpenAI-compatible server such as a local vLLM
-// server, or the person's ChatGPT plan, each with the model new chats start
-// with. Keys are kept in the system keychain by the backend; the window never
+// Settings → AI providers: what answers chats: a
+// service with a key, a server on this computer or another, or the person's
+// ChatGPT plan, each with the model new chats start with. Keys are kept in the system keychain by the backend; the window never
 // sees them again. ChatGPT takes no key: it signs in (AIChatGpt.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import "../../../pages/editor/styles/tokens.css";
+import "../../../chat/view/found.css";
 
-import { takeProvidersJump } from "../../../chat/actions";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
 import { useChat } from "../../../chat/store";
-import { isKeyed, type ChatKind, type ChatProvider, type ProviderCheck } from "../../../chat/types";
+import { isKeyed, type ChatProvider, type ProviderCheck } from "../../../chat/types";
+import { FoundHere, useFoundHere } from "../../../chat/view/FoundHere";
 import { Button, IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
+import { focusIsLost, giveFocus } from "../../../../ui/place";
+import { Words } from "../../../../ui/Words";
 import { AgentLimits } from "./AgentLimits";
 import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
-import { ConnectionReport } from "./ConnectionReport";
+import { leavesOnEscape } from "./drafts";
+import { rowDomId } from "./index";
+import { leave } from "./leaving";
 import { Block, Group, Row } from "./parts";
 import { ProviderForm } from "./ProviderForm";
 import { CheckResult } from "./providers/CheckResult";
+import { providerLine } from "./providers/where";
 
-const KINDS: Record<ChatKind, string> = { anthropic: "Anthropic", openai: "OpenAI-compatible", chatgpt: "ChatGPT plan", cli: "Coding agent" };
 const BUTTON = "ui-btn";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** `editing` while the form for a new provider is open. */
 const NEW = "\u0000new";
+
+/** Once a form or a question closes, the keyboard goes back to the button that opened it, or to "Add an AI" when that went with
+ * its row. `open` is what is open; the answer notes which button that was. */
+function useWayBack(open: string | null): (button: string) => void {
+  const button = useRef("");
+  useLayoutEffect(() => {
+    if (open !== null || !button.current) return;
+    const all = [...(document.getElementById(rowDomId("ai.providers"))?.querySelectorAll<HTMLElement>("[data-asks]") ?? [])];
+    if (focusIsLost()) giveFocus(all.find((one) => one.dataset.asks === button.current) ?? all.at(-1));
+    button.current = "";
+  }, [open]);
+  return (name) => void (button.current = name);
+}
 
 export function AIProviders() {
   const everything = useChat((s) => s.providers);
@@ -34,25 +53,51 @@ export function AIProviders() {
   const problem = useChat((s) => s.providersError);
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const cameFrom = useWayBack(editing ?? removing);
 
   useEffect(() => {
     void useChat.getState().loadProviders();
-    // "Set up in Settings → AI providers" in the chat opens Settings here: this group is open now.
-    takeProvidersJump();
   }, []);
+
+  /** One form at a time: what is typed in the one open now is asked about before another takes its place. */
+  const edit = (name: string, opener: string) => {
+    const open = () => {
+      cameFrom(opener);
+      setRemoving(null);
+      setEditing(name);
+    };
+    if (editing === null) open();
+    else leave(open);
+  };
+
+  // With nothing set up, a server that runs here already is offered. Asked when this opens, never behind the person's back.
+  const none = providers?.length === 0;
+  const { found, again } = useFoundHere(none);
+  // The agents have their own group, and the ChatGPT plan its row below.
+  const servers = useMemo(() => found?.filter((one) => one.use === "provider") ?? null, [found]);
 
   const names = providers?.map((p) => p.name) ?? [];
   return (
     <>
-      <Group title="AI providers">
+      <Group title="AI providers" sub>
         <Block id="ai.providers">
           {problem && (
             <Row label="The providers could not be read" detail={problem}>
-              {null}
+              <Button size="sm" onClick={() => void useChat.getState().loadProviders()}>
+                Try again
+              </Button>
             </Row>
           )}
-          {providers === null && <Row label="Reading the providers…">{null}</Row>}
-          {providers?.length === 0 && editing !== NEW && <Row label="No providers yet" detail="Add one to start chatting">{null}</Row>}
+          {providers === null && !problem && <Row label="Reading the providers…">{null}</Row>}
+          {none && editing !== NEW && (
+            <>
+              <Row label="No AI is set up yet">{null}</Row>
+              {/* No chat is open here: new chats start with what is chosen. */}
+              <div className="kasten-set-found">
+                <FoundHere found={servers} thread="" again={again} onUsed={() => {}} />
+              </div>
+            </>
+          )}
           {providers?.map((provider) =>
             editing === provider.name ? (
               isKeyed(provider) ? (
@@ -65,11 +110,11 @@ export function AIProviders() {
                 key={provider.name}
                 provider={provider}
                 removing={removing === provider.name}
-                onEdit={() => {
-                  setRemoving(null);
-                  setEditing(provider.name);
+                onEdit={() => edit(provider.name, `change ${provider.name}`)}
+                onRemove={(on) => {
+                  if (on) cameFrom(`remove ${provider.name}`);
+                  setRemoving(on ? provider.name : null);
                 }}
-                onRemove={(on) => setRemoving(on ? provider.name : null)}
               />
             ),
           )}
@@ -77,8 +122,8 @@ export function AIProviders() {
             <ProviderForm provider={null} taken={names} onDone={() => setEditing(null)} />
           ) : (
             <div className="kasten-set-foot">
-              <Button size="sm" icon="plus" disabled={providers === null} onClick={() => setEditing(NEW)}>
-                Add a provider
+              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-asks="add" disabled={providers === null} onClick={() => edit(NEW, "add")}>
+                Add an AI
               </Button>
             </div>
           )}
@@ -87,7 +132,6 @@ export function AIProviders() {
       </Group>
       <ChatPanelSettings />
       <AgentLimits />
-      <ConnectionReport />
     </>
   );
 }
@@ -113,6 +157,8 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
     setError(null);
     try {
       await useChat.getState().removeProvider(provider.name);
+      // Else a provider added later under this name would open with the question.
+      onRemove(false);
     } catch (err) {
       setError(message(err));
       setBusy(false);
@@ -131,22 +177,25 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
   };
   const chatgpt = provider.kind === "chatgpt";
   const detail = chatgpt
-    ? `${KINDS.chatgpt} · ${provider.model} · ${provider.hasKey ? "Signed in with ChatGPT" : "Not signed in: use the ChatGPT sign-in below"}`
-    : `${KINDS[provider.kind]} · ${provider.model} · ${provider.hasKey ? "Key in your system keychain" : "No key stored"}`;
+    ? `ChatGPT plan · ${provider.model} · ${provider.hasKey ? "Signed in with ChatGPT" : "Not signed in: use the ChatGPT sign-in below"}`
+    : isKeyed(provider)
+      ? providerLine(provider)
+      : provider.model;
   if (removing) {
     return (
-      <div role="alertdialog" aria-label={`Remove ${provider.name}?`} className="kasten-set-ask" onKeyDown={(e) => e.key === "Escape" && onRemove(false)}>
+      <div role="alertdialog" aria-label={`Remove ${provider.name}?`} className="kasten-set-ask" onKeyDown={leavesOnEscape(() => onRemove(false))}>
         <div className="min-w-0 flex-1">
           <div className="text-14 font-medium">Remove “{provider.name}”?</div>
           <div className="mt-0.5 text-13 text-muted">
-            {error ?? (chatgpt ? "Chats using it pick another provider. You stay signed in with ChatGPT until you sign out." : "Its key is deleted from your system keychain too. Chats using it pick another provider.")}
+            {error ?? (chatgpt ? "Chats using it pick another provider. You stay signed in with ChatGPT until you sign out." : "Its key is deleted from this computer's keychain too. Chats using it pick another provider.")}
           </div>
         </div>
-        <button type="button" className={BUTTON} onClick={() => onRemove(false)}>
+        {/* It has the focus, as in every question: a key pressed too soon must not cost the stored key. */}
+        <button type="button" autoFocus className={BUTTON} onClick={() => onRemove(false)}>
           Cancel
         </button>
-        <button type="button" autoFocus className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
-          {busy ? "Removing…" : "Remove"}
+        <button type="button" className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
+          <Words room="Removing…">{busy ? "Removing…" : "Remove"}</Words>
         </button>
       </div>
     );
@@ -163,10 +212,10 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
           </Button>
         )}
         <Button size="sm" icon="zap" aria-label={`Test ${provider.name}`} disabled={checking} onClick={() => void test()}>
-          {checking ? "Testing…" : "Test"}
+          <Words room="Testing…">{checking ? "Testing…" : "Test"}</Words>
         </Button>
-        <IconButton icon="edit" label={`Change ${provider.name}`} onClick={onEdit} />
-        <IconButton icon="trash" label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
+        <IconButton icon="edit" data-asks={`change ${provider.name}`} label={`Change ${provider.name}`} onClick={onEdit} />
+        <IconButton icon="trash" data-asks={`remove ${provider.name}`} label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
       </div>
     </Row>
   );
@@ -177,7 +226,7 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
 function ProviderDetail({ detail, check, checking, asking }: { detail: string; check: ProviderCheck | null; checking: boolean; asking: string | null }) {
   return (
     <>
-      <span className="block">{detail}</span>
+      <span className="block [overflow-wrap:anywhere]">{detail}</span>
       {asking && (
         <span className="mt-1 flex items-start gap-1.5 text-warning">
           <Icon name="alert" className="mt-px size-3.5 shrink-0" />

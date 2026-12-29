@@ -84,7 +84,7 @@ pub struct ImportOptions {
     pub title: Option<String>,
     /// What to call the deck when the file gives no title of its own (usually the file's name).
     pub name: Option<String>,
-    /// Keep, on each slide, the marker its notes carried (`extra.pptxMarker`), which a merge
+    /// Keep, on each slide, the marker an export gave its page (`extra.pptxMarker`), which a merge
     /// into an existing deck matches slides by.
     pub markers: bool,
     /// Read bar, line and pie charts as charts of the deck (which export as charts PowerPoint can edit) instead of keeping
@@ -311,6 +311,10 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
         first.backup = false;
         first.hidden = true;
     }
+
+    // The theme's number, where each slide had to say its own, is one thing the theme draws.
+    let numbers = crate::numbers::of_theme(std::mem::take(&mut imp.theme_numbers));
+    theme.master.extend(numbers);
 
     let numbers = presentation::numbers(&pres.slides);
     let mut sections = Vec::new();

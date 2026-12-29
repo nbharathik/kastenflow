@@ -44,14 +44,24 @@ impl Kasten {
             }
         }
         // Each change was weighed alone; together they may be more than a
-        // session is let change in ten minutes.
+        // session is let change in ten minutes, or take out of one page.
         match self.batch_notes_limit(session, ops, now) {
             Ok(Some(why)) => classes.push(OpClass::Soft(why)),
             Ok(None) => {}
             Err(err) => return Ok(Decision::Refuse(err)),
         }
+        match self.batch_trash_limit(session, ops, now) {
+            Ok(Some(why)) => classes.push(OpClass::Soft(why)),
+            Ok(None) => {}
+            Err(err) => return Ok(Decision::Refuse(err)),
+        }
+        match self.batch_removes(session, ops, now) {
+            Ok(Some(why)) => classes.push(OpClass::Soft(why)),
+            Ok(None) => {}
+            Err(err) => return Ok(Decision::Refuse(err)),
+        }
         projects.extend(self.floor_of(session));
-        let mode = self.mode_among(&projects, now);
+        let mode = self.mode_for(session, &projects, now);
         Ok(policy::decide(mode, batch::worst(classes)))
     }
 
@@ -79,6 +89,25 @@ impl Kasten {
         }
     }
 
+    /// The limit on notes sent to the trash, counted over the whole batch:
+    /// what its merges send there together.
+    fn batch_trash_limit(
+        &self,
+        session: &Session,
+        ops: &[AgentOp],
+        now: Instant,
+    ) -> Result<Option<String>> {
+        let going = ops.iter().map(|op| match op {
+            AgentOp::MergeNotes { from, .. } => from.len(),
+            _ => 0,
+        });
+        let going: usize = going.sum();
+        if going == 0 || self.trusted(&session.id, now) {
+            return Ok(None);
+        }
+        self.trash_limit(session, going, "This batch moves", now)
+    }
+
     /// The limit on notes changed in ten minutes, counted over the whole
     /// batch: the notes it touches that the session has not changed lately,
     /// and the ones it makes.
@@ -91,33 +120,27 @@ impl Kasten {
         if self.trusted(&session.id, now) {
             return Ok(None);
         }
-        let recent: BTreeSet<String> = {
-            let state = self.state();
-            state
-                .tallies
-                .get(&session.id)
-                .map(|tally| {
-                    tally
-                        .recent(now.millis, WINDOW_MS)
-                        .into_iter()
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        let mut seen = recent.clone();
-        let mut fresh = 0;
+        let mut touched: BTreeSet<String> = BTreeSet::new();
+        let mut new = 0;
         for op in ops {
-            let (paths, new) = self.touches(op)?;
-            fresh += paths.into_iter().filter(|p| seen.insert(p.clone())).count() + new;
+            let (paths, made) = self.touches(op)?;
+            touched.extend(paths);
+            new += made;
         }
-        let max = self.config().guardrails.max_notes_per_session_10min as usize;
-        if fresh > 0 && recent.len() + fresh > max {
-            return Ok(Some(format!(
-                "This batch changes {fresh} notes at once, after {} in the last 10 minutes (the limit is {max})",
-                recent.len()
-            )));
-        }
-        Ok(None)
+        let max = self.config().guardrails.max_notes_per_session_10min;
+        let over = self.over(session, max, now, |_, tally| {
+            let recent = tally.recent(now.millis, WINDOW_MS);
+            let fresh = touched.iter().filter(|p| !recent.contains(p.as_str()));
+            (recent.len(), fresh.count() + new)
+        });
+        Ok(over.map(|over| {
+            format!(
+                "This batch changes {} notes at once, after {} in the last 10 minutes{} (the limit is {})",
+                over.going,
+                over.earlier,
+                over.whose.by(),
+                over.limit
+            )
+        }))
     }
 }

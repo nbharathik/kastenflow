@@ -5,9 +5,11 @@
 import { useState } from "react";
 
 import { checkUpdate, type UpdateInfo } from "../../../../lib/api";
+import { useGone } from "../../../../lib/use-gone";
 import { Button } from "../../../../ui/Button";
 import { loadUpdates, updatePrefs } from "../../../updates/prefs";
 import { outText, useUpdates } from "../../../updates/store";
+import { useWorkspace } from "../../store";
 import { Row, Switch } from "./parts";
 
 /** How long ago a check answered, in words. */
@@ -21,6 +23,7 @@ export function agoText(then: number, now = Date.now()): string {
 
 export function Updates({ check = checkUpdate }: { check?: () => Promise<UpdateInfo | null> }) {
   const { info, checking, error, checkedAt, skipped, canInstall } = useUpdates();
+  const gone = useGone();
   const [ran, setRan] = useState(false);
   const [auto, setAuto] = useState(() => loadUpdates().auto);
   const [fetch, setFetch] = useState(() => loadUpdates().download);
@@ -28,6 +31,13 @@ export function Updates({ check = checkUpdate }: { check?: () => Promise<UpdateI
   const run = async () => {
     setRan(true);
     await useUpdates.getState().check(check);
+    if (!gone()) return;
+    // Settings was closed meanwhile: what came of it is said where the person is now.
+    const { info, error, show } = useUpdates.getState();
+    const { toast } = useWorkspace.getState();
+    if (error) toast(error, "failed");
+    else if (info?.newer) toast(outText(info), { label: "What’s new", run: show });
+    else if (info) toast(`You have the latest version (${info.current})`);
   };
 
   let said = "See whether a newer KastenFlow is out";
@@ -64,6 +74,7 @@ export function Updates({ check = checkUpdate }: { check?: () => Promise<UpdateI
       {canInstall && (
         <Switch
           id="about.autoDownload"
+          usual
           checked={fetch}
           onChange={(value) => {
             setFetch(value);

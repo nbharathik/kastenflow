@@ -66,6 +66,15 @@ export function revisionOf(deck: Pick<Deck, "id" | "slides">): string {
 
 const later = (now: number, since: number): number => Math.max(0, now - since);
 
+/** All a rehearsal knows, as plain data: what it has timed, and since when and where the clock runs. */
+export interface RehearsalState {
+  /** What has been timed on each slide, without the span that is open. */
+  slides: SlideTime[];
+  at: Spot | null;
+  since: number | null;
+  held: boolean;
+}
+
 /** The clock of a rehearsal: it runs from one visit to the next, stops at a pause, and starts again on a resume. */
 export class Rehearsal {
   private order: string[] = [];
@@ -76,6 +85,27 @@ export class Rehearsal {
   /** When the open span began; null before the first visit and while paused. */
   private since: number | null = null;
   private held = false;
+
+  /** A rehearsal that goes on from what `state` gave. */
+  static from(state: RehearsalState): Rehearsal {
+    const run = new Rehearsal();
+    for (const { id, ms, visits, steps } of state.slides) {
+      run.order.push(id);
+      run.ms.set(id, ms);
+      run.visits.set(id, visits);
+      run.steps.set(id, new Map(steps.map((one) => [one.step, one.ms])));
+    }
+    run.at = state.at;
+    run.since = state.since;
+    run.held = state.held;
+    return run;
+  }
+
+  /** What it knows, to go on from later (`from`). */
+  state(): RehearsalState {
+    const slides = this.order.map((id): SlideTime => ({ id, ms: this.ms.get(id) ?? 0, visits: this.visits.get(id) ?? 0, steps: [...(this.steps.get(id) ?? [])].map(([step, ms]) => ({ step, ms })) }));
+    return { slides, at: this.at, since: this.since, held: this.held };
+  }
 
   get paused(): boolean {
     return this.held;

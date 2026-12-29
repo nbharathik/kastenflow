@@ -30,7 +30,7 @@ function Stroke({ node, color }: { node: BoardNode; color: string }) {
 export const BoardThumb = memo(function BoardThumb({ board }: { board: BoardView | null }) {
   if (!board) return <div className="size-full animate-pulse bg-hover/60" aria-hidden="true" />;
   const nodes = board.nodes.slice(0, MOST);
-  if (nodes.length === 0) return <div className="grid size-full place-items-center text-12 text-muted">Empty board</div>;
+  if (nodes.length === 0) return <div className="grid size-full place-items-center text-12 text-muted">Empty whiteboard</div>;
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;

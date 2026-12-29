@@ -46,7 +46,7 @@ pub fn lock(k: &Kasten, path: &str) {
         .unwrap();
 }
 
-const WRITES: [&str; 15] = [
+const WRITES: [&str; 18] = [
     "duplicate_note",
     "restore_note",
     "set_note_meta",
@@ -59,17 +59,21 @@ const WRITES: [&str; 15] = [
     "update_collection",
     "add_reference",
     "board_edit",
+    "rename_board",
+    "move_board",
+    "duplicate_board",
     "rename_diagram",
     "move_diagram",
     "duplicate_diagram",
 ];
-const READS: [&str; 7] = [
+const READS: [&str; 8] = [
     "list_trash",
     "list_tasks",
     "list_projects",
     "list_comments",
     "list_collections",
     "list_references",
+    "list_highlights",
     "list_sessions",
 ];
 
@@ -295,6 +299,53 @@ fn list_tasks_filters_like_the_tasks_view_and_set_task_ticks_by_line_and_hash() 
 }
 
 #[test]
+fn list_tasks_takes_the_words_of_a_day_and_set_task_tells_the_next_of_one_that_repeats() {
+    let (_v, k, s) = open();
+    let body = "- [ ] water plants every monday @2026-06-01\n- [ ] pay rent @2026-06-12\n";
+    let p = page(&k, &s, "Chores", body);
+    let due = |word: &str| -> Vec<Value> {
+        let args = json!({ "today": "2026-06-03", "text": "p", "due": word });
+        call(&k, &s, "list_tasks", args).unwrap()["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| t["path"] == p["path"])
+            .cloned()
+            .collect()
+    };
+    // The week of Wednesday 3 June starts on Monday the 1st.
+    assert_eq!(due("this-week").len(), 1);
+    assert_eq!(due("this-month").len(), 2);
+    assert_eq!(due("tomorrow").len(), 0);
+    let err = call(&k, &s, "list_tasks", json!({ "due": "soonish" })).unwrap_err();
+    assert!(err.contains("this-week"), "{err}");
+
+    let row = &due("overdue")[0];
+    let ticked = call(
+        &k,
+        &s,
+        "set_task",
+        json!({ "note": p["path"], "line": row["line"], "done": true, "hash": row["hash"] }),
+    )
+    .unwrap();
+    let next = &ticked["result"]["next"];
+    assert_eq!(next["line"], json!(row["line"].as_u64().unwrap() + 1));
+    // The next Monday from today, however late it was ticked.
+    let day = next["due"].as_str().unwrap();
+    assert!(
+        day > "2026-06-01" && day >= kasten_core::today().as_str(),
+        "{ticked}"
+    );
+    let after = k.read(p["path"].as_str().unwrap()).unwrap().text;
+    assert!(
+        after.contains(&format!(
+            "- [x] water plants every monday @2026-06-01\n- [ ] water plants every monday @{day}\n- [ ] pay rent"
+        )),
+        "{after}"
+    );
+}
+
+#[test]
 fn list_tasks_leaves_out_a_page_that_vanished_instead_of_failing() {
     let (v, k, s) = open();
     let p = page(&k, &s, "Chores", CHORES);
@@ -359,6 +410,47 @@ fn list_projects_summarises_the_projects() {
     assert!(study["notes"].as_u64().unwrap() > 0 && study["status"].is_string());
     let err = call(&k, &s, "list_projects", json!({ "today": "tomorrow" })).unwrap_err();
     assert!(err.contains("YYYY-MM-DD"), "{err}");
+}
+
+#[test]
+fn an_agent_answers_a_comment_under_the_same_rules() {
+    let (_v, k, s) = open();
+    let p = page(&k, &s, "Draft", "## Claims\n\nThe rate doubles.");
+    let asked = call(
+        &k,
+        &s,
+        "add_comment",
+        json!({ "note": "Draft", "text": "Source?", "section": "Claims" }),
+    )
+    .unwrap();
+    let id = asked["result"]["id"].as_str().unwrap().to_owned();
+    let answer = json!({ "note": "Draft", "text": "Table 2", "reply_to": id });
+    let said = call(&k, &s, "add_comment", answer.clone()).unwrap();
+    assert_eq!(said["result"]["replyTo"], id.as_str(), "{said}");
+    assert_eq!(said["result"]["anchor"]["section"], "Claims");
+    let err = call(
+        &k,
+        &s,
+        "add_comment",
+        json!({ "note": "Draft", "text": "Hm", "reply_to": "c-nope" }),
+    )
+    .unwrap_err();
+    assert!(err.contains("list_comments"), "{err}");
+    // Settling the comment settles its answers.
+    let settle = json!({ "note": "Draft", "id": id });
+    call(&k, &s, "resolve_comment", settle).unwrap();
+    let open_only = json!({ "note": "Draft", "open_only": true });
+    assert_eq!(
+        call(&k, &s, "list_comments", open_only).unwrap()["total"],
+        0
+    );
+    set_mode(&k, AgentMode::Review);
+    let held = call(&k, &s, "add_comment", answer.clone()).unwrap();
+    assert_eq!(held["status"], "pending_review", "{held}");
+    set_mode(&k, AgentMode::Autonomous);
+    lock(&k, p["path"].as_str().unwrap());
+    let err = call(&k, &s, "add_comment", answer).unwrap_err();
+    assert!(err.contains("locked"), "{err}");
 }
 
 #[test]

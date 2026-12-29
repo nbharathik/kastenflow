@@ -28,11 +28,11 @@ const view = async (vault: Parameters<typeof savedView>[0]) => savedView(vault);
 describe("a grouped table", () => {
   it("groups by a select in the order of its options, with the notes without a value last", async () => {
     const { grid } = await open("{name: G1, type: table, group_by: status, columns: [status, points]}");
-    expect(heads(grid)).toEqual(["Todo", "Doing", "Done", "No value"]);
+    expect(heads(grid)).toEqual(["Todo", "Doing", "Done", "No status"]);
     expect(counts(grid)).toEqual(["1", "1", "1", "1"]);
     expect(rowTitles(grid)).toEqual(["Book flights", "Write intro", "Plan budget", "Loose"]);
-    // Headers are rows of the grid: they count in its size, and the foot still counts the notes.
-    expect(grid.getAttribute("aria-rowcount")).toBe("9");
+    // Headers and the new row are rows of the grid: they count in its size, and the count is still of the notes.
+    expect(grid.getAttribute("aria-rowcount")).toBe("10");
     expect(count()).toBe("4 notes");
   });
 
@@ -44,7 +44,7 @@ describe("a grouped table", () => {
     const dates = await open("{name: G3, type: table, group_by: due, columns: [due]}");
     expect(heads(dates.grid)).toHaveLength(2);
     expect(heads(dates.grid)[0]).toMatch(/2026/);
-    expect(heads(dates.grid)[1]).toBe("No value");
+    expect(heads(dates.grid)[1]).toBe("No due");
     expect(counts(dates.grid)).toEqual(["1", "3"]);
   });
 
@@ -53,7 +53,7 @@ describe("a grouped table", () => {
     fireEvent.click(screen.getByRole("button", { name: "Collapse the group Todo" }));
     expect(rowTitles(first.grid)).toEqual(["Write intro", "Plan budget", "Loose"]);
     // The header stays, with its count; the foot still counts every note.
-    expect(heads(first.grid)).toEqual(["Todo", "Doing", "Done", "No value"]);
+    expect(heads(first.grid)).toEqual(["Todo", "Doing", "Done", "No status"]);
     expect(headRow(first.grid, "Todo").getAttribute("aria-expanded")).toBe("false");
     expect(count()).toBe("4 notes");
     cleanup();
@@ -118,35 +118,37 @@ describe("the calculations row", () => {
   });
 
   it("calculates over the filtered rows, and per group in the headers", async () => {
-    const { grid } = await open("{name: C2, type: table, group_by: status, columns: [status, points], calcs: {points: sum, status: unique}}");
+    const { grid } = await open("{name: C2, type: table, group_by: status, columns: [status, points, due], calcs: {points: sum, status: unique, due: latest}}");
     const foot = grid.querySelector<HTMLElement>(".kasten-table-calcs")!;
     expect(within(foot).getByRole("button", { name: /points: Sum 12/ })).toBeTruthy();
     expect(within(foot).getByRole("button", { name: /status: Unique 3/ })).toBeTruthy();
     expect(within(headRow(grid, "Todo")).getByText("Sum 5")).toBeTruthy();
-    expect(within(headRow(grid, "No value")).getByText("Sum 4")).toBeTruthy();
+    expect(within(headRow(grid, "No status")).getByText("Sum 4")).toBeTruthy();
+    // Nothing to count there: no word without its number.
+    expect(within(headRow(grid, "No status")).queryByText("Latest")).toBeNull();
     cleanup();
     const filtered = await open("{name: C3, type: table, columns: [points], filter: [{key: status, op: is, value: Todo}], calcs: {points: max}}");
     expect(within(filtered.grid.querySelector<HTMLElement>(".kasten-table-calcs")!).getByRole("button", { name: /Max 5/ })).toBeTruthy();
   });
 
   it("is chosen from the foot cell's menu and saved with the view", async () => {
-    const { vault, grid } = await open("{name: C4, type: table, columns: [points, status], calcs: {}, mine: 1}");
+    const { vault, grid } = await open("{name: C4, type: table, columns: [points, status], calcs: {status: count}, mine: 1}");
     const foot = grid.querySelector<HTMLElement>(".kasten-table-calcs")!;
     fireEvent.click(within(foot).getByRole("button", { name: "Calculate points" }));
     // A number offers sums; a text-like select offers counts only.
     expect(screen.getByRole("menuitemradio", { name: "Median" })).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("menuitemradio", { name: "Average" })));
-    await expect.poll(async () => (await view(vault)).calcs).toEqual({ points: "average" });
+    await expect.poll(async () => (await view(vault)).calcs).toEqual({ status: "count", points: "average" });
     expect((await view(vault)).mine).toBe(1);
     expect(within(foot).getByRole("button", { name: /points: Avg 4/ })).toBeTruthy();
-    fireEvent.click(within(foot).getByRole("button", { name: "Calculate status" }));
+    fireEvent.click(within(foot).getByRole("button", { name: /^status: Count/ }));
     expect(screen.queryByRole("menuitemradio", { name: "Average" })).toBeNull();
     expect(screen.getByRole("menuitemradio", { name: "Count unique values" })).toBeTruthy();
   });
 
   it("starts from a column's menu, which shows the row", async () => {
     const { vault, grid } = await open("{name: C5, type: table, columns: [points]}");
-    fireEvent.click(screen.getByTitle("points · Number"));
+    fireEvent.click(screen.getByTitle("points"));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Calculate" })));
     await expect.poll(async () => (await view(vault)).calcs).toEqual({ points: "sum" });
     expect(grid.querySelector(".kasten-table-calcs")).not.toBeNull();
@@ -154,25 +156,28 @@ describe("the calculations row", () => {
 });
 
 describe("the view bar's table settings", () => {
-  it("groups from the Group menu and from a column's menu, and ungroups", async () => {
+  it("groups from the More menu and from a column's menu, and ungroups", async () => {
     const { vault } = await open("{name: B1, type: table, columns: [status]}");
-    fireEvent.click(screen.getByRole("button", { name: /^Group by: Group/ }));
-    await act(async () => fireEvent.click(screen.getByRole("option", { name: "status" })));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Group by" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "status" })));
     await expect.poll(async () => (await view(vault)).group_by).toBe("status");
-    fireEvent.click(screen.getByTitle("status · Select"));
+    fireEvent.click(screen.getByTitle("status"));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Remove grouping" })));
     await expect.poll(async () => (await view(vault)).group_by).toBeUndefined();
   });
 
-  it("wraps cells and sets the row height from the Display menu", async () => {
+  it("wraps cells and sets the row height from the Layout menu", async () => {
     const { vault, grid } = await open("{name: B2, type: table, columns: [status]}");
     const table = grid.closest<HTMLElement>(".kasten-table")!;
     expect(table.className).not.toMatch(/is-wrap|is-compact|is-loose/);
-    fireEvent.click(screen.getByRole("button", { name: /Display options/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Layout" }));
     await act(async () => fireEvent.click(screen.getByText("Wrap cells")));
     await expect.poll(async () => (await view(vault)).wrap).toBe(true);
     await waitFor(() => expect(table.className).toContain("is-wrap"));
-    fireEvent.click(screen.getByRole("button", { name: /Display options/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Layout" }));
     await act(async () => fireEvent.click(screen.getByText("Compact")));
     await expect.poll(async () => (await view(vault)).density).toBe("compact");
     expect(table.className).toContain("is-compact");
@@ -193,19 +198,19 @@ describe("the view bar's table settings", () => {
 
   it("changes the order of several sorts with Alt and the arrow keys", async () => {
     const { vault } = await open("{name: B5, type: table, columns: [status, points], sort: [{key: status, dir: asc}, {key: points, dir: desc}]}");
-    await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: "Sort status descending" }), { key: "ArrowRight", altKey: true }));
+    await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: /^Sort by status, ascending/ }), { key: "ArrowRight", altKey: true }));
     await expect.poll(async () => (await view(vault)).sort).toEqual([
       { key: "points", dir: "desc" },
       { key: "status", dir: "asc" },
     ]);
     // Past either end nothing moves.
-    await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: "Sort points ascending" }), { key: "ArrowUp", altKey: true }));
+    await act(async () => fireEvent.keyDown(screen.getByRole("button", { name: /^Sort by points, descending/ }), { key: "ArrowUp", altKey: true }));
     expect((await view(vault)).sort?.[0]?.key).toBe("points");
   });
 
   it("changes the order of sorts by dragging", async () => {
     const { vault } = await open("{name: B6, type: table, columns: [status, points], sort: [{key: status, dir: asc}, {key: points, dir: desc}]}");
-    const chips = () => screen.getAllByRole("button", { name: /^Sort / }).map((b) => b.closest("span")!);
+    const chips = () => screen.getAllByRole("button", { name: /^Sort by / }).map((b) => b.closest("span")!);
     const transfer = { setData() {}, effectAllowed: "" };
     const [first, second] = chips();
     fireEvent.dragStart(first!, { dataTransfer: transfer });

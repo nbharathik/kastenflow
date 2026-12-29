@@ -10,7 +10,8 @@ import { useChat } from "./store";
 const made = new Map<string, Promise<string>>();
 const MOST = 300;
 
-const mimeOf = (name: string) => (/\.jpe?g$/i.test(name) ? "image/jpeg" : /\.gif$/i.test(name) ? "image/gif" : /\.webp$/i.test(name) ? "image/webp" : "image/png");
+/** The type of a picture the chat keeps; only these four are kept. */
+export const mimeOf = (name: string) => (/\.jpe?g$/i.test(name) ? "image/jpeg" : /\.gif$/i.test(name) ? "image/gif" : /\.webp$/i.test(name) ? "image/webp" : "image/png");
 
 /** The picture of attachment `id` as an address a page can show. */
 export function pictureOf(id: string, name: string): Promise<string> {

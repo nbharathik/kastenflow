@@ -28,10 +28,10 @@ function marksOf(box: Rect, axis: Axis): Mark[] {
 }
 
 /** Every way for `marks` to land on an edge or centre of a target or of the slide, within `threshold`. */
-function lineUps(marks: readonly Mark[], axis: Axis, targets: readonly Rect[], frame: Frame, threshold: number): Candidate[] {
+function lineUps(marks: readonly Mark[], axis: Axis, targets: readonly Rect[], frame: Frame | null, threshold: number): Candidate[] {
   const across = otherAxis(axis);
-  const length = axis === "x" ? frame.width : frame.height;
-  const acrossLength = across === "x" ? frame.width : frame.height;
+  const length = (axis === "x" ? frame?.width : frame?.height) ?? 0;
+  const acrossLength = (across === "x" ? frame?.width : frame?.height) ?? 0;
   const found: Candidate[] = [];
 
   // `beside` is the target the line belongs to; null for the slide, whose guides run its whole length.
@@ -49,15 +49,17 @@ function lineUps(marks: readonly Mark[], axis: Axis, targets: readonly Rect[], f
     });
   };
 
-  const slide: [at: number, centre: boolean, kind: GuideKind | null][] = [
-    [0, false, null],
-    [length / 2, true, null],
-    [length, false, null],
-  ];
-  if (frame.margin && frame.margin > 0) slide.push([frame.margin, false, "margin"], [length - frame.margin, false, "margin"]);
+  const slide: [at: number, centre: boolean, kind: GuideKind | null][] = frame
+    ? [
+        [0, false, null],
+        [length / 2, true, null],
+        [length, false, null],
+      ]
+    : [];
+  if (frame?.margin && frame.margin > 0) slide.push([frame.margin, false, "margin"], [length - frame.margin, false, "margin"]);
   // The guides a person dragged out of the rulers run the slide's whole length, like its own edges.
-  for (const at of (axis === "x" ? frame.lines?.x : frame.lines?.y) ?? []) slide.push([at, false, "guide"]);
-  const grid = frame.grid && frame.grid > 0 ? frame.grid : 0;
+  for (const at of (axis === "x" ? frame?.lines?.x : frame?.lines?.y) ?? []) slide.push([at, false, "guide"]);
+  const grid = frame?.grid && frame.grid > 0 ? frame.grid : 0;
 
   for (const mark of marks) {
     for (const [at, centre, kind] of slide) offer(mark, at, centre, kind, null);
@@ -82,8 +84,9 @@ function lineUps(marks: readonly Mark[], axis: Axis, targets: readonly Rect[], f
  * `targets`, of the slide, or of the slide's margins, or so the gap to its
  * neighbours matches the gaps between them. The smallest move on each axis
  * within the threshold wins, and every line it then lands on is reported.
+ * A canvas without edges has no `frame`: there are only the targets.
  */
-export function snapMove(moving: Rect, targets: readonly Rect[], frame: Frame, opts: SnapOptions = {}): SnapResult {
+export function snapMove(moving: Rect, targets: readonly Rect[], frame: Frame | null, opts: SnapOptions = {}): SnapResult {
   if (opts.enabled === false) return { dx: 0, dy: 0, guides: [] };
   const threshold = opts.threshold ?? DEFAULT_THRESHOLD;
   const solve = (axis: Axis): Solved =>
@@ -120,7 +123,7 @@ export function snapResize(
   box: Rect,
   handle: Handle,
   targets: readonly Rect[],
-  frame: Frame,
+  frame: Frame | null,
   opts: SnapOptions & { keepRatio?: boolean } = {},
 ): SnapResult {
   if (opts.enabled === false) return { dx: 0, dy: 0, guides: [] };

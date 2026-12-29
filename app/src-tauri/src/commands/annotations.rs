@@ -1,11 +1,11 @@
 //! Tauri commands for annotations: comments on pages and highlights on captured web pages.
 //! Each maps to one kasten-core op; the window never writes a sidecar file itself.
 
-use kasten_core::Instant;
 use kasten_core::comments::{Anchor, Comment, NewComment};
 use kasten_core::text_highlights::{
-    NewTextHighlight, TextAnchor, TextHighlight, TextHighlightEdit,
+    NewTextHighlight, PageHighlights, TextAnchor, TextHighlight, TextHighlightEdit,
 };
+use kasten_core::{Instant, NoteFile};
 use tauri::State;
 
 use super::notes::{HUMAN, OpenVault};
@@ -24,6 +24,28 @@ pub fn add_comment(
     comment: NewComment,
 ) -> Result<Comment, String> {
     state.run(|k| k.add_comment(&HUMAN, &page, &comment, Instant::now()))
+}
+
+/// Answers a comment.
+#[tauri::command(async)]
+pub fn reply_comment(
+    state: State<'_, OpenVault>,
+    page: String,
+    to: String,
+    text: String,
+) -> Result<Comment, String> {
+    state.run(|k| k.reply_comment(&HUMAN, &page, &to, &text, Instant::now()))
+}
+
+/// Corrects a comment the person wrote.
+#[tauri::command(async)]
+pub fn edit_comment(
+    state: State<'_, OpenVault>,
+    page: String,
+    id: String,
+    text: String,
+) -> Result<Comment, String> {
+    state.run(|k| k.edit_comment(&HUMAN, &page, &id, &text, Instant::now()))
 }
 
 /// Resolves a comment, or with `resolved` false opens it again.
@@ -97,4 +119,31 @@ pub fn remove_text_highlight(
     id: String,
 ) -> Result<(), String> {
     state.run(|k| k.remove_text_highlight(&HUMAN, &note, &id, Instant::now()))
+}
+
+/// Puts back a highlight that was just taken off, as it was.
+#[tauri::command(async)]
+pub fn put_back_text_highlight(
+    state: State<'_, OpenVault>,
+    note: String,
+    highlight: TextHighlight,
+) -> Result<(), String> {
+    state.run(|k| k.put_back_text_highlight(&HUMAN, &note, &highlight, Instant::now()))
+}
+
+/// Every page that has highlights, by title.
+#[tauri::command(async)]
+pub fn all_text_highlights(state: State<'_, OpenVault>) -> Result<Vec<PageHighlights>, String> {
+    state.run(|k| k.all_text_highlights())
+}
+
+/// The highlight's card, made on first asking. `date` is the person's day.
+#[tauri::command(async)]
+pub fn text_highlight_card(
+    state: State<'_, OpenVault>,
+    note: String,
+    id: String,
+    date: String,
+) -> Result<NoteFile, String> {
+    state.run(|k| k.text_highlight_card(&HUMAN, &note, &id, &date, Instant::now()))
 }

@@ -175,4 +175,23 @@ describe("inserting a citation", () => {
     expect(toast).toHaveBeenCalledWith("Open a file of the document first, then insert the citation.");
     useWorkspace.setState({ toast: original });
   });
+
+  it("gives a main file its list of references with the first citation, in one step of undo, and has the entry kept", async () => {
+    const { EditorState } = await import("@codemirror/state");
+    const { EditorView } = await import("@codemirror/view");
+    const { history, undo } = await import("@codemirror/commands");
+    const { bindAssist } = await import("./completion/binding");
+    const { cite } = await import("./insert-citation");
+    const cited = vi.fn();
+    const release = bindAssist({ index: {} as never, folder: "f", main: "main.tex", currentFile: () => "f/main.tex", cited, syncToPdf: () => {} });
+    const before = "\\documentclass{article}\n\\begin{document}\nSee \n\\end{document}\n";
+    const view = new EditorView({ state: EditorState.create({ doc: before, extensions: [history()] }) });
+    const at = before.indexOf("See ") + 4;
+    cite(view, at, at, "\\cite{knuth84}", "knuth84");
+    expect(view.state.doc.toString()).toContain("See \\cite{knuth84}\n\n\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}");
+    expect(cited).toHaveBeenCalledWith(["knuth84"], true);
+    undo(view);
+    expect(view.state.doc.toString()).toBe(before);
+    release();
+  });
 });

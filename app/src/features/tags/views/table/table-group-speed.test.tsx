@@ -27,8 +27,8 @@ describe("a grouped table of 10,000 notes", () => {
     const { grid } = await openTable(bigTag(10_000));
     const opened = performance.now() - started;
     // 3 group headers and 10,000 rows, plus the column header and the calculations row.
-    expect(grid.getAttribute("aria-rowcount")).toBe("10005");
-    const drawn = within(grid).getAllByRole("row").length - 2;
+    expect(grid.getAttribute("aria-rowcount")).toBe("10006");
+    const drawn = within(grid).getAllByRole("row").length - 3;
     expect(drawn).toBeGreaterThan(10);
     expect(drawn).toBeLessThan(60);
     const body = grid.querySelector<HTMLElement>(".kasten-table-body")!;
@@ -43,10 +43,10 @@ describe("a grouped table of 10,000 notes", () => {
     const started = performance.now();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Collapse the group Todo" })));
     const took = performance.now() - started;
-    expect(grid.getAttribute("aria-rowcount")).toBe("6671");
-    expect(within(grid).getAllByRole("row").length - 2).toBeLessThan(60);
+    expect(grid.getAttribute("aria-rowcount")).toBe("6672");
+    expect(within(grid).getAllByRole("row").length - 3).toBeLessThan(60);
     expect(took).toBeLessThan(5_000);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Expand the group Todo" })));
-    expect(grid.getAttribute("aria-rowcount")).toBe("10005");
+    expect(grid.getAttribute("aria-rowcount")).toBe("10006");
   });
 });

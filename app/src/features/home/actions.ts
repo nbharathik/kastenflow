@@ -11,6 +11,7 @@ import { smartChoices } from "../smart/author/starter-list";
 import { startNewDeck } from "../slides/store";
 import { captureCard } from "../workspace/capture-card";
 import { useWorkspace } from "../workspace/store";
+import { newProject } from "./new-project";
 
 export interface HomeAction {
   id: string;
@@ -33,12 +34,13 @@ export function newActions(): HomeAction[] {
     { id: "page", label: "New page", icon: "compose", words: "write document", keys: keyLabel(keymap, "new-page"), run: () => ws.newPage() },
     { id: "note", label: "Quick note", icon: "inbox", words: "capture card thought", keys: keyLabel(keymap, "new-card"), run: () => captureCard() },
     { id: "journal", label: "Today's journal", icon: "journal", words: "diary day", keys: keyLabel(keymap, "journal"), run: () => void ws.openJournal() },
-    { id: "template", label: "From a template", icon: "template", words: "gallery start", run: () => useShell.getState().openGallery({}) },
-    { id: "deck", label: "New deck", icon: "present", words: "slides presentation", run: () => startNewDeck() },
-    { id: "board", label: "New whiteboard", icon: "board", words: "canvas map sketch", run: () => startNewBoard() },
+    { id: "template", label: "From a template", icon: "template", words: "gallery start", keys: keyLabel(keymap, "templates"), run: () => useShell.getState().openGallery({}) },
+    { id: "project", label: "New project", icon: "project", words: "folder plan", run: newProject },
+    { id: "deck", label: "New deck", icon: "present", words: "slides presentation", keys: keyLabel(keymap, "new-deck"), run: () => startNewDeck() },
+    { id: "board", label: "New whiteboard", icon: "board", words: "canvas map sketch", keys: keyLabel(keymap, "new-board"), run: () => startNewBoard() },
     // Only while smart pages are on (Settings → Plugins); a page made here is in the library, so the vault's plugin decides.
     ...(smartAvailable()
-      ? [{ id: "smart", label: "New smart page", icon: "code" as const, words: "smart app dashboard tracker gallery map timeline live view", run: () => void import("../smart/author/starter-picker").then((m) => m.chooseStarter()), choices: smartChoices() }]
+      ? [{ id: "smart", label: "New smart page", icon: "code" as const, words: "smart app dashboard tracker gallery map timeline live view", run: () => void import("../smart/author/starter-picker").then((m) => m.chooseStarter()) }]
       : []),
     // What plugins start come after the app's own.
     ...newItems(),
@@ -48,8 +50,8 @@ export function newActions(): HomeAction[] {
 /** What the capture field offers after "/": the new things, and search. */
 export function slashActions(): HomeAction[] {
   const keymap = useKeys.getState().keymap;
-  // A row with choices is listed with them, each as a row of its own: "/smart" shows every starter.
-  const rows = newActions().flatMap((action) => (action.choices ? [action, ...action.choices] : [action]));
+  // A row with choices is listed with them, each as a row of its own; "/smart" shows the first starters beside the gallery that "New smart page" opens.
+  const rows = newActions().flatMap((action) => [action, ...(action.choices ?? (action.id === "smart" ? smartChoices() : []))]);
   return [...rows, { id: "search", label: "Search", icon: "search", words: "find palette", keys: keyLabel(keymap, "palette"), run: () => useShell.getState().setPalette(true) }];
 }
 

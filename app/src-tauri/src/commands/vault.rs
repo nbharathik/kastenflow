@@ -1,34 +1,42 @@
 //! Vault-wide commands: status and backup, history and restore, settings
 //! and the integrity check.
 
+use std::path::Path;
+
 use kasten_core::history::{Actor, BackupStatus, CommitInfo};
 use kasten_core::{
-    BackupFileStatus, Config, Instant, Kasten, NoteFile, Report, Revision, VaultRestore,
+    BackupFileStatus, Config, Instant, Kasten, NoteFile, ProjectBack, Report, Revision,
+    VaultRestore,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use super::notes::OpenVault;
 use crate::app_settings::AppSettings;
+use crate::backup::contract::BackupError;
 
 /// Confirms the vault's backup remote on this computer, or forgets it:
 /// kept in the app's settings, outside the vault, and given to the core,
 /// which pushes nowhere else. A GitHub address that nobody said may be public
 /// is confirmed for the core only once its repository has been looked at (the
-/// backup thread does that at once, as the address is a new one): until then
-/// nothing is pushed to it, so a public repository never gets a push in the
-/// meantime.
+/// backup thread does that at once, as the address is a new one, unless it was
+/// looked at a moment ago): until then nothing is pushed to it, so a public
+/// repository never gets a push in the meantime.
 pub(crate) fn confirm(
     app: &AppHandle,
     kasten: &Kasten,
     remote: Option<&str>,
 ) -> Result<(), String> {
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    confirm_in(&dir, kasten, remote)
+}
+
+/// `confirm`, with the app's settings in `dir`.
+pub(crate) fn confirm_in(dir: &Path, kasten: &Kasten, remote: Option<&str>) -> Result<(), String> {
     let folder = kasten.root().display().to_string();
-    AppSettings::update(&dir, |settings| settings.confirm_remote(&folder, remote))
+    AppSettings::update(dir, |settings| settings.confirm_remote(&folder, remote))
         .map_err(|e| format!("Could not save the backup remote: {e}"))?;
-    let held = crate::git_host::visibility::hold_at_open(&AppSettings::load(&dir), remote);
-    kasten.confirm_remote(if held { None } else { remote });
+    crate::git_host::visibility::hand_over(&AppSettings::load(dir), kasten, remote);
     Ok(())
 }
 
@@ -57,10 +65,12 @@ pub struct VaultStatus {
 }
 
 /// Resolves once the vault is open, or with why it could not be: the
-/// window asks this before anything else.
+/// window asks this before anything else. Answers the vault's name on this
+/// computer, by which the window knows it again in another folder.
 #[tauri::command]
-pub async fn vault_ready(state: State<'_, OpenVault>) -> Result<(), String> {
-    state.ready().await
+pub async fn vault_ready(state: State<'_, OpenVault>) -> Result<Option<String>, String> {
+    let kasten = state.ready().await?;
+    crate::backup::blocking(move || Ok(kasten.vault_id().ok())).await
 }
 
 #[tauri::command(async)]
@@ -102,21 +112,19 @@ pub fn start_history(state: State<'_, OpenVault>) -> Result<(), String> {
 /// Backs up now. Asking for a backup to the remote Settings shows
 /// confirms it on this computer.
 #[tauri::command(async)]
-pub fn push_now(app: AppHandle, state: State<'_, OpenVault>) -> Result<BackupStatus, String> {
+pub fn push_now(app: AppHandle, state: State<'_, OpenVault>) -> Result<BackupStatus, BackupError> {
     let kasten = state.require()?;
     let remote = kasten.config().git.remote;
     confirm(&app, &kasten, remote.as_deref())?;
     // A public GitHub repository nobody wanted public is never pushed to: the
     // look at who can see it is made now, not left to the daily one.
-    if let Some(remote) = remote.as_deref() {
-        crate::git_host::visibility::require_cleared(&app, &kasten, remote)?;
-    }
-    state.run(|k| {
+    crate::git_host::visibility::require_cleared(&app, &kasten)?;
+    Ok(state.run(|k| {
         let now = Instant::now().millis;
         k.commit_edits()?;
         k.push(now)?;
         Ok(k.backup_status(now))
-    })
+    })?)
 }
 
 #[tauri::command(async)]
@@ -149,15 +157,25 @@ pub fn restore_version(
     })
 }
 
-/// Names a file as it stands ("Before the committee"): a new history entry that
-/// changes nothing in it. Returns the entry's id.
+/// Names a file as it stands ("Before the committee"), or as it was at `rev`: a new
+/// history entry that changes nothing in it. Returns the entry's id.
 #[tauri::command(async)]
 pub fn name_version(
     state: State<'_, OpenVault>,
     path: String,
     label: String,
+    rev: Option<String>,
 ) -> Result<String, String> {
-    state.run(|k| k.name_version(&Actor::Human, &path, &label, Instant::now()))
+    state.run(|k| k.name_version(&Actor::Human, &path, &label, rev.as_deref(), Instant::now()))
+}
+
+/// Every version of the file that was given a name, newest first, however long ago.
+#[tauri::command(async)]
+pub fn named_versions(
+    state: State<'_, OpenVault>,
+    path: String,
+) -> Result<Vec<CommitInfo>, String> {
+    state.run(|k| k.named_versions(&path))
 }
 
 /// Puts the whole vault back as it was at `rev`, as one commit that undo
@@ -168,6 +186,27 @@ pub fn restore_vault(state: State<'_, OpenVault>, rev: String) -> Result<VaultRe
         k.commit_edits()?;
         k.restore_vault(&Actor::Human, &rev, Instant::now())
     })
+}
+
+/// What taking a project back to how it was at `until` would change.
+#[tauri::command(async)]
+pub fn project_back(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<ProjectBack, String> {
+    state.run(|k| k.project_back(&project, until))
+}
+
+/// Takes a project back to how it was at `until`, as one commit that undo
+/// takes back; the rest of the vault stays as it is.
+#[tauri::command(async)]
+pub fn restore_project_to(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<VaultRestore, String> {
+    state.run(|k| k.restore_project_to(&Actor::Human, &project, until, Instant::now()))
 }
 
 #[tauri::command(async)]
@@ -195,7 +234,7 @@ pub fn set_config(
 
 #[tauri::command(async)]
 pub fn verify_vault(state: State<'_, OpenVault>) -> Result<Report, String> {
-    state.run(|k| k.verify())
+    state.run(|k| k.verify_with_backup(Instant::now().millis))
 }
 
 /// The vault's change counters as they are now; the window also hears each

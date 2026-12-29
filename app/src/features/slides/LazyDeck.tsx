@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazyNow } from "../../lib/lazy-now";
 
-/** The editor and the slide engine load when the first deck is opened. */
-export const LazyDeck = lazy(() => import("./DeckView").then((m) => ({ default: m.DeckView })));
+/** The editor and the slide engine load when the first deck is opened, or before that in a quiet moment. */
+export const LazyDeck = lazyNow(() => import("./DeckView").then((m) => m.DeckView));

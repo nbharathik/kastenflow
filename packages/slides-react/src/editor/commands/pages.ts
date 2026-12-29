@@ -1,4 +1,4 @@
-import { openElementPage, pageOfElement } from "../../pages/open.ts";
+import { openElementPage, openPage, pageOfElement, pageOfSlide } from "../../pages/open.ts";
 import { breakLink, updatable, updateFromPages } from "../../pages/insert.ts";
 import { selectedElements } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -37,7 +37,13 @@ export const pageCommands: Command[] = [
     label: "Update all from their pages",
     icon: "refresh-cw",
     enabled: (_state, _ui, host) => host.readPage !== undefined,
-    run: async ({ session }) => reportUpdate(session, await updateFromPages(session)),
+    run: async ({ session, ui }) => {
+      const done = await updateFromPages(session);
+      // The slides of a talk are shown before they are made again: the review has the ones nobody changed ticked.
+      const talk = session.deck.slides.some((slide) => slide.talk != null);
+      if (!talk || done.updated + done.missing + done.same + (done.edited ?? 0) > 0) reportUpdate(session, done);
+      if (talk) ui.openDialog("review-sources");
+    },
   },
   {
     // The slides made from pages, looked at again once the pages have changed: updated, kept as they are, or replaced, as the person chooses.
@@ -63,10 +69,16 @@ export const pageCommands: Command[] = [
     id: "page.open",
     label: "Open the page",
     icon: "external-link",
-    enabled: (state, _ui, host) => host.openPage !== undefined && selectedElements(state).some((element) => pageOfElement(element) !== null),
+    // Of what is selected, else the page the slide itself came from.
+    enabled: (state, _ui, host) => {
+      const slide = state.deck.slides.find((one) => one.id === state.slideId);
+      return host.openPage !== undefined && (selectedElements(state).some((element) => pageOfElement(element) !== null) || (state.selection.length === 0 && slide !== undefined && pageOfSlide(slide) !== null));
+    },
     run: ({ session }) => {
       const element = selectedElements(session.state).find((e) => pageOfElement(e) !== null);
-      if (element) openElementPage(session.host, element);
+      if (element) return void openElementPage(session.host, element);
+      const page = session.state.selection.length === 0 ? pageOfSlide(session.slide) : null;
+      if (page) openPage(session.host, page.path, page.section);
     },
   },
 ];

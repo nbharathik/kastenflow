@@ -7,6 +7,7 @@ import "./comments.css";
 import type { RefObject } from "react";
 
 import type { VaultClient } from "../../../lib/vault/types";
+import { SideEdge } from "../../../ui/SideEdge";
 import { useSelectedWords } from "../../annotations/use-selected-words";
 import { CommentsStacks } from "./CommentsStacks";
 import { MOST_QUOTE, useComments, type CommentsEditor } from "./use-comments";
@@ -24,7 +25,10 @@ export function CommentsColumn({ client, path, editor, ready, body }: Props) {
   const words = useSelectedWords(editor, ready, MOST_QUOTE);
   return (
     <aside className="kasten-comments-col" aria-label="Comments">
-      <CommentsStacks model={model} editor={editor} words={words} />
+      <div className="kasten-comments-scroll">
+        <CommentsStacks model={model} editor={editor} words={words} path={path} />
+      </div>
+      <SideEdge of="comments" label="Resize the comments" edge="left" min={200} max={560} rest={420} />
     </aside>
   );
 }

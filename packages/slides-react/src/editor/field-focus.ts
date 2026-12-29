@@ -21,6 +21,9 @@ const listeners = new WeakMap<EditorUi, Set<() => void>>();
 /** What the name of a section in the filmstrip is asked for by. It is not an element, and it is known by the slide it starts at. */
 export const sectionField = (startsAt: string): string => `section:${startsAt}`;
 
+/** What the field for a new tag, at the top of the filmstrip, is asked for by. */
+export const tagField = "slide-tag";
+
 /** Asks for the main field of the element with this id to take the focus, as soon as its section is there. */
 export function requestFieldFocus(ui: EditorUi, id: string): void {
   pending.set(ui, { id, at: Date.now() });

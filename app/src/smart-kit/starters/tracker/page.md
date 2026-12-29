@@ -15,4 +15,4 @@ Optional properties:
 - `aoe`: `true` for a deadline anywhere on Earth
 - `status`: shows the note as a card in a status column
 
-To follow another tag, change `TAG` at the top of `app.js`.
+The tag, the title and the colour are in the block's settings.

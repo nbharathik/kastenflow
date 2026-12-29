@@ -74,6 +74,8 @@ fn without_settings_every_body_is_as_it_was() {
             "model": "m",
             "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}],
             "stream": true,
+            // So the chat can say what it used.
+            "stream_options": {"include_usage": true},
             "max_tokens": 4096
         })
     );

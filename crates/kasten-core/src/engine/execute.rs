@@ -25,7 +25,7 @@ pub(super) fn note_ref(note: &NoteFile) -> Value {
 }
 
 pub(super) fn day_of(now: Instant) -> String {
-    now.rfc3339()[..10].to_owned()
+    now.day()
 }
 
 /// The layout an agent's `add_to_board` asks for: positions, else a named layout.
@@ -105,6 +105,7 @@ impl Kasten {
             AgentOp::Move { path, project } => {
                 note_ref(&self.move_note(actor, path, project.as_deref())?)
             }
+            AgentOp::ToInbox { path } => note_ref(&self.move_to_inbox(actor, path)?.note),
             AgentOp::JournalAppend {
                 date,
                 markdown,
@@ -153,14 +154,6 @@ impl Kasten {
             } => json!({ "section": self.group_on_board(actor, board, nodes, label, now)? }),
             AgentOp::BoardChanges { board, changes, .. } => {
                 let applied = self.board_apply(actor, board, changes, now)?;
-                // Only what an agent wrote by itself counts against its session.
-                if let Actor::Agent { session, .. } = actor {
-                    self.state()
-                        .tallies
-                        .entry(session.clone())
-                        .or_default()
-                        .took_off_cards(crate::board::removed_by(changes), now.millis);
-                }
                 json!({ "made": applied.made, "nodes": applied.board.nodes.len() })
             }
             AgentOp::EditDeck { .. } | AgentOp::CreateDeck { .. } => {
@@ -181,6 +174,9 @@ impl Kasten {
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => {
                 self.smart_execute(actor, op, now)?
             }
+            AgentOp::MakeAnimation { .. } | AgentOp::EditAnimation { .. } => {
+                self.animation_execute(actor, op, now)?
+            }
             AgentOp::DeckScript { .. } => self.deck_script_execute(actor, op, now)?,
             AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
                 self.studio_execute(actor, op, now)?
@@ -192,7 +188,9 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => self.structure_execute(actor, op, now)?,
+            | AgentOp::ProjectStanding { .. }
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => self.structure_execute(actor, op, now)?,
             AgentOp::SetViewOrder { .. } => self.view_order_execute(actor, op, now)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -206,10 +204,18 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                self.reshape_execute(actor, op, now)?
+            }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
+            // Never as a whole and unseen, whoever accepts it.
+            AgentOp::Organise { .. } => return Err(super::plan_review::only_ticked()),
         })
     }
 

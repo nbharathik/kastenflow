@@ -8,7 +8,7 @@
 use kasten_core::Kasten;
 use kasten_core::agent::Session;
 
-use super::{ContextChip, selection};
+use super::{ContextChip, selection, veil};
 
 pub mod attachment;
 mod boards;
@@ -67,6 +67,20 @@ fn listing(names: &[String]) -> String {
     }
 }
 
+/// One chip for each card of a cards chip, so each is looked at by itself.
+fn one_by_one(chip: &ContextChip) -> Vec<ContextChip> {
+    if chip.kind != "cards" {
+        return vec![chip.clone()];
+    }
+    let card = |path: &String| ContextChip {
+        refs: vec![path.clone()],
+        ..chip.clone()
+    };
+    chip.refs.iter().map(card).collect()
+}
+
+/// What one chip stands for. Only `chip_parts` calls it: that looks first
+/// whether the chip is hidden from AI.
 fn parts(
     kasten: &Kasten,
     session: &Session,
@@ -76,7 +90,7 @@ fn parts(
     let first = chip.refs.first().map(String::as_str).unwrap_or_default();
     match chip.kind.as_str() {
         "note" => vec![notes::note(kasten, first)],
-        "cards" => chip.refs.iter().map(|p| notes::note(kasten, p)).collect(),
+        "cards" => vec![notes::note(kasten, first)],
         "board" => vec![boards::board(kasten, first)],
         "tag" => vec![notes::tag(kasten, session, &chip.refs)],
         "search" => vec![notes::search(kasten, first)],
@@ -123,7 +137,8 @@ pub fn expand_with(
     assemble(chip_parts(kasten, session, chips, excerpts))
 }
 
-/// What each chip stands for, read through the core.
+/// What each chip stands for, read through the core as an AI sees the vault.
+/// What is hidden from AI is not read at all; a line says that something is.
 pub(crate) fn chip_parts(
     kasten: &Kasten,
     session: &Session,
@@ -132,10 +147,18 @@ pub(crate) fn chip_parts(
 ) -> Vec<Part> {
     // At most five pinned passages and one automatic one go; the rest are said to be left out.
     let (kept, left_out) = selection::chosen(chips);
-    let mut all: Vec<Part> = kept
-        .into_iter()
-        .flat_map(|c| parts(kasten, session, c, excerpts))
-        .collect();
+    let mut all: Vec<Part> = kasten.for_ai(|now| {
+        kept.into_iter()
+            .flat_map(one_by_one)
+            .flat_map(|chip| {
+                if veil::hides_chip(now, &chip) {
+                    vec![veil::not_sent_part()]
+                } else {
+                    parts(kasten, session, &chip, excerpts)
+                }
+            })
+            .collect()
+    });
     if left_out > 0 {
         all.push(selection::left_out_part(left_out));
     }
@@ -199,7 +222,14 @@ pub fn message_with(
     text: &str,
 ) -> String {
     let mut all = chip_parts(kasten, session, chips, excerpts);
-    all.extend(attached.iter().map(attachment::part));
+    let now = kasten.veil();
+    all.extend(attached.iter().map(|file| {
+        if now.names_hidden(&file.name) {
+            veil::not_sent_part()
+        } else {
+            attachment::part(file)
+        }
+    }));
     let context = if chips.is_empty() && attached.is_empty() {
         String::new()
     } else {

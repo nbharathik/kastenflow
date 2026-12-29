@@ -2,15 +2,16 @@
 // answers no subscriptions and no events, and Settings says it needs the
 // desktop app.
 
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+import { inTauri } from "../../../lib/api";
 import type { CalendarChange, CalendarEvents, CalendarInfo } from "./types";
 
 /** Whether this window can subscribe to calendars (the desktop app only). */
-export const canSubscribe = (): boolean => isTauri();
+export const canSubscribe = (): boolean => inTauri();
 
-export const calendarsList = async (): Promise<CalendarInfo[]> => (isTauri() ? invoke<CalendarInfo[]>("calendars_list") : []);
+export const calendarsList = async (): Promise<CalendarInfo[]> => (inTauri() ? invoke<CalendarInfo[]>("calendars_list") : []);
 
 /** Fetches and reads the feed once, then keeps it. Rejects, in words, when
  * the address is not a calendar or cannot be reached. */
@@ -24,7 +25,7 @@ export const calendarRemove = (id: string): Promise<CalendarInfo[]> => invoke<Ca
 /** Refreshes one calendar, or every shown one; with `maxAgeMinutes`, only
  * those not asked for that recently. */
 export const calendarRefresh = (id?: string | null, maxAgeMinutes?: number | null): Promise<CalendarInfo[]> =>
-  isTauri() ? invoke<CalendarInfo[]>("calendar_refresh", { id: id ?? null, maxAgeMinutes: maxAgeMinutes ?? null }) : Promise.resolve([]);
+  inTauri() ? invoke<CalendarInfo[]>("calendar_refresh", { id: id ?? null, maxAgeMinutes: maxAgeMinutes ?? null }) : Promise.resolve([]);
 
 /** This computer's time zone, as the events' clock. */
 const zone = (): string | null => {
@@ -40,11 +41,11 @@ const NONE: CalendarEvents = { events: [], truncated: false };
 /** The events of the shown calendars on the days from `from` to `to`
  * (`2026-10-12`, both included, at most about 400 days). */
 export const calendarEvents = (from: string, to: string): Promise<CalendarEvents> =>
-  isTauri() ? invoke<CalendarEvents>("calendar_events", { from, to, zone: zone() }) : Promise.resolve(NONE);
+  inTauri() ? invoke<CalendarEvents>("calendar_events", { from, to, zone: zone() }) : Promise.resolve(NONE);
 
 /** Calls `then` when a calendar's copy, or whether it could be refreshed,
  * changed. Resolves to the way to stop listening. */
 export function onCalendarsChanged(then: () => void): Promise<() => void> {
-  if (!isTauri()) return Promise.resolve(() => {});
+  if (!inTauri()) return Promise.resolve(() => {});
   return listen("calendars-changed", () => then());
 }

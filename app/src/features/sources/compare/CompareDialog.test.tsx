@@ -120,7 +120,7 @@ describe("comparing three papers without AI", () => {
     const d = within(await dialog());
     await d.findByRole("list", { name: "Papers" });
     fireEvent.click(d.getByRole("button", { name: "Create comparison page" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Comparison:/)));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Comparison:/), expect.objectContaining({ label: "Undo" })));
     const text = await made("Comparison: Vaswani et al., 2017; Devlin and Chang, 2019; Brown, 2020");
     const rows = text.split("\n").filter((l) => l.startsWith("|"));
     expect(rows[0]).toBe("| Paper | Question | Method | Evidence | Limitations | Relevance |");
@@ -149,7 +149,7 @@ describe("comparing three papers without AI", () => {
     fireEvent.click(d.getAllByRole("button", { name: /^Evidence: 2 of 2 highlights$/ })[0]!);
     fireEvent.click(d.getByRole("checkbox", { name: /Use the highlight on page 7/ }));
     fireEvent.click(d.getByRole("button", { name: "Create outline" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Outline:/)));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Outline:/), expect.objectContaining({ label: "Undo" })));
     const text = await made("Outline: Vaswani et al., 2017; Devlin and Chang, 2019");
     expect(text).toContain("## Vaswani et al., 2017: Attention is all you need");
     expect(text).toContain("> The Transformer relies entirely on attention.");
@@ -221,6 +221,18 @@ describe("the optional AI help", () => {
     expect(answer.getByText("Not found in the passages sent")).toBeTruthy();
     expect(answer.getByText("“nobody1999” is not in your references")).toBeTruthy();
     expect(d.getByText(/check that the cited passage supports each claim/i)).toBeTruthy();
+  });
+
+  it("sends nothing of a paper unticked after its passages were shown", async () => {
+    const d = await open();
+    fireEvent.click(d.getByRole("button", { name: "Show what would be sent" }));
+    await d.findByRole("list", { name: "Passages that would be sent" });
+    fireEvent.click(within(d.getByRole("list", { name: "Papers" })).getByRole("checkbox", { name: /Brown/ }));
+    expect(d.queryByRole("button", { name: "Ask AI for a draft" })).toBeNull();
+    fireEvent.click(d.getByRole("button", { name: "Show what would be sent" }));
+    const list = within(await d.findByRole("list", { name: "Passages that would be sent" }));
+    expect(list.queryByText("abstract")).toBeNull();
+    expect(chat.writes).toEqual([]);
   });
 
   it("puts the draft under the table, marked to check, only when asked", async () => {

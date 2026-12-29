@@ -233,3 +233,33 @@ fn a_link_named_like_a_picture_is_not_followed_in_any_case() {
         assert!(k.read_asset(&format!("assets/{name}")).is_err(), "{name}");
     }
 }
+
+#[test]
+fn csv_files_are_listed_and_read_and_nothing_else_is() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    let assets = t.vault.root().join("assets");
+    std::fs::create_dir_all(assets.join(".meta")).unwrap();
+    std::fs::write(assets.join("sales.csv"), "\u{feff}month,sum\nJan,3\n").unwrap();
+    // Not UTF-8: as an older spreadsheet writes it.
+    std::fs::write(assets.join("Old.CSV"), b"stra\xdfe,1").unwrap();
+    std::fs::write(assets.join("notes.txt"), "a,b").unwrap();
+    std::fs::write(assets.join(".meta/hidden.csv"), "a,b").unwrap();
+    let mut listed: Vec<_> = k.asset_tables().into_iter().map(|f| f.path).collect();
+    listed.sort();
+    assert_eq!(listed, ["assets/Old.CSV", "assets/sales.csv"]);
+    assert_eq!(
+        k.asset_table("assets/sales.csv").unwrap(),
+        "month,sum\nJan,3\n"
+    );
+    assert_eq!(k.asset_table("assets/Old.CSV").unwrap(), "stra\u{df}e,1");
+    for path in [
+        "assets/notes.txt",
+        "assets/.meta/hidden.csv",
+        "assets/../library/a.csv",
+        "library/a.csv",
+        "assets/gone.csv",
+    ] {
+        assert!(k.asset_table(path).is_err(), "{path} should be refused");
+    }
+}

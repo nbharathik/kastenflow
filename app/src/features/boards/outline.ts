@@ -18,6 +18,8 @@ export const MAX_NODES = 80;
 /** Inline Markdown as plain words. */
 export function plain(text: string): string {
   return text
+    // A sign that is only itself (`5 \* 3`) is out of the way until the end.
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, sign: string) => String.fromCharCode(0xe000 + sign.charCodeAt(0)))
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
     .replace(/\[\[([^\]]+)\]\]/g, "$1")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -25,6 +27,7 @@ export function plain(text: string): string {
     .replace(/(^|[^\w*])[*_](\S(?:.*?\S)?)[*_](?!\w)/g, "$1$2")
     .replace(/<[^>]+>/g, "")
     .replace(/\s+/g, " ")
+    .replace(/[\uE000-\uE07F]/g, (sign) => String.fromCharCode(sign.charCodeAt(0) - 0xe000))
     .trim();
 }
 

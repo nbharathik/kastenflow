@@ -11,6 +11,7 @@ import type { AddRequest } from "./add-state";
 import { blankDraft, keyHintsOf, newReferenceOf, trimmedFields, type PaperDraft } from "./draft";
 import { keyProblem } from "./keys";
 import { parsePaperInput } from "./parse-input";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -132,8 +133,7 @@ export function useAddPaper(request: AddRequest, close: () => void) {
       const { managed } = await client.bibliography();
       const saved = await client.addReference(newReferenceOf(draft, allowDuplicate), managed.hash);
       const { toast } = useWorkspace.getState();
-      const commit = saved.commit;
-      toast(`Added “${saved.key}” to your references`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => toast("Took back the reference"), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Added “${saved.key}” to your references`, undoCommitted(saved.commit, { said: "Took back the reference" }));
       then.current?.(saved.key);
       next();
     } catch (err) {

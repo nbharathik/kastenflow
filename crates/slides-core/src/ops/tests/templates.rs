@@ -49,7 +49,7 @@ fn a_template_is_the_deck_s_look_with_a_new_id_and_a_name_of_its_own() {
     assert_ne!(t.id, source.deck().id);
     assert_eq!(t.theme, source.deck().theme);
     assert_eq!(t.size, source.deck().size);
-    assert_eq!(t.slides.len(), 7, "the example slides stay");
+    assert_eq!(t.slides.len(), 13, "the example slides stay");
     canonical::check_structure(&t).unwrap();
 }
 
@@ -322,4 +322,28 @@ fn applying_a_template_is_one_step_of_undo_and_a_broken_one_changes_nothing() {
         panic!("a slide that small")
     };
     assert_eq!(bytes(e.deck()), before);
+}
+
+#[test]
+fn a_deck_nobody_named_keeps_its_name_and_asks_for_a_title() {
+    use crate::ops::create::UNTITLED;
+    for examples in [false, true] {
+        let deck = Engine::create_with(&NewDeck {
+            title: UNTITLED,
+            theme: "Light",
+            size: None,
+            examples,
+            seed: 4,
+        })
+        .unwrap()
+        .into_deck();
+        assert_eq!(deck.title, UNTITLED);
+        let title = deck.slides[0]
+            .elements
+            .iter()
+            .find(|e| e.base().placeholder.as_deref() == Some("title"))
+            .unwrap();
+        assert!(title.text().unwrap().says_nothing());
+        assert!(!crate::canonical::write(&deck).unwrap().contains("{title}"));
+    }
 }

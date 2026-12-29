@@ -13,6 +13,7 @@ describe("timeline keys", () => {
     expect(actionOf(key("ArrowRight", { altKey: true }))).toEqual({ kind: "shift", grip: "move", days: 1 });
     expect(actionOf(key("ArrowRight", { altKey: true, shiftKey: true }))).toEqual({ kind: "shift", grip: "end", days: 1 });
     expect(actionOf(key("Enter"))).toEqual({ kind: "open" });
+    expect(actionOf(key(" "))).toEqual({ kind: "beside" });
   });
 
   it("leaves other keys and shortcuts alone", () => {

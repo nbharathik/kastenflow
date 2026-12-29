@@ -22,7 +22,7 @@ export const FILTERS: readonly { id: FilterId; label: string }[] = [
   { id: "all", label: "All" },
   { id: "page", label: "Pages" },
   { id: "card", label: "Cards" },
-  { id: "board", label: "Boards" },
+  { id: "board", label: "Whiteboards" },
   { id: "deck", label: "Decks" },
   { id: "diagram", label: "Diagrams" },
   { id: "capture", label: "Captures" },

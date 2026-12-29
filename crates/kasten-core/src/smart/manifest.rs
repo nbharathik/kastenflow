@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::settings::{SmartSetting, read_list};
 use super::{DEFAULT_KIT, MANIFEST_VERSION, MAX_QUERY_LIMIT, is_allowed_path};
 use crate::config_keys::Extra;
 
@@ -121,6 +122,12 @@ pub struct SmartManifest {
     pub views: BTreeMap<String, SmartView>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<SmartSize>,
+    /// The settings a person may change without touching the code, as written:
+    /// `settings_list` reads them. Kept as it stands, so an entry (or a whole
+    /// `settings` of another shape) this version does not know stays in the
+    /// file and never keeps the page from opening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<serde_json::Value>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -133,8 +140,8 @@ fn default_kit() -> String {
     DEFAULT_KIT.to_string()
 }
 
-/// A name a query or view is known by: letters, digits, `_` and `-`.
-fn good_name(name: &str) -> bool {
+/// A name a query, view or setting is known by: letters, digits, `_` and `-`.
+pub(super) fn good_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && name
@@ -143,6 +150,12 @@ fn good_name(name: &str) -> bool {
 }
 
 impl SmartManifest {
+    /// The settings the page declares that this version can offer, in the
+    /// page's order.
+    pub fn settings_list(&self) -> Vec<SmartSetting> {
+        read_list(self.settings.as_ref()).0
+    }
+
     /// What is wrong with the manifest, one plain sentence each; empty when
     /// it is fine. Unknown keys are not a problem.
     pub fn validate(&self) -> Vec<String> {
@@ -201,6 +214,7 @@ impl SmartManifest {
                 problems.push("Size height is more than its maximum height.".to_string());
             }
         }
+        problems.extend(read_list(self.settings.as_ref()).1);
         problems
     }
 }

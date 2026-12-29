@@ -2,10 +2,17 @@
 //! carries, the look each run ends up with, how to name an element in a
 //! message, and how many words there are.
 
-use crate::model::{Element, Paragraph, Run, Text, TextStyle, Theme};
+use std::borrow::Cow;
+
+use crate::list::level;
+use crate::model::{
+    Element, Insets, Paragraph, Placed, Run, TableEl, Text, TextStyle, Theme, cell_look,
+};
 use crate::resolve::placeholder_of;
+use crate::table_fit;
 
 use super::color::Rgb;
+use super::estimate::{DEFAULT_ACROSS, DEFAULT_DOWN};
 use super::scene::{Kind, Leaf, Scene, Unit};
 
 /// The size a run has when neither it, its paragraph nor its box says: the
@@ -14,11 +21,13 @@ const FALLBACK_POINTS: f64 = 18.0;
 
 /// A piece of text an element carries, and what it starts from.
 pub struct Part<'a> {
-    pub text: &'a Text,
+    pub text: Cow<'a, Text>,
     /// The theme text style the box is set in.
     pub base: String,
     /// The fill of the table cell it is in, when it is in one.
     pub cell_fill: Option<&'a crate::model::Fill>,
+    /// The width of the cell it is in, when it is in one: a cell's words have that much room, not the table's.
+    pub width: Option<f64>,
 }
 
 /// The texts of a leaf: a text box's words, a shape's, a connector's label, a
@@ -31,41 +40,92 @@ pub fn parts<'a>(scene: &Scene<'a>, leaf: &Leaf<'a>) -> Vec<Part<'a>> {
     };
     match leaf.el {
         Element::Text(t) => vec![Part {
-            text: &t.text,
+            text: Cow::Borrowed(&t.text),
             base: slot(),
             cell_fill: None,
+            width: None,
         }],
         Element::Shape(s) => s
             .text
             .iter()
             .map(|text| Part {
-                text,
+                text: Cow::Borrowed(text),
                 base: slot(),
                 cell_fill: None,
+                width: None,
             })
             .collect(),
         Element::Connector(c) => c
             .label
             .iter()
             .map(|text| Part {
-                text,
+                text: Cow::Borrowed(text),
                 base: "caption".to_owned(),
                 cell_fill: None,
+                width: None,
             })
             .collect(),
-        Element::Table(t) => t
-            .rows
-            .iter()
-            .flat_map(|row| {
-                row.cells.iter().map(|cell| Part {
-                    text: &cell.text,
-                    base: "body".to_owned(),
-                    cell_fill: cell.fill.as_ref(),
-                })
-            })
-            .collect(),
+        Element::Table(t) => cells(scene, leaf, t),
         _ => Vec::new(),
     }
+}
+
+/// The cells of a table, each with the room its columns give it.
+fn cells<'a>(scene: &Scene<'a>, leaf: &Leaf<'a>, table: &'a TableEl) -> Vec<Part<'a>> {
+    let base = scene.deck.theme.cell_style();
+    let columns = table_fit::columns(table, leaf.rect.map_or(0.0, |r| r.w));
+    // Where each cell stands, in the order the rows list them; a table whose cells cannot be told apart has no places.
+    let places = table.to_matrix().map(|m| m.cells).unwrap_or_default();
+    let cells = table.rows.iter().flat_map(|row| &row.cells);
+    cells
+        .enumerate()
+        .map(|(n, cell)| Part {
+            text: places
+                .get(n)
+                .and_then(|place| dressed(table, place, columns.len()))
+                .map_or(Cow::Borrowed(&cell.text), Cow::Owned),
+            base: base.to_owned(),
+            cell_fill: cell.fill.as_ref(),
+            width: places.get(n).map(|p| {
+                let across = columns.iter().skip(p.at.col).take(p.across);
+                across.sum::<f64>()
+            }),
+        })
+        .collect()
+}
+
+/// The words of a cell as the table sets them, when that is not as they are written: bold in the header and where
+/// the table's look says so, and with no room kept beside them where they stand on the table's edge.
+fn dressed(table: &TableEl, place: &Placed, columns: usize) -> Option<Text> {
+    let look = table.table_style.as_ref().map(|style| {
+        let (row, col) = (place.at.row, place.at.col);
+        cell_look(style, table.header_row, table.rows.len(), columns, row, col)
+    });
+    let bold = (table.header_row && place.at.row == 0) || look.as_ref().is_some_and(|l| l.bold);
+    let (left, right) = look
+        .filter(|l| l.fill.is_none() && place.cell.fill.is_none())
+        .filter(|_| place.cell.text.insets.is_none())
+        .map_or((false, false), |l| l.flush);
+    if !bold && !left && !right {
+        return None;
+    }
+    let mut text = place.cell.text.clone();
+    if bold {
+        for run in text.paragraphs.iter_mut().flat_map(|p| &mut p.runs) {
+            run.bold = true;
+        }
+    }
+    if left || right {
+        let side = |flush: bool| if flush { 0.0 } else { DEFAULT_ACROSS / 2.0 };
+        text.insets = Some(Insets {
+            left: side(left),
+            right: side(right),
+            top: DEFAULT_DOWN / 2.0,
+            bottom: DEFAULT_DOWN / 2.0,
+            extra: Default::default(),
+        });
+    }
+    Some(text)
 }
 
 /// The text style a paragraph is set in.
@@ -83,7 +143,7 @@ pub fn style_of<'a>(theme: &'a Theme, base: &str, paragraph: &Paragraph) -> Opti
 pub fn size_of(theme: &Theme, base: &str, paragraph: &Paragraph, run: &Run) -> f64 {
     run.size
         .filter(|s| s.is_finite() && *s > 0.0)
-        .or_else(|| style_of(theme, base, paragraph).map(|s| s.size))
+        .or_else(|| style_of(theme, base, paragraph).map(|s| s.size_at(level(paragraph))))
         .unwrap_or(FALLBACK_POINTS)
 }
 

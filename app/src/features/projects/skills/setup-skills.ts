@@ -21,7 +21,7 @@ export async function setUpSkills(): Promise<boolean> {
     toast(done.written.length > 0 ? "Skills are set up: three pages to edit in the Skills project" : "Skills were already set up");
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

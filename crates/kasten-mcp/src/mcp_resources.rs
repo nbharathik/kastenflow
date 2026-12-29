@@ -7,6 +7,7 @@ use rmcp::model::{
     ErrorData, ReadResourceResponse, ReadResourceResult, Resource, ResourceContents,
 };
 
+use crate::door;
 use crate::smart_kit;
 use crate::tools;
 
@@ -43,8 +44,8 @@ pub(crate) fn read(
 ) -> Result<ReadResourceResponse, ErrorData> {
     if uri == SKILLS_URI {
         let text = tools::resource_text(kasten)
-            .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
-        return Ok(text_of(text, SKILLS_URI));
+            .map_err(|e| ErrorData::internal_error(door::told(kasten, e.to_string()), None))?;
+        return Ok(text_of(door::told(kasten, text), SKILLS_URI));
     }
     if uri == smart_kit::URI && !smart {
         return Err(ErrorData::resource_not_found(

@@ -1,11 +1,15 @@
 // The window's own actions, always at the top right: the quick glance (the
-// side stack, to look at other pages beside this one) and the chat. The chat
-// button pulses a dot while a chat works and carries a count of those that
-// finished or need you while you were elsewhere.
+// side stack, to look at other pages beside this one) and, where the round AI
+// button at the lower right is turned off or a web page is in front, the chat. The chat button pulses a
+// dot while a chat works and carries a count of those that finished or need
+// you while you were elsewhere.
 
-import { lazy, Suspense, useRef } from "react";
+import { useRef } from "react";
 
+import { lazyNow } from "../lib/lazy-now";
+import { usePanelPrefs } from "../features/chat/panel-prefs";
 import { useUnread } from "../features/chat/unread";
+import { useWebInView } from "../features/browser/web-in-view";
 import { useShell } from "../lib/store";
 import { keyTitle } from "../features/shortcuts/store";
 import { useWorkspace } from "../features/workspace/store";
@@ -14,12 +18,12 @@ import { useChatBackground } from "./chat-background";
 import { useRunningChats } from "./running-chats";
 
 // The list of running chats loads when it first opens; the button only needs the counts the window already keeps.
-const RunningChats = lazy(() => import("./RunningChats"));
+const RunningChats = lazyNow(() => import("./RunningChats").then((m) => m.default));
 
 export function GlobalActions() {
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const chatOpen = useShell((s) => s.chatOpen);
-  const { badge, describe } = useChatBackground();
+  const web = useWebInView();
+  const aiButton = usePanelPrefs((s) => s.button) && !web;
   const working = useUnread((s) => s.working);
   const needs = useUnread((s) => Object.values(s.unseen).filter((o) => o === "needs").length);
   const running = useRunningChats((s) => s.open);
@@ -30,10 +34,11 @@ export function GlobalActions() {
     <div ref={box} className="relative flex shrink-0 items-center gap-0.5 self-center pl-1 pr-2">
       <IconButton
         icon="glance"
-        label="Quick glance"
-        title={keyTitle("Quick glance: find pages and keep them beside this one", "stack")}
+        label="Side stack"
+        title={keyTitle("Side stack: find pages and keep them beside this one", "stack")}
         size="sm"
         active={stackOpen}
+        aria-pressed={stackOpen}
         onClick={() => useWorkspace.getState().toggleStack()}
       />
       {busy > 0 && (
@@ -49,21 +54,28 @@ export function GlobalActions() {
           onClick={() => useRunningChats.getState().show()}
         />
       )}
-      <IconButton
-        icon="chat"
-        label="Chat"
-        title={keyTitle(describe ? `Chat about the pages open. ${describe}` : "Chat about the pages open", "chat-dock")}
-        size="sm"
-        active={chatOpen}
-        badge={badge}
-        aria-description={describe}
-        onClick={() => useShell.getState().toggleChat()}
-      />
+      {!aiButton && <ChatButton />}
       {running && (
-        <Suspense fallback={null}>
-          <RunningChats anchor={busy > 0 ? runningButton : box} />
-        </Suspense>
+        <RunningChats anchor={busy > 0 ? runningButton : box} />
       )}
     </div>
+  );
+}
+
+/** The chat's button for a window without the round one. */
+function ChatButton() {
+  const chatOpen = useShell((s) => s.chatOpen);
+  const { badge, describe } = useChatBackground();
+  return (
+    <IconButton
+      icon="chat"
+      label="Chat"
+      title={keyTitle(describe ? `Chat about the pages open. ${describe}` : "Chat about the pages open", "chat-dock")}
+      size="sm"
+      active={chatOpen}
+      badge={badge}
+      aria-description={describe}
+      onClick={() => useShell.getState().toggleChat()}
+    />
   );
 }

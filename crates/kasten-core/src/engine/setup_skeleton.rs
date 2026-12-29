@@ -12,7 +12,7 @@ use crate::ops::eol_of;
 
 /// The shortest project name that stands in for itself in a body: a shorter one
 /// would be found inside other words.
-const SHORTEST_NAME: usize = 3;
+pub(super) const SHORTEST_NAME: usize = 3;
 
 /// The beginnings of what a setup fills in when it is applied.
 const FILLED: [&str; 5] = ["{{project}}", "{{slug}}", "{{date}}", "{{id:", "{{id8:"];
@@ -20,6 +20,24 @@ const FILLED: [&str; 5] = ["{{project}}", "{{slug}}", "{{date}}", "{{id:", "{{id
 /// A placeholder as a quoted header value: `"{{id:p1}}"`.
 fn quoted(name: &str) -> String {
     format!("\"{{{{id:{name}}}}}\"")
+}
+
+/// Refuses the text of the page, board or deck `title` when it already has
+/// something a setup fills in: there is no way to write one as plain text, so
+/// it would come out changed (a `{{id:p1}}` in a page's text would turn into
+/// another page's id).
+pub(super) fn no_placeholders(text: &str, title: &str) -> Result<()> {
+    let Some(token) = FILLED.iter().find(|token| text.contains(**token)) else {
+        return Ok(());
+    };
+    let token = if token.ends_with(':') {
+        format!("{token}…}}}}")
+    } else {
+        (*token).to_owned()
+    };
+    Err(Error::Invalid(format!(
+        "“{title}” has the text {token} in it, which a setup fills in when it is used, so it cannot be kept in one as it is. Change that text or leave it out"
+    )))
 }
 
 /// `text` as the skeleton of a page: `id` names its placeholder, `parent`
@@ -33,19 +51,7 @@ pub(super) fn skeleton(
     parent: Option<&str>,
     project: &str,
 ) -> Result<String> {
-    // A setup fills these in when it is used and has no way to write one as
-    // plain text, so a page that already has one would come out changed (a
-    // `{{id:p1}}` in its text would turn into another page's id).
-    if let Some(token) = FILLED.iter().find(|token| text.contains(**token)) {
-        let token = if token.ends_with(':') {
-            format!("{token}…}}}}")
-        } else {
-            (*token).to_owned()
-        };
-        return Err(Error::Invalid(format!(
-            "“{title}” has the text {token} in it, which a setup fills in when it is used, so it cannot be kept in one as it is. Change that text or leave the page out"
-        )));
-    }
+    no_placeholders(text, title)?;
     let parts = split(text);
     if !yaml_ok(parts.prefix) {
         return Err(Error::Invalid(format!(
@@ -117,7 +123,7 @@ mod tests {
                 .unwrap_err()
                 .to_string();
             assert!(
-                err.contains("Notes") && err.contains("leave the page out"),
+                err.contains("Notes") && err.contains("leave it out"),
                 "{err}"
             );
             // The header counts too.

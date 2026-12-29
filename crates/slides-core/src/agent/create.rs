@@ -1,193 +1,44 @@
 //! Making a deck from a Markdown outline: the layout of each slide is chosen
 //! from what is on it, and the words go into that layout's slots.
 
-use std::collections::BTreeMap;
-
 use serde_json::{Value, json};
 
+use super::build_design::{table_element, table_in};
+use super::glance;
 use super::read::slide_title;
 use super::session::Agent;
+use super::settle::{Little, blocks_of, fill, layout_for};
 use super::store::Store;
 use super::{ToolError, ToolOutput, ToolResult};
+use crate::arrange::{entries, repeats};
 use crate::canonical;
 use crate::markdown::{self, escape_inline};
 use crate::model::{Paragraph, PlaceholderKind};
 use crate::ops::Engine;
 use crate::outline::{self, OutlineSlide};
+use crate::parts::{PartItem, PartKind};
 use crate::themes;
 
-/// What a block of an outline is.
-enum Block {
-    Text(String),
-    Code(String),
-    Quote(String),
-    Image { alt: String, src: String },
+/// The ready-made part an outline names after a title, such as `<!-- layout: steps -->`, with its entries from the list
+/// under the title. None when the name is a layout's, or what is under the title is no list for it.
+fn design_named(name: &str, from: &[&Vec<Paragraph>]) -> Option<(PartKind, Vec<PartItem>)> {
+    let kind = PartKind::named(name)?;
+    let [list] = from else { return None };
+    let items = entries(list)?;
+    (items.len() <= kind.most()).then_some((kind, items))
 }
 
-fn classify(paragraphs: &[Paragraph]) -> Block {
-    let markdown = markdown::to_markdown(paragraphs);
-    match paragraphs {
-        [p] if p.runs.len() == 2 && p.runs[0].t == "!" && p.runs[1].link.is_some() => {
-            Block::Image {
-                alt: p.runs[1].t.clone(),
-                src: p.runs[1].link.clone().unwrap_or_default(),
-            }
-        }
-        [p] if p.style.as_deref() == Some("quote") => Block::Quote(markdown),
-        many if !many.is_empty() && many.iter().all(|p| p.style.as_deref() == Some("code")) => {
-            Block::Code(markdown)
-        }
-        _ => Block::Text(markdown),
-    }
-}
-
-/// The words of a block as the Markdown that goes in a slot.
-fn words(b: &Block) -> &str {
-    match b {
-        Block::Text(m) | Block::Code(m) | Block::Quote(m) => m,
-        Block::Image { .. } => "",
-    }
-}
-
-/// The layout for a slide that names none, from what is on it.
-fn layout_for(blocks: &[Block]) -> &'static str {
-    let images = blocks
-        .iter()
-        .filter(|b| matches!(b, Block::Image { .. }))
-        .count();
-    let others = blocks.len() - images;
-    if images == 1 && others == 0 {
-        "image-caption"
-    } else if images >= 1 {
-        "title-image"
-    } else if blocks.iter().any(|b| matches!(b, Block::Code(_))) && blocks.len() == 1 {
-        "code"
-    } else if blocks.is_empty() {
-        "section"
-    } else if blocks.len() == 1 && matches!(blocks[0], Block::Quote(_)) {
-        "quote"
-    } else if blocks.len() == 2 {
-        "two-columns"
-    } else {
-        "title-body"
-    }
-}
-
-/// A slide as a layout's slots take it: the words for each slot by role, a picture, and what had no slot to go in.
-struct Filled {
-    content: BTreeMap<String, String>,
-    image: Option<(String, String)>,
-    dropped: usize,
-}
-
-fn join(blocks: &[&Block]) -> String {
-    blocks
-        .iter()
-        .map(|b| words(b))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError> {
-    let title = escape_inline(title, false);
-    let mut content = BTreeMap::new();
-    let image = blocks.iter().find_map(|b| match b {
-        Block::Image { alt, src } => Some((alt.clone(), src.clone())),
-        _ => None,
-    });
-    let texts: Vec<&Block> = blocks
-        .iter()
-        .filter(|b| !matches!(b, Block::Image { .. }))
-        .collect();
-    let mut put = |role: &str, text: String| {
-        if !text.is_empty() {
-            content.insert(role.to_owned(), text);
-        }
-    };
-    let mut used = texts.len();
-    match layout {
-        "title" | "section" => {
-            put("title", title);
-            put("subtitle", join(&texts));
-        }
-        "title-only" => {
-            put("title", title);
-            used = 0;
-        }
-        "two-columns" => {
-            put("title", title);
-            put(
-                "body",
-                texts
-                    .first()
-                    .map(|b| words(b).to_owned())
-                    .unwrap_or_default(),
-            );
-            put("body2", join(texts.get(1..).unwrap_or_default()));
-        }
-        "title-image" => {
-            put("title", title);
-            put("body", join(&texts));
-        }
-        "image-caption" => {
-            put("caption", title);
-            used = 0;
-        }
-        "code" => {
-            put("title", title);
-            put("code", join(&texts));
-        }
-        "comparison" => {
-            if texts.len() < 4 {
-                return Err(ToolError::new(
-                    "The comparison layout wants four blocks after its heading: a label, its text, a second label and its text.",
-                ));
-            }
-            put("title", title);
-            put("label", words(texts[0]).to_owned());
-            put("body", words(texts[1]).to_owned());
-            put("label2", words(texts[2]).to_owned());
-            put("body2", join(&texts[3..]));
-        }
-        "big-number" => {
-            put("number", title);
-            put("label", join(&texts));
-        }
-        "quote" => {
-            put(
-                "quote",
-                texts
-                    .first()
-                    .map(|b| words(b).trim_start_matches("> ").to_owned())
-                    .unwrap_or_default(),
-            );
-            put("caption", title);
-            used = texts.len().min(1);
-        }
-        "blank" => used = 0,
-        _ => {
-            put("title", title);
-            put("body", join(&texts));
-        }
-    }
-    let unused = if used < texts.len() {
-        texts.len() - used
-    } else {
-        0
-    };
-    let dropped = if matches!(layout, "title-only" | "image-caption" | "blank") {
-        texts.len()
-    } else {
-        unused
-    };
-    Ok(Filled {
-        content,
-        image,
-        dropped,
-    })
+/// Whether a slide of the outline says nothing but the deck's title.
+fn again(slide: &OutlineSlide, title: &str) -> bool {
+    let named = markdown::parse(&escape_inline(&slide.title, false));
+    slide.layout.is_none()
+        && slide.notes.trim().is_empty()
+        && repeats(title, &named)
+        && slide.blocks.iter().all(|b| repeats(title, b))
 }
 
 pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
+    let picture = glance::wanted(args)?;
     let source = args
         .get("outline")
         .and_then(Value::as_str)
@@ -231,6 +82,13 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         }
         _ => None,
     };
+    // A first slide that only has the deck's title again is the cover once more.
+    if let (None, Some((first, others))) = (cover, rest.split_first())
+        && !others.is_empty()
+        && again(first, &title)
+    {
+        rest = others;
+    }
     let subtitle = match cover {
         Some(first) => first
             .blocks
@@ -271,8 +129,23 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         json!({ "n": 1, "id": cover_id, "layout": "title", "title": title, "why": "the deck's cover" }),
     ];
     for (i, s) in rest.iter().enumerate() {
-        let blocks: Vec<Block> = s.blocks.iter().map(|b| classify(b)).collect();
+        // A sentence that only says the title again takes room and tells nobody anything.
+        let from: Vec<&Vec<Paragraph>> =
+            s.blocks.iter().filter(|b| !repeats(&s.title, b)).collect();
+        let mut blocks = blocks_of(&engine.deck().theme, s.layout.as_deref(), &from);
+        let (mut part, mut little) = (None, None);
         let (layout, why) = match &s.layout {
+            Some(name)
+                if (engine.deck().theme.layout(name).is_none()
+                    || (name == "comparison" && blocks.len() < 4))
+                    && let Some(named) = design_named(name, &from) =>
+            {
+                part = Some(named);
+                (
+                    "title-only".to_owned(),
+                    "the design named in the outline".to_owned(),
+                )
+            }
             Some(name) if engine.deck().theme.layout(name).is_some() => {
                 (name.clone(), "named in the outline".to_owned())
             }
@@ -292,8 +165,12 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 )));
             }
             None => {
-                let layout = layout_for(&blocks);
-                if blocks.is_empty() {
+                let deck = engine.deck();
+                let laid = layout_for(deck, &s.title, blocks, &from);
+                (blocks, little) = (laid.blocks, laid.little);
+                let layout = laid.pick.layout;
+                part = laid.pick.part;
+                if blocks.is_empty() && layout == "section" {
                     warnings.push(format!("Slide {} (\"{}\") has nothing under its title, so it is a section divider. If it is to hold a diagram, a picture or words, put a layout after its title, such as `<!-- layout: title-only -->`, or change it later with apply_layout.", i + 2, s.title));
                 }
                 (
@@ -306,7 +183,10 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 )
             }
         };
-        let filled = fill(&layout, &s.title, &blocks)?;
+        let mut filled = fill(&layout, &s.title, &blocks)?;
+        if part.is_some() || matches!(little, Some(Little::Drawn(_))) {
+            filled.dropped = 0;
+        }
         if filled.dropped > 0 {
             warnings.push(format!("Slide {} (\"{}\"): the {layout} layout has no place for {} block{}, so they were left out; pick another layout with `<!-- layout: name -->`.", i + 2, s.title, filled.dropped, if filled.dropped == 1 { "" } else { "s" }));
         }
@@ -344,6 +224,40 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 warnings.push(format!("Slide {} uses the picture `{src}`, which is not in the store; add_asset puts it there.", i + 2));
             }
         }
+        if layout == "table"
+            && let Some(rows) = table_in(&blocks)
+        {
+            let table = serde_json::to_value(table_element(engine.deck(), &layout, &rows))
+                .map_err(|e| ToolError::new(e.to_string()))?;
+            engine.apply(
+                "add_elements",
+                json!({ "slide": slide, "elements": [table] }),
+            )?;
+        }
+        if let Some((kind, items)) = part {
+            engine.apply(
+                "add_part",
+                json!({ "slide": slide, "part": kind, "items": items }),
+            )?;
+        }
+        // Few words are set large, or as something else than a list.
+        match (little, added["elements"]["body"].as_str()) {
+            (Some(Little::Words(text)), Some(id)) => {
+                engine.apply(
+                    "patch_elements",
+                    json!({ "slide": slide, "patches": [{ "id": id, "patch": { "text": text } }] }),
+                )?;
+            }
+            (Some(Little::Drawn(points)), _) => {
+                let points =
+                    serde_json::to_value(points).map_err(|e| ToolError::new(e.to_string()))?;
+                engine.apply(
+                    "add_elements",
+                    json!({ "slide": slide, "elements": [points] }),
+                )?;
+            }
+            _ => {}
+        }
         if s.hidden || s.backup {
             engine.apply(
                 "set_slide_flags",
@@ -359,7 +273,7 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
     agent.remember(made.clone());
     let problems = agent.problems(store, &deck, &[]);
     let titles: Vec<String> = deck.slides.iter().map(|s| slide_title(&deck, s)).collect();
-    Ok(ToolOutput::json(json!({
+    let answer = json!({
         "deck": made.name,
         "hash": made.hash,
         "title": deck.title,
@@ -368,5 +282,10 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         "titles": titles,
         "warnings": warnings,
         "lint": problems,
-    })))
+    });
+    Ok(if picture {
+        glance::with_glance(store, &deck, answer)
+    } else {
+        ToolOutput::json(answer)
+    })
 }

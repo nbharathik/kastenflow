@@ -12,11 +12,13 @@
 //! A view hidden for a long time is closed (`sweep`), and the keys a native
 //! view would swallow are taken while it has the keyboard (`keys`).
 
+mod asks;
 mod capture;
 pub(crate) mod flow;
 pub(crate) mod keys;
 pub(crate) mod policy;
 pub(crate) mod preview;
+mod profile;
 #[cfg(test)]
 mod rules;
 mod script;
@@ -51,6 +53,8 @@ pub struct Browser {
     waiters: Mutex<HashMap<String, Waiter>>,
     previews: Mutex<Previews>,
     keys: Mutex<keys::Keys>,
+    /// Told when a view was hidden (sweep.rs).
+    hid: tokio::sync::Notify,
 }
 
 fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -71,8 +75,21 @@ impl Browser {
         f(&mut held(&self.registry))
     }
 
+    /// Notes that the view of `id` was hidden now.
+    fn hidden(&self, id: &str) {
+        self.reg(|r| r.hidden(id, Instant::now()));
+        self.hid.notify_one();
+    }
+
     fn went(&self, id: &str, url: &str) {
         self.reg(|r| r.went(id, url));
+    }
+
+    /// The address of the page tab `id` shows, when its web view names `said`.
+    fn at(&self, id: &str, said: Option<Url>) -> Option<Url> {
+        let arrived = self.reg(|r| r.url_of(id))?;
+        let arrived = Url::parse(&arrived).ok()?;
+        Some(policy::shown(arrived, said, !cfg!(windows)))
     }
 
     fn titled(&self, label: &str, title: &str, now: Instant) -> Titled {
@@ -203,7 +220,7 @@ fn create_view(
     }
     let window = app.get_window(MAIN).ok_or("The window is not there")?;
     let b = bounds.clamped();
-    let made = view::builder(app, id, url.clone(), view::profile_dir(app)?);
+    let made = view::builder(app, id, url.clone(), profile::folder(app)?);
     window
         .add_child(
             made,
@@ -242,9 +259,7 @@ pub fn browser_open(
             view.show().map_err(text)?;
             browser.reg(|r| r.touch(&id, true));
             keys::refresh(&app);
-            return Ok(view
-                .url()
-                .map_or_else(|_| wanted.to_string(), |u| u.to_string()));
+            return Ok(browser.at(&id, view.url().ok()).unwrap_or(wanted).into());
         }
         browser.reg(|r| r.forget(&id));
     }
@@ -270,7 +285,7 @@ pub fn browser_bounds(
 pub fn browser_hide(app: AppHandle, browser: State<'_, Browser>, id: String) -> Result<(), String> {
     let view = live(&app, &browser, &id)?;
     view.hide().map_err(text)?;
-    browser.reg(|r| r.hidden(&id, Instant::now()));
+    browser.hidden(&id);
     keys::refresh(&app);
     Ok(())
 }
@@ -360,6 +375,9 @@ pub fn set_browser_enabled(
 #[tauri::command(async)]
 pub fn browser_clear_data(app: AppHandle, browser: State<'_, Browser>) -> Result<(), String> {
     browser.require_on()?;
+    if !profile::is_apart() {
+        return Err("Before macOS 14 the browser's data is kept with KastenFlow's own settings, so it cannot be cleared alone".to_owned());
+    }
     let first = browser.reg(|r| r.ids().into_iter().next());
     if let Some(id) = first
         && let Some(view) = app.get_webview(&format!("{}{id}", policy::PREFIX))
@@ -368,7 +386,7 @@ pub fn browser_clear_data(app: AppHandle, browser: State<'_, Browser>) -> Result
     }
     let window = app.get_window(MAIN).ok_or("The window is not there")?;
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
-    let made = view::builder(&app, "clearing", blank, view::profile_dir(&app)?);
+    let made = view::builder(&app, "clearing", blank, profile::folder(&app)?);
     let view = window
         .add_child(
             made,

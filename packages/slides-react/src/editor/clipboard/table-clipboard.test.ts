@@ -4,7 +4,7 @@ import type { Text } from "@kasten-slides/wasm";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY } from "./format.ts";
-import { cellsFromContents, detectDelimiter, htmlOfCells, parseDelimited, rowsOfHtml, rowsOfText, rowsOfTexts, textsOfHtml, textsOfRows, tsvOfRows, writeCells } from "./table.ts";
+import { cellsFromContents, detectDelimiter, htmlOfCells, parseDelimited, rowsOfHtml, rowsOfText, rowsOfTexts, textsOfHtml, tableOfText, textsOfRows, tsvOfRows, writeCells } from "./table.ts";
 
 const words = (lines: string[], extra: object = {}): Text => ({ paragraphs: lines.map((line) => ({ runs: [{ t: line, ...extra }] })) });
 
@@ -226,5 +226,16 @@ describe("what a paste makes of the clipboard", () => {
 
   it("makes a paragraph of each line of a cell, and an empty paragraph of an empty cell", () => {
     expect(textsOfRows([["a\nb", ""]])).toEqual([[words(["a", "b"]), words([""])]]);
+  });
+});
+
+describe("a text that is a table", () => {
+  it("is rows of cells separated by tabs, with quoted cells whole", () => {
+    expect(tableOfText('Year\tA\r\n2020\t"x\ty"\r\n')).toEqual(textsOfRows([["Year", "A"], ["2020", "x\ty"]]));
+    expect(tableOfText("\tA\n2020\t2")).toEqual(textsOfRows([["", "A"], ["2020", "2"]]));
+  });
+
+  it("is not a line, words with a tab somewhere, or code set in with tabs", () => {
+    for (const text of ["a\tb", "Some words\tand\nmore of them", "\tone();\n\ttwo();", "a, b\nc, d", ""]) expect(tableOfText(text)).toBeNull();
   });
 });

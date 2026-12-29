@@ -4,6 +4,7 @@
 // nodes to name at a given zoom). Pure functions, unit tested.
 
 import type { GraphEdge, GraphNode, GraphScope, VaultGraph } from "../../lib/vault/types";
+import { linkWords } from "../../lib/dates";
 import { kindColor } from "../library/kind-tile";
 
 export interface GraphFilters {
@@ -111,6 +112,12 @@ export const KIND_LABELS: Record<string, string> = {
   ghost: "Missing pages",
 };
 
+/** What one of a kind is called: "Page", where the kinds are listed as "Pages". */
+export const oneOf = (kind: string) => (kind === "ghost" ? "Missing page" : kindLabel(kind).replace(/s$/, "").replace(/ days$/, " day"));
+
+/** A node's name as it reads everywhere else: a day of the journal as that day. */
+export const nodeName = (node: Pick<GraphNode, "title">): string => linkWords(node.title);
+
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 
 /** The kinds in a graph with how many of each, the most first. */
@@ -128,8 +135,10 @@ export function findNodes(model: Model, query: string, limit = 8): number[] {
   if (!q) return [];
   const ranked: { index: number; rank: number }[] = [];
   model.nodes.forEach((node, index) => {
-    const title = node.title.toLowerCase();
-    const at = title.indexOf(q);
+    let title = node.title.toLowerCase();
+    let at = title.indexOf(q);
+    // A day is found by how it reads as well as by how it is written.
+    if (at < 0) at = (title = nodeName(node).toLowerCase()).indexOf(q);
     if (at < 0) return;
     const rank = at === 0 ? 0 : /[\s\-_/(]/.test(title[at - 1]!) ? 1 : 2;
     ranked.push({ index, rank });
@@ -176,4 +185,29 @@ export function neighbourToward(model: Model, positions: ArrayLike<number>, from
     if (score > bestScore) [best, bestScore] = [other, score];
   }
   return best;
+}
+
+/** The node nearest to a place, where walking by keys begins; -1 in an empty graph. */
+export function nodeNearest(positions: ArrayLike<number>, x: number, y: number): number {
+  let best = -1;
+  let least = Infinity;
+  for (let i = 0; 2 * i + 1 < positions.length; i++) {
+    const away = Math.hypot(positions[2 * i]! - x, positions[2 * i + 1]! - y);
+    if (away < least) [best, least] = [i, away];
+  }
+  return best;
+}
+
+/** How many linked things are named aloud; the rest are counted. */
+const NAMED = 3;
+
+/** What a screen reader says of the node selected: its name, its kind and where the arrows can go. */
+export function spoken(model: Model, index: number): string {
+  const node = model.nodes[index];
+  if (!node) return "";
+  const linked = model.neighbours[index] ?? [];
+  const names = linked.slice(0, NAMED).map((i) => nodeName(model.nodes[i]!));
+  const more = linked.length - names.length;
+  const what = `${nodeName(node)}, ${oneOf(node.kind).toLowerCase()}`;
+  return linked.length === 0 ? `${what}, no links` : `${what}, linked with ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }

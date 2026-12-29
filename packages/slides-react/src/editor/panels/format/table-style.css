@@ -25,3 +25,8 @@
 .ks-ts-swatch i {
   display: block;
 }
+.ks-sp-body [aria-label="Even out"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

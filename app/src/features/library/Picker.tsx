@@ -1,9 +1,10 @@
 import "../pages/editor/styles/tokens.css";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { Wait } from "../../ui/Wait";
 import { useOccludesElement } from "../browser/occlusion";
 
 export interface PickerOption {
@@ -34,6 +35,8 @@ interface PickerProps {
   /** Clicks inside this (the bar the picker belongs to) leave it open. */
   within: RefObject<HTMLElement | null>;
   onClose(): void;
+  /** It opens under what it belongs to, where there is no room above. */
+  below?: boolean;
 }
 
 /** Puts the focus back where it was (the button that opened a popup) when
@@ -50,8 +53,42 @@ export function useReturnFocus(): void {
   );
 }
 
+/** Rows drawn at once; typing narrows a longer list. */
+const MOST = 200;
+/** The least room between a panel and the edge of its pane. */
+const EDGE = 8;
+
+/** What cuts a panel off at the sides: the list it stands in where that scrolls, else its pane. */
+function clipsSideways(el: HTMLElement): HTMLElement | null {
+  const pane = el.closest<HTMLElement>(".kasten-pane");
+  for (let at = el.parentElement; at && at !== pane; at = at.parentElement) if (getComputedStyle(at).overflowX !== "visible") return at;
+  return pane;
+}
+
+/** Keeps a panel over the bar in sight: one that would stand out at the right moves left.
+ * Again when the bar is another size: opened by a key, it first stands with its words, then without. */
+export function useStaysInside(box: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      el.style.left = "";
+      const pane = clipsSideways(el)?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+      const { left, right } = el.getBoundingClientRect();
+      const over = right + EDGE - pane.right;
+      if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+    };
+    place();
+    const bar = el.closest(".ui-pickbar");
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(place);
+    sizes.observe(bar);
+    return () => sizes.disconnect();
+  }, [box]);
+}
+
 /** A small list above the bulk bar, filtered as you type; ↑ ↓ and Enter pick. */
-export function Picker({ label, placeholder, options, onPick, create, empty = "Nothing matches", within, onClose }: PickerProps) {
+export function Picker({ label, placeholder, options, onPick, create, empty = "Nothing matches", within, onClose, below = false }: PickerProps) {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const [asking, setAsking] = useState(false);
@@ -61,6 +98,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   useReturnFocus();
   // A browser tab's page beside the list steps aside while it is open.
   useOccludesElement(box);
+  useStaysInside(box);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -75,12 +113,21 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   }, [within]);
 
   const q = text.trim().toLowerCase();
-  const shown = (options ?? []).filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
+  const matching = (options ?? []).filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
+  const shown = matching.slice(0, MOST);
   const createLabel = create?.label(text.trim()) ?? null;
   const count = shown.length + (createLabel ? 1 : 0);
   const current = Math.min(active, Math.max(0, count - 1));
 
+  /** Goes to a row by key, and shows it where the list is longer than its box. */
+  function step(to: number) {
+    setActive(to);
+    document.getElementById(`${id}-${to}`)?.scrollIntoView({ block: "nearest" });
+  }
+
   function choose(index: number) {
+    // The list is not there yet: what is typed may well be in it.
+    if (options === null) return;
     const option = shown[index];
     if (option) {
       if (!option.disabled) onPick(option.key);
@@ -99,7 +146,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
       ref={box}
       role="dialog"
       aria-label={label}
-      className="absolute bottom-full left-0 z-40 mb-2 flex w-72 flex-col overflow-hidden rounded-xl bg-(--notion-menu-bg) text-13 text-ink shadow-(--notion-shadow) starting:translate-y-1 starting:opacity-0 transition"
+      className={`absolute ${below ? "top-full mt-2" : "bottom-full mb-2"} left-0 z-40 flex w-72 flex-col overflow-hidden rounded-xl bg-(--notion-menu-bg) text-13 text-ink shadow-(--notion-shadow) starting:translate-y-1 starting:opacity-0 transition`}
     >
       <div className="flex items-center gap-2 border-b border-line px-3">
         <Icon name="search" className="size-4 text-muted" />
@@ -117,8 +164,8 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") onClose();
-            else if (event.key === "ArrowDown") setActive(Math.min(current + 1, count - 1));
-            else if (event.key === "ArrowUp") setActive(Math.max(current - 1, 0));
+            else if (event.key === "ArrowDown") step(Math.min(current + 1, count - 1));
+            else if (event.key === "ArrowUp") step(Math.max(current - 1, 0));
             else if (event.key === "Enter") choose(current);
             else return;
             // Esc closes the picker only, not the selection behind it.
@@ -129,7 +176,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
         />
       </div>
       <div id={`${id}-list`} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto p-1">
-        {options === null && <p className="px-2.5 py-2 text-muted">Loading…</p>}
+        {options === null && <Wait label="Loading" />}
         {options !== null && shown.length === 0 && (options.length === 0 || !createLabel) && <p className="px-2.5 py-2 text-muted">{empty}</p>}
         {shown.map((option, i) => (
           <Row key={option.key} id={`${id}-${i}`} active={i === current} disabled={option.disabled} onHover={() => setActive(i)} onClick={() => choose(i)}>
@@ -140,6 +187,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
             {option.detail && <span className="shrink-0 text-12 text-muted">{option.detail}</span>}
           </Row>
         ))}
+        {matching.length > shown.length && <p className="px-2.5 py-2 text-12 text-muted">{(matching.length - shown.length).toLocaleString()} more. Type to find one.</p>}
         {createLabel && (
           <Row id={`${id}-${shown.length}`} active={current === shown.length} onHover={() => setActive(shown.length)} onClick={() => choose(shown.length)}>
             <span className="grid w-5 place-items-center text-muted" aria-hidden="true">

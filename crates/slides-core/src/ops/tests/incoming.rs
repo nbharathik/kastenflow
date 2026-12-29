@@ -217,3 +217,30 @@ fn a_deck_that_breaks_the_format_or_has_no_slide_does_not_replace_anything() {
     assert!(e.apply("replace_deck", json!({ "deck": empty })).is_err());
     assert_eq!(bytes(e.deck()), before);
 }
+
+/// A file somebody else changed is taken as it stands, and one undo brings back the deck and the steps before it.
+#[test]
+fn a_changed_file_is_one_step_and_keeps_the_steps_before_it() {
+    let mut e = engine();
+    e.apply("set_title", json!({ "title": "Mine" }))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let mine = e.deck().clone();
+
+    let mut theirs = mine.clone();
+    theirs.title = "Theirs".to_owned();
+    theirs.extra.insert("x-later".to_owned(), json!(1));
+    theirs.slides[0]
+        .extra
+        .insert(crate::marks::KEY.to_owned(), json!({}));
+    e.take_in(theirs.clone()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(e.deck(), &theirs);
+
+    assert!(e.undo().is_some());
+    assert_eq!(e.deck().title, "Mine");
+    assert_eq!(e.deck().slides, mine.slides);
+    assert!(e.redo().is_some());
+    assert_eq!(e.deck(), &theirs);
+    assert!(e.undo().is_some());
+    assert!(e.undo().is_some());
+    assert_ne!(e.deck().title, "Mine");
+}

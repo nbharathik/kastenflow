@@ -1,7 +1,8 @@
 //! Sources and highlights through the engine: a
 //! PDF imported into `sources/` with its sidecar in one commit, and each
 //! highlight added, changed or removed as a commit. Highlight cards are in
-//! highlight_cards.rs.
+//! highlight_cards.rs, many highlights at once in source_marks.rs, renaming
+//! and trashing a PDF in source_files.rs.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -16,10 +17,11 @@ use crate::id::ulid_at;
 use crate::slug::slugify;
 use crate::sources::{
     Highlight, HighlightEdit, MAX_SOURCE_BYTES, NewHighlight, Sidecar, SourceHighlights,
-    SourceInfo, shortened, sidecar_of,
+    SourceInfo, passages, shortened, sidecar_of,
 };
 use crate::time::Instant;
 use crate::vault::Vault;
+use crate::veil::scope;
 
 const SIDECAR: [&str; 1] = [".highlights.json"];
 
@@ -61,12 +63,26 @@ pub(super) fn stem(path: &str) -> &str {
 
 /// The sidecar of `source`, if it has one.
 pub(super) fn read_sidecar(vault: &Vault, source: &str) -> Result<Option<Sidecar>> {
+    // Its marks quote the PDF: hidden with it from an AI.
+    if scope::hidden(source) {
+        return Err(Error::NotFound(source.to_owned()));
+    }
     let path = vault.file_of(&sidecar_of(source)?, &SIDECAR)?;
     match fs::read_to_string(path) {
         Ok(text) => Sidecar::parse(&text).map(Some),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
         Err(err) => Err(err.into()),
     }
+}
+
+/// Why the highlights file of `source` cannot be read, in words for a person.
+pub(super) fn unreadable(source: &str, err: &Error) -> String {
+    let file = sidecar_of(source).unwrap_or_else(|_| source.to_owned());
+    let why = match err {
+        Error::Invalid(why) => why.trim_start_matches("Not a highlights file: ").to_owned(),
+        other => other.to_string(),
+    };
+    format!("The highlights file {file} cannot be read: {why}")
 }
 
 pub(super) fn write_sidecar(vault: &Vault, source: &str, sidecar: &Sidecar) -> Result<String> {
@@ -96,7 +112,11 @@ pub(super) fn check_source(vault: &Vault, source: &str) -> Result<()> {
 }
 
 /// Every PDF under `dir`, as vault paths.
-fn walk_pdfs(dir: &Path, prefix: &str, out: &mut Vec<(String, fs::Metadata)>) -> Result<()> {
+pub(super) fn walk_pdfs(
+    dir: &Path,
+    prefix: &str,
+    out: &mut Vec<(String, fs::Metadata)>,
+) -> Result<()> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(()),
@@ -119,10 +139,24 @@ fn walk_pdfs(dir: &Path, prefix: &str, out: &mut Vec<(String, fs::Metadata)>) ->
     Ok(())
 }
 
+/// The PDF in the vault with these very bytes, under whatever name: one that
+/// was renamed here is still known when the file it came from is brought again.
+fn same_pdf(vault: &Vault, bytes: &[u8]) -> Result<Option<String>> {
+    let mut all = Vec::new();
+    walk_pdfs(&vault.root().join("sources"), "sources", &mut all)?;
+    all.sort_by(|(a, _), (b, _)| a.cmp(b));
+    Ok(all
+        .into_iter()
+        .filter(|(_, meta)| meta.len() == bytes.len() as u64)
+        .map(|(path, _)| path)
+        .find(|path| fs::read(vault.root().join(path)).is_ok_and(|there| there == bytes)))
+}
+
 impl Kasten {
     /// Keeps the PDF `bytes` as `sources/<name>.pdf`, with an empty sidecar
     /// that remembers the name it came with, and returns its path. A PDF
-    /// already there with the same bytes is reused without a commit.
+    /// already there with the same bytes is reused without a commit, also when
+    /// it has another name by now.
     pub fn import_source(
         &self,
         actor: &Actor,
@@ -130,6 +164,22 @@ impl Kasten {
         bytes: &[u8],
         now: Instant,
     ) -> Result<String> {
+        self.import_source_from(actor, name, bytes, None, now)
+            .map(|(path, _)| path)
+    }
+
+    /// `import_source` for a PDF fetched from `url`, which its sidecar keeps.
+    /// Answers its path, and whether the same PDF was there already: then
+    /// only an address that was not known yet is written.
+    pub fn import_source_from(
+        &self,
+        actor: &Actor,
+        name: &str,
+        bytes: &[u8],
+        url: Option<&str>,
+        now: Instant,
+    ) -> Result<(String, bool)> {
+        let url = url.map(str::trim).filter(|url| !url.is_empty());
         let (slug, title) = source_name(name)?;
         let shown = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
         if bytes.is_empty() {
@@ -146,6 +196,24 @@ impl Kasten {
         }
         self.apply(actor, "import_source", false, now.millis, |vault| {
             fs::create_dir_all(vault.root().join("sources"))?;
+            if let Some(rel) = same_pdf(vault, bytes)? {
+                let mut change = Change {
+                    message: String::new(),
+                    paths: vec![],
+                    value: (rel.clone(), true),
+                };
+                // A sidecar that cannot be read is left alone.
+                if let (Some(url), Ok(car)) = (url, read_sidecar(vault, &rel)) {
+                    let mut car = car.unwrap_or_else(|| Sidecar::new(stem(&rel)));
+                    if car.url().is_none() {
+                        car.set_url(url);
+                        change.paths = vec![write_sidecar(vault, &rel, &car)?];
+                        let file = rel.rsplit('/').next().unwrap_or(&rel);
+                        change.message = format!("source: address of {file}");
+                    }
+                }
+                return Ok(change);
+            }
             for n in 1.. {
                 let file = if n == 1 {
                     format!("{slug}.pdf")
@@ -154,30 +222,22 @@ impl Kasten {
                 };
                 let rel = format!("sources/{file}");
                 let path = vault.file_of(&rel, &[".pdf"])?;
-                match fs::read(&path) {
-                    Ok(existing) if existing == bytes => {
-                        return Ok(Change {
-                            message: String::new(),
-                            paths: vec![],
-                            value: rel,
-                        });
-                    }
-                    Ok(_) => continue,
-                    Err(err) if err.kind() == ErrorKind::NotFound => {
-                        // A sidecar left without its PDF keeps its name.
-                        if vault.file_of(&sidecar_of(&rel)?, &SIDECAR)?.exists() {
-                            continue;
-                        }
-                        write_atomic(&path, bytes)?;
-                        let car = write_sidecar(vault, &rel, &Sidecar::new(&title))?;
-                        return Ok(Change {
-                            message: format!("source: {file}"),
-                            paths: vec![rel.clone(), car],
-                            value: rel,
-                        });
-                    }
-                    Err(err) => return Err(err.into()),
+                // A sidecar left without its PDF keeps its name.
+                let sidecar = vault.file_of(&sidecar_of(&rel)?, &SIDECAR)?;
+                if fs::symlink_metadata(&path).is_ok() || sidecar.exists() {
+                    continue;
                 }
+                write_atomic(&path, bytes)?;
+                let mut car = Sidecar::new(&title);
+                if let Some(url) = url {
+                    car.set_url(url);
+                }
+                let car = write_sidecar(vault, &rel, &car)?;
+                return Ok(Change {
+                    message: format!("source: {file}"),
+                    paths: vec![rel.clone(), car],
+                    value: (rel, false),
+                });
             }
             unreachable!("names run out only after usize::MAX files")
         })
@@ -187,17 +247,24 @@ impl Kasten {
     pub fn sources(&self) -> Result<Vec<SourceInfo>> {
         let mut found = Vec::new();
         walk_pdfs(&self.vault.root().join("sources"), "sources", &mut found)?;
+        scope::sift(&mut found, |(path, _)| path);
         let mut out = Vec::with_capacity(found.len());
         for (path, meta) in found {
-            // A sidecar that cannot be read still leaves its PDF listed.
-            let sidecar = read_sidecar(&self.vault, &path).ok().flatten();
+            // A sidecar that cannot be read still leaves its PDF listed,
+            // and says why its highlights are missing.
+            let (sidecar, problem) = match read_sidecar(&self.vault, &path) {
+                Ok(sidecar) => (sidecar, None),
+                Err(err) => (None, Some(unreadable(&path, &err))),
+            };
             out.push(SourceInfo {
                 title: sidecar
                     .as_ref()
                     .and_then(Sidecar::title)
                     .unwrap_or_else(|| stem(&path))
                     .to_owned(),
-                highlights: sidecar.map_or(0, |car| car.highlights().len()),
+                url: sidecar.as_ref().and_then(Sidecar::url).map(str::to_owned),
+                problem,
+                highlights: sidecar.map_or(0, |car| passages(&car.highlights()).len()),
                 bytes: meta.len(),
                 modified: millis(&meta),
                 path,
@@ -220,7 +287,7 @@ impl Kasten {
     }
 
     /// Each highlight's card path, where its card exists.
-    fn with_cards(&self, mut highlights: Vec<Highlight>) -> Result<Vec<Highlight>> {
+    pub(super) fn with_cards(&self, mut highlights: Vec<Highlight>) -> Result<Vec<Highlight>> {
         for h in &mut highlights {
             h.card = match &h.card_id {
                 Some(id) => self.path_of_id(id)?,
@@ -256,7 +323,7 @@ impl Kasten {
 
     /// Changes `source`'s sidecar in one commit: `change` edits it and says
     /// what it did, in words for the commit message.
-    fn edit_sidecar<T>(
+    pub(super) fn edit_sidecar<T>(
         &self,
         actor: &Actor,
         op: &str,
@@ -317,8 +384,9 @@ impl Kasten {
         now: Instant,
     ) -> Result<()> {
         self.edit_sidecar(actor, "remove_highlight", source, now, |car, title| {
-            car.remove(id)?;
-            Ok(((), format!("remove from {title}")))
+            let removed = car.remove(id)?;
+            Ok((removed, format!("remove from {title}")))
         })
+        .map(|removed| self.keep_removed(source, removed))
     }
 }

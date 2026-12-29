@@ -6,6 +6,8 @@ import type { Element } from "@kasten-slides/wasm";
 import { safeLink } from "../text/links.ts";
 import { type Box, boxOf, colorOf } from "../theme/index.ts";
 import type { HiddenCell, RenderCx } from "./context.ts";
+import { drawerOf } from "./blocks.ts";
+import { BlockView } from "./elements/BlockView.tsx";
 import { ConnectorView } from "./elements/ConnectorView.tsx";
 import { ImageView, maskRadius } from "./elements/ImageView.tsx";
 import { LineView } from "./elements/LineView.tsx";
@@ -89,7 +91,10 @@ function morphKey(element: Element, cx: RenderCx): string | undefined {
 }
 
 /** The words an assistive technology is told for an element that has none of its own. */
-function description(element: Element): { role: "img"; "aria-label": string } | undefined {
+function description(element: Element, cx: RenderCx): { role: "img"; "aria-label": string } | { role: "heading"; "aria-level": 2 } | undefined {
+  // The title of a slide is its heading for the audience; in the editor it is a box like the others.
+  const heading = !cx.master && (cx.mode === "present" || cx.mode === "export") && element.placeholder === "title" && (element.type === "text" || element.type === "shape");
+  if (heading) return { role: "heading", "aria-level": 2 };
   const named = element.type === "shape" || element.type === "line" || element.type === "connector" || element.type === "raw";
   return named && element.alt ? { role: "img", "aria-label": element.alt } : undefined;
 }
@@ -112,6 +117,10 @@ function Content({ element, box, cx, hideText, hideCell }: { element: Exclude<El
       return <MathView element={element} box={box} cx={cx} hideText={hideText} />;
     case "raw":
       return <RawView element={element} box={box} cx={cx} hideText={hideText} />;
+    case "code":
+      // Every other code is written out as the primitives it is drawn with before it comes here.
+      if (drawerOf(element.language)) return <BlockView element={element} box={box} cx={cx} hideText={hideText} />;
+      return <RawBox cx={cx} label="code" />;
     default:
       // A kind of element from a newer format than this build knows: shown as a labelled box so that nothing is silently lost.
       return <RawBox cx={cx} label={(element as { type: string }).type} />;
@@ -133,6 +142,7 @@ function ElementViewImpl({ element: given, cx, hideTextOf, hideCell = null, grou
     return (
       <div
         className="ks-group"
+        id={cx.owner && !cx.master ? `${cx.owner}-${element.id}` : undefined}
         data-el={element.id}
         data-id={morphKey(element, cx)}
         data-type="group"
@@ -160,10 +170,11 @@ function ElementViewImpl({ element: given, cx, hideTextOf, hideCell = null, grou
       data-type={element.type}
       data-placeholder={element.placeholder ?? undefined}
       data-master={cx.master || undefined}
-      // What an element links to is followed in a presentation, from here: the address is only read there.
-      data-link={cx.mode === "present" ? (safeLink(element.link) ?? undefined) : undefined}
+      // What an element links to is followed in a presentation, and written into a file, from here: the address is only read there.
+      data-link={cx.mode === "present" || cx.mode === "export" ? (safeLink(element.link) ?? undefined) : undefined}
       style={frameStyle(box, element, opacityOf(element, state, theme))}
-      {...description(element)}
+      {...description(element, cx)}
+      id={cx.owner && !cx.master ? `${cx.owner}-${element.id}` : undefined}
     >
       {ghost ? (
         <div className="ks-ghost-box" style={{ borderColor: colorOf(theme, "text2") }} />

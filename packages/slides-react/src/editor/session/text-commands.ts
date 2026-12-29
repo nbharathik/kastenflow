@@ -3,7 +3,7 @@
 // While text is being edited the text editor does this itself, and these are the
 // same commands, run on the whole text of each selected box.
 
-import type { Align, Element, ListKind, ListStyle, Probe, Script, SetRichText, Text, TextFit } from "@kasten-slides/wasm";
+import type { Align, Element, ListKind, ListStyle, Script, SetRichText, Text, TextFit } from "@kasten-slides/wasm";
 
 import { boxOf, placeholderOf } from "../../theme/index.ts";
 import {
@@ -33,6 +33,7 @@ import {
 import type { FormatState, Tri } from "../../text/format-state.ts";
 import type { EditorContext } from "../../text/selection-info.ts";
 import { tableTextOperations, tableTexts } from "../table/text.ts";
+import { refit, wordHeights } from "./refit.ts";
 import type { EditorSession } from "./session.ts";
 
 export type { FormatState, Tri };
@@ -155,7 +156,9 @@ export class TextCommands {
       return next === text || JSON.stringify(next) === JSON.stringify(text) ? [] : [["set_rich_text", { slide, id: element.id, text: next }] satisfies ["set_rich_text", SetRichText]];
     });
     for (const table of this.tables(ids)) operations.push(...tableTextOperations(this.s, table, change));
-    if (operations.length > 0) this.s.run(() => this.s.core.applyBatch(operations));
+    if (operations.length === 0) return;
+    this.s.run(() => this.s.core.applyBatch(operations));
+    void refit(this.s, ids);
   }
 
   /** Runs one of the editor's commands on all the words of each element: the same command a text box being edited runs on its selection. */
@@ -283,23 +286,41 @@ export class TextCommands {
     const layout = this.s.slide.layout;
     const found = this.targets(ids);
     const heightOf = (element: Element): number => (element.type === "text" ? (boxOf(theme, layout, element)?.h ?? 0) : 0);
-    const probes: Probe[] = found.flatMap(({ element, text, baseStyle }) => {
-      const box = element.type === "text" ? boxOf(theme, layout, element) : null;
-      return box ? [{ id: element.id, areaWidth: box.w, areaHeight: box.h, parts: [{ base: baseStyle, text }] }] : [];
-    });
-    const { loadMeasurer, measureProbes } = await import("../lint/measure.ts");
-    await loadMeasurer();
-    const heights = measureProbes(theme, probes);
+    const needs = await wordHeights(this.s, found.flatMap(({ element }) => (element.type === "text" ? [element] : [])));
     const slide = this.s.state.slideId;
     const operations: [string, unknown][] = [];
     for (const { element, text } of found) {
       const next: Text = { ...text, fit };
       if (JSON.stringify(next) !== JSON.stringify(text)) operations.push(["set_rich_text", { slide, id: element.id, text: next } satisfies SetRichText]);
-      const needed = heights[element.id]?.textHeight;
+      const needed = needs(element.id);
       const have = heightOf(element);
       if (needed && Math.abs(needed - have) > 0.5) operations.push(["patch_elements", { slide, patches: [{ id: element.id, patch: { h: Math.ceil(needed) } }] }]);
     }
     if (operations.length > 0) this.s.run(() => this.s.core.applyBatch(operations as Parameters<typeof this.s.core.applyBatch>[0]));
+  }
+
+  /**
+   * After a drag of the handles of text boxes: the ones that resize to fit their words are as tall as the words are at the new width, in
+   * the step of the drag. Left as it is when something else was done before the words could be laid out.
+   */
+  async fitHeights(ids: readonly string[]): Promise<void> {
+    const { theme } = this.s.deck;
+    const { layout } = this.s.slide;
+    const boxes = this.targets(ids).flatMap(({ element, text, baseStyle }) => {
+      const box = element.type === "text" && text.fit === "resize" ? boxOf(theme, layout, element) : null;
+      return box ? [{ id: element.id, h: box.h, probe: { id: element.id, areaWidth: box.w, areaHeight: box.h, parts: [{ base: baseStyle, text }] } }] : [];
+    });
+    if (boxes.length === 0) return;
+    const { revision, slideId: slide } = this.s.state;
+    const { loadMeasurer, measureProbes } = await import("../lint/measure.ts");
+    await loadMeasurer();
+    if (this.s.state.revision !== revision) return;
+    const heights = measureProbes(theme, boxes.map(({ probe }) => probe));
+    const patches = boxes.flatMap(({ id, h }) => {
+      const needed = heights[id]?.textHeight;
+      return needed && Math.abs(needed - h) > 0.5 ? [{ id, patch: { h: Math.ceil(needed) } }] : [];
+    });
+    if (patches.length > 0) this.s.run(() => this.s.core.applyIntoLast("patch_elements", { slide, patches }));
   }
 
   /** Removes bold, colours, sizes and the rest, keeping the words, links and lists. */

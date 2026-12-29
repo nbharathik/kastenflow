@@ -1,14 +1,18 @@
 // The source editor: one CodeMirror view for the open file. Each file keeps
 // its own state (so undo history stays with the file) while it is open in the
-// session. The owner hears changes through `hooks` and can replace the text
-// (after a merge, or when the disk's file is chosen) or move to a line through
-// the handle. A switch of light and dark reconfigures the theme in place.
+// session, and the view stays while its tab is only hidden. The owner hears
+// changes through `hooks` and can replace the text (after a merge, or when the
+// disk's file is chosen) or move to a line through the handle. A switch of
+// light and dark reconfigures the theme in place.
 
 import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
+import { useKept } from "../../../lib/use-kept";
 import { codemirrorTheme } from "../../../ui/codemirror-theme";
+import { leaveInline } from "../inline/panel";
+import { replaceWith } from "./replace";
 import { createState, type EditorHooks, themeSlot } from "./setup";
 
 export interface EditorHandle {
@@ -43,26 +47,31 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor({ fileKey,
   const initialRef = useRef(initial);
   initialRef.current = initial;
 
+  useKept(
+    () => (view.current = new EditorView({ parent: host.current ?? undefined })),
+    (made) => {
+      made.destroy();
+      view.current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
-    const created = new EditorView({ parent: host.current ?? undefined });
-    view.current = created;
-    const reflect = () => created.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    const reflect = () => view.current?.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    // It may have been switched while the tab was hidden.
+    reflect();
     const watch = new MutationObserver(reflect);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const cache = states.current;
-    return () => {
-      watch.disconnect();
-      created.destroy();
-      view.current = null;
-      cache.clear();
-      current.current = null;
-    };
+    return () => watch.disconnect();
   }, []);
 
   useEffect(() => {
     const v = view.current;
-    if (!v) return;
-    if (current.current !== null) states.current.set(current.current, v.state);
+    if (!v || current.current === fileKey) return;
+    if (current.current !== null) {
+      leaveInline(v);
+      states.current.set(current.current, v.state);
+    }
     current.current = fileKey;
     const known = states.current.get(fileKey);
     v.setState(known ?? createState(initialRef.current, () => hookRef.current, label));
@@ -75,9 +84,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor({ fileKey,
     () => ({
       replaceText(text) {
         const v = view.current;
-        if (!v || v.state.doc.toString() === text) return;
-        const caret = Math.min(v.state.selection.main.head, text.length);
-        v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, selection: EditorSelection.cursor(caret) });
+        if (v) replaceWith(v, text);
       },
       goToLine(line) {
         const v = view.current;

@@ -1,6 +1,10 @@
 // Property values as the panel's editors show and send them. The core checks
 // every value against the tag's schema; these only shape what is typed.
 
+import { dayOf as dayIn } from "../../../lib/dates";
+
+export { movedValue } from "../../../lib/dates";
+
 /** A value as one line of text. */
 export function asText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -35,15 +39,22 @@ export function fromText(text: string, previous: unknown): unknown {
   return trimmed;
 }
 
+/** Whether a property has no value to show. */
+export const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+
 export const isChecked = (value: unknown) => value === true || value === "true";
 
-/** The YYYY-MM-DD day a date value starts with, or "". */
-export const dayOf = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "");
+/** The YYYY-MM-DD day a date value names, or "". */
+export const dayOf = (value: unknown): string => (typeof value === "string" ? dayIn(value) ?? "" : "");
 
-/** A date property's value moved to `day`, keeping any time after the date. */
-export function movedValue(value: unknown, day: string): string {
-  const text = typeof value === "string" ? value.trim() : "";
-  return dayOf(text) ? day + text.slice(10) : day;
+/** Whether a value is a day or a time stamp and nothing more, so that a date field can hold it: a range of two days is text. */
+export const isDate = (value: unknown): value is string => dayOf(value) !== "" && /^\S{10}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.test(String(value).trim());
+
+/** An address as typed, null when empty: one without its beginning ("example.org/a", "ana@example.org") gets it. */
+export function linkFrom(text: string): string | null {
+  const typed = text.trim();
+  if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:.]{2,}$/.test(typed)) return `mailto:${typed}`;
+  return /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(:\d+)?([/?#]\S*)?$/u.test(typed) ? `https://${typed}` : typed || null;
 }
 
 /** Whether a URL is safe to open from the panel. */

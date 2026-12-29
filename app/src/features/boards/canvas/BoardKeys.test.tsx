@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useShell } from "../../../lib/store";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
@@ -61,38 +62,28 @@ describe("board keys", () => {
     expect(viewport(view.container)).toBe(before);
   });
 
-  it("moves the view with the arrows when nothing is selected", async () => {
+  it("moves the view with Ctrl and the arrows", async () => {
     const { view, board } = await open();
     const before = viewport(view.container);
-    await act(async () => fireEvent.keyDown(board, { key: "ArrowRight" }));
+    await act(async () => fireEvent.keyDown(board, { key: "ArrowRight", ctrlKey: true }));
     await waitFor(() => expect(viewport(view.container)).not.toBe(before));
   });
 
-  it("lists the board keys with ?, and closes them", async () => {
-    const { board } = await open();
-    await act(async () => fireEvent.keyDown(board, { key: "?" }));
-    const help = screen.getByRole("dialog", { name: "Board keys" });
-    expect(within(help).getByText("Right-drag, middle-drag or Space+drag")).toBeTruthy();
-    fireEvent.click(within(help).getByRole("button", { name: "Close the board keys" }));
-    expect(screen.queryByRole("dialog", { name: "Board keys" })).toBeNull();
-  });
-
-  it("gives the board keys the focus from the menu, and Escape on the board closes them first", async () => {
+  it("opens the sheet of all keys with ? and from the menu, the board's first, and keeps the selection", async () => {
     const { view, board } = await open();
     const sticky = () => view.container.querySelector('.react-flow__node[data-id="s1"]')!;
     fireEvent.click(sticky());
+    await act(async () => fireEvent.keyDown(board, { key: "?" }));
+    expect(useShell.getState()).toMatchObject({ shortcutsOpen: true, shortcutsHere: "board" });
+    act(() => useShell.getState().setShortcuts(false));
     const pane = view.container.querySelector<HTMLElement>(".react-flow__pane")!;
     fireEvent.pointerDown(pane, { button: 2, clientX: 100, clientY: 100 });
     fireEvent.contextMenu(pane, { button: 2, clientX: 100, clientY: 100 });
     const menu = await screen.findByRole("menu", { name: "Board menu" });
     await act(async () => fireEvent.click(within(menu).getByRole("menuitem", { name: /Board keys/ })));
-    const help = screen.getByRole("dialog", { name: "Board keys" });
-    await waitFor(() => expect(document.activeElement).toBe(help));
-    // Back on the board, Escape closes the list and leaves the selection.
-    board.focus();
-    await act(async () => fireEvent.keyDown(board, { key: "Escape" }));
-    expect(screen.queryByRole("dialog", { name: "Board keys" })).toBeNull();
+    expect(useShell.getState().shortcutsOpen).toBe(true);
     expect(sticky().classList.contains("selected")).toBe(true);
+    act(() => useShell.getState().setShortcuts(false));
   });
 
   it("brings a card made at the edge of the view into it", async () => {
@@ -144,14 +135,15 @@ describe("board keys", () => {
       expect(await screen.findByRole("menu", { name: "Board menu" })).toBeTruthy();
       await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
     };
-    // Windows: the drag's own menu comes once the button is up.
-    rightDrag();
-    fireEvent.contextMenu(pane, { button: 2, clientX: 180, clientY: 140 });
-    expect(screen.queryByRole("menu", { name: "Board menu" })).toBeNull();
-    await keysOpenTheMenu();
-    // macOS and Linux: it came with the press; the keys' menu comes later.
+    // The clock stands still: a menu this long after a drag is the keys', and a busy computer can take that long between two lines here.
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
+      // Windows: the drag's own menu comes once the button is up.
+      rightDrag();
+      fireEvent.contextMenu(pane, { button: 2, clientX: 180, clientY: 140 });
+      expect(screen.queryByRole("menu", { name: "Board menu" })).toBeNull();
+      await keysOpenTheMenu();
+      // macOS and Linux: it came with the press; the keys' menu comes later.
       rightDrag();
       vi.setSystemTime(Date.now() + 2_000);
       await keysOpenTheMenu();

@@ -36,6 +36,15 @@ const nextKey = (rows: readonly Row[]): string => `r${Math.max(0, ...rows.map(ke
 /** The entry with `media` worked out from its evidence. */
 const finished = (entry: StoryEntry): StoryEntry => ({ ...entry, media: entry.evidence.some(isMediaBlock) });
 
+/** The blocks that say something: a line of a list that was begun and left empty is not one. */
+export const said = (blocks: readonly string[]): string[] => blocks.filter((block) => block.trim() !== "" && !/^\s*(?:[-*+]|\d{1,9}[.)])(?:\s+\[[ xX]\])?\s*$/.test(block));
+
+/** The entry as it is made: without empty lines, and without spaces around its point and notes. */
+function asMade(entry: StoryEntry): StoryEntry {
+  const { point, notes, ...rest } = entry;
+  return finished({ ...rest, ...(point?.trim() ? { point: point.trim() } : {}), evidence: said(entry.evidence), ...(notes?.trim() ? { notes: notes.trim() } : {}) });
+}
+
 /** The rows of a draft, in order, none left out. */
 export function rowsOf(entries: readonly StoryEntry[]): Row[] {
   return entries.map((entry, i) => ({ key: `r${i + 1}`, entry: finished(entry), leftOut: false }));
@@ -61,19 +70,19 @@ export function leaveOut(rows: readonly Row[], index: number, out = true): Row[]
   return rows.map((row, i) => (i === index ? { ...row, leftOut: out } : row));
 }
 
-/** Rewrites fields of one row. A row that is not there changes nothing. */
+/** Rewrites fields of one row, as they are typed (a space at the end too, or the next word could not follow it). A row that is not there changes nothing. */
 export function edit(rows: readonly Row[], index: number, change: Change): Row[] {
   const row = rows[index];
   if (!row) return rows as Row[];
   const { point: _point, notes: _notes, layout: _layout, ...rest } = row.entry;
-  const point = change.point !== undefined ? change.point.trim() : (row.entry.point ?? "");
-  const notes = change.notes !== undefined ? change.notes.trim() : (row.entry.notes ?? "");
+  const point = change.point !== undefined ? change.point : (row.entry.point ?? "");
+  const notes = change.notes !== undefined ? change.notes : (row.entry.notes ?? "");
   const layout = change.layout !== undefined ? change.layout.trim() : (row.entry.layout ?? "");
   const entry: StoryEntry = {
     ...rest,
     title: change.title ?? row.entry.title,
     evidence: change.evidence ?? row.entry.evidence,
-    ...(point !== "" ? { point } : {}),
+    ...(point.trim() !== "" ? { point } : {}),
     ...(notes !== "" ? { notes } : {}),
     ...(layout !== "" ? { layout } : {}),
   };
@@ -82,7 +91,7 @@ export function edit(rows: readonly Row[], index: number, change: Change): Row[]
 
 /**
  * Joins a row and the one after it into the first: the first one's title and layout, its point (else the second's), both evidences, both
- * notes, and every source. It is left out only if both were. The last row has nothing after it.
+ * notes, and every source. Where both have a point, the second one goes over its own evidence, so no words leave the slide. It is left out only if both were. The last row has nothing after it.
  */
 export function merge(rows: readonly Row[], index: number): Row[] {
   const first = rows[index];
@@ -93,9 +102,10 @@ export function merge(rows: readonly Row[], index: number): Row[] {
   const point = a.point?.trim() ? a.point : b.point;
   const notes = [a.notes, b.notes].filter((text): text is string => typeof text === "string" && text.trim() !== "").join("\n\n");
   const { point: _point, notes: _notes, ...rest } = a;
+  const theirs = a.point?.trim() && b.point?.trim() ? [b.point.trim()] : [];
   const joined: StoryEntry = finished({
     ...rest,
-    evidence: [...a.evidence, ...b.evidence],
+    evidence: [...a.evidence, ...theirs, ...b.evidence],
     sources: [...a.sources, ...b.sources],
     ...(point?.trim() ? { point } : {}),
     ...(notes !== "" ? { notes } : {}),
@@ -119,7 +129,7 @@ export function split(rows: readonly Row[], index: number, at: number): Row[] {
 
 /** The entries that are made into slides: the rows that are not left out, in order. */
 export function entriesOf(rows: readonly Row[]): StoryEntry[] {
-  return rows.filter((row) => !row.leftOut).map((row) => finished(row.entry));
+  return rows.filter((row) => !row.leftOut).map((row) => asMade(row.entry));
 }
 
 /** How many slides will be made and how many rows are left out. */
@@ -128,45 +138,19 @@ export function tally(rows: readonly Row[]): { slides: number; leftOut: number }
   return { slides: rows.length - out, leftOut: out };
 }
 
-// ---- evidence as text
+// ---- text as evidence
 
-/** Evidence blocks as the text a person edits: list items one under the other, every other block apart by a blank line. */
-export function evidenceToText(blocks: readonly string[]): string {
-  let out = "";
-  let afterItem = false;
-  for (const block of blocks) {
-    const text = block.trimEnd();
-    if (text.trim() === "") continue;
-    const item = isItem(text);
-    if (out !== "") out += item && afterItem ? "\n" : "\n\n";
-    out += text;
-    afterItem = item;
-  }
-  return out;
-}
-
-interface Placed {
-  block: string;
-  /** Where in the text it begins. */
-  from: number;
-}
-
-/** The blocks of some text with where each begins: a list line is one, a fence or a block formula is one with its blank lines, anything else runs to a blank line. */
-function placed(text: string): Placed[] {
-  const blocks: Placed[] = [];
+/** The blocks of some text: a list line is one, a fence or a block formula is one with its blank lines, anything else runs to a blank line. */
+export function evidenceFromText(text: string): string[] {
+  const blocks: string[] = [];
   let current: string[] = [];
-  let start = 0;
-  let at = 0;
   let fence: string | null = null;
   let math = false;
   const flush = (): void => {
-    if (current.length > 0) blocks.push({ block: current.join("\n"), from: start });
+    if (current.length > 0) blocks.push(current.join("\n"));
     current = [];
   };
-  for (const raw of text.replace(/\r\n/g, "\n").split("\n")) {
-    const line = raw;
-    const here = at;
-    at += raw.length + 1;
+  for (const line of text.replace(/\r\n/g, "\n").split("\n")) {
     if (fence !== null) {
       current.push(line);
       const bar = fence;
@@ -187,7 +171,6 @@ function placed(text: string): Placed[] {
     const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (opening) {
       flush();
-      start = here;
       current.push(line);
       fence = opening;
       continue;
@@ -195,7 +178,6 @@ function placed(text: string): Placed[] {
     const trimmed = line.trim();
     if (trimmed.startsWith("$$")) {
       flush();
-      start = here;
       current.push(line);
       if (!(trimmed.length > 2 && trimmed.endsWith("$$"))) math = true;
       else flush();
@@ -207,22 +189,11 @@ function placed(text: string): Placed[] {
     }
     if (LIST_LINE.test(line)) {
       flush();
-      blocks.push({ block: line.trimEnd(), from: here });
+      blocks.push(line.trimEnd());
       continue;
     }
-    if (current.length === 0) start = here;
     current.push(line);
   }
   flush();
   return blocks;
-}
-
-/** Text the person edited, as evidence blocks. */
-export function evidenceFromText(text: string): string[] {
-  return placed(text).map((item) => item.block);
-}
-
-/** How many blocks of `text` begin before the place `offset` (a caret): the part of the evidence that stays when a slide is split there. */
-export function blocksBefore(text: string, offset: number): number {
-  return placed(text).filter((item) => item.from < offset).length;
 }

@@ -63,9 +63,9 @@ export const layoutCommands: Command[] = [
   },
   {
     id: "deck.apply-template",
-    label: "Apply a template…",
+    label: "Look like another deck…",
     icon: "palette",
-    enabled: keepsTemplates,
+    enabled: (_state, _ui, host) => host.templates !== undefined || host.decks !== undefined,
     run: ({ ui }) => ui.openDialog("template-apply"),
   },
 ];

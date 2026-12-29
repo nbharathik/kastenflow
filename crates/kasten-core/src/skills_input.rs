@@ -7,7 +7,10 @@ use serde_json::{Map, Value, json};
 
 use crate::error::{Error, Result};
 use crate::frontmatter::split;
-use crate::skills::{FORS, KINDS, MOST_BODY, STATUSES, Skill};
+use crate::skills::{FORS, KINDS, MOST_BODY, STATUSES, Skill, WHEN};
+
+/// The longest "When to use", in characters.
+const MOST_WHEN: usize = 300;
 
 /// A skill to save: a new one, or the one with this title.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +24,8 @@ pub struct SkillInput {
     /// `active` or `draft`; a new skill is active and an old one keeps its own when none is given.
     pub status: Option<String>,
     pub example: Option<String>,
+    /// When to use it, in one line; an old skill keeps its own when none is given.
+    pub when: Option<String>,
 }
 
 /// A skill's values, checked: every word is one the database knows.
@@ -32,6 +37,7 @@ pub struct CheckedSkill {
     pub for_: Option<Vec<String>>,
     pub status: Option<String>,
     pub example: Option<String>,
+    pub when: Option<String>,
     /// The text, with `\n` line ends and no blank lines around it.
     pub body: String,
 }
@@ -46,6 +52,33 @@ pub(crate) fn one_of(what: &str, value: &str, allowed: &[&str]) -> Result<String
         allowed.join(", "),
         value.trim()
     )))
+}
+
+/// "When to use" checked: one line, or none when it is blank.
+pub(crate) fn one_line(when: Option<&str>) -> Result<Option<String>> {
+    let line = when
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if line.chars().count() > MOST_WHEN {
+        return Err(Error::Invalid(format!(
+            "“{WHEN}” is one line of at most {MOST_WHEN} characters"
+        )));
+    }
+    Ok((!line.is_empty()).then_some(line))
+}
+
+/// The places named, each once; none when none is.
+pub(crate) fn places(list: &[String]) -> Result<Option<Vec<String>>> {
+    let mut for_: Vec<String> = Vec::new();
+    for place in list {
+        let place = one_of("For", place, &FORS)?;
+        if !for_.contains(&place) {
+            for_.push(place);
+        }
+    }
+    Ok((!for_.is_empty()).then_some(for_))
 }
 
 /// A page's text without its frontmatter, with `\n` line ends and no blank lines around it.
@@ -71,13 +104,7 @@ impl SkillInput {
                     .to_owned(),
             ));
         }
-        let mut for_: Vec<String> = Vec::new();
-        for place in self.for_.iter().flatten() {
-            let place = one_of("For", place, &FORS)?;
-            if !for_.contains(&place) {
-                for_.push(place);
-            }
-        }
+        let for_ = places(self.for_.as_deref().unwrap_or_default())?;
         let body = clean(&self.body);
         if body.is_empty() {
             return Err(Error::Invalid(
@@ -98,7 +125,7 @@ impl SkillInput {
                 .as_deref()
                 .map(|k| one_of("Kind", k, &KINDS))
                 .transpose()?,
-            for_: (!for_.is_empty()).then_some(for_),
+            for_,
             status: self
                 .status
                 .as_deref()
@@ -110,6 +137,7 @@ impl SkillInput {
                 .map(str::trim)
                 .filter(|e| !e.is_empty())
                 .map(str::to_owned),
+            when: one_line(self.when.as_deref())?,
             body,
         })
     }
@@ -137,6 +165,9 @@ impl CheckedSkill {
         if let Some(example) = &self.example {
             props.insert("Example".to_owned(), json!(example));
         }
+        if let Some(when) = &self.when {
+            props.insert(WHEN.to_owned(), json!(when));
+        }
         Ok(props)
     }
 
@@ -154,6 +185,9 @@ impl CheckedSkill {
         if let Some(example) = &self.example {
             props.insert("Example".to_owned(), json!(example));
         }
+        if let Some(when) = &self.when {
+            props.insert(WHEN.to_owned(), json!(when));
+        }
         props
     }
 
@@ -166,6 +200,7 @@ impl CheckedSkill {
                 "Kind" => skill.kind.as_ref().map(|k| json!(k)),
                 "For" => Some(json!(skill.for_)),
                 "Status" => skill.status.as_ref().map(|s| json!(s)),
+                WHEN => skill.when.as_ref().map(|w| json!(w)),
                 _ => skill.example.as_ref().map(|e| json!(e)),
             };
             now.as_ref() != Some(value)

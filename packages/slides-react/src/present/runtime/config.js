@@ -33,7 +33,8 @@ export function revealConfig(size, extra) {
     pause: true,
     overview: true,
     touch: true,
-    keyboard: true,
+    // The presentation hears its keys itself (chrome.js).
+    keyboard: false,
     fragments: true,
     navigationMode: "default",
     // A deck's own choices (`present.loop`, `present.autoAdvance`) come in through `extra`; a plain show stops at its last slide.

@@ -1,4 +1,4 @@
-/* Dialogs: a scrim that fades in, and a window that rises into it. */
+/* Dialogs: a scrim that fades in, and a window that rises into it. What is left of them as they close fades out (motion.ts). */
 .ks-scrim {
   position: fixed;
   inset: 0;
@@ -6,7 +6,10 @@
   display: grid;
   place-items: center;
   background: var(--ks-scrim);
-  animation: ks-fade var(--ks-base) var(--ks-ease) backwards;
+  transition: opacity var(--ks-base) var(--ks-ease);
+  @starting-style {
+    opacity: 0;
+  }
 }
 /* A dialog about what the slide looks like stands at the side, and lets go of the dimming while it shows (a transition previewing). */
 .ks-scrim.is-side {
@@ -25,7 +28,13 @@
   border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-pop);
   padding: 20px;
-  animation: ks-rise var(--ks-base) var(--ks-ease) backwards;
+  transition:
+    translate var(--ks-base) var(--ks-ease),
+    scale var(--ks-base) var(--ks-ease);
+  @starting-style {
+    translate: 0 var(--ks-rise);
+    scale: var(--ks-pop-from);
+  }
 }
 .ks-dialog-title {
   margin: 0 0 12px;
@@ -42,32 +51,4 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
-}
-@keyframes ks-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes ks-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-:root[data-motion="off"] .ks-scrim,
-:root[data-motion="off"] .ks-dialog {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="on"]) .ks-scrim,
-  :root:not([data-motion="on"]) .ks-dialog {
-    animation: none;
-  }
 }

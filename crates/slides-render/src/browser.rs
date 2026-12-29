@@ -36,7 +36,7 @@ const PLAYWRIGHT_PROGRAMS: [&str; 6] = [
 pub struct Search {
     /// The settings that are set, as (name, value), in the order they are tried.
     pub variables: Vec<(String, PathBuf)>,
-    /// The folders of `PATH`.
+    /// The folders of `PATH`, by their full paths.
     pub path: Vec<PathBuf>,
     /// Folders that hold Playwright's `chromium-<revision>` folders.
     pub playwright: Vec<PathBuf>,
@@ -76,8 +76,14 @@ impl Search {
             .iter()
             .filter_map(|name| value(name).map(|v| ((*name).to_owned(), PathBuf::from(v))))
             .collect();
+        // An entry that is empty or relative means the folder the program happens to run in: a file there is not one
+        // the person installed.
         let path = value("PATH")
-            .map(|p| std::env::split_paths(&p).collect())
+            .map(|p| {
+                std::env::split_paths(&p)
+                    .filter(|p| p.is_absolute())
+                    .collect()
+            })
             .unwrap_or_default();
         let home = value("HOME")
             .or_else(|| value("USERPROFILE"))
@@ -191,6 +197,11 @@ impl Search {
 /// The browser this machine has: what a render will be drawn with.
 pub fn find_browser() -> Result<PathBuf> {
     Search::from_environment().find()
+}
+
+/// The program called `name` in the folders of `PATH`, by its full path.
+pub fn find_program(name: &str) -> Option<PathBuf> {
+    Search::from_environment().on_path(name)
 }
 
 #[cfg(test)]

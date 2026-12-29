@@ -109,7 +109,7 @@ describe("the dock's chip follows every kind of tab", () => {
     await goTo(page("library/notes.md"));
     await expect.poll(chips).toEqual(["Notes"]);
     // A view that is none of these leaves the chip alone.
-    await goTo({ view: "settings" });
+    await goTo({ view: "tags" });
     await act(async () => {});
     expect(chips()).toEqual(["Notes"]);
   });

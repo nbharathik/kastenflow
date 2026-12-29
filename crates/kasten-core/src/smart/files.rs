@@ -223,6 +223,7 @@ pub(crate) fn listing(vault: &Vault, page: &str) -> Result<SmartListing> {
         Ok(manifest) => {
             if let Some(manifest) = &manifest {
                 problems.extend(manifest.validate());
+                problems.extend(super::settings::values_problem(vault, page, manifest));
             }
             manifest
         }

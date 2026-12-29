@@ -26,7 +26,7 @@ function Pinned({ scope, paths }: { scope: PinScope; paths: string[] }) {
   const shown = paths.map((path) => collectionAt(list, path)).filter((c): c is Collection => c !== undefined && !c.problem);
   if (shown.length === 0) return null;
   return (
-    <DashCard title="Collections" icon="filter" count={shown.length}>
+    <DashCard title="Collections" icon="bookmark" count={shown.length}>
       <ul className="space-y-1" aria-label="Pinned collections">
         {shown.map((collection) => (
           <li key={collection.path}>
@@ -43,7 +43,7 @@ function PinnedCard({ collection, scope }: { collection: Collection; scope: PinS
   const first = run?.notes.slice(0, 3) ?? [];
   return (
     <div className="flex items-start gap-1 rounded hover:bg-hover">
-      <button type="button" onClick={() => openCollection(collection.path)} className="min-w-0 flex-1 rounded px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+      <button type="button" onClick={() => openCollection(collection.path)} className="min-w-0 flex-1 rounded px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <span className="flex items-center gap-2 text-14 font-medium">
           <IconOrEmoji icon={collectionIcon(collection.icon)} />
           <span className="truncate">{collection.name}</span>

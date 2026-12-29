@@ -1,5 +1,5 @@
-//! Project setups: a way of starting a project (Research, Writing,
-//! Presentation) as a few pages, a whiteboard and sometimes a deck, added to a
+//! Project setups: a way of starting a project (Research, Paper,
+//! Talk, Course, Experiment, Trip) as a few pages, a whiteboard and sometimes a deck, added to a
 //! new project or to one that exists. Each setup is a folder in
 //! `defaults/setups/` laid out as it lands in the project's folder, with a
 //! `setup.json` (icon, name, summary, the page to open, the properties the
@@ -8,7 +8,8 @@
 //! `{{slug}}` (its folder), `{{date}}`, `{{id:name}}` (a fresh id, the same
 //! wherever the name recurs) and `{{id8:name}}` (eight characters of it, for a
 //! deck's id). Applying is one commit that undo takes back; a file that is
-//! there already is never touched; an agent cannot apply one. What an apply
+//! there already is never touched; an agent starts only a project it is making
+//! from one, never adds one to a project that is there. What an apply
 //! would do is worked out in `setup_plan`. Setups a person saved from a
 //! project (`saved:<slug>`, kept in `templates/setups/`) are read by
 //! `setup_saved` into the same shape and applied the same way.
@@ -19,7 +20,7 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::setup_plan::{add_props, fill, plan_setup};
+use super::setup_plan::{EXTS, add_props, fill, plan_setup};
 use super::{Change, Kasten};
 use crate::atomic::create_atomic;
 use crate::error::{Error, Result};
@@ -44,7 +45,7 @@ macro_rules! setup {
 }
 
 /// In the order they are offered; each one's files sorted by path.
-pub(super) const SETUPS: [Setup; 3] = [
+pub(super) const SETUPS: [Setup; 6] = [
     setup!("research":
         "boards/literature-map.canvas", "pages/literature-review.md",
         "pages/research-questions.md", "vault/tags/experiment.yaml", "vault/tags/reading.yaml",
@@ -55,6 +56,11 @@ pub(super) const SETUPS: [Setup; 3] = [
     setup!("presentation":
         "boards/storyboard.canvas", "decks/talk.deck", "pages/talk-notes.md",
     ),
+    setup!("course": "pages/assignments.md", "pages/course-plan.md", "pages/questions.md"),
+    setup!("experiment":
+        "pages/log.md", "pages/protocol.md", "pages/results.md", "vault/tags/experiment.yaml",
+    ),
+    setup!("trip": "pages/bookings.md", "pages/days.md", "pages/packing-list.md"),
 ];
 
 /// Where a file of a setup goes outside the project's folder.
@@ -236,7 +242,7 @@ impl Kasten {
                         &NewNote {
                             kind: Kind::Project,
                             title: planned.title.clone(),
-                            date: now.rfc3339()[..10].to_owned(),
+                            date: now.day(),
                             project: None,
                             parent: None,
                             template: None,
@@ -261,7 +267,7 @@ impl Kasten {
                         continue;
                     }
                     let text = fill(raw, path, &planned, &mut ids, now);
-                    let file = vault.file_of(path, &[".md", ".yaml", ".canvas", ".deck"])?;
+                    let file = vault.file_of(path, &EXTS)?;
                     if let Some(dir) = file.parent() {
                         fs::create_dir_all(dir)?;
                     }

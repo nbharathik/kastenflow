@@ -4,6 +4,7 @@
 
 import { useState, type DragEvent } from "react";
 
+import { droppedAt } from "../../../../lib/drop";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { ORDER_TYPE, type RowTools } from "./row-tools";
 
@@ -27,10 +28,12 @@ export function useOrderDrop(note: NoteMeta, tools: RowTools) {
     },
     onDrop(event: DragEvent<HTMLElement>) {
       setMark(null);
-      const dragged = event.dataTransfer.getData(ORDER_TYPE);
-      if (!dragged) return;
+      const dragged = event.dataTransfer.getData(ORDER_TYPE).split("\n").filter(Boolean);
+      if (!dragged[0]) return;
       event.preventDefault();
-      tools.dropRow(dragged, note, after(event));
+      // It slides to its place from where it was let go.
+      droppedAt(dragged[0], { y: event.clientY - event.currentTarget.getBoundingClientRect().height / 2 });
+      tools.dropRows(dragged, note.path, after(event));
     },
   };
   return { mark, handlers };

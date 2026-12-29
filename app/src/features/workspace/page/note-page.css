@@ -2,13 +2,6 @@
    sub-pages and backlinks below, and the Markdown file's bar. The right
    panel has its own styles (features/panel). */
 
-.kasten-note-message {
-  padding: 96px 24px;
-  color: var(--notion-text-3);
-  font-size: var(--text-14);
-  text-align: center;
-}
-
 .kasten-note-banner {
   position: sticky;
   top: 0;
@@ -61,6 +54,12 @@
   cursor: text;
 }
 
+/* The room of a project's tabs while their code loads, so the title does not move. */
+.kasten-project-tabs-wait {
+  height: 40px;
+  border-bottom: 1px solid var(--color-line);
+}
+
 /* A page that is shorter than its pane keeps its footer at the bottom of the
    pane: the body takes what the header leaves, and the footer takes the
    space left over by its auto margin. A longer page scrolls, with the
@@ -91,21 +90,110 @@
   }
 }
 
-/* Below the page: quiet toggles (PageFooter), closed until asked. */
+/* Below the page (PageFooter): sub-pages, then one quiet line, closed until asked. */
 .kasten-page-footer {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 8px;
   padding: 14px 0 48px;
-  border-top: 1px solid var(--notion-line-soft);
   font-family: var(--notion-font);
+  font-size: var(--text-13);
 
   & .ui-disclosure-body {
     display: flex;
     flex-direction: column;
     padding: 2px 0 10px 14px;
   }
+}
+
+/* The same rows as a page link alone on its line has (styles/mentions.css). */
+.kasten-footer-subpages {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px 10px;
+
+  & .kasten-footer-link {
+    min-height: max(30px, var(--row-nav));
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  & .kasten-footer-link-title {
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  & .kasten-new-subpage .kasten-footer-link-title {
+    color: var(--notion-text-3);
+    font-weight: 400;
+  }
+
+  & .kasten-new-subpage:is(:hover, :focus-visible) .kasten-footer-link-title {
+    color: var(--notion-text-2);
+  }
+}
+
+/* A row that is dragged lands at the line beside another. */
+.kasten-footer-order > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+
+  &[data-land]::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--notion-blue);
+    content: "";
+    pointer-events: none;
+  }
+
+  &[data-land="before"]::after {
+    top: -1px;
+  }
+
+  &[data-land="after"]::after {
+    bottom: -1px;
+  }
+}
+
+/* The row while a title is typed in it: the field stands where the words stood. */
+.kasten-footer-subpages .kasten-new-subpage.is-typing {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  background: var(--notion-hover);
+
+  & svg {
+    flex: none;
+  }
+
+  & input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--notion-text);
+    font-size: 0.9375rem;
+    font-weight: 500;
+
+    &::placeholder {
+      color: var(--notion-text-3);
+      font-weight: 400;
+    }
+  }
+}
+
+.kasten-footer-head {
+  padding: 4px 8px 2px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  font-weight: 500;
 }
 
 .kasten-footer-link {
@@ -125,7 +213,12 @@
 .kasten-footer-link-title {
   overflow: hidden;
   color: var(--notion-text);
-  font-size: var(--text-14);
+
+  & svg {
+    display: inline-block;
+    vertical-align: -0.15em;
+  }
+  font-size: var(--text-13);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -189,20 +282,19 @@
   --page-width: 100%;
   --page-gutter: 18px;
   height: auto;
-  font-size: calc(var(--page-font-size, 1rem) - 1px);
+  font-size: calc(var(--page-font-size, 0.9375rem) - 1px);
 }
 
 .kasten-page.is-compact .kasten-page-main {
   overflow: visible;
 }
 
-.kasten-page.is-compact .kasten-page-cover,
-.kasten-page.is-compact .kasten-page-cover-actions {
+.kasten-page.is-compact .kasten-page-cover {
   display: none;
 }
 
 .kasten-page.is-compact .kasten-page-title {
-  font-size: var(--text-24);
+  font-size: 1.5em;
 }
 
 .kasten-page.is-compact .kasten-page-icon {
@@ -262,5 +354,43 @@
     &:hover {
       background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     }
+  }
+}
+
+/* Its place beside the page, without a box of its own (PanelRoom); here and not with the panel, whose styles come with its code. Closed, the page has the room at once and the panel slides out over it. */
+.kasten-panel-room {
+  display: contents;
+}
+.kasten-page[data-gliding] {
+  position: relative;
+}
+.kasten-panel-room[data-state="closing"] > * {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* The room of a part beside the page whose code is still on its way (page-parts.tsx). */
+.kasten-panel-place,
+.kasten-comments-place {
+  flex: none;
+  box-sizing: border-box;
+}
+
+.kasten-panel-place {
+  border-left: 1px solid var(--notion-line-soft);
+  background: var(--notion-bg);
+}
+
+.kasten-comments-place {
+  width: 17rem;
+  border-left: 1px solid var(--notion-line-soft);
+}
+
+@container pane (max-width: 760px) {
+  .kasten-comments-place {
+    display: none;
   }
 }

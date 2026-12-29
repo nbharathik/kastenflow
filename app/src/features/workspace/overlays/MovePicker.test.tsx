@@ -85,6 +85,16 @@ describe("Move to", () => {
     expect(names).toEqual([expect.stringContaining("New project “rec”")]);
   });
 
+  it("is ready for Enter on the first place the page can go, and never makes a project by itself", async () => {
+    render(<MovePicker path="library/soups.md" />);
+    expect(option(/^Demo project/).getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    render(<MovePicker path="library/stews.md" />);
+    type("recipes");
+    await act(async () => fireEvent.keyDown(within(picker()).getByRole("textbox"), { key: "Enter" }));
+    expect(useWorkspace.getState().notes.filter((n) => n.kind === "project")).toHaveLength(1);
+  });
+
   it("closes on Escape without moving anything", () => {
     useShell.getState().setMoving("library/soups.md");
     render(<MovePicker path="library/soups.md" />);

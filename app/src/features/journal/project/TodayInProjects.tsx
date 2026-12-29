@@ -2,7 +2,7 @@
 // as chips under it. Computed from the index each time it shows; nothing is
 // written into the person's day. Its own chunk, fetched with the first vault day.
 
-import "./project-journal.css";
+import "./today-projects.css";
 
 import { useEffect, useState } from "react";
 

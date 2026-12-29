@@ -70,6 +70,7 @@ pub(super) fn named(op: &AgentOp) -> Vec<&str> {
             paths.extend(parent.as_deref());
         }
         AgentOp::AddToBoard { notes, .. } => paths.extend(notes.iter().map(String::as_str)),
+        AgentOp::MergeNotes { from, .. } => paths.extend(from.iter().map(String::as_str)),
         _ => {}
     }
     paths.retain(|p| !p.starts_with(crate::batch::refs::PREFIX));

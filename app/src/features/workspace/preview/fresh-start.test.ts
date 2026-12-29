@@ -16,7 +16,13 @@ describe("the preview's fresh start", () => {
   });
 
   it("leaves a preview on the new samples alone", () => {
-    const s = storage({ "kasten.preview-vault.2": "{}", "kasten.layout": "{}" });
+    const s = storage({ "kasten.preview-vault.3": "{}", "kasten.layout": "{}" });
+    expect(freshStart(s)).toBe(false);
+    expect(s.map.size).toBe(2);
+  });
+
+  it("keeps what somebody may have written in the preview before this one", () => {
+    const s = storage({ "kasten.preview-vault": "{}", "kasten.preview-vault.2": "{}" });
     expect(freshStart(s)).toBe(false);
     expect(s.map.size).toBe(2);
   });

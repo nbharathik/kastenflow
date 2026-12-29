@@ -280,6 +280,7 @@ fn a_replacement_cannot_turn_text_into_frontmatter_or_break_code() {
         )
         .unwrap_err();
     assert!(err.to_string().contains("backtick"), "{err}");
+    assert!(err.to_string().contains("“Top”"), "names the page: {err}");
     assert_eq!(bytes(&t, "library/top.md"), before);
     assert_eq!(commits(&k), log);
 }

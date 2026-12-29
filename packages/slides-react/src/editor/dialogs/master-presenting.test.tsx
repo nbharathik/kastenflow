@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SHOW_KEYS } from "../../present/runtime/chrome.js";
+import { SHOW_KEYS } from "../../present/runtime/keys.js";
 import { runCommand } from "../commands/index.ts";
 import { MenuBar } from "../menus/MenuBar.tsx";
 import { bar, click, row } from "../menus/testing.ts";
@@ -109,8 +109,9 @@ describe("Presenting keys", () => {
     const kit = await mountDialogs({ dialog: null });
     act(() => void (kit.ui.actions = { present: vi.fn() }));
     render(<SlideshowButton session={kit.session} ui={kit.ui} />);
-    click(screen.getByRole("button", { name: "Slideshow options" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Keys while presenting…" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
+    click(screen.getByRole("menuitem", { name: "Options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Keys while presenting…" }));
     expect(kit.ui.state.dialog).toBe("presenting");
     const card = await screen.findByRole("dialog", { name: "Presenting" });
     expect(within(card).getByRole("region", { name: "Starting" }).textContent).toContain("Present from the beginning");

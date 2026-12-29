@@ -26,11 +26,22 @@ pub const FILES: &[(&str, &str)] = &[
     kit_file!("kit-visual.css"),
     kit_file!("kit.js"),
     // Not loaded by a page: the app adds it, first, to every page it serves (`closing`).
-    kit_file!("lib/closed.js"),
+    // Its three files are served as one, so that no request of the page can come between them.
+    (
+        "lib/closed.js",
+        concat!(
+            include_str!("../../../src/smart-kit/lib/closed.js"),
+            include_str!("../../../src/smart-kit/lib/closed-html.js"),
+            include_str!("../../../src/smart-kit/lib/closed-tools.js"),
+        ),
+    ),
+    kit_file!("lib/closed-html.js"),
+    kit_file!("lib/closed-tools.js"),
     kit_file!("lib/dom.js"),
     kit_file!("lib/dates.js"),
     kit_file!("lib/format.js"),
     kit_file!("lib/keys.js"),
+    kit_file!("lib/ui.js"),
     kit_file!("components/countdown.js"),
     kit_file!("components/gallery.js"),
     kit_file!("components/table.js"),

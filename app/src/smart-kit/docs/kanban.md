@@ -9,6 +9,7 @@ Data: `[{ title, status, note?, tags?, id? }]`
 - A card with an `id` opens its note (or calls `onSelect(item, index)`).
 - Give `onMove(item, status)` and each card gets a "Move X to" menu; the kit does not change the note, the page decides (for example `kasten.update({ id: item.id, props: { status } })`).
 - Options: `label`, `empty`.
+- With `onMove` a card can also be dragged to another column. `limit`: cards a column shows before a "Show all" button.
 
 ## Example
 

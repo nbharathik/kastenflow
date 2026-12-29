@@ -2,9 +2,10 @@
 // menu and from the palette.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { usePlugins } from "../../../plugins/registry";
+import { fetchPutOff } from "../../../lib/later";
 import { TopBar } from "../../../shell/TopBar";
 import { COMMANDS } from "../../workspace/overlays/commands";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -15,6 +16,8 @@ const PATH = "library/talk.md";
 const said = () => useWorkspace.getState().toasts.map((t) => t.text).join(" ");
 const run = (id: string) => COMMANDS.find((c) => c.id === id)!.run();
 
+// Fetched with the first page, a moment after the window.
+beforeAll(fetchPutOff);
 beforeEach(async () => {
   localStorage.clear();
   // The smart layout row is offered once smart pages are on (they start off).
@@ -30,24 +33,25 @@ afterEach(() => {
 
 describe("the page menu", () => {
   const menu = () => {
-    render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} first />);
+    render(<TopBar pane={useWorkspace.getState().layout.panes[0]!} />);
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
     return screen.getByRole("menu", { name: "Page options" });
   };
 
   /** Opens the submenu `name` of the page menu. */
-  const sub = (name: string) => {
+  const sub = async (name: string) => {
     menu();
-    fireEvent.click(screen.getByRole("menuitem", { name }));
+    // The entries come a moment after the menu, the first time.
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
     return screen.getByRole("menu", { name });
   };
 
-  it("offers to present the page and make a deck of its sections under Present & export, and the smart layout under View", () => {
-    const present = sub("Present & export");
+  it("offers to present the page and make a deck of its sections under Present & export, and the smart layout under View", async () => {
+    const present = await sub("Present & export");
     expect(within(present).getByRole("menuitem", { name: "Present this page" })).toBeTruthy();
     expect(within(present).getByRole("menuitem", { name: "Turn sections into a deck" })).toBeTruthy();
     cleanup();
-    const view = sub("View");
+    const view = await sub("View");
     const layout = within(view).getByRole("menuitemcheckbox", { name: "Sections layout" });
     expect(layout.getAttribute("aria-checked")).toBe("false");
     // A smart page has its own row, with the same words nowhere else.
@@ -59,8 +63,8 @@ describe("the page menu", () => {
     expect(at("Smart layout")).toBeLessThan(at("Fold all sections"));
   });
 
-  it("says how to make slides when the page is not open to present (nothing to show)", () => {
-    const options = sub("Present & export");
+  it("says how to make slides when the page is not open to present (nothing to show)", async () => {
+    const options = await sub("Present & export");
     fireEvent.click(within(options).getByRole("menuitem", { name: "Present this page" }));
     expect(said()).toContain("Nothing to present yet");
   });

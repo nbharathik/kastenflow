@@ -1,6 +1,6 @@
 // Saved collections through Tauri commands, each a one-to-one wrapper over a
 // kasten-core op (app/src-tauri/src/commands/collections.rs), and the calls
-// about a page that is already saved (app/src-tauri/src/clip.rs).
+// about a page that is already saved (app/src-tauri/src/clip).
 
 import { invoke } from "@tauri-apps/api/core";
 

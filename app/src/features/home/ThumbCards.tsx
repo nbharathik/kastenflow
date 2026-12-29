@@ -4,7 +4,7 @@
 // package), so these two load apart from the other cards.
 
 import { useBoards } from "../boards/store";
-import { DashCard } from "../dashboard/DashCard";
+import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { MiniList, SeeAll } from "../dashboard/Minis";
 import { BoardMini, DeckMini } from "../dashboard/NoteTiles";
 import { useDecks } from "../slides/store";
@@ -17,10 +17,11 @@ export function ThumbCard({ id }: { id: "boards" | "decks" }) {
 /** The four newest whiteboards, a small sketch and a line each; "Show all" for the rest. */
 function Boards() {
   const boards = useBoards((s) => s.list);
-  if (boards.length === 0) return null;
+  const loaded = useBoards((s) => s.loaded);
+  if (!loaded && boards.length === 0) return null;
   return (
     <DashCard title="Whiteboards" icon="board" count={boards.length} actions={<SeeAll label="All whiteboards" run={() => useWorkspace.getState().go({ view: "boards" })} />}>
-      <MiniList items={boards} memory="boards:home" row={(board) => <BoardMini board={board} />} />
+      {boards.length === 0 ? <DashEmpty>No whiteboards yet. The latest ones show here.</DashEmpty> : <MiniList items={boards} memory="boards:home" row={(board) => <BoardMini board={board} />} />}
     </DashCard>
   );
 }
@@ -28,10 +29,11 @@ function Boards() {
 /** The four newest decks, each with its first slide small; "Show all" for the rest. */
 function Decks() {
   const decks = useDecks((s) => s.list);
-  if (decks.length === 0) return null;
+  const loaded = useDecks((s) => s.loaded);
+  if (!loaded && decks.length === 0) return null;
   return (
     <DashCard title="Decks" icon="present" count={decks.length} actions={<SeeAll label="All decks" run={() => useWorkspace.getState().go({ view: "slides" })} />}>
-      <MiniList items={decks} memory="decks:home" row={(deck) => <DeckMini deck={deck} />} />
+      {decks.length === 0 ? <DashEmpty>No decks yet. The latest ones show here.</DashEmpty> : <MiniList items={decks} memory="decks:home" row={(deck) => <DeckMini deck={deck} />} />}
     </DashCard>
   );
 }

@@ -83,13 +83,15 @@ pub(super) fn slide_id(deck: &Deck, given: &Value) -> Result<String, ToolError> 
 fn counts(deck: &Deck, store: &mut dyn Store) -> lint::Report {
     let refs = store.references();
     let measures = lint::estimate::measures_with(deck, refs.as_ref());
-    lint::lint_deck_with(
+    let mut report = lint::lint_deck_with(
         deck,
         &Options {
             measures: Some(&measures),
             refs: refs.as_ref(),
         },
-    )
+    );
+    super::missing::add_to(&mut report, deck, store);
+    report
 }
 
 /// The report with the text laid out by the store's browser, when it has one, else estimated. True when measured.
@@ -98,13 +100,14 @@ fn measured_counts(deck: &Deck, store: &mut dyn Store) -> (lint::Report, bool) {
         return (counts(deck, store), false);
     };
     let refs = store.references();
-    let report = lint::lint_deck_with(
+    let mut report = lint::lint_deck_with(
         deck,
         &Options {
             measures: Some(&measures),
             refs: refs.as_ref(),
         },
     );
+    super::missing::add_to(&mut report, deck, store);
     (report, true)
 }
 
@@ -122,6 +125,7 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         text.hash,
         lint::summary(&report),
     )];
+    let pages = super::talk_pages::standing_of(store, &deck);
     let mut slides = Vec::new();
     for (i, slide) in deck.slides.iter().enumerate() {
         let (e, w, n) = [Severity::Error, Severity::Warning, Severity::Info]
@@ -137,11 +141,21 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         if slide.steps > 0 {
             notes.push(format!("{} steps", slide.steps));
         }
+        let animations = super::animation_facts::in_slide(slide).len();
+        if animations > 0 {
+            notes.push(format!(
+                "{animations} animation{}",
+                if animations == 1 { "" } else { "s" }
+            ));
+        }
         if slide.hidden {
             notes.push("hidden".to_owned());
         }
         if slide.backup {
             notes.push("backup".to_owned());
+        }
+        if let Some(older) = pages.notes.get(&slide.id) {
+            notes.push((*older).to_owned());
         }
         for (count, word) in [(e, "error"), (w, "warning"), (n, "info")] {
             if count > 0 {
@@ -161,7 +175,14 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
             if notes.is_empty() { "" } else { "  " },
             notes.join(", ")
         ));
-        slides.push(json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n }));
+        let mut row = json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n });
+        if let Some(older) = pages.notes.get(&slide.id) {
+            row["page"] = json!(older);
+        }
+        if animations > 0 {
+            row["animations"] = json!(animations);
+        }
+        slides.push(row);
     }
     // Slides put aside are not in the flow, so they have no number; the ids are what set_slide_flags takes to bring them back.
     let mut aside = Vec::new();
@@ -173,6 +194,7 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
             entry.slide.id, title
         ));
     }
+    lines.extend(pages.lines);
     // What the last session left for this one (deck_script resume_set): read it first and carry on in the same design.
     let resume = super::scripts::resume_of(store, &name);
     if let Some(note) = &resume {
@@ -182,6 +204,9 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         ));
     }
     let mut data = json!({ "deck": name, "title": deck.title, "theme": deck.theme.name, "size": { "w": deck.size.w, "h": deck.size.h }, "hash": text.hash, "slides": slides, "archived": aside });
+    if !pages.data.is_empty() {
+        data["pages"] = json!(pages.data);
+    }
     if let Some(note) = resume {
         data["resume"] = json!(note);
     }
@@ -201,13 +226,19 @@ pub fn get_slide(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Tool
         .ok_or_else(|| ToolError::new("That slide is not in the deck."))?;
     let report = counts(&deck, store);
     let issues: Vec<&lint::Issue> = report.of_slide(&id).collect();
-    Ok(ToolOutput::json(json!({
+    let mut out = json!({
         "deck": name,
         "hash": text.hash,
         "position": deck.index_of(&id).map_or(0, |i| i + 1),
         "slide": slide,
         "lint": issues,
-    })))
+    });
+    // A picture that is an animation is told for what it is, with its program.
+    let animations = super::animation_facts::told_of(store, slide);
+    if !animations.is_empty() {
+        out["animations"] = json!(animations);
+    }
+    Ok(ToolOutput::json(out))
 }
 
 pub fn get_outline(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {

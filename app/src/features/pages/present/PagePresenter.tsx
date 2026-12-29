@@ -5,8 +5,10 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { fillScreen } from "../../../lib/fullscreen";
 import { presentAction } from "../../../lib/present-keys";
 import { Icon } from "../../../ui/Icon";
-import { endPresenting, stepPresenting } from "../editor/sections/registry";
+import { presentingIn } from "../editor/sections/presenting";
+import { endPresenting, presentAgain, stepPresenting } from "../editor/sections/registry";
 import { usePresenting } from "./use-presenting";
+import { Said } from "../../../ui/Said";
 
 /** What a click, or a key, is meant for rather than for the slide: controls,
  * links, and the live blocks (a whiteboard, a deck, a database) that take clicks themselves. */
@@ -17,6 +19,29 @@ const TYPING = "input, textarea, select, [contenteditable='true'], [role='dialog
 /** How long the progress stays after a slide changes. */
 const SHOWN_MS = 1800;
 
+/** A talk that was left for another tab, or for a link in a slide, goes on where it was when the person comes back within this time. */
+const COMES_BACK_MS = 10 * 60_000;
+const left = new Map<string, { index: number; at: number }>();
+
+/** Keeps where the talk of the page at `place` (its tab and its page) was when the page goes from view, and goes on there when it is back. */
+function useGoesOn(root: RefObject<HTMLElement | null>, place: string | null, index: number | null): void {
+  const last = useRef(index);
+  last.current = index;
+  useEffect(() => {
+    if (place === null) return;
+    const was = left.get(place);
+    const stop = was && root.current && Date.now() - was.at < COMES_BACK_MS ? presentAgain(root.current, was.index) : undefined;
+    return () => {
+      stop?.();
+      if (last.current !== null) left.set(place, { index: last.current, at: Date.now() });
+    };
+  }, [root, place]);
+  // It goes on, or another talk began: what was kept is used up.
+  useEffect(() => {
+    if (place !== null && index !== null) left.delete(place);
+  }, [place, index]);
+}
+
 /**
  * A page being presented: the page itself takes the window (its editor shows
  * one section at a time, read-only; `is-presenting` on the page frame does the
@@ -24,18 +49,27 @@ const SHOWN_MS = 1800;
  * A click on a slide goes on to the next. A small "3 / 7" shows for a moment
  * after each move. Ending gives the screen back and the page its place.
  */
-export function PagePresenter({ root, scroller }: { root: RefObject<HTMLElement | null>; scroller: () => HTMLElement | null }) {
+export function PagePresenter({ root, scroller, place: at = null }: { root: RefObject<HTMLElement | null>; scroller: () => HTMLElement | null; place?: string | null }) {
   const info = usePresenting(root);
+  useGoesOn(root, at, info?.index ?? null);
   // The editor presenting, which the keys and buttons ask to move on or to end.
   const editor = info?.dom ?? null;
   const [shown, setShown] = useState(false);
-  // Held for the cleanup, which must run once the page is drawn as it was.
+
+  // Where the reader is, from the scroll itself: by the time a talk is known of, the page is one slide long and has lost it.
   const place = useRef(0);
+  useEffect(() => {
+    const pane = scroller();
+    const onScroll = () => {
+      if (pane && !presentingIn(root.current)) place.current = pane.scrollTop;
+    };
+    pane?.addEventListener("scroll", onScroll, { passive: true });
+    return () => pane?.removeEventListener("scroll", onScroll);
+  }, [root, scroller]);
 
   // The screen while presenting, and the page's own place given back at the end.
   useEffect(() => {
     if (!editor) return;
-    place.current = scroller()?.scrollTop ?? 0;
     root.current?.focus({ preventScroll: true });
     let over = false;
     let giveBack: (() => void) | null = null;
@@ -101,9 +135,9 @@ export function PagePresenter({ root, scroller }: { root: RefObject<HTMLElement 
       <button type="button" className="ui-icon-btn" aria-label="Previous slide" title="Previous (←)" disabled={info.index === 0} onClick={() => stepPresenting(editor, "previous")}>
         <Icon name="chevron-left" />
       </button>
-      <span className="kasten-present-where" role="status" aria-live="polite">
+      <Said about="slide" className="kasten-present-where">
         {info.index + 1} / {info.count}
-      </span>
+      </Said>
       <button type="button" className="ui-icon-btn" aria-label="Next slide" title="Next (→ or Space)" disabled={info.index >= info.count - 1} onClick={() => stepPresenting(editor, "next")}>
         <Icon name="chevron" />
       </button>

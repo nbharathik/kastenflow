@@ -7,6 +7,7 @@ Data: `[{ src, title?, caption?, alt?, id? }]`. `src` is a picture inside the pa
 - An item with an `id` is a button that opens that note (`kasten.open(id)`); pass `onSelect(item, index)` to do something else. Arrow keys, Home and End move between the buttons (one tab stop).
 - A picture with no `src` shows a plain placeholder. `alt` defaults to the title.
 - Options: `columns` (fixed column count), `label`, `empty`, `onSelect`.
+- `limit`: pictures shown before a "Show all" button.
 
 ## Example
 

@@ -4,8 +4,10 @@
 // nodes inside a section that is laid out stay put inside it.
 
 import type { BoardChange, BoardNode } from "../../../../lib/vault/types";
+import { inRows } from "./by-keys";
 import { GAP, PAD, bounds, bottom, holds, rectOf, right, sectionAround, shownRect, type Rect } from "./geometry";
 import { carried } from "./sections";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export type Alignment = "left" | "centre" | "right" | "top" | "middle" | "bottom";
 export type Axis = "horizontal" | "vertical";
@@ -91,7 +93,8 @@ export function tidy(all: readonly BoardNode[], selected: readonly BoardNode[]):
   const items = topLevel(selected);
   const box = bounds(items.map(shownRect));
   if (!box || items.length < 2) return [];
-  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+  // A row put down by hand is never quite level: it is read as one all the same.
+  const sorted = inRows(items);
   const columns = Math.ceil(Math.sqrt(sorted.length));
   const moves: Moves = new Map();
   let top = box.y;
@@ -114,7 +117,7 @@ export const UNTAGGED = "Untagged";
  * each card in its tag's column (the core's `Layout::ClusterByTag`); cards
  * without tags go in "Untagged", last. Only cards for notes take part. */
 export function clusterByTag(selected: readonly BoardNode[], tagsOf: (path: string) => readonly string[]): BoardChange[] {
-  const cards = selected.filter((n) => n.kind === "file" && n.file?.endsWith(".md"));
+  const cards = selected.filter((n) => n.kind === "file" && isPagePath(n.file ?? ""));
   const box = bounds(cards.map(shownRect));
   if (!box) return [];
   const columns: [string, BoardNode[]][] = [];

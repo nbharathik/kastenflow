@@ -32,6 +32,60 @@ pub fn page_link(path: &str, section: Option<&str>) -> String {
     }
 }
 
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// "Jan 9, 2027" for `2027-01-09`; nothing for what is no day.
+fn day_words(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return None;
+    };
+    let digits =
+        |part: &str, long: usize| part.len() == long && part.bytes().all(|b| b.is_ascii_digit());
+    if !digits(year, 4) || !digits(month, 2) || !digits(day, 2) {
+        return None;
+    }
+    let name = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+    let day: u32 = day.parse().ok()?;
+    (1..=31)
+        .contains(&day)
+        .then(|| format!("{name} {day}, {year}"))
+}
+
+/// `@2027-01-09` at `i`, a day named in the page: its words and where it ends. Not in an address or a longer word.
+fn day_mark(c: &[char], i: usize) -> Option<(String, usize)> {
+    if i > 0 && !c[i - 1].is_whitespace() && c[i - 1] != '(' {
+        return None;
+    }
+    let end = i + 11;
+    let text: String = c.get(i + 1..end)?.iter().collect();
+    if c.get(end)
+        .is_some_and(|&x| x.is_alphanumeric() || matches!(x, '_' | '/' | '-'))
+    {
+        return None;
+    }
+    Some((day_words(&text)?, end))
+}
+
+/// Files a page can show or point at; on a slide each reads as its name, not as its place in the vault.
+const FILES: [&str; 5] = [".canvas", ".drawio", ".deck", ".pdf", ".md"];
+
+/// What a link without words of its own reads as: a day in words, a file by its name, a page as `Page › Heading`.
+fn target_words(target: &str) -> String {
+    if let Some(day) = day_words(target) {
+        return day;
+    }
+    let file = target.split('#').next().unwrap_or(target).trim();
+    let name = file.rsplit('/').next().unwrap_or(file);
+    let lower = name.to_ascii_lowercase();
+    match FILES.iter().find(|end| lower.ends_with(*end)) {
+        Some(end) if name.len() > end.len() => name[..name.len() - end.len()].to_owned(),
+        _ => target.replace('#', " \u{203a} "),
+    }
+}
+
 /// `[[Target]]`, `[[Target|words]]` or `[[Target#Heading]]` at `i`: the words, the target and where it ends.
 fn wikilink(c: &[char], i: usize) -> Option<(String, String, usize)> {
     let mut j = i + 2;
@@ -46,10 +100,7 @@ fn wikilink(c: &[char], i: usize) -> Option<(String, String, usize)> {
             }
             let (target, words) = match inner.split_once('|') {
                 Some((target, words)) => (target.trim().to_owned(), words.trim().to_owned()),
-                None => (
-                    inner.trim().to_owned(),
-                    inner.trim().replace('#', " \u{203a} "),
-                ),
+                None => (inner.trim().to_owned(), target_words(inner.trim())),
             };
             let words = if words.is_empty() {
                 target.clone()
@@ -80,7 +131,7 @@ fn dropped_tag(c: &[char], i: usize) -> Option<(usize, bool)> {
     }
 }
 
-/// A line of the page made ready for the inline reader: wiki links as links to `page:`, and the HTML a page may hold taken off.
+/// A line of the page made ready for the inline reader: wiki links as links to `page:`, days in words, and the HTML a page may hold taken off.
 fn prepare(text: &str) -> String {
     let c: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
@@ -118,6 +169,16 @@ fn prepare(text: &str) -> String {
                     i += 1;
                 }
             }
+            '@' => match day_mark(&c, i) {
+                Some((words, end)) => {
+                    out.push_str(&words);
+                    i = end;
+                }
+                None => {
+                    out.push('@');
+                    i += 1;
+                }
+            },
             '<' => match dropped_tag(&c, i) {
                 Some((end, line_break)) => {
                     if line_break {
@@ -139,9 +200,36 @@ fn prepare(text: &str) -> String {
     out
 }
 
-/// The runs of a line of a page: its marks read, its wiki links made links, its stray HTML gone.
+/// The scheme of the host's links to a place that is no page of words: a PDF at a highlight, a board at a card.
+const PLACE: &str = "kasten:";
+
+/// The runs of a line of a page: its marks read, its wiki links made links, its stray HTML gone. A link to a place of the
+/// host is `page:` and the place, as every link into the host is, so that a slide leads there too.
 pub(super) fn runs(text: &str) -> Vec<Run> {
-    inline_runs(&prepare(text))
+    let mut found = inline_runs(&prepare(text));
+    for run in &mut found {
+        if let Some(place) = run.link.as_deref().filter(|l| l.starts_with(PLACE)) {
+            run.link = Some(page_link(place, None));
+        }
+    }
+    found
+}
+
+/// The same for the links of some Markdown that stays Markdown.
+pub(super) fn with_places(markdown: &str) -> String {
+    let start = format!("]({PLACE}");
+    let mut out = String::with_capacity(markdown.len());
+    let mut rest = markdown;
+    while let Some(at) = rest.find(&start) {
+        let (before, from) = rest.split_at(at + 2);
+        let Some(end) = from.find([')', ' ', '\n']) else {
+            break;
+        };
+        out.push_str(before);
+        out.push_str(&page_link(&from[..end], None));
+        rest = &from[end..];
+    }
+    out + rest
 }
 
 /// The same, all of it bold.

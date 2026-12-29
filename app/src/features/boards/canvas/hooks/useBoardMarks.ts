@@ -8,13 +8,14 @@ import { useAgentMarked } from "../../../review/agent-marked";
 import { useWorkspace } from "../../../workspace/store";
 import { useBoardState } from "../context";
 import type { BoardController } from "../state/controller";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export function useBoardMarks(board: BoardController): void {
   const client = useWorkspace((s) => s.client);
   const doc = useBoardState((s) => s.doc);
   const key = useMemo(
     () =>
-      [...new Set(doc.nodes.flatMap((n) => (n.kind === "file" && n.file?.endsWith(".md") ? [n.file] : [])))].sort().join("\n"),
+      [...new Set(doc.nodes.flatMap((n) => (n.kind === "file" && isPagePath(n.file ?? "") ? [n.file] : [])))].sort().join("\n"),
     [doc],
   );
   const paths = useMemo(() => (key ? key.split("\n") : []), [key]);

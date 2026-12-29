@@ -10,6 +10,7 @@
 
 import type { BoardChange, BoardEdge, BoardNode, BoardSource, BoardView, SourceBranch } from "../../lib/vault/types";
 import { childSpot, mindMap } from "./canvas/model/mind-map";
+import { mapKey } from "./map-key";
 import { wordsOf, type OutlineNode } from "./outline";
 
 /** A branch's width, and its height for one line and each line more. */
@@ -23,8 +24,7 @@ export function sizeOf(text: string): { width: number; height: number } {
   return { width: WIDTH, height: 40 + LINE * lines };
 }
 
-/** What names a page in its map's source: its id, else its path. */
-export const mapKey = (note: { id: string | null; path: string }): string => note.id || note.path;
+export { mapKey };
 
 /** A line of the page the map has no branch for yet. */
 export interface NewBranch {

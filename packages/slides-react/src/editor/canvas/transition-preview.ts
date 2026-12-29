@@ -9,8 +9,6 @@ import { framesOf } from "../../present/runtime/transitions.js";
 import { boxOf } from "../../theme/index.ts";
 import { play } from "../motion.ts";
 
-/** How far a slide comes in from, as a share of its own width, for the slide transition. */
-const FROM_SIDE = "30%";
 const EASING = "cubic-bezier(0.2, 0, 0, 1)";
 
 /** What Morph pairs an element by: its `morphId`, or its id. */
@@ -28,13 +26,9 @@ export function playTransition(root: HTMLElement, kind: TransitionKind, seconds:
     const animation = play(node, keyframes, { duration, easing: EASING });
     if (animation) started.push(animation);
   };
-  if (kind === "fade") {
-    add(root, [{ opacity: 0 }, { opacity: 1 }]);
-  } else if (kind === "slide") {
-    add(root, [{ translate: `${FROM_SIDE} 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }]);
-  } else if (kind !== "morph") {
-    // Push, wipe, cover, zoom, flip ... : the slide arrives the way the show plays it (there is no slide before it on the canvas to move, so
-    // for those that move both, only the arriving one does; uncover has nothing to show but a fade).
+  if (kind !== "morph") {
+    // The slide arrives the way the show plays it (there is no slide before it on the canvas to move, so for the kinds that move both, only
+    // the arriving one does; uncover has nothing to show but a fade).
     const frames = framesOf(kind, slide.transition?.direction ?? null, false, false);
     const mine = frames && frames.top === "enter" ? frames.enter : [{ opacity: 0 }, { opacity: 1 }];
     add(root, mine);

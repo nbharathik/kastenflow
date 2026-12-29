@@ -9,7 +9,7 @@ use slides_core::{
 use super::base::{base_of, nv_of};
 use super::frame::{self, Frame};
 use super::raw;
-use super::text::text_of;
+use super::text::{PLAIN, text_of};
 use crate::import::cx::Cx;
 use crate::import::dom::Node;
 use crate::import::tablestyle::{Flags, Given};
@@ -64,7 +64,7 @@ fn cell_fill(cx: &mut Cx, tc_pr: Option<&Node>) -> Option<Fill> {
 fn cell(cx: &mut Cx, tc: &Node) -> TableCell {
     let tc_pr = tc.child("a:tcPr");
     let mut text = match tc.child("a:txBody") {
-        Some(body) => text_of(cx, tc, body, None, VAlign::Top, None),
+        Some(body) => text_of(cx, tc, body, None, VAlign::Top, PLAIN),
         None => slides_core::Text::plain(""),
     };
     if let Some(pr) = tc_pr {

@@ -1,0 +1,17 @@
+# Samples from the field
+name: specimen
+color: green
+properties:
+  - {key: status, type: select, options: [Seen, Collected, Named]}   # order matters
+  - {key: found, type: date}
+  - {key: weight, type: number, unit: g}
+  - {key: site, type: relation}
+  - {key: seen_with, type: multi_select, options: [Ana, Ben]}
+  - {key: kept, type: checkbox}
+  - {key: link, type: url}
+  - {key: days, type: formula, formula: "days_since(found)"}
+views:
+  - {name: All, type: table, order: [01MANTA1TA87EYDY1CRP03RK88, 01MANTA1T2JJ09FY6FF98NNHWM]}
+  - {name: Stages, type: kanban, group_by: status}
+  - {name: When, type: calendar, date: found}
+mine: this key is nobody's

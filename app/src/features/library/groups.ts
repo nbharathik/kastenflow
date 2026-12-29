@@ -2,7 +2,7 @@
 // (of the date the list is sorted by, else of when each was last changed).
 // Groups come in a fixed order, the cards inside each in the list's own.
 
-import { isoDay, stampDay, startOfWeek } from "../../lib/dates";
+import { dateOf, isoDay, stampDay, startOfWeek } from "../../lib/dates";
 import { KINDS, kindLabel, type Row, type Sort } from "./filters";
 import { monthName } from "./date-filter";
 
@@ -40,7 +40,7 @@ const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: tr
 
 /** The date a month or week group reads: when each was made if the list is
  * sorted by that, else when it was last changed. */
-const dateOfRow = (row: Row, sort: Sort): number | null => (sort.key === "created" ? row.created : row.updated);
+const dayOfRow = (row: Row, sort: Sort): string | null => (sort.key === "created" ? row.createdDay : row.updatedDay);
 
 interface Keyed {
   key: string;
@@ -66,14 +66,13 @@ function keyed(row: Row, by: Exclude<GroupBy, "none">, { weekStart = 1, sort }: 
     }
     case "month":
     case "week": {
-      const millis = dateOfRow(row, sort);
-      if (millis === null) return { key: `${by}:`, label: "No date", order: 1, text: "" };
-      const date = new Date(millis);
+      const day = dayOfRow(row, sort);
+      if (day === null) return { key: `${by}:`, label: "No date", order: 1, text: "" };
       if (by === "month") {
-        const month = isoDay(date).slice(0, 7);
+        const month = day.slice(0, 7);
         return { key: `month:${month}`, label: monthName(month), order: 0, text: month };
       }
-      const first = isoDay(startOfWeek(date, weekStart));
+      const first = isoDay(startOfWeek(dateOf(day), weekStart));
       return { key: `week:${first}`, label: `Week of ${stampDay(first)}`, order: 0, text: first };
     }
   }

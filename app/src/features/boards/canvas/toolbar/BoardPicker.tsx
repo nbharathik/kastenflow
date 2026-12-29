@@ -3,7 +3,8 @@
 import { useEffect, type RefObject } from "react";
 
 import { Picker } from "../../../library/Picker";
-import { useBoards } from "../../store";
+import { projectTitle, useBoards } from "../../store";
+import { useWorkspace } from "../../../workspace/store";
 import { useBoard } from "../context";
 import type { Point } from "../model/placement";
 import { addNewBoard, addNotes } from "../state/making";
@@ -13,12 +14,13 @@ export function BoardPicker({ within, centre, onClose }: { within: RefObject<HTM
   const board = useBoard();
   const list = useBoards((s) => s.list);
   const loaded = useBoards((s) => s.loaded);
+  const notes = useWorkspace((s) => s.notes);
   useEffect(() => void useBoards.getState().load(), []);
   const shown = board.doc.nodes.filter((n) => n.file?.endsWith(".canvas")).map((n) => n.file);
   const options = loaded
     ? list
         .filter((b) => b.path !== board.path)
-        .map((b) => ({ key: b.path, label: b.title, icon: lineIcon("board"), detail: shown.includes(b.path) ? "on this board" : (b.project ?? undefined) }))
+        .map((b) => ({ key: b.path, label: b.title, icon: lineIcon("board"), detail: shown.includes(b.path) ? "on this board" : b.project ? projectTitle(notes, b.project) : undefined }))
     : null;
   return (
     <Picker

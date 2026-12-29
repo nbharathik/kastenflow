@@ -1,0 +1,52 @@
+/* Insert → Animation…: a bar with the search and the other ways, and the tiles under it. The tiles take the editor's colours. */
+.ks-an {
+  --color-ink: var(--ks-ink);
+  --color-muted: var(--ks-muted);
+  --color-line: var(--ks-line-strong);
+  --color-accent: var(--ks-accent);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ks-an-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ks-an-bar > .ks-input,
+.ks-an-search {
+  flex: 1;
+  min-width: 200px;
+}
+.ks-an-search {
+  position: relative;
+}
+.ks-an-search .ks-input {
+  width: 100%;
+  padding-left: 28px;
+}
+.ks-an-search svg {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
+  color: var(--ks-muted);
+  pointer-events: none;
+}
+/* The height is kept while the search narrows the list, so the window does not jump. */
+.ks-an-list {
+  height: min(62vh, 560px);
+  margin: 12px -20px -20px;
+  padding: 2px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ks-an-note {
+  margin: 12px 0 0;
+  color: var(--ks-muted);
+}
+.ks-an-note.is-error {
+  color: var(--ks-danger);
+}

@@ -4,7 +4,7 @@
 
 import { projectFolderOf } from "../../features/tags/model";
 import { titleOf } from "../../features/workspace/names";
-import { flushOpenPage } from "../../features/workspace/page/open-page";
+import { flushPath } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { latexBackend, sentence } from "./backend";
@@ -38,7 +38,7 @@ async function send(request: SendRequest): Promise<void> {
     return;
   }
   try {
-    if (request.page) await flushOpenPage();
+    if (request.page) await flushPath(request.page);
     const sent = await backend.send(request).catch((err: unknown) => {
       if (!request.project) throw err;
       return backend.send({ ...request, project: undefined });
@@ -47,7 +47,7 @@ async function send(request: SendRequest): Promise<void> {
     useWorkspace.getState().go({ view: LATEX_VIEW, path: sent.path });
     useWorkspace.getState().toast(sentMessage(sent));
   } catch (err) {
-    ws.toast(`Could not send it to LaTeX: ${sentence(err)}`);
+    ws.toast(`Could not send it to LaTeX: ${sentence(err)}`, "failed");
   }
 }
 

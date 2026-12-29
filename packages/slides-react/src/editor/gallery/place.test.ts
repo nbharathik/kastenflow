@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { textBox } from "../factory.ts";
 import type { HostImage } from "../host.ts";
-import { insertAt, insertInFreeArea, spotFor } from "./place.ts";
+import { insertImage } from "./place.ts";
 import { mountGallery } from "./test-kit.tsx";
 
 afterEach(cleanup);
@@ -15,7 +15,7 @@ const crosses = (a: { x: number; y: number; w: number; h: number }, b: { x: numb
 describe("where a gallery image lands", () => {
   it("goes into the largest free place at its own shape", async () => {
     const { session } = await mountGallery({ elements: [textBox({ x: 40, y: 40, w: 880, h: 120 }, "Title")] });
-    await insertInFreeArea(session, image());
+    await insertImage(session, image());
     const placed = box(session);
     expect(placed.src).toBe("assets/x.png");
     expect(placed.w / placed.h).toBeCloseTo(1.6, 1);
@@ -25,7 +25,7 @@ describe("where a gallery image lands", () => {
   it("goes smaller into the free place that is left, rather than over what is there", async () => {
     const title = { x: 40, y: 40, w: 880, h: 330 };
     const { session } = await mountGallery({ elements: [textBox(title, "Title")] });
-    await insertInFreeArea(session, image());
+    await insertImage(session, image());
     const placed = box(session);
     expect(crosses(placed, title)).toBe(false);
     expect(placed.y + placed.h).toBeLessThanOrEqual(540);
@@ -36,19 +36,17 @@ describe("where a gallery image lands", () => {
   it("goes over the middle only when nothing is free at any size", async () => {
     const everything = { x: 10, y: 10, w: 940, h: 520 };
     const { session } = await mountGallery({ elements: [textBox(everything, "Full")] });
-    const spot = spotFor(session, { w: 320, h: 200 });
-    expect(spot).toMatchObject({ w: 320, h: 200 });
-    await insertInFreeArea(session, image({ width: 320, height: 200 }));
+    await insertImage(session, image({ width: 320, height: 200 }));
     expect(box(session)).toMatchObject({ w: 320, h: 200 });
   });
 
   it("shows a tiny picture large enough to see, and never past the slide", async () => {
     const { session } = await mountGallery();
-    await insertInFreeArea(session, image({ width: 4, height: 3 }));
+    await insertImage(session, image({ width: 4, height: 3 }));
     const dot = box(session);
     expect(Math.max(dot.w, dot.h)).toBe(96);
     expect(dot.w / dot.h).toBeCloseTo(4 / 3, 1);
-    await insertAt(session, image({ width: 4000, height: 3000 }), { x: 5000, y: -300 });
+    await insertImage(session, image({ width: 4000, height: 3000 }), { x: 5000, y: -300 });
     const far = box(session);
     expect(far.x + far.w).toBeLessThanOrEqual(960);
     expect(far.y).toBeGreaterThanOrEqual(0);
@@ -61,25 +59,25 @@ describe("citing the paper of a placed figure", () => {
 
   it("cites the paper after the figure is put in the free place or where it is dropped, once for each paper", async () => {
     const { session, errors } = await mountGallery();
-    await insertInFreeArea(session, figure());
+    await insertImage(session, figure());
     expect(citations(session).map((c) => c.keys)).toEqual([["vaswani2017attention"]]);
-    await insertAt(session, figure({ path: "assets/fig-2.png" }), { x: 200, y: 200 });
+    await insertImage(session, figure({ path: "assets/fig-2.png" }), { x: 200, y: 200 });
     expect(citations(session).map((c) => c.keys)).toEqual([["vaswani2017attention"]]);
-    await insertAt(session, figure({ path: "assets/bert.png", citationKey: "devlin2019bert" }), { x: 600, y: 300 });
+    await insertImage(session, figure({ path: "assets/bert.png", citationKey: "devlin2019bert" }), { x: 600, y: 300 });
     expect(citations(session).map((c) => c.keys)).toEqual([["vaswani2017attention", "devlin2019bert"]]);
     expect(errors).toEqual([]);
   });
 
   it("cites nothing for a picture with no key", async () => {
     const { session } = await mountGallery();
-    await insertInFreeArea(session, image());
-    await insertAt(session, image({ citationKey: "  " }), { x: 300, y: 300 });
+    await insertImage(session, image());
+    await insertImage(session, image({ citationKey: "  " }), { x: 300, y: 300 });
     expect(citations(session)).toEqual([]);
   });
 
   it("leaves the picture where it is and says why when the key cannot be cited", async () => {
     const { session, errors } = await mountGallery();
-    await insertInFreeArea(session, figure({ citationKey: "two words" }));
+    await insertImage(session, figure({ citationKey: "two words" }));
     expect(box(session).src).toBe("assets/fig.png");
     expect(citations(session)).toEqual([]);
     expect(errors).toHaveLength(1);

@@ -10,7 +10,7 @@ import { newActions } from "../../features/home/actions";
 import { openKind } from "../../features/workspace/open-kind";
 import { allCommands } from "../../features/workspace/overlays/commands";
 import { availableNav } from "../../shell/nav";
-import { tabFace } from "../../shell/TabStrip";
+import { tabFace } from "../../shell/tab-face";
 import { setLatexBackend } from "./backend";
 import { activeActions, registerActions } from "./actions";
 import { fileHandlerFor, pageMenuItems, selectionTools, settingsSections, sidebarRows, views } from "../contributions";
@@ -106,7 +106,7 @@ describe("with the plugin on", () => {
   it("opens LaTeX file kinds in the view, and a .bib only inside a LaTeX folder", () => {
     for (const path of ["x/main.tex", "x/a.sty", "x/a.cls", "x/a.bst", "X/MAIN.TEX"]) expect(openKind(path)).toBe(LATEX_VIEW);
     expect(openKind("sources/references.bib")).not.toBe(LATEX_VIEW);
-    rememberDocs(["projects/p/latex/paper"]);
+    rememberDocs([{ folder: "projects/p/latex/paper", title: "Paper", mainPath: "projects/p/latex/paper/main.tex" }]);
     expect(openKind("projects/p/latex/paper/refs.bib")).toBe(LATEX_VIEW);
     expect(openKind("projects/p/latex/paper-two/refs.bib")).not.toBe(LATEX_VIEW);
     expect(openKind("notes/page.md")).toBe("page");

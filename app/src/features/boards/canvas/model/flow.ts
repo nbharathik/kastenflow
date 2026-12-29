@@ -9,6 +9,7 @@ import { Position, type Edge, type Node, type NodeHandle } from "@xyflow/react";
 import type { BoardEdge, BoardNode, BoardSide } from "../../../../lib/vault/types";
 import type { BoardDoc } from "./apply";
 import { area, facingSides, shownRect } from "./geometry";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export type FlowKind = "card" | "sticky" | "shape" | "drawing" | "section" | "link" | "image" | "diagram" | "board" | "file";
 
@@ -31,7 +32,7 @@ export function flowKind(node: BoardNode): FlowKind {
   if (node.kind === "group") return "section";
   if (node.kind === "link") return "link";
   const file = node.file ?? "";
-  if (node.kind !== "file" || file.endsWith(".md")) return "card";
+  if (node.kind !== "file" || isPagePath(file)) return "card";
   if (file.endsWith(".canvas")) return "board";
   // A diagram shows the picture kept beside it; a `.drawio.svg` on its own is an ordinary picture.
   if (file.endsWith(".drawio")) return "diagram";

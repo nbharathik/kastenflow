@@ -6,8 +6,19 @@
 export const SLOP = 5;
 /** Scrolling starts this close to a scroller's edge... */
 const EDGE = 56;
-/** ...at up to this many pixels a frame. */
+/** ...at up to this many pixels a frame of a 60 Hz screen. */
 const SPEED = 18;
+
+/** Tells how much of a 60 Hz frame has passed since the last one, from the time each frame is given:
+ * scrolling is then as fast on every screen. A slow frame counts as three at most, and a pause as one. */
+export function framePace(): (now: number) => number {
+  let last = 0;
+  return (now) => {
+    const share = last === 0 ? 1 : ((now - last) * 60) / 1000;
+    last = now;
+    return share > 6 ? 1 : Math.min(Math.max(share, 0), 3);
+  };
+}
 
 /** Keeps the click that ends a drag from reaching what is under it. */
 export function swallowClick(): void {
@@ -19,15 +30,15 @@ export function swallowClick(): void {
   setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 }
 
-/** Scrolls `el` along `axis` when `pos` is near (or past) its edges; true when it moved. */
-export function nudge(el: HTMLElement, axis: "x" | "y", pos: number): boolean {
+/** Scrolls `el` along `axis` when `pos` is near (or past) its edges, by `share` of a frame's step; true when it moved. */
+export function nudge(el: HTMLElement, axis: "x" | "y", pos: number, share = 1): boolean {
   const box = el.getBoundingClientRect();
   const start = axis === "x" ? box.left : box.top;
   const end = axis === "x" ? box.right : box.bottom;
   if (end - start < EDGE * 3) return false;
   let step = 0;
-  if (pos < start + EDGE) step = -Math.ceil(SPEED * Math.min(1, (start + EDGE - pos) / EDGE));
-  else if (pos > end - EDGE) step = Math.ceil(SPEED * Math.min(1, (pos - end + EDGE) / EDGE));
+  if (pos < start + EDGE) step = -Math.ceil(share * SPEED * Math.min(1, (start + EDGE - pos) / EDGE));
+  else if (pos > end - EDGE) step = Math.ceil(share * SPEED * Math.min(1, (pos - end + EDGE) / EDGE));
   if (step === 0) return false;
   const before = axis === "x" ? el.scrollLeft : el.scrollTop;
   if (axis === "x") el.scrollLeft += step;

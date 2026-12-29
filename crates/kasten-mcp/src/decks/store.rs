@@ -16,14 +16,14 @@ use kasten_core::{Error, Instant, Kasten};
 use serde_json::Value;
 use slides_core::Deck;
 use slides_core::agent::{
-    AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
-    GeneratorJob, Imported, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult,
-    StoredScript, Written,
+    AgentPage, AnimationFacts, AnimationJob, AnimationRan, AssetInfo, Compare, DeckInfo, DeckText,
+    DiagramPicture, Draw, Drawn, GeneratorDrawn, GeneratorJob, Imported, Saved, ScriptJob,
+    ScriptRan, Store, StoreError, StoreResult, StoredScript, Written,
 };
 use slides_core::lint::{Measures, Refs};
 
 use super::render::{self, Ask};
-use super::{marks, pptx, store_files, store_library};
+use super::{marks, pptx, store_files, store_library, store_page};
 
 /// A write that waits for a person to decide.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,7 +53,7 @@ pub(super) struct Request {
 
 pub(super) struct KastenStore<'a> {
     pub(super) kasten: &'a Kasten,
-    session: Option<&'a Session>,
+    pub(super) session: Option<&'a Session>,
     pub(super) request: Request,
     /// The decks the tool has read, by path: the versions its changes are made to.
     reads: BTreeMap<String, DeckText>,
@@ -65,7 +65,9 @@ pub(super) struct KastenStore<'a> {
     /// Set when whoever asked no longer wants the answer (the MCP client
     /// withdrew the request, the person pressed Stop): a picture not yet
     /// started is never drawn, and one that was is thrown away.
-    cancel: Option<&'a AtomicBool>,
+    pub(super) cancel: Option<&'a AtomicBool>,
+    /// A file that goes in with the next save of a deck (store_animation.rs).
+    pub(super) held: Option<super::store_animation::Held>,
     /// Where the last measure that answered laid the words out.
     measured: &'static str,
 }
@@ -110,6 +112,7 @@ impl<'a> KastenStore<'a> {
             review: None,
             stage: None,
             cancel: None,
+            held: None,
             measured: render::BROWSER,
         }
     }
@@ -161,6 +164,10 @@ impl Store for KastenStore<'_> {
             .collect())
     }
 
+    fn own_name(&mut self, name: &str) -> String {
+        self.resolve(name).unwrap_or_else(|_| name.to_owned())
+    }
+
     fn read(&mut self, name: &str) -> StoreResult<DeckText> {
         let path = self.resolve(name)?;
         let text = self.fetch(&path)?;
@@ -181,6 +188,9 @@ impl Store for KastenStore<'_> {
             .ok_or_else(|| {
                 StoreError::Invalid(format!("`{name}` was not read before it was changed."))
             })?;
+        if let Some(held) = self.held.take() {
+            return self.save_with(held, &path, read.text, text);
+        }
         // The deck an agent's own write leaves holds the marks that badge its work.
         let marked = marks::marked(&read.text, text, self.session()?, Instant::now());
         let op = AgentOp::EditDeck {
@@ -272,11 +282,30 @@ impl Store for KastenStore<'_> {
             .map_err(failed)
     }
 
+    fn animation(&mut self, path: &str) -> Option<AnimationFacts> {
+        self.animation_at(path)
+    }
+
+    fn run_animation(&mut self, job: &AnimationJob) -> StoreResult<AnimationRan> {
+        self.check_animation(job)
+    }
+
+    fn hold_asset(&mut self, name: &str, bytes: &[u8]) -> StoreResult<String> {
+        self.hold(name, bytes)
+    }
+
     fn read_asset(&mut self, path: &str) -> StoreResult<Vec<u8>> {
+        if let Some(bytes) = self.held_bytes(path) {
+            return Ok(bytes);
+        }
         if let Some(bytes) = self.staged_asset(path)? {
             return Ok(bytes);
         }
         store_files::read_asset(self.kasten, path)
+    }
+
+    fn page(&mut self, path: &str, id: Option<&str>) -> Option<AgentPage> {
+        store_page::read(self.kasten, self.stage, path, id)
     }
 
     fn entropy(&mut self) -> u64 {
@@ -294,9 +323,9 @@ impl Store for KastenStore<'_> {
         store_library::entries(self.kasten)
     }
 
-    fn make_pptx(&mut self, deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    fn make_pptx(&mut self, deck: &Deck, hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         let refs = self.references();
-        pptx::export(self.kasten, self.stage, deck, refs.as_ref())
+        pptx::export(self.kasten, self.stage, deck, refs.as_ref(), hidden)
     }
 
     /// A PowerPoint file goes to `assets/`, kept as the session's; nothing is written over.
@@ -343,6 +372,10 @@ impl Store for KastenStore<'_> {
     /// program can draw (see `render`).
     fn draw(&mut self, deck: &Deck, what: Draw) -> StoreResult<Drawn> {
         render::draw(&self.ask(), deck, what)
+    }
+
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        render::glance(&self.ask(), deck)
     }
 
     /// The text laid out by a browser when this program has one, else `None`

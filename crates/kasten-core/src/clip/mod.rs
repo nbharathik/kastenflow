@@ -8,20 +8,28 @@
 //! rules come across; scripts, styles and buttons do not.
 
 mod address;
+mod area;
 mod capture;
 mod capture_schema;
 mod dedupe;
 mod escape;
 mod html;
+mod own_words;
+mod pictures;
 mod writer;
 
 pub(crate) use address::note_url_key;
 pub use address::{front_url, site_of, url_key};
+pub use area::AreaPicture;
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
-use html::{Element, parse};
-use writer::Writer;
+pub(crate) use html::{Element, Node, decode, parse};
+pub use own_words::{MAX_NOTE, OwnWords};
+pub(crate) use pictures::with_addresses;
+pub use pictures::{WebPicture, picture_of, web_pictures, worth_keeping};
+pub(crate) use writer::Writer;
 
+use crate::agent::is_invisible;
 use crate::engine::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split};
@@ -42,6 +50,42 @@ const MAX_MARKDOWN: usize = 400_000;
 
 pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `text` without the characters that draw nothing: what the page shows is
+/// what is kept. The two joiners stay, and so do the letters after a black
+/// flag that make it the flag of a place.
+fn without_hidden(text: &str) -> String {
+    // How many of a flag's letters may still come.
+    let mut flag = 0;
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let letter = matches!(c, '\u{E0000}'..='\u{E007F}');
+        if letter && flag == 0 {
+            continue;
+        }
+        flag = match c {
+            '\u{1F3F4}' => 7,
+            _ if letter => flag - 1,
+            _ => 0,
+        };
+        if letter || matches!(c, '\u{200C}' | '\u{200D}') || !is_invisible(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A title a web page gives itself, made to read as it is written: on one
+/// line, without control characters and without the marks that draw nothing but
+/// turn text round or hide a gap in it, which can pass one site off as another.
+/// The two joiners stay: they hold an emoji, or a word of some languages, together.
+pub fn shown_title(title: &str) -> String {
+    let plain: String = without_hidden(title)
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    one_line(&plain)
 }
 
 /// `href` as an absolute address, read against the page's `base`.
@@ -97,7 +141,7 @@ fn page_title(root: &Element, url: &str) -> String {
     [og.map(str::to_owned), title, heading]
         .into_iter()
         .flatten()
-        .map(|t| one_line(&t))
+        .map(|t| shown_title(&t))
         .find(|t| !t.is_empty())
         .unwrap_or_else(|| {
             let bare = url.split_once("://").map_or(url, |(_, rest)| rest);
@@ -114,7 +158,8 @@ pub fn title_of(url: &str, page: &str) -> String {
 
 /// Reads a page for keeping.
 pub fn clip(url: &str, page: &str) -> Clipped {
-    let root = parse(page);
+    let mut root = parse(page);
+    root.change_words(&without_hidden);
     let title = page_title(&root, url);
     let part = root
         .find(&|e| e.name == "article")
@@ -123,17 +168,12 @@ pub fn clip(url: &str, page: &str) -> Clipped {
         Some(part) => (part, false),
         None => (root.find(&|e| e.name == "body").unwrap_or(&root), true),
     };
-    let writer = Writer { base: url, frame };
-    let mut markdown = String::new();
-    for block in writer.blocks(&part.children) {
-        if markdown.len() + block.len() > MAX_MARKDOWN {
-            markdown.push_str("*The rest of the page was left out.*\n\n");
-            break;
-        }
-        markdown.push_str(&block);
-        markdown.push_str("\n\n");
+    let writer = Writer::new(url, frame, MAX_MARKDOWN);
+    let mut blocks = writer.blocks(&part.children);
+    if writer.is_full() {
+        blocks.push("*The rest of the page was left out.*".to_owned());
     }
-    let markdown = markdown.trim_end().to_owned();
+    let markdown = blocks.join("\n\n").trim_end().to_owned();
     Clipped {
         title,
         markdown: if markdown.is_empty() {
@@ -178,9 +218,11 @@ impl Kasten {
             .split('/')
             .next()
             .unwrap_or(url);
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let article = crate::import::without_title(&clipped.markdown, &clipped.title);
-        let body = format!("{article}\nClipped from [{host}]({url}) on {day}.\n");
+        let host = escape::plain(host);
+        let source = escape::target(url, url).unwrap_or_else(|| url.to_owned());
+        let body = format!("{article}\nClipped from [{host}]({source}) on {day}.\n");
         let title = crate::import::clean_title(&crate::sources::shortened(&clipped.title, 100, 90));
         self.apply(actor, "clip", false, now.millis, |vault| {
             let new = NewNote {

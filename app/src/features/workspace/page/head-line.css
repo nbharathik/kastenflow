@@ -1,0 +1,91 @@
+/* The lines at the top of a page (HeadLine.tsx): Properties, Tags, Project
+   home. One height, and one place for the arrow, the icon, the name and what
+   follows. The rows under Properties keep to the same places. */
+
+.kasten-head-lines {
+  /* The name, then its value: in the lines and in the rows of properties. */
+  --head-name: 104px;
+  --head-row: 30px;
+  /* The interface's font, whatever the page's own. */
+  font-family: var(--notion-font);
+  font-size: var(--text-13);
+
+  &:not(:empty) {
+    margin-bottom: 12px;
+  }
+}
+
+.kasten-head-line {
+  display: flex;
+  min-height: var(--head-row);
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.kasten-head-name {
+  display: flex;
+  width: var(--head-name);
+  height: var(--head-row);
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--notion-text-2);
+  white-space: nowrap;
+}
+
+/* The whole line is the button. Its arrow hangs in the margin, so the icons stand on the edge of the title and the text. */
+.kasten-head-fold {
+  display: flex;
+  min-width: 0;
+  height: var(--head-row);
+  flex: 1;
+  align-items: center;
+  margin-left: -24px;
+  padding: 0 6px 0 4px;
+  border-radius: var(--radius-md);
+  text-align: left;
+
+  &:hover {
+    background: var(--notion-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.kasten-head-arrow {
+  flex: none;
+  margin-right: 6px;
+  color: var(--notion-text-3);
+  transition: rotate var(--motion-fast) var(--ease-standard);
+
+  [aria-expanded="true"] > & {
+    rotate: 90deg;
+  }
+}
+
+.kasten-head-values {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  /* The gap of a row, and the room a field has before its words. */
+  padding-left: 15px;
+  overflow: hidden;
+  color: var(--notion-text);
+  white-space: nowrap;
+}
+
+/* The sections of a project's home, under its line. */
+.kasten-project-home-body {
+  padding: 6px 0 12px;
+}
+
+.kasten-head-end {
+  display: flex;
+  height: var(--head-row);
+  flex: none;
+  align-items: center;
+}

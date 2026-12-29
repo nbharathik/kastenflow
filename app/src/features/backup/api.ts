@@ -8,6 +8,8 @@ import { listen } from "@tauri-apps/api/event";
 
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
+import type { BackupTrial } from "../../lib/vault/health-types";
+import type { CreatedBackup } from "../../lib/vault/backup-types";
 
 /** What Get latest did. */
 export interface Latest {
@@ -35,6 +37,8 @@ export interface BackupFile {
 export interface GitHubAccount {
   login: string | null;
   signedIn: boolean;
+  /** No keychain could keep the sign-in, so it ends when KastenFlow closes. */
+  sessionOnly?: boolean;
   /** This build can sign in with GitHub, not only take a token. */
   canSignIn: boolean;
   /** A name for a new backup repository, from the vault's. */
@@ -71,7 +75,7 @@ export const githubSignInCancel = () => invoke<void>("github_sign_in_cancel");
 /** Forgets the sign-in here; answers GitHub's page for taking access back. */
 export const githubSignOut = () => invoke<string | null>("github_sign_out");
 export const githubBackups = () => invoke<Repo[]>("github_backups");
-export const githubCreateBackup = (name: string) => invoke<Repo>("github_create_backup", { name });
+export const githubCreateBackup = (name: string) => invoke<CreatedBackup>("github_create_backup", { name });
 
 /** Calls `then` once a sign-in ends; returns how to stop listening. */
 export function onSignIn(then: (end: SignInEnd) => void): () => void {
@@ -83,13 +87,14 @@ export const gitTokenSave = (url: string, secret: string, username?: string) =>
   invoke<{ remembered: boolean }>("git_token_save", { url, secret, username: username || null });
 export const gitTokenForget = (url: string) => invoke<void>("git_token_forget", { url });
 
+/** Restores the backup into a folder of its own, compares every file with the vault, and deletes it again. */
+export const tryBackup = () => invoke<BackupTrial>("try_backup");
+
 export const setBackupFolder = (folder: string | null) => invoke<void>("set_backup_folder", { folder });
 export const backupFileNow = () => invoke<BackupFile>("backup_file_now");
 
 export const getLatest = () => invoke<Latest>("get_latest");
 export const getLatestFromFile = (path: string) => invoke<Latest>("get_latest_from_file", { path });
-/** Whether the backup has changes this computer lacks; false when unsure. */
-export const backupAhead = () => invoke<boolean>("backup_ahead");
 
 /** Restores the backup at a git address into an empty folder, then Kasten
  * restarts on it. */

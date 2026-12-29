@@ -34,9 +34,6 @@ pub fn load_mcp_seen(root: &Path) -> Option<McpSeen> {
 
 pub fn save_mcp_seen(root: &Path, seen: &McpSeen) -> Result<()> {
     let path = root.join(SEEN);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string_pretty(seen).unwrap_or_else(|_| "{}".to_owned());
     write_atomic(&path, text.as_bytes())?;
     Ok(())

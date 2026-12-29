@@ -27,9 +27,10 @@ const CELL_QUOTE = 140;
 /** Words that read as themselves in a page: one line, with no mark that Markdown would act on. */
 export function escapeMarkdown(text: string): string {
   const one = text.replace(/\s+/g, " ").trim();
-  const escaped = one.replace(/[\\*_`[\]<|]/g, (c) => `\\${c}`);
-  // A line of its own could start with a heading, a quote, a bullet or a number.
-  return escaped.replace(/^([#>+-])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2");
+  // `==` would open a mark; one alone, as in an equation, is left.
+  const escaped = one.replace(/[\\*_`[\]<|$#~]|=(?==)|(?<==)=/g, (c) => `\\${c}`);
+  // A line of its own could start with a quote, a bullet, a rule or a number.
+  return escaped.replace(/^([>+=:-])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2");
 }
 
 /** Text that goes in a link's label or a heading: escaped the same way (the bar too, for a table cell). */
@@ -88,7 +89,9 @@ export function outlineMarkdown(items: readonly { paper: PaperRef; highlights: r
   return items
     .map(({ paper, highlights }) => {
       const body = highlights.length > 0 ? highlights.map((h) => quoteBlock(paper, h)).join("\n") : "No highlights chosen yet.\n";
-      return `## ${label(`${paper.label}: ${paper.title}`)}\n\n${body}`;
+      // A PDF without a reference is named by its title alone.
+      const name = paper.label === paper.title ? paper.title : `${paper.label}: ${paper.title}`;
+      return `## ${label(name)}\n\n${body}`;
     })
     .join("\n");
 }

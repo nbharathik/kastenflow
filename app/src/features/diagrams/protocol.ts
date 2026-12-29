@@ -9,6 +9,8 @@
 // come as `autosave`; `export` asks for a picture and its answer is an
 // `export` event whose `data` is a data URI.
 
+import type { ThingPlace } from "../../lib/vault/types";
+
 /** The URL parameters of the frame, apart from the theme and language. */
 const EMBED = "embed=1&proto=json&configure=1&offline=1&spin=1&libraries=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0";
 
@@ -28,14 +30,23 @@ export type EditorEvent =
   | { event: "autosave"; xml: string }
   | { event: "save"; xml: string; exit: boolean }
   | { event: "exit"; modified: boolean }
-  | { event: "export"; format: string; data: string | null; xml: string | null }
+  /** `asked`: the number the export was asked with. The editor sends the message it answers back with its answer. */
+  | { event: "export"; format: string; data: string | null; xml: string | null; asked?: number }
   | { event: "openLink"; href: string; target: string | null }
   | { event: "status"; message: string; modified: boolean }
   | { event: "template"; xml: string | null; name: string | null }
   /** The words of every label of the diagram (the answer to `textContent`). */
-  | { event: "textContent"; text: string };
+  | { event: "textContent"; text: string }
+  /** The answer to `viewbox`: the page it was shown on, counted from 0. */
+  | { event: "viewbox"; page: number };
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** The number of the export an answer is to, when the editor sent the message it answers back with it. */
+function askedIn(message: unknown): { asked?: number } {
+  const asked = typeof message === "object" && message !== null ? (message as Record<string, unknown>).asked : undefined;
+  return typeof asked === "number" ? { asked } : {};
+}
 
 /** One message from the editor, or null when it is not a message of the protocol. */
 export function parseEvent(data: unknown): EditorEvent | null {
@@ -66,7 +77,7 @@ export function parseEvent(data: unknown): EditorEvent | null {
     case "exit":
       return { event: "exit", modified: m.modified === true };
     case "export":
-      return { event: "export", format: text(m.format) ?? "", data: text(m.data), xml: text(m.xml) };
+      return { event: "export", format: text(m.format) ?? "", data: text(m.data), xml: text(m.xml), ...askedIn(m.message) };
     case "openLink": {
       const href = text(m.href);
       return href === null ? null : { event: "openLink", href, target: text(m.target) };
@@ -79,6 +90,8 @@ export function parseEvent(data: unknown): EditorEvent | null {
       const words = text(m.data);
       return words === null ? null : { event: "textContent", text: words };
     }
+    case "viewbox":
+      return typeof m.currentPage === "number" ? { event: "viewbox", page: m.currentPage } : null;
     default:
       return null;
   }
@@ -88,11 +101,13 @@ export function parseEvent(data: unknown): EditorEvent | null {
 export type EditorAction =
   | { action: "configure"; config: Record<string, unknown> }
   | { action: "load"; xml: string; autosave: 0 | 1; title?: string; dark?: 0 | 1 }
-  | { action: "export"; format: "xmlsvg" | "svg" | "png" | "xml"; embedImages?: boolean; border?: number; background?: string; scale?: number; transparent?: boolean; theme?: "light" | "dark" | "auto" }
+  | { action: "export"; format: "xmlsvg" | "svg" | "png" | "xml"; embedImages?: boolean; border?: number; background?: string; scale?: number; transparent?: boolean; theme?: "light" | "dark" | "auto"; asked?: number }
   | { action: "merge"; xml: string }
   /** Lays the selected cells out (the whole diagram when none is selected) with the editor's own layouts, one after the other. */
   | { action: "layout"; layouts: { layout: string; config?: Record<string, unknown> }[] }
   | { action: "textContent" }
+  | { action: "viewbox"; viewbox: { x: number; y: number; width: number; height: number; border: number } }
+  | { action: "invokeAction"; actionName: "nextPage" | "previousPage" }
   | { action: "status"; message: string; modified: boolean }
   | { action: "spinner"; show: boolean; message?: string }
   | { action: "template"; callback: boolean; enableRecent?: 0 | 1; enableSearch?: 0 | 1; enableCustomTemp?: 0 | 1; noExitOnCancel?: boolean };
@@ -157,6 +172,18 @@ export function layoutDiagram(preset: LayoutPreset): EditorAction {
   const { layout, config } = LAYOUTS[preset];
   return { action: "layout", layouts: [config ? { layout, config: { ...config } } : { layout }] };
 }
+
+/** Room round a place that is shown, so that a small box is not blown up to fill the window. */
+const ROUND = 160;
+
+/** Asks the editor to show a place on the page it is on. Only the view changes, not the diagram. */
+export const viewPlace = ({ x, y, width, height }: Omit<ThingPlace, "page">): EditorAction => ({
+  action: "viewbox",
+  viewbox: { x: x - ROUND, y: y - ROUND, width: width + 2 * ROUND, height: height + 2 * ROUND, border: 0 },
+});
+
+/** Turns to the page after or before the one shown. */
+export const turnPage = (by: 1 | -1): EditorAction => ({ action: "invokeAction", actionName: by > 0 ? "nextPage" : "previousPage" });
 
 /** Asks for the words of the diagram's labels, answered with a `textContent` event. */
 export const textContent = (): EditorAction => ({ action: "textContent" });

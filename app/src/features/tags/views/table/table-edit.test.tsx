@@ -52,7 +52,7 @@ describe("editing table cells", () => {
 
   it("edits text in place: Enter saves, Escape leaves the value as it was", async () => {
     const { vault, grid } = await open();
-    fireEvent.doubleClick(cellOf(grid, "Book flights", "summary"));
+    fireEvent.click(cellOf(grid, "Book flights", "summary"));
     const input = screen.getByRole("textbox", { name: "summary of Book flights" }) as HTMLInputElement;
     expect(input.value).toBe("Window seats");
     fireEvent.change(input, { target: { value: "Aisle seats" } });
@@ -60,7 +60,7 @@ describe("editing table cells", () => {
     await expect.poll(async () => (await propsOf(vault, FLIGHTS)).summary).toBe("Aisle seats");
     expect(screen.queryByRole("textbox", { name: "summary of Book flights" })).toBeNull();
 
-    fireEvent.doubleClick(cellOf(grid, "Book flights", "summary"));
+    fireEvent.click(cellOf(grid, "Book flights", "summary"));
     const again = screen.getByRole("textbox", { name: "summary of Book flights" });
     fireEvent.change(again, { target: { value: "Never mind" } });
     fireEvent.keyDown(again, { key: "Escape" });
@@ -80,11 +80,11 @@ describe("editing table cells", () => {
 
   it("puts a refused value back, and says why", async () => {
     const { vault, grid } = await open();
-    fireEvent.doubleClick(cellOf(grid, "Write intro", "points"));
+    fireEvent.click(cellOf(grid, "Write intro", "points"));
     const input = screen.getByRole("textbox", { name: "points of Write intro" });
     fireEvent.change(input, { target: { value: "lots" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    await expect.poll(toasts).toMatch(/points.*must be a number/);
+    await expect.poll(toasts).toMatch(/“lots” is not a number, so points of/);
     expect(cellOf(grid, "Write intro", "points").textContent).toBe("3");
     expect((await propsOf(vault, INTRO)).points).toBe(3);
   });
@@ -135,7 +135,7 @@ describe("editing table cells", () => {
     expect(cellOf(grid, "Write intro", "due").textContent).toMatch(/2026/);
     fireEvent.click(cellOf(grid, "Book flights", "due"));
     const input = screen.getByLabelText("due of Book flights") as HTMLInputElement;
-    expect(input.type).toBe("date");
+    expect(input.getAttribute("role")).toBe("combobox");
     fireEvent.change(input, { target: { value: "2026-10-05" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await expect.poll(async () => (await propsOf(vault, FLIGHTS)).due).toBe("2026-10-05");
@@ -150,7 +150,7 @@ describe("editing table cells", () => {
     });
     fireEvent.click(cellOf(grid, "Book flights", "due"));
     const input = screen.getByLabelText("due of Book flights") as HTMLInputElement;
-    expect(input.value).toBe("2026-10-02");
+    expect(input.value).toMatch(/2026.*9:30/);
     fireEvent.change(input, { target: { value: "2026-10-05" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await expect.poll(async () => (await propsOf(vault, FLIGHTS)).due).toBe("2026-10-05T09:30:00+02:00");
@@ -188,7 +188,7 @@ describe("editing table cells", () => {
     expect(cellOf(grid, "Book flights", "blocks").querySelector(".is-missing")).toBeNull();
   });
 
-  it("opens the note from its title: Ctrl or the middle button in a tab, Shift in the side stack; a plain click only picks", async () => {
+  it("opens the note from its title: Ctrl or the middle button in a tab, Shift in the side stack, a plain click as the preferences say", async () => {
     const { grid } = await open();
     const openPath = vi.fn();
     const real = useWorkspace.getState().openPath;
@@ -203,6 +203,7 @@ describe("editing table cells", () => {
         [FLIGHTS, "tab"],
         [FLIGHTS, "stack"],
         [FLIGHTS, "tab"],
+        [FLIGHTS, "peek"],
       ]);
     } finally {
       useWorkspace.setState({ openPath: real });

@@ -1,0 +1,44 @@
+/* "Go on with" on the Slides page. Colours, type and motion are the app's tokens. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .go-head {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-13);
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .go-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    border-radius: var(--radius-xl);
+    cursor: default;
+  }
+  .go-list[data-by-keys]:is(:focus-within, [data-led]) .go-row[data-current] .go-slide {
+    border-radius: var(--radius-xl);
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .go-says {
+    display: flex;
+    min-width: 200px;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .go-title {
+    overflow: hidden;
+    font-size: var(--text-16);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .go-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-2);
+  }
+}

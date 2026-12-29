@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type ChartTable, MOST_CATEGORIES, MOST_SERIES, addCategory, addSeries, fit, numberOf, removeCategory, removeSeries, setCategory, setSeriesName, setValue, splitRows, tableFromText } from "./chart-data.ts";
+import { type ChartTable, MOST_CATEGORIES, MOST_SERIES, addCategory, addSeries, fit, leftOut, numberOf, removeCategory, removeSeries, setCategory, setSeriesName, setValue, splitRows, tableFromText } from "./chart-data.ts";
 
 const table = (): ChartTable => ({ categories: ["Q1", "Q2", "Q3"], series: [{ name: "2025", values: [1, 2, 3], color: "accent2" }, { name: "2026", values: [4, 5, 6] }] });
 
@@ -86,6 +86,13 @@ describe("reading a table from pasted text", () => {
     expect(tableFromText(rows)?.categories).toHaveLength(MOST_CATEGORIES);
     const wide = `h\t${Array.from({ length: 20 }, (_, i) => `s${i}`).join("\t")}\nx\t${Array.from({ length: 20 }, () => "1").join("\t")}`;
     expect(tableFromText(wide)?.series).toHaveLength(MOST_SERIES);
+  });
+
+  it("says what of a table there is no room for", () => {
+    const wide = (rows: number, columns: number) => Array.from({ length: rows }, (_, i) => [`c${i}`, ...Array.from({ length: columns }, () => "1")].join("\t")).join("\n");
+    expect(leftOut(`Month\tVisits\n${wide(MOST_CATEGORIES, 1)}`)).toBe("");
+    expect(leftOut(wide(MOST_CATEGORIES + 1, MOST_SERIES))).toBe("A chart holds 40 rows and 8 columns of numbers. The rest was left out: 1 row.");
+    expect(leftOut(wide(MOST_CATEGORIES + 60, MOST_SERIES + 2))).toBe("A chart holds 40 rows and 8 columns of numbers. The rest was left out: 60 rows and 2 columns.");
   });
 
   it("splits rows and says which separator it found", () => {

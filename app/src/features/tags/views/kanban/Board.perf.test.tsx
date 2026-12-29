@@ -1,4 +1,4 @@
-// A board of 1,000 cards: it draws in reasonable time, carrying a card over
+// A board of 1,000 cards: it draws in reasonable time and only the cards in view, carrying a card over
 // the columns redraws nothing, and a drop redraws only the two columns it
 // touches (memoised cards), measured with React's Profiler.
 
@@ -31,9 +31,26 @@ interface Commit {
   base: number;
 }
 
-afterEach(cleanup);
+const HEIGHT = window.innerHeight;
+afterEach(() => {
+  cleanup();
+  window.innerHeight = HEIGHT;
+});
+
+it("draws only what fits on the screen at first, and a little more", async () => {
+  await useWorkspace.getState().connect({ client: new MemoryVault(seed()) });
+  useTags.setState({ schemas: null });
+  await useTags.getState().load();
+  render(<TagDatabase tag="task" />);
+  // 768 pixels hold some ten cards a column, of 250.
+  const drawn = document.querySelectorAll("[data-card]").length;
+  expect(drawn).toBeGreaterThan(4 * 6);
+  expect(drawn).toBeLessThanOrEqual(4 * 24);
+});
 
 it("draws 1,000 cards, redraws nothing while one is carried, and little when it lands", async () => {
+  // A tall window, with many cards beside the ones that move: what a drop draws again is held against all of them.
+  window.innerHeight = 2300;
   const vault = new MemoryVault(seed());
   useWorkspace.setState({ place: { view: "tags" }, toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
@@ -49,15 +66,18 @@ it("draws 1,000 cards, redraws nothing while one is carried, and little when it 
     </Profiler>,
   );
   const drawn = performance.now() - start;
-  expect(document.querySelectorAll("[data-card]")).toHaveLength(COUNT);
+  // Each of the four columns has 250 and draws a screenful.
+  expect([...document.querySelectorAll(".kasten-kanban-count")].map((c) => c.textContent)).toEqual(["250", "250", "250", "250"]);
+  expect(document.querySelectorAll("[data-card]").length).toBeLessThanOrEqual(160);
+  expect(document.querySelectorAll("[data-card]").length).toBeGreaterThan(40);
   // The database reads the schemas again once it is up; let that settle.
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
   const full = commits[0]!;
   expect(full.phase).toBe("mount");
 
   const board = document.querySelector<HTMLElement>(".kasten-kanban")!;
-  const column = (label: string) => within(board).getByRole("region", { name: label });
-  const card = screen.getByRole("button", { name: "Task 0" });
+  const column = (label: string) => within(board).getByRole("rowgroup", { name: label });
+  const card = screen.getByRole("row", { name: "Task 0" });
   expect(card.closest("[data-column]")?.getAttribute("aria-label")).toBe("Todo");
 
   commits.length = 0;
@@ -71,7 +91,7 @@ it("draws 1,000 cards, redraws nothing while one is carried, and little when it 
 
   await act(async () => fireEvent.pointerUp(column("Doing"), { button: 0, pointerId: 1, clientX: 140, clientY: 60 }));
   expect(card.isConnected).toBe(false);
-  expect(screen.getByRole("button", { name: "Task 0" }).closest("[data-column]")?.getAttribute("aria-label")).toBe("Doing");
+  expect(screen.getByRole("row", { name: "Task 0" }).closest("[data-column]")?.getAttribute("aria-label")).toBe("Doing");
   const drop = commits[0]!;
   await expect.poll(async () => (await vault.read("library/t0000.md")).text).toContain("status: Doing");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));

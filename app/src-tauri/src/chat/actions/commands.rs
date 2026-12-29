@@ -3,8 +3,8 @@
 //! main window, as the editor's own AI does, and the person decides what
 //! becomes of the answer.
 
-use kasten_core::Instant;
 use kasten_core::agent::Session;
+use kasten_core::{Instant, SavedAction};
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
@@ -14,7 +14,7 @@ use crate::chat::CLIENT;
 use crate::chat::commands::ChatState;
 use crate::chat::state::blocking;
 use crate::chat::write::{self, Written};
-use crate::commands::notes::OpenVault;
+use crate::commands::notes::{HUMAN, OpenVault};
 
 /// One run of an action.
 #[derive(Debug, Clone, Deserialize)]
@@ -44,6 +44,29 @@ pub async fn ai_actions(vault: State<'_, OpenVault>) -> Result<Catalog, String> 
     blocking(move || catalog::load(&kasten)).await
 }
 
+/// Keeps words as an AI action of the vault, under a name none of the app's own has.
+#[tauri::command]
+pub async fn save_ai_action(
+    vault: State<'_, OpenVault>,
+    title: String,
+    instruction: String,
+    fields: Vec<String>,
+) -> Result<SavedAction, String> {
+    let kasten = vault.require()?;
+    blocking(move || {
+        let shipped: Vec<String> = catalog::built_in().into_iter().map(|a| a.slug).collect();
+        kasten
+            .save_ai_action(
+                &HUMAN,
+                (&title, &instruction, &fields),
+                &shipped,
+                Instant::now(),
+            )
+            .map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Runs an action and streams its answer; the answer is only a preview
 /// until the person takes it.
 #[tauri::command]
@@ -54,7 +77,7 @@ pub async fn ai_action_run(
     request: ActionRequest,
 ) -> Result<Written, String> {
     let kasten = vault.require()?;
-    let (action, message) = {
+    let (action, message, skills) = {
         let kasten = std::sync::Arc::clone(&kasten);
         let (slug, input, extra) = (
             request.action.clone(),
@@ -75,7 +98,8 @@ pub async fn ai_action_run(
             }
             let session = Session::start(CLIENT, Instant::now());
             let message = context::prompt(&kasten, &session, &action, &input, &extra)?;
-            Ok((action, message))
+            let skills = context::skills(&kasten, &action);
+            Ok((action, message, skills))
         })
         .await?
     };
@@ -86,7 +110,8 @@ pub async fn ai_action_run(
     let send = write::to_window(&app, &request.id);
     write::write_with(
         &model,
-        context::system(&action),
+        &kasten,
+        &format!("{}{skills}", context::system(&action)),
         message,
         &send,
         running.flag(),

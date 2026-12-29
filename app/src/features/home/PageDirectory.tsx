@@ -2,17 +2,19 @@
 // then the pages outside projects, each a click away. Cards stay in the
 // Card Library.
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { DashCard } from "../dashboard/DashCard";
+import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { NoteRow } from "../dashboard/NoteRow";
 import { iconOf, titleOf } from "../workspace/names";
 import { useProjectLists } from "../workspace/project-actions";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { childrenOf, loosePages, rowsUnder } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import "./directory.css";
 
 /** Rows a group shows before "Show all". */
@@ -47,13 +49,20 @@ function flatten(notes: readonly NoteMeta[], tops: readonly NoteMeta[]): Row[] {
 
 export function PageDirectory() {
   const notes = useWorkspace((s) => s.notes);
+  const ready = useWorkspace((s) => s.ready);
   const { active } = useProjectLists();
   const groups = useMemo<Group[]>(
     () => [...active.map((project) => ({ project, rows: flatten(notes, rowsUnder(notes, project)) })), { project: null, rows: flatten(notes, loosePages(notes)) }],
     [active, notes],
   );
   const total = groups.reduce((sum, g) => sum + g.rows.length, 0);
-  if (total === 0 && active.length === 0) return null;
+  if (total === 0 && active.length === 0) {
+    return ready ? (
+      <DashCard title="Pages" icon="page">
+        <DashEmpty>No pages yet. Every project's pages are listed here, and the ones in no project.</DashEmpty>
+      </DashCard>
+    ) : null;
+  }
   return (
     <DashCard title="Pages" icon="page" count={total}>
       <div className="kasten-directory">
@@ -66,16 +75,16 @@ export function PageDirectory() {
 }
 
 function PageGroup({ group }: { group: Group }) {
-  const [all, setAll] = useState(false);
   const { project, rows } = group;
+  const [all, setAll] = usePlaceState(`pages of ${project?.path ?? ""}`, false);
   const title = project ? titleOf(project) : "Other pages";
   const shown = all ? rows : rows.slice(0, SHOWN);
   const create = () => useWorkspace.getState().newPage(project?.project ? { project: project.project } : {});
   return (
-    <div role="group" aria-label={title} className="kasten-directory-group">
+    <FoldBox open={all} head="box" role="group" aria-label={title} className="kasten-directory-group">
       <div className="kasten-directory-head">
         {project ? (
-          <button type="button" className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
+          <button type="button" data-ahead={project.path} className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
             <IconOrEmoji icon={iconOf(project)} />
             <span>{title}</span>
           </button>
@@ -102,6 +111,6 @@ function PageGroup({ group }: { group: Group }) {
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }

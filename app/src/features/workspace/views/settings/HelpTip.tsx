@@ -14,7 +14,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
   const id = useId();
   const open = pinned || hover;
   // The note fades out for a moment after it is closed.
-  const { present, state } = usePresence(open, 90);
+  const { present, state } = usePresence(open, 140);
   const shown = useRef(children);
   if (open) shown.current = children;
 
@@ -35,6 +35,8 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
       onMouseLeave={() => setHover(false)}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
+        // The note closes, not the window it is in.
+        event.preventDefault();
         event.stopPropagation();
         setPinned(false);
         setHover(false);

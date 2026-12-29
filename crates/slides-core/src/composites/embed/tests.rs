@@ -340,6 +340,27 @@ fn a_page_of_the_host_is_a_card_with_its_name_over_a_line_and_its_words_under_it
 }
 
 #[test]
+fn a_page_card_shows_as_much_of_a_long_page_as_it_has_room_for() {
+    let theme = crate::themes::light();
+    let line = "Four words and more, said once again. ";
+    for long in [
+        format!("{}\n\n", line.repeat(2)).repeat(40),
+        line.repeat(80),
+    ] {
+        let parts = parts_of(page(Some(&long), None, 480.0, 270.0));
+        let last = parts.last().expect("words");
+        let words = last.text().expect("words");
+        let (_, _, w, h) = last.base().rect().expect("a box");
+        assert!(crate::text_fit::fits_smallest(&theme, "body", words, w, h));
+        let plain = words.plain_text();
+        assert!(plain.starts_with("Four words"), "{plain}");
+        assert!(plain.ends_with('\u{2026}'), "{plain}");
+    }
+    let short = parts_of(page(Some("All of it."), None, 480.0, 270.0));
+    assert_eq!(texts(&short)[1], "All of it.");
+}
+
+#[test]
 fn a_page_card_links_to_the_page_and_says_what_it_is() {
     let parts = parts_of(page(Some("Words."), None, 480.0, 270.0));
     assert!(

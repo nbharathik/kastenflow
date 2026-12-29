@@ -13,8 +13,10 @@ mod backing;
 mod chart;
 mod color;
 mod cx;
+mod day;
 mod elements;
 mod error;
+mod film;
 mod fonts;
 pub mod import;
 mod kept;
@@ -23,7 +25,9 @@ mod markers;
 mod master;
 mod media;
 mod notes;
+mod numbers;
 mod package;
+pub mod photo;
 mod presentation;
 mod props;
 mod rawpart;
@@ -43,13 +47,14 @@ mod transition;
 mod units;
 mod xml;
 
-use slides_core::{Deck, Layout};
+use slides_core::{Deck, Layout, Slide};
 
 use cx::{Cx, Shared};
 use package::Package;
 use rels::Rels;
 
 pub use cx::Warning;
+pub use day::Day;
 pub use error::Error;
 pub use media::Media;
 pub use steps::{Page, StepsMode, pages};
@@ -59,23 +64,41 @@ pub use steps::{Page, StepsMode, pages};
 pub struct Options {
     /// Write the speaker notes.
     pub notes: bool,
-    /// Keep hidden slides, still hidden in the file. When false, hidden slides
-    /// and backup slides (which are written hidden) are left out.
+    /// Keep hidden slides and backup slides, both hidden in the file, with their notes. Off unless
+    /// it is asked for: whoever is given the file can show them. A warning says how many there are.
     pub include_hidden: bool,
     /// What a slide with steps becomes: a slide for each state, or just the last.
     pub steps: StepsMode,
-    /// End each slide's notes with a line that names the slide (`[kasten s-1a2b]`), so an
-    /// import can tell which slide of a deck each page is. Needs `notes`.
+    /// Give each page a tag that names its slide, so an import can tell which slide of a deck
+    /// each page is. PowerPoint keeps it and does not show it.
     pub markers: bool,
+    /// Write this slide alone, by id, even when it is hidden: it keeps its number.
+    pub only: Option<String>,
+    /// Cut the cropped part of a picture out of its pixels. When false it is only hidden in the file,
+    /// and whoever has the file can bring it back.
+    pub cut_cropped: bool,
+    /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
+    /// one it says its format.
+    pub today: Option<Day>,
+}
+
+impl Options {
+    /// Whether a slide is hidden in the file. One that was asked for by itself is there to be seen.
+    fn skips(&self, slide: &Slide) -> bool {
+        (slide.hidden || slide.backup) && self.only.is_none()
+    }
 }
 
 impl Default for Options {
     fn default() -> Options {
         Options {
             notes: true,
-            include_hidden: true,
+            include_hidden: false,
             steps: StepsMode::Expand,
             markers: true,
+            only: None,
+            cut_cropped: true,
+            today: None,
         }
     }
 }
@@ -153,6 +176,14 @@ pub fn export_with(
     let pages = pages(deck, options);
     let layouts = layouts_of(deck);
     let mut shared = Shared::new(media);
+    shared.today = options.today;
+    shared.cut_cropped = options.cut_cropped;
+    shared.warnings.extend(steps::told_of_hidden(deck, options));
+    let numbers = steps::numbers(deck, &pages);
+    shared.plain_numbers = numbers
+        .iter()
+        .zip(1..)
+        .any(|(number, place)| *number != place);
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
         // A link to a slide lands on the first page written for it.
@@ -173,7 +204,7 @@ pub fn export_with(
             });
         }
     }
-    let mut package = Package::new();
+    let mut package = Package::of_language(deck.present.language.as_deref());
 
     // The master and layouts come first, so the pictures they use are numbered first.
     let (master_xml, master_rels) = part(deck, &mut shared, |cx| master::write(cx, layouts.len()));
@@ -183,6 +214,7 @@ pub fn export_with(
     }
 
     let mut slide_parts = Vec::new();
+    let mut tag_parts = Vec::new();
     let mut notes_parts = Vec::new();
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
@@ -203,11 +235,7 @@ pub fn export_with(
             }
         };
         let notes = if options.notes {
-            markers::stamp(
-                steps::page_notes(slide, page, options.steps),
-                slide,
-                options.markers,
-            )
+            notes::plain(&slide.notes)
         } else {
             Vec::new()
         };
@@ -216,7 +244,7 @@ pub fn export_with(
         let (xml, rels) = part(deck, &mut shared, |cx| {
             cx.slide = Some(slide.id.clone());
             cx.layout = layout_name;
-            cx.number = number as u32;
+            cx.number = numbers[n];
             cx.step = page.step;
             cx.animate = options.steps == StepsMode::Animate;
             cx.rels.add(
@@ -229,9 +257,17 @@ pub fn export_with(
                     &format!("../notesSlides/notesSlide{number}.xml"),
                 );
             }
-            slide::write(cx, &shown, slide.hidden || slide.backup)
+            if options.markers {
+                let tags = cx.rels.add(rels::TAGS, &format!("../tags/tag{number}.xml"));
+                cx.tags = Some(tags);
+            }
+            slide::write(cx, &shown, options.skips(slide))
         });
         slide_parts.push((xml, rels));
+        if options.markers {
+            let step = steps::page_of(slide, page, options.steps);
+            tag_parts.push(markers::write(&markers::Marker::of(slide, step)));
+        }
         if has_notes {
             let (xml, rels) = part(deck, &mut shared, |cx| {
                 cx.slide = Some(slide.id.clone());
@@ -266,7 +302,7 @@ pub fn export_with(
         notes: notes_parts.len(),
         hidden: pages
             .iter()
-            .filter(|p| deck.slides[p.slide].hidden || deck.slides[p.slide].backup)
+            .filter(|p| options.skips(&deck.slides[p.slide]))
             .count(),
     };
     package.add(
@@ -318,6 +354,9 @@ pub fn export_with(
         package.add(&name, package::CT_SLIDE, xml);
         package.add_rels(&name, &rels);
     }
+    for (n, xml) in tag_parts.into_iter().enumerate() {
+        package.add(&format!("ppt/tags/tag{}.xml", n + 1), package::CT_TAGS, xml);
+    }
     if with_notes {
         let (xml, rels) = part(deck, &mut shared, notes::write_master);
         package.add(
@@ -343,9 +382,14 @@ pub fn export_with(
         images,
         warnings,
         kept,
+        shape_tags,
         ..
     } = shared;
     images.add_to(&mut package);
+    for (n, xml) in shape_tags.into_iter().enumerate() {
+        let name = format!("ppt/tags/shape{}.xml", n + 1);
+        package.add(&name, package::CT_TAGS, xml);
+    }
     kept.add_to(&mut package);
     Ok(Exported {
         bytes: package.finish()?,

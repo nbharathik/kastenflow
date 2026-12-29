@@ -52,7 +52,7 @@ describe("a set saved with the window's layout", () => {
     expect(set.tabs.map((t) => t.place)).toEqual([page("a.md"), page("b.md"), { view: "boards", path: "m.canvas" }, { view: "web", url: "https://example.com/x" }]);
     // The page both panes hold is one tab; the left pane keeps its pinned tab first.
     expect(set.layout).toEqual({
-      panes: [{ tabs: [0, 1], size: 2 }, { tabs: [2, 0, 3], size: 1 }],
+      panes: [{ tabs: [0, 1], size: 2, front: 0 }, { tabs: [2, 0, 3], size: 1, front: 0 }],
       sidebarOpen: false,
       sidebarWidth: 300,
       right: { open: true, width: 360, tab: "history" },
@@ -78,7 +78,7 @@ describe("a set saved with the window's layout", () => {
   it("leaves out a layout that does not hold together, and keeps the tabs", () => {
     const base = { name: "S", tabs: [{ place: page("a.md"), pinned: false }, { place: page("b.md"), pinned: false }] };
     const read = (layout: unknown) => readSets([{ ...base, layout }])[0]!;
-    expect(read({ panes: [{ tabs: [0, 5] }], sidebarWidth: 1000 }).layout).toEqual({ panes: [{ tabs: [0] }], sidebarWidth: 640 });
+    expect(read({ panes: [{ tabs: [0, 5], front: 5 }], sidebarWidth: 1000 }).layout).toEqual({ panes: [{ tabs: [0] }], sidebarWidth: 640 });
     for (const bad of [null, "x", { panes: "x" }, { panes: [] }, { panes: [{ tabs: [] }] }, { panes: [{ tabs: [9] }] }, { panes: Array.from({ length: 4 }, () => ({ tabs: [0] })) }]) {
       const set = read(bad);
       expect(set.layout, JSON.stringify(bad)).toBeUndefined();
@@ -116,5 +116,20 @@ describe("a set saved with the window's layout", () => {
     ];
     expect(setsOfProject(sets, "trip").map((s) => s.name)).toEqual(["Reading", "Writing"]);
     expect(setsOfProject(sets, "nowhere")).toEqual([]);
+  });
+});
+
+describe("sets saved while Settings was a view", () => {
+  const settings = { place: { view: "settings" }, pinned: false };
+  const tab = (path: string) => ({ place: page(path), pinned: false });
+
+  it("come back without it, the panes as they were", () => {
+    const [set] = readSets([{ name: "Work", tabs: [tab("a.md"), settings, tab("b.md")], layout: { panes: [{ tabs: [0], size: 2 }, { tabs: [1, 2] }] } }]);
+    expect(set!.tabs).toEqual([tab("a.md"), tab("b.md")]);
+    expect(set!.layout!.panes).toEqual([{ tabs: [0], size: 2 }, { tabs: [1] }]);
+  });
+
+  it("are gone when they held nothing else", () => {
+    expect(readSets([{ name: "Only", tabs: [settings] }])).toEqual([]);
   });
 });

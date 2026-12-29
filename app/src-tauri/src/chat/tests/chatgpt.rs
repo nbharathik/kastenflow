@@ -165,7 +165,7 @@ fn a_refusal_that_ends_the_sign_in_forgets_it_and_a_busy_server_does_not() {
 
         let err = account.access(&http).await.unwrap_err();
         assert!(
-            err.contains("Sign in again") && err.contains("Settings, AI providers"),
+            err.contains("Sign in again") && err.contains("Settings, AI"),
             "{err}"
         );
         assert!(

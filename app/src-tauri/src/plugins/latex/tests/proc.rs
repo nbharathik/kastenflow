@@ -284,6 +284,14 @@ fn variables_that_look_like_secrets_are_not_handed_to_the_engine() {
         "MY_PASSWD",
         "GOOGLE_APPLICATION_CREDENTIALS",
         "SSH_PRIVATE_KEY",
+        "OPENAI_KEY",
+        "STRIPE_KEY",
+        "GITHUB_PAT",
+        "SMTP_PASS",
+        "MYSQL_PWD",
+        "REDISCLI_AUTH",
+        "SENTRY_DSN",
+        "GPG_PASSPHRASE",
         "KASTEN_VAULT",
         "KASTEN_GITHUB_CLIENT_ID",
         "kasten_anything",
@@ -302,8 +310,38 @@ fn variables_that_look_like_secrets_are_not_handed_to_the_engine() {
         "LANG",
         "APPDATA",
         "LOCALAPPDATA",
+        "PWD",
+        "OLDPWD",
+        "XAUTHORITY",
+        "SSH_AUTH_SOCK",
+        "KEYBOARD",
+        "TEXPATH",
     ] {
         assert!(!sensitive(name), "{name}");
+    }
+}
+
+#[test]
+fn an_address_with_a_password_in_it_is_not_handed_to_the_engine() {
+    use crate::plugins::latex::proc::secret;
+    let secret = |name: &str, value: &str| secret(name.as_ref(), value.as_ref());
+    for value in [
+        "postgres://me:secret@localhost/notes",
+        "redis://:secret@cache:6379",
+        "https://user:pa:ss@example.org/x",
+    ] {
+        assert!(secret("SERVICE_URL", value), "{value}");
+        assert!(!secret("https_proxy", value), "a proxy is needed: {value}");
+    }
+    for value in [
+        "https://example.org/a:b@c",
+        "https://me@example.org",
+        "http://localhost:5432",
+        "/usr/share/texmf:/home/me/texmf",
+        "unix:path=/run/user/1000/bus",
+        "",
+    ] {
+        assert!(!secret("SERVICE_URL", value), "{value}");
     }
 }
 

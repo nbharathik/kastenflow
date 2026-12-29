@@ -49,11 +49,14 @@ export class Revisions {
       changed = true;
     }
     this.signs = { ...this.signs, ...next };
-    if (changed) {
-      this.counters.all++;
-      for (const listener of [...this.listeners]) listener(this.revision);
-    }
+    if (changed) this.touch();
     return changed;
+  }
+
+  /** One more change, of whatever kind. */
+  touch(): void {
+    this.counters.all++;
+    for (const listener of [...this.listeners]) listener(this.revision);
   }
 
   watch(listener: (revision: Revision) => void): () => void {

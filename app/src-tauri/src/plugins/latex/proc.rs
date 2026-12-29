@@ -6,6 +6,7 @@
 //! group the engine was started in.
 
 use std::collections::VecDeque;
+use std::ffi::OsStr;
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,8 +104,8 @@ impl Tail {
     }
 }
 
-/// Runs a helper to its end for at most `HELPER`.
-fn run_quiet(mut command: Command) {
+/// Runs a helper to its end for at most `HELPER`; whether it went well.
+fn run_quiet(mut command: Command) -> bool {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -115,17 +116,17 @@ fn run_quiet(mut command: Command) {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let Ok(mut helper) = command.spawn() else {
-        return;
+        return false;
     };
     let started = Instant::now();
     loop {
         match helper.try_wait() {
-            Ok(Some(_)) => return,
+            Ok(Some(status)) => return status.success(),
             Ok(None) if started.elapsed() < HELPER => std::thread::sleep(POLL),
             _ => {
                 let _ = helper.kill();
                 let _ = helper.wait();
-                return;
+                return false;
             }
         }
     }
@@ -149,12 +150,38 @@ pub fn taskkill_args(pid: u32) -> Vec<String> {
 /// number is the engine's own process number.
 #[cfg(any(unix, test))]
 pub fn group_kill_args(pid: u32) -> Vec<String> {
+    group_signal_args(pid, "KILL")
+}
+
+#[cfg(any(unix, test))]
+fn group_signal_args(pid: u32, signal: &str) -> Vec<String> {
     vec![
         "-s".to_owned(),
-        "KILL".to_owned(),
+        signal.to_owned(),
         "--".to_owned(),
         format!("-{pid}"),
     ]
+}
+
+/// Sends `signal` (`HUP`, `KILL`) to each of the process groups `groups`.
+#[cfg(unix)]
+pub fn signal_groups(groups: &[u32], signal: &str) {
+    for group in groups {
+        run_kill(group_signal_args(*group, signal));
+    }
+}
+
+/// Runs the system's `kill`; false when it says there was nothing to send to.
+#[cfg(unix)]
+fn run_kill(args: Vec<String>) -> bool {
+    let program = ["/bin/kill", "/usr/bin/kill"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).is_file());
+    program.is_some_and(|program| {
+        let mut command = Command::new(program);
+        command.args(args);
+        run_quiet(command)
+    })
 }
 
 /// The engines running now, by process number, so that quitting the app can
@@ -237,29 +264,49 @@ fn kill_pid(pid: u32) {
         run_quiet(command);
     }
     #[cfg(unix)]
+    run_kill(group_kill_args(pid));
+}
+
+/// Ends what the program `pid` left running when it ended by itself (a server
+/// it put in the background, say), once that has had `grace` to end too. To be
+/// called as the program is collected: its number is not given to another one
+/// while anything of its group runs. A helper that made a group of its own is
+/// not found. Windows keeps no group: once the program is gone nothing tells
+/// what it started, so there only `kill_tree`, on a running program, ends it.
+pub fn end_left_running(pid: u32, grace: Duration) {
+    #[cfg(windows)]
+    let _ = (pid, grace);
+    #[cfg(unix)]
     {
-        let program = ["/bin/kill", "/usr/bin/kill"]
-            .into_iter()
-            .find(|p| std::path::Path::new(p).is_file());
-        if let Some(program) = program {
-            let mut command = Command::new(program);
-            command.args(group_kill_args(pid));
-            run_quiet(command);
+        let started = Instant::now();
+        // Signal 0 reaches no one: it only says whether anyone is there.
+        while run_kill(group_signal_args(pid, "0")) {
+            if started.elapsed() >= grace {
+                kill_pid(pid);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
 }
 
-/// Whether an environment variable looks like it holds a secret (a key, a
-/// token, a password) or belongs to KastenFlow itself. A document is not
+/// Whether an environment variable looks by its name like it holds a secret (a
+/// key, a token, a password) or belongs to KastenFlow itself. A document is not
 /// trusted with these: the engine does not inherit them.
 pub fn sensitive(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
+    // The last word of a longer name: PWD alone is the current folder.
+    let last = upper.rsplit_once(['_', '-', '.']).map(|(_, last)| last);
     upper.starts_with("KASTEN")
+        || last.is_some_and(|last| {
+            ["KEY", "KEYS", "PAT", "PASS", "PWD", "AUTH", "DSN"].contains(&last)
+        })
         || [
             "TOKEN",
             "SECRET",
             "PASSWORD",
             "PASSWD",
+            "PASSPHRASE",
             "API_KEY",
             "APIKEY",
             "ACCESS_KEY",
@@ -269,6 +316,26 @@ pub fn sensitive(name: &str) -> bool {
         ]
         .iter()
         .any(|word| upper.contains(word))
+}
+
+/// Whether an address in `value` has a password in it, as the ones of databases
+/// do (`postgres://me:secret@host/notes`).
+fn has_password(value: &str) -> bool {
+    value.split("://").skip(1).any(|rest| {
+        let host = rest.split(['/', '?', '#', ' ']).next().unwrap_or(rest);
+        host.rsplit_once('@')
+            .and_then(|(user, _)| user.split_once(':'))
+            .is_some_and(|(_, password)| !password.is_empty())
+    })
+}
+
+/// Whether the variable `name`, which holds `value`, is kept from the programs
+/// the app starts, by its name or by what it holds. The proxy stays whatever it
+/// holds: without it a program may not reach the network at all.
+pub fn secret(name: &OsStr, value: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    let proxy = name.to_ascii_uppercase().ends_with("_PROXY");
+    sensitive(&name) || (!proxy && has_password(&value.to_string_lossy()))
 }
 
 /// Runs `spec`; each line it prints goes to `on_line`. Stops it after
@@ -286,8 +353,8 @@ pub fn run(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for (key, _) in std::env::vars_os() {
-        if key.to_str().is_some_and(sensitive) {
+    for (key, value) in std::env::vars_os() {
+        if secret(&key, &value) {
             command.env_remove(key);
         }
     }

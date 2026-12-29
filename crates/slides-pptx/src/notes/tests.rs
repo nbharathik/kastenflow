@@ -93,3 +93,22 @@ fn the_notes_master_shows_the_slide_in_the_decks_proportions() {
     );
     assert_eq!(xml.matches("<a:lvl9pPr").count(), 1);
 }
+
+#[test]
+fn the_marks_only_the_app_reads_are_not_said_in_powerpoint() {
+    assert_eq!(
+        plain("Ask first. [click] Then show it.\n\\[Click\\]\nAnd wait."),
+        ["Ask first.", "", "Then show it.", "", "And wait."]
+    );
+    assert_eq!(plain("[click]\n- one\n- two [click]"), ["• one", "• two"]);
+    assert_eq!(plain("[click](https://a.b)"), ["click (https://a.b)"]);
+    assert_eq!(plain("```\na [click]\n```"), ["a [click]"]);
+    assert_eq!(
+        plain("say ==this **now**== and a == b"),
+        ["say this now and a == b"]
+    );
+    assert_eq!(
+        plain("see [the lanes](page:library/lanes.md)"),
+        ["see the lanes"]
+    );
+}

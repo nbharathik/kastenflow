@@ -1,9 +1,10 @@
 name: Bench
 
 # Runs the core's Criterion benches against a saved baseline and fails when
-# one is more than 20% slower. Nightly, and by hand (Actions → Bench → Run
-# workflow). Tick "save" to replace the baseline with this run's numbers,
-# after a change that is meant to move them.
+# one is more than 20% slower than the run as a whole. Nightly, and by hand
+# (Actions → Bench → Run workflow). A bench that is new joins the baseline by
+# itself. Tick "save" to replace the baseline with this run's numbers, after a
+# change that is meant to move them.
 
 on:
   schedule:
@@ -57,12 +58,14 @@ jobs:
         run: cargo bench -p kasten-core --locked --bench core -- --save-baseline main
       - name: Bench against the baseline
         if: steps.baseline.outputs.cache-matched-key != '' && !inputs.save
-        run: cargo bench -p kasten-core --locked --bench core -- --baseline main
+        # Lenient: a bench added since the baseline was saved has nothing to compare with, which is no reason to stop.
+        run: cargo bench -p kasten-core --locked --bench core -- --baseline-lenient main
       - name: Compare with the baseline
+        id: compare
         if: steps.baseline.outputs.cache-matched-key != '' && !inputs.save
-        run: node scripts/compare-bench.mjs target/criterion --baseline main --current new --limit 20
+        run: node scripts/compare-bench.mjs target/criterion --baseline main --current new --limit 20 --keep-new
       - name: Keep the baseline
-        if: steps.baseline.outputs.cache-matched-key == '' || inputs.save
+        if: steps.baseline.outputs.cache-matched-key == '' || inputs.save || steps.compare.outputs.added == 'true'
         uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
           path: target/criterion

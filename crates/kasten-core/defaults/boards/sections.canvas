@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    {"id": "s1", "type": "group", "label": "Section 1", "x": 0, "y": 0, "width": 640, "height": 440},
+    {"id": "s2", "type": "group", "label": "Section 2", "x": 680, "y": 0, "width": 640, "height": 440},
+    {"id": "s3", "type": "group", "label": "Section 3", "x": 1360, "y": 0, "width": 640, "height": 440}
+  ],
+  "edges": [],
+  "x-kasten": {"title": "Blank with sections"}
+}

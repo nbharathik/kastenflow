@@ -10,6 +10,7 @@ import { MemoryHost } from "../memory-host.ts";
 import { addTextBoxNow } from "../quick-add/add.ts";
 import { EditorSession } from "../session/session.ts";
 import { EditorUi } from "../ui-state.ts";
+import { finishDraw } from "./drawing.ts";
 import { SlideCanvas } from "./SlideCanvas.tsx";
 
 afterEach(cleanup);
@@ -47,6 +48,18 @@ describe("a text box made and typed in", () => {
     expect(session.state.undoLabel).toBe(before);
     act(() => session.redo());
     expect(words(id)).toBe("Hello");
+  });
+
+  it("grows with its words, unless it was drawn to a size", async () => {
+    const { session, ui } = await open();
+    act(() => addTextBoxNow({ session, ui }));
+    const fit = () => {
+      const made = session.slide.elements.find((e) => e.id === session.state.selection[0]);
+      return made?.type === "text" ? made.text.fit : null;
+    };
+    expect(fit()).toBe("resize");
+    act(() => finishDraw(session, 1, "text", { x: 100, y: 300 }, { x: 500, y: 480 }));
+    expect(fit()).toBeUndefined();
   });
 
   it("stays when nothing was typed, and one undo takes it away", async () => {

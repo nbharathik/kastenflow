@@ -5,7 +5,6 @@
 
 use super::{Kasten, VaultRestore};
 use crate::agent::Session;
-use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::id::ulid_at;
@@ -71,12 +70,12 @@ impl Kasten {
     /// is never rewritten. A person's op; the checkpoint stays in the list.
     /// `.kasten/config.yaml` stays as it is now: going back in time must not
     /// bring back an older agent mode (or plugin settings) that a person has
-    /// changed since.
+    /// changed since. The record of what is on the web stays too.
     pub fn restore_to_checkpoint(&self, id: &str, now: Instant) -> Result<VaultRestore> {
         let checkpoint = load_checkpoints(self.vault.root())
             .into_iter()
             .find(|c| c.id == id)
             .ok_or_else(|| Error::NotFound(format!("checkpoint {id}")))?;
-        self.restore_vault_keeping(&Actor::Human, &checkpoint.head, now, &[CONFIG_PATH])
+        self.restore_vault_keeping(&Actor::Human, &checkpoint.head, now, &super::restore::KEPT)
     }
 }

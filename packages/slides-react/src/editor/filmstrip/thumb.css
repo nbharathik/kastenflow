@@ -32,7 +32,7 @@
   position: absolute;
   left: calc(var(--n, 0) * 5px);
   top: calc(var(--n, 0) * 5px);
-  border-radius: 2px;
+  border-radius: var(--ks-radius);
   background: var(--ks-canvas);
   box-shadow: var(--ks-shadow-pop);
   opacity: 0.94;
@@ -47,7 +47,7 @@
   border-radius: 999px;
   background: var(--ks-accent);
   color: var(--ks-on-accent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;

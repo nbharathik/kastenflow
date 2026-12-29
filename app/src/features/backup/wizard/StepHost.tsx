@@ -9,8 +9,9 @@ import { backUpToHost } from "./job";
 import { useBackupWizard } from "./state";
 
 export function StepHost() {
-  const [address, setAddress] = useState("");
-  const [username, setUsername] = useState("");
+  const address = useBackupWizard((s) => s.address);
+  const username = useBackupWizard((s) => s.username);
+  const { patch } = useBackupWizard.getState();
   const [token, setToken] = useState("");
   const wanted = address.trim();
   const https = httpsOrigin(wanted) !== null;
@@ -26,13 +27,13 @@ export function StepHost() {
       <p className="kasten-wiz-lead">Make an empty private repository on your host first, then paste its address.</p>
       <label className="kasten-wiz-label">
         Repository address
-        <input className="ui-field" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://git.example.com/you/notes.git" spellCheck={false} autoComplete="off" />
+        <input className="ui-field" value={address} onChange={(e) => patch({ address: e.target.value })} placeholder="https://git.example.com/you/notes.git" spellCheck={false} autoComplete="off" />
       </label>
       {https ? (
         <>
           <label className="kasten-wiz-label">
             User name (if your host asks for one)
-            <input className="ui-field" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+            <input className="ui-field" value={username} onChange={(e) => patch({ username: e.target.value })} autoComplete="off" />
           </label>
           <label className="kasten-wiz-label">
             Token

@@ -1,5 +1,5 @@
-/* The page view in Notion's layout: a 708px column (or full width), a cover,
-   a large icon and title, and the Markdown panel on the right. */
+/* The page view: a 708px column (or full width), a cover,
+   an icon and title, and the Markdown panel on the right. */
 
 .kasten-page {
   /* 708px at the usual 16px root. In rem, so Small text does not narrow the column. */
@@ -11,7 +11,9 @@
   background: var(--notion-bg);
   color: var(--notion-text);
   font-family: var(--page-font, var(--notion-font));
-  font-size: var(--page-font-size, 1rem);
+  font-size: var(--page-font-size, 0.9375rem);
+  /* The title by the page's text: 30px at 15px. */
+  --page-title: 2em;
 
   &.is-wide {
     --page-width: 60rem;
@@ -48,6 +50,8 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  /* The room the caret keeps when the browser itself scrolls to it (the arrows); the editor keeps the same (crepe.ts). */
+  scroll-padding: 48px 0 96px;
 }
 
 .kasten-page-column {
@@ -64,51 +68,25 @@
   height: 30vh;
   min-height: 140px;
   max-height: 280px;
-
-  &:hover .kasten-page-cover-actions,
-  & .kasten-page-cover-actions:focus-within {
-    opacity: 1;
-  }
 }
 
-.kasten-page-cover-actions {
+/* All of the cover is the button that changes it. */
+.kasten-page-cover-open {
   position: absolute;
-  z-index: 2;
-  right: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
-  bottom: 12px;
-  display: flex;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--notion-menu-bg);
-  box-shadow: var(--notion-shadow);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  inset: 0;
 
-  /* Icons with a name and a tooltip, not words. */
-  & button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 28px;
-    padding: 0;
-    color: var(--notion-text-2);
-
-    &:hover {
-      background: var(--notion-hover);
-    }
-  }
-
-  & button + button {
-    border-left: 1px solid var(--notion-line-soft);
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -3px;
   }
 }
 
 .kasten-page-heading {
   position: relative;
-  padding-top: 72px;
+  /* With the row of controls 40px above the title. */
+  padding-top: 4px;
   /* The icon reaches up into the cover; the heading's empty box around it
-     must not catch the pointer, or the cover's buttons cannot be clicked. */
+     must not catch the pointer, or the cover cannot be pressed there. */
   pointer-events: none;
 
   & > * {
@@ -129,7 +107,7 @@
   width: max-content;
 }
 
-/* The icon is drawn at 4.5 times the page text (72px at 16px) and sits in a
+/* The icon is drawn at 4 times the page text (60px at 15px) and sits in a
    box a sixth larger, so it follows the page's text size. */
 .kasten-page-icon {
   display: grid;
@@ -137,7 +115,7 @@
   width: calc(7em / 6);
   height: calc(7em / 6);
   border-radius: var(--radius-lg);
-  font-size: 4.5em;
+  font-size: 4em;
   line-height: 1;
 
   &:hover {
@@ -150,42 +128,41 @@
   margin-top: calc(-7em / 12);
 }
 
+/* What an empty page can have at its top, in quiet words above the title. Their
+   room is always kept, so the title stays where it is with the first word written. */
 .kasten-page-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
   min-height: 28px;
-  margin: 6px 0 2px -6px;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  margin-left: -6px;
+  padding: 6px 0 2px;
 
   & button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 6px;
+    gap: 5px;
+    min-height: 26px;
+    padding: 0 6px;
     border-radius: var(--radius);
-    font-size: var(--text-14);
+    font-family: var(--notion-font);
+    font-size: var(--text-12);
+    white-space: nowrap;
     color: var(--notion-text-3);
 
     &:hover {
       background: var(--notion-hover);
       color: var(--notion-text-2);
     }
-
-    /* An icon with no word: a square target. */
-    &.is-icon {
-      justify-content: center;
-      min-width: 28px;
-      height: 28px;
-      padding: 0;
-    }
   }
 }
 
-.kasten-page-header:hover .kasten-page-controls,
-.kasten-page-header.is-fresh .kasten-page-controls,
-.kasten-page-controls:focus-within {
-  opacity: 1;
+/* The heading around the title field, for screen readers only. */
+.kasten-page-name {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
 }
 
 .kasten-page-title {
@@ -203,9 +180,10 @@
   background: transparent;
   color: var(--notion-text);
   font-family: inherit;
-  /* 40px at 16px text: the title follows the page's text size. */
-  font-size: 2.5em;
+  /* It follows the page's text size, and is smaller in a narrow pane (shell/tabs.css). */
+  font-size: var(--page-title);
   font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 
   &::placeholder {
@@ -219,10 +197,11 @@
 
 /* The Markdown panel. */
 .kasten-page-source {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 380px;
+  width: var(--side-markdown, 380px);
   min-height: 0;
   border-left: 1px solid var(--notion-line-soft);
   background: var(--notion-code-bg);

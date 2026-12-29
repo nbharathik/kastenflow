@@ -42,6 +42,8 @@ interface ColorButtonProps {
   /** What to call "none" on the button: "None", or "Theme default". */
   emptyName?: string;
   disabled?: boolean;
+  /** Whether a dialog that opens gives this button the focus. */
+  first?: boolean;
 }
 
 /** The colour shown on the button, in words a person can read. */
@@ -51,7 +53,7 @@ function nameOf(value: string | null | Mixed, empty: string): string {
 }
 
 /** A swatch that opens the colour palette beside it. */
-export function ColorButton({ theme, label, value, onPick, noneLabel = "None", emptyName = "None", disabled }: ColorButtonProps) {
+export function ColorButton({ theme, label, value, onPick, noneLabel = "None", emptyName = "None", disabled, first }: ColorButtonProps) {
   const menu = usePopover();
   // A press on the button while the palette is open closes it (the palette hears the press first); it must not open it again.
   const wasOpen = useRef(false);
@@ -65,6 +67,7 @@ export function ColorButton({ theme, label, value, onPick, noneLabel = "None", e
         aria-haspopup="dialog"
         aria-expanded={menu.anchor !== null}
         disabled={disabled}
+        data-autofocus={first ? "" : undefined}
         onPointerDown={() => {
           wasOpen.current = menu.anchor !== null;
         }}

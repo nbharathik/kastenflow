@@ -47,7 +47,7 @@ export function RestorePoints({ points, onChanged }: { points: Checkpoint[]; onC
           </Callout>
         ) : (
           <Callout tone="ok" role="status">
-            Put the notes back as they were: {count(outcome.written.length, "file")} restored. History can undo this.
+            Put the notes back as they were: {count(outcome.written.length, "file")} restored{outcome.trashed.length > 0 && `, ${count(outcome.trashed.length, "file")} made since moved to the trash`}. History can undo this.
           </Callout>
         ))}
       {asking ? (

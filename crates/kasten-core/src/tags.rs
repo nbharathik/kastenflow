@@ -11,7 +11,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::yaml_scalar;
 use crate::loose::Loose;
 use crate::props::yaml_value;
-use crate::vault::Vault;
+use crate::vault::{FileStat, Vault};
 
 /// Property types.
 pub const KINDS: [&str; 9] = [
@@ -26,6 +26,9 @@ pub const KINDS: [&str; 9] = [
     "formula",
 ];
 
+pub mod chart;
+pub(crate) mod convert;
+pub(crate) mod follow;
 pub mod formula;
 pub mod sub_items;
 pub mod table_options;
@@ -33,7 +36,9 @@ pub mod timeline;
 pub mod view_order;
 
 /// View types a tag database shows.
-pub const VIEW_KINDS: [&str; 6] = ["table", "kanban", "list", "calendar", "gallery", "timeline"];
+pub const VIEW_KINDS: [&str; 7] = [
+    "table", "kanban", "list", "calendar", "gallery", "timeline", "chart",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PropDef {
@@ -110,31 +115,35 @@ pub fn parse_schema(path: &str, yaml: &str) -> Result<TagSchema> {
     })
 }
 
-/// Every schema under `tags/`, skipping files that do not parse.
-pub fn load_schemas(vault: &Vault) -> Result<Vec<TagSchema>> {
-    let mut out = Vec::new();
-    for file in vault.files(".yaml")? {
-        if !file.path.starts_with("tags/") {
-            continue;
-        }
-        let Ok(yaml) = fs::read_to_string(vault.file_of(&file.path, &[".yaml"])?) else {
-            continue;
-        };
-        if let Ok(schema) = parse_schema(&file.path, &yaml) {
-            out.push(schema);
-        }
+/// The tags' files. They are in `tags/` and nowhere else, so nothing else in
+/// the vault is looked at.
+pub(crate) fn schema_files(vault: &Vault) -> Result<Vec<FileStat>> {
+    // A link is not followed, here as in the rest of the vault.
+    let linked = fs::symlink_metadata(vault.root().join("tags")).is_ok_and(|m| m.is_symlink());
+    if linked {
+        return Ok(Vec::new());
     }
-    Ok(out)
+    vault.files_in("tags", ".yaml")
 }
 
+/// The schema in the file at `path`; none when it cannot be read as one.
+pub(crate) fn read_schema(vault: &Vault, path: &str) -> Option<TagSchema> {
+    let yaml = fs::read_to_string(vault.file_of(path, &[".yaml"]).ok()?).ok()?;
+    parse_schema(path, &yaml).ok()
+}
+
+/// Every schema under `tags/`, skipping files that do not parse.
+pub fn load_schemas(vault: &Vault) -> Result<Vec<TagSchema>> {
+    Ok(schema_files(vault)?
+        .iter()
+        .filter_map(|file| read_schema(vault, &file.path))
+        .collect())
+}
+
+/// A day on the calendar, with or without a time after it.
 fn is_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    let day = b.len() >= 10
-        && b[..10].iter().enumerate().all(|(i, c)| match i {
-            4 | 7 => *c == b'-',
-            _ => c.is_ascii_digit(),
-        });
-    day && (b.len() == 10 || matches!(b[10], b'T' | b' '))
+    s.get(..10).is_some_and(crate::dates::is_real_day)
+        && matches!(s.as_bytes().get(10), None | Some(b'T' | b' '))
 }
 
 fn strings(value: &Value) -> Option<Vec<String>> {
@@ -265,6 +274,9 @@ fn check_timelines(schema: &Map<String, Value>) -> std::result::Result<(), Strin
         table_options::check_view(&view, &kind_of)?;
         if view.get("type").and_then(Value::as_str) == Some("timeline") {
             timeline::check_view(&view, &kind_of)?;
+        }
+        if view.get("type").and_then(Value::as_str) == Some("chart") {
+            chart::check_view(&view, &kind_of)?;
         }
     }
     Ok(())

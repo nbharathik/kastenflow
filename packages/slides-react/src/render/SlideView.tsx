@@ -1,9 +1,13 @@
-import { type Deck, type Element, type Slide, citationOrder, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
-import { type CSSProperties, type JSX, memo, useMemo, useSyncExternalStore } from "react";
+import { type Deck, type Element, type Slide, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
+import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalStore } from "react";
 
+import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
+import { drawerOf } from "./blocks.ts";
+import { citedOrder, holdsCitation } from "./citations.ts";
 import type { HiddenCell, ImageUrl, RenderCx, SlideMode } from "./context.ts";
 import { ElementView } from "./ElementView.tsx";
+import { EXPANDED, needsEngine, useEngine } from "./engine.ts";
 import { footerElements } from "./footer.ts";
 import { withoutHiddenAudio } from "./hidden-audio.ts";
 import { classes } from "./format.ts";
@@ -27,6 +31,8 @@ export interface SlideViewProps {
   hideTextOf?: string | null;
   /** The cell of a table whose words an editor draws over the slide: only that cell's are left out. Give an object that stays the same between renders. */
   hideCell?: HiddenCell | null;
+  /** What a screen reader is told of the slide: its name, and the ids of its elements in the order they are read; `prefix` begins the ids they get on the page. */
+  reads?: { prefix: string; name: string; order: readonly string[] };
   className?: string;
   style?: CSSProperties;
 }
@@ -38,17 +44,32 @@ function stepLabelOf(deck: Deck, slide: Slide, step: number | undefined): string
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(total));
 }
 
-/** The composites that are drawn as the primitives they expand to. A formula is not one of them: KaTeX draws it (see `MathView`). */
-const EXPANDED = new Set(["code", "chat", "token-probs", "card-grid", "citation", "step-label", "embed", "video", "chart", "timer", "qr", "audio"]);
+/** The name of the section a slide is in: the last one that starts at it or before it. Empty when it is in none. */
+function sectionOf(deck: Deck, slide: Slide): string {
+  const sections = deck.sections ?? [];
+  if (sections.length === 0) return "";
+  const titles = new Map(sections.map((section) => [section.startsAt, section.title]));
+  for (let at = deck.slides.findIndex((s) => s.id === slide.id); at >= 0; at--) {
+    const title = titles.get(deck.slides[at]?.id ?? "");
+    if (title !== undefined) return title;
+  }
+  return "";
+}
 
-/** The elements with each composite (code, a chat ...) replaced by the group of the primitives it is drawn with, in groups too. */
-function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined): Element[] {
-  return elements.map((element) => {
+/**
+ * The elements with each composite (code, a chat ...) replaced by the group of the primitives it is drawn with, in groups too. While the
+ * engine that writes them out is on its way (`waiting`) they are left out: they come in with it, a moment later.
+ */
+function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, waiting: boolean, mode: SlideMode): Element[] {
+  return elements.flatMap((element) => {
     if (element.type === "group") {
-      const children = drawn(element.children, slide, theme, order);
-      return children.some((child, i) => child !== element.children[i]) ? { ...element, children } : element;
+      const children = drawn(element.children, slide, theme, order, waiting, mode);
+      return children.length !== element.children.length || children.some((child, i) => child !== element.children[i]) ? { ...element, children } : element;
     }
     if (!EXPANDED.has(element.type)) return element;
+    // A file is drawn once and cannot wait for the app's drawer: the block is its code there.
+    if (element.type === "code" && mode !== "export" && drawerOf(element.language)) return element;
+    if (waiting) return [];
     try {
       return expandComposite(theme, slide.layout, element, order) ?? element;
     } catch {
@@ -57,11 +78,6 @@ function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"],
     }
   });
 }
-
-const drawnElements = (slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, mode: SlideMode): Element[] => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order);
-
-/** Whether a citation is among these elements, in groups too. */
-const holdsCitation = (elements: readonly Element[]): boolean => elements.some((element) => element.type === "citation" || (element.type === "group" && holdsCitation(element.children)));
 
 /** Whether an element shows the number of its slide. */
 const showsSlideNumber = (element: Element): boolean =>
@@ -75,13 +91,15 @@ const showsSlideNumber = (element: Element): boolean =>
  * positioned in slide units, and takes its colours and fonts from the deck's
  * theme.
  */
-export const SlideView = memo(function SlideView({ deck, slide, number, count, step, mode = "present", imageUrl, hideTextOf = null, hideCell = null, className, style }: SlideViewProps): JSX.Element {
+export const SlideView = memo(function SlideView({ deck, slide, number, count, step, mode = "present", imageUrl, hideTextOf = null, hideCell = null, reads, className, style }: SlideViewProps): JSX.Element {
   const { theme, size } = deck;
   const stepLabel = stepLabelOf(deck, slide, step);
+  const sectionTitle = sectionOf(deck, slide);
   const layout = layoutOf(theme, slide.layout);
   // What is behind the slide: its own background, or else its layout's.
   const background = slide.background ?? layout?.background;
   const paper = colorOf(theme, background?.color ?? "bg1");
+  const [peers] = useState(() => new FitPeers());
   const cx = useMemo<RenderCx>(
     () => ({
       theme,
@@ -89,18 +107,21 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
       mode,
       step,
       imageUrl,
-      fields: { slideNumber: number, slideCount: count, stepLabel },
+      fields: { slideNumber: number, slideCount: count, stepLabel, deckTitle: deck.title, sectionTitle },
       size: { w: size.w, h: size.h },
       paper,
       master: false,
+      owner: reads?.prefix,
+      peers,
     }),
-    [theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, size.w, size.h, paper],
+    [reads?.prefix, peers, theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, deck.title, sectionTitle, size.w, size.h, paper],
   );
   const masterCx = useMemo<RenderCx>(() => ({ ...cx, master: true }), [cx]);
   // A citation is written from the page's bibliography and numbered as the whole deck numbers its works: it is drawn again when either changes.
   const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
-  const order = holdsCitation(slide.elements) ? citationOrder(deck) : undefined;
-  const elements = useMemo(() => drawnElements(slide, theme, order, mode), [slide, theme, order, references, mode]);
+  const engine = useEngine(needsEngine(slide.elements));
+  const order = holdsCitation(slide.elements) ? citedOrder(deck) : undefined;
+  const elements = useMemo(() => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order, engine === "loading", mode), [slide, theme, order, references, mode, engine]);
 
   const backgroundImage = background?.image ? (imageUrl ? imageUrl(background.image) : background.image) : undefined;
   // The slide number the theme draws is the deck's choice (Slide > Slide numbers), in the editor as much as for the audience.
@@ -115,8 +136,10 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   return (
     <div
       className={classes("ks-slide", className)}
+      lang={deck.present.language ?? undefined}
       data-mode={mode}
       data-slide={slide.id}
+      {...(reads ? { role: "group", "aria-label": reads.name, "aria-owns": reads.order.map((id) => `${reads.prefix}-${id}`).join(" ") || undefined } : {})}
       style={{
         width: size.w,
         height: size.h,

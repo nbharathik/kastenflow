@@ -1,7 +1,7 @@
-import { type ReactNode, createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, createContext, useContext, useId, useMemo, useRef, useState } from "react";
 
 import { chromeOf, useChromeValue } from "../../chrome/chrome.ts";
-import { moveMs, play } from "../../motion.ts";
+import { useFoldGlide } from "../../fold-glide.ts";
 import type { EditorUi } from "../../ui-state.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import "./format.css";
@@ -42,62 +42,33 @@ interface PanelSectionProps {
   children: ReactNode;
 }
 
-const EASE = "cubic-bezier(0.2, 0, 0, 1)";
-
 /**
- * A group of controls under a title with a chevron: pressing the title folds it away. It opens and closes by sliding its height over the
- * `--ks-base` time (not at all where motion is off), and never moves what is typed in it.
+ * A group of controls under a title with a chevron: pressing the title folds it away. The sections under it slide to their new places
+ * over the `--ks-base` time (not at all where motion is off), and what is typed in it is never moved or lost.
  */
 export function PanelSection({ id, title, children }: PanelSectionProps) {
   const folds = useContext(FoldsContext);
   const [alone, setAlone] = useState(true);
   const open = folds ? !folds.isClosed(id) : alone;
   const body = useId();
+  const section = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  /** Folding: the body stays drawn until its height has gone down to nothing. */
-  const [closing, setClosing] = useState(false);
-  const seen = useRef(open);
-
-  useLayoutEffect(() => {
-    if (seen.current === open) return;
-    seen.current = open;
-    const node = content.current;
-    if (!node) return setClosing(false);
-    const done = () => {
-      node.style.overflow = "";
-      setClosing(false);
-    };
-    if (open) {
-      setClosing(false);
-      const slide = play(node, [{ height: "0px", opacity: 0 }, { height: `${node.scrollHeight}px`, opacity: 1 }], { duration: moveMs(node), easing: EASE });
-      if (slide) {
-        node.style.overflow = "hidden";
-        void slide.finished.then(done, done);
-      }
-    } else {
-      const slide = play(node, [{ height: `${node.scrollHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }], { duration: moveMs(node), easing: EASE });
-      if (!slide) return done();
-      node.style.overflow = "hidden";
-      void slide.finished.then(done, done);
-    }
-  }, [open]);
+  useFoldGlide(section, content, open);
 
   const toggle = () => {
-    // The body of a section that is being folded is drawn until the fold is done.
-    if (open) setClosing(true);
     if (folds) folds.toggle(id);
     else setAlone(!open);
   };
 
   return (
-    <section className="ks-sp-section" data-section={id}>
+    <section ref={section} className="ks-sp-section" data-section={id}>
       <h3 className="ks-sp-section-title">
         <button type="button" className="ks-sp-section-toggle" aria-expanded={open} aria-controls={body} onClick={toggle}>
           <span>{title}</span>
           <Icon name="chevron-down" size={14} />
         </button>
       </h3>
-      <div id={body} ref={content} className="ks-sp-section-body" hidden={!open && !closing}>
+      <div id={body} ref={content} className="ks-sp-section-body" hidden={!open}>
         {children}
       </div>
     </section>

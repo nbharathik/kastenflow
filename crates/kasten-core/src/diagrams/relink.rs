@@ -23,25 +23,48 @@ fn name_of(path: &str) -> &str {
 /// it was not clear which one the link meant, and it is left as written.
 pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> Option<String> {
     let (old_name, new_name) = (name_of(old), name_of(new));
+    retarget_with(body, |target| {
+        // A link to the picture beside a diagram shows the diagram too, and the picture went along.
+        let (target, picture) = match target.strip_suffix(".svg") {
+            Some(source) => (source, ".svg"),
+            None => (target, ""),
+        };
+        let now = if target == old {
+            new
+        } else if bare_follows && target.eq_ignore_ascii_case(old_name) {
+            new_name
+        } else {
+            return None;
+        };
+        Some(format!("{now}{picture}"))
+    })
+}
+
+/// `body` with the target of each link that `now` answers for written as it
+/// says, or None when it answered for none.
+pub(crate) fn retarget_with(body: &str, now: impl Fn(&str) -> Option<String>) -> Option<String> {
     let mut out = String::with_capacity(body.len() + 16);
     let mut last = 0;
     for span in link_spans(body) {
         let inner = &body[span.clone()];
         let cut = inner.find(['|', '#']).unwrap_or(inner.len());
+        // In a table the bar before the alias is written `\|`.
+        let cut = match inner[..cut].strip_suffix('\\') {
+            Some(target) if inner[cut..].starts_with('|') => target.len(),
+            _ => cut,
+        };
         let raw = &inner[..cut];
-        let target = raw.trim();
-        let replacement = if target == old {
-            new
-        } else if bare_follows && target.eq_ignore_ascii_case(old_name) {
-            new_name
-        } else {
+        let written = raw.trim();
+        // In a table the `|` before an alias is written `\|`.
+        let target = written.strip_suffix('\\').unwrap_or(written).trim_end();
+        let Some(replacement) = now(target) else {
             continue;
         };
         let lead = &raw[..raw.len() - raw.trim_start().len()];
-        let trail = &raw[raw.trim_end().len()..];
+        let trail = &raw[lead.len() + target.len()..];
         out.push_str(&body[last..span.start]);
         out.push_str(lead);
-        out.push_str(replacement);
+        out.push_str(&replacement);
         out.push_str(trail);
         last = span.start + cut;
     }
@@ -52,7 +75,7 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
     Some(out)
 }
 
-/// Rewrites the links in every page that named the diagram at `old`, which
+/// Rewrites the links in every page that named the diagram (or deck) at `old`, which
 /// is now at `new`. Returns the pages written; each is noted in `done` with
 /// the bytes it held, so that the caller can put them back if a later step of
 /// its op fails.

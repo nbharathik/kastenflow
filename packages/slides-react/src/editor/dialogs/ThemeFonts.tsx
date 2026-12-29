@@ -1,8 +1,12 @@
-import type { Theme } from "@kasten-slides/wasm";
+import { type Theme, fontPairs } from "@kasten-slides/wasm";
 import type { JSX } from "react";
 
+import { fontStack } from "../../theme/fonts.ts";
 import { TextField } from "../panels/format/controls.tsx";
+import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import type { EditorSession } from "../session/session.ts";
+import { fontsLook } from "../try-look/looks.ts";
+import { useTryLook } from "../try-look/useTryLook.tsx";
 import { editTheme } from "./theme-edit.ts";
 
 /** Typefaces that suit slides and travel well: the ones the editor bundles, the ones PowerPoint has, and a few open ones. */
@@ -36,8 +40,34 @@ export function ThemeFonts({ session, theme }: { session: EditorSession; theme: 
     const name = family.trim();
     if (name !== "" && name !== theme.fonts[role].family) editTheme(session, { fonts: { [role]: { family: name } } });
   };
+  const pairs = fontPairs();
+  const chosen = pairs.findIndex(({ fonts }) => fonts.heading.family === theme.fonts.heading.family && fonts.body.family === theme.fonts.body.family);
+  const tries = useTryLook(session, (name) => {
+    const pair = pairs.find((p, i) => p.name === name && i !== chosen);
+    return pair ? fontsLook(name, pair.fonts) : null;
+  });
   return (
     <div className="ks-dg-fonts">
+      {/* Headings and text at once, in typefaces that go together, each named in its own. */}
+      <div className="ks-dg-pairs" role="listbox" aria-label="Font pair" {...tries.list((event) => walkOptions(event, 2))}>
+        {pairs.map(({ name, fonts }, i) => (
+          <button
+            key={name}
+            type="button"
+            role="option"
+            aria-selected={i === chosen}
+            title={name}
+            tabIndex={stopAt(i, chosen)}
+            className={`ks-btn ks-dg-pair${i === chosen ? " is-on" : ""}`}
+            style={{ fontFamily: fontStack({ ...theme, fonts }, "heading") }}
+            {...tries.option(name)}
+            onClick={() => i !== chosen && editTheme(session, { fonts: { heading: fonts.heading, body: fonts.body } })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {tries.said}
       {ROLES.map(([role, label]) => {
         const family = theme.fonts[role].family;
         return (

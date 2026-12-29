@@ -6,8 +6,16 @@
 // sees only its own address, can neither load another page's files nor send its
 // frame to another page. The page id and each part of the file's path are
 // encoded on their own, so a slash in a name can never become a second part.
+//
+// The window's frame does not load the page itself but its door, `…/<frame>/door/<page id>/<file>`:
+// a page of the app's own that shows the page in a frame inside and lets it go nowhere else. A page in
+// a frame of the window could lead itself to a web address with a person's words in it, because the
+// window's policy lets its frames go to the web. Code pictures and animations bring a door with them.
 
 import { convertFileSrc } from "@tauri-apps/api/core";
+
+/** The id of the frames of code pictures and animations (`generator.rs`). */
+const GENERATOR_ID = "generator";
 
 /** The scheme's address without a trailing slash. */
 export function frameBase(): string {
@@ -26,7 +34,8 @@ const parts = (path: string) =>
     .map((part) => encodeURIComponent(part))
     .join("/");
 
-/** The address of a file of the page's folder, for the frame with the secret `frame` (the page's `index.html` unless another is named). */
+/** The address the frame with the secret `frame` loads to show a page of the page's folder (`index.html` unless another is named): its door. */
 export function frameUrl(frame: string, pageId: string, file = "index.html"): string {
-  return `${frameBase()}/${encodeURIComponent(frame)}/${encodeURIComponent(pageId)}/${parts(file)}`;
+  const door = pageId === GENERATOR_ID ? "" : "door/";
+  return `${frameBase()}/${encodeURIComponent(frame)}/${door}${encodeURIComponent(pageId)}/${parts(file)}`;
 }

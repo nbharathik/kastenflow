@@ -4,11 +4,13 @@
 // as its text changed, with the frontmatter's keys named, not diffed.
 
 import { isDay, longDay } from "../../lib/dates";
+import type { CommitInfo } from "../../lib/vault/types";
 import type { IconName } from "../../ui/icons";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { versionTime } from "../panel/history/versions";
 import { diffLines, type DiffLine } from "./diff";
-import { splitSummary } from "./words";
+import { clientOf, splitSummary } from "./words";
+import { isPagePath } from "../../lib/vault/note-name";
 
 export interface ChangeWords {
   /** What happened: "Edited", "Moved to trash"; null for a summary in no known form. */
@@ -31,6 +33,8 @@ const PLAIN: Record<string, [string, IconName]> = {
   journal: ["Wrote in the journal", "journal"],
   append: ["Added text", "list-plus"],
   duplicate: ["Duplicated", "copy"],
+  merge: ["Merged notes", "list-plus"],
+  split: ["Split a page", "copy"],
   clip: ["Clipped from the web", "globe"],
   asset: ["Added a file", "attach"],
   source: ["Added a PDF", "book"],
@@ -39,12 +43,14 @@ const PLAIN: Record<string, [string, IconName]> = {
   accept: ["Kept an agent’s writing", "check"],
   propose: ["Proposed", "agent"],
   external: ["Changed outside KastenFlow", "external"],
+  outside: ["Changed past the tools", "external"],
   init: ["Started the vault", "sparkle"],
   templates: ["Added templates", "template"],
   import: ["Imported", "import"],
   task: ["Ticked or unticked a to-do", "check"],
   order: ["Put sub-pages in order", "list-plus"],
   project: ["Changed a project", "sliders"],
+  version: ["Named a version", "bookmark"],
 };
 
 /** The words for a change; a journal day is named as the journal names it. */
@@ -65,8 +71,13 @@ function versionLabel(label: string): string {
   return stamp ? `the version from ${versionTime(Date.parse(`${stamp[1]}T${stamp[2]}:00Z`))}` : `version ${label}`;
 }
 
+/** "put back: 1 file after Claude Code (outside: Trip plan)": what the app put back by itself, and whose change that was. */
+const PUT_BACK = /^put back: \d+ files? after (.+?) \((.+)\)$/s;
+
 /** What `summary` says happened, to what. */
 export function describeChange(summary: string): ChangeWords {
+  const back = PUT_BACK.exec(summary);
+  if (back) return words("Put back", "restore", describeChange(back[2]!).subject, `after ${back[1]}`);
   const { verb, text } = splitSummary(summary);
   if (!verb) return words(null, "history", summary);
   const plain = PLAIN[verb];
@@ -136,6 +147,19 @@ export function describeChange(summary: string): ChangeWords {
   }
 }
 
+/** Who made a change and why, as far as the history knows: "claude-code did this, and you approved it." */
+export function whoAndWhy(commit: Pick<CommitInfo, "author" | "agent" | "approvedBy" | "mode" | "undoes" | "merge" | "summary">): string {
+  const { verb } = splitSummary(commit.summary);
+  if (commit.merge) return "Your changes and those of another computer were put together.";
+  const who = commit.agent ? clientOf(commit.author) || "An agent" : commit.author || "Someone";
+  if (commit.undoes) return `${who} took an earlier change back.`;
+  if (!commit.agent) return verb === "external" ? "Another program or another computer changed this outside KastenFlow." : `Made by ${who === "You" ? "you" : who}.`;
+  if (commit.approvedBy && commit.approvedBy !== "autonomous-mode") return `${who} asked for this, and ${commit.approvedBy} approved it.`;
+  if (commit.mode === "autonomous" || commit.approvedBy) return `${who} did this on its own, while agents were set to Autonomous.`;
+  if (verb === "propose") return `${who} asked for this change, for you to decide in Review.`;
+  return `${who} did this without asking, as its mode allows.`;
+}
+
 /** Frontmatter keys in words. */
 const KEY_WORDS: Record<string, string> = { props: "properties", parent: "parent page", type: "kind", locked: "lock", created: "created date" };
 /** Keys that change with every save, so they say nothing. */
@@ -168,7 +192,7 @@ const inside = (prefix: string) => prefix.replace(/^\ufeff?---[ \t]*\r?\n/, "").
 
 /** What changed in a file: a note's text, and the frontmatter keys by name; other files whole. */
 export function noteDiff(path: string, before: string | null, after: string | null): { lines: DiffLine[]; details: string[] } {
-  if (!path.endsWith(".md")) return { lines: diffLines(before, after), details: [] };
+  if (!isPagePath(path)) return { lines: diffLines(before, after), details: [] };
   const a = before === null ? null : splitFrontmatter(before);
   const b = after === null ? null : splitFrontmatter(after);
   return {

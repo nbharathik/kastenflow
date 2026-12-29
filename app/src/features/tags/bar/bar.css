@@ -1,0 +1,353 @@
+/* The bar over a database's view: its tabs and buttons in one row, chips
+   under it while something is on, and the panels they open. Tokens only. */
+
+.kasten-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  font-size: var(--text-13);
+}
+
+.kasten-bar-row {
+  display: flex;
+  min-width: 0;
+  height: var(--bar-pane);
+  align-items: center;
+  gap: 2px;
+}
+
+.kasten-bar.is-in-page .kasten-bar-row {
+  height: 34px;
+}
+
+.kasten-bar-new {
+  margin-left: var(--space-1);
+}
+
+.kasten-bar-search {
+  width: 200px;
+  min-width: 96px;
+  flex-shrink: 1;
+}
+
+.kasten-bar-count {
+  padding: 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The views. In a narrow pane they scroll sideways, and the buttons stay. */
+.kasten-bar-tabs {
+  display: flex;
+  min-width: 72px;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.kasten-bar-tablist {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+  /* Room for the focus ring, which the scroller would cut. */
+  padding: 3px;
+  margin: 0 -3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &[data-reordering] {
+    cursor: grabbing;
+  }
+}
+
+.kasten-bar-tab {
+  display: inline-flex;
+  height: var(--control);
+  flex: none;
+  align-items: center;
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  &.is-active,
+  &[data-held] {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+
+  &[data-held] {
+    position: relative;
+    z-index: 1;
+  }
+
+  & > [role="tab"] {
+    display: inline-flex;
+    max-width: 200px;
+    height: 100%;
+    align-items: center;
+    gap: 6px;
+    padding: 0 var(--space-2);
+    border-radius: inherit;
+    font-weight: 500;
+  }
+}
+
+.kasten-bar-tab-more {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  margin-left: -4px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+}
+
+.kasten-bar-rename {
+  width: 140px;
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  font-size: var(--text-13);
+
+  &[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+}
+
+/* What is on. */
+.kasten-bar-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 0 var(--space-2);
+}
+
+.kasten-bar-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: var(--control-sm);
+  align-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+  color: var(--color-ink);
+
+  &.is-dragging {
+    opacity: 0.5;
+  }
+
+  /* A filter that lets nothing through. */
+  &.is-off {
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  }
+}
+
+.kasten-bar-chip-main {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 280px;
+  height: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px 0 var(--space-2);
+  border-radius: inherit;
+}
+
+.kasten-bar-chip-x {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-right: 2px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+
+.kasten-bar-quiet {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+.kasten-bar :is(.kasten-bar-chip-main, .kasten-bar-chip-x, .kasten-bar-quiet):hover,
+.kasten-bar-panel .kasten-bar-quiet:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+/* Nothing found, over a view that keeps its columns. */
+.kasten-bar-nothing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+/* The panels. */
+.kasten-bar-panel {
+  position: static;
+  display: flex;
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: var(--room);
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  overflow-y: auto;
+  font-size: var(--text-13);
+
+  &.is-form {
+    padding: var(--space-3);
+  }
+
+  /* The lists of its fields open over its edge. */
+  &:is(.is-form, :has(.kasten-bar-form)) {
+    overflow: visible;
+  }
+}
+
+/* A form's pickers are as wide as the panel. */
+.kasten-bar-panel:is(.is-form, :has(.kasten-bar-form)) span:has(> [aria-haspopup]) {
+  width: 100%;
+
+  & > [aria-haspopup] {
+    width: 100%;
+    max-width: none;
+    justify-content: space-between;
+  }
+}
+
+.kasten-bar-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kasten-bar-panel-foot {
+  align-self: flex-start;
+}
+
+.kasten-bar-input {
+  width: 100%;
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+}
+
+.kasten-bar-note {
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.kasten-bar-props {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.kasten-bar-props-head {
+  display: flex;
+  min-height: var(--control);
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+
+.kasten-bar-prop {
+  border-radius: var(--radius-md);
+
+  &[data-held] {
+    position: relative;
+    z-index: 1;
+    background: var(--color-well);
+  }
+
+  & > button {
+    display: flex;
+    width: 100%;
+    height: var(--control-lg);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 0;
+    border-radius: inherit;
+    text-align: left;
+    outline-offset: var(--focus-inset);
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    & > svg {
+      flex: none;
+      color: var(--color-muted);
+    }
+
+    &[aria-checked="false"] {
+      color: var(--color-muted);
+    }
+  }
+}
+
+.kasten-bar-prop-grip {
+  display: grid;
+  width: 16px;
+  flex: none;
+  place-items: center;
+  color: var(--color-faint);
+  opacity: 0;
+
+  .kasten-bar-prop:is(:hover, :focus-within) & {
+    opacity: 1;
+  }
+}
+
+.kasten-bar-prop-eye {
+  margin-left: auto;
+}
+
+.kasten-bar-props-foot {
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-line);
+
+  & > button {
+    display: flex;
+    width: 100%;
+    height: var(--control-lg);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    text-align: left;
+
+    &:hover {
+      background: var(--color-hover);
+    }
+  }
+}

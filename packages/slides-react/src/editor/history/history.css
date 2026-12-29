@@ -72,7 +72,7 @@
   border-radius: 999px;
   background: var(--ks-canvas);
   color: var(--ks-ink);
-  font-size: 11px;
+  font-size: 12px;
   box-shadow: var(--ks-shadow-pop);
 }
 .ks-hs-row.is-same .ks-hs-mark {
@@ -121,5 +121,5 @@
   flex-direction: column;
   gap: 2px;
   color: var(--ks-muted);
-  font-size: 11px;
+  font-size: 12px;
 }

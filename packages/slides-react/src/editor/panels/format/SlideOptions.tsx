@@ -5,13 +5,16 @@ import { TextButton } from "../../ui/Button.tsx";
 import { Toggle } from "../../ui/Fields.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { useEditorValue } from "../../useEditor.ts";
+import { layoutLook } from "../../try-look/looks.ts";
+import { useTryLook } from "../../try-look/useTryLook.tsx";
+import { useNews } from "../../../use-kept.ts";
 import { backgroundStyle, chooseImage, colorBackground } from "./background.ts";
 import { ColorButton, Row } from "./controls.tsx";
 import { applyLayout } from "./layout.ts";
 import { PanelSection } from "./PanelSection.tsx";
 import { stopAt, walkOptions } from "./roving.ts";
 import type { PanelProps } from "./types.ts";
-import { themeChoices } from "./themes.ts";
+import { isChosen, themeChoices } from "./themes.ts";
 import { ThemeStrip } from "./ThemeStrip.tsx";
 import { Wireframe } from "./Wireframe.tsx";
 import "./slide-options.css";
@@ -48,9 +51,12 @@ export function SlideOptions({ session, ui }: PanelProps) {
   const slideNumbers = useEditorValue(session, (state) => state.deck.present.slideNumbers);
   const list = useRef<HTMLDivElement>(null);
   const layout = slide?.layout;
+  const tries = useTryLook(session, (name) => layoutLook(session, name));
 
   // The list shows only a few layouts at once: bring the slide's own into view, in the list and not by moving the panel.
+  const revealed = useNews();
   useEffect(() => {
+    if (!revealed(layout, slide?.id)) return;
     const box = list.current;
     const row = box?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!box || !row) return;
@@ -92,7 +98,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
       </PanelSection>
 
       <PanelSection id="layout" title="Layout">
-        <div ref={list} className="ks-sp-layouts" role="listbox" aria-label="Layouts" onKeyDown={(event) => walkOptions(event)}>
+        <div ref={list} className="ks-sp-layouts" role="listbox" aria-label="Layouts" {...tries.list((event) => walkOptions(event))}>
           {theme.layouts.map((layout, i) => (
             <button
               key={layout.name}
@@ -101,6 +107,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
               aria-selected={layout.name === slide.layout}
               tabIndex={stopAt(i, theme.layouts.findIndex((l) => l.name === slide.layout))}
               className={`ks-btn ks-sp-layout${layout.name === slide.layout ? " is-on" : ""}`}
+              {...tries.option(layout.name)}
               onClick={() => applyLayout(session, layout.name)}
             >
               <span className="ks-sp-thumb">
@@ -111,6 +118,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
             </button>
           ))}
         </div>
+        {tries.said}
       </PanelSection>
 
       <PanelSection id="transition" title="Transition">
@@ -128,14 +136,14 @@ export function SlideOptions({ session, ui }: PanelProps) {
       <PanelSection id="theme" title="Theme">
         <div className="ks-sp-themes" role="listbox" aria-label="Theme" onKeyDown={(event) => walkOptions(event, 2)}>
           {themeChoices().map((choice, i, all) => {
-            const on = choice.name === theme.name;
+            const on = isChosen(choice, theme);
             return (
               <button
                 key={choice.name}
                 type="button"
                 role="option"
                 aria-selected={on}
-                tabIndex={stopAt(i, all.findIndex((c) => c.name === theme.name))}
+                tabIndex={stopAt(i, all.findIndex((c) => isChosen(c, theme)))}
                 className={`ks-btn ks-sp-theme${on ? " is-on" : ""}`}
                 onClick={() => !on && session.slides.applyTheme(choice.name)}
               >

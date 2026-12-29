@@ -37,13 +37,21 @@ op_types! {
         /// Whether the first row is a header.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub header_row: Option<bool>,
+        /// The column to point out, counted from 0, or -1 for none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
+        pub highlight_column: Option<i64>,
+        /// The row to point out, counted from 0 with the header, or -1 for none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "number | null")]
+        pub highlight_row: Option<i64>,
     }
 }
 
 impl Op for SetTableStyle {
     type Output = ();
     const NAME: &'static str = "set_table_style";
-    const ABOUT: &'static str = "Give a table a style made from the theme's colours (preset: grid, accent, accent-light, dark, rules, minimal, soft, outline, accent2, accent3; `none` takes it away) and choose what it sets apart: `bandedRows`, `firstColumn`, `lastRow`, and whether the first row is a `headerRow`. A cell's own fill and its own borders win over the style. Choosing a style for a table that has none shades alternate rows.";
+    const ABOUT: &'static str = "Give a table a style made from the theme's colours (preset: grid, accent, accent-light, dark, rules, minimal, soft, outline, accent2, accent3, lines; `none` takes it away) and choose what it sets apart: `bandedRows`, `firstColumn`, `lastRow`, whether the first row is a `headerRow`, and the one `highlightColumn` or `highlightRow` to point out (counted from 0; -1 for none). A cell's own fill and its own borders win over the style. Choosing a style for a table that has none shades alternate rows, except for `lines`.";
 
     fn scope(&self, _: &crate::model::Deck) -> Scope {
         Scope::slide(&self.slide)
@@ -70,7 +78,10 @@ impl Op for SetTableStyle {
             first_column,
             last_row,
             header_row,
+            highlight_column,
+            highlight_row,
         } = self;
+        let calm = cx.deck.theme.is_calm();
         edit(cx, Self::NAME, &slide, &id, |table, _| {
             if let Some(on) = header_row {
                 table.header_row = on;
@@ -82,16 +93,20 @@ impl Op for SetTableStyle {
             let wanted = preset.is_some()
                 || banded_rows.is_some()
                 || first_column.is_some()
-                || last_row.is_some();
+                || last_row.is_some()
+                || highlight_column.is_some()
+                || highlight_row.is_some();
             if !wanted {
                 return Ok(());
             }
-            let mut style = table.table_style.take().unwrap_or_else(|| TableStyle {
-                preset: "grid".to_owned(),
-                banded_rows: true,
-                first_column: false,
-                last_row: false,
-                extra: Default::default(),
+            // Pointing something out in a table with no style keeps the thin lines it is drawn with.
+            let fresh = if calm { "lines" } else { "grid" };
+            let mut style = table.table_style.take().unwrap_or_else(|| {
+                let preset = preset.as_deref().unwrap_or(fresh);
+                TableStyle {
+                    banded_rows: preset != "lines",
+                    ..TableStyle::new(preset)
+                }
             });
             if let Some(preset) = preset {
                 style.preset = preset;
@@ -99,6 +114,9 @@ impl Op for SetTableStyle {
             style.banded_rows = banded_rows.unwrap_or(style.banded_rows);
             style.first_column = first_column.unwrap_or(style.first_column);
             style.last_row = last_row.unwrap_or(style.last_row);
+            let place = |at: i64| usize::try_from(at).ok();
+            style.highlight_column = highlight_column.map_or(style.highlight_column, place);
+            style.highlight_row = highlight_row.map_or(style.highlight_row, place);
             table.table_style = Some(style);
             Ok(())
         })

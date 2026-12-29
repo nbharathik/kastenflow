@@ -9,13 +9,14 @@ import { usePeek } from "../peek/store";
 import { useWorkspace } from "../workspace/store";
 import { activeTab, type Place } from "../workspace/tabs";
 import { noteAt } from "../workspace/tree";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** The paths of the notes open, focused pane first. */
 export function openPaths(state: ReturnType<typeof useWorkspace.getState>, peek: string | null): string[] {
   const { layout, stack, stackOpen } = state;
   const panes = [...layout.panes].sort((a, b) => Number(b.id === layout.focus) - Number(a.id === layout.focus));
   const paths = panes.map((pane) => activeTab(pane).place).filter((place) => (place.view === "page" || place.view === "journal") && place.path).map((place) => place.path!);
-  return [...new Set([...(peek ? [peek] : []), ...paths, ...(stackOpen ? stack : [])])].filter((path) => path.endsWith(".md"));
+  return [...new Set([...(peek ? [peek] : []), ...paths, ...(stackOpen ? stack : [])])].filter((path) => isPagePath(path));
 }
 
 /** The path of the page (or LaTeX file) in the focused pane's active tab: the
@@ -26,7 +27,7 @@ export function activePath(state: ReturnType<typeof useWorkspace.getState> = use
   const pane = layout.panes.find((p) => p.id === layout.focus) ?? layout.panes[0];
   if (!pane) return null;
   const { place } = activeTab(pane);
-  if ((place.view === "page" || place.view === "journal") && place.path?.endsWith(".md")) return place.path;
+  if ((place.view === "page" || place.view === "journal") && place.path && isPagePath(place.path)) return place.path;
   return targetOf(place)?.kind === "latex" ? (place.path ?? null) : null;
 }
 
@@ -43,7 +44,7 @@ const LATEX_FILE = /\.(tex|sty|cls|bst|bib)$/;
 export function targetOf(place: Place): ActiveTarget | null {
   const { view, path } = place;
   if (!path) return null;
-  if ((view === "page" || view === "journal") && path.endsWith(".md")) return { kind: "page", path };
+  if ((view === "page" || view === "journal") && isPagePath(path)) return { kind: "page", path };
   if (view === "slides" && path.endsWith(".deck")) return { kind: "deck", path };
   if (view === "boards" && path.endsWith(".canvas")) return { kind: "board", path };
   if (view.startsWith("plugin:")) {

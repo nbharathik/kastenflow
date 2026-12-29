@@ -7,6 +7,7 @@
 //! the size shrinks, down to 10 pt, until the longest line and every line fit.
 
 mod focus;
+mod guess;
 mod highlight;
 mod lexer;
 mod palette;
@@ -15,9 +16,11 @@ use super::Ctx;
 use super::build::{ParaExt, Parts, RunExt, StyleExt, filled, insets, para, run, shown, text_of};
 use super::geom::{inset, right, sane};
 use super::measure::{MONO_EM, columns, fit_pt, size_or};
-use crate::model::{Align, CodeEl, Element, Paragraph, VAlign};
+use crate::model::{Align, CodeEl, CodeTheme, Element, Paragraph, VAlign};
 use crate::resolve::Rect;
+use crate::themes::is_dark;
 use crate::units::points_to_units;
+pub use guess::guess_language;
 use highlight::{Tok, highlight};
 use palette::{Kind, Palette, palette};
 
@@ -113,9 +116,15 @@ fn line_paragraph(tokens: &[Tok], size: f64, palette: &Palette) -> Paragraph {
     para(runs).style("code").spacing(LINE)
 }
 
+/// The look of code that does not name one: in a calm light theme it is light too, so that it does not
+/// weigh more than the rest of the slide. Every other theme keeps the dark panel.
+fn ground(cx: &Ctx) -> Option<CodeTheme> {
+    (cx.theme.is_calm() && !is_dark(&cx.theme.colors)).then_some(CodeTheme::Light)
+}
+
 pub fn expand(cx: &Ctx, element: &CodeEl) -> Vec<Element> {
     let rect = sane(cx.rect);
-    let palette = palette(element.theme.as_ref());
+    let palette = palette(element.theme.as_ref().or(ground(cx).as_ref()));
     let source = source_lines(&element.code);
     let tokens = highlight(&element.language, &source);
     let widest = tokens
@@ -137,9 +146,14 @@ pub fn expand(cx: &Ctx, element: &CodeEl) -> Vec<Element> {
     let plan = plan(rect, wanted, widest, source.len(), number_digits);
 
     let mut parts = Parts::new(cx.id, rect);
-    let panel = filled(palette.panel)
-        .radius(plan.radius)
-        .stroke(palette.border, 1.0);
+    // Where the design says how light code is, the panel is the design's own second ground.
+    let panel = if element.theme.is_none() && cx.theme.is_calm() {
+        filled("bg2").radius(3.0)
+    } else {
+        filled(palette.panel)
+            .radius(plan.radius)
+            .stroke(palette.border, 1.0)
+    };
     parts.shape("roundRect", rect, panel, None);
 
     // The numbers keep their place in the numbering when there are none, so the code's parts keep theirs.
@@ -210,11 +224,23 @@ const WARM_SNIPPET: &str = "from dataclasses import dataclass\n\n@dataclass\ncla
 /// the first slide with a code block does not wait for it. It keeps only what the next block would
 /// have loaded itself. It is done once for the process; asking again costs nothing.
 pub fn warm_up() {
-    static DONE: std::sync::Once = std::sync::Once::new();
-    DONE.call_once(|| {
-        let lines: Vec<&str> = WARM_SNIPPET.lines().collect();
-        let _ = highlight(WARM, &lines);
-    });
+    while warm_up_step() {}
+}
+
+/// A part of [`warm_up`], for a page that must be able to answer in between: the definitions are
+/// read first, then the grammar is built a line of the snippet at a time. Says whether there is more.
+pub fn warm_up_step() -> bool {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let lines: Vec<&str> = WARM_SNIPPET.lines().collect();
+    let next = NEXT.load(Ordering::Relaxed);
+    if next > lines.len() {
+        return false;
+    }
+    // Lines before are coloured again, since what a line means hangs on them; what they needed is built by now.
+    let _ = highlight(WARM, &lines[..next]);
+    NEXT.store(next + 1, Ordering::Relaxed);
+    next < lines.len()
 }
 
 #[cfg(test)]

@@ -1,11 +1,17 @@
 import { boundsOf, cycle } from "@kasten-slides/canvas";
 import type { Element } from "@kasten-slides/wasm";
-import { type JSX, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { EmbedControls, EmbedLayer } from "../../embed/EmbedLayer.tsx";
 import { useLinks } from "../../pages/useLinks.ts";
 import { LiveContext } from "../../render/live.ts";
+import { LivePicture } from "../../render/live-picture.ts";
 import { SlideView } from "../../render/index.ts";
+import { isAnimation } from "../../animation/use.ts";
+import { playInPlace } from "../animation/play/start.ts";
+import { ReplaceBars } from "../animation/replace/ReplaceBars.tsx";
+import { seenSlide } from "../animation/replace/look.ts";
+import { usePlayInPlace } from "../animation/play/usePlayInPlace.ts";
 import { dispatchKey } from "../commands/index.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -16,55 +22,51 @@ import { useUiState } from "../useUi.ts";
 import { CropLayer } from "../aids/CropLayer.tsx";
 import { GuideLayer } from "../aids/GuideLayer.tsx";
 import { TableEdges } from "../aids/TableEdges.tsx";
-import { useImageDrops } from "../gallery/drops.ts";
+import { choosePicture } from "../gallery/choose.ts";
+import { useAsideDrops, useImageDrops } from "../gallery/drops.ts";
 import { StepChip } from "../panels/steps/StepChip.tsx";
 import { gridOf, originOf, selectionAt } from "../table/cells.ts";
 import { CellLayer } from "../table/CellLayer.tsx";
 import { CellOutline } from "../table/CellOutline.tsx";
 import { tableKeys } from "../table/keys.ts";
 import "./canvas.css";
+import { useCodeSlot } from "./code-slot.ts";
 import { openContextMenuAt } from "./context-menu.ts";
-import { CanvasController, type PointerInfo, type Target } from "./controller.ts";
+import { CanvasController, type PointerInfo } from "./controller.ts";
 import { CommentMarkers } from "../comments/CommentMarkers.tsx";
 import { DiagramBadges } from "./DiagramBadges.tsx";
 import { DistanceLabels, useAltHeld } from "./DistanceLabels.tsx";
 import { useEdgeScroll } from "./edge-scroll.ts";
+import { slideFit } from "./fit.ts";
 import { GestureLayer } from "./GestureLayer.tsx";
 import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
 import { selectionLine } from "./announce.ts";
+import { LayoutOffer, focusOffer } from "./empty-offer/LayoutOffer.tsx";
+import { SlideVoice } from "./SlideVoice.tsx";
 import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
 import { usePan } from "./pan.ts";
 import { usePinch } from "./pinch.ts";
 import { pointerOf } from "./pointer.ts";
 import { Overlay } from "./Overlay.tsx";
-import { PictureBar } from "./PictureBar.tsx";
-import { SelectionBar } from "./SelectionBar.tsx";
+import { PickBar } from "./pick-bar/PickBar.tsx";
 import { type Keys, keysOf, useStagePointer } from "./stage-pointer.ts";
 import { useStageZoom } from "./stage-zoom.ts";
 import { TextLayer } from "./TextLayer.tsx";
+import { isOnIt, targetOf } from "./press-target.ts";
+import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
+import { SeeAs } from "../see-as/SeeAs.tsx";
+import { useNews } from "../../use-kept.ts";
+import { RestOffer } from "../from-page/RestOffer.tsx";
+import { CanvasTools } from "../tools/CanvasTools.tsx";
+import { useTried } from "../try-look/tried.ts";
 
 export { withOverrides };
-
-const PADDING = 48;
-
-const targetOf = (element: EventTarget | null): Target => {
-  if (!(element instanceof Element)) return { kind: "surface" };
-  const handle = element.closest<HTMLElement>("[data-handle]")?.dataset.handle;
-  if (handle) return { kind: "handle", handle: handle as never };
-  if (element.closest("[data-rotate]")) return { kind: "rotate" };
-  const end = element.closest<HTMLElement>("[data-end]")?.dataset.end;
-  if (end === "start" || end === "end") return { kind: "end", end };
-  // The move handle: of the block whose id it carries, or of the selection when it carries none.
-  const move = element.closest<HTMLElement>("[data-move]");
-  if (move) return { kind: "move", id: move.dataset.move || null };
-  return { kind: "surface" };
-};
 
 /** The slide on its stage: drawn by the renderer, with the selection, handles and guides over it, and the text editor when a box is open. */
 export function SlideCanvas({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
@@ -73,17 +75,22 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
-  const size = useElementSize(stage);
+  // The parts that take room from the slide: as one opens or closes, the slide is laid out once for the new room and glides to its place.
+  const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
+  const size = useElementSize(stage, beside);
   const { w: slideW, h: slideH } = state.deck.size;
-  const fit = Math.max(0.05, Math.min((size.w - PADDING) / slideW, (size.h - PADDING) / slideH));
+  const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const drops = useImageDrops(session, page, zoomRef);
+  const aside = useAsideDrops(session);
   const controller = useMemo(() => new CanvasController(session, ui, () => zoomRef.current), [session, ui]);
   // The canvas is drawn again when a gesture begins or ends, not for each step of the pointer: the steps are written to the page (`live.ts`).
   const gesture = useSyncExternalStore(controller.subscribeGesture, controller.getGesture, controller.getGesture);
   const live = useLive(session, controller, page, zoomRef);
+  // An animation that plays where it stands: the frame, its handles and the bars step aside for it.
+  const inPlace = usePlayInPlace(session);
   // The boxes of the composites a drag is resizing, which only the whole slide can draw again.
   const wide = useSyncExternalStore(live.subscribeWide, live.getWide, live.getWide);
   const pan = usePan(stage);
@@ -91,11 +98,12 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // Words that link say where they go, and Ctrl with a click follows them.
   useLinks(session, page);
   const pinch = usePinch(ui, () => controller.cancel());
-  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
+  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size, beside });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
   const [said, setSaid] = useState("");
+  const helpId = useId();
   // Alt held over another block shows how far the selection is from it.
   const alt = useAltHeld();
   // Where the pointer is over the slide, for the keys that add something at it. Written on every move, so it holds no state.
@@ -114,18 +122,26 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   );
 
   const slide = session.slide;
+  // Where an animation waits beside what it was made of, one of the two is drawn.
+  const seen = seenSlide(session);
   // The step the Steps panel or the step keys show, never past the last one the slide has.
   const previewed = view.previewStep === null ? undefined : Math.min(view.previewStep, slide.steps ?? 0);
   // A step shown belongs to the slide it was picked on.
+  const newSlide = useNews();
   useEffect(() => {
-    ui.setPreviewStep(null);
+    if (newSlide(state.slideId)) ui.setPreviewStep(null);
   }, [ui, state.slideId]);
-  const shown = useMemo(() => (wide.size === 0 ? slide : withOverrides(slide, wide, state.deck.theme)), [slide, wide, state.deck.theme]);
+  const shown = useMemo(() => (wide.size === 0 ? seen : withOverrides(seen, wide, state.deck.theme)), [seen, wide, state.deck.theme]);
   // A table is written in a cell at a time: the cell open is the focus of the cells picked, and the slide leaves out the words of that cell alone.
   const editedTable = state.editing !== null && state.cells?.table === state.editing ? findElement(slide.elements, state.editing) : undefined;
   const editedCell = editedTable?.type === "table" && state.cells ? originOf(gridOf(editedTable), state.cells.focus) : null;
   const hideCell = useMemo(() => (editedCell && state.editing ? { id: state.editing, row: editedCell.row, col: editedCell.col } : null), [state.editing, editedCell?.row, editedCell?.col]);
   const index = state.deck.slides.findIndex((s) => s.id === slide.id);
+  // A theme or a layout being tried is drawn in the slide's place; the deck keeps its own until it is picked.
+  const tried = useTried(session);
+  const triedSlide = tried?.slides.find((s) => s.id === slide.id);
+  const drawn = triedSlide ?? shown;
+  const drawnDeck = useMemo(() => (tried && triedSlide ? { ...state.deck, theme: tried.theme } : state.deck), [state.deck, tried, triedSlide]);
   const imageUrl = useCallback((path: string) => session.host.imageUrl(path), [session]);
 
   // A transition picked in the Transition dialog plays once on the slide, from the slide before it; the dialog is told when it ends.
@@ -148,6 +164,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     }
     wasEditing.current = state.editing !== null;
   }, [state.editing]);
+
+  useCodeSlot(session, state.editing);
 
   // A fixed zoom is what the person asked for; "fit" is only what fits, so the toolbar can say what it is.
   useEffect(() => {
@@ -180,12 +198,13 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stagePointer = useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnIt(event)) return;
     // A press while the slide is still gliding to its new size is a press on where it will be: let it arrive first.
     glide.settle();
     // The middle button, or Space held, pans: the stage does it.
     if (pan.wants(event)) return;
     // A press on the bar over the selection is the bar's: its buttons and menus, not a gesture on the slide.
-    if (event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) return;
+    if (event.target instanceof Element && event.target.closest("[data-selbar]")) return;
     // A press inside the text being edited belongs to the text: the caret, a drag, a double and a triple click are the editor's.
     // The slide must neither take the focus (which ends the edit) nor start a gesture of its own.
     if (state.editing !== null && event.target instanceof HTMLElement && event.target.closest(".ks-text-layer")) return;
@@ -202,6 +221,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       return;
     }
     stage.current?.focus({ preventScroll: true });
+    spendReady(session);
     // Anywhere else a press ends the edit, and goes on as a press on the slide: on empty space it clears the selection, on another
     // block it selects that one. (The state read here is the one drawn last, so the live one is asked, not `state`.)
     if (session.state.editing !== null) session.stopEditing();
@@ -248,6 +268,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       // Inside a group, Escape goes up one level (and selects the group left); at the top it clears the selection.
       if (state.inside.length > 0) return took(() => session.leaveGroup());
       if (state.selection.length > 0) return took(() => session.select([]));
+      // A blank slide just added waits for its title: Escape makes letters the tools again.
+      if (spendReady(session)) return event.preventDefault();
       // Nothing left to cancel: the way out of the slide for the keyboard is the filmstrip, at its current slide. In full screen the key is
       // what leaves it, and with no filmstrip shown there is nowhere to go, so it goes on. Moving the focus cancels nothing, so the key is
       // not claimed: a host that listens for an Escape the editor did not need still hears it.
@@ -280,6 +302,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     } else if ((event.key === "Enter" || event.key === "F2") && state.selection.length === 1) {
       event.preventDefault();
       const only = session.scope.find((e) => e.id === state.selection[0]);
+      if (choosePicture(session, ui, only?.id)) return;
+      if (isAnimation(only) && session.host.animations) return void playInPlace(session, only);
       if (only && (only.type === "text" || only.type === "shape") && !only.locked) session.startEditing(only.id);
       // Enter on a group goes into it, as a double click does, and takes the first thing it holds.
       else if (only?.type === "group" && event.key === "Enter") session.enterGroup(only.id, only.children[0]?.id);
@@ -288,6 +312,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     } else if (event.key === "Tab") {
       event.preventDefault();
       const objects = session.scope.filter((e) => !e.locked);
+      if (objects.length === 0 && focusOffer(stage.current)) return;
       const next = cycle(objects.map((e) => e.id), state.selection[0] ?? null, event.shiftKey);
       if (next) {
         session.select([next]);
@@ -310,8 +335,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const hovered = hover && state.tool === "select" ? (itemsOf(session).find((i) => i.id === hover) ?? null) : null;
   // A text box under the pointer says it can be written in (a click does); a block that is selected, that it can be moved.
   const overText = hovered && !hovered.locked && findElement(slide.elements, hovered.id)?.type === "text";
+  // The brush of Paint format has a pointer of its own (toolbar.css).
   const cursor =
-    state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
+    view.paint ? undefined : state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
 
   return (
     <div
@@ -323,6 +349,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       tabIndex={0}
       role="application"
       aria-label="Slide"
+      aria-describedby={helpId}
       onKeyDown={onKeyDown}
       // Two fingers zoom and carry the slide: the second takes back what the first began, and the slide's own handlers do not see them.
       onPointerDownCapture={(event) => pinch.down(event) && event.stopPropagation()}
@@ -334,13 +361,17 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       }}
       onPointerCancelCapture={(event) => pinch.up(event)}
       {...stagePointer}
+      {...aside}
       onMouseDown={(event) => event.button === 1 && event.preventDefault()}
     >
+      <SeeAs ui={ui} slide={scaled} slideWidth={slideW} />
       <div className="ks-page-wrap">
         <div
           ref={page}
           className="ks-page"
           data-tool={state.tool}
+          data-paint={view.paint ? "" : undefined}
+          data-trying={tried ? (tried.moved ? "moved" : "look") : undefined}
           style={{ width: slideW * zoom, height: slideH * zoom, cursor }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -354,47 +385,53 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             track.left();
             setHover(null);
           }}
-          onDoubleClick={(event) => !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
+          onDoubleClick={(event) => isOnIt(event) && !(event.target instanceof Element && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
           onContextMenu={(event) => {
+            if (!isOnIt(event)) return;
             event.preventDefault();
-            if (controller.busy || (event.target instanceof HTMLElement && event.target.closest("[data-selbar]"))) return;
+            if (controller.busy || (event.target instanceof Element && event.target.closest("[data-selbar]"))) return;
             const at = toInfo(event as never);
             openContextMenuAt(session, ui, zoomRef.current, event, { x: at.x, y: at.y });
           }}
         >
           <div ref={scaled} className="ks-page-scale" style={{ width: slideW, height: slideH, transform: `scale(${zoom})` }}>
             <LiveContext.Provider value={live}>
-              <SlideView deck={state.deck} slide={shown} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
+              <LivePicture.Provider value={inPlace.Live}>
+                <SlideView deck={drawnDeck} slide={drawn} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
+              </LivePicture.Provider>
             </LiveContext.Provider>
             {gesture === null ? <EmbedLayer deck={state.deck} slide={shown} step={previewed} selection={state.selection} host={session.host} imageUrl={imageUrl} /> : null}
             {state.editing && editedCell ? (
               <CellLayer key={`${state.editing}/${editedCell.row}/${editedCell.col}`} session={session} ui={ui} id={state.editing} at={editedCell} />
             ) : state.editing ? (
-              <TextLayer session={session} ui={ui} id={state.editing} />
+              <TextLayer key={state.editing} session={session} ui={ui} id={state.editing} />
             ) : null}
           </div>
-          <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />
+          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />}
           <CellOutline session={session} zoom={zoom} />
           <CropLayer session={session} zoom={zoom} />
           {gesture === null && state.tool === "select" ? <TableEdges session={session} zoom={zoom} /> : null}
           <GuideLayer session={session} guides={state.deck.present.guides} zoom={zoom} width={slideW * zoom} height={slideH * zoom} />
           <GestureLayer session={session} controller={controller} zoom={zoom} />
           {alt && gesture === null && state.tool === "select" && hovered && !state.selection.includes(hovered.id) ? <DistanceLabels from={controller.selectionBox()} to={boundsOf(hovered)} zoom={zoom} /> : null}
-          {group && state.tool === "select" && state.editing === null && gesture === null && !selected.every(({ item }) => item.locked) ? (
-            <SelectionBar session={session} ui={ui} bounds={group} zoom={zoom} width={slideW * zoom} />
-          ) : null}
-          {selected.length === 1 && selected[0] && state.tool === "select" && gesture === null ? (
-            <PictureBar session={session} ui={ui} bounds={boundsOf(selected[0].item)} zoom={zoom} width={slideW * zoom} />
-          ) : null}
+          {selected.length > 0 && state.tool === "select" && gesture === null && !inPlace.playing ? <PickBar session={session} ui={ui} zoom={zoom} selected={selected} group={group} /> : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
+          {state.tool === "select" && state.editing === null && gesture === null ? <CanvasTools session={session} ui={ui} zoom={zoom} /> : null}
+          <RestOffer session={session} />
+          {slide.elements.length === 0 && state.tool === "select" && gesture === null && !ui.designing ? <LayoutOffer key={slide.id} session={session} width={slideW * zoom} /> : null}
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
+          <ReplaceBars session={session} zoom={zoom} hidden={gesture !== null || inPlace.playing} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />
           {previewed !== undefined ? <StepChip step={previewed} steps={slide.steps ?? 0} /> : null}
         </div>
       </div>
+      <div id={helpId} className="ks-canvas-live">
+        Tab goes through the things on the slide, F6 leaves it.
+      </div>
       <div className="ks-canvas-live" role="status" aria-live="polite">
         {said}
       </div>
+      <SlideVoice session={session} />
     </div>
   );
 }

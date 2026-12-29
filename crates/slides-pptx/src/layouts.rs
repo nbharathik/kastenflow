@@ -3,13 +3,15 @@
 //! in the same places and in the same type. The slot's text style is written
 //! into the placeholder, and the prompt is the slot's own.
 
-use slides_core::{Layout, ListKind, PlaceholderDef, PlaceholderKind, VAlign};
+use slides_core::{
+    Element, Layout, ListKind, PlaceholderDef, PlaceholderKind, VAlign, shows_field,
+};
 
 use crate::cx::Cx;
 use crate::elements::{Env, Ph, ph_of, write_all};
+use crate::master::draws_number;
 use crate::rels;
 use crate::text::metrics::DEFAULT_INSETS;
-use crate::text::resolve;
 use crate::units::{emu, length};
 use crate::xml::{NS_A, NS_P, NS_R, Xml};
 
@@ -62,7 +64,6 @@ impl<'a> Slot<'a> {
 /// Writes one placeholder as a `p:sp`.
 pub fn write_slot(x: &mut Xml, cx: &mut Cx, slot: &Slot) {
     let id = cx.ids.fresh();
-    let style = resolve::style(&cx.deck.theme, slot.style);
     x.open("p:sp");
     x.open("p:nvSpPr");
     x.open("p:cNvPr")
@@ -107,7 +108,7 @@ pub fn write_slot(x: &mut Xml, cx: &mut Cx, slot: &Slot) {
             x,
             cx,
             &format!("a:lvl{}pPr", level + 1),
-            &style,
+            slot.style,
             slot.list.clone(),
             level,
         );
@@ -183,8 +184,14 @@ pub fn write(cx: &mut Cx, layout: &Layout) -> Vec<u8> {
     }
     x.open("p:spTree");
     write_tree_header(&mut x);
-    cx.ids.assign(&layout.elements);
-    write_all(&mut x, cx, &layout.elements, &Env::default());
+    let elements: Vec<Element> = layout
+        .elements
+        .iter()
+        .filter(|e| draws_number(cx) || !shows_field(e, "slideNumber"))
+        .cloned()
+        .collect();
+    cx.ids.assign(&elements);
+    write_all(&mut x, cx, &elements, &Env::default());
     for def in &layout.placeholders {
         if let Some(ph) = ph_of(layout, &def.role) {
             write_slot(&mut x, cx, &Slot::from_def(def, ph));

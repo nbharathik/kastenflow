@@ -6,7 +6,7 @@ import { useStore } from "@xyflow/react";
 import { memo, useRef, type CSSProperties } from "react";
 
 import type { BoardNode, NoteMeta } from "../../../../lib/vault/types";
-import { iconOf, titleOf } from "../../../workspace/names";
+import { iconOf, startOf, titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { noteAt } from "../../../workspace/tree";
 import { tint } from "../colors";
@@ -55,7 +55,7 @@ function CardFace({ meta, size, height }: { meta: NoteMeta; size: string; height
       </div>
       {size !== "title" && meta.excerpt && (
         <p className="kasten-card-excerpt" style={{ "--lines": linesFor(height, meta.tags.length > 0) } as CSSProperties}>
-          {meta.excerpt}
+          {startOf(meta)}
         </p>
       )}
       {size !== "title" && meta.tags.length > 0 && (

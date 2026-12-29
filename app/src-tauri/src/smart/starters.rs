@@ -10,6 +10,12 @@ pub struct Starter {
     pub id: &'static str,
     pub name: &'static str,
     pub summary: &'static str,
+    /// The name of one of the app's icons (`app/src/ui/icons.ts`).
+    pub icon: &'static str,
+    /// What it is best as: a `block` in a page, or a `page` of its own. It works as both.
+    pub kind: &'static str,
+    /// Where the gallery lists it: Track, Plan or Show.
+    pub group: &'static str,
     /// The page's text.
     pub body: &'static str,
     /// The folder's files, by path.
@@ -31,11 +37,14 @@ macro_rules! file {
 }
 
 macro_rules! starter {
-    ($slug:literal, $name:literal, $summary:literal) => {
+    ($slug:literal, $name:literal, $summary:literal, $icon:literal, $kind:literal, $group:literal) => {
         Starter {
             id: $slug,
             name: $name,
             summary: $summary,
+            icon: $icon,
+            kind: $kind,
+            group: $group,
             body: include_str!(concat!(
                 "../../../src/smart-kit/starters/",
                 $slug,
@@ -58,16 +67,107 @@ pub const STARTERS: &[Starter] = &[
     starter!(
         "dashboard",
         "Dashboard",
-        "Counts, a chart and a table of the notes you tag"
+        "Counts, a chart and a table of the notes you tag",
+        "dashboard",
+        "page",
+        "Show"
     ),
     starter!(
         "tracker",
         "Tracker",
-        "A table of notes with their status, to tick off"
+        "Deadlines on a timeline, with countdowns and their status",
+        "calendar-check",
+        "page",
+        "Track"
     ),
-    starter!("gallery", "Gallery", "Pictures from your notes in a grid"),
-    starter!("map", "Map", "Notes with a place, pinned on a world map"),
-    starter!("timeline", "Timeline", "Notes with dates, laid out in time"),
+    starter!(
+        "gallery",
+        "Gallery",
+        "Pictures from your notes in a grid",
+        "gallery",
+        "page",
+        "Show"
+    ),
+    starter!(
+        "map",
+        "Map",
+        "Notes with a place, pinned on a world map",
+        "map",
+        "page",
+        "Show"
+    ),
+    starter!(
+        "timeline",
+        "Timeline",
+        "Notes with dates, laid out in time",
+        "timeline",
+        "block",
+        "Plan"
+    ),
+    starter!(
+        "habits",
+        "Habit tracker",
+        "A row for each habit, a box for each day",
+        "check",
+        "block",
+        "Track"
+    ),
+    starter!(
+        "countdown",
+        "Countdown",
+        "How many days are left until the next big day",
+        "clock",
+        "block",
+        "Plan"
+    ),
+    starter!(
+        "reading",
+        "Reading list",
+        "Books you read, want to read and have read",
+        "book",
+        "page",
+        "Track"
+    ),
+    starter!(
+        "board",
+        "Status board",
+        "Cards in columns, moved by dragging them",
+        "kanban",
+        "page",
+        "Plan"
+    ),
+    starter!(
+        "calendar",
+        "Calendar",
+        "A month with the notes that have a date",
+        "calendar",
+        "page",
+        "Plan"
+    ),
+    starter!(
+        "progress",
+        "Goal progress",
+        "A bar for each goal, with a button to add to it",
+        "gauge",
+        "block",
+        "Track"
+    ),
+    starter!(
+        "focus",
+        "Focus timer",
+        "Rounds of work and rest, kept in the note you work on",
+        "circle-dot",
+        "block",
+        "Track"
+    ),
+    starter!(
+        "week",
+        "This week",
+        "Seven days with your events and to-dos",
+        "calendar-days",
+        "block",
+        "Plan"
+    ),
 ];
 
 /// The starter with this id.

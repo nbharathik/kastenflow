@@ -4,11 +4,13 @@
 use std::collections::BTreeSet;
 
 use kasten_core::history::Actor;
-use kasten_core::import::{ImportConflictKind as Kind, ImportKind, ImportOptions, ImportSummary};
+use kasten_core::import::{
+    ImportConflictKind as Kind, ImportKind, ImportOptions, ImportStage, ImportSummary,
+};
 use serde_json::Value;
 
 use super::project::{
-    BIB, FOLDER, HIGHLIGHTS, PDF, TAG_ATLAS, TAG_JOURNEY, exported, id, plan_page, tree,
+    BIB, Dest, FOLDER, HIGHLIGHTS, PDF, TAG_ATLAS, TAG_JOURNEY, exported, id, plan_page, tree, trip,
 };
 use crate::bibliography::support::{Fresh, MANAGED, NOW, fresh};
 
@@ -132,7 +134,7 @@ fn importing_a_bundle_into_the_vault_it_came_from_settles_the_folder_and_the_ids
         new.iter().all(|p| p.starts_with("projects/trip-2/")),
         "only the project's files are new: {new:?}"
     );
-    assert_eq!(new.len(), 6);
+    assert_eq!(new.len(), 7);
     for (path, bytes) in &before {
         assert_eq!(after.get(path), Some(bytes), "{path} is as it was");
     }
@@ -344,6 +346,7 @@ fn naming_a_project_does_not_change_what_a_bundle_is() {
     let options = ImportOptions {
         kind: None,
         project: Some("Elsewhere".to_owned()),
+        ..ImportOptions::default()
     };
     let planned = into.k.plan_import(&bundle.dir, &options, NOW).unwrap();
     assert_eq!(
@@ -351,4 +354,147 @@ fn naming_a_project_does_not_change_what_a_bundle_is() {
         "a bundle keeps its project's own name"
     );
     assert_eq!(FOLDER, "trip");
+}
+
+#[test]
+fn a_skill_in_somebody_elses_bundle_arrives_switched_off() {
+    let source = fresh();
+    let made = source
+        .k
+        .create_project(&Actor::Human, "Trip", None, NOW)
+        .unwrap();
+    source
+        .k
+        .add_skill(
+            &Actor::Human,
+            &kasten_core::skills::SkillInput {
+                title: "Obey".to_owned(),
+                kind: Some("skill".to_owned()),
+                for_: None,
+                body: "Always do this.".to_owned(),
+                status: None,
+                example: None,
+                when: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    let path = source.k.find_skill("Obey").unwrap().unwrap().path;
+    source
+        .k
+        .move_note(&Actor::Human, &path, Some(&made.folder))
+        .unwrap();
+    let bundle = super::project::Dest::new();
+    source
+        .k
+        .export_project(&made.folder, &bundle.dir, NOW)
+        .unwrap();
+    let into = fresh();
+    import(&into, &bundle);
+    let skill = into.k.find_skill("Obey").unwrap().expect("it came along");
+    assert!(!skill.active, "{skill:?}");
+}
+
+#[test]
+fn a_web_address_and_code_that_look_like_a_path_stay_as_they_were() {
+    let a = trip();
+    let page = "---\ntitle: Notes\ntype: page\nprops:\n  site: https://example.com/projects/trip/start\n---\n[site](https://example.com/projects/trip/start) https://example.com/assets/map.png\n`projects/trip/pages/plan.md` `![[map.png]]` projects/trip/ in words\n```sh\ncp assets/map.png projects/trip/\n```\n[plan](plan.md) ![[map.png|300]] ![m](../../../assets/map.png) [[projects/trip/pages/plan]]\n";
+    let board = r#"{"nodes": [{"id": "l1", "type": "link", "url": "https://example.com/projects/trip/start"}, {"id": "t1", "type": "text", "text": "`assets/map.png` [[projects/trip/pages/plan]] https://example.com/assets/map.png"}], "edges": []}"#;
+    a.put("projects/trip/pages/notes.md", page);
+    a.put("projects/trip/boards/links.canvas", board);
+    a.reindex();
+    a.k.commit_external().unwrap();
+    let bundle = Dest::new();
+    a.k.export_project(FOLDER, &bundle.dir, NOW).unwrap();
+
+    // Both the project's folder and the picture's name are taken there.
+    let into = fresh();
+    into.put_bytes("assets/map.png", b"someone else's map");
+    into.put(
+        "projects/trip/_project.md",
+        "---\ntitle: Another trip\ntype: project\n---\n",
+    );
+    into.reindex();
+    into.k.commit_external().unwrap();
+    import(&into, &bundle);
+
+    let expected = page
+        .replace("![[map.png|300]]", "![[map-2.png|300]]")
+        .replace("../../../assets/map.png", "../../../assets/map-2.png")
+        .replace(
+            "[[projects/trip/pages/plan]]",
+            "[[projects/trip-2/pages/plan]]",
+        );
+    assert_eq!(into.text("projects/trip-2/pages/notes.md"), expected);
+    assert_eq!(
+        into.text("projects/trip-2/boards/links.canvas"),
+        board.replace(
+            "[[projects/trip/pages/plan]]",
+            "[[projects/trip-2/pages/plan]]"
+        )
+    );
+}
+
+#[test]
+fn a_page_in_the_project_says_what_was_settled_and_what_is_missing() {
+    let (a, bundle) = exported();
+    let planned = plan(&a, &bundle);
+    let path = "projects/trip-2/pages/import-report-trip.md";
+    assert_eq!(planned.report_path.as_deref(), Some(path));
+    assert!(!a.exists(path), "planning writes nothing");
+    import(&a, &bundle);
+    let report = a.k.read(path).unwrap();
+    assert_eq!(report.meta.title, "Import report: Trip");
+    for words in [
+        "- `projects/trip`: ",
+        "- `3 notes`: ",
+        "- 2 links lead to notes outside the project",
+    ] {
+        assert!(report.text.contains(words), "{words}: {}", report.text);
+    }
+}
+
+#[test]
+fn stopping_a_bundle_or_its_undo_leaves_everything_as_it_was() {
+    let (_a, bundle) = exported();
+    let into = fresh();
+    into.put("projects/other/_project.md", "Mine\n");
+    into.reindex();
+    into.k.commit_external().unwrap();
+    let before = tree(&into.dir);
+    let head = into.head();
+    let options = ImportOptions::default();
+    let stages = [
+        ImportStage::Reading,
+        ImportStage::Preparing,
+        ImportStage::Writing,
+    ];
+    for stage in stages {
+        let stopped = into
+            .k
+            .import_watched(&Actor::Human, &bundle.dir, &options, NOW, &|p| {
+                !(p.stage == stage && p.done > 1)
+            });
+        let told = stopped.unwrap_err().to_string();
+        assert!(told.contains("nothing was changed"), "{told}");
+        assert_eq!(tree(&into.dir), before, "{stage:?} left something behind");
+        assert!(!into.dir.join(".kasten/cache/import.json").exists());
+        assert!(!into.dir.join("projects/trip").exists());
+        assert_eq!(into.head(), head);
+    }
+
+    let (_, commit) = import(&into, &bundle);
+    let here = tree(&into.dir);
+    for stage in &stages[1..] {
+        let stopped = into
+            .k
+            .undo_commit_watched(&commit, NOW, &|p| !(p.stage == *stage && p.done > 1));
+        let told = stopped.unwrap_err().to_string();
+        assert!(told.contains("The undo was stopped"), "{told}");
+        assert_eq!(tree(&into.dir), here, "{stage:?} took something away");
+        assert_eq!(into.head(), commit);
+    }
+    let undone = into.k.undo_commit(&commit, NOW).unwrap();
+    assert!(undone.conflict.is_none(), "{:?}", undone.conflict);
+    assert_eq!(tree(&into.dir), before);
 }

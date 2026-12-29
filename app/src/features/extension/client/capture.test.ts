@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { MAX_BYTES, MENU_ITEMS, build, buildPaper, fit, parseTags, requestFromMenu } from "../../../../../browser-extension/src/capture";
+import { MAX_BYTES, MAX_NOTE, MENU_ITEMS, build, buildPaper, fit, minuteOf, parseTags, requestFromMenu } from "../../../../../browser-extension/src/capture";
 import type { PageRead } from "../../../../../browser-extension/src/env";
 import { isWebPage } from "../../../../../browser-extension/src/page";
 import { READ, TAB } from "./kit";
@@ -58,6 +58,16 @@ describe("a capture", () => {
   it("of the selection sends it as markup, with the title, the place and the tags", () => {
     const built = build({ ...base, read: READ, what: "selection", tags: ["reading"] });
     expect(built).toEqual({ kept: "selection", cut: false, request: { url: "https://example.com/a", title: "A page", target: inbox, tags: ["reading"], html: "<p>One idea per note.</p>" } });
+  });
+
+  it("has a note only when the person typed one, whatever the page holds", () => {
+    const page = { ...READ, html: '<textarea name="note">Not yours</textarea>', note: "Not yours" } as PageRead;
+    expect(build({ ...base, read: page, what: "page", note: " \n" }).request).toEqual({ url: base.url, title: base.title, target: inbox, html: page.html });
+    const request = build({ ...base, read: { ...page, html: "", text: "é".repeat(MAX_BYTES) }, what: "page", note: "n".repeat(MAX_NOTE) }).request;
+    expect(request.note).toHaveLength(MAX_NOTE);
+    // The page's text is cut to make room for it.
+    expect(size(request)).toBeLessThanOrEqual(MAX_BYTES);
+    expect(minuteOf(new Date(2026, 0, 2, 3, 4))).toBe("2026-01-02T03:04");
   });
 
   it("of the page sends its markup, and no tags when there are none", () => {
@@ -121,6 +131,7 @@ describe("the right-click menu", () => {
       ["kasten-link", "link"],
       ["kasten-image", "image"],
       ["kasten-page", "page"],
+      ["kasten-area", "page"],
     ]);
   });
 

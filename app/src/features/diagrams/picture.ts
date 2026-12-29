@@ -1,14 +1,17 @@
 // A diagram's picture taken out as a file or an image from where it is only
 // shown (a page, a card, a tile). The SVG kept beside the source is exported as
 // it is; a PNG is drawn by the editor when it is installed (see `diagramPng`).
+// A diagram that is open is saved first, so the picture is of what is drawn now.
 
 import type { VaultClient } from "../../lib/vault/types";
+import { flushPath } from "../workspace/page/open-page";
 import { useDiagramEditor } from "./editor";
 import { useDiagramHost } from "./host-store";
 import { stemOfPath } from "./names";
 
 /** The picture as an SVG file in the person's downloads. */
 export async function exportSvg(client: VaultClient, path: string): Promise<string> {
+  await flushPath(path);
   const svg = await client.diagramPreview(path);
   if (!svg) throw new Error("This diagram has no picture yet; open it in the editor first");
   return client.saveDownload(`${stemOfPath(path)}.svg`, new TextEncoder().encode(svg), "image/svg+xml");
@@ -58,6 +61,7 @@ export function sizeOfSvg(svg: string): { w: number; h: number } | null {
  * Without the editor the saved picture is tried, which works for a picture with no such labels.
  */
 export async function diagramPng(client: VaultClient, path: string, options: { scale?: number; maxSide?: number } = {}): Promise<Uint8Array> {
+  await flushPath(path);
   const scale = options.scale ?? 2;
   const svg = await client.diagramPreview(path).catch(() => null);
   const size = svg ? sizeOfSvg(svg) : null;

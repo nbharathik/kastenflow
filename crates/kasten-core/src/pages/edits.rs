@@ -1,11 +1,12 @@
 //! The byte edits the simple steps make: insert, replace, move, delete, tick
-//! a task, add an embed. Each is worked out against the page as it was read,
+//! a task, add an embed (a widget's settings: `widget`). Each is worked out against the page as it was read,
 //! as spans of its bytes; nothing outside a span can change.
 
 use super::blocks::{Block, Kind, Page};
 use super::lines::{is_blank, with_eol};
 use super::steps::{BlockRef, PageStep};
 use super::todo::tasks;
+use super::widget::widget_edits;
 use crate::error::{Error, Result};
 
 /// How an insertion sits among its neighbours.
@@ -190,6 +191,7 @@ pub(crate) fn simple(page: &Page, step: &PageStep) -> Option<Result<Vec<Edit>>> 
             target,
             view,
         } => embed(page, after, target, view.as_deref()),
+        PageStep::Widget { block, path, set } => widget_edits(page, block, path, set),
         _ => return None,
     })
 }

@@ -15,8 +15,11 @@ function everyCall(): Required<LinkProvider> {
     open: vi.fn(),
     headings: vi.fn(() => null),
     create: vi.fn(),
-    preview: vi.fn(),
     copyLocation: vi.fn(),
+    copyBlock: vi.fn(),
+    blocks: vi.fn(() => "own" as const),
+    nameBlock: vi.fn(async () => "abc123"),
+    blockWords: vi.fn(() => "First words"),
     askAbout: vi.fn(),
     openFile: vi.fn(() => true),
     embed: vi.fn(() => null),
@@ -32,9 +35,20 @@ function everyCall(): Required<LinkProvider> {
     createDiagram: vi.fn(),
     mountDiagram: vi.fn(),
     openDiagram: vi.fn(),
+    mountAnimation: vi.fn(),
     mountSmart: vi.fn(),
+    smartOff: vi.fn(() => null),
+    smartStarters: vi.fn(() => []),
+    smartPages: vi.fn(() => []),
+    createSmart: vi.fn(),
+    blockGallery: vi.fn(),
+    askSmart: vi.fn(),
+    mountWidget: vi.fn(),
+    canAskForBlock: vi.fn(() => true),
+    mountAskBlock: vi.fn(),
     openMenu: vi.fn(() => true),
     webTitle: vi.fn(),
+    placeName: vi.fn(() => null),
     people: vi.fn(() => []),
     weekStart: vi.fn(() => 1),
     databases: vi.fn(() => []),
@@ -42,8 +56,13 @@ function everyCall(): Required<LinkProvider> {
     openDatabase: vi.fn(),
     createDatabase: vi.fn(),
     viewOf: vi.fn(),
+    projectViews: vi.fn(() => []),
+    mountProjectView: vi.fn(() => () => {}),
+    openProjectView: vi.fn(),
+    madeColumns: vi.fn(),
     copyText: vi.fn(),
     turnTableIntoDatabase: vi.fn(),
+    moveBlocks: vi.fn(),
   } as unknown as Required<LinkProvider>;
 }
 
@@ -59,6 +78,12 @@ describe("forwardLinks", () => {
     // The page's provider is replaced on a render: the call goes to the new one.
     page = everyCall();
     held.copyLocation?.({ text: "Intro", nth: 2 });
+    held.copyBlock?.("abc123");
+    expect(held.blocks?.({ title: "A" }, () => {})).toBe("own");
+    expect(held.blockWords?.("A", "^abc123")).toBe("First words");
+    void held.nameBlock?.({ title: "A" }, "hash", 3);
+    expect(page.nameBlock).toHaveBeenCalledWith({ title: "A" }, "hash", 3);
+    expect(page.copyBlock).toHaveBeenCalledWith("abc123");
     held.askAbout?.({ text: "a block", heading: "Intro" });
     held.copyText?.("a,b", "Copied");
     await held.turnTableIntoDatabase?.({ tag: "x" } as never, { index: 0 } as never);
@@ -71,6 +96,7 @@ describe("forwardLinks", () => {
   it("leaves the optional calls out when the page has none, so the menus do not offer them", () => {
     const held = forwardLinks(() => ({ pages: () => [], find: () => null, open: vi.fn() }) as unknown as LinkProvider);
     expect(held.copyLocation).toBeUndefined();
+    expect(held.copyBlock).toBeUndefined();
     expect(held.askAbout).toBeUndefined();
     expect(held.copyText).toBeUndefined();
     expect(held.turnTableIntoDatabase).toBeUndefined();

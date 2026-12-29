@@ -83,7 +83,7 @@ fn a_used_up_quota_is_not_a_busy_server() {
         );
         let (base, server) = serve_acts(vec![say(429, body)]);
         let failure = *ask(&local(&base)).unwrap_err();
-        assert_eq!(failure.kind, FailKind::RateLimited, "{code}");
+        assert_eq!(failure.kind, FailKind::Credit, "{code}");
         assert_eq!(server.join().unwrap().len(), 1, "{code}: no retry");
     }
 }
@@ -107,6 +107,11 @@ fn a_wait_that_is_far_too_long_is_not_waited_for() {
     let started = Instant::now();
     let failure = *ask(&local(&base)).unwrap_err();
     assert_eq!(failure.kind, FailKind::RateLimited);
+    assert!(
+        failure.message.ends_with("Try again in 2 minutes."),
+        "{}",
+        failure.message
+    );
     assert!(started.elapsed() < Duration::from_secs(5));
     assert_eq!(server.join().unwrap().len(), 1);
 }
@@ -123,9 +128,14 @@ fn four_tries_and_then_the_last_failure_is_the_answer() {
     // A fifth try would have found nobody listening and said so instead.
     assert_eq!(failure.kind, FailKind::Connection);
     assert!(
-        failure.message.contains("503") && failure.message.ends_with("Tried 4 times."),
+        failure.message.ends_with("is busy. Try again in a moment."),
         "{}",
         failure.message
+    );
+    let detail = failure.detail.unwrap();
+    assert!(
+        detail.contains("503") && detail.ends_with("Tried 4 times"),
+        "{detail}"
     );
     assert_eq!(server.join().unwrap().len(), 4);
 }
@@ -176,8 +186,8 @@ fn a_stream_cut_after_a_tool_call_finished_is_not_tried_again() {
     assert!(
         failure
             .message
-            .contains("closed before the answer was complete")
-            && !failure.message.contains("Tried"),
+            .contains("lost before the answer was complete")
+            && !failure.detail.unwrap().contains("Tried"),
         "{}",
         failure.message
     );

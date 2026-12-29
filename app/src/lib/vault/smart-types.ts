@@ -3,7 +3,7 @@
 // index.html, scripts, styles, data/*.json, assets/). It runs in a sandboxed
 // frame loaded from `smart://` (see `kitUrl`, `SMART_CSP`) and talks
 // to the app only through the messages below. These types mirror, field for field,
-// crates/kasten-core/src/smart/. `parseBridgeRequest` is the schema check the app
+// crates/kasten-core/src/smart/. `parseBridgeRequest` (smart-parse.ts) is the schema check the app
 // runs on everything a page sends.
 //
 // Page to app, `{ id, kind, args }` (50 calls a second, answers up to 2 MB):
@@ -35,12 +35,15 @@
 // App to page, one answer per request, `{ id, ok: true, value? }` or
 // `{ id, ok: false, error: { code, message } }` with `code` one of rate_limited,
 // too_large, refused, bad_request, not_found; and events nobody asked for:
-// `{ event: "init", pageId, theme, view? }` (first), `{ event: "watch", watchId,
-// value }` (debounced 300 ms after the vault changes) and `{ event: "theme", theme }`.
+// `{ event: "init", pageId, theme, view?, settings? }` (first), `{ event: "watch", watchId,
+// value }` (debounced 300 ms after the vault changes), `{ event: "theme", theme }` and
+// `{ event: "settings", settings }` (a person changed one: all of them as they are now).
+//
+// Settings: smart.yaml may list `settings:` (`DeclaredSetting`, 12 at most) that a person
+// changes in the window. The values are kept in `data/settings.json` in the page's folder.
 //
 // Writes run as the actor `smart:<page path>` under the project's agent mode, one
 // change per call. Errors the kit catches (`error`, `unhandledrejection`,
 // `console.error`) go to the app as `report`, which keeps the last 50 per page.
 
 export * from "./smart-contract";
-export { isBridgeError, parseBridgeRequest, requestIdOf } from "./smart-parse";

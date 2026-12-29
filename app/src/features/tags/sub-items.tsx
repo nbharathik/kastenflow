@@ -10,12 +10,16 @@ import { createContext, useContext, useMemo } from "react";
 import type { NoteMeta, TagSchema, TagView } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { applyView } from "./model";
+import type { Titles } from "./titles";
 import { openKey } from "./views/table/open-rows";
 import { parentsOf } from "./views/table/subitems";
 
 /** The titles of the notes that have sub-items in this database, by id. */
 const ParentTitles = createContext<ReadonlyMap<string, string> | null>(null);
 export const ParentTitlesProvider = ParentTitles.Provider;
+
+/** Whether any page shown is a sub-item of another, for a card that keeps room for the line. */
+export const useHasParents = (): boolean => useContext(ParentTitles) !== null;
 
 /** The title of the database note `note` is a sub-item of, if it is one. */
 export function useParentTitle(note: NoteMeta): string | null {
@@ -48,11 +52,11 @@ export interface SubItems {
   menu: { openKey: string; parents: string[] } | null;
 }
 
-export function useSubItems(tag: string, view: TagView, schema: TagSchema | null, tagged: readonly NoteMeta[], listed: NoteMeta[]): SubItems {
+export function useSubItems(tag: string, view: TagView, schema: TagSchema | null, tagged: readonly NoteMeta[], listed: NoteMeta[], known: Titles): SubItems {
   const table = view.type === "table";
   const inTree = table && view.sub_items === true;
   const chipped = !table && view.type !== "calendar";
-  const pool = useMemo(() => (inTree ? applyView(tagged, { ...view, filter: [] }, schema) : undefined), [inTree, tagged, view, schema]);
+  const pool = useMemo(() => (inTree ? applyView(tagged, { ...view, filter: [] }, schema, undefined, known) : undefined), [inTree, tagged, view, schema, known]);
   const parents = useMemo(() => (inTree ? parentsOf(tagged) : []), [inTree, tagged]);
   const titles = useMemo(() => {
     if (!chipped) return null;

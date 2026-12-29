@@ -3,7 +3,6 @@
 // search box's syntax cannot say (the board and orphan toggles, which need
 // counts, and the Inbox and Pages places) is left out, and said so.
 
-import { isoDay, startOfWeek } from "../../lib/dates";
 import type { CollectionEdits, CollectionWhen, WhenToken } from "../../lib/vault/collection-types";
 import { rangeEnds, type DateFilter } from "../library/date-filter";
 import { INBOX, JOURNAL, PAGES, type Filters } from "../library/filters";
@@ -18,19 +17,13 @@ export interface SavedSearch {
 }
 
 /** The span of days a preset names, as a collection's `when` says it; null for one it has no word for. */
-const PRESET_TOKENS: Partial<Record<DateFilter, WhenToken>> = { today: "today", week: "this-week", month: "this-month", "last-month": "last-month" };
+const PRESET_TOKENS: Partial<Record<DateFilter, WhenToken>> = { today: "today", week: "this-week", "last-week": "last-week", month: "this-month", "last-month": "last-month" };
 
-/** `updated:2026-10`-style text for a filter a collection has no word for: a month, a range, or last week as the days it is now. */
-function absolute(filter: DateFilter, now: Date, weekStart: number): string | null {
+/** `updated:2026-10`-style text for a filter a collection has no word for: a month or a range. */
+function absolute(filter: DateFilter): string | null {
   if (filter.startsWith("month:")) return filter.slice(6);
   if (filter.startsWith("range:")) {
     const [from, to] = rangeEnds(filter);
-    return `${from}..${to}`;
-  }
-  if (filter === "last-week") {
-    const first = startOfWeek(now, weekStart);
-    const from = isoDay(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 7));
-    const to = isoDay(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 1));
     return `${from}..${to}`;
   }
   return null;
@@ -39,7 +32,7 @@ function absolute(filter: DateFilter, now: Date, weekStart: number): string | nu
 const PLACE_QUERY = (place: string): string | null => (place === JOURNAL ? "type:journal" : place === INBOX || place === PAGES ? null : `project:${place}`);
 
 /** The collection that finds what the Library shows: the search box's text, the filters as query words, and the relative days as `when`. */
-export function savedSearch(text: string, filters: Filters, weekStart = 1, now = new Date()): SavedSearch {
+export function savedSearch(text: string, filters: Filters): SavedSearch {
   const words = [text.trim()];
   const when: CollectionWhen = {};
   const dropped: string[] = [];
@@ -53,7 +46,7 @@ export function savedSearch(text: string, filters: Filters, weekStart = 1, now =
   for (const [field, filter] of [["updated", filters.updated], ["created", filters.created]] as const) {
     if (filter === "any") continue;
     const token = PRESET_TOKENS[filter];
-    const days = token ? null : absolute(filter, now, weekStart);
+    const days = token ? null : absolute(filter);
     if (token) when[field] = token;
     else if (days) words.push(`${field}:${days}`);
   }

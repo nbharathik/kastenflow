@@ -5,6 +5,7 @@
 
 import { useState, type DragEvent } from "react";
 
+import { droppedAt } from "../../../../lib/drop";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { carriesNotes, draggedNotes, droppedNotes } from "../../../workspace/drag";
 import type { TableCtx } from "./context";
@@ -44,6 +45,8 @@ export function useRowDrop(note: NoteMeta, ctx: TableCtx, enabled: boolean) {
       if (!plan) return;
       event.preventDefault();
       event.stopPropagation();
+      // It slides to its place from where it was let go.
+      if (dragged[0]) droppedAt(dragged[0], { y: event.clientY - event.currentTarget.getBoundingClientRect().height / 2 });
       sub.drop(plan, dragged, note);
     },
   };

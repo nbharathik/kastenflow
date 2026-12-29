@@ -42,7 +42,7 @@ op_types! {
 impl Op for ExpandComposite {
     type Output = ExpandedComposite;
     const NAME: &'static str = "expand_composite";
-    const ABOUT: &'static str = "Ungroup to shapes: replace a composite (code, chat, token-probs, card-grid, citation, step-label, embed or video) by a group of the text boxes, shapes, lines and pictures it is drawn with, at the same place in the stacking order. The group keeps the composite's id, name, alt text, steps and link. What made it a composite (the code and its language, the messages, the cards ...) is gone from the deck, so use it when the shapes need editing one by one; undo brings the composite back. Refused for anything that is not a composite, and for math: a formula is drawn as a picture, so there are no shapes to make.";
+    const ABOUT: &'static str = "Ungroup to shapes: replaces a composite (code, chat, token-probs, card-grid, citation, step-label, embed or video) by a group of the text boxes, shapes, lines and pictures it is drawn with, in the same place, with its id, name, alt text, steps and link. Its source (the code, the messages, the cards ...) is gone from the deck until an undo, so use it only to edit the shapes one by one. Refused for anything else, and for math, which is drawn as a picture.";
 
     fn scope(&self, _: &Deck) -> Scope {
         Scope::slide(&self.slide)

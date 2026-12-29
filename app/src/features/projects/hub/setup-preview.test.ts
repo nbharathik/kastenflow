@@ -13,7 +13,7 @@ const plan = (create: string[], over: Partial<SetupPlan> = {}): SetupPlan => ({
 });
 
 describe("what a setup would make", () => {
-  it("lists pages, whiteboards, decks and tag databases by name, leaving the project page for its own line", () => {
+  it("lists pages, whiteboards, decks and tag databases by name, and what the project page gains", () => {
     const text = describePlan(
       plan([
         "projects/thesis/_project.md",
@@ -22,20 +22,16 @@ describe("what a setup would make", () => {
         "projects/thesis/map.canvas",
         "projects/thesis/talk.deck",
         "tags/paper.yaml",
-      ]),
+      ], { props: ["area"] }),
     );
     expect(text.pages).toEqual(["Reading list", "Questions"]);
     expect(text.boards).toEqual(["map"]);
     expect(text.decks).toEqual(["talk"]);
     expect(text.databases).toEqual(["paper"]);
-    expect(text.sentence).toBe("The project page, 2 pages, 1 whiteboard, 1 deck and 1 tag database.");
+    expect(text.sentence).toBe("2 pages, 1 whiteboard, 1 deck, 1 tag database and 1 property on the project page.");
   });
 
-  it("says just the project page for a blank project", () => {
-    expect(describePlan(plan(["projects/thesis/_project.md"])).sentence).toBe("The project page.");
-  });
-
-  it("leaves the project page out when the project exists already, and says what stays", () => {
+  it("leaves the project page out when it gains nothing, and says what stays", () => {
     const text = describePlan(plan(["projects/thesis/pages/Questions.md"], { keep: ["projects/thesis/pages/Reading list.md"] }));
     expect(text.sentence).toBe("1 page.");
     expect(text.kept).toBe(1);

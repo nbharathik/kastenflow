@@ -4,7 +4,7 @@
 
    Data: [{ title, date, end?, id? }]  (an item with an end shows on every day in between)
    Options: month ("YYYY-MM", default this month), weekStart (0 Sunday, 1 Monday; default 1),
-   maxPerDay (default 3), onSelect(item, index), now, label, empty. */
+   maxPerDay (default 3; the rest opens on a click), onSelect(item, index), onDay(iso) (each day's number is a button), now, label, empty. */
 (function (root) {
   "use strict";
   const kit = root.kit;
@@ -44,17 +44,17 @@
     if (entry.raw.id && bridge) bridge.open(entry.raw.id).catch(() => {});
   }
 
-  function dayCell(iso, entries, today, opts) {
-    const shown = entries.slice(0, opts.maxPerDay);
+  function dayCell(iso, entries, today, opts, api) {
+    const shown = api._open === iso ? entries : entries.slice(0, opts.maxPerDay);
     const more = entries.length - shown.length;
     const items = shown.map((e, i) =>
-      h("li.kit-cal-item", { key: iso + i }, e.raw.id || opts.onSelect ? h("button.kit-link", { type: "button", "data-roving": "", onClick: () => open(e, opts) }, e.title) : h("span", {}, e.title)),
+      h("li.kit-cal-item", { key: iso + i }, e.raw.id || opts.onSelect ? h("button.kit-link", { type: "button", "data-roving": "", title: e.title, onClick: () => open(e, opts) }, e.title) : h("span", {}, e.title)),
     );
-    if (more > 0) items.push(h("li.kit-muted", { key: "more" }, "+" + more + " more"));
+    if (more > 0) items.push(h("li", { key: "more" }, h("button.kit-cal-more", { type: "button", "aria-label": more + " more on " + D.formatDate(iso, opts), onClick: () => { api._open = iso; api.redraw(); } }, "+" + more + " more")));
     return h(
       "td.kit-cal-day-cell",
       { key: iso, "data-today": iso === today ? "true" : null, "data-busy": entries.length ? "true" : null },
-      h("div.kit-cal-num", { "aria-current": iso === today ? "date" : null }, h("span", { "aria-hidden": "true" }, String(+iso.slice(8))), h("span.kit-sr", {}, D.formatDate(iso, opts) + (entries.length ? ", " + entries.length + (entries.length === 1 ? " item" : " items") : ""))),
+      h(opts.onDay ? "button.kit-cal-num" : "div.kit-cal-num", Object.assign({ "aria-current": iso === today ? "date" : null }, opts.onDay ? { type: "button", onClick: () => opts.onDay(iso) } : null), h("span", { "aria-hidden": "true" }, String(+iso.slice(8))), h("span.kit-sr", {}, D.formatDate(iso, opts) + (entries.length ? ", " + entries.length + (entries.length === 1 ? " item" : " items") : ""))),
       items.length ? h("ul.kit-cal-items", { role: "list" }, items) : null,
     );
   }
@@ -91,7 +91,7 @@
         const cells = [];
         for (let d = 0; d < 7; d++) {
           const n = w * 7 + d - lead + 1;
-          cells.push(n < 1 || n > count ? h("td.kit-cal-pad", { key: "p" + d }) : dayCell(month + "-" + pad(n), days[month + "-" + pad(n)] || [], today, opts));
+          cells.push(n < 1 || n > count ? h("td.kit-cal-pad", { key: "p" + d }) : dayCell(month + "-" + pad(n), days[month + "-" + pad(n)] || [], today, opts, api));
         }
         rows.push(h("tr", { key: "w" + w }, cells));
       }

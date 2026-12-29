@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Status board</title>
+  <link rel="stylesheet" href="smart://kit/1/kit.css">
+  <link rel="stylesheet" href="smart://kit/1/kit-visual.css">
+  <style>
+    #add { margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 data-setting="title">Status board</h1>
+    <div id="empty" class="kit-state" role="status" hidden></div>
+    <div id="content" hidden>
+      <div id="board"></div>
+      <div id="add"></div>
+    </div>
+  </main>
+  <script src="smart://kit/1/kit.js"></script>
+  <script src="smart://kit/1/lib/dom.js"></script>
+  <script src="smart://kit/1/lib/dates.js"></script>
+  <script src="smart://kit/1/lib/format.js"></script>
+  <script src="smart://kit/1/lib/keys.js"></script>
+  <script src="smart://kit/1/lib/ui.js"></script>
+  <script src="smart://kit/1/components/kanban.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

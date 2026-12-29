@@ -38,6 +38,15 @@ fn knows_a_kasten_vault_by_its_config() {
     fs::write(&config, text.replace("format: 1", "format: 9")).unwrap();
     let newer = survey(&dir).unwrap().kasten.unwrap();
     assert_eq!((newer.format, newer.readable), (9, false));
+    // Also when its settings are written in a way this one cannot read.
+    for later in [
+        "format: 9\ngit: [a, new, shape]\n",
+        "name: [Later\nformat: 9\n",
+    ] {
+        fs::write(&config, later).unwrap();
+        let newer = survey(&dir).unwrap().kasten.unwrap();
+        assert_eq!((newer.format, newer.readable), (9, false));
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -64,6 +73,21 @@ fn counts_the_notes_and_folders_of_another_app_s_vault() {
 }
 
 #[test]
+fn a_logseq_graph_is_known_by_its_settings() {
+    let dir = scratch("logseq");
+    write(&dir, "journals/2026_09_25.md", "- A day.\n");
+    write(&dir, "pages/Garden.md", "- Beans\n");
+    // The two folders alone say nothing: any notes may be kept so.
+    assert!(!survey(&dir).unwrap().logseq);
+    write(&dir, "logseq/config.edn", "{:meta/version 1}\n");
+    let found = survey(&dir).unwrap();
+    assert!(found.logseq && !found.obsidian && found.kasten.is_none());
+    assert_eq!((found.notes, found.more), (2, false));
+    assert_eq!(found.folders, ["journals", "pages"]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn an_empty_folder_holds_nothing_and_a_missing_one_is_an_error() {
     let dir = scratch("empty");
     let found = survey(&dir).unwrap();
@@ -71,5 +95,21 @@ fn an_empty_folder_holds_nothing_and_a_missing_one_is_an_error() {
         found.kasten.is_none() && !found.obsidian && found.notes == 0 && found.folders.is_empty()
     );
     assert!(survey(dir.join("missing")).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn it_counts_the_notes_the_vault_will_list() {
+    let dir = scratch("as-listed");
+    write(&dir, "a.md", "A\n");
+    write(&dir, "deep/B.MD", "B\n");
+    write(&dir, "deep/c.markdown", "C\n");
+    write(&dir, "node_modules/pkg/README.md", "Not a note.\n");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(dir.join("deep"), dir.join("linked")).unwrap();
+    let found = survey(&dir).unwrap();
+    assert_eq!(found.folders, ["deep"]);
+    let listed = Kasten::open(&dir).unwrap().list().unwrap().len();
+    assert_eq!((found.notes, listed), (3, 3));
     let _ = fs::remove_dir_all(&dir);
 }

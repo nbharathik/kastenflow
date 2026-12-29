@@ -7,10 +7,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::layout::{add_missing_slots, detach_missing};
+use super::layout::{add_missing_slots, carry_over};
 use super::layouts::{
     at_of, clean_label, forget_styles, free_name, no_layout, theme_and_slides_on,
 };
+use super::seated::put_back;
 use super::{Cx, Op, Scope, op_types};
 use crate::design::{self, Prompts, SlotKind, free_role};
 use crate::error::{Error, Result};
@@ -200,7 +201,7 @@ impl Op for SetLayoutDesign {
         }
         let mut detached = Vec::new();
         for slide in slides.iter_mut().filter(|s| s.layout == self.name) {
-            detached.extend(detach_missing(theme, slide, &layout));
+            detached.extend(carry_over(theme, slide, &layout));
         }
         theme.layouts[at] = layout;
         theme.text_styles.extend(read.styles);
@@ -246,13 +247,9 @@ impl Op for ResetSlides {
                 continue;
             };
             for e in &mut slide.elements {
-                let b = e.base_mut();
-                let follows = b
-                    .placeholder
-                    .as_deref()
-                    .is_some_and(|r| layout.placeholder(r).is_some());
-                if follows && (b.x, b.y, b.w, b.h) != (None, None, None, None) {
-                    (b.x, b.y, b.w, b.h) = (None, None, None, None);
+                let role = e.base().placeholder.clone();
+                let slot = role.and_then(|r| layout.placeholder(&r));
+                if slot.is_some_and(|def| put_back(e, def)) {
                     done.reset += 1;
                 }
             }

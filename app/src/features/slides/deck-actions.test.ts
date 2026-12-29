@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ isFullscreen: () => Promise.resolve(mocks.now), setFullscreen: mocks.set }),
 }));
-vi.mock("../../lib/api", () => ({ inTauri: () => mocks.desktop }));
+vi.mock("../../lib/api", () => ({ inTauri: () => mocks.desktop, inWindow: () => mocks.desktop }));
 vi.mock("./return-to-slides", () => ({ goToSlides: vi.fn() }));
 vi.mock("./slide-numbers-state", () => ({ useSlideNumbers: { getState: () => ({ show: vi.fn() }) } }));
 

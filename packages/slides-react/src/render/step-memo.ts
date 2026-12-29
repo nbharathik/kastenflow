@@ -70,7 +70,9 @@ export function sameApartFromStep(a: RenderCx, b: RenderCx, element: Element): b
     a.size.w !== b.size.w ||
     a.size.h !== b.size.h ||
     a.fields.slideNumber !== b.fields.slideNumber ||
-    a.fields.slideCount !== b.fields.slideCount
+    a.fields.slideCount !== b.fields.slideCount ||
+    a.fields.deckTitle !== b.fields.deckTitle ||
+    a.fields.sectionTitle !== b.fields.sectionTitle
   ) {
     return false;
   }

@@ -11,14 +11,16 @@
 //! - `manifest` is the manifest, and the checks a bundle is read with;
 //! - `import` plans an import: a free project folder, ids made new where the
 //!   vault has them, files renamed where the vault has a different one, keys
-//!   of the bibliography renamed where it has another work; `apply` writes it.
+//!   of the bibliography renamed where it has another work; `apply` writes it, with
+//!   a page that says what was settled and what is missing (`report`).
 
 mod apply;
 mod export;
 mod import;
 mod manifest;
 mod places;
-mod rewrite;
+mod report;
+pub(crate) mod rewrite;
 mod works;
 
 use std::path::PathBuf;
@@ -80,6 +82,10 @@ pub struct BundlePlan {
     pub missing_references: Vec<String>,
     /// What the bundle leaves out, in sentences: "3 links lead to notes outside the project".
     pub outside: Vec<String>,
+    /// The project's own files that none of its pages, boards and decks link to:
+    /// what is left in `assets/<folder>/` and `sources/<folder>/`, each with its
+    /// sidecar. Not among `files`; an export takes them along unless it is told not to.
+    pub unlinked: Vec<BundleFile>,
 }
 
 /// What an export wrote.
@@ -110,6 +116,16 @@ pub(crate) struct Planned {
     pub source: Source,
 }
 
+impl Planned {
+    fn listed(&self) -> BundleFile {
+        BundleFile {
+            path: self.path.clone(),
+            bytes: self.bytes,
+            kind: self.kind,
+        }
+    }
+}
+
 /// What a project's bundle holds, before anything is written.
 #[derive(Debug, Clone)]
 pub(crate) struct Collected {
@@ -119,25 +135,20 @@ pub(crate) struct Collected {
     pub references: Vec<String>,
     pub missing_references: Vec<String>,
     pub outside: Vec<String>,
+    /// The project's files nothing in it links to, when they are not taken along.
+    pub unlinked: Vec<Planned>,
 }
 
 impl Collected {
     pub fn plan(&self) -> BundlePlan {
         BundlePlan {
             project: self.project.clone(),
-            files: self
-                .files
-                .iter()
-                .map(|f| BundleFile {
-                    path: f.path.clone(),
-                    bytes: f.bytes,
-                    kind: f.kind,
-                })
-                .collect(),
+            files: self.files.iter().map(Planned::listed).collect(),
             bytes: self.files.iter().map(|f| f.bytes).sum(),
             references: self.references.clone(),
             missing_references: self.missing_references.clone(),
             outside: self.outside.clone(),
+            unlinked: self.unlinked.iter().map(Planned::listed).collect(),
         }
     }
 }

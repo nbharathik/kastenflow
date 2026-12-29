@@ -19,6 +19,21 @@ fn open() -> (TempDir, Kasten, Session) {
 }
 
 #[test]
+fn a_search_filter_that_cannot_be_read_is_an_error() {
+    let (_v, k, s) = open();
+    let found = |input: Value| call(&k, &s, "search", input);
+    let by_title = found(json!({"query": "", "project": "Photo Organiser"})).unwrap();
+    assert!(!by_title.as_array().unwrap().is_empty(), "{by_title}");
+    assert_eq!(
+        by_title,
+        found(json!({"query": "", "project": "photo-organiser"})).unwrap()
+    );
+    assert!(found(json!({"query": "", "after": "this week"})).is_ok());
+    let why = found(json!({"query": "photo", "after": "soon"})).unwrap_err();
+    assert!(why.to_string().contains("soon"), "{why}");
+}
+
+#[test]
 fn lists_every_tool_with_an_object_schema() {
     let specs = specs();
     let names: Vec<&str> = specs.iter().map(|s| s.name.as_str()).collect();
@@ -70,11 +85,13 @@ fn lists_every_tool_with_an_object_schema() {
         "edit_page",
         "set_parent",
         "reorder_children",
+        "split_page",
         "create_project",
         "save_project_setup",
         "list_setups",
         "set_project_state",
         "set_tag_views",
+        "rename_tag",
         "set_view_order",
         "latex_list",
         "latex_read",
@@ -98,15 +115,17 @@ fn lists_every_tool_with_an_object_schema() {
     ] {
         assert!(names.contains(&name), "missing {name} in {names:?}");
     }
-    // The 101 tools for notes, tags, boards, diagrams, LaTeX, Studios (the one `studio` tool), skills (the one `skills` tool) and smart pages (the seven smart page tools, and
+    // The 115 tools for notes, tags, boards, diagrams, LaTeX, animations (the one `animation` tool), Studios (the one `studio` tool), skills (the one `skills` tool), widgets (the one `widget` tool) and smart pages (the seven smart page tools, and
     // request_smart_pages that stands in for them while they are off, are named in
-    // tests/smart_tools.rs; server_status, batch, the page-block tools, the eight
-    // structure tools (save_project_setup, list_setups and set_view_order among them), the twenty parity tools, the three diagram file tools, the seven typed diagram tools and
+    // tests/smart_tools.rs; server_status, batch, the page-block tools, the nine
+    // structure tools (save_project_setup, list_setups, set_view_order and rename_tag among them), the twenty-one parity tools, the three diagram file tools, the seven typed diagram tools and
     // the twelve LaTeX tools among them; tests/parity_tools.rs and tests/latex_tools.rs name each one), slides-core's
     // tools for decks, and the one that makes a deck from a note.
     // The tools that draw slides are listed in every program: with no browser they draw in the app's window.
-    let decks = slides_core::agent::tools();
-    assert_eq!(specs.len(), 101 + decks.len() + 1, "{names:?}");
+    // An animation is put on a slide with `animation`, so that deck tool is not listed.
+    let mut decks = slides_core::agent::tools();
+    decks.retain(|tool| tool.name != "place_animation");
+    assert_eq!(specs.len(), 115 + decks.len() + 1, "{names:?}");
     assert!(
         names.contains(&"deck_from_note"),
         "missing deck_from_note in {names:?}"
@@ -220,7 +239,10 @@ fn writes_commit_in_the_callers_session() {
 fn errors_read_as_they_do_over_mcp() {
     let (_v, k, s) = open();
     let unknown = call(&k, &s, "delete_everything", json!({})).unwrap_err();
-    assert_eq!(unknown, "tool not found: delete_everything");
+    assert!(
+        unknown.starts_with("tool not found: delete_everything"),
+        "{unknown}"
+    );
     let missing = call(&k, &s, "search", json!({})).unwrap_err();
     assert!(
         missing.starts_with("failed to deserialize parameters") && missing.contains("query"),

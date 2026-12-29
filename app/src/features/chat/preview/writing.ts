@@ -3,6 +3,8 @@
 // The app asks the person's own provider instead.
 
 import type { ActionRun, WriteRequest } from "../types";
+import { cannedAnimation } from "./animation-reply";
+import { cannedBlock } from "./block-reply";
 
 /** The sentences of `text`, without Markdown's marks. */
 function sentences(text: string): string[] {
@@ -26,7 +28,7 @@ export function cannedAction(run: ActionRun): string {
   const said = sentences(text);
   switch (run.action) {
     case "explain":
-      return cannedWriting({ id: run.id, provider: run.provider, model: run.model, action: "explain", instruction: run.instruction ?? "", title: run.title ?? "", selection: text, before: run.before ?? "", after: run.after ?? "" });
+      return cannedWriting({ id: run.id, provider: run.provider, model: run.model, action: "explain", instruction: run.instruction ?? "", title: run.title ?? "", selection: text, before: run.before ?? "", after: run.after ?? "", from: run.from });
     case "outline":
       return said.length ? said.slice(0, 5).map((s) => `- ${ended(capital(s.length > 80 ? `${s.slice(0, 78).trimEnd()}…` : s))}`).join("\n") : "- Nothing to outline yet.";
     case "extract-action-items":
@@ -51,8 +53,12 @@ export function cannedWriting(request: WriteRequest): string {
       const around = request.scope === "page" ? "read against the whole page" : "read against the text around it";
       return [`**In plain words:** ${ended(capital(short))}`, "", `That is ${around}. In the app, your AI provider writes this explanation; the preview only shows how it is laid out.`].join("\n");
     }
+    case "block":
+      return cannedBlock(request.instruction, request.selection);
     case "continue":
       return "Next, note what you learned while it is fresh, and one thing you would do differently next time.";
+    case "animate":
+      return cannedAnimation(request);
     case "ask":
       if (!said.length) return [`- A first step for “${request.instruction.trim()}”`, "- What would make it easier?", "- Who could help, and by when?"].join("\n");
       if (/list|bullet|points/.test(asked)) return said.map((s) => `- ${ended(capital(s))}`).join("\n");

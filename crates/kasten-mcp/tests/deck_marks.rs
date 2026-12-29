@@ -12,6 +12,7 @@ use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::call;
 use serde_json::{Value, json};
 use slides_core::marks::{batches, marked_ids};
+use slides_core::model::Element;
 use slides_core::{Deck, Engine, canonical};
 
 const OUTLINE: &str = "# Marks
@@ -41,6 +42,10 @@ fn made(k: &Kasten, s: &Session) -> String {
     made["result"]["deck"].as_str().unwrap().to_owned()
 }
 
+fn all_of(list: &[Element]) -> usize {
+    list.iter().map(|e| 1 + all_of(e.children())).sum()
+}
+
 fn marked_count(deck: &Deck) -> usize {
     deck.slides.iter().map(|s| marked_ids(s).len()).sum()
 }
@@ -50,7 +55,8 @@ fn a_deck_an_agent_makes_is_marked_all_through_with_who_made_it() {
     let (v, k, s) = open();
     let path = made(&k, &s);
     let deck = deck_at(&v, &path);
-    let elements: usize = deck.slides.iter().map(|sl| sl.elements.len()).sum();
+    // A few points can be drawn as a group: it is marked, and so is each part of it.
+    let elements: usize = deck.slides.iter().map(|sl| all_of(&sl.elements)).sum();
     assert!(elements > 4);
     assert_eq!(marked_count(&deck), elements);
     for slide in &deck.slides {
@@ -162,7 +168,10 @@ fn an_agent_cannot_accept_its_own_work_or_write_marks_of_its_own() {
     .unwrap_err();
     assert!(refused.contains("person's"), "{refused}");
     let direct = call(&k, &s, "accept_marks", json!({"deck": path})).unwrap_err();
-    assert_eq!(direct, "tool not found: accept_marks");
+    assert!(
+        direct.starts_with("tool not found: accept_marks"),
+        "{direct}"
+    );
     let before = marked_count(&deck_at(&v, &path));
 
     // A slide it adds whole may carry any field; the marks in the file are the tools', not that slide's.

@@ -1,6 +1,6 @@
 //! What a folder holds, read before anyone opens it (the app's vault
 //! chooser): a Kasten vault, with its name and format; another app's vault
-//! (Obsidian keeps `.obsidian/`); or Markdown notes in folders. It reads
+//! (Obsidian keeps `.obsidian/`, Logseq `logseq/config.edn`); or Markdown notes in folders. It reads
 //! names and the config only, and writes nothing.
 
 use std::fs;
@@ -10,6 +10,8 @@ use serde::Serialize;
 
 use crate::config::{CONFIG_PATH, Config, FORMAT};
 use crate::error::{Error, Result};
+use crate::note_name::is_note;
+use crate::vault::private;
 
 /// Notes counted before the count stops (`more` says there were more).
 const MAX_NOTES: usize = 20_000;
@@ -20,6 +22,8 @@ pub struct Survey {
     pub kasten: Option<SurveyedVault>,
     /// An Obsidian vault.
     pub obsidian: bool,
+    /// A Logseq graph.
+    pub logseq: bool,
     /// Markdown files, up to `MAX_NOTES`, hidden folders aside.
     pub notes: usize,
     pub more: bool,
@@ -42,7 +46,14 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
         return Err(Error::Invalid(format!("No folder at {}", root.display())));
     }
     let kasten = root.join(CONFIG_PATH).is_file().then(|| {
-        let config = Config::load(root).unwrap_or_default();
+        // One that does not read still names its format, as opening it finds.
+        let config = Config::load(root).unwrap_or_else(|_| Config {
+            name: root
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            format: Config::named_format(root).unwrap_or(FORMAT),
+            ..Config::default()
+        });
         SurveyedVault {
             name: config.name,
             readable: config.format <= FORMAT,
@@ -52,6 +63,7 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
     let mut found = Survey {
         kasten,
         obsidian: root.join(".obsidian").is_dir(),
+        logseq: is_logseq(root),
         notes: 0,
         more: false,
         folders: Vec::new(),
@@ -60,26 +72,31 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
+        if private(&name) {
             continue;
         }
-        let path = entry.path();
-        if path.is_dir() {
-            let before = found.notes;
-            count(&path, &mut found);
-            if found.notes > before {
-                found.folders.push(name);
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => {
+                let before = found.notes;
+                count(&entry.path(), &mut found);
+                if found.notes > before {
+                    found.folders.push(name);
+                }
             }
-        } else if is_note(&path) {
-            add(&mut found);
+            Ok(kind)
+                if kind.is_file() && is_note(&name) && !crate::guard::files::is_guide(&name) =>
+            {
+                add(&mut found);
+            }
+            _ => {}
         }
     }
     Ok(found)
 }
 
-fn is_note(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+/// Whether `dir` is a Logseq graph: it keeps its settings in `logseq/`.
+pub fn is_logseq(dir: &Path) -> bool {
+    dir.join("logseq/config.edn").is_file()
 }
 
 fn add(found: &mut Survey) {
@@ -90,7 +107,8 @@ fn add(found: &mut Survey) {
     }
 }
 
-/// Counts the notes under `dir`, hidden folders aside.
+/// Counts the notes under `dir`, as the vault would list them: links and the
+/// folders it never looks into aside.
 fn count(dir: &Path, found: &mut Survey) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -99,13 +117,13 @@ fn count(dir: &Path, found: &mut Survey) {
         if found.more {
             return;
         }
-        if entry.file_name().to_string_lossy().starts_with('.') {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if private(&name) {
             continue;
         }
-        let path = entry.path();
         match entry.file_type() {
-            Ok(kind) if kind.is_dir() => count(&path, found),
-            Ok(kind) if kind.is_file() && is_note(&path) => add(found),
+            Ok(kind) if kind.is_dir() => count(&entry.path(), found),
+            Ok(kind) if kind.is_file() && is_note(&name) => add(found),
             _ => {}
         }
     }

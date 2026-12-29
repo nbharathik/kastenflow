@@ -22,10 +22,16 @@ impl Kasten {
             let key = path_key(&note.path);
             out.extend(index.linking(&note.title)?);
             out.extend(index.linking(&key)?);
-            out.extend(index.linking(&format!("{key}.md"))?);
+            for ending in crate::note_name::ENDINGS {
+                out.extend(index.linking(&format!("{key}{ending}"))?);
+            }
         }
         for title in titles {
             out.extend(index.linking(title)?);
+        }
+        if !notes.is_empty() {
+            let paths: Vec<&str> = notes.iter().map(|n| n.path.as_str()).collect();
+            out.extend(index.linking_by_path(&paths)?);
         }
         out.sort();
         out.dedup();

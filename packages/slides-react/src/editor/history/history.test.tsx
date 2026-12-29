@@ -135,6 +135,19 @@ describe("Deck → History", () => {
     expect(slideTitles(session.deck)).toEqual(["A", "B", "C"]);
   });
 
+  it("makes a version of the deck as it is before an old one takes its place", async () => {
+    const { session, host } = await open();
+    await screen.findByText("1 of 4 slides differ.");
+    const kept: number[] = [];
+    host.history!.keep = async () => void kept.push(DeckEngine.open(host.saves.at(-1)!).deck.slides.length);
+    act(() => void session.slides.add({ layout: "blank" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Restore as new version" }));
+    });
+    // First what was on the slides, the slide added a moment ago too; then the version brought back.
+    await waitFor(() => expect(kept).toEqual([5, 3]));
+  });
+
   it("says who made each version and what it did, with how many slides it changed once that is read", async () => {
     await open({ named: ["Before the committee"] });
     const select = (await screen.findByLabelText("Version")) as HTMLSelectElement;

@@ -12,7 +12,7 @@ import { titleFor } from "./paste-link-menu";
 
 const URL = "https://example.com/a";
 const webTitle = vi.fn(async (_url: string): Promise<string | null> => "Example Domain");
-const links: LinkProvider = { pages: () => [], open: vi.fn(), webTitle: (url) => webTitle(url) };
+const links: LinkProvider = { pages: () => [], open: vi.fn(), webTitle: (url) => webTitle(url), placeName: (href) => (href.includes("gone") ? null : "Room plan") };
 const editor = useTestEditor({ links });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -202,5 +202,25 @@ describe("what is not offered", () => {
     expect(offered("https://example.org")).toBe(false);
     expect(document.querySelector(".kasten-menu")).toBeNull();
     expect(editor.save()).toBe(`[the guide](${URL})\n`);
+  });
+});
+
+describe("the address of a place in the vault", () => {
+  const PLACE = "kasten:board/library/room-plan.canvas?node=g4";
+
+  it("goes in as a link with the name of the place, without a menu", () => {
+    emptyPage();
+    expect(paste(PLACE)).toBe(true);
+    expect(editor.save()).toBe(`[Room plan](${PLACE})\n`);
+    expect(document.querySelector(".kasten-menu")).toBeNull();
+    expect(webTitle).not.toHaveBeenCalled();
+  });
+
+  it("pastes as text when nothing there has a name, or it is no address of a place", () => {
+    for (const text of ["kasten:board/library/gone.canvas", "kasten:settings/ai", `see ${PLACE}`]) {
+      emptyPage();
+      paste(text);
+      expect(editor.doc.firstChild!.firstChild?.marks ?? [], text).toHaveLength(0);
+    }
   });
 });

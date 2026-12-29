@@ -9,9 +9,9 @@ use serde_json::Value;
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DiagramPageArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
-    /// A page's name, id or number (the first page when left out).
+    /// Name, id or number; the first when left out.
     pub page: Option<String>,
 }
 
@@ -34,7 +34,7 @@ pub struct FindShapesArgs {
 pub struct NewDiagramArgs {
     /// The diagram's title: it names the file.
     pub title: String,
-    /// A project's folder name under projects/; without it the diagram goes to the library.
+    /// Folder under projects/; left out means the library.
     pub project: Option<String>,
     /// A description: `{preset?, direction?: "LR"|"TB", layout?, title?, groups?: [{id, label, kind?, group?}], nodes: [{id, label, kind?, shape?, group?, x?, y?}], edges: [{from, to, label?, kind?}]}`. Give one of spec, mermaid or template.
     pub spec: Option<Value>,
@@ -50,7 +50,7 @@ pub struct NewDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct EditDiagramArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// The steps, in order, at most 200: objects tagged by `op`. add_node{id, label?, kind? | shape?, x?, y?, w?, h?, group?, near?, side?, set?}, add_edge{from, to, label?, kind?, id?, waypoints?, set?}, update{id, label?, kind?, set?, unset?}, move{id, x?, y? | dx?, dy?, group?}, resize{id, w?, h?}, restyle{ids, token? | kind?, set?, unset?}, group{id, label?, members, kind?, padding?}, ungroup{id}, delete{ids}, set_page{page, name?, width?, height?}, add_page{name}, layout{scope?, direction?, spacing?}. Coordinates are page coordinates, as diagram_describe shows them.
     pub steps: Vec<Value>,
@@ -58,7 +58,7 @@ pub struct EditDiagramArgs {
     pub page: Option<String>,
     /// The preset kinds are looked up in (default architecture-light).
     pub preset: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -66,10 +66,10 @@ pub struct EditDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ExportDiagramArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// `svg` (kept in assets/ and ready to put in a note or a slide) or `png` (drawn by the app, which must be open).
     pub format: String,
-    /// A page's name, id or number (the first page when left out).
+    /// Name, id or number; the first when left out.
     pub page: Option<String>,
 }

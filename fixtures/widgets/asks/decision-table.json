@@ -1,0 +1,11 @@
+{
+  "ask": "Help me decide between three flats, with weights for rent, light and distance",
+  "good": "Give each flat 1 to 5 points; the weights are in the sums.\n\n```widget\ntable: Which flat\ncolumns: Flat | Rent | Light | Distance\nrow: Garden street | 4 | 3 | 5\nrow: Harbour view | 2 | 5 | 3\nrow: Old mill | 5 | 2 | 2\ncalc: Score = rent * 3 + light * 2 + distance\nsort: Score\norder: down\nedit: yes\n```",
+  "sloppy": "<think>The user wants a table: maybe with a formula?</think>I made a table with weights.\n\n```json\n{\"widget\": {\"type\": \"table\", \"label\": \"Which flat\", \"headers\": [\"Flat\", \"Rent\", \"Light\", \"Distance\", \"Score\"],\n \"rows\": [\n   {\"flat\": \"Garden street\", \"rent\": 4, \"light\": 3, \"distance\": 5},\n   {\"flat\": \"Harbour view\", \"rent\": 2, \"light\": 5, \"distance\": 3},\n   {\"flat\": \"Old mill\", \"rent\": 5, \"light\": 2, \"distance\": 2}\n ],\n \"computed\": {\"Score\": \"row.rent * 3 + row.light * 2 + row.distance\"},\n \"sortBy\": \"Score\", \"direction\": \"desc\", \"editable\": true, \"theme\": \"dark\"}}\n```",
+  "broken": "A table with weights helps here. Give rent three times the weight of distance, and light twice; then add the points of each flat and take the one with the most.",
+  "expect": {
+    "kinds": [
+      "table"
+    ]
+  }
+}

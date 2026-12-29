@@ -1,6 +1,8 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import * as pointer from "../canvas/pointer.ts";
+import { pasteContents } from "../clipboard/paste.ts";
 import { runCommand } from "../commands/index.ts";
 import { clipboardPictures, pastedName } from "./files.ts";
 import { mountGallery } from "./test-kit.tsx";
@@ -49,6 +51,18 @@ describe("Paste on the slide", () => {
     expect((seen[0] as [string, unknown])[0]).toMatch(/^Pasted image \d{4}-\d\d-\d\d \d{6}\.png$/);
     expect((seen[0] as [string, unknown])[1]).toEqual({ source: "pasted" });
     expect(kit.session.slide.elements.filter((e) => e.type === "image")).toHaveLength(1);
+  });
+
+  it("fills the empty picture slot wherever the pointer is, over nothing that is on the slide", async () => {
+    const kit = await mountGallery({ layout: "title-image" });
+    vi.spyOn(pointer, "pointerOf").mockReturnValue({ slidePoint: () => ({ x: 100, y: 60 }) } as unknown as ReturnType<typeof pointer.pointerOf>);
+    const before = kit.session.slide.elements.length;
+    const file = new File([new Uint8Array([137, 80, 78, 71, 4])], "image.png", { type: "image/png" });
+    await act(async () => pasteContents({ session: kit.session, ui: kit.ui }, { clip: null, text: "", html: "", files: [file] }));
+    const pictures = kit.session.slide.elements.filter((e) => e.type === "image");
+    expect(pictures.map((e) => [e.placeholder, e.src !== ""])).toEqual([["image", true]]);
+    expect(kit.session.slide.elements).toHaveLength(before);
+    vi.restoreAllMocks();
   });
 
   it("still pastes copied elements when the clipboard holds no picture", async () => {

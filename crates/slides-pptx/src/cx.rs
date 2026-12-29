@@ -8,8 +8,9 @@ use slides_core::{Deck, Element};
 
 use crate::backing::{Backings, Behind};
 use crate::color::Color;
+use crate::film::Film;
 use crate::kept::Kept;
-use crate::media::{Images, Media, Picture};
+use crate::media::{Images, Media, Picture, Stored};
 use crate::rels::{self, Rels};
 
 /// Something an export could not do exactly, and what it did instead.
@@ -31,6 +32,15 @@ pub struct Shared<'m> {
     pub slide_parts: HashMap<String, String>,
     /// The parts that `raw` elements from an import keep, to be added to the package.
     pub kept: Kept,
+    /// The tags of pictures that were animations, a part each.
+    pub shape_tags: Vec<Vec<u8>>,
+    /// Whether slide numbers are written as words. PowerPoint counts the pages of the file, so where those are not the deck's own
+    /// numbers (a page for each step, a hidden slide on the way) a field would show another number than the slide has.
+    pub plain_numbers: bool,
+    /// The day the file is written, for what shows today's date.
+    pub today: Option<crate::Day>,
+    /// Whether the cropped part of a picture is cut out of its pixels.
+    pub cut_cropped: bool,
 }
 
 impl<'m> Shared<'m> {
@@ -41,6 +51,10 @@ impl<'m> Shared<'m> {
             warnings: Vec::new(),
             slide_parts: HashMap::new(),
             kept: Kept::default(),
+            shape_tags: Vec::new(),
+            plain_numbers: false,
+            today: None,
+            cut_cropped: true,
         }
     }
 }
@@ -97,12 +111,16 @@ pub struct Cx<'a, 'm> {
     pub layout: String,
     /// Whether the part is the master (or a layout), which has no slide number of its own.
     pub master: bool,
-    /// The slide's place in the file, from 1: what a slide-number field shows.
+    /// The number the slide has in the deck, from 1: what a slide-number field shows.
     pub number: u32,
     /// The step being drawn; None draws every element as it is styled.
     pub step: Option<u32>,
     /// Whether the clicks of the slide are written as animations (`StepsMode::Animate`).
     pub animate: bool,
+    /// The relationship to the part that holds the page's tags, if it has any.
+    pub tags: Option<String>,
+    /// Whether what is being written on the slide is drawn by the theme, and not by the slide.
+    pub theme_drawn: bool,
     /// How much of its colour the element being written keeps after the steps around it
     /// dim it: 1 for one that is not dimmed, the theme's dimmed opacity for one that is (and
     /// what a dimmed group holds is dimmed twice over if it is dimmed itself). A file has no
@@ -116,6 +134,10 @@ pub struct Cx<'a, 'm> {
     /// What lies behind the words of the element being written: what words that are not
     /// there yet take the colour of.
     pub backdrop: Behind,
+    /// How far the texts of the slide that are set at one size shrink, by element id.
+    pub shared_scales: HashMap<String, f64>,
+    /// The films on the page, for its timing.
+    pub films: Vec<Film>,
     fields: u32,
 }
 
@@ -133,10 +155,14 @@ impl<'a, 'm> Cx<'a, 'm> {
             number: 1,
             step: None,
             animate: false,
+            tags: None,
+            theme_drawn: false,
             dim: 1.0,
             backing: Backings::default(),
             under: Behind::Page,
             backdrop: Behind::Page,
+            shared_scales: HashMap::new(),
+            films: Vec::new(),
             fields: 0,
         }
     }
@@ -145,6 +171,23 @@ impl<'a, 'm> Cx<'a, 'm> {
     pub fn picture(&mut self, path: &str) -> Result<Picture, String> {
         let Shared { media, images, .. } = &mut *self.shared;
         images.load(*media, path)
+    }
+
+    /// Only what `cuts` leave of the picture a deck names by `path`; nothing when it cannot be cut.
+    pub fn cut_picture(&mut self, path: &str, cuts: [f64; 4]) -> Option<Picture> {
+        let Shared { media, images, .. } = &mut *self.shared;
+        images.cut(*media, path, cuts)
+    }
+
+    /// The address of a picture or a film from the part being written, which is then in the file.
+    pub fn target_of(&mut self, stored: &Stored) -> String {
+        self.shared.images.target_of(stored)
+    }
+
+    /// The film a deck names by `path`, kept once however often it is used.
+    pub fn film(&mut self, path: &str) -> Result<Stored, String> {
+        let Shared { media, images, .. } = &mut *self.shared;
+        images.film(*media, path)
     }
 
     /// Records something the export could not do exactly.
@@ -200,6 +243,13 @@ impl<'a, 'm> Cx<'a, 'm> {
                 .replace("{n}", &step.to_string())
                 .replace("{total}", &slide.steps.to_string())
         })
+    }
+
+    /// Adds a part of tags for a shape, and gives back the relationship to it.
+    pub fn shape_tag(&mut self, part: Vec<u8>) -> String {
+        self.shared.shape_tags.push(part);
+        let target = format!("../tags/shape{}.xml", self.shared.shape_tags.len());
+        self.rels.add(crate::rels::TAGS, &target)
     }
 
     /// A fresh id for a slide-number field, which PPTX wants as a GUID.

@@ -17,6 +17,9 @@ use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{call, specs};
 use serde_json::json;
 
+/// A page of the vault, which read_note opens.
+const PAGE: &str = "inbox/capture-ideas-here.md";
+
 fn open() -> (TempDir, Kasten, Session) {
     let v = vault();
     let k = Kasten::open(&v.0).unwrap();
@@ -26,7 +29,7 @@ fn open() -> (TempDir, Kasten, Session) {
 fn snippet(text: &str) -> Snippet {
     Snippet {
         kind: "page".into(),
-        path: "library/notes.md".into(),
+        path: PAGE.into(),
         title: "Notes".into(),
         heading: Some("Method".into()),
         range: None,
@@ -120,12 +123,21 @@ fn the_selection_is_read_from_the_app_and_each_state_is_said_in_plain_words() {
     assert_eq!(told["status"], json!("selected"));
     assert_eq!(told["selection"].as_array().unwrap().len(), 2);
     assert_eq!(told["selection"][0]["kind"], json!("page"));
-    assert_eq!(told["selection"][0]["path"], json!("library/notes.md"));
+    assert_eq!(told["selection"][0]["path"], json!(PAGE));
     assert_eq!(told["selection"][0]["heading"], json!("Method"));
     assert_eq!(told["selection"][0]["text"], json!("the words I selected"));
     assert!(told["selection"][0]["time"].is_u64());
     assert_eq!(told["selection"][1]["elements"], json!(["e1", "e2"]));
     assert!(told["message"].as_str().unwrap().contains("2 pieces"));
+    // Words of a page that read_note would not open stay with the user.
+    held.lock().unwrap()[0].path = "library/not-for-agents.md".into();
+    let told = call(&k, &s, "get_selection", json!({})).unwrap();
+    assert_eq!(told["selection"].as_array().unwrap().len(), 1, "{told}");
+    held.lock().unwrap().truncate(1);
+    let told = call(&k, &s, "get_selection", json!({})).unwrap();
+    assert_eq!(told["status"], json!("nothing_selected"));
+    assert!(!told.to_string().contains("the words I selected"), "{told}");
+    assert!(!told.to_string().contains("not-for-agents"), "{told}");
     // A selection the app did not renew for a minute is out of date.
     let mailbox = kasten_mcp::bridge::mailbox(&v.0).unwrap();
     let old = Instant::now().millis - 61_000;

@@ -8,14 +8,15 @@
 // lint and the outline, `diagnostics.ts` holds what the build said, and
 // `PreviewHandle.controller()` gives clicks in the PDF.
 
-import { createElement, lazy } from "react";
+import { createElement } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useWorkspace } from "../../features/workspace/store";
 import type { Command } from "../../features/workspace/overlays/commands";
 import { Icon } from "../../ui/Icon";
 import type { PluginContributions } from "../types";
 import { activeActions, newDocument, type ViewActions } from "./actions";
-import { inLatexFolder, refreshDocs } from "./docs-cache";
+import { docTitle, inLatexFolder, refreshDocs } from "./docs-cache";
 import { LATEX_VIEW } from "./manifest";
 import { LatexSection } from "./settings";
 
@@ -44,12 +45,6 @@ const onPage = (): boolean => {
 const SIGMA =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></svg>';
 
-/** The folder's name, for a tab: the document is its folder. */
-const titleOf = (path: string): string => {
-  const parts = path.split("/");
-  return parts.length > 1 ? parts[parts.length - 2]! : (parts[0] ?? "LaTeX");
-};
-
 void refreshDocs();
 
 export const latexContributions: PluginContributions = {
@@ -58,8 +53,8 @@ export const latexContributions: PluginContributions = {
       id: LATEX_VIEW,
       title: "LaTeX",
       icon: "sigma",
-      lazy: lazy(() => import("./view")),
-      face: (place) => (place.path ? { icon: "sigma", title: titleOf(place.path) } : null),
+      lazy: lazyNow(() => import("./view").then((m) => m.default)),
+      face: (place) => (place.path ? { icon: "sigma", title: docTitle(place.path) } : null),
     },
   ],
   // The LaTeX file kinds always open here; a .bib only inside a LaTeX folder (the vault's own reference list is not one).
@@ -78,6 +73,7 @@ export const latexContributions: PluginContributions = {
     onDocument("latex-build", "LaTeX: build", "compile run", (a) => a.build()),
     onDocument("latex-stop", "LaTeX: stop the build", "cancel", (a) => a.stop()),
     onDocument("latex-export", "LaTeX: export the PDF", "save keep", (a) => a.exportPdf()),
+    onDocument("latex-hand-in", "LaTeX: check the paper and pack it to hand in", "zip submit publisher arxiv journal conference camera ready", (a) => a.handIn?.()),
     onDocument("latex-sync", "LaTeX: show this line in the PDF", "sync synctex jump", (a) => a.syncToPdf()),
     onDocument("latex-auto", "LaTeX: turn auto-build on or off", "live automatic", (a) => a.toggleAuto()),
     onDocument("latex-files", "LaTeX: show or hide the files", "tree sidebar", (a) => a.toggleFiles()),

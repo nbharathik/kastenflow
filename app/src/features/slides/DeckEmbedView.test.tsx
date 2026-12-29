@@ -86,6 +86,22 @@ describe("a deck in a page", () => {
     expect(deck).toHaveBeenCalledTimes(2);
   });
 
+  it("begins at the slide the page names, and keeps another in its place", async () => {
+    const { client } = vault(3);
+    useWorkspace.setState({ client });
+    const choose = vi.fn(() => true);
+    render(<DeckEmbedView path="talks/pitch.deck" slide={{ id: "s2", choose }} />);
+    await screen.findByTestId("slide");
+    expect(shown()).toBe("s2 2/3");
+    fireEvent.click(button("Next slide"));
+    fireEvent.click(button("Always show this slide here"));
+    expect(choose).toHaveBeenCalledWith("s3");
+    fireEvent.click(button("Begin at the first slide again"));
+    expect(choose).toHaveBeenLastCalledWith(null);
+    // The slide on the screen is still the one that was looked at.
+    expect(shown()).toBe("s3 3/3");
+  });
+
   it("opens the deck, and presents it from the slide on show", async () => {
     const { client } = vault(3);
     const openPath = vi.fn();
@@ -116,6 +132,26 @@ describe("a deck in a page", () => {
 });
 
 describe("presenting from a page", () => {
+  it("leaves the deck in the page on the last slide shown", async () => {
+    const { client } = vault(4);
+    useWorkspace.setState({ client });
+    present.willPresent.mockReset();
+    present.fillScreen = undefined;
+    render(<DeckEmbedView path="talks/pitch.deck" />);
+    await screen.findByTestId("slide");
+    fireEvent.click(button("Next slide"));
+    fireEvent.click(button("Present from this slide"));
+    await waitFor(() => expect(present.openPresentation).toHaveBeenCalledTimes(1));
+    const request = present.openPresentation.mock.calls[0]![0] as { start: number; onClosed(slide: string | null): void };
+    expect(request.start).toBe(1);
+    act(() => request.onClosed("s4"));
+    expect(shown()).toBe("s4 4/4");
+    act(() => request.onClosed("s1"));
+    expect(shown()).toBe("s1 1/4");
+    act(() => request.onClosed("gone"));
+    expect(shown()).toBe("s1 1/4");
+  });
+
   it("lets the desktop app permit what the deck embeds, fills its screen, and tidies up when it closes", async () => {
     const { client } = vault(2);
     const finished = vi.fn();
@@ -126,7 +162,7 @@ describe("presenting from a page", () => {
     const deck = JSON.parse(text(2));
     await presentFrom(client, "talks/pitch.deck", deck, 1, vi.fn());
     expect(present.willPresent).toHaveBeenCalledWith(deck);
-    const request = present.openPresentation.mock.calls[0]![0] as { start: number; imageUrl(path: string): string; fullscreen(): void; onClosed(): void };
+    const request = present.openPresentation.mock.calls[0]![0] as { start: number; imageUrl(path: string): string; fullscreen(): void; onClosed(slide: string | null): void };
     expect(request.start).toBe(1);
     expect(request.imageUrl("a.png")).toBe("asset://a.png");
     // The screen is filled from the start; F gives it back, and again takes it.
@@ -136,7 +172,7 @@ describe("presenting from a page", () => {
     request.fullscreen();
     await waitFor(() => expect(fillScreen).toHaveBeenCalledTimes(2));
     await act(async () => {});
-    request.onClosed();
+    request.onClosed(null);
     expect(finished).toHaveBeenCalledTimes(1);
     // Closing gives back what F took last.
     expect(leave).toHaveBeenCalledTimes(2);

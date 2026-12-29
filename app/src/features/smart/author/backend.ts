@@ -11,6 +11,12 @@ export interface StarterInfo {
   id: string;
   name: string;
   summary: string;
+  /** The name of one of the app's icons. */
+  icon?: string;
+  /** What it is at its best as: a block inside a page, or a page of its own. It works as both. */
+  kind?: "block" | "page";
+  /** Where the gallery lists it: Track, Plan, Show, or Yours. */
+  group?: string;
   mine: boolean;
 }
 

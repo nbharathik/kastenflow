@@ -5,7 +5,9 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./ui/ui.css";
+@import "./ui/seen.css";
 @import "./motion.css";
+@import "./easy-read.css";
 
 /* `dark:` follows the app's own theme (data-theme on <html>), which can
    differ from the system's. */
@@ -33,6 +35,8 @@
   /* Borders: a whisper for dividers and cards, stronger for fields. */
   --color-line: rgb(0 0 0 / 0.085);
   --color-line-strong: rgb(0 0 0 / 0.16);
+  /* The edge of a field one can type in, at 3:1 on every surface. */
+  --color-edge: #8a8782;
   /* A card's edge under the pointer: firmer than a whisper, softer than a field. */
   --color-line-hover: rgb(0 0 0 / 0.14);
   /* Text: ink, secondary and faint (placeholders, hints). Each reads at
@@ -53,7 +57,7 @@
   /* Status: one red for destructive actions and errors, one green for
      done and healthy, one amber for waiting and warnings. Each reads at
      4.5:1 or more on the page and on panels. */
-  --color-danger: #c4403b;
+  --color-danger: #b93a35;
   --color-success: #1a7f52;
   --color-warning: #a15c07;
   /* A favourite's star. */
@@ -76,7 +80,7 @@
   --color-highlight-red: rgb(254 214 210);
 
   /* Type: one scale, named by its size in pixels at the usual 16px root.
-     Chrome is 12-14, page text 16, view titles 28 and page titles 40.
+     Chrome is 12-14, page text 15 or 16, headings 17 to 24, titles 28 to 40.
      Written in rem, so the sizes follow the root instead of staying fixed.
      Tailwind's own sizes are cleared so nothing falls between steps. */
   --text-*: initial;
@@ -84,10 +88,13 @@
   --text-12: 0.75rem;
   --text-13: 0.8125rem;
   --text-14: 0.875rem;
+  --text-15: 0.9375rem;
   --text-16: 1rem;
+  --text-17: 1.0625rem;
   --text-20: 1.25rem;
   --text-24: 1.5rem;
   --text-28: 1.75rem;
+  --text-30: 1.875rem;
   --text-40: 2.5rem;
 
   /* Corners stay small, on four steps: 4px controls and chips, 6px rows
@@ -112,6 +119,13 @@
   --shadow-pop: 0 0 0 1px rgb(15 15 15 / 0.06), 0 3px 6px rgb(15 15 15 / 0.06), 0 9px 24px rgb(15 15 15 / 0.12);
   --shadow-modal: 0 0 0 1px rgb(15 15 15 / 0.05), 0 12px 32px rgb(15 15 15 / 0.12), 0 32px 80px rgb(15 15 15 / 0.14);
 
+  /* A line around a part that adds nothing to its size. */
+  --shadow-ring: inset 0 0 0 1px var(--color-line);
+  --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+  --shadow-ring-accent: inset 0 0 0 1px var(--color-accent);
+  --shadow-side: -8px 0 24px rgb(15 15 15 / 0.05);
+  --shadow-field: inset 0 0 0 1px var(--color-edge);
+
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
   --space-1: 4px;
   --space-2: 8px;
@@ -131,6 +145,13 @@
   --row: 36px;
   /* A navigation, menu or palette row. */
   --row-nav: 28px;
+  /* One quiet line of a list, a group's header over such lines, and a line with a second one under it. */
+  --row-list: 34px;
+  --row-group: 32px;
+  --row-two: 64px;
+  /* The row under the tabs, and the tabs' own. */
+  --bar-pane: 40px;
+  --bar-tabs: 36px;
   /* Frames: a page's text column, a view, a wide view. */
   --frame-page: 708px;
   --frame-view: 1120px;
@@ -146,9 +167,11 @@
   --z-toast: 90;
   --z-show: 95;
   --z-tooltip: 100;
+  /* Over everything there is, the menus of the slide editor too. */
+  --z-letters: 2147483647;
 
   /* The focus ring, as the app draws it. */
-  --focus-ring: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  --focus-ring: 2px solid var(--color-accent);
   --focus-offset: 1px;
   --focus-inset: -2px;
   /* An accent button under the pointer: a touch lighter. */
@@ -165,6 +188,8 @@
   --motion-fast: 90ms;
   --motion-base: 140ms;
   --motion-slow: 200ms;
+  /* How long the pointer rests on a block before its tools come. */
+  --motion-rest: 250ms;
   --ease-*: initial;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --default-transition-duration: var(--motion-fast);
@@ -185,6 +210,7 @@
   --color-chosen: #3d3d3c;
   --color-line: rgb(255 255 255 / 0.08);
   --color-line-strong: rgb(255 255 255 / 0.15);
+  --color-edge: #747370;
   --color-line-hover: rgb(255 255 255 / 0.14);
   --color-ink: #e8e7e4;
   --color-muted: #a3a29f;
@@ -250,6 +276,33 @@
   --color-on-accent: #18181b;
 }
 
+/* Stronger contrast (Settings, Appearance; easy-read.ts): quiet words and thin lines come forward. */
+:root[data-contrast="more"] {
+  --color-line: rgb(0 0 0 / 0.22);
+  --color-line-strong: rgb(0 0 0 / 0.5);
+  --color-edge: #6b6863;
+  --color-line-hover: rgb(0 0 0 / 0.42);
+  --color-ink: #161513;
+  --color-muted: #45423e;
+  --color-faint: #524f4a;
+  --color-ghost: color-mix(in srgb, var(--color-ink) 58%, transparent);
+  --color-danger: #a52a26;
+  --color-success: #0f6540;
+  --color-warning: #804603;
+}
+:root[data-theme="dark"][data-contrast="more"] {
+  --color-line: rgb(255 255 255 / 0.24);
+  --color-line-strong: rgb(255 255 255 / 0.5);
+  --color-edge: #a3a29f;
+  --color-line-hover: rgb(255 255 255 / 0.42);
+  --color-ink: #fbfaf8;
+  --color-muted: #cccac6;
+  --color-faint: #bcbab6;
+  --color-danger: #ff9790;
+  --color-success: #72dba8;
+  --color-warning: #ffcb66;
+}
+
 /* Each accent as a swatch in Settings, whichever accent is on now. */
 :root {
   --swatch-blue: #0075de;
@@ -281,6 +334,36 @@ body,
   height: 100%;
 }
 
+/* "Go to the page", the first Tab stop: out of sight until it has the focus. */
+.kasten-skip {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: var(--z-popover);
+  padding: 5px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-13);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+
+/* The window itself never scrolls: what is too long scrolls in its own part.
+   On html, whose overflow is the window's own, only "hidden" is taken; clipped
+   by body too, there is nothing left for a jump to a row to move. */
+html {
+  overflow: hidden;
+}
+
+body,
+#root {
+  overflow: clip;
+}
+
 body {
   margin: 0;
   background: var(--color-canvas);
@@ -291,14 +374,43 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Picked words, in the window, pages and PDFs: 18% of the accent (25% in dark) and a touch of grey.
+   Graphite is nearly white in dark: less of it, so words on a coloured block still read. */
+:root {
+  --picked-words-share: 21%;
+  --picked-words: color-mix(in srgb, color-mix(in srgb, var(--color-accent) 87%, var(--color-ink)) var(--picked-words-share), transparent);
+}
+
+:root[data-theme="dark"] {
+  --picked-words-share: 28%;
+}
+
+:root[data-theme="dark"][data-accent="graphite"] {
+  --picked-words-share: 21%;
+}
+
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  background: var(--picked-words);
 }
 
 /* Keyboard focus is always visible, in the accent colour. */
 :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+}
+/* In a layer, so that a row in a box that cuts what stands out can draw its ring inside. */
+@layer base {
+  :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
+    outline-offset: var(--focus-offset);
+  }
+}
+
+/* A whole part of the window that F6 went to (shell/parts.ts): the arrows scroll it. */
+:where([data-scroll-root], .kasten-page-main, aside)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+[data-gone]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 /* Thin, quiet scrollbars. */
@@ -323,18 +435,67 @@ body {
   background-color: color-mix(in srgb, var(--color-muted) 55%, transparent);
 }
 
+/* How close together rows and blocks stand (Settings). What can be pressed stays 24px tall. */
+[data-sidebar="compact"] nav[aria-label="Sidebar"] {
+  --row-nav: 24px;
+}
+[data-density="compact"] :is(main, .kasten-peek-side, .kasten-peek-center) {
+  --row: 30px;
+  --row-list: 28px;
+  --row-group: 28px;
+  --row-two: 54px;
+  --cell-y: 4px;
+  --block-y: 1px;
+}
+
 /* Printing (or saving as PDF) shows the page alone, at its full length. */
 @media print {
   html,
   body,
   #root,
   #root * {
-    height: auto !important;
     max-height: none !important;
     overflow: visible !important;
   }
 
+  /* The window's own boxes grow with the page; what stands in the text (a box to tick, a picture, a chart) keeps its height. */
+  html,
+  body,
+  #root,
+  #root *:not(svg, .ProseMirror *) {
+    height: auto !important;
+  }
+
+  /* A tick, a highlight and a callout are drawn with backgrounds, which a browser leaves out by itself. */
+  .ProseMirror * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* The colours of the light theme come in one step (theme.ts), not over a moment that the paper would catch. */
+  #root,
+  #root *,
+  #root *::before,
+  #root *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Only the page in use: no menu, notice or dialog over it, nothing beside it, and not the page in the other pane. A deck
+     that is printed is laid out beside the window (slides-react, export/print.tsx). */
+  body > :not(#root, .ks-print-root),
   nav[aria-label="Sidebar"],
+  .kasten-skip,
+  .side-dock,
+  .kasten-tabs,
+  .kasten-panes > :not(.kasten-pane),
+  .kasten-panes:has(> .is-focused) > .kasten-pane:not(.is-focused),
+  .kasten-peek-side,
+  .kasten-stack,
+  .kasten-ai-panels,
+  .kasten-ai-corner,
+  .kasten-chat-dock,
+  .kasten-leave-focus,
   #root header:not(.kasten-page-header),
   footer[role="contentinfo"],
   .kasten-side-panel,
@@ -342,7 +503,6 @@ body {
   .kasten-page-footer,
   .kasten-page-tail,
   .kasten-page-controls,
-  .kasten-page-cover-actions,
   .kasten-toasts,
   .kasten-block-handle,
   button[aria-label="Keyboard shortcuts"] {
@@ -351,5 +511,10 @@ body {
 
   .kasten-page-cover {
     max-height: 160px;
+  }
+
+  /* The whole width of the paper, also where the page made room for its panel. */
+  .kasten-pane {
+    flex: 1 1 100% !important;
   }
 }

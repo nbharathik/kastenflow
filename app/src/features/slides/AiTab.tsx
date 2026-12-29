@@ -19,8 +19,10 @@ import { usePanelPrefs } from "../chat/panel-prefs";
 import { useChat } from "../chat/store";
 import { threadStatus, threadTitle } from "../chat/thread";
 import { STATUS_WORDS, useViewing } from "../chat/unread";
-import { Composer } from "../chat/view/Composer";
+import { Composer, type ComposerHandle } from "../chat/view/Composer";
 import { useChatSetup } from "../chat/view/Conversation";
+import { PartBoundary } from "../chat/view/PartBoundary";
+import { SessionBar } from "../chat/view/SessionBar";
 import { NoProvider } from "../chat/view/Empty";
 import { LinksContext, linksFor } from "../chat/view/links";
 import { MessageList } from "../chat/view/MessageList";
@@ -66,10 +68,20 @@ export function AiTab(props: AiPanelProps) {
   const providers = useChat((s) => s.providers);
   const problem = useChat((s) => s.providersError);
   const active = useChat((s) => (thread ? s.threads[thread] : undefined));
-  const composer = useRef<{ fill(text: string): void }>(null);
+  const composer = useRef<ComposerHandle>(null);
   // A link in the assistant never takes the deck's own tab over unless Settings say so: it opens beside the deck, or in a tab of its own.
   const where = usePanelPrefs((s) => s.assistantLinks);
-  const links = useMemo(() => linksFor("dock", OPENS[where]), [where]);
+  const links = useMemo(
+    () => ({
+      ...linksFor("dock", OPENS[where]),
+      newChat: async (from: string) => {
+        const next = await newDeckThread(deck, from);
+        setThread(next);
+        return next;
+      },
+    }),
+    [where, deck],
+  );
 
   // The deck's thread; one kept from an earlier run is brought back first.
   useEffect(() => {
@@ -148,12 +160,12 @@ export function AiTab(props: AiPanelProps) {
             title="New chat"
             disabled={active.messages.length === 0 || active.streaming}
             // The old chat stays in the list; the deck's tie moves to the new one.
-            onClick={() => void newDeckThread(deck, thread).then(setThread)}
+            onClick={() => void links.newChat(thread)}
           >
             <Icon name="compose" className="size-4" />
           </button>
         </header>
-        <MessageList thread={active} empty={none ? <NoProvider problem={problem} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+        <MessageList thread={active} empty={none ? <NoProvider problem={problem} thread={thread} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
         {props.pending > 0 && (
           <div className="ks-ai-review" role="status">
             <Icon name="agent" className="size-4" />
@@ -167,6 +179,9 @@ export function AiTab(props: AiPanelProps) {
         )}
         <div className="kasten-chat-foot">
           <WaitingNotice thread={active} />
+          <PartBoundary of={active} name="undo bar">
+            <SessionBar thread={active} />
+          </PartBoundary>
           <ChangeSetBar thread={active} />
           <Composer key={active.id} ref={composer} id={active.id} page={null} ask="Ask for a change to the deck…" showFollow={false} />
         </div>

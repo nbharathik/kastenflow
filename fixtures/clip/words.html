@@ -1,0 +1,45 @@
+<html><head><title>Notes on Markdown</title></head><body><article>
+<p>A block of code starts with three backticks:</p>
+<p>```</p>
+<pre><code>- [ ] A plain box
+[[Note]]
+
+[[Another]]</code></pre>
+<p>```</p>
+<pre><code>```
+
+- [ ] An open box
+- [x] A ticked one
+
+A [[Note]] and ![[Picture]]
+
+&lt;!-- columns --&gt;
+
+~~~widget
+counter: Water
+~~~
+
+```widget
+counter: Tea
+```</code></pre>
+<p>~~~</p>
+<pre><code class="language-widget">counter: Coffee
+value: 3</code></pre>
+<pre><code class="language-Widget">counter: Juice</code></pre>
+<p>$$</p>
+<pre><code>$$
+
+[[Sum]]
+
+$$</code></pre>
+<p>A stray ` before <code>[[Note]]</code> and $a <code>$b [[Note]]</code>.</p>
+<p><code>a</code><code>b`[[Note]]</code></p>
+<p>&lt;<span>b&gt;not bold</span> and look!<a href="https://example.com/x">here</a></p>
+<p>- a dash<br>1. a number<br>=<br># a sign<br>&gt;an arrow<br>[ ] a box</p>
+<ul><li>- [ ] a box in a list</li><li><code>[ ] a box in code</code></li><li><a href="/x">x</a></li></ul>
+<table><tr><th>One</th><th>Two</th></tr><tr><td>` tick</td><td><code>\|[[Note]]</code></td></tr></table>
+<blockquote><pre>- [ ] quoted
+[[Note]]</pre></blockquote>
+<p><a href="https://example.com/a[[b]]`c|d">odd address</a>, ==marked== and ~~struck~~ as typed, $5 and $10, a == b, ~5 min.</p>
+<p>Shown as &amp;#x202E; and &amp;amp; on the page.</p>
+</article></body></html>

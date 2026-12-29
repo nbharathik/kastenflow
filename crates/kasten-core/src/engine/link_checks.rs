@@ -3,8 +3,6 @@
 //! its id, so it survives renames and moves; one whose id is no longer any
 //! note's (the note was trashed or deleted) is reported. Nothing is changed.
 
-use std::fs;
-
 use super::{Kasten, Problem};
 use crate::error::Result;
 
@@ -78,7 +76,7 @@ impl Kasten {
             if crate::vault::in_templates(&file.path) {
                 continue;
             }
-            let Ok(text) = fs::read_to_string(self.vault.root().join(&file.path)) else {
+            let Ok(text) = crate::note_text::read(&self.vault.root().join(&file.path)) else {
                 continue;
             };
             if !text.contains(NOTE_LINK) {

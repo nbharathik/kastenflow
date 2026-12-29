@@ -50,10 +50,15 @@ p {
   margin: 0 0 10px;
 }
 
-form {
+form,
+.fields {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+form {
+  margin-bottom: 10px;
 }
 
 label {
@@ -62,6 +67,7 @@ label {
 
 input[type="text"],
 input:not([type]),
+textarea,
 select {
   width: 100%;
   padding: 6px 8px;
@@ -73,11 +79,20 @@ select {
 }
 
 input:focus-visible,
+textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* Grows with what is typed, where the browser can. */
+textarea {
+  min-height: 48px;
+  max-height: 140px;
+  resize: vertical;
+  field-sizing: content;
 }
 
 fieldset {
@@ -134,6 +149,7 @@ button:disabled {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 4px;
 }
@@ -151,6 +167,62 @@ button:disabled {
 
 .notice.is-bad {
   color: var(--danger);
+}
+
+.waiting {
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.waiting p {
+  margin-bottom: 4px;
+}
+
+/* Many clips scroll in their own box, so the form below stays in sight. */
+.waiting ul {
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.waiting li {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+/* The pages found, as rows to pick from. */
+.found {
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.found button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found button:hover,
+.found button:focus-visible {
+  background: var(--panel);
+  outline-offset: -2px;
 }
 
 .steps {

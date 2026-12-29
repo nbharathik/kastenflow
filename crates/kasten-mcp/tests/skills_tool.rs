@@ -17,6 +17,15 @@ fn open() -> (TempDir, Kasten, Session) {
     (v, k, Session::start("claude-code", Instant::now()))
 }
 
+/// What a change that waits came to, once the person says yes to it.
+fn accepted(k: &Kasten, held: &Value) {
+    assert_eq!(held["status"], json!("pending_review"), "{held}");
+    let id = held["proposal"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{held}"));
+    k.accept_proposal(id, "me", Instant::now()).unwrap();
+}
+
 /// A vault where the person has set up skills.
 fn ready() -> (TempDir, Kasten, Session) {
     let (t, k, s) = open();
@@ -66,14 +75,14 @@ fn before_setup_there_are_none_and_the_agent_is_told_who_sets_them_up() {
     let before = std::fs::read_dir(&t.0).unwrap().count();
     let list = skills(&k, &s, json!({"kind": "list"})).unwrap();
     assert_eq!(list["skills"], json!([]));
-    assert!(list["note"].as_str().unwrap().contains("Set up Skills"));
+    assert!(list["note"].as_str().unwrap().contains("Skills page"));
     let err = skills(
         &k,
         &s,
         json!({"kind": "save", "title": "Tone", "skill_kind": "skill", "body": "Plain."}),
     )
     .unwrap_err();
-    assert!(err.contains("Set up Skills"), "{err}");
+    assert!(err.contains("Skills page"), "{err}");
     assert!(skills(&k, &s, json!({"kind": "read", "title": "Tone"})).is_err());
     assert_eq!(std::fs::read_dir(&t.0).unwrap().count(), before);
 }
@@ -140,30 +149,29 @@ fn a_new_skill_waits_for_review_in_balanced() {
 }
 
 #[test]
-fn a_new_skill_is_made_in_the_skills_project_and_one_undo_takes_it_back() {
-    let (t, k, s) = ready();
+fn also_in_autonomous_a_new_skill_waits_and_is_used_once_the_person_says_yes() {
+    let (_t, k, s) = ready();
     set_mode(&k, AgentMode::Autonomous);
-    let made = skills(
+    let held = skills(
         &k,
         &s,
-        json!({"kind": "save", "title": "Board labels", "skill_kind": "style",
-               "for": ["boards"], "body": "Two words at most."}),
+        json!({"kind": "save", "title": "Board labels", "skill_kind": "style", "for": ["boards"],
+               "when": "Before drawing a board", "body": "Two words at most."}),
     )
     .unwrap();
-    assert_eq!(made["status"], json!("done"), "{made}");
-    assert_eq!(made["created"], json!(true));
-    assert_eq!(made["session"], json!(s.id));
-    let path = made["result"]["path"].as_str().unwrap().to_owned();
-    assert!(path.starts_with("projects/skills/"), "{path}");
-    let list = skills(&k, &s, json!({"kind": "list", "for": ["boards"]})).unwrap();
-    assert!(titles(&list).contains(&"Board labels".to_owned()), "{list}");
+    assert!(k.find_skill("Board labels").unwrap().is_none());
+    accepted(&k, &held);
     let read = skills(&k, &s, json!({"kind": "read", "title": "Board labels"})).unwrap();
+    assert!(
+        read["path"]
+            .as_str()
+            .unwrap()
+            .starts_with("projects/skills/"),
+        "{read}"
+    );
     assert_eq!(read["status"], json!("active"));
+    assert_eq!(read["about"], json!("Before drawing a board"));
     assert_eq!(read["body"], json!("Two words at most."));
-
-    let undone = call(&k, &s, "undo_session", json!({})).unwrap();
-    assert_eq!(undone["status"], json!("done"), "{undone}");
-    assert!(!t.0.join(&path).exists());
 }
 
 #[test]
@@ -201,15 +209,14 @@ fn an_old_skills_fields_and_text_both_wait_for_the_user() {
 #[test]
 fn a_for_or_kind_left_out_keeps_what_the_old_skill_has() {
     let (_t, k, s) = ready();
-    set_mode(&k, AgentMode::Autonomous);
     let told = skills(
         &k,
         &s,
         json!({"kind": "save", "title": "Slide style", "body": "Dark titles only."}),
     )
     .unwrap();
-    assert_eq!(told["text"]["status"], json!("done"), "{told}");
     assert!(told["fields"].is_null(), "no field is touched: {told}");
+    accepted(&k, &told["text"]);
     let now = skills(&k, &s, json!({"kind": "read", "title": "Slide style"})).unwrap();
     assert_eq!(now["kind"], json!("style"));
     assert_eq!(now["for"], json!(["slides"]));
@@ -222,39 +229,15 @@ fn a_for_or_kind_left_out_keeps_what_the_old_skill_has() {
     )
     .unwrap_err();
     assert!(err.contains("kind"), "{err}");
-    let made = skills(
+    let held = skills(
         &k,
         &s,
         json!({"kind": "save", "title": "Fresh", "skill_kind": "skill", "body": "Text."}),
     )
     .unwrap();
-    assert_eq!(made["status"], json!("done"), "{made}");
+    accepted(&k, &held);
     let fresh = skills(&k, &s, json!({"kind": "read", "title": "Fresh"})).unwrap();
     assert_eq!(fresh["for"], json!(["any"]));
-}
-
-#[test]
-fn in_autonomous_an_old_skill_is_changed_at_once_and_one_undo_takes_back_fields_and_text() {
-    let (_t, k, s) = ready();
-    set_mode(&k, AgentMode::Autonomous);
-    let told = skills(
-        &k,
-        &s,
-        json!({"kind": "save", "title": "How I write", "status": "draft", "body": "Short words."}),
-    )
-    .unwrap();
-    assert_eq!(told["fields"]["status"], json!("done"), "{told}");
-    assert_eq!(told["text"]["status"], json!("done"), "{told}");
-    let now = skills(&k, &s, json!({"kind": "read", "title": "How I write"})).unwrap();
-    assert_eq!(
-        (now["status"].as_str(), now["body"].as_str()),
-        (Some("draft"), Some("Short words."))
-    );
-    let undone = call(&k, &s, "undo_session", json!({})).unwrap();
-    assert_eq!(undone["status"], json!("done"), "{undone}");
-    let back = skills(&k, &s, json!({"kind": "read", "title": "How I write"})).unwrap();
-    assert_eq!(back["status"], json!("active"), "{back}");
-    assert_ne!(back["body"], json!("Short words."));
 }
 
 fn now_body(k: &Kasten, s: &Session, title: &str) -> String {
@@ -346,4 +329,65 @@ fn the_server_tells_agents_to_use_skills_and_lists_the_active_ones_as_a_resource
     for needle in ["Slide style", "How I write", "About me", "One idea"] {
         assert!(text.contains(needle), "{needle}: {text}");
     }
+}
+
+/// The names `prompts/list` gives: the server's own first, then the skills in use.
+fn prompts(c: &mut Client) -> Vec<String> {
+    let list = c.request("prompts/list", json!({}));
+    list["prompts"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{list}"))
+        .iter()
+        .map(|p| p["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn the_skills_in_use_are_commands_and_one_switched_off_or_trashed_is_nowhere() {
+    let v = vault();
+    let k = Kasten::open(&v.0).unwrap();
+    k.setup_skills(&Actor::Human, Instant::now()).unwrap();
+    let mut c = Client::start(&v.0, "claude-code");
+    assert_eq!(
+        prompts(&mut c),
+        ["organise_project", "about-me", "how-i-write", "slide-style"]
+    );
+    let list = c.request("prompts/list", json!({}));
+    let bytes = list["prompts"].to_string().len();
+    assert!(bytes < 3 * 400, "three commands cost {bytes} bytes");
+    let got = c.request(
+        "prompts/get",
+        json!({"name": "slide-style", "arguments": {"about": "my talk on tides"}}),
+    );
+    let said = got["messages"][0]["content"]["text"].as_str().unwrap();
+    assert_eq!(got["messages"][0]["role"], json!("user"));
+    assert!(
+        said.contains("One idea on each slide") && said.contains("my talk on tides"),
+        "{said}"
+    );
+    assert!(!said.contains("---"), "no frontmatter: {said}");
+
+    // Off, then in the trash: gone from the commands, the tool and the resource.
+    let path = k.find_skill("Slide style").unwrap().unwrap().path;
+    let off = [("Status".to_owned(), json!("draft"))]
+        .into_iter()
+        .collect();
+    k.update_props(&Actor::Human, &path, &off, Instant::now())
+        .unwrap();
+    let gone = |c: &mut Client| {
+        assert_eq!(prompts(c), ["organise_project", "about-me", "how-i-write"]);
+        let list = c.call("skills", json!({"kind": "list"})).unwrap();
+        assert_eq!(titles(&list), ["About me", "How I write"]);
+        let err = c
+            .call("skills", json!({"kind": "read", "title": "Slide style"}))
+            .unwrap_err();
+        assert!(!err.contains("One idea"), "{err}");
+        let got = c.request("resources/read", json!({"uri": "kasten://skills"}));
+        assert!(!got.to_string().contains("One idea"), "{got}");
+        err
+    };
+    let err = gone(&mut c);
+    assert!(err.contains("switched"), "{err}");
+    k.trash(&Actor::Human, &path, Instant::now()).unwrap();
+    gone(&mut c);
 }

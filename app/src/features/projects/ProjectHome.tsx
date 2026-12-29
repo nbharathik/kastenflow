@@ -1,85 +1,68 @@
-// A project's home: a dashboard at the top of its project page,
-// above the page's own text. Each project picks and orders its sections
-// (Customize), folds the home away for a while, or hides it for good (its
-// `home` property; the page menu shows it again).
+// A project's home: a dashboard at the top of its project page, above the
+// page's own text and under a line like those of the page's properties and
+// tags. Folded or open the line stays where it is. Each project picks and
+// orders its sections (Customize), folds the home away for a while, or hides
+// it for good (its `home` property; the page menu shows it again).
 
-import "../dashboard/dashboard.css";
+import { useEffect } from "react";
 
-import { useState } from "react";
-
+import { FoldBox } from "../../lib/FoldBox";
+import { lazyNow } from "../../lib/lazy-now";
 import type { NoteMeta } from "../../lib/vault/types";
-import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Customize } from "../dashboard/Customize";
-import { DashEmpty, DashGrid } from "../dashboard/DashCard";
-import { howFrom } from "../workspace/store";
-import { PROJECT_DEFAULT, PROJECT_SECTIONS, projectHome } from "./home";
-import { saveHome } from "./home-actions";
-import { openOverview } from "./overview/open";
-import { ProjectSection } from "./ProjectSections";
+import { HeadLine } from "../workspace/page/HeadLine";
+import { foldHome, useBareProject, useHomeAsked, useHomeFolded } from "./home-fold";
+import { PROJECT_DEFAULT, PROJECT_SECTIONS, projectHome, type ProjectHomeSettings } from "./home";
+import { HomeSkeleton } from "./HomeSkeleton";
 
-const FOLD_KEY = "kasten.project-home.folded";
-
-function foldedSet(): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
-
-/** Whether this project's home is folded, remembered in this window. */
-function useFolded(folder: string): [boolean, (folded: boolean) => void] {
-  const [folded, setFolded] = useState(() => foldedSet().has(folder));
-  const set = (next: boolean) => {
-    setFolded(next);
-    const all = foldedSet();
-    if (next) all.add(folder);
-    else all.delete(folder);
-    try {
-      localStorage.setItem(FOLD_KEY, JSON.stringify([...all]));
-    } catch {
-      // Unfolded next time.
-    }
-  };
-  return [folded, set];
-}
+/** The sections and what they read; a home that is folded loads none of it. */
+const HomeCards = lazyNow(() => import("./HomeCards").then((m) => m.HomeCards));
 
 export function ProjectHome({ project }: { project: NoteMeta }) {
   const folder = project.project ?? "";
-  const [folded, setFolded] = useFolded(folder);
+  const folded = useHomeFolded(folder);
   const settings = projectHome(project.props);
-  if (!settings.shown || !folder) return null;
-  const items = settings.sections.map((id) => ({
-    id,
-    wide: PROJECT_SECTIONS.find((d) => d.id === id)?.wide ?? false,
-    node: <ProjectSection id={id} project={project} folder={folder} />,
-  }));
+  const bare = useBareProject(project);
+  const asked = useHomeAsked(folder);
+  const away = settings.shown && bare && !asked && folder !== "";
+  // Kept folded once there is something in it: it does not come in above the words being written.
+  useEffect(() => {
+    if (away && !folded) foldHome(folder, true);
+  }, [away, folded, folder]);
+  // On an empty project's page it is one of the things to start from (hub/NewProjectStart.tsx).
+  if (!settings.shown || !folder || away || (bare && folded)) return null;
+  const save = (next: ProjectHomeSettings) => import("./home-actions").then((m) => m.saveHome(project, next));
   return (
-    <section className="kasten-project-home" aria-label="Project home">
-      <div className="kasten-dash-bar">
-        <button type="button" className="kasten-dash-fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          <Icon name="chevron-down" className={`size-[14px] transition-transform ${folded ? "-rotate-90" : ""}`} />
-          <Icon name="dashboard" className="size-[15px]" />
-          Project home
-        </button>
-        <span className="flex-1" />
-        <IconButton icon="expand" size="sm" label="Open overview" title="Open the project overview full size" onClick={(event) => openOverview(project, howFrom(event))} />
-        <Customize
-          label="Project home"
-          defs={PROJECT_SECTIONS}
-          sections={settings.sections}
-          defaults={PROJECT_DEFAULT}
-          onChange={(sections) => void saveHome(project, { shown: true, sections })}
-          extra={
-            <button type="button" className="ui-btn is-quiet is-sm" onClick={() => void saveHome(project, { ...settings, shown: false })}>
-              <Icon name="eye-off" className="size-[14px]" />
-              Hide for this project
-            </button>
-          }
-        />
-      </div>
-      {!folded && (items.length > 0 ? <DashGrid items={items} /> : <DashEmpty>No sections are on. Customize turns some on.</DashEmpty>)}
-    </section>
+    <FoldBox as="section" open={!folded} className="kasten-project-home" aria-label="Project home">
+      <HeadLine
+        icon="dashboard"
+        name="Project home"
+        open={!folded}
+        onFold={() => foldHome(folder, !folded)}
+        end={
+          !folded && (
+            <Customize
+              label="Project home"
+              defs={PROJECT_SECTIONS}
+              sections={settings.sections}
+              defaults={PROJECT_DEFAULT}
+              onChange={(sections) => save({ shown: true, sections })}
+              extra={
+                <button type="button" className="ui-btn is-quiet is-sm" onClick={() => void save({ ...settings, shown: false })}>
+                  <Icon name="eye-off" className="size-[14px]" />
+                  Hide for this project
+                </button>
+              }
+            />
+          )
+        }
+      />
+      {!folded && (
+        <div data-fold-body="" className="kasten-project-home-body">
+          <HomeCards waiting={<HomeSkeleton />} project={project} folder={folder} sections={settings.sections} />
+        </div>
+      )}
+    </FoldBox>
   );
 }

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Bars from a table</title>
+<desc>The highest mountain of six continents as bars, read from a table: Everest 8,849 metres, Aconcagua 6,961, Denali 6,190, Kilimanjaro 5,895, Elbrus 5,642 and Vinson 4,892.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Bars from a table",
+  "description": "The highest mountain of six continents as bars, read from a table: Everest 8,849 metres, Aconcagua 6,961, Denali 6,190, Kilimanjaro 5,895, Elbrus 5,642 and Vinson 4,892.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "inputs": [
+    {
+      "name": "mountains",
+      "kind": "table",
+      "value": "mountain,metres\nEverest,8849\nAconcagua,6961\nDenali,6190\nKilimanjaro,5895\nElbrus,5642\nVinson,4892",
+      "label": "The mountains"
+    }
+  ],
+  "steps": [
+    {
+      "name": "All six",
+      "at": 0,
+      "seconds": 1.3
+    },
+    {
+      "name": "One stands out",
+      "at": 1.3,
+      "seconds": 1.4
+    }
+  ],
+  "still": {
+    "of": "0ea8db5cc4ae6e13",
+    "step": 1,
+    "time": 1.4
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("The highest mountains of six continents");
+const data = rows("mountains");
+const chart = bars(data, { w: 820, h: 310, y: 290, color: "accent", size: 20 });
+step("All six");
+play(stagger(chart.bars.map(growUp), 0.12));
+step("One stands out");
+const [first, ...rest] = chart.bars;
+play(first.to({ color: "accent2" }), ...rest.map((bar) => bar.to({ opacity: 0.35 })));
+const ahead = data[0].metres - data[1].metres;
+play(fadeIn(text(`${ahead.toLocaleString("en-US")} m higher\nthan the next`, { x: 400, y: 116, size: 22, weight: 600 })));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="661.06" x="-330.53" y="12.07">The highest mountains of six continents</tspan></text></g><g transform="translate(0 18)"><g transform="translate(138.33 270)"><path d="M-42.83 -155H42.83A5 5 0 0 1 47.83 -150V150A5 5 0 0 1 42.83 155H-42.83A5 5 0 0 1 -47.83 150V-150A5 5 0 0 1 -42.83 -155Z" fill="#c2500a" stroke="none"/></g><g opacity="0.35" transform="translate(275 303.07)"><path d="M-42.83 -121.93H42.83A5 5 0 0 1 47.83 -116.93V116.93A5 5 0 0 1 42.83 121.93H-42.83A5 5 0 0 1 -47.83 116.93V-116.93A5 5 0 0 1 -42.83 -121.93Z" fill="#0075de" stroke="none"/></g><g opacity="0.35" transform="translate(411.67 316.58)"><path d="M-42.83 -108.42H42.83A5 5 0 0 1 47.83 -103.42V103.42A5 5 0 0 1 42.83 108.42H-42.83A5 5 0 0 1 -47.83 103.42V-103.42A5 5 0 0 1 -42.83 -108.42Z" fill="#0075de" stroke="none"/></g><g opacity="0.35" transform="translate(548.33 321.74)"><path d="M-42.83 -103.26H42.83A5 5 0 0 1 47.83 -98.26V98.26A5 5 0 0 1 42.83 103.26H-42.83A5 5 0 0 1 -47.83 98.26V-98.26A5 5 0 0 1 -42.83 -103.26Z" fill="#0075de" stroke="none"/></g><g opacity="0.35" transform="translate(685 326.17)"><path d="M-42.83 -98.83H42.83A5 5 0 0 1 47.83 -93.83V93.83A5 5 0 0 1 42.83 98.83H-42.83A5 5 0 0 1 -47.83 93.83V-93.83A5 5 0 0 1 -42.83 -98.83Z" fill="#0075de" stroke="none"/></g><g opacity="0.35" transform="translate(821.67 339.31)"><path d="M-42.83 -85.69H42.83A5 5 0 0 1 47.83 -80.69V80.69A5 5 0 0 1 42.83 85.69H-42.83A5 5 0 0 1 -47.83 80.69V-80.69A5 5 0 0 1 -42.83 -85.69Z" fill="#0075de" stroke="none"/></g><path d="M70 425L890 425" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><g transform="translate(138.33 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="71.03" x="-35.52" y="7.1">Everest</tspan></text></g><g transform="translate(275 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="107.87" x="-53.94" y="7.1">Aconcagua</tspan></text></g><g transform="translate(411.67 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="59.23" x="-29.61" y="7.1">Denali</tspan></text></g><g transform="translate(548.33 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="105.1" x="-52.55" y="7.1">Kilimanjaro</tspan></text></g><g transform="translate(685 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="59.52" x="-29.76" y="7.1">Elbrus</tspan></text></g><g transform="translate(821.67 445)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="65.48" x="-32.74" y="7.1">Vinson</tspan></text></g><g transform="translate(138.33 99)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="57.14" x="-28.57" y="7.1">8,849</tspan></text></g><g transform="translate(275 165.14)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="52.37" x="-26.19" y="7.1">6,961</tspan></text></g><g transform="translate(411.67 192.15)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="51.21" x="-25.6" y="7.1">6,190</tspan></text></g><g transform="translate(548.33 202.49)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="55.45" x="-27.73" y="7.1">5,895</tspan></text></g><g transform="translate(685 211.35)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="56.16" x="-28.08" y="7.1">5,642</tspan></text></g><g transform="translate(821.67 237.62)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="56.55" x="-28.27" y="7.1">4,892</tspan></text></g></g><g transform="translate(400 116)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="157.08" x="-78.54" y="-6.71">1,888 m higher</tspan><tspan lengthAdjust="spacingAndGlyphs" textLength="139.38" x="-69.69" y="22.33">than the next</tspan></text></g>
+</svg>

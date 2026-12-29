@@ -214,7 +214,7 @@ export function BrandDialog({ session, onClose }: DialogProps): JSX.Element {
         ))}
         <label className="ks-brand-row">
           <span className="ks-brand-label">Start from theme</span>
-          <select className="ks-select" value={kit.theme ?? ""} onChange={(event) => change({ theme: event.target.value || null })}>
+          <select className="ks-select" value={kit.theme ?? ""} onChange={(event) => change({ theme: event.target.value || null, look: null })}>
             <option value="">Keep the deck's theme</option>
             {themes.map((name) => (
               <option key={name} value={name}>

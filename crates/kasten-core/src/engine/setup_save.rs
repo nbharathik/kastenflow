@@ -1,9 +1,9 @@
 //! Saving a project as a setup: what the project has that a new one could
 //! start from (`preview_project_setup`, for the dialog's checklist) and the
-//! save itself (`save_project_setup`): the project's skeleton pages, the
-//! schemas of its tags and its default properties, written as
+//! save itself (`save_project_setup`): the project's skeleton pages, its
+//! whiteboards, decks and diagrams (setup_things.rs), the schemas of its tags and its default properties, written as
 //! `templates/setups/<slug>.yaml` with a folder of files beside it, in one
-//! commit that undo takes back. Nothing of the project is changed, and no page
+//! commit that undo takes back. Nothing of the project is changed, and nothing
 //! is kept that was not named. An agent may ask for it too (setup_agent.rs); it
 //! is held for review there. The setup is worked out in setup_save_plan.rs.
 
@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::setup_save_plan::{direct, kept_props, pages_of, project_in};
 use super::setup_saved::PREFIX;
+use super::setup_things::{HELD, SetupThing};
 use super::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::history::Actor;
@@ -38,6 +39,8 @@ pub struct SetupSource {
     pub folder: String,
     pub title: String,
     pub pages: Vec<SetupPage>,
+    /// Its whiteboards, decks and diagrams.
+    pub things: Vec<SetupThing>,
     /// The tags whose schemas (and views) the setup would bring.
     pub tags: Vec<String>,
     /// The names of the default properties it would bring.
@@ -77,14 +80,19 @@ impl Kasten {
                     title: n.title.clone(),
                 })
                 .collect(),
+            things: self
+                .things_of(&folder)?
+                .into_iter()
+                .take(MAX_LISTED)
+                .collect(),
             tags: self.schema_stems(&notes, &folder)?,
             props: kept_props(&text).keys().cloned().collect(),
             folder,
         })
     }
 
-    /// Saves the project as a setup called `title`, keeping the pages in
-    /// `include_pages` (their vault paths), the schemas of the project's
+    /// Saves the project as a setup called `title`, keeping the pages,
+    /// whiteboards, decks and diagrams in `include_pages` (their vault paths), the schemas of the project's
     /// tags and its default properties: `templates/setups/<slug>.yaml` and the
     /// files beside it, in one commit trailered `Kasten-Setup`. `slug` is the
     /// file name (letters, digits and dashes; blank makes one of the title);
@@ -135,7 +143,7 @@ impl Kasten {
                 let mut written = Vec::new();
                 // The manifest is last, so a setup half written has no manifest and is not listed.
                 for (path, text) in &plan.files {
-                    let file = vault.file_of(path, &[".md", ".yaml"])?;
+                    let file = vault.file_of(path, &[".md", ".yaml", HELD])?;
                     if let Err(err) = done.create(&file, text.as_bytes()) {
                         done.put_back();
                         return Err(if err.kind() == std::io::ErrorKind::AlreadyExists {

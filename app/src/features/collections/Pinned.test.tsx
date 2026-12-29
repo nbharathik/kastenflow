@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { openVaultWindow } from "../workspace/vault-window";
 import { usePins } from "./pins";
 import { PinnedSlot } from "./PinnedSlot";
 
@@ -23,6 +24,7 @@ const hit = (path: string) => ({ path, title: path, icon: null, snippet: "", sco
 
 beforeEach(async () => {
   localStorage.clear();
+  openVaultWindow("/notes");
   usePins.setState({ pins: { home: [], projects: {} } });
   go.mockClear();
   vault = new MemoryVault({ ...SEED });
@@ -64,7 +66,7 @@ describe("pinned collections", () => {
     expect(usePins.getState().pins.home).toEqual([]);
     expect(container.textContent).toBe("");
     expect((await vault.collections()).map((c) => c.path)).toEqual([READING]);
-    expect(JSON.parse(localStorage.getItem("kasten.collection-pins")!)).toEqual({ home: [], projects: {} });
+    expect(JSON.parse(localStorage.getItem("kasten.window:/notes")!).collectionPins).toEqual({ home: [], projects: {} });
   });
 
   it("leave out one that is gone or cannot be used", async () => {

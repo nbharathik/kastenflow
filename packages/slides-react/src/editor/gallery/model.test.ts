@@ -67,6 +67,10 @@ describe("the filters", () => {
     expect(names("unused", { usage: null })).toEqual([]);
     expect(isUnused(images[3]!, { usage: {}, deck: open })).toBe(true);
     expect(isUnused(images[2]!, { usage: {}, deck: open })).toBe(false);
+    // What an animation is given is used.
+    const given = { [images[3]!.path]: { notes: [], boards: [], decks: [], animations: [{ path: "assets/a.animation.svg", title: "A" }] } };
+    expect(isUnused(images[3]!, { usage: given, deck: open })).toBe(false);
+    expect(usedIn(images[3]!, { deck: open, usage: given, deckPath: undefined }).count).toBe(1);
   });
 
   it("a search and a filter together", () => {

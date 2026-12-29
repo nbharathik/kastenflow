@@ -9,6 +9,7 @@
 //! In this mode OpenCode answers every permission question itself, with a
 //! refusal (it has nobody to ask); the refused call shows as a failed tool.
 
+use crate::chat::model::Used;
 use std::collections::HashSet;
 
 use serde_json::Value;
@@ -59,13 +60,29 @@ impl OpenCodeParser {
                 }
             }
             Some("tool_use") => out.extend(self.tool(part)),
+            Some("step_finish") => {
+                let tokens = &part["tokens"];
+                if let Some(fresh) = tokens["input"].as_u64() {
+                    let n = |value: &Value| value.as_u64().unwrap_or(0);
+                    let cached = n(&tokens["cache"]["read"]);
+                    out.push(Item::Used(Used {
+                        input: fresh + n(&tokens["cache"]["write"]) + cached,
+                        output: n(&tokens["output"]) + n(&tokens["reasoning"]),
+                        cached,
+                        requests: 1,
+                    }));
+                }
+            }
             Some("error") => {
                 let error = &event["error"];
                 let text = words(error, &event);
                 let category = error["name"].as_str();
                 let status = error["data"]["statusCode"].as_u64();
                 let mut problem = classify(category, &text);
-                if status == Some(429) {
+                // A 429 is also how a used-up plan is answered, which its words say.
+                if status == Some(402) {
+                    problem = super::items::Problem::Credit;
+                } else if status == Some(429) && problem != super::items::Problem::Credit {
                     problem = super::items::Problem::Limit;
                 } else if status == Some(401) || status == Some(403) {
                     problem = super::items::Problem::SignIn;

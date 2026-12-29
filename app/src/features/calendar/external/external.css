@@ -2,18 +2,9 @@
    calendars in the Show menu, and the Subscribed calendars list in Settings.
    Light and dark follow the theme tokens. */
 
-/* A chip is read-only: it opens details, it does not drag. */
-.kasten-cal-chip.is-event {
-  cursor: pointer;
-
-  &:active {
-    cursor: pointer;
-  }
-}
-
 /* An invitation not yet accepted: an outline instead of a fill. */
 .kasten-cal-chip.is-event.is-tentative {
-  background: transparent;
+  background: var(--color-canvas);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip-fg) 45%, transparent);
 }
 

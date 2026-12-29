@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentHash } from "../workspace/preview/vault-text";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import DiagramHost from "./DiagramHost";
 import { DiagramsHome } from "./DiagramsHome";
 import { setEditorBackend, useDiagramEditor, type EditorInfo } from "./editor";
 import { useDiagramHost } from "./host-store";
@@ -63,67 +64,76 @@ afterEach(() => {
 describe("Diagrams", () => {
   it("offers to draw the first one while there are none", async () => {
     await open(INSTALLED, false);
-    expect(await screen.findByText("No diagrams yet")).toBeTruthy();
+    expect(await screen.findByText(/^No diagrams yet/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Draw your first diagram" })));
     await waitFor(() => expect(useWorkspace.getState().place).toEqual({ view: "plugin:diagrams", path: "library/Untitled-diagram.drawio" }));
     expect((await useDiagrams.getState().list).map((d) => d.title)).toEqual(["Untitled diagram"]);
   });
 
-  it("shows every diagram as a card with its pages and a picture where it has one", async () => {
+  it("shows every diagram as a card with its project, its pages and a picture where it has one", async () => {
     await open();
-    const section = await screen.findByRole("region", { name: "Diagrams" });
-    const login = within(section).getByRole("button", { name: "Open Login flow" });
+    const cards = await screen.findByRole("grid", { name: "Diagrams" });
+    const login = within(cards).getByRole("row", { name: /^Login flow/ });
     expect(login.textContent).toContain("1 page");
-    expect(within(section).getByRole("button", { name: "Open Network" })).toBeTruthy();
-    expect(within(section).getByRole("button", { name: "Open Route" })).toBeTruthy();
-    await waitFor(() => expect(login.querySelector("img")?.getAttribute("src")).toMatch(/^blob:picture-/));
+    expect(within(cards).getByRole("row", { name: /^Network/ })).toBeTruthy();
+    expect(within(cards).getByRole("row", { name: /^Route/ }).textContent).toContain("Summer trip · 1 page");
+    await waitFor(() => expect(login.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/));
     // The picture is only ever an image: never put into the page.
     expect(login.querySelector("svg.kasten-diagram-picture, object, iframe")).toBeNull();
   });
 
   it("narrows by title and by project, and says when nothing matches", async () => {
     await open();
-    await screen.findByRole("button", { name: "Open Network" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a diagram" }), { target: { value: "net" } });
-    expect(screen.queryByRole("button", { name: "Open Login flow" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Network" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a diagram" }), { target: { value: "" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "trip" } });
-    expect(screen.getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Open Route"]);
-    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "\u0000none" } });
-    expect(screen.queryByRole("button", { name: "Open Route" })).toBeNull();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a diagram" }), { target: { value: "zzz" } });
+    await screen.findByRole("row", { name: /^Network/ });
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a diagram" }), { target: { value: "net" } });
+    expect(screen.queryByRole("row", { name: /^Login flow/ })).toBeNull();
+    expect(screen.getByRole("row", { name: /^Network/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a diagram" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Summer trip/ }));
+    expect(screen.getAllByRole("row").map((row) => row.dataset.row)).toEqual(["projects/trip/diagrams/Route.drawio"]);
+    fireEvent.click(screen.getByRole("button", { name: "Project: Summer trip" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Not in a project/ }));
+    expect(screen.queryByRole("row", { name: /^Route/ })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a diagram" }), { target: { value: "zzz" } });
     expect(screen.getByText("No diagram matches.")).toBeTruthy();
   });
 
-  it("opens a diagram in a tab of its own", async () => {
+  it("opens a diagram as every list opens a page: by a click, or by the keys", async () => {
     await open();
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Open Network" })));
+    await act(async () => fireEvent.click(await screen.findByRole("row", { name: /^Network/ })));
     expect(useWorkspace.getState().place).toEqual({ view: "plugin:diagrams", path: "library/Network.drawio" });
+    const cards = screen.getByRole("grid", { name: "Diagrams" });
+    await act(async () => cards.focus());
+    fireEvent.keyDown(cards, { key: "Home" });
+    await act(async () => fireEvent.keyDown(cards, { key: "Enter" }));
+    expect(useWorkspace.getState().place).toEqual({ view: "plugin:diagrams", path: "library/Login-flow.drawio" });
   });
 
   it("remembers the layout", async () => {
     await open();
-    await screen.findByRole("button", { name: "Open Network" });
+    await screen.findByRole("row", { name: /^Network/ });
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     expect(localStorage.getItem("kasten.diagrams.layout")).toBe("list");
-    expect(screen.getByRole("button", { name: "Open Network" }).textContent).toContain("Library");
+    expect(screen.getByRole("row", { name: /^Route/ }).textContent).toContain("Summer trip");
   });
 
   it("renames from a card's menu, the title naming both files", async () => {
     const vault = await open();
+    render(<DiagramHost />);
     fireEvent.click(await screen.findByRole("button", { name: "More for Network" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /Rename/ }));
     const dialog = await screen.findByRole("dialog", { name: "Rename diagram" });
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Office network" } });
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Rename" })));
     await waitFor(async () => expect((await vault.diagrams()).map((d) => d.path)).toContain("library/Office-network.drawio"));
-    expect(await screen.findByRole("button", { name: "Open Office network" })).toBeTruthy();
+    expect(await screen.findByRole("row", { name: /^Office network/ })).toBeTruthy();
     expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Renamed"))).toBe(true);
   });
 
   it("refuses a title that cannot name a file in the dialog", async () => {
     await open();
+    render(<DiagramHost />);
     fireEvent.click(await screen.findByRole("button", { name: "More for Network" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /Rename/ }));
     const dialog = await screen.findByRole("dialog", { name: "Rename diagram" });
@@ -132,10 +142,11 @@ describe("Diagrams", () => {
     expect(within(dialog).getByText(/no \[ \] or \| characters/)).toBeTruthy();
   });
 
-  it("moves to a project and copies, from the same menu", async () => {
+  it("moves to a project and copies, from the same menu, which a right-click opens too", async () => {
     const vault = await open();
-    fireEvent.click(await screen.findByRole("button", { name: "More for Network" }));
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: /Move to Summer trip/ })));
+    fireEvent.contextMenu(await screen.findByRole("row", { name: /^Network/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move to project" }));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Summer trip" })));
     await waitFor(async () => expect((await vault.diagrams()).find((d) => d.title === "Network")?.project).toBe("trip"));
     fireEvent.click(await screen.findByRole("button", { name: "More for Login flow" }));
     await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" })));
@@ -144,7 +155,7 @@ describe("Diagrams", () => {
 
   it("asks for pictures that are missing to be drawn again while the editor is installed", async () => {
     await open();
-    await screen.findByRole("button", { name: "Open Network" });
+    await screen.findByRole("row", { name: /^Network/ });
     await waitFor(() => expect(useDiagramHost.getState().queue.sort()).toEqual(["library/Network.drawio", "projects/trip/diagrams/Route.drawio"]));
   });
 
@@ -162,21 +173,21 @@ describe("Diagrams", () => {
     expect(notice.textContent).toContain("Installing needs the desktop app");
     expect(useDiagramHost.getState().queue).toEqual([]);
     // Diagrams already there are still listed.
-    expect(screen.getByRole("button", { name: "Open Network" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /^Network/ })).toBeTruthy();
   });
 
   it("makes no mention of the editor when it is installed", async () => {
     await open();
-    await screen.findByRole("button", { name: "Open Network" });
+    await screen.findByRole("row", { name: /^Network/ });
     expect(screen.queryByRole("region", { name: "Diagram editor" })).toBeNull();
   });
 
   it("brings in the files dropped on it", async () => {
     const vault = await open(INSTALLED, false);
-    await screen.findByText("No diagrams yet");
+    await screen.findByText(/^No diagrams yet/);
     const file = new File([XML], "Sketch.drawio", { type: "application/octet-stream" });
     await act(async () => {
-      fireEvent.drop(screen.getByRole("heading", { name: "Diagrams" }), { dataTransfer: { files: [file], types: ["Files"] } });
+      fireEvent.drop(screen.getByText(/^No diagrams yet/), { dataTransfer: { files: [file], types: ["Files"] } });
     });
     await waitFor(async () => expect((await vault.diagrams()).map((d) => d.title)).toEqual(["Sketch"]));
   });

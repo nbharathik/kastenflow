@@ -1,6 +1,6 @@
 import { type JSX, type PointerEvent, useRef, useState } from "react";
 
-import { layoutTable } from "../../render/table-layout.ts";
+import { drawnTable } from "../../render/table-fit.ts";
 import type { EditorSession } from "../session/session.ts";
 import { useEditor } from "../useEditor.ts";
 import "./aids.css";
@@ -20,7 +20,7 @@ export function TableEdges({ session, zoom }: { session: EditorSession; zoom: nu
   const only = state.selection.length === 1 ? state.selection[0] : undefined;
   const table = only ? state.deck.slides.find((s) => s.id === state.slideId)?.elements.find((e) => e.id === only) : undefined;
   if (table?.type !== "table" || table.locked || state.editing !== null || table.x == null || table.y == null || table.w == null || table.h == null || table.rotation) return null;
-  const layout = layoutTable(table, table.w, table.h);
+  const layout = drawnTable(state.deck.theme, table, table.w, table.h);
   const wanted = (event: PointerEvent): number => Math.max(NARROWEST, from.current.width + (event.clientX - from.current.x) / zoom);
 
   let edge = 0;

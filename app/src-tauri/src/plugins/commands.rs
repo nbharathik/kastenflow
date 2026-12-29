@@ -1,7 +1,7 @@
 //! The commands the window uses to list plugins, turn them on and off, and
 //! install, cancel and remove a plugin's downloaded payload (progress told as
 //! `plugin-payload` events). Whether a plugin is on is written by kasten-core
-//! (or, for the browser, the app's settings); nothing here writes the vault.
+//! (or, for the browser and the terminal, the app's settings); nothing here writes the vault.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -193,16 +193,23 @@ pub fn plugin_set_enabled(
                 vault.run(|k| k.set_plugin_enabled(&Actor::Human, &id, on, Instant::now()))?;
             // Smart pages off ends the frames of every page they are off for, at once.
             if id == kasten_core::SMART_PLUGIN
-                && !on
                 && let Some(kasten) = vault.kasten()
             {
-                crate::smart::commands::end_disabled_frames(&kasten, &frames);
+                crate::smart::commands::switched_here(&app, &kasten, None, Some(on));
+                if !on {
+                    crate::smart::commands::end_disabled_frames(&kasten, &frames);
+                }
             }
             Ok(changed)
         }
         Scope::Computer => {
             let was = is_on(&app, &info);
-            crate::browser::set_browser_enabled(app, browser, on)?;
+            match id.as_str() {
+                "terminal" => crate::terminal::set_enabled(&app, on)?,
+                _ => {
+                    crate::browser::set_browser_enabled(app, browser, on)?;
+                }
+            }
             Ok(was != on)
         }
     }

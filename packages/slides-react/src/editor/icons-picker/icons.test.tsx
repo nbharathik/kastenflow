@@ -99,6 +99,18 @@ describe("the icon dialog", () => {
     expect(screen.getByText("No icon has that name.")).toBeTruthy();
   });
 
+  it("takes the first icon found with Enter, and goes to the grid with the arrow down", async () => {
+    const kit = await mountDialogs({ dialog: "icons" });
+    const search = screen.getByRole("searchbox", { name: "Search icons" });
+    fireEvent.change(search, { target: { value: "star" } });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getAllByRole("option")[0]);
+    expect(screen.getAllByRole("option")[0]?.getAttribute("aria-label"), "before Play, which is found by start").toBe("Star");
+    const before = kit.session.slide.elements.length;
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(kit.session.slide.elements).toHaveLength(before + 1));
+  });
+
   it("puts the icon picked on the slide in the colour and size chosen, and closes", async () => {
     const kit = await mountDialogs({ dialog: "icons" });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search icons" }), { target: { value: "star" } });

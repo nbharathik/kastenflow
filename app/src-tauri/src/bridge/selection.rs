@@ -10,7 +10,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 use kasten_core::Instant;
 use kasten_core::bridge::{Mailbox, Sharing, Snippet, Tick};
@@ -21,8 +20,6 @@ use crate::closing::MAIN;
 
 /// The event that tells the window to publish its selection, or to stop.
 const WATCH: &str = "kasten://selection-watch";
-/// How often the clock is looked at.
-const EVERY: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Copy, Serialize)]
 struct Watch {
@@ -88,15 +85,17 @@ pub fn selection_watching(app: AppHandle) -> bool {
     share_of(&app).is_some_and(|share| share.sharing.on(Instant::now().millis))
 }
 
-/// The thread that looks at the clock while the app runs.
+/// The thread that looks at the clock while something is shared.
 pub struct Ticker {
     stop: Arc<AtomicBool>,
+    share: Arc<Share>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Ticker {
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.share.sharing.wake();
         let thread = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some(thread) = thread {
             let _ = thread.join();
@@ -105,10 +104,11 @@ impl Ticker {
 }
 
 /// Starts looking at the clock: the file's time is renewed while it is shared,
-/// and the window is told when the sharing lapses.
+/// and the window is told when the sharing lapses. While nothing is shared the
+/// thread sleeps until a client asks.
 pub fn spawn_ticker(app: AppHandle, share: Arc<Share>) -> Option<Ticker> {
     let stop = Arc::new(AtomicBool::new(false));
-    let flag = Arc::clone(&stop);
+    let (flag, shared) = (Arc::clone(&stop), Arc::clone(&share));
     let thread = std::thread::Builder::new()
         .name("kasten-selection".into())
         .spawn(move || {
@@ -116,12 +116,13 @@ pub fn spawn_ticker(app: AppHandle, share: Arc<Share>) -> Option<Ticker> {
                 if share.tick(Instant::now().millis) == Tick::Lapsed {
                     tell(&app, false);
                 }
-                std::thread::sleep(EVERY);
+                share.sharing.rest(Instant::now().millis, &flag);
             }
         })
         .ok()?;
     Some(Ticker {
         stop,
+        share: shared,
         thread: Mutex::new(Some(thread)),
     })
 }

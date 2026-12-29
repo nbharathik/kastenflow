@@ -135,12 +135,12 @@ describe("Slide options", () => {
       const kit = await slides();
       const list = screen.getByRole("listbox", { name: "Layouts" });
       const options = within(list).getAllByRole("option");
-      expect(options).toHaveLength(12);
+      expect(options).toHaveLength(19);
       expect(options.map((o) => o.textContent)).toContain("Two columns");
-      expect(within(list).getByRole("option", { selected: true }).textContent).toBe("Title + body");
+      expect(within(list).getByRole("option", { selected: true }).textContent).toBe("Text");
       // Each is a drawing of where its slots are.
       expect(within(list).getByRole("option", { name: /Two columns/ }).querySelectorAll("rect.ks-wf-text")).toHaveLength(3);
-      expect(within(list).getByRole("option", { name: /Title \+ image/ }).querySelectorAll("rect.ks-wf-image")).toHaveLength(1);
+      expect(within(list).getByRole("option", { name: /Picture right/ }).querySelectorAll("rect.ks-wf-image")).toHaveLength(1);
       expect(within(list).getByRole("option", { name: /Blank/ }).querySelectorAll("rect.ks-wf-text")).toHaveLength(0);
       expect(kit.session.slide.layout).toBe("title-body");
     });
@@ -180,7 +180,7 @@ describe("Slide options", () => {
       await slides();
       const list = screen.getByRole("listbox", { name: "Layouts" });
       const options = within(list).getAllByRole("option");
-      expect(options.filter((o) => o.tabIndex === 0).map((o) => o.textContent)).toEqual(["Title + body"]);
+      expect(options.filter((o) => o.tabIndex === 0).map((o) => o.textContent)).toEqual(["Text"]);
       options[2]?.focus();
       fireEvent.keyDown(options[2] as HTMLElement, { key: "ArrowDown" });
       expect(document.activeElement).toBe(options[3]);
@@ -188,10 +188,10 @@ describe("Slide options", () => {
       fireEvent.keyDown(options[2] as HTMLElement, { key: "ArrowUp" });
       expect(document.activeElement).toBe(options[1]);
       fireEvent.keyDown(options[1] as HTMLElement, { key: "End" });
-      expect(document.activeElement).toBe(options[11]);
-      fireEvent.keyDown(options[11] as HTMLElement, { key: "ArrowDown" });
-      expect(document.activeElement).toBe(options[11]);
-      fireEvent.keyDown(options[11] as HTMLElement, { key: "Home" });
+      expect(document.activeElement).toBe(options[18]);
+      fireEvent.keyDown(options[18] as HTMLElement, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(options[18]);
+      fireEvent.keyDown(options[18] as HTMLElement, { key: "Home" });
       expect(document.activeElement).toBe(options[0]);
     });
 
@@ -262,11 +262,11 @@ describe("Slide options", () => {
       await slides();
       const group = screen.getByRole("listbox", { name: "Theme" });
       const radios = within(group).getAllByRole("option");
-      expect(radios.map((r) => r.textContent)).toEqual(["Light", "Dark", "Serif", "Lecture", "Minimal", "Bold", "Modern", "Academic", "Pitch", "Dark Studio", "Warm Paper"]);
+      expect(radios.map((r) => r.textContent)).toEqual(["Light", "Dark", "Classic", "Classic Dark", "Warm Paper", "Warm Paper Dark", "Academic", "Academic Dark", "Lecture", "Lecture Dark", "Modern", "Modern Dark", "Minimal", "Minimal Dark", "Bold", "Bold Dark", "Report", "Serif", "Pitch", "Dark Studio"]);
       expect(within(group).getByRole("option", { selected: true }).textContent).toBe("Light");
       // Each has a strip of its colours.
       expect(radios.every((r) => r.querySelectorAll(".ks-sp-strip > span").length === 6)).toBe(true);
-      expect((radios[1]?.querySelector(".ks-sp-strip > span") as HTMLElement).style.background).toBe("rgb(15, 17, 21)");
+      expect((radios[1]?.querySelector(".ks-sp-strip > span") as HTMLElement).style.background).toBe("rgb(20, 23, 28)");
     });
 
     it("applies the theme that is clicked", async () => {

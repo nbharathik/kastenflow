@@ -13,9 +13,14 @@ import "../chips.css";
 import "../menus.css";
 import "./ai-panels.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useFoldGlide } from "../../../lib/fold-glide";
+import { useLeaveGhost } from "../../../lib/presence";
+import { useTakesRoom } from "../../../lib/room-glide";
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost, placeOf, returnTo } from "../../../ui/place";
+import { SideEdge } from "../../../ui/SideEdge";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { ChangeSetBar } from "../changes/ChangeSetBar";
@@ -33,6 +38,8 @@ import { LinksContext, linksFor } from "../view/links";
 import { MessageList } from "../view/MessageList";
 import { AdoptFailed } from "../view/AdoptFailed";
 import { WaitingNotice } from "../view/WaitingNotice";
+import { PartBoundary } from "../view/PartBoundary";
+import { SessionBar } from "../view/SessionBar";
 import { WriteMenu } from "../view/WriteMenu";
 import { addBlockContext, freshThreadOfPage, newThreadOfPage, noteOfPanel, retryPageThread, threadOfPage, type Resolved } from "./page-thread";
 import { closeAiPanel, usePanels, type PanelEntry } from "./state";
@@ -80,6 +87,24 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
   const composer = useRef<ComposerHandle>(null);
   const section = useRef<HTMLElement>(null);
   const asked = useRef(0);
+  // Closed, it gives the keyboard back to where it was before the panel took it.
+  useEffect(() => {
+    const from = placeOf(document.activeElement);
+    return () => void requestAnimationFrame(() => focusIsLost() && returnTo(from));
+  }, []);
+  // An answer that no longer fits can ask its question in a new chat of this page, shown here.
+  const links = useMemo(
+    () => ({
+      ...LINKS,
+      newChat: async (from: string) => {
+        const next = await newThreadOfPage(entry, from);
+        setResolved(next);
+        return next;
+      },
+    }),
+    // The page is all it reads of the panel.
+    [entry.key, entry.path],
+  );
   const folded = entry.collapsed;
 
   // The page's thread: the one this window has, or the chat kept for it from an earlier run.
@@ -119,6 +144,8 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
     return () => cancelAnimationFrame(frame);
   }, [entry.again]);
 
+  // The panels under this one slide.
+  useFoldGlide(section, !folded);
   // While the panel shows the thread, what it finished or stopped for is seen. Esc stops the answer that runs here.
   useViewing(folded ? null : id);
   useStopWithEscape(id ?? "", section);
@@ -177,9 +204,14 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
         ) : (
           thread && (
             <>
-              <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              <LinksContext.Provider value={links}>
+                <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} thread={thread.id} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              </LinksContext.Provider>
               <div className="kasten-chat-foot">
                 <WaitingNotice thread={thread} />
+                <PartBoundary of={thread} name="undo bar">
+                  <SessionBar thread={thread} />
+                </PartBoundary>
                 <ChangeSetBar thread={thread} />
                 <Composer key={thread.id} ref={composer} id={thread.id} page={note ?? null} autoFocus ask="Ask about this page…" showFollow={false} />
               </div>
@@ -197,11 +229,23 @@ export default function AiPanels() {
   if (list.length === 0) return null;
   return (
     <LinksContext.Provider value={LINKS}>
-      <aside className="kasten-ai-panels" aria-label="AI panels">
+      <Column list={list} />
+    </LinksContext.Provider>
+  );
+}
+
+function Column({ list }: { list: PanelEntry[] }) {
+  const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
+  return (
+    <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
+      <div className="kasten-ai-panels-list">
         {list.map((entry) => (
           <AiPanel key={entry.key} entry={entry} />
         ))}
-      </aside>
-    </LinksContext.Provider>
+      </div>
+      <SideEdge of="ai-panels" label="Resize the AI panels" edge="left" min={280} max={720} rest={360} />
+    </aside>
   );
 }

@@ -17,6 +17,11 @@ describe("window title", () => {
     expect(titleFor({ view: "page", path: "library/gone.md" }, notes, boards)).toBe("KastenFlow");
   });
 
+  it("names a file whose plugin is off by the file, and the plugin's view by the plugin", () => {
+    expect(titleFor({ view: "plugin:latex", path: "library/latex/my-thesis.tex" }, notes, boards)).toBe("my thesis · KastenFlow");
+    expect(titleFor({ view: "plugin:latex" }, notes, boards)).toBe("LaTeX · KastenFlow");
+  });
+
   it("names an open deck or diagram by its own title, and the other views by their names", () => {
     const files = [
       { path: "library/talk.deck", title: "Q3 talk" },
@@ -25,7 +30,7 @@ describe("window title", () => {
     expect(titleFor({ view: "slides", path: "library/talk.deck" }, notes, boards, files)).toBe("Q3 talk · KastenFlow");
     expect(titleFor({ view: "plugin:diagrams", path: "library/flow.drawio" }, notes, boards, files)).toBe("Login flow · KastenFlow");
     expect(titleFor({ view: "slides" }, notes, boards, files)).toBe("Slides · KastenFlow");
-    for (const [view, name] of [["highlights", "Highlights"], ["tags", "Tag Database"], ["graph", "Graph"]] as const) {
+    for (const [view, name] of [["highlights", "Highlights"], ["tags", "Tags"], ["graph", "Graph"]] as const) {
       expect(titleFor({ view }, notes, boards, files)).toBe(`${name} · KastenFlow`);
     }
   });

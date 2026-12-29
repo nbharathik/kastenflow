@@ -39,10 +39,11 @@ describe("the View menu", () => {
     expect(ui.state.view).toBe("grid");
 
     click(bar("View"));
-    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("true");
+    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(row(/^Speaker notes/));
-    expect(ui.state.notesOpen).toBe(false);
+    expect(ui.state.notesOpen).toBe(true);
     click(bar("View"));
+    fireEvent.click(row(/^Rulers & guides/));
     fireEvent.click(row(/^Snap to guides/));
     expect(ui.state.snap).toBe(false);
     click(bar("View"));
@@ -56,11 +57,12 @@ describe("the View menu", () => {
   it("presents when the host can", async () => {
     const { ui } = await setup();
     click(bar("View"));
-    expect(isDisabled(row(/^Present from beginning/))).toBe(true);
+    expect(isDisabled(row(/^Present$/))).toBe(true);
     fireEvent.keyDown(document.body, { key: "Escape" });
     const present = vi.fn();
     ui.actions = { present };
     click(bar("View"));
+    fireEvent.click(row(/^Present$/));
     fireEvent.click(row(/^Present from beginning/));
     expect(present).toHaveBeenCalledWith("start");
   });
@@ -91,6 +93,7 @@ describe("the Insert menu", () => {
       "Smart parts",
       "Insert gallery…",
       "New slide",
+      "Slides from another deck…",
     ]);
     fireEvent.click(row(/^Smart parts/));
     // Each item says what it makes.
@@ -224,7 +227,7 @@ describe("the Slide menu", () => {
   it("adds, duplicates, hides and moves slides", async () => {
     const { session, ui } = await setup();
     click(bar("Slide"));
-    fireEvent.click(row(/^New slide/));
+    fireEvent.click(row(/^New slide(?!s)/));
     expect(session.deck.slides).toHaveLength(2);
     click(bar("Slide"));
     fireEvent.click(row(/^Duplicate slide/));

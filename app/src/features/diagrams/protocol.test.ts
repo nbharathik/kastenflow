@@ -25,6 +25,8 @@ describe("messages from the editor", () => {
     expect(parseEvent('{"event":"save","xml":"<a/>"}')).toEqual({ event: "save", xml: "<a/>", exit: false });
     expect(parseEvent('{"event":"exit","modified":true}')).toEqual({ event: "exit", modified: true });
     expect(parseEvent('{"event":"export","format":"xmlsvg","data":"data:image/svg+xml;base64,AAAA","xml":"<a/>"}')).toEqual({ event: "export", format: "xmlsvg", data: "data:image/svg+xml;base64,AAAA", xml: "<a/>" });
+    // The editor sends the message it answers back with its answer.
+    expect(parseEvent('{"event":"export","format":"svg","data":"data:,x","xml":null,"message":{"action":"export","asked":7}}')).toEqual({ event: "export", format: "svg", data: "data:,x", xml: null, asked: 7 });
     expect(parseEvent('{"event":"openLink","href":"https://example.com","target":"_blank","allowOpener":true}')).toEqual({ event: "openLink", href: "https://example.com", target: "_blank" });
     expect(parseEvent('{"event":"status","message":"Saved","modified":false}')).toEqual({ event: "status", message: "Saved", modified: false });
     expect(parseEvent('{"event":"template","xml":"<a/>","name":"Flow","blank":false}')).toEqual({ event: "template", xml: "<a/>", name: "Flow" });

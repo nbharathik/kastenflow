@@ -19,7 +19,7 @@ export async function paperFromPdf(path: string): Promise<void> {
     const bytes = await client.readSource(path);
     // pdf.js and its reading load only now.
     const [{ openPdf }, { draftFromPdf, readPdfFacts }] = await Promise.all([import("./pdf/load"), import("./pdf-metadata")]);
-    const doc = await openPdf(bytes);
+    const doc = await openPdf(bytes, { path });
     try {
       const facts = await readPdfFacts(doc);
       openAddPaper({ draft: draftFromPdf(path, sourceTitle(useSources.getState().list, path), facts) });
@@ -27,7 +27,7 @@ export async function paperFromPdf(path: string): Promise<void> {
       void doc.loadingTask.destroy();
     }
   } catch (err) {
-    toast(`The PDF could not be read for its details: ${message(err)}. Add the paper by hand from References.`);
+    toast(`The PDF could not be read for its details: ${message(err)}. Add the paper by hand from References.`, "failed");
   }
 }
 

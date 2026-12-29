@@ -2,11 +2,11 @@
 // engine/tag_lists.rs do them: one list in a tag's YAML is replaced and
 // every other byte of the file stays.
 
-import { writeFlow } from "../../../lib/flow-yaml";
+import { readFlow, writeFlow } from "../../../lib/flow-yaml";
+import type { PropDef, TagViewKind } from "../../../lib/vault/types";
+import { VIEW_KINDS } from "../../../lib/vault/unshown-views";
 
 const KINDS = ["text", "number", "select", "multi_select", "date", "checkbox", "url", "relation", "formula"];
-// As kasten-core's VIEW_KINDS (engine/tag_lists.rs).
-const VIEW_KINDS = ["table", "kanban", "list", "calendar", "gallery", "timeline"];
 
 /** A byte-order mark, which may begin a file's first line. */
 const BOM = String.fromCharCode(0xfeff);
@@ -93,14 +93,32 @@ export function checkViews(tag: string, views: readonly unknown[], properties: r
     const name = textOf(view, "name");
     if (!name) throw bad("each view needs a name");
     const kind = typeof view.type === "string" ? view.type : "";
-    if (!VIEW_KINDS.includes(kind)) throw bad(`“${name}” has an unknown type “${kind}”`);
+    if (!VIEW_KINDS.includes(kind as TagViewKind)) throw bad(`“${name}” has an unknown type “${kind}”`);
     if (names.includes(name.toLowerCase())) throw bad(`two views are called “${name}”`);
     names.push(name.toLowerCase());
     if (kind === "timeline") {
       const why = timelineProblem(view, name, (key) => properties.find((p) => p.key === key)?.type);
       if (why) throw bad(why);
     }
+    if (kind === "chart") {
+      const why = chartProblem(view, name, (key) => properties.find((p) => p.key === key)?.type);
+      if (why) throw bad(why);
+    }
   }
+}
+
+/** What is wrong with a chart's settings, as kasten-core's tags/chart.rs says it, or null. */
+function chartProblem(view: Record<string, unknown>, name: string, kindOf: (key: string) => string | undefined): string | null {
+  const built = ["created", "updated", "project", "type", "tags"];
+  for (const [key, verb] of [["group_by", "groups"], ["color_by", "colours"]] as const) {
+    const property = textOf(view, key);
+    if (property && !kindOf(property) && !built.includes(property)) return `The chart “${name}” ${verb} by “${property}”, which is not a property of this tag`;
+  }
+  const value = textOf(view, "value");
+  if (!value) return view.measure !== undefined && view.measure !== "count" ? `The chart “${name}” needs a value: the number property its ${String(view.measure)} is taken of` : null;
+  const kind = kindOf(value);
+  if (kind === undefined) return `The chart “${name}” measures “${value}”, which is not a property of this tag`;
+  return kind === "number" || kind === "formula" ? null : `The chart “${name}” measures “${value}”, which is a ${kind.replace("_", " ")} property; a value must be a number`;
 }
 
 const DATE_KINDS = ["date", "formula"];
@@ -146,6 +164,23 @@ export function checkProperties(tag: string, properties: readonly unknown[]): vo
     if (keys.includes(key)) throw bad(`two properties are called “${key}”`);
     keys.push(key);
   }
+}
+
+/** The properties to write, each with what its line in the file says besides: another tool's keys stay, as in the core. */
+export function withTheirKeys(yaml: string, properties: readonly PropDef[]): Record<string, unknown>[] {
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((line) => isKeyLine(line, "properties"));
+  const known = new Map<unknown, Record<string, unknown>>();
+  for (const line of at < 0 ? [] : lines.slice(at + 1)) {
+    const item = /^\s*-\s+(.*)$/.exec(line);
+    if (!item) break;
+    const old = readFlow(item[1]!);
+    if (isMap(old)) known.set(old.key, old);
+  }
+  return properties.map((prop) => {
+    const { key: _key, type: _type, options: _options, formula: _formula, ...theirs } = known.get(prop.key) ?? {};
+    return { ...prop, ...theirs };
+  });
 }
 
 /** A new tag file's first line. */

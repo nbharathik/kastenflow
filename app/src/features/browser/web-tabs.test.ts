@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tabFace } from "../../shell/TabStrip";
+import { tabFace } from "../../shell/tab-face";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { currentTab, initialLayout, opensOwnTab, openTab, samePlace, setWebUrl, split, type Layout, type Place } from "../workspace/tabs";
+import { openVaultWindow } from "../workspace/vault-window";
 import { setBrowserBackend } from "./backend";
 import { openInBrowserTab } from "./open";
 import { useWebTitles, webTitle } from "./titles";
@@ -53,11 +54,12 @@ describe("a web place in the tabs", () => {
   });
 
   it("is kept by the workspace store and saved with the layout", () => {
+    openVaultWindow("/notes");
     show(openTab(initialLayout({ view: "home" }), web("https://a.example/")));
     const id = useWorkspace.getState().layout.panes[0]!.active;
     useWorkspace.getState().setWebUrl(id, "https://a.example/two");
     expect(useWorkspace.getState().place).toEqual(web("https://a.example/two"));
-    expect(JSON.parse(localStorage.getItem("kasten.layout")!).layout.panes[0].tabs.at(-1).place.url).toBe("https://a.example/two");
+    expect(JSON.parse(localStorage.getItem("kasten.window:/notes")!).layout.panes[0].tabs.at(-1).place.url).toBe("https://a.example/two");
     expect(urlOf(id)).toBe("https://a.example/two");
     expect(webTabIds().has(id)).toBe(true);
     expect(urlOf("nope")).toBeUndefined();
@@ -105,11 +107,21 @@ describe("what a page does", () => {
     expect(useWebTabs.getState().tabs[id]).toEqual({ loading: false, live: false });
   });
 
+  it("opens a link that wants a window in a new tab beside its own, and leaves other browser tabs alone", async () => {
+    const base = split(openTab(initialLayout({ view: "home" }), web("https://a.example/")), web("https://right.example/"));
+    show(base);
+    const id = base.panes[0]!.active;
+    handleEvent({ id, kind: "new-tab", url: "https://b.example/" });
+    await vi.waitFor(() => expect(useWorkspace.getState().place.url).toBe("https://b.example/"));
+    const { panes } = useWorkspace.getState().layout;
+    expect(panes.map((p) => p.tabs.map((t) => t.place.url))).toEqual([[undefined, "https://a.example/", "https://b.example/"], ["https://right.example/"]]);
+  });
+
   it("offers the system's browser for a download it refused", () => {
     const toast = vi.spyOn(useWorkspace.getState(), "toast");
     handleEvent({ id: "t1", kind: "download", url: "https://a.example/file.zip" });
     expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast.mock.calls[0]![1]!.label).toBe("Open in your browser");
+    expect(toast.mock.calls[0]![1]).toMatchObject({ label: "Open in your browser" });
   });
 });
 

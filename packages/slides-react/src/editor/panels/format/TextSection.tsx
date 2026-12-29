@@ -1,6 +1,7 @@
 import type { Align, ListKind, TextFit, VAlign } from "@kasten-slides/wasm";
 
 import { textExtras, textFormat } from "../../commands/index.ts";
+import { BulletsButton } from "../../text-ui/BulletsButton.tsx";
 import { IndentFields } from "../../text-ui/SpacingButton.tsx";
 import { useTextView } from "../../toolbar/useTextView.ts";
 import { IconButton } from "../../ui/Button.tsx";
@@ -10,6 +11,7 @@ import { useUiState } from "../../useUi.ts";
 import { Cluster, Row, SelectField, ShortNumber, TriToggle } from "./controls.tsx";
 import { PanelSection } from "./PanelSection.tsx";
 import { TextColumns } from "./TextColumns.tsx";
+import { TextLook } from "./TextLook.tsx";
 import { SIDES, insetsOf, textFacts, withList, withParagraphs } from "./text-facts.ts";
 import type { SectionProps } from "./types.ts";
 import type { Mixed } from "./values.ts";
@@ -64,6 +66,7 @@ export function TextSection({ session, ui, elements, theme }: SectionProps) {
 
   return (
     <PanelSection id="text" title="Text">
+      <TextLook view={view} ui={ui} />
       <Row label="Align">
         <Segmented<Align>
           label="Text alignment"
@@ -96,6 +99,7 @@ export function TextSection({ session, ui, elements, theme }: SectionProps) {
             ]}
             onPick={(picked) => setList(picked === "none" ? null : picked)}
           />
+          <BulletsButton view={view} />
           <Cluster label="Indent" end>
             <IconButton icon="list-indent-decrease" label="Decrease indent" onClick={() => textFormat.indent(context, -1)} />
             <IconButton icon="list-indent-increase" label="Increase indent" onClick={() => textFormat.indent(context, 1)} />

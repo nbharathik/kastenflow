@@ -4,10 +4,10 @@
 
 export const NAMES = {
   backup: {
-    /** The status bar's item: its accessible name starts with this and ends with how fresh the backup is. */
-    statusBar: "Backup:",
-    statusPopover: "Backup status",
-    setUp: "Set up backup",
+    /** The status bar's item: its accessible name starts with this and ends with how the sync stands. */
+    statusBar: "Sync:",
+    statusPopover: "Sync status",
+    setUp: "Set up sync",
     github: "GitHub (recommended)",
     signInCode: "Sign-in code",
     openGitHubAgain: "Open GitHub again",
@@ -16,10 +16,10 @@ export const NAMES = {
     progress: "Backing up",
     next: "Next",
     done: "Done",
-    backUpNow: "Back up now",
+    syncNow: "Sync now",
     getLatest: "Get latest",
-    settingsButton: "Backup settings",
-    settingsSignIn: "Sign in with GitHub",
+    settingsButton: "Sync settings",
+    settingsSetUp: "Set up GitHub sync",
     settingsSignOut: "Sign out",
   },
   chat: {

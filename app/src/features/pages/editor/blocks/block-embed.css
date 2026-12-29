@@ -1,0 +1,39 @@
+/* One block of another page, shown in place (`![[Page#^name]]`): it reads as
+   part of the page it is on, with a thin line beside it and, while it is
+   pointed at or holds the focus, the way to where it stands. */
+
+.kasten-page-editor .kasten-embed.is-one-block {
+  position: relative;
+  overflow: visible;
+  border: 0;
+  border-left: 2px solid var(--notion-line);
+  border-radius: 0;
+  cursor: default;
+
+  &:hover {
+    box-shadow: none;
+  }
+
+  & .kasten-embed-body {
+    max-height: none;
+    padding: 0 32px 0 12px;
+    font-size: 1em;
+
+    & > :first-child {
+      margin-top: 0;
+    }
+
+    & > :last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  & .kasten-embed-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+  }
+}

@@ -9,16 +9,18 @@ KastenFlow, in the `slides dev` page and in tests.
 
 ```
 SlidesEditor (SlidesEditor.tsx)         makes an EditorSession and an EditorUi, lays out the regions
-├─ TitleBar     titlebar/               one slim row: name and star, saving status, the menus (MenuBar, or one Menu button when narrow),
-│                                       the command palette button (Ctrl+Shift+P), the count of lint problems, the assistant, full screen and Slideshow
-├─ Toolbar      toolbar/                one row of groups that follows the selection, with a "more" menu for what does not fit
+├─ TitleBar     titlebar/               one row: Back, name, star and saving mark, the menus (MenuBar, or one Menu button when narrow),
+│                                       the search over them, and at the right the assistant, the exports and Present
+├─ Toolbar      toolbar/                one row in words of what can be put on the slide, and the slide's layout, theme and ideas; the same
+│                                       whatever is selected, unless "Formatting in the toolbar" (View) is on, when it follows the selection
 ├─ Filmstrip    filmstrip/              thumbnails, reorder, sections
 ├─ Gallery      gallery/                the images drawer: search, filters, drag onto the slide, where each is used
 ├─ SlideCanvas  canvas/                 the slide, selection, handles, guides, the text editor
-├─ NotesPane    notes/                  speaker notes, folded by the strip over them
+├─ NotesPane    notes/                  speaker notes: one line with their first words, which opens into the editor
 ├─ OutlineView  outline/   GridView grid/    the other two views
-├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs:
-│                                       format options, themes and layouts, transitions, steps, the assistant
+├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs, named in registry.tsx:
+│                                       format options, themes and layouts, transitions, steps, comments …
+├─ RightDock    dock/                   the assistant and the deck notes, which take turns with the panel in the same place
 ├─ Dialogs      dialogs/                find and replace, layouts, theme, background, shortcuts …
 └─ ContextMenus menus/                  right-click menus
 ```
@@ -30,6 +32,17 @@ What the bars and panels need that is not the deck's and not the window's: `Chro
 side panel's width, which sections of the format options are folded and which part of the command palette is asked for; every choice about
 taste is kept in the browser (`storage.ts`, always in a try/catch). `recents.ts` keeps the fonts and colours used lately,
 `overflow.ts` decides which groups of the toolbar go into the more menu, `scrub.ts` is the arithmetic of dragging across a number.
+
+### Little room (`chrome/room.ts`)
+
+`roomFor` says what makes way for the slide in an editor of a size: the notes fold in a low one, the filmstrip gets slim and then folds in a
+narrow one, and at last the panel lies over the slide. It is `ui.state.room`, beside what the person switched on (`notesOpen`,
+`filmstripOpen`), so everything comes back with the room. `toggleNotes` and `toggleFilmstrip` open a part that made way, and it stays then.
+
+### See it as (`see-as/`)
+
+A look laid over the slide on the stage (a colour matrix, a pale projector, the small size of the back row), kept with the window and never
+in the deck. It ends with the editor.
 
 ### The toolbar (`toolbar/`)
 
@@ -80,7 +93,8 @@ Every region is a component taking `{ session, ui }` and nothing else.
 * `session.core` is the WebAssembly engine, for the commands in `session/` only.
 
 Everything that changes the deck is one engine operation, so it is one step of undo. A view never
-edits the deck itself. The one exception to "one operation, one step" is a text box made just now: the first words typed
+edits the deck itself. The deck's file changed from outside (an assistant, a sync) is one step too, with the steps before it kept (`receive`,
+`DeckEngine.takeIn`); with changes that are not saved the two stand side by side as a conflict. The one exception to "one operation, one step" is a text box made just now: the first words typed
 into it are applied with `applyIntoLast`, which keeps them in the step that made the box, so one undo takes both back.
 
 ### `EditorUi` (`ui-state.ts`) — the window
@@ -254,7 +268,8 @@ The nine composite kinds (code, formula, conversation, token probabilities, card
 label, embedded page, video) are made, seen and edited here:
 
 * `composite-kinds.ts` names them and says how each starts (`newComposite`); `insert-composite.ts` puts one on the
-  shown slide, in the largest free place (`placement.ts`), selected, as one step of undo. Every way in (the Insert
+  shown slide, where `placement.ts` says (the picked empty slot, the first empty slot that suits, else the free place in
+  line with the title), selected, as one step of undo. Every way in (the Insert
   menu, the palette, the address dialogs) comes through `insertComposite`.
 * `commands/composites.ts`: `insert.<kind>` for each kind, `insert.palette` (Ctrl+/, or `/` when the slide has the
   keys; it opens the command palette on what to insert; `view.palette`, Ctrl+Shift+P, opens all of it) and `arrange.ungroup-composite` ("Ungroup to shapes", which runs the `expand_composite` operation; not offered
@@ -271,6 +286,21 @@ label, embedded page, video) are made, seen and edited here:
 * Formulas are drawn by KaTeX (`render/elements/MathView.tsx`). For PowerPoint they are turned into pictures in the
   browser (`export/math-png.ts`, on `export/raster.ts`, which turns any markup into a PNG).
 
+### Tools that help with a slide
+
+Each has a folder of its own with its commands (`tools/commands.ts` puts them in the list). What one draws over the slide goes through
+`tools/CanvasTools.tsx`: beside the handles, never in the slide. Nothing here changes the deck by itself, and each change is one step of undo.
+
+* `reuse/`: slides of the host's other decks, found by their words and added in this deck's look or as they were. A slide keeps where it
+  came from (`origin`).
+* `from-page/`: blocks dragged from a page of the host become elements in the deck's look. They remember the page (a `source` of kind
+  `block`); Compare with page shows old and new before anything changes.
+* `try-look/`: a theme, colours, a layout or an idea shown on the slide while it is pointed at or reached with the arrows. It is worked out
+  on a scratch engine and drawn by the canvas in place of the slide; `useTryLook` gives any list of choices what it needs.
+* `chart-sheet/`: a chart's numbers beside it, and charts that take them from a table or a tag (a `source` of kind `table`).
+* `tidy/` puts what is picked into a straight row, column or grid. `match/` lists every font, size and colour that is not the deck's own.
+* `grow/`: one more item, or one less, in an agenda, a timeline, steps, a team or cards.
+
 ### The images drawer (`gallery/`)
 
 `ui.toggleGallery()` opens it beside the filmstrip (Insert, "Image from the gallery…"). It lists `host.images()` and, when
@@ -278,8 +308,8 @@ the host has them, uses `thumbnailUrl` (small copies), `imageUsage` (where each 
 (tags, caption, citation key), `watchImages` and `openPath`; every one of them is optional. The open deck's own use of an
 image is read from the deck being edited (`usesInDeck`), not from the saved file. An image dragged out of a tile carries
 `IMAGE_MIME`; the slide's page takes it with `useImageDrops` (over an empty image slot it fills it, cropped to cover;
-elsewhere it lands where it is let go). A double click, Enter or "Add to slide" puts it in the largest free place
-(`spotFor` in `place.ts`, on top of `placement.ts`). Files pasted or dropped on the drawer go to `host.addImage` as
+elsewhere it lands where it is let go). A double click, Enter or "Add to slide" puts it where `placement.ts` says, and
+several at once go side by side (`insertPictures` in `pictures.ts`). Files pasted or dropped on the drawer go to `host.addImage` as
 `pasted` or `file`; the same bytes give the same image. Each way of placing an image then calls `citeImage`
 (`citations/cite-image.ts`), so a figure that has a citation key puts its paper in the slide's footer citation: a second
 step of undo, and none when the slide already cites the key.

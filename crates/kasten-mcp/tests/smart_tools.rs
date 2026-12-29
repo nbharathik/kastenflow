@@ -1,6 +1,6 @@
 //! The smart page tools: make a page with its code, read it with hashes and the
 //! errors it reported, change files against a hash, take one out, check the
-//! files, and be told where a picture cannot be drawn. Writes go through the
+//! files (a picture is in `smart_render.rs`). Writes go through the
 //! same rules as every agent write: a locked page is refused, Review holds the
 //! change, a file changed since it was read is never written over.
 
@@ -1041,40 +1041,6 @@ fn smart_check_says_when_there_is_no_folder_or_no_index_or_no_manifest() {
 }
 
 #[test]
-fn smart_render_says_it_cannot_draw_here_and_never_fails_for_it() {
-    let (_v, k, s) = open();
-    let page = page(&k, &s);
-    let told = call(&k, &s, "smart_render", json!({"page": page})).unwrap();
-    assert_eq!(told["drawn"], json!(false));
-    let why = told["reason"].as_str().unwrap();
-    assert!(
-        why.contains("cannot draw a smart page") && why.contains("smart_check"),
-        "{why}"
-    );
-    // Named views are looked up first.
-    let view = call(
-        &k,
-        &s,
-        "smart_render",
-        json!({"page": page, "view": "nope"}),
-    )
-    .unwrap_err();
-    assert!(
-        view.contains("no named views") || view.contains("no view called"),
-        "{view}"
-    );
-    assert!(
-        call(
-            &k,
-            &s,
-            "smart_render",
-            json!({"page": "Welcome to KastenFlow"})
-        )
-        .is_err()
-    );
-}
-
-#[test]
 fn a_batch_cannot_carry_a_smart_page_tool() {
     let (v, k, s) = open();
     let told = call(
@@ -1085,4 +1051,93 @@ fn a_batch_cannot_carry_a_smart_page_tool() {
     );
     assert!(told.is_err(), "{told:?}");
     assert!(!v.0.join("library/x.md").exists());
+}
+
+/// `into` and `after` over the tools: one change that makes the page and shows it.
+#[test]
+fn a_new_page_is_shown_in_another_page_by_the_same_change() {
+    let (v, k, s) = open();
+    let args = |title: &str, into: &str, after: Value| json!({"title": title, "files": files(), "into": into, "after": after});
+    let home = v.0.join("library/plan.md");
+    let before =
+        "---\ntitle: Plan\nodd: 'x'   # kept\n---\n# Plan\n\nFirst.\n\n## Dates\n\nLast.\n";
+    fs::write(&home, before).unwrap();
+    k.commit_external().unwrap();
+    let made = call(
+        &k,
+        &s,
+        "smart_create",
+        args("Deadlines", "Plan", json!("Dates")),
+    )
+    .unwrap();
+    assert_eq!(made["status"], json!("done"), "{made}");
+    assert_eq!(made["result"]["into"], json!("library/plan.md"));
+    let now = fs::read_to_string(&home).unwrap();
+    assert_eq!(
+        now,
+        before.replace("## Dates\n", "## Dates\n\n![[Deadlines]]\n")
+    );
+    // A place that is not there: nothing at all is made.
+    let err = call(
+        &k,
+        &s,
+        "smart_create",
+        args("Other", "Plan", json!("Nowhere")),
+    )
+    .unwrap_err();
+    assert!(err.contains("Nowhere"), "{err}");
+    assert_eq!(fs::read_to_string(&home).unwrap(), now);
+    assert!(!v.0.join("library/other.md").exists());
+    let err = call(
+        &k,
+        &s,
+        "smart_create",
+        args("Other", "No such page", Value::Null),
+    )
+    .unwrap_err();
+    assert!(err.contains("No such page"), "{err}");
+}
+
+#[test]
+fn settings_are_made_read_with_their_values_and_checked_against_the_code() {
+    let (v, k, s) = open();
+    let index = INDEX
+        .replace("<h1>", "<h1 data-setting=\"title\">")
+        .replace("<body>", "<body style=\"color: var(--setting-tone)\">");
+    let made = call(
+        &k,
+        &s,
+        "smart_create",
+        json!({"title": "Goals", "files": [
+            {"path": "index.html", "content": index},
+            {"path": "app.js", "content": "kasten.setting('goal', 3);\nkasten.setting('gaol');\n"},
+        ], "settings": [
+            {"key": "title", "label": "Title", "type": "text", "default": "Goals"},
+            {"key": "goal", "label": "Goal", "type": "number", "default": 3, "min": 1},
+            {"key": "tone", "label": "Tone", "type": "color"},
+            {"key": "when", "label": "When", "type": "moon"},
+        ]}),
+    )
+    .unwrap();
+    let page = made["result"]["page"].as_str().unwrap().to_owned();
+    fs::create_dir_all(v.0.join(dir_of(&page)).join("data")).unwrap();
+    let values = v.0.join(dir_of(&page)).join("data/settings.json");
+    fs::write(&values, "{\"goal\": 0, \"title\": \"Mine\"}").unwrap();
+    let settings = read(&k, &s, &page)["settings"].clone();
+    assert_eq!(settings[0]["value"], json!("Mine"));
+    assert_eq!(settings[1]["value"], json!(3), "0 is below the least");
+    let found = findings(&k, &s, &page);
+    assert!(has(&found, "warning", "app.js", "“gaol”"), "{found:?}");
+    assert!(has(&found, "warning", "smart.yaml", "“moon”"), "{found:?}");
+    assert!(
+        has(&found, "warning", "data/settings.json", "“goal”"),
+        "{found:?}"
+    );
+    assert_eq!(found.iter().filter(|f| f["file"] == "app.js").count(), 1);
+    fs::write(&values, "[").unwrap();
+    let found = findings(&k, &s, &page);
+    assert!(
+        has(&found, "error", "data/settings.json", "not a JSON object"),
+        "{found:?}"
+    );
 }

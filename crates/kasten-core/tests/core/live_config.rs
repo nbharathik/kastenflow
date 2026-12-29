@@ -111,7 +111,7 @@ fn a_second_engine_on_the_same_vault_sees_what_the_first_saved() {
 }
 
 #[test]
-fn a_removed_config_file_means_the_defaults_again() {
+fn a_removed_config_file_keeps_the_settings_and_says_so() {
     let (t, k) = open();
     let root = t.vault.root();
     sleep(PAUSE);
@@ -123,11 +123,58 @@ fn a_removed_config_file_means_the_defaults_again() {
     assert_eq!(k.config().guardrails.max_trash_per_session, 3);
     fs::remove_file(root.join(".kasten/config.yaml")).unwrap();
     sleep(PAUSE);
-    // The first look at a vanished file keeps what was in force; the next one
-    // finds it still gone.
+    // The first look at a vanished file waits; the next one finds it still gone.
     assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    assert!(k.notices().is_empty());
+    sleep(PAUSE);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    let notice = k.notices().pop().unwrap();
+    assert!(notice.contains("is gone"), "{notice}");
+
+    // A change in the app writes all of them again.
+    k.update_config(|c| {
+        c.journal_template = Some("daily".into());
+        Ok(())
+    })
+    .unwrap();
+    let text = fs::read_to_string(root.join(".kasten/config.yaml")).unwrap();
+    assert!(text.contains("max_trash_per_session: 3"), "{text}");
+    assert!(k.notices().is_empty());
+}
+
+#[test]
+fn a_file_with_only_a_comment_is_the_usual_settings() {
+    let (t, k) = open();
+    let root = t.vault.root();
+    sleep(PAUSE);
+    write(root, "guardrails:\n  max_trash_per_session: 3\n");
+    sleep(PAUSE);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    write(root, "# the usual ones\n");
     sleep(PAUSE);
     assert_eq!(k.config().guardrails.max_trash_per_session, 5);
+    assert!(k.notices().is_empty());
+}
+
+#[test]
+fn a_vault_without_its_config_file_opens_with_the_settings_from_before() {
+    let (t, k) = open();
+    let root = t.vault.root();
+    sleep(PAUSE);
+    write(
+        root,
+        "name: Gone\nguardrails:\n  max_trash_per_session: 3\n",
+    );
+    sleep(PAUSE);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    fs::remove_file(root.join(".kasten/config.yaml")).unwrap();
+    let k = Kasten::open(root).unwrap();
+    assert_eq!(k.config().guardrails.max_trash_per_session, 3);
+    // The file can be written again as it was.
+    k.write_settings_again().unwrap();
+    assert!(k.notices().is_empty());
+    let saved = kasten_core::config::Config::load(root).unwrap();
+    assert_eq!(saved.guardrails.max_trash_per_session, 3);
 }
 
 #[test]
@@ -154,12 +201,14 @@ fn a_file_an_editor_truncated_and_is_about_to_write_does_not_read_as_defaults() 
     sleep(PAUSE);
     assert_eq!(k.config().guardrails.max_trash_per_session, 2);
 
-    // A file that stays empty for a second look is defaults.
+    // One that stays empty for a second look was cut short: the limit stays.
     write(root, "");
     sleep(PAUSE);
     assert_eq!(k.config().guardrails.max_trash_per_session, 2);
     sleep(PAUSE);
-    assert_eq!(k.config().guardrails.max_trash_per_session, 5);
+    assert_eq!(k.config().guardrails.max_trash_per_session, 2);
+    let notice = k.notices().pop().unwrap();
+    assert!(notice.contains("is empty"), "{notice}");
 }
 
 #[test]

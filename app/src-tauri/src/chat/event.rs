@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::budget::PauseReason;
 use super::errors::FailKind;
+use super::model::Used;
 use super::plan::PlanItem;
 
 /// The events kept per chat for `chat_state`.
@@ -50,6 +51,9 @@ pub enum EventKind {
     Waiting,
     /// A turn that was `waiting` left the line and began.
     Started,
+    /// What the chat has used so far, in `used`: after each request whose
+    /// provider reports it.
+    Used,
     /// A coding-agent CLI asks whether it may do something, or a question
     /// it asked is over: `approval` is the card, and the turn waits for the
     /// person's answer (chat/cli).
@@ -103,6 +107,9 @@ pub struct ToolResultInfo {
     pub paths: Vec<String>,
     /// It was held in the thread's staged changes, not written.
     pub staged: bool,
+    /// The pages and files a tool that reads told the model about (for "What the AI saw").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<String>,
 }
 
 /// What a thread's staged changes come to, for the bar above the composer.
@@ -142,6 +149,9 @@ pub struct ChatEvent {
     pub stopped: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The technical text behind `error`, for a folded Details.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_detail: Option<String>,
     /// What kind of failure the error is, to offer the way on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_kind: Option<FailKind>,
@@ -166,9 +176,15 @@ pub struct ChatEvent {
     /// For `notice`: what it is about (`retry`), when the window acts on it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// For a `notice` with the code `hidden`: what was attached and not sent, by path or file name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub withheld: Option<Vec<String>>,
     /// For `queued`: whether the turn has taken the message up.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delivered: Option<bool>,
+    /// For `used`: the whole chat's sum.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<Used>,
     /// For `approval`: the question and where it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Approval>,
@@ -187,6 +203,7 @@ impl ChatEvent {
             pictures: None,
             stopped: None,
             error: None,
+            error_detail: None,
             error_kind: None,
             changes: None,
             plan: None,
@@ -195,7 +212,9 @@ impl ChatEvent {
             n: None,
             calls: None,
             code: None,
+            withheld: None,
             delivered: None,
+            used: None,
             approval: None,
         }
     }

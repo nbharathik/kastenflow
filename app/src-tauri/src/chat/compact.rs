@@ -10,12 +10,13 @@
 //!   and what has been staged. The first message, the latest request and the
 //!   last six rounds stay as they were.
 //!
+//! A small window keeps fewer rounds and leaves room for the answer.
+//!
 //! Nothing is dropped without a marker, and the first message is never touched.
 
 use std::fmt::Write;
 
 use kasten_core::agent::ChangeSet;
-use kasten_mcp::tools::ToolSpec;
 
 use super::model::{Message, Reply, ToolOutput};
 use super::plan::{self, PlanItem};
@@ -45,24 +46,11 @@ pub const SUMMARY_SYSTEM: &str = "You write a faithful, compact record of earlie
 /// What a turn remembers about compaction, so it is not tried at every step.
 #[derive(Debug, Default)]
 pub struct State {
-    /// The size of the tool list in tokens, which every request carries.
-    pub tools: usize,
     /// How long the history was when it was last summarised or the try failed.
     mark: Option<usize>,
 }
 
 impl State {
-    pub fn new(tools: &[ToolSpec]) -> State {
-        let chars: usize = tools
-            .iter()
-            .map(|t| t.name.len() + t.description.len() + t.input_schema.to_string().len())
-            .sum();
-        State {
-            tools: chars / 4,
-            mark: None,
-        }
-    }
-
     /// Whether summarising may be tried with `len` messages: not again until
     /// the history has grown by a few steps since the last try.
     pub fn may_summarise(&self, len: usize) -> bool {
@@ -72,6 +60,30 @@ impl State {
     pub fn tried(&mut self, len: usize) {
         self.mark = Some(len);
     }
+}
+
+/// A window this small keeps less of the latest steps, and leaves room for
+/// the answer, which comes out of the same window.
+const SMALL_WINDOW: usize = 48_000;
+
+/// Rounds that stay as they were, for a model that reads `window` tokens.
+pub fn rounds_kept(window: usize) -> usize {
+    match window {
+        0..12_000 => 1,
+        12_000..24_000 => 2,
+        24_000..SMALL_WINDOW => 3,
+        _ => KEEP_ROUNDS,
+    }
+}
+
+/// The part of the window the thread may fill.
+pub fn usable(window: usize) -> usize {
+    let answer = if window < SMALL_WINDOW {
+        (window / 4).min(4_096)
+    } else {
+        0
+    };
+    (window - answer).max(1)
 }
 
 fn chars(text: &str) -> usize {
@@ -118,17 +130,18 @@ fn round_starts(messages: &[Message]) -> Vec<usize> {
         .collect()
 }
 
-/// The first position of the last `KEEP_ROUNDS` rounds, when there are more
-/// rounds than that.
-pub fn tail_start(messages: &[Message]) -> Option<usize> {
+/// The first position of the last `keep` rounds, when there are more rounds
+/// than that.
+pub fn tail_start(messages: &[Message], keep: usize) -> Option<usize> {
     let starts = round_starts(messages);
-    (starts.len() > KEEP_ROUNDS).then(|| starts[starts.len() - KEEP_ROUNDS])
+    (starts.len() > keep).then(|| starts[starts.len() - keep])
 }
 
-/// Leaves out old tool results and old pictures. How many things changed.
-pub fn elide_stale(messages: &mut [Message]) -> usize {
+/// Leaves out the tool results older than the last `keep` rounds, and old
+/// pictures. How many things changed.
+pub fn elide_stale(messages: &mut [Message], keep: usize) -> usize {
     let mut changed = 0;
-    if let Some(cut) = tail_start(messages) {
+    if let Some(cut) = tail_start(messages, keep) {
         for message in &mut messages[..cut] {
             if let Message::Results(results) = message {
                 for result in results {

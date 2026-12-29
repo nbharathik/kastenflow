@@ -4,6 +4,7 @@
 
 import { DeckEngine, type ImportMode, type ImportPlan, type ImportedPptx, type PlannedOperation, importPptx, planImport, renamePictures, similarRuns } from "@kasten-slides/wasm";
 
+import { withAnimationsAgain } from "../animation/again.ts";
 import { slideTitle } from "../dialogs/slide-title.ts";
 import type { EditorSession } from "./session.ts";
 
@@ -49,7 +50,7 @@ export class Imports {
 
   /** Reads a file. Throws a `SlidesError` in words for a person when it is not a presentation this can read. */
   read(bytes: Uint8Array, fileName: string, mode: ImportMode): ImportedPptx {
-    // A new version is matched to the deck by the markers an export puts in the notes.
+    // A new version is matched to the deck by the marker an export gives each slide.
     return importPptx(bytes, { name: titleOfFile(fileName) || undefined, markers: mode === "merge" });
   }
 
@@ -84,7 +85,7 @@ export class Imports {
     for (const picture of imported.media) {
       renamed.set(picture.path, await host.addImage(nameOf(picture.path), picture.bytes, { source: "pptx-import", deck: from }));
     }
-    const deck = renamePictures(imported.deck, renamed);
+    const deck = await withAnimationsAgain(renamePictures(imported.deck, renamed), host.animations);
     const plan = planImport(this.s.core.save(), deck, choice.mode, choice.after);
     const collapse = (choice.collapse ?? []).map((run): PlannedOperation => ["collapse_slides", { slides: run.ids }]);
     const applied = this.s.run(() => this.s.core.applyBatch([...plan.operations, ...collapse]));

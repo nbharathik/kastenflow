@@ -11,7 +11,7 @@ publish.workspace = true
 fd-lock = "4.0.4"
 git2 = { version = "0.21.0", features = ["https", "ssh", "vendored-libgit2"] }
 notify = "8.2.0"
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { workspace = true, features = ["derive"] }
 serde-saphyr = "1"
 serde_json.workspace = true
@@ -19,6 +19,12 @@ serde_json.workspace = true
 slides-assets.workspace = true
 # The BibTeX span scanner a `.bib` file is edited with, shared with the Slides reader.
 slides-bib.workspace = true
+# Codex' settings are changed in place, with the person's lines and comments
+# left as they are. Already in the tree (the lock file has it).
+toml_edit = "0.25.15"
+# The plain files beside a backup file, for who wants them without this app.
+# The same one the slides and the app write their packages with.
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 criterion = "0.8.2"

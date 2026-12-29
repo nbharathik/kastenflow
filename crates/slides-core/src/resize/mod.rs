@@ -114,6 +114,10 @@ fn scaled_length(length: f64, by: f64) -> f64 {
 
 fn scale_style(style: &mut TextStyle, by: f64) {
     style.size = scaled_size(style.size, by);
+    for size in &mut style.levels {
+        *size = scaled_size(*size, by);
+    }
+    style.min_size = style.min_size.map(|v| scaled_size(v, by));
     style.space_before = style.space_before.map(|v| scaled_size(v, by));
     style.space_after = style.space_after.map(|v| scaled_size(v, by));
 }

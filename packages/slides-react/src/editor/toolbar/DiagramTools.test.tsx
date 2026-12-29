@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { openEditor } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
 
@@ -14,6 +15,7 @@ async function setup(hostHas: boolean) {
   const editor = await openEditor();
   const editDiagram = vi.fn(async () => null);
   if (hostHas) Object.assign(editor.host, { editDiagram });
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   const put = (element: Element) => {
     let id = "";

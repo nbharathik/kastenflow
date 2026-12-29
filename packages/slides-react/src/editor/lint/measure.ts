@@ -41,6 +41,9 @@ const browserSize = (node: Element): BoxSize => {
   return { width: box.width, height: box.height };
 };
 
+/** The room across a piece has: its own (a cell has its column's), else the whole element's. */
+const widthOf = (probe: Probe, part: ProbePart): number => part.areaWidth ?? probe.areaWidth;
+
 /**
  * One piece of text twice: at its natural height in the room it is given
  * (`ks-mh`), and as narrow as it can be (`ks-mw`). The order is what
@@ -50,17 +53,19 @@ const browserSize = (node: Element): BoxSize => {
  * only a word that cannot be broken sets the width.
  */
 function pair(draw: Render, theme: Theme, probe: Probe, part: ProbePart): string {
-  const block = (text: Text): string => draw(createElement(TextBlock, { theme, text, baseStyle: part.base, width: probe.areaWidth, height: probe.areaHeight }));
+  const width = widthOf(probe, part);
+  const block = (text: Text): string => draw(createElement(TextBlock, { theme, text, baseStyle: part.base, width, height: probe.areaHeight }));
   const tall = block(part.text);
   const narrow = part.narrow ? block(part.narrow) : tall;
-  return `<div class="ks-mh" style="width:${probe.areaWidth}px">${tall}</div><div class="ks-mw">${narrow}</div>`;
+  return `<div class="ks-mh" style="width:${width}px">${tall}</div><div class="ks-mw">${narrow}</div>`;
 }
 
 /**
  * The sizes the words of each probe come out at, by element id. The height is
  * what the text needs when wrapped to the room; the width is the widest word,
  * which no wrapping can make smaller; both include the space around the text.
- * An element with several pieces (a table's cells) gets the biggest of each.
+ * An element with several pieces (a table's cells) gets the biggest of each, the width being the
+ * piece's that is widest for the room it has.
  */
 export function measureProbes(theme: Theme, probes: readonly Probe[], env: MeasureEnv = {}): Record<string, Measure> {
   if (probes.length === 0 || typeof document === "undefined") return {};
@@ -77,14 +82,18 @@ export function measureProbes(theme: Theme, probes: readonly Probe[], env: Measu
     let at = 0;
     for (const probe of probes) {
       let textWidth = 0;
+      let areaWidth = probe.areaWidth;
       let textHeight = 0;
       for (let i = 0; i < probe.parts.length; i++, at += 2) {
         const tall = room.children[at]?.firstElementChild;
         const narrow = room.children[at + 1]?.firstElementChild;
         if (tall) textHeight = Math.max(textHeight, sizeOf(tall).height);
-        if (narrow) textWidth = Math.max(textWidth, sizeOf(narrow).width);
+        const part = probe.parts[i];
+        if (!narrow || !part) continue;
+        const [width, across] = [sizeOf(narrow).width, widthOf(probe, part)];
+        if (width * areaWidth > textWidth * across) [textWidth, areaWidth] = [width, across];
       }
-      out[probe.id] = { textWidth, textHeight, areaWidth: probe.areaWidth, areaHeight: probe.areaHeight };
+      out[probe.id] = { textWidth, textHeight, areaWidth, areaHeight: probe.areaHeight };
     }
     return out;
   } finally {

@@ -1,0 +1,22 @@
+/* The line under a table while numbers in it are picked (sum.ts). It lies over the page's gap below and moves nothing. */
+.kasten-table-sum {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--notion-menu-bg);
+  box-shadow: var(--shadow-ring);
+  color: var(--notion-text-2);
+  font-family: var(--notion-font);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  &[data-show="false"] {
+    opacity: 0;
+  }
+}

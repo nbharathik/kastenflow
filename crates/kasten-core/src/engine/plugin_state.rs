@@ -3,7 +3,7 @@
 //! written to `.kasten/config.yaml` as one commit that Undo takes back.
 
 use super::{Change, Kasten};
-use crate::config::{CONFIG_PATH, Config};
+use crate::config::Config;
 use crate::config_keys::PluginsConfig;
 use crate::error::{Error, Result};
 use crate::history::Actor;
@@ -46,17 +46,16 @@ impl Kasten {
             return Err(Error::Invalid(format!("There is no plugin called “{id}”")));
         }
         // The file is the truth: another program may have changed it.
-        if Config::load(self.root())?.plugin_enabled(id) == on {
+        if self.config_to_change()?.plugin_enabled(id) == on {
             return Ok(false);
         }
         let word = if on { "on" } else { "off" };
-        let config = self.apply(actor, "set_plugin_enabled", false, now.millis, |vault| {
-            let mut config = Config::load(vault.root())?;
+        let config = self.apply(actor, "set_plugin_enabled", false, now.millis, |_| {
+            let mut config = self.config_to_change()?;
             config.set_plugin_enabled(id, on);
-            config.save(vault.root())?;
             Ok(Change {
                 message: format!("plugins: turn {id} {word}"),
-                paths: vec![CONFIG_PATH.to_owned()],
+                paths: self.write_config(&config)?,
                 value: config,
             })
         })?;

@@ -1,29 +1,23 @@
-import { memo, useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { memo, useEffect, useRef, useState, type RefObject } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { DiagramInfo } from "../../lib/vault/types";
-import { Menu, type MenuItem } from "../../shell/Menu";
-import { openMenuHandlers } from "../../shell/open-menu";
 import { Icon } from "../../ui/Icon";
+import { Row, tipIfCut, useRowState } from "../../ui/Row";
+import { useRowList } from "../../ui/RowList";
+import { RowMore } from "../../ui/RowMore";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { dragNotes } from "../workspace/drag";
-import { howFrom, useWorkspace } from "../workspace/store";
+import { usePrefs } from "../workspace/prefs";
 import { DiagramImage } from "./DiagramImage";
-import { duplicateDiagram, moveDiagram } from "./actions";
 
-/** A project to move a diagram to. */
-export interface Place {
-  folder: string | null;
-  title: string;
-}
-
-export interface TileProps {
+interface TileProps {
   info: DiagramInfo;
-  layout: "grid" | "list";
-  places: readonly Place[];
-  onRename(info: DiagramInfo): void;
+  /** The name of its project, null outside projects. */
+  project: string | null;
 }
 
-/** True once the element has come near the screen: a picture is read only for a tile that is about to be seen. */
+/** True once the element has come near the screen: a picture is read only for a card that is about to be seen. */
 function useNear(): [RefObject<HTMLDivElement | null>, boolean] {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
@@ -39,65 +33,80 @@ function useNear(): [RefObject<HTMLDivElement | null>, boolean] {
 
 const pages = (n: number) => (n === 1 ? "1 page" : `${n} pages`);
 
-/** One diagram in the Diagrams view, as a card with its picture or as a row. */
-export const DiagramTile = memo(function DiagramTile({ info, layout, places, onRename }: TileProps) {
-  const [ref, near] = useNear();
-  const { openPath, trash } = useWorkspace.getState();
-  const detail = info.problem ? "Cannot be read" : `${pages(info.pages)} · ${relativeTime(info.modified)}`;
-  const items: (MenuItem | "divider")[] = [
-    { label: "Open", icon: <Icon name="open" className="size-4" />, onSelect: () => openPath(info.path, "here") },
-    { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, hint: "Ctrl+click", onSelect: () => openPath(info.path, "tab") },
-    "divider",
-    { label: "Rename…", icon: <Icon name="edit" className="size-4" />, onSelect: () => onRename(info) },
-    { label: "Duplicate", icon: <Icon name="copy" className="size-4" />, onSelect: () => void duplicateDiagram(info.path) },
-    ...places
-      .filter((p) => p.folder !== info.project)
-      .map((p): MenuItem => ({ label: `Move to ${p.title}`, icon: <Icon name="move-to" className="size-4" />, onSelect: () => void moveDiagram(info.path, p.folder, p.title) })),
-    { label: "Copy embed for a page", icon: <Icon name="link" className="size-4" />, hint: "![[…]]", onSelect: () => void navigator.clipboard?.writeText(`![[${info.path.slice(info.path.lastIndexOf("/") + 1)}]]`) },
-    "divider",
-    { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
-  ];
-  const open = (event: MouseEvent) => openPath(info.path, howFrom(event));
-  const menu = (
-    <Menu label={`More for ${info.title}`} buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" items={items} float>
-      <Icon name="more" className="size-4" />
-    </Menu>
+/** What stays in sight beside its name. */
+function Marks({ path }: { path: string }) {
+  const starred = usePrefs((s) => s.favourites.includes(path));
+  return (
+    <>
+      <HiddenMark path={path} />
+      {starred && (
+        <span role="img" aria-label="Favourite" className="shrink-0 text-favourite">
+          <Icon name="star" className="size-3.5 fill-current" />
+        </span>
+      )}
+    </>
   );
+}
 
-  if (layout === "list") {
-    return (
-      <div className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-hover" draggable onDragStart={(e) => dragNotes(e, [info.path])} {...openMenuHandlers(info.path)}>
-        <button type="button" aria-label={`Open ${info.title}`} onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
-          <Icon name="diagram" className="size-4 shrink-0 text-muted" />
-          <span className="min-w-0 flex-1 truncate text-14">{info.title}</span>
-          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "Library"}</span>
-          <span className={`w-44 truncate text-12 ${info.problem ? "text-danger" : "text-muted"}`}>{detail}</span>
-        </button>
-        {menu}
-      </div>
-    );
-  }
-
+/** One diagram of the list as a card with its picture. The clicks, the keys and the menu are the list's (RowList). */
+export const DiagramCard = memo(function DiagramCard({ info, project }: TileProps) {
+  const [ref, near] = useNear();
+  const keys = useRowList()?.keys;
+  const { current } = useRowState(info.path);
   return (
     <div
       ref={ref}
+      id={keys?.domId(info.path)}
+      role="row"
+      data-row={info.path}
+      data-current={current ? "" : undefined}
+      aria-rowindex={(keys?.drawn.at.get(info.path) ?? 0) + 1}
       draggable
-      onDragStart={(e) => dragNotes(e, [info.path])}
-      {...openMenuHandlers(info.path)}
-      className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
+      onDragStart={(event) => dragNotes(event, [info.path])}
+      onPointerEnter={tipIfCut}
+      className="ui-tile group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} onClick={open} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
-        <div className="border-b border-line bg-panel/70 p-3">
-          <div className="kasten-diagram-thumb border border-line">
-            {near && <DiagramImage path={info.path} alt="" fallback={<Icon name="diagram" className="size-8 text-muted" />} />}
-          </div>
+      <div role="gridcell" className="rounded-t-xl border-b border-line bg-panel/70 p-3">
+        {/* The name of the card starts with the diagram's own. */}
+        <div aria-hidden="true" className="kasten-diagram-thumb border border-line">
+          {near && <DiagramImage path={info.path} alt="" fallback={<Icon name="diagram" className="size-8 text-muted" />} />}
         </div>
-        <div className="px-3.5 pb-3 pt-2.5">
-          <div className="truncate text-14 font-semibold">{info.title}</div>
-          <div className={`mt-0.5 text-12 ${info.problem ? "text-danger" : "text-muted"}`}>{detail}</div>
+      </div>
+      <div role="gridcell" className="px-3.5 pb-3 pt-2.5">
+        <div className="flex items-center gap-1.5 text-14 font-semibold">
+          <span className="truncate" data-cuts="">
+            {info.title}
+          </span>
+          <Marks path={info.path} />
+          <span className="ui-card-more -my-0.5 -mr-1.5 ml-auto">
+            <RowMore id={info.path} title={info.title} />
+          </span>
         </div>
-      </button>
-      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 opacity-0 shadow-card transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">{menu}</div>
+        <div className={`mt-0.5 truncate text-12 ${info.problem ? "text-danger" : "text-muted"}`} data-cuts="">
+          {info.problem ? "Cannot be read" : [project, pages(info.pages), relativeTime(info.modified)].filter(Boolean).join(" · ")}
+        </div>
+      </div>
     </div>
+  );
+});
+
+/** The same diagram as one line of a list. */
+export const DiagramRow = memo(function DiagramRow({ info, project }: TileProps) {
+  const about = info.problem ? [<span key="problem" className="text-danger">Cannot be read</span>] : [project, pages(info.pages)].filter(Boolean);
+  return (
+    <Row
+      id={info.path}
+      title={info.title}
+      draggable
+      onDragStart={(event) => dragNotes(event, [info.path])}
+      mark={<Icon name="diagram" className="size-4 text-muted" />}
+      facts={[...about, <span key="ago">{relativeTime(info.modified)}</span>]}
+      actions={<RowMore id={info.path} title={info.title} />}
+    >
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">{info.title}</span>
+        <Marks path={info.path} />
+      </span>
+    </Row>
   );
 });

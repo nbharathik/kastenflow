@@ -5,7 +5,6 @@
 //! yet committed is laid over them on every read.
 
 use std::collections::HashSet;
-use std::fs;
 
 use git2::{ObjectType, Oid};
 
@@ -108,7 +107,7 @@ impl Kasten {
 
     fn note_text(&self, path: &str) -> Result<String> {
         let file = self.vault.path_of(path)?;
-        fs::read_to_string(file).map_err(|err| match err.kind() {
+        crate::note_text::read(&file).map_err(|err| match err.kind() {
             std::io::ErrorKind::NotFound => Error::NotFound(path.to_owned()),
             _ => Error::Io(err),
         })

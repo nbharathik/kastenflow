@@ -57,7 +57,7 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
         await get().ensure().archive(id);
       } catch (err) {
         // A chat that is answering is refused: it says so and stays where it is.
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
       // A chat's tie is cut when it goes to Archived.
@@ -71,7 +71,7 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
         patch(id, { archived: false });
         return was;
       } catch (err) {
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
     },
@@ -98,7 +98,7 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
         patch(id, { bound: target, archived: false });
         return true;
       } catch (err) {
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
     },
@@ -109,7 +109,7 @@ export function historyActions(api: StoreApi<ChatState>, kept: Persistence): His
         patch(id, { bound: null });
         return true;
       } catch (err) {
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
     },

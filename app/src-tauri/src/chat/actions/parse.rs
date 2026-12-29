@@ -2,7 +2,8 @@
 //! (`type: ai-action`, a `title`, an `icon`), what it needs and may use
 //! (`needs`, `optional`), whether its answer is only read or goes into the
 //! page (`writes`), where it is offered (`where`) and which format it is in
-//! (`version`). Its body is the instruction, in words: the page, the
+//! (`version`). `fields` names what the person fills in each time it is run,
+//! each marked `{{name}}` in the body. Its body is the instruction, in words: the page, the
 //! selection and the rest go in next to it as data, never into it.
 //!
 //! A file with a mistake is described in words, and keys this version does
@@ -105,6 +106,8 @@ pub struct Action {
     #[serde(rename = "where")]
     pub places: Vec<Place>,
     pub version: u64,
+    /// What is asked for before it runs: each name stands in the body as `{{name}}`.
+    pub fields: Vec<String>,
     /// The body of the file: what to do.
     pub instruction: String,
     /// Shipped with the app, not read from the vault.
@@ -232,6 +235,13 @@ pub fn parse(slug: &str, text: &str) -> Result<Action, String> {
             "The file has no instruction: write what to do below the frontmatter".to_owned(),
         );
     }
+    // Only a declared name is a field, so braces in an older file stay words.
+    let mut fields: Vec<String> = Vec::new();
+    for name in words(&map, "fields")? {
+        if !fields.contains(&name) && instruction.contains(&format!("{{{{{name}}}}}")) {
+            fields.push(name);
+        }
+    }
     Ok(Action {
         slug: slug.to_owned(),
         title,
@@ -241,6 +251,7 @@ pub fn parse(slug: &str, text: &str) -> Result<Action, String> {
         writes,
         places,
         version,
+        fields,
         instruction,
         built_in: false,
         path: None,

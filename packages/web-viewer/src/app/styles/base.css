@@ -1,0 +1,408 @@
+/* Colours, text and the parts every screen shares. The colours are the
+   desktop app's, in light and dark by the device's own setting. */
+
+:root {
+  color-scheme: light dark;
+  --canvas: #ffffff;
+  --panel: #f8f7f5;
+  --well: #f1f0ee;
+  --raised: #ffffff;
+  --picked: #ffffff;
+  --line: rgb(0 0 0 / 0.075);
+  --line-strong: rgb(0 0 0 / 0.14);
+  --ink: #2b2a28;
+  --muted: #66635e;
+  --faint: #6f6c66;
+  --accent: #0075de;
+  --accent-ink: #005fb8;
+  --on-accent: #ffffff;
+  --ok: #1a7f52;
+  --warn: #a15c07;
+  --bad: #c4403b;
+  --shade: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 28px rgb(0 0 0 / 0.12);
+  --found: rgb(248 230 165);
+
+  --ink-gray: rgb(120 119 116);
+  --ink-brown: rgb(159 107 83);
+  --ink-orange: rgb(217 115 13);
+  --ink-yellow: rgb(203 145 47);
+  --ink-green: rgb(68 131 97);
+  --ink-blue: rgb(51 126 169);
+  --ink-purple: rgb(144 101 176);
+  --ink-pink: rgb(193 76 138);
+  --ink-red: rgb(212 76 71);
+  --mark-gray: rgb(227 225 221);
+  --mark-brown: rgb(238 219 211);
+  --mark-orange: rgb(249 219 191);
+  --mark-yellow: rgb(248 230 165);
+  --mark-green: rgb(203 235 208);
+  --mark-blue: rgb(199 230 253);
+  --mark-purple: rgb(232 218 250);
+  --mark-pink: rgb(250 214 229);
+  --mark-red: rgb(254 214 210);
+  --tone-gray: rgb(241 241 239);
+  --tone-orange: rgb(251 236 221);
+  --tone-yellow: rgb(251 243 219);
+  --tone-green: rgb(237 243 236);
+  --tone-blue: rgb(231 243 248);
+  --tone-purple: rgb(246 243 248);
+  --tone-red: rgb(253 235 236);
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --edge: max(20px, env(safe-area-inset-left));
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #191919;
+    --panel: #1f1f1f;
+    --well: #272727;
+    --raised: #252525;
+    --picked: #3f3e3c;
+    --line: rgb(255 255 255 / 0.08);
+    --line-strong: rgb(255 255 255 / 0.16);
+    --ink: #e9e8e5;
+    --muted: #a5a4a0;
+    --faint: #92918d;
+    --accent: #4b9bf5;
+    --accent-ink: #6fb0f8;
+    --on-accent: #141413;
+    --ok: #4cc38a;
+    --warn: #f0b43c;
+    --bad: #ff7369;
+    --shade: 0 1px 3px rgb(0 0 0 / 0.4), 0 8px 28px rgb(0 0 0 / 0.5);
+    --found: rgb(79 69 26);
+
+    --ink-gray: rgb(155 155 155);
+    --ink-brown: rgb(186 133 111);
+    --ink-orange: rgb(199 125 72);
+    --ink-yellow: rgb(202 152 73);
+    --ink-green: rgb(82 158 114);
+    --ink-blue: rgb(94 135 201);
+    --ink-purple: rgb(157 104 211);
+    --ink-pink: rgb(209 87 150);
+    --ink-red: rgb(223 84 82);
+    --mark-gray: rgb(64 64 61);
+    --mark-brown: rgb(77 59 52);
+    --mark-orange: rgb(87 60 33);
+    --mark-yellow: rgb(79 69 26);
+    --mark-green: rgb(44 71 50);
+    --mark-blue: rgb(38 67 88);
+    --mark-purple: rgb(70 57 85);
+    --mark-pink: rgb(84 53 67);
+    --mark-red: rgb(87 53 50);
+    --tone-gray: rgb(47 47 47);
+    --tone-orange: rgb(66 46 32);
+    --tone-yellow: rgb(64 53 35);
+    --tone-green: rgb(36 54 45);
+    --tone-blue: rgb(28 52 67);
+    --tone-purple: rgb(53 42 63);
+    --tone-red: rgb(70 42 39);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--canvas);
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  overscroll-behavior: none;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+pre,
+blockquote,
+figure,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-focus]:focus-visible,
+[data-heading]:focus-visible {
+  outline: none;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.soft {
+  color: var(--faint);
+}
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+.emoji {
+  width: 1.25rem;
+  flex-shrink: 0;
+  text-align: center;
+  line-height: 1.25rem;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.whisper {
+  padding: 4px var(--edge) 12px;
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+.waiting {
+  color: var(--warn);
+}
+
+.button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--canvas);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.button:active {
+  background: var(--well);
+}
+.button .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.button.main {
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.button.main:active {
+  background: var(--accent-ink);
+}
+.button.quiet {
+  box-shadow: none;
+  color: var(--muted);
+}
+.button.danger {
+  color: var(--bad);
+}
+.button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .button:not(:disabled, .main):hover {
+    background: var(--panel);
+  }
+}
+
+.icon-button {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.icon-button:active {
+  background: var(--well);
+}
+.icon-button.off {
+  opacity: 0.3;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--well);
+}
+.segmented button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* The finger gets 44 px where the eye sees less. */
+.segmented button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
+}
+.segmented button[aria-checked="true"] {
+  background: var(--picked);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  color: var(--ink);
+}
+
+.field {
+  display: block;
+  margin-top: 14px;
+}
+.field > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--canvas);
+  /* Below 16 px an iPhone zooms the whole page to the field. */
+  font-size: max(16px, 1rem);
+}
+.field input:focus-visible {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+.field input[aria-invalid] {
+  border-color: var(--bad);
+}
+.field-error,
+.field-good {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+.field-error {
+  color: var(--bad);
+}
+.field-good {
+  color: var(--ok);
+}
+
+.ask {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(var(--height, 100dvh) - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shade);
+  color: inherit;
+}
+.ask::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.ask[open] {
+  animation: rise 140ms var(--ease);
+}
+.ask-box {
+  padding: 20px;
+}
+.ask h2 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.ask-text p {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.ask-buttons .button.danger {
+  background: var(--bad);
+  box-shadow: none;
+  color: var(--canvas);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

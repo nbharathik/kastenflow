@@ -1,0 +1,49 @@
+/* Home's "From earlier": one note as a block that opens it. */
+.kasten-earlier {
+  display: flex;
+  width: calc(100% + 12px);
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+.kasten-earlier:hover {
+  background: var(--color-hover);
+}
+.kasten-earlier-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-earlier-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-earlier:focus-visible .kasten-earlier-title {
+  overflow: visible;
+  white-space: normal;
+}
+.kasten-earlier-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.kasten-earlier-when {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  line-height: 18px;
+}

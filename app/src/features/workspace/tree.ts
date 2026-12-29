@@ -5,6 +5,7 @@
 // Every answer comes from one index per notes array, built once and cached
 // (tree-index.ts), so a sidebar of thousands of rows asks in constant time.
 
+import { withoutPageEnding } from "../../lib/vault/note-name";
 import type { NoteMeta } from "../../lib/vault/types";
 import { treeOf } from "./tree-index";
 import { EMPTY } from "./tree-parts";
@@ -21,7 +22,7 @@ export const openable = (notes: readonly NoteMeta[]) => treeOf(notes).openable;
 export const templates = (notes: readonly NoteMeta[]) => treeOf(notes).templates;
 
 /** A template's name for the core: its file name without `.md`. */
-export const templateName = (note: NoteMeta) => note.path.slice("templates/".length, -".md".length);
+export const templateName = (note: NoteMeta) => withoutPageEnding(note.path.slice("templates/".length));
 
 export const projects = (notes: readonly NoteMeta[]) => treeOf(notes).projects;
 
@@ -34,16 +35,20 @@ export function childrenOf(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta
   return index.children.get(note.id) ?? EMPTY;
 }
 
+/** The folder of the project whose page is at `path`: `projects/<name>/`. */
+export const projectFolder = (path: string): string | null => /^(projects\/[^/]+\/)_project\.md$/.exec(path)?.[1] ?? null;
+
 /** The note at `path` and every sub-page below it, parents first: what
- * goes to the trash with it. */
-export function withSubPages(notes: readonly NoteMeta[], path: string): string[] {
+ * goes to the trash with it. A project's page takes every note in the
+ * project's folder, and the pages below those wherever they are filed. */
+export function goingWith(notes: readonly NoteMeta[], path: string): string[] {
   const root = notes.find((n) => n.path === path);
   if (!root) return [path];
-  const out = [root];
-  for (let i = 0; i < out.length; i++) {
-    for (const child of childrenOf(notes, out[i]!)) if (!out.includes(child)) out.push(child);
-  }
-  return out.map((n) => n.path);
+  const folder = projectFolder(path);
+  const out = new Set([root, ...(folder ? notes.filter((n) => n.path.startsWith(folder)) : [])]);
+  // What is added while the set is walked is walked too. Another project is never taken along.
+  for (const note of out) for (const child of childrenOf(notes, note)) if (!projectFolder(child.path)) out.add(child);
+  return [...out].map((n) => n.path);
 }
 
 /** A project's own pages and cards, sub-pages left to their parents. */
@@ -78,7 +83,12 @@ export const noteFolders = (notes: readonly NoteMeta[]) => treeOf(notes).folders
 
 export const inboxCards = (notes: readonly NoteMeta[]) => treeOf(notes).inbox;
 
-export const journalDays = (notes: readonly NoteMeta[]) => treeOf(notes).journal;
+/** The days of the vault's journal, or of that of the project in the folder `project`, newest first. */
+export function journalDays(notes: readonly NoteMeta[], project: string | null = null): NoteMeta[] {
+  if (project === null) return treeOf(notes).journal;
+  const folder = `projects/${project}/journal/`;
+  return notes.filter((n) => n.kind === "journal" && n.path.startsWith(folder)).sort((a, b) => (a.path < b.path ? 1 : -1));
+}
 
 export function findByTitle(notes: readonly NoteMeta[], title: string): NoteMeta | undefined {
   return treeOf(notes).titles.get(title.trim().toLowerCase());
@@ -98,6 +108,12 @@ export function ancestors(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[
     current = parent;
   }
   return out;
+}
+
+/** Those of `going` that are not inside another of them: a sub-page goes along with its page. */
+export function topmost(notes: readonly NoteMeta[], going: readonly NoteMeta[]): NoteMeta[] {
+  const paths = new Set(going.map((n) => n.path));
+  return going.filter((n) => !ancestors(notes, n).some((a) => paths.has(a.path)));
 }
 
 /** Whether `path` is `root` or sits below it in the sub-page tree. */

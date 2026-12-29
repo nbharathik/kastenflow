@@ -5,6 +5,20 @@
   display: flex;
   height: 100%;
   min-height: 0;
+  flex-direction: column;
+}
+
+/* Over a project's journal: the project's row of tabs, with its room kept while it loads. */
+.kasten-journal-tabs {
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.kasten-journal-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
 }
 
 .kasten-journal-main {
@@ -21,12 +35,22 @@
 
 /* The days, newest first. */
 .kasten-journal-days {
+  position: relative;
   display: flex;
-  width: clamp(260px, 30%, 400px);
+  width: var(--side-days, clamp(260px, 30%, 400px));
   flex-shrink: 0;
   flex-direction: column;
   border-left: 1px solid var(--color-line);
   background: var(--color-panel);
+}
+
+/* In a narrow pane: over the page, until a day is picked. */
+.kasten-journal-days.is-over {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: var(--z-float);
+  width: min(100%, 320px);
+  box-shadow: var(--shadow-pop);
 }
 
 .kasten-journal-days-head {
@@ -91,11 +115,8 @@
     background: var(--color-selected);
   }
 
-  /* No entry: one short line. */
+  /* Nothing written: one short line. */
   &.is-empty {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
     padding-block: 4px;
   }
 }
@@ -127,11 +148,6 @@
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
-}
-
-.kasten-journal-row-none {
-  color: var(--color-faint);
-  font-size: var(--text-12);
 }
 
 .kasten-journal-end {

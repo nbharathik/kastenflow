@@ -56,6 +56,9 @@ pub(super) struct Limits {
     /// Requests refused for a wrong token, origin or code: once there are
     /// too many, everything waits, so a token cannot be guessed.
     pub failures: Window,
+    /// The hellos: one goes before each request, so they are counted apart
+    /// and take nothing from what the requests may be.
+    pub hellos: Window,
 }
 
 impl Limits {
@@ -63,10 +66,11 @@ impl Limits {
         Limits {
             requests: Window::new(span, requests),
             failures: Window::new(span, failures),
+            hellos: Window::new(span, requests * 2),
         }
     }
 
-    /// The usual limits: 60 requests and 8 failures a minute.
+    /// The usual limits: 60 requests, 120 hellos and 8 failures a minute.
     pub fn usual() -> Limits {
         Limits::new(60, 8, Duration::from_secs(60))
     }

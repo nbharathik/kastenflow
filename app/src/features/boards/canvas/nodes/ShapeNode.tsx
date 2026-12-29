@@ -6,11 +6,12 @@ import { memo } from "react";
 
 import { tint } from "../colors";
 import { useBoard, useBoardState } from "../context";
-import { setText } from "../state/gestures";
+import { putText, setText } from "../state/gestures";
 import { StickyEditor } from "./editors";
 import { outlinePath } from "./outlines";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
 import { StickyText } from "./sticky-text";
+import { UnsavedMark } from "./UnsavedMark";
 
 export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, height }: BoardNodeProps) {
   const board = useBoard();
@@ -26,8 +27,9 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, he
       </svg>
       <SideHandles id={id} />
       {selected && <Resizer id={id} minWidth={40} minHeight={30} />}
+      {!editing && <UnsavedMark id={id} />}
       <div className="kasten-shape-label">
-        {editing ? <StickyEditor text={node.text ?? ""} onDone={(text) => setText(board, id, text)} /> : node.text?.trim() ? <StickyText text={node.text} /> : null}
+        {editing ? <StickyEditor text={node.text ?? ""} onDone={(text) => setText(board, id, text)} onPut={(text) => putText(board, id, text)} /> : node.text?.trim() ? <StickyText text={node.text} /> : null}
       </div>
     </div>
   );

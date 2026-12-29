@@ -1,0 +1,40 @@
+/* "Easy to read" (Settings, Appearance): the few values that go with each
+   choice; stronger contrast is a set of colours, so it stands with the themes in
+   styles.css. The attributes are put on <html> by features/workspace/easy-read.ts. */
+
+/* Page text reads these (pages/editor/styles/notion.css), and so does the sample line in Settings. */
+:root[data-lines="more"] {
+  --page-lines: 1.8;
+}
+:root[data-lines="most"] {
+  --page-lines: 2.1;
+}
+:root[data-letters="more"] {
+  --page-letters: 0.03em;
+  --page-words: 0.08em;
+}
+:root[data-letters="most"] {
+  --page-letters: 0.07em;
+  --page-words: 0.18em;
+}
+
+:root[data-links="underlined"] {
+  & a[href]:not(.ui-btn, .ui-icon-btn),
+  & .kasten-page-editor .milkdown .ProseMirror a,
+  & .kasten-page-editor .kasten-mention .kasten-mention-title {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 3px;
+  }
+}
+
+/* A step larger each, and still inside the bars they stand in. */
+:root[data-buttons="roomy"] {
+  --control-sm: 28px;
+  --control: 32px;
+  --control-lg: 38px;
+  --row: 42px;
+  --row-nav: 34px;
+  --row-list: 40px;
+  --row-group: 36px;
+}

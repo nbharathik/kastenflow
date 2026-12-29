@@ -1,60 +1,71 @@
-// Making a project from the hub: a blank one, or one that starts from a setup
-// (a few pages, a whiteboard, sometimes a deck). Either way it opens, and the
-// notice offers Undo: a setup is one commit that Undo takes back, a blank
-// project goes to the trash.
+// Making a project: a name is all it takes, and it opens with the caret in its
+// page. A setup (a few pages, a whiteboard, sometimes a deck) is added to a
+// project that is there, as one commit that Undo takes back.
 
 import type { SetupInfo } from "../../../lib/vault/project-types";
-import { useDecks } from "../../slides/store";
+import { focusPageSoon } from "../../../shell/sidebar/focus-page";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { undoCommitted, untouched } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Reads every list that a setup may have added to. */
-async function reloadAll(): Promise<void> {
-  await reloadLists();
-  await useDecks.getState().load();
+/** Makes a blank project, and opens it unless told not to. Its page's path; null when the core refused (the notice says why). */
+export async function createProject(title: string, open = true): Promise<string | null> {
+  const name = title.trim();
+  if (!name || !useWorkspace.getState().client) return null;
+  // Typing waiting to be written goes first, as its own change.
+  await flushOpenPage();
+  const { create, toast } = useWorkspace.getState();
+  const made = await create({ kind: "project", title: name, template: null }, open);
+  if (!made) return null;
+  if (open) focusPageSoon(made.meta.title);
+  toast(`Created “${made.meta.title}”`, {
+    label: "Undo",
+    run: (say) => useWorkspace.getState().trash(made.meta.path, false, say),
+    // Its folder goes with it: only while nothing was made in it.
+    fits: () => useWorkspace.getState().notes.every((n) => n.path === made.meta.path || n.project !== made.meta.project) && untouched(made),
+  });
+  return made.meta.path;
 }
 
-/** Makes the project and opens it; false when the core refused (the notice says why). */
-export async function createProject(choice: "blank" | SetupInfo, title: string): Promise<boolean> {
+/** A project a setup is added to. */
+export interface SetupHome {
+  folder: string;
+  title: string;
+}
+
+/** Adds what a setup makes to the project; what is there already stays as it is. False when the core refused. */
+export async function addSetup(project: SetupHome, setup: Pick<SetupInfo, "id" | "name">): Promise<boolean> {
   const { client, toast } = useWorkspace.getState();
   if (!client) return false;
-  const name = title.trim();
   try {
-    // Typing waiting to be written goes first, as its own change.
     await flushOpenPage();
-    if (choice === "blank") {
-      // A project starts blank; "/" then "Template…" in its empty page fills it from one.
-      const made = await useWorkspace.getState().create({ kind: "project", title: name, template: null });
-      if (!made) return false;
-      toast(`Created “${name}”`, { label: "Undo", run: () => void useWorkspace.getState().trash(made.meta.path) });
-      return true;
-    }
-    const applied = await client.applySetup(choice.id, { kind: "new", title: name });
-    await reloadAll();
-    useWorkspace.getState().openPath(applied.home);
-    const commit = applied.commit;
-    toast(
-      `Created “${name}” from ${choice.name}`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client
-                .undoCommit(commit)
-                .then(reloadAll)
-                .then(
-                  () => useWorkspace.getState().toast(`Took “${name}” back out`),
-                  (err: unknown) => useWorkspace.getState().toast(message(err)),
-                ),
-          }
-        : undefined,
-    );
+    const applied = await client.applySetup(setup.id, { kind: "existing", folder: project.folder });
+    await reloadLists();
+    toast(`Added ${setup.name} to “${project.title}”`, undoCommitted(applied.commit, { said: `Took ${setup.name} back out of “${project.title}”`, then: reloadLists }));
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
+    return false;
+  }
+}
+
+/** Makes a project with what a setup brings in it, as one change with one Undo, and opens it; false when the core refused. */
+export async function createFromSetup(title: string, setup: Pick<SetupInfo, "id" | "name">): Promise<boolean> {
+  const name = title.trim();
+  const { client, toast } = useWorkspace.getState();
+  if (!name || !client) return false;
+  try {
+    await flushOpenPage();
+    const applied = await client.applySetup(setup.id, { kind: "new", title: name });
+    await reloadLists();
+    useWorkspace.getState().openPath(applied.projectPath);
+    toast(`Created “${name}” from ${setup.name}`, undoCommitted(applied.commit, { said: `Took back “${name}”`, then: reloadLists }));
+    return true;
+  } catch (err) {
+    toast(message(err), "failed");
     return false;
   }
 }

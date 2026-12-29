@@ -1,4 +1,4 @@
-import type { DeliveredFile, HostImage, ImageEdit, ImageUse, SaveOutcome, SlidesHost } from "@kasten-slides/react";
+import { type AnimationHost, animationsOnImages, type DeliveredFile, type HostImage, type ImageEdit, type ImageUse, type SaveOutcome, type SlidesHost } from "@kasten-slides/react";
 
 import { type AssetEntry, type FolderApi, contentHash } from "./api.ts";
 import { go } from "./route.ts";
@@ -35,6 +35,8 @@ export class FolderHost implements SlidesHost {
   base: string;
   /** Where the deck is kept: its file name in the folder. */
   readonly deckPath: string;
+  /** The living animations among the pictures of the folder. The server takes new pictures and overwrites none, so they cannot be changed here. */
+  readonly animations: AnimationHost = animationsOnImages(this);
 
   constructor(
     private readonly api: FolderApi,

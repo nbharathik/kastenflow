@@ -3,14 +3,15 @@
 
 import { chromeOf } from "../chrome/chrome.ts";
 import { type CommandContext, textFormat } from "../commands/index.ts";
+import { seeAsItems } from "../see-as/items.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
-import { SEPARATOR, commandItem, groups, submenu } from "./build.ts";
+import { SEPARATOR, commandItem, groups, plainItem, submenu } from "./build.ts";
 import { historyLabel } from "./history-label.ts";
-import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems } from "./items-arrange.ts";
+import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems, togetherItems } from "./items-arrange.ts";
 import { tableItems } from "./items-cells.ts";
 import { insertGroupItems } from "./items-insert.tsx";
 import { layoutItems } from "./items-layout.ts";
-import { moveSlideItems, newSlidesItems, stepItems } from "./items-slide.ts";
+import { keepSlideItems, moveSlideItems, newSlidesItems, stepItems } from "./items-slide.ts";
 import { textFormatRows } from "../text-ui/items.ts";
 import { alignItems, indentItems, markItems } from "./items-text.ts";
 import { viewModeItems, zoomItems } from "./items-view.ts";
@@ -22,10 +23,8 @@ export interface BarMenu {
   items(): MenuItem[];
 }
 
-const EXPORTS = ["pptx", "pdf", "png", "markdown", "html"];
-
 function fileItems(ctx: CommandContext): MenuItem[] {
-  const { exportAs, print, home } = ctx.ui.actions;
+  const { exportAs, print, home, fileItems: hostItems } = ctx.ui.actions;
   return groups(
     home ? [commandItem("view.home", ctx)] : [],
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx)],
@@ -34,9 +33,10 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     // The deck's look as a template of your own, and a template put on this deck (both need a host that keeps templates).
     [commandItem("deck.save-template", ctx), commandItem("deck.apply-template", ctx)],
     // The saved versions of the deck (needs a host that keeps them).
-    [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
-    [submenu("download", "Download", EXPORTS.map((format) => commandItem(`file.export-${format}`, ctx, { disabledIf: !exportAs })), "download")],
-    [commandItem("file.print", ctx, { disabledIf: !print })],
+    [commandItem("deck.history", ctx), ...(ctx.session.host.keep?.version ? [commandItem("deck.keep-version", ctx)] : []), commandItem("deck.scripts", ctx)],
+    [commandItem("file.export", ctx, { disabledIf: !exportAs }), commandItem("file.print", ctx, { disabledIf: !print })],
+    // What the host does with the deck's file.
+    hostItems?.().map(({ id, label, run, ...more }) => plainItem(id, label, run, more)),
   );
 }
 
@@ -67,25 +67,37 @@ function editItems(ctx: CommandContext): MenuItem[] {
   );
 }
 
+/** Short enough for a low window: what is used most stands in it, the rest is in the sub-menus. */
 function viewItems(ctx: CommandContext): MenuItem[] {
-  const { present } = ctx.ui.actions;
+  const disabledIf = !ctx.ui.actions.present;
+  const all = (...ids: string[]) => ids.map((id) => commandItem(id, ctx));
   return groups(
-    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
+    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("see-as", "See it as…", seeAsItems(ctx), "eye")],
     [
-      ...["view.notes", "view.filmstrip", "view.snap", "lint.badges"].map((id) => commandItem(id, ctx)),
-      ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),
-      commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
+      ...all("view.notes", "view.filmstrip", "view.format-panel"),
+      submenu(
+        "panels",
+        "Panels",
+        all("view.themes-panel", "view.ideas-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])),
+        "panel-right",
+      ),
     ],
-    ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel"].map((id) => commandItem(id, ctx)),
-    [commandItem("view.full-screen", ctx)],
-    [commandItem("view.present", ctx, { disabledIf: !present }), commandItem("view.present-start", ctx, { disabledIf: !present })],
-    [commandItem("view.presenter", ctx, { disabledIf: !present }), commandItem("view.rehearse", ctx, { disabledIf: !present }), commandItem("view.present-scroll", ctx, { disabledIf: !present })],
+    [
+      submenu("guides", "Rulers & guides", all("view.snap", "view.guides", "view.rulers", "view.grid-lines"), "ruler"),
+      commandItem("lint.badges", ctx),
+      commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
+      commandItem("view.format-bar", ctx, { checked: chromeOf(ctx.ui).state.formatBar }),
+    ],
+    [
+      commandItem("view.full-screen", ctx),
+      submenu("present", "Present", ["view.present", "view.present-start", "view.presenter", "view.rehearse", "view.present-scroll"].map((id) => commandItem(id, ctx, { disabledIf })), "monitor-play"),
+    ],
   );
 }
 
 /** Two levels: the groups of things to insert, each opening onto its items; then the gallery that finds any of them, and a new slide. */
 function insertItems(ctx: CommandContext): MenuItem[] {
-  return groups(insertGroupItems(ctx), [commandItem("insert.palette", ctx), commandItem("slide.new", ctx)]);
+  return groups(insertGroupItems(ctx), [commandItem("insert.palette", ctx), commandItem("slide.new", ctx), commandItem("insert.reuse-slide", ctx)]);
 }
 
 function formatItems(ctx: CommandContext): MenuItem[] {
@@ -104,22 +116,23 @@ function formatItems(ctx: CommandContext): MenuItem[] {
 }
 
 function slideItems(ctx: CommandContext): MenuItem[] {
+  const all = (...ids: string[]) => ids.map((id) => commandItem(id, ctx));
   return groups(
-    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
-    [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up")],
-    [submenu("steps", "Steps", stepItems(ctx), "list")],
-    // The layouts: one picked from the list, or from the dialog; saving this slide as one, editing the one in use, putting the slide's
-    // slots back and managing the deck's own.
+    [
+      commandItem("slide.new", ctx),
+      submenu("new-slides", "New slides start as", newSlidesItems(ctx), "plus"),
+      ...all("slide.duplicate", "slide.delete", "slide.skip"),
+      submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up"),
+      submenu("aside", "Keep for later", [...all("slide.archive", "slide.archive-copy", "slide.backup"), ...keepSlideItems(ctx)], "archive"),
+    ],
+    [submenu("steps", "Steps", stepItems(ctx), "list"), ...all("slide.transition", "slide.background", "slide.header-footer")],
+    // The layouts: one picked from the list, or from the dialog; saving this slide as one; then what is done with those there are.
     [
       submenu("apply-layout", "Apply layout", layoutItems(ctx), "layout-template"),
-      commandItem("slide.layout", ctx),
-      commandItem("slide.save-as-layout", ctx),
-      commandItem("layout.edit", ctx),
-      commandItem("slide.reset-layout", ctx),
-      commandItem("layout.manage", ctx),
-      commandItem("layout.import", ctx),
+      ...all("slide.layout", "slide.save-as-layout"),
+      submenu("layouts", "Edit layouts", all("layout.edit", "slide.reset-layout", "layout.manage", "layout.import"), "pen-line"),
     ],
-    ["slide.background", "slide.master", "slide.header-footer", "slide.transition", "view.themes-panel", "view.ideas-panel", "slide.theme"].map((id) => commandItem(id, ctx)),
+    all("slide.master", "slide.theme"),
   );
 }
 
@@ -132,6 +145,7 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
       submenu("distribute", "Distribute", distributeItems(ctx), "align-horizontal-distribute-center"),
       submenu("rotate", "Rotate", rotateItems(ctx), "rotate-cw"),
     ],
+    togetherItems(ctx),
     ["arrange.group", "arrange.ungroup", "arrange.ungroup-composite", "arrange.lock"].map((id) => commandItem(id, ctx)),
   );
 }
@@ -139,8 +153,8 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
 /** Help from the assistant (where the host has one) and the brand kit (where the host keeps one): their own group at the end of Tools. */
 function aiAndBrandItems(ctx: CommandContext): MenuItem[] {
   const { ai, brand } = ctx.session.host;
-  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.layout", "ai.notes", "ai.build", "ai.check"];
-  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : []), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
+  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.design-slide", "ai.design-deck", "ai.review-design", "ai.layout", "ai.notes", "ai.build", "ai.check"];
+  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : [commandItem("ai.design-slide", ctx)]), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
 }
 
 /** The menus in the order of the bar. */
@@ -153,7 +167,7 @@ export function barMenus(ctx: CommandContext): BarMenu[] {
     { id: "format", label: "Format", items: () => formatItems(ctx) },
     { id: "slide", label: "Slide", items: () => slideItems(ctx) },
     { id: "arrange", label: "Arrange", items: () => arrangeItems(ctx) },
-    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("lint.open", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
+    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("deck.match-look", ctx), commandItem("lint.open", ctx), commandItem("lint.present", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
     { id: "help", label: "Help", items: () => [commandItem("view.palette", ctx), commandItem("view.menu-search", ctx), commandItem("help.shortcuts", ctx)] },
   ];
 }

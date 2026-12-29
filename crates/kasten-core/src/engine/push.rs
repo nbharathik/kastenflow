@@ -2,15 +2,26 @@
 //! its token, the record of how the last tries went, and the status shown.
 
 use std::fs;
+use std::sync::TryLockError;
 
 use serde::{Deserialize, Serialize};
 
 use super::Kasten;
-use crate::backup::BackupNotice;
+use super::sync::BETWEEN_MS;
+use crate::backup::{BackupNotice, NOT_CONFIRMED};
 use crate::error::{Error, Result};
 use crate::history::{BackupState, BackupStatus};
 
 const BACKUP_PATH: &str = ".kasten/cache/backup.json";
+
+/// `err` as the backup's status gives it. What git itself could not do here
+/// needs no "History:" in front.
+pub(super) fn words(err: &Error) -> String {
+    match err {
+        Error::Git(why) => why.clone(),
+        other => other.to_string(),
+    }
+}
 
 /// When the vault last reached its remote, kept in the cache.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,6 +53,10 @@ pub struct BackupRecord {
     /// When the current run of failed tries began.
     #[serde(default)]
     pub failing_since: Option<u64>,
+    /// The last push failed because the backup's server could not be reached.
+    /// Kept, so that a start without the internet knows why pushes failed.
+    #[serde(default)]
+    pub unreached: bool,
     /// How many pushes in a row the backup refused as behind.
     #[serde(default)]
     pub refused: u32,
@@ -51,10 +66,21 @@ pub struct BackupRecord {
     pub fetched: Option<String>,
     #[serde(default)]
     pub fetched_from: Option<String>,
+    /// The backup holds the history from before a new one was started here,
+    /// and is not joined with it yet (engine/backup_join.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restarted: Option<super::Restarted>,
     /// When the backup was last looked at for changes from other computers.
     /// Not kept: a new run looks at once.
     #[serde(skip)]
     pub last_checked: Option<u64>,
+    /// When a sync last went all the way through.
+    #[serde(default)]
+    pub last_sync: Option<u64>,
+    /// The last try did not reach the backup's server. Not kept: a new run
+    /// finds out by itself.
+    #[serde(skip)]
+    pub offline: bool,
     /// When the backup was last read back, whether or not it was found whole;
     /// a check that failed is not repeated at once. Not kept.
     #[serde(skip)]
@@ -107,17 +133,23 @@ impl Kasten {
 
     pub(super) fn save_backup(&self, record: &BackupRecord) {
         let path = self.vault.root().join(BACKUP_PATH);
-        if let Some(dir) = path.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
         if let Ok(text) = serde_json::to_string_pretty(record) {
             let _ = crate::atomic::write_atomic(&path, text.as_bytes());
         }
     }
 
-    /// Pushes to the remote if a push is due; None when none is.
+    /// Pushes to the remote if a push is due; None when none is, or when one
+    /// is under way already (a first backup takes minutes), which sends the same.
     pub fn push_if_due(&self, now: u64) -> Option<Result<()>> {
-        self.push_due(now).then(|| self.push(now))
+        if !self.push_due(now) {
+            return None;
+        }
+        let _turn = match self.push_turn.try_lock() {
+            Ok(turn) => turn,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        Some(self.push_in_turn(now))
     }
 
     /// The remote the person confirmed on this computer. A vault's config
@@ -125,7 +157,22 @@ impl Kasten {
     /// shares could name any server. The app keeps the answer
     /// outside the vault and gives it here on opening.
     pub fn confirm_remote(&self, url: Option<&str>) {
-        self.state().confirmed_remote = url.map(str::to_owned);
+        self.set_confirmed(url, false);
+    }
+
+    /// The same, for a remote the app first looks at (who can see it): nothing
+    /// is sent there, and it is not reached, until `confirm_remote`. The person
+    /// has nothing left to confirm, so the status does not say they have.
+    pub fn hold_remote(&self, url: Option<&str>) {
+        self.set_confirmed(url, true);
+    }
+
+    fn set_confirmed(&self, url: Option<&str>, on_hold: bool) {
+        {
+            let mut state = self.state();
+            state.confirmed_remote = url.map(str::to_owned);
+            state.remote_on_hold = on_hold;
+        }
         self.wake_workers();
     }
 
@@ -141,12 +188,13 @@ impl Kasten {
         self.state().git_token.clone()
     }
 
-    /// The vault's remote, when it is the one confirmed on this computer:
-    /// the only one Kasten pushes to or reaches.
+    /// The vault's remote, when it is the one confirmed on this computer and
+    /// not on hold: the only one Kasten pushes to or reaches.
     pub(super) fn confirmed_remote(&self) -> Option<String> {
         let remote = self.config().git.remote?;
-        let confirmed = self.state().confirmed_remote.as_deref() == Some(remote.as_str());
-        confirmed.then_some(remote)
+        let state = self.state();
+        let ours = state.confirmed_remote.as_deref() == Some(remote.as_str());
+        (ours && !state.remote_on_hold).then_some(remote)
     }
 
     fn push_due(&self, now: u64) -> bool {
@@ -179,7 +227,7 @@ impl Kasten {
             );
         }
         // Saturating: the waits come from a config file anyone can edit.
-        let delay = config.git.push_delay_seconds.saturating_mul(1000);
+        let delay = config.push_delay_seconds().saturating_mul(1000);
         let interval = config.git.push_interval_minutes.saturating_mul(60_000);
         // Settled after the delay since the last commit, or overdue after the
         // interval since the last push: whichever comes first.
@@ -188,7 +236,17 @@ impl Kasten {
             .backup
             .last_push
             .map_or(0, |t| t.saturating_add(interval));
-        Some(settled.min(overdue))
+        let due = settled.min(overdue);
+        // A page was left: soon, but with a pause since the last push.
+        Some(match state.push_soon {
+            Some(asked) => due.min(
+                state
+                    .backup
+                    .last_push
+                    .map_or(asked, |t| asked.max(t.saturating_add(BETWEEN_MS))),
+            ),
+            None => due,
+        })
     }
 
     /// Whether one last push is worth trying as Kasten closes: the backup
@@ -217,8 +275,13 @@ impl Kasten {
                 .is_none_or(|t| now >= t.saturating_add(backoff(state.backup.failures)))
     }
 
-    /// Pushes to the confirmed remote now.
+    /// Pushes to the confirmed remote now, after a push that is under way.
     pub fn push(&self, now: u64) -> Result<()> {
+        let _turn = self.push_turn.lock().unwrap_or_else(|p| p.into_inner());
+        self.push_in_turn(now)
+    }
+
+    fn push_in_turn(&self, now: u64) -> Result<()> {
         let Some(history) = self.history.get() else {
             return Err(Error::Invalid("This vault has no history yet".into()));
         };
@@ -226,9 +289,7 @@ impl Kasten {
             return Err(Error::Invalid("No backup remote is set up".into()));
         }
         let Some(url) = self.confirmed_remote() else {
-            return Err(Error::Invalid(
-                "The backup remote is not confirmed on this computer yet".into(),
-            ));
+            return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         let token = self.git_token();
         // A backup someone rewrote takes no push: it would be refused, or
@@ -240,9 +301,20 @@ impl Kasten {
         if lost == Some(true) || stays_lost {
             return Err(self.stop_for_lost_history(now));
         }
-        let result = history
-            .push_as(&url, token.as_ref())
-            .map_err(|err| crate::history::redacted(err, token.as_ref()));
+        let send = || {
+            self.join_after_new_start(&url, token.as_ref())?;
+            history.push_as(&url, token.as_ref())
+        };
+        let mut result = send();
+        if let Err(Error::Git(_)) = &result {
+            // Not the network: something in the history itself cannot be read.
+            let sent = self.state().backup.pushed_head.clone();
+            let again = self.lock.hold(|| history.put_unsent_right(sent.as_deref()));
+            if again.unwrap_or(false) {
+                result = send();
+            }
+        }
+        let result = result.map_err(|err| crate::history::redacted(err, token.as_ref()));
         let mut record = self.state().backup.clone();
         record.last_attempt = Some(now);
         if lost == Some(false) {
@@ -250,7 +322,10 @@ impl Kasten {
         }
         match &result {
             Ok(sent) => {
+                history.was_sent();
                 record.last_push = Some(now);
+                record.offline = false;
+                record.unreached = false;
                 record.pushed_head.clone_from(sent);
                 record.pushed_to = Some(url);
                 record.lost_history = false;
@@ -263,13 +338,21 @@ impl Kasten {
             Err(err) => {
                 record.failures += 1;
                 record.failing_since.get_or_insert(now);
-                record.last_error = Some(err.to_string());
-                record.behind = err.to_string().contains(crate::history::BEHIND);
+                let why = words(err);
+                record.behind = why.contains(crate::history::BEHIND);
+                record.offline = crate::history::unreachable(err);
+                record.unreached = record.offline;
+                record.last_error = Some(why);
                 record.refused = if record.behind { record.refused + 1 } else { 0 };
             }
         }
         self.save_backup(&record);
-        self.state().backup = record;
+        {
+            let mut state = self.state();
+            state.backup = record;
+            // Whatever a left page asked for has gone, or waits its turn.
+            state.push_soon = None;
+        }
         // The next try (or none) is counted from this one.
         self.wake_workers();
         result.map(|_| ())
@@ -287,7 +370,7 @@ impl Kasten {
         // tries: that is what the person is told.
         let notice =
             BackupNotice::judge(record.failing_since, record.failures, record.refused, now)
-                .filter(|_| on);
+                .filter(|notice| on && !(record.unreached && notice.passes_by_itself(now)));
         let mut status = BackupStatus::judge(
             on,
             record.last_push,
@@ -306,6 +389,9 @@ impl Kasten {
             status.state = BackupState::Unconfirmed;
         }
         status.behind = record.behind;
+        status.offline = on && record.offline;
+        status.syncing = self.syncing();
+        status.last_sync = record.last_sync.max(record.last_push);
         self.add_backup_facts(&mut status, &record, remote.as_deref());
         status
     }
@@ -341,12 +427,49 @@ impl Kasten {
 
 #[cfg(test)]
 mod tests {
-    use super::backoff;
+    use super::*;
+    use crate::backup::BackUpNow;
 
     #[test]
     fn waits_double_after_each_failure_up_to_an_hour() {
         let minutes: Vec<u64> = (1..=9).map(|f| backoff(f) / 60_000).collect();
         assert_eq!(minutes, [2, 4, 8, 16, 32, 60, 60, 60, 60]);
         assert_eq!(backoff(u32::MAX), 60 * 60_000);
+    }
+
+    /// The scheduled push and one the person asks for can come together, as at
+    /// the first backup: both sending would tell one of them that the backup
+    /// has changes from another computer.
+    #[test]
+    fn two_pushes_take_turns() {
+        let base = std::env::temp_dir().join(format!(
+            "kasten-push-turns-{}",
+            crate::ulid_at(crate::Instant::now().millis)
+        ));
+        let k = Kasten::init(base.join("vault"), "Test").unwrap();
+        let remote = base.join("backup.git");
+        git2::Repository::init_bare(&remote).unwrap();
+        let url = remote.to_string_lossy().into_owned();
+        k.update_config(|config| {
+            config.git.remote = Some(url.clone());
+            Ok(())
+        })
+        .unwrap();
+        k.confirm_remote(Some(&url));
+        let now = crate::Instant::now().millis;
+        assert!(k.push_due(now));
+        let first = k.push_turn.lock().unwrap();
+        assert!(k.push_if_due(now).is_none(), "one is under way");
+        let answer = std::thread::scope(|scope| {
+            let asked = scope.spawn(|| k.back_up_now(now));
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            assert!(!asked.is_finished(), "it waits for the first");
+            drop(first);
+            asked.join().unwrap()
+        });
+        assert!(matches!(answer, BackUpNow::Done { .. }), "{answer:?}");
+        drop(k);
+        // Only the test's own folder under the system temp folder.
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

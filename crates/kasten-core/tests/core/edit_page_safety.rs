@@ -241,10 +241,9 @@ fn a_batch_holds_page_edits_and_is_all_or_nothing() {
 }
 
 #[test]
-fn a_batch_whose_first_page_edit_moves_the_ids_for_the_second_writes_nothing() {
+fn a_batch_whose_first_page_edit_moves_the_ids_for_the_second_makes_both() {
     let (t, k, s) = open();
     let all = blocks(&k);
-    let before = text(&t);
     let n = commits(&k);
     let first = edit(vec![PageStep::Insert {
         before: None,
@@ -252,14 +251,44 @@ fn a_batch_whose_first_page_edit_moves_the_ids_for_the_second_writes_nothing() {
         at_end_of_heading: None,
         markdown: "A new paragraph.".into(),
     }]);
-    // Worked out against the page as it was, but made after the first has moved every id.
+    // Worked out against the page as it was, but made after the first has moved every id: the block is known by its hash.
     let second = edit(vec![replace(&all[6], "Late.")]);
     let batch = AgentOp::Batch {
         ops: vec![first, second],
         reason: None,
     };
-    let err = k.agent_run(&s, &batch, common::NOW).unwrap_err();
-    assert!(err.to_string().contains("changed since"), "{err}");
-    assert_eq!(text(&t), before);
-    assert_eq!(commits(&k), n);
+    done(k.agent_run(&s, &batch, common::NOW).unwrap());
+    let after = text(&t);
+    assert!(after.contains("A new paragraph.") && after.contains("Late."));
+    assert!(!after.contains("Closing words."), "{after}");
+    assert_eq!(commits(&k), n + 1);
+}
+
+#[test]
+fn a_step_on_words_the_person_replaced_never_lands_on_the_same_words_elsewhere() {
+    let (t, k, s) = open();
+    let twice = "## Monday\n\nTo be decided.\n\n## Tuesday\n\nTo be decided.\n";
+    let save = |body: &str| {
+        let hash = k.read(PAGE).unwrap().hash;
+        k.save_body(&Actor::Human, PAGE, body, &hash, common::NOW)
+            .unwrap();
+    };
+    save(twice);
+    let read = k.read_page_blocks(PAGE, 1, 100).unwrap().blocks;
+    let theirs = twice.replacen("To be decided.", "Dentist at 9, my own words.", 1);
+    save(&theirs);
+    for step in [
+        replace(&read[1], "Call the bank first."),
+        PageStep::Delete { block: r(&read[1]) },
+    ] {
+        let err = k.agent_run(&s, &edit(vec![step]), common::NOW).unwrap_err();
+        assert!(err.to_string().contains("Dentist at 9"), "{err}");
+        assert!(text(&t).ends_with(&theirs));
+    }
+    // The one that is as it was read can still be changed.
+    done(
+        k.agent_run(&s, &edit(vec![replace(&read[3], "Bank.")]), common::NOW)
+            .unwrap(),
+    );
+    assert!(text(&t).ends_with("## Tuesday\n\nBank.\n"));
 }

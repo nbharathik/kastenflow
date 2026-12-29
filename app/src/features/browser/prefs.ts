@@ -53,6 +53,9 @@ interface BrowserPrefs extends Stored {
 const KEY = "kasten.browser";
 const DEFAULTS: Stored = { engine: "Google", custom: [], favourites: [], webLinks: "system" };
 
+/** The most engines, and the most favourites, that are read back. */
+const MOST = 500;
+
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
 /** An address with `%s` for the words, on the web. */
@@ -74,8 +77,8 @@ function load(): Stored {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Record<keyof Stored, unknown>>;
     return {
       engine: isText(saved.engine) ? saved.engine : DEFAULTS.engine,
-      custom: readList(saved.custom, (e) => (isText(e.name) && isText(e.url) && validEngineUrl(e.url) ? { name: e.name.trim(), url: e.url.trim() } : null), 12),
-      favourites: readList(saved.favourites, (f) => (isText(f.url) && /^https?:\/\//i.test(f.url.trim()) ? { title: isText(f.title) ? f.title.trim() : f.url.trim(), url: f.url.trim() } : null), 40),
+      custom: readList(saved.custom, (e) => (isText(e.name) && isText(e.url) && validEngineUrl(e.url) ? { name: e.name.trim(), url: e.url.trim() } : null), MOST),
+      favourites: readList(saved.favourites, (f) => (isText(f.url) && /^https?:\/\//i.test(f.url.trim()) ? { title: isText(f.title) ? f.title.trim() : f.url.trim(), url: f.url.trim() } : null), MOST),
       webLinks: saved.webLinks === "tab" ? "tab" : "system",
     };
   } catch {
@@ -110,8 +113,14 @@ export const useBrowserPrefs = create<BrowserPrefs>()((set, get) => ({
   },
 }));
 
-/** Every engine the person can pick: the usual ones, then their own. */
-export const enginesOf = (custom: readonly Engine[]): Engine[] => [...ENGINES, ...custom];
+/** Every engine the person can pick: the usual ones, then their own. One of their own takes the place of a usual one it is named like. */
+export const enginesOf = (custom: readonly Engine[]): Engine[] => [...ENGINES.filter((usual) => !custom.some((own) => own.name === usual.name)), ...custom];
+
+/** The favourites with `url` added at the end, or renamed when it is one already. */
+export const withFavourite = (favourites: readonly Favourite[], url: string, title: string): Favourite[] => {
+  const added = { title: title.trim() || url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""), url };
+  return favourites.some((f) => f.url === url) ? favourites.map((f) => (f.url === url ? added : f)) : [...favourites, added];
+};
 
 /** The engine named `name`, else the first. */
 export const engineNamed = (custom: readonly Engine[], name: string): Engine => enginesOf(custom).find((e) => e.name === name) ?? ENGINES[0]!;

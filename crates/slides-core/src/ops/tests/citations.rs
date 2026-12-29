@@ -52,10 +52,10 @@ fn a_slide_with_no_citation_gets_one_in_the_footer() {
     assert_eq!(c.format, None, "short unless it is told otherwise");
     assert_eq!(c.base.name.as_deref(), Some("citations"));
     let (x, y, w, h) = c.base.rect().unwrap();
-    assert_eq!((x, y, h), (64.0, 492.0, 24.0));
+    assert_eq!((x, y, h), (64.0, 488.0, 28.0));
     assert!(
         x + w <= 860.0 - 8.0,
-        "it stops short of the slide number, which starts at 860: {}",
+        "it stops short of the slide number: {}",
         x + w
     );
     assert!(

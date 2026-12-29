@@ -41,7 +41,7 @@ export function AudioDialog({ session, onClose }: DialogProps): JSX.Element {
           <label className="ks-dg-label" htmlFor={`${uid}-src`}>
             Web address or file name
           </label>
-          <div className="ks-dg-row">
+          <div className="ks-dg-pick">
             <input
               id={`${uid}-src`}
               className="ks-input"

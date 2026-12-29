@@ -10,27 +10,29 @@
 //! them inside the box, and `measure.rs` estimates how much room text takes so
 //! that sizes are chosen to fit.
 
-mod audio;
+pub(crate) mod audio;
 mod build;
-mod card_grid;
-mod chart;
+pub(crate) mod card_grid;
+pub(crate) mod chart;
 mod chat;
 mod citation;
 mod code;
-mod embed;
+pub(crate) mod embed;
 mod geom;
 mod guide;
 mod math;
 mod measure;
 mod media;
-mod qr;
+pub(crate) mod qr;
 mod step_label;
-mod timer;
+pub(crate) mod timer;
 mod token_probs;
 mod video;
 
+pub(crate) use build::insets;
 pub use build::{Parts, plain_text};
-pub use code::warm_up;
+pub use chart::{ChartLook, chart_look};
+pub use code::{guess_language, warm_up, warm_up_step};
 pub use embed::provider::provider_of;
 pub use guide::guidance;
 pub use math::math_image_path;
@@ -224,10 +226,12 @@ pub fn expand_deck_with(deck: &Deck, refs: Option<&Refs>) -> Deck {
 }
 
 /// How many steps a composite needs its slide to have: a code block with three
-/// focus entries needs three. A group needs what the most demanding thing in it does.
+/// focus entries needs three, and an animation needs a step for each of its own that waits for a click. A group needs
+/// what the most demanding thing in it does.
 pub fn steps_needed(element: &Element) -> u32 {
     match element {
         Element::Code(e) => u32::try_from(e.focus.len()).unwrap_or(u32::MAX),
+        Element::Image(e) => e.animation().map_or(0, |how| how.slide_steps(&e.base)),
         Element::Group(g) => g.children.iter().map(steps_needed).max().unwrap_or(0),
         _ => 0,
     }

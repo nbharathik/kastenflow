@@ -129,6 +129,11 @@ fn compare_one(
     list_b: &[Element],
 ) {
     let like = |k: &str| matches!(k, "line" | "connector");
+    // A chart goes out as a chart of PowerPoint's, which an import that is not asked to read it keeps as it is.
+    if matches!((a, b), (Element::Group(_), Element::Raw(raw)) if format!("{raw:?}").contains("c:chart"))
+    {
+        return;
+    }
     if a.kind() != b.kind() && !(like(a.kind()) && like(b.kind())) {
         diff.note(at, format!("a {} came back as a {}", a.kind(), b.kind()));
         return;
@@ -170,7 +175,8 @@ fn compare_one(
             );
         }
     }
-    if ba.placeholder != bb.placeholder {
+    // A slot of PowerPoint's cannot hold one of its tables, so a table comes back standing free.
+    if ba.placeholder != bb.placeholder && !matches!(a, Element::Table(_)) {
         diff.note(
             at,
             format!(

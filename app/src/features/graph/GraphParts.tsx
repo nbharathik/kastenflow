@@ -3,7 +3,7 @@
 
 import type { GraphNode } from "../../lib/vault/types";
 import { Button, IconButton } from "../../ui/Button";
-import { colourOf, kindLabel, type ColourBy, type Model } from "./graph-model";
+import { colourOf, kindLabel, nodeName, oneOf, type ColourBy, type Model } from "./graph-model";
 
 /** A swatch of the colour a node is drawn in: the highlight deepened toward the ink, as the canvas does it. */
 const swatch = (name: string) => `color-mix(in srgb, var(--color-highlight-${name}) 72%, var(--color-ink))`;
@@ -45,14 +45,14 @@ interface CardProps {
 export function NodeCard({ node, projectTitle, onOpen, onAround, onClose }: CardProps) {
   const ghost = node.kind === "ghost";
   return (
-    <aside aria-label="Selected node" className="absolute right-3 top-3 z-20 flex w-64 flex-col gap-2 rounded-xl border border-line bg-raised p-3 shadow-card">
+    <aside aria-label="Selected" className="absolute right-3 top-3 z-20 flex w-64 flex-col gap-2 rounded-xl border border-line bg-raised p-3 shadow-card">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-14 font-medium" title={node.title}>
-            {node.title}
+          <p className="truncate text-14 font-medium" title={nodeName(node)}>
+            {nodeName(node)}
           </p>
           <p className="truncate text-12 text-muted">
-            {kindLabel(node.kind)}
+            {oneOf(node.kind)}
             {node.project ? ` · ${projectTitle ?? node.project}` : ""} · {node.links === 1 ? "1 link" : `${node.links} links`}
           </p>
         </div>

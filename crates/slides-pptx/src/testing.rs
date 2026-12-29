@@ -17,11 +17,14 @@ impl Media for MapMedia {
     }
 }
 
-/// A new deck in the Light theme, with its title slide.
+/// A deck with its title slide, in the Light theme an earlier version gave it: the numbers of that
+/// theme never change, so the tests can count with them.
 pub fn deck() -> Deck {
-    Engine::create("Test deck", "Light", 1)
+    let mut deck = Engine::create("Test deck", "Light", 1)
         .map(Engine::into_deck)
-        .unwrap_or_else(|e| panic!("a new deck: {e}"))
+        .unwrap_or_else(|e| panic!("a new deck: {e}"));
+    deck.theme = slides_core::themes::earlier_light();
+    deck
 }
 
 /// Runs `f` with a context for a deck of the Light theme and no pictures.

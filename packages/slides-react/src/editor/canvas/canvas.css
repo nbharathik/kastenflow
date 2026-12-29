@@ -76,16 +76,10 @@
   pointer-events: none;
 }
 
-/* Outlines and handles come in softly when they appear (a selection): the outline fades, the handles fade and grow from small. */
+/* Outlines and handles fade in when they appear (a selection). */
 @keyframes ks-appear {
   from {
     opacity: 0;
-  }
-}
-@keyframes ks-handle-in {
-  from {
-    opacity: 0;
-    scale: 0.55;
   }
 }
 .ks-outline {
@@ -135,7 +129,7 @@
   border: 1.5px solid var(--ks-accent);
   border-radius: 2px;
   pointer-events: auto;
-  animation: ks-handle-in var(--ks-base) var(--ks-ease);
+  animation: ks-appear var(--ks-fast) var(--ks-ease);
   transition: opacity var(--ks-fast) var(--ks-ease);
 }
 /* A handle is a small square to look at and a larger place to grab: the pointer finds it a few pixels before it is on it. */
@@ -297,28 +291,6 @@
   transform-origin: center;
 }
 
-/* The bar over a selection of several things: Group, Align, Order. It floats over the page, centred on the selection. */
-.ks-selbar {
-  position: absolute;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  transform: translateX(-50%);
-  border-radius: var(--ks-radius-md);
-  background: var(--ks-canvas);
-  box-shadow: var(--ks-shadow-pop);
-  pointer-events: auto;
-  cursor: default;
-  animation: ks-appear var(--ks-fast) var(--ks-ease);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ks-selbar {
-    animation: none;
-  }
-}
-
 /* ---- the move handle: a chip out beyond a block's top left corner, grabbed to move the block. It is drawn here over the slide, never
    in it, so it is in no thumbnail, no presentation and no export. Its size does not follow the zoom, like the resize handles. */
 .ks-move-layer {
@@ -342,7 +314,7 @@
   cursor: move;
   pointer-events: auto;
   touch-action: none;
-  animation: ks-handle-in var(--ks-base) var(--ks-ease);
+  animation: ks-appear var(--ks-fast) var(--ks-ease);
   transition:
     background var(--ks-fast),
     box-shadow var(--ks-fast);

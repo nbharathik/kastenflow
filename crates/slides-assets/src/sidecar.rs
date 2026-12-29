@@ -301,6 +301,13 @@ impl Sidecar {
         }
     }
 
+    /// Points the clip at the paper's new path; its other keys stay.
+    pub fn set_clip_pdf(&mut self, pdf: &str) {
+        if let Some(clip) = self.doc.get_mut("clip").and_then(Value::as_object_mut) {
+            clip.insert("pdf".to_owned(), pdf.into());
+        }
+    }
+
     pub fn set_clip(&mut self, clip: Option<&Clip>) {
         let Some(clip) = clip else {
             return self.take("clip");

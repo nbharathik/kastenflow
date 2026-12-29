@@ -2,7 +2,9 @@
 //! read, and that a theme survives being written and read back.
 
 use crate::model::{Highlight, Theme, is_color, is_hex};
-use crate::themes::{all, by_name};
+use crate::themes::{FONT_PAIRS, all, by_name, font_pair, readable_accent};
+
+use super::{designs, earlier};
 
 /// The names of the ten colours, in the order of `PALETTES`.
 const TOKENS: [&str; 10] = [
@@ -10,64 +12,12 @@ const TOKENS: [&str; 10] = [
     "accent6",
 ];
 
-/// The themes whose type is the classic set below; the designed ones choose their own sizes.
-const CLASSIC: [&str; 4] = ["Light", "Dark", "Serif", "Lecture"];
-
-const PALETTES: [(&str, [&str; 10]); 11] = [
-    (
-        "Light",
-        [
-            "#202124", "#5f6368", "#ffffff", "#f1f3f4", "#1a73e8", "#ea4335", "#fbbc04", "#34a853",
-            "#ff6d01", "#46bdc6",
-        ],
-    ),
-    (
-        "Dark",
-        [
-            "#f1f3f4", "#9aa0a6", "#0f1115", "#1b1f27", "#8ab4f8", "#f28b82", "#fdd663", "#81c995",
-            "#fcad70", "#78d9ec",
-        ],
-    ),
+const PALETTES: [(&str, [&str; 10]); 3] = [
     (
         "Serif",
         [
             "#2b2118", "#6b5d4d", "#fffdf8", "#f3efe6", "#8c2f39", "#1f6f8b", "#c58b1b", "#3f7d4a",
             "#b5541b", "#5b4a8a",
-        ],
-    ),
-    (
-        "Lecture",
-        [
-            "#1f2933", "#52606d", "#ffffff", "#e6e8eb", "#0b5cad", "#c0392b", "#d68910", "#1e8449",
-            "#7d3c98", "#148f77",
-        ],
-    ),
-    (
-        "Minimal",
-        [
-            "#111111", "#595959", "#ffffff", "#f3f3f1", "#e4572e", "#2b6f77", "#e0a800", "#5f8f2f",
-            "#6c5b7b", "#4a7fa0",
-        ],
-    ),
-    (
-        "Bold",
-        [
-            "#0b0b0f", "#4b4b57", "#ffffff", "#fff1d6", "#e11d48", "#0f172a", "#d97706", "#047857",
-            "#6d28d9", "#0369a1",
-        ],
-    ),
-    (
-        "Modern",
-        [
-            "#0f172a", "#475569", "#ffffff", "#eef2f7", "#4f46e5", "#0284c7", "#d97706", "#059669",
-            "#db2777", "#7c3aed",
-        ],
-    ),
-    (
-        "Academic",
-        [
-            "#1f2430", "#57525c", "#fbf8f1", "#efe9da", "#7a1f2b", "#1d4e6b", "#8f6a1f", "#3b6e4f",
-            "#5b4a8a", "#8a5a44",
         ],
     ),
     (
@@ -84,16 +34,9 @@ const PALETTES: [(&str, [&str; 10]); 11] = [
             "#fb7185", "#60a5fa",
         ],
     ),
-    (
-        "Warm Paper",
-        [
-            "#3a2e26", "#6b5a4c", "#f6efe0", "#eadfc8", "#b8431f", "#5c7a4a", "#b8791a", "#2f6f73",
-            "#7a3b5e", "#4f5d75",
-        ],
-    ),
 ];
 
-/// The nine text styles: name, points, colour token, font role, bold, italic.
+/// The nine text styles of the earlier themes: name, points, colour token, font role, bold, italic.
 const STYLES: [(&str, f64, &str, &str, bool, bool); 9] = [
     ("title", 36.0, "text1", "heading", true, false),
     ("subtitle", 20.0, "text2", "body", false, false),
@@ -107,7 +50,7 @@ const STYLES: [(&str, f64, &str, &str, bool, bool); 9] = [
 ];
 
 #[test]
-fn each_theme_has_the_palette_it_promises() {
+fn an_earlier_theme_keeps_its_palette() {
     for (name, hexes) in PALETTES {
         let theme = by_name(name).expect("a built-in theme");
         for (token, hex) in TOKENS.into_iter().zip(hexes) {
@@ -140,81 +83,21 @@ fn every_token_resolves_to_a_six_digit_lowercase_hex_colour() {
 }
 
 #[test]
-fn the_text_styles_are_the_nine_that_layouts_and_decks_rely_on() {
-    for theme in all() {
+fn an_earlier_theme_keeps_its_nine_text_styles() {
+    for theme in earlier() {
         let names: Vec<&str> = theme.text_styles.keys().map(String::as_str).collect();
         let mut expected: Vec<&str> = STYLES.iter().map(|style| style.0).collect();
         expected.sort_unstable();
         assert_eq!(names, expected, "{}", theme.name);
         for (name, size, color, font, bold, italic) in STYLES {
-            let style = theme
-                .text_style(name)
-                .unwrap_or_else(|| panic!("{}: no style `{name}`", theme.name));
-            let found = (
-                style.size,
-                style.color.as_str(),
-                style.font.as_str(),
-                style.bold,
-                style.italic,
-            );
-            if CLASSIC.contains(&theme.name.as_str()) {
-                assert_eq!(
-                    found,
-                    (size, color, font, bold, italic),
-                    "{} / {name}",
-                    theme.name
-                );
-            } else {
-                // A designed theme sets its own sizes and weights; the colours and the font roles are shared.
-                assert_eq!((found.1, found.2), (color, font), "{} / {name}", theme.name);
+            let style = theme.text_style(name).expect("a style");
+            // Serif sets the classic sizes; the other two have always chosen their own.
+            if theme.name == "Serif" {
+                let found = (style.size, style.bold, style.italic);
+                assert_eq!(found, (size, bold, italic), "{name}");
             }
-        }
-    }
-}
-
-#[test]
-fn a_designed_themes_type_keeps_its_order_of_sizes_and_is_big_enough_to_read() {
-    for theme in all()
-        .into_iter()
-        .filter(|t| !CLASSIC.contains(&t.name.as_str()))
-    {
-        let size = |name: &str| theme.text_style(name).map_or(0.0, |s| s.size);
-        let at = |what: &str| format!("{} / {what}", theme.name);
-        assert!((32.0..=44.0).contains(&size("title")), "{}", at("title"));
-        assert!(
-            (44.0..=52.0).contains(&size("display")),
-            "{}",
-            at("display")
-        );
-        assert!(
-            size("display") > size("title"),
-            "{}",
-            at("display over title")
-        );
-        assert!((20.0..=26.0).contains(&size("body")), "{}", at("body"));
-        assert!(
-            size("subtitle") < size("body") + 1.0 && size("subtitle") >= 20.0,
-            "{}",
-            at("subtitle")
-        );
-        assert!(
-            size("caption") == 14.0 && size("code") == 16.0,
-            "{}",
-            at("caption and code")
-        );
-        assert!(
-            (96.0..=128.0).contains(&size("big-number")),
-            "{}",
-            at("big-number")
-        );
-        assert!((28.0..=36.0).contains(&size("quote")), "{}", at("quote"));
-    }
-}
-
-#[test]
-fn only_the_body_style_sets_the_spacing_of_lines_and_paragraphs() {
-    for theme in all() {
-        for (name, style) in &theme.text_styles {
+            let found = (style.color.as_str(), style.font.as_str());
+            assert_eq!(found, (color, font), "{} / {name}", theme.name);
             let spacing = (style.line_spacing, style.space_before, style.space_after);
             let expected = if name == "body" {
                 (Some(1.15), None, Some(6.0))
@@ -222,11 +105,46 @@ fn only_the_body_style_sets_the_spacing_of_lines_and_paragraphs() {
                 (None, None, None)
             };
             assert_eq!(spacing, expected, "{} / {name}", theme.name);
-            assert_eq!(
-                style.align, None,
-                "{} / {name} sets an alignment",
-                theme.name
+        }
+    }
+}
+
+/// The type of a design steps down from the title to the caption, nothing on a slide is set under 12
+/// points, and what shrinks stops at a size it names.
+#[test]
+fn a_designs_type_keeps_its_order_of_sizes_and_is_big_enough_to_read() {
+    for theme in designs() {
+        let size = |name: &str| theme.text_style(name).map_or(0.0, |s| s.size);
+        let name = &theme.name;
+        assert!(size("display") > size("title"), "{name}");
+        assert!(size("title") > size("lead"), "{name}");
+        assert!(
+            size("lead") > size("body") && size("body") > size("small"),
+            "{name}"
+        );
+        assert!(size("small") > size("caption"), "{name}");
+        if name == "Report" {
+            assert_eq!((size("title"), size("body")), (28.0, 18.0));
+        } else {
+            // The title of Modern has a narrow column to itself.
+            let least = if name.starts_with("Modern") {
+                28.0
+            } else {
+                30.0
+            };
+            assert!(size("title") >= least && size("body") >= 20.0, "{name}");
+        }
+        for (style_name, style) in &theme.text_styles {
+            let least = style.min_size.unwrap_or(style.size);
+            assert!(
+                (12.0..=style.size).contains(&least),
+                "{name} / {style_name}"
             );
+            assert!(
+                style.levels.iter().all(|level| *level >= 12.0),
+                "{name} / {style_name}"
+            );
+            assert_eq!(style.align, None, "{name} / {style_name} sets an alignment");
         }
     }
 }
@@ -275,25 +193,45 @@ fn every_theme_dims_to_a_quarter_and_highlights_with_a_two_unit_accent_outline()
 }
 
 #[test]
-fn each_theme_is_set_in_the_fonts_it_promises() {
-    for theme in all() {
-        let fonts = &theme.fonts;
-        let families = (
-            fonts.heading.family.as_str(),
-            fonts.body.family.as_str(),
-            fonts.code.family.as_str(),
+fn every_font_pair_is_bundled_and_can_be_asked_for_by_name() {
+    for (name, heading, body) in FONT_PAIRS {
+        let fonts = font_pair(name).unwrap_or_else(|| panic!("no pair `{name}`"));
+        assert_eq!(
+            (fonts.heading.family.as_str(), fonts.body.family.as_str()),
+            (heading, body)
         );
-        let expected = match theme.name.as_str() {
-            "Serif" => ("Cambria", "Calibri", "Courier New"),
-            "Minimal" => ("Lato", "Lato", "Roboto Mono"),
-            "Bold" => ("Roboto", "Roboto", "Roboto Mono"),
-            "Modern" => ("Inter", "Lato", "Roboto Mono"),
-            "Academic" => ("Times New Roman", "Arial", "Courier New"),
-            "Pitch" => ("Roboto", "Lato", "Roboto Mono"),
-            "Warm Paper" => ("Cambria", "Lato", "Roboto Mono"),
-            _ => ("Inter", "Inter", "Roboto Mono"),
-        };
-        assert_eq!(families, expected, "{}", theme.name);
+        for family in [heading, body] {
+            assert!(
+                crate::lint::BUNDLED
+                    .iter()
+                    .any(|b| b.eq_ignore_ascii_case(family)),
+                "{name} names `{family}`"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_accent_too_pale_for_the_paper_is_moved_until_it_reads() {
+    for theme in designs() {
+        let colors = &theme.colors;
+        assert_eq!(
+            readable_accent(colors, &colors.accent1).as_ref(),
+            Some(&colors.accent1),
+            "{}: one that reads stays",
+            theme.name
+        );
+        for wish in ["#ffd400", "#1b3a63", "#8ab4f5"] {
+            let found = readable_accent(colors, wish).expect("a colour");
+            for paper in [&colors.bg1, &colors.bg2] {
+                let ratio = contrast(&found, paper);
+                assert!(
+                    ratio >= 4.5,
+                    "{}: {wish} became {found}, {ratio:.2}:1",
+                    theme.name
+                );
+            }
+        }
     }
 }
 
@@ -415,8 +353,9 @@ fn every_text_style_is_legible_on_the_background() {
         for (name, style) in &theme.text_styles {
             let hex = theme.colors.token(&style.color).expect("a colour token");
             let ratio = contrast(hex, &theme.colors.bg1);
-            // From 24 points up text counts as large, which needs less contrast.
-            let needed = if style.size >= 24.0 { 3.0 } else { 4.5 };
+            // From 24 points up text counts as large, which needs less contrast; a design does not use that.
+            let large = style.size >= 24.0 && !theme.is_calm();
+            let needed = if large { 3.0 } else { 4.5 };
             assert!(
                 ratio >= needed,
                 "{} / {name}: {ratio:.2}:1 on bg1, wanted {needed}:1",

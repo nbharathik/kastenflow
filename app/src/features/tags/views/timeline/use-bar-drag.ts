@@ -85,7 +85,7 @@ export function useBarDrag(scroller: RefObject<HTMLElement | null>, scale: Scale
         if (!s.moved) {
           if (Math.abs(s.x - s.x0) < SLOP) return;
           s.moved = true;
-          root?.setAttribute("data-dragging", "");
+          root?.setAttribute("data-carrying", "");
           document.getSelection()?.removeAllRanges();
         }
         e.preventDefault();
@@ -117,7 +117,7 @@ export function useBarDrag(scroller: RefObject<HTMLElement | null>, scale: Scale
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("keydown", onKey, true);
         window.removeEventListener("blur", onCancel);
-        root?.removeAttribute("data-dragging");
+        root?.removeAttribute("data-carrying");
         setPreview(null);
         if (!s.moved) return; // A click, not a drag: the click opens the note.
         swallowClick();

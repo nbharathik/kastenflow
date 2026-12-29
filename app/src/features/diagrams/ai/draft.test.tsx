@@ -72,7 +72,7 @@ describe("a diagram with a draft picture", () => {
   it("shows the draft in a page like any picture, and has the editor draw the exact one", async () => {
     await setup("draft");
     render(<DiagramEmbedView path={path} />);
-    expect((await screen.findByRole("img", { name: "Login flow" })).getAttribute("src")).toMatch(/^blob:picture-/);
+    expect((await screen.findByRole("img", { name: "Login flow" })).getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(screen.queryByText("Drawing the picture…")).toBeNull();
     await waitFor(() => expect(queue()).toEqual([path]));
   });

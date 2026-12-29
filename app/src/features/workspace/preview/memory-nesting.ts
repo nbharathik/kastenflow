@@ -179,7 +179,7 @@ export class MemoryNesting extends MemoryNotes {
     const title = `${note.meta.title} (copy)`;
     const eol = eolOf(note.text);
     const { prefix, body } = splitFrontmatter(note.text);
-    const stamp = stamps(this.now()).rfc3339;
+    const stamp = stamps(this.now()).stamp;
     let next = prefix;
     for (const [key, value] of [["id", newId(this.now())], ["title", title], ["created", stamp], ["updated", stamp]] as const) next = setFrontmatterKey(next, key, value, eol);
     return this.put(this.freePath(folderOf(path), slugify(title)), next + body);

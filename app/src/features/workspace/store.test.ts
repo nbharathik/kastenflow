@@ -135,6 +135,15 @@ describe("workspace", () => {
     expect(open()).toContain("library/plan.canvas");
   });
 
+  it("leaves out the tabs of pages that went while the window was closed, and a pane with nothing else", async () => {
+    useWorkspace.setState({ ...derive(initialLayout()), notes: [], stack: [], stackOpen: false, recent: [], toasts: [] });
+    state().openPath("library/a.md", "tab");
+    state().openPath("library/gone.md", "tab");
+    state().openPath("library/also-gone.md", "split");
+    await state().connect({ client: vault });
+    await expect.poll(() => state().layout.panes.map((pane) => pane.tabs.map((tab) => tab.place.path ?? tab.place.view))).toEqual([["home", "library/a.md"]]);
+  });
+
   it("is ready before the boards, decks and diagrams are listed, and each list stands alone", async () => {
     const slow = new MemoryVault(SEED);
     let release!: () => void;

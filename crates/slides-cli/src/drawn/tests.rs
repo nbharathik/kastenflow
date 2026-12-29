@@ -380,3 +380,18 @@ fn estimated_text_sizes_are_of_the_works_the_bibliography_beside_the_deck_writes
         "the work as it is written is not the key"
     );
 }
+
+#[test]
+fn a_file_that_cannot_take_its_place_leaves_nothing_beside_it() {
+    let dir = std::env::temp_dir().join(format!("slides-write-{}", std::process::id()));
+    // A folder with something in it stands where the file should go.
+    let out = dir.join("talk.pdf");
+    fs::create_dir_all(out.join("inside")).unwrap_or_else(|e| panic!("{e}"));
+    assert!(write_file(&out, b"%PDF").is_err());
+    let left: Vec<_> = fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .filter_map(|entry| Some(entry.ok()?.file_name()))
+        .collect();
+    assert_eq!(left, ["talk.pdf"]);
+    fs::remove_dir_all(&dir).ok();
+}

@@ -48,7 +48,7 @@ function stage(left = 10, top = 100, right = 810, bottom = 600) {
 
 function show(url?: string) {
   const layout = openTab(initialLayout({ view: "home" }), url ? { view: "web", url } : { view: "web" });
-  useWorkspace.setState({ ...derive(layout), client: {} as never, notes: [], toasts: [] });
+  useWorkspace.setState({ ...derive(layout), client: { read: async () => ({ text: "One idea per note." }), notesAt: async () => [] } as never, notes: [], toasts: [] });
   return layout.panes[0]!.active;
 }
 
@@ -122,6 +122,12 @@ describe("the browser tab", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     expect(screen.getByRole("alert").textContent).toBe("The browser opens web pages only");
     expect(of("nav")).toHaveLength(1);
+    // What was typed stays to be corrected, and the reason goes with the first change.
+    expect((box as HTMLInputElement).value).toBe("file:///C:/Windows/win.ini");
+    fireEvent.change(box, { target: { value: "file" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect((box as HTMLInputElement).value).toBe(URL);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     await waitFor(() => expect(of("nav")).toHaveLength(3));
@@ -153,7 +159,7 @@ describe("the browser tab", () => {
     await waitFor(() => expect(of("confirm")).toHaveLength(1));
     expect(of("confirm")[0]).toEqual(["confirm", "tok-1", { kind: "inbox" }, "My title"]);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Capture" })).toBeNull());
-    expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Kept in Inbox"]);
+    await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => [t.text, t.action?.label])).toEqual([["Kept in Inbox", "Undo"]]));
     expect(of("discard")).toHaveLength(0);
     expect(localStorage.getItem("kasten.capture.recent")).toContain("inbox");
   });
@@ -265,6 +271,33 @@ describe("the browser tab", () => {
     expect(of("open")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Rust docs" }));
     expect(useWorkspace.getState().place.url).toBe("https://doc.rust-lang.org/");
+  });
+
+  it("keeps the page's site as a favourite with the star, and lets it go again", () => {
+    setBrowserBackend(rig().backend);
+    stage();
+    show(URL);
+    render(<BrowserView place={{ view: "web", url: URL }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add to favourite sites" }));
+    expect(useBrowserPrefs.getState().favourites).toEqual([{ title: "example.com/guide", url: URL }]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove from favourite sites" }));
+    expect(useBrowserPrefs.getState().favourites).toEqual([]);
+  });
+
+  it("opens the next address after one the app would not show", async () => {
+    const { backend, of } = rig();
+    const open = backend.open;
+    backend.open = (id, url, bounds) => (url.includes("tauri") ? Promise.reject(new Error("Not a web page")) : open(id, url, bounds));
+    setBrowserBackend(backend);
+    stage();
+    const id = show("http://tauri.localhost/");
+    const view = render(<BrowserView place={{ view: "web", url: "http://tauri.localhost/" }} />);
+    await screen.findByText("Not a web page");
+    const box = screen.getByLabelText("Address or search");
+    fireEvent.change(box, { target: { value: "example.com/guide" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    view.rerender(<BrowserView place={useWorkspace.getState().place} />);
+    await waitFor(() => expect(of("open").at(-1)?.slice(0, 3)).toEqual(["open", id, URL]));
   });
 
   it("needs the desktop app where there is no native view", () => {

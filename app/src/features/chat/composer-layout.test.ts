@@ -1,6 +1,6 @@
-// The message box keeps one size: a fixed number of rows, a fixed bar, one row of
-// chips. jsdom lays nothing out, so this reads the style sheets the way the
-// scan tests do and pins the declarations that keep it still.
+// The message box grows by the style sheet alone: one row to eight, a bar of one
+// height, two rows of chips. jsdom lays nothing out, so this reads the style
+// sheets the way the scan tests do and pins the declarations that do it.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,40 +26,37 @@ const chips = read("features/chat/chips.css");
 const changes = read("features/chat/changes/changes.css");
 
 describe("the message box's size", () => {
-  it("gives the text box a height from its rows, never a minimum or a maximum", () => {
+  it("grows with its words to eight rows, then scrolls", () => {
     const box = block(composer, ".kasten-chat-composer");
-    expect(box).toMatch(/height:\s*calc\(var\(--chat-lines,\s*3\)\s*\*\s*1\.5em\s*\+\s*14px\)/);
+    expect(box).toMatch(/field-sizing:\s*content/);
+    expect(box).toMatch(/min-height:\s*calc\(1\.5em \+ 18px\)/);
+    expect(box).toMatch(/max-height:\s*calc\(8 \* 1\.5em \+ 18px\)/);
     expect(box).toMatch(/overflow-y:\s*auto/);
-    expect(box).toMatch(/scrollbar-gutter:\s*stable/);
-    expect(box).toMatch(/field-sizing:\s*fixed/);
-    expect(composer).not.toMatch(/max-height:\s*220px/);
-    expect(composer).not.toMatch(/min-height:\s*44px/);
+    // Where the browser cannot, the same words give the height, held to the same eight rows.
+    const fallback = block(composer, "@supports not (field-sizing: content)");
+    expect(fallback).toMatch(/content:\s*attr\(data-text\)/);
+    expect(fallback).toMatch(/max-height:\s*calc\(8 \* 1\.5em \+ 18px\)/);
   });
 
   it("measures nothing in the component", () => {
     const code = readFileSync(join(SRC, "features/chat/view/Composer.tsx"), "utf8");
     expect(code).not.toMatch(/MAX_HEIGHT|scrollHeight|useLayoutEffect|style\.height/);
-    expect(code).toMatch(/rows=\{3\}/);
   });
 
-  it("keeps the bar at 44px with or without a model picker", () => {
+  it("keeps the bar at one height with or without a model picker", () => {
     const bar = block(composer, ".kasten-chat-composer-bar");
-    expect(bar).toMatch(/height:\s*44px/);
+    expect(bar).toMatch(/height:\s*40px/);
     expect(bar).toMatch(/box-sizing:\s*border-box/);
   });
 
-  it("keeps the chips in one row of one height whose chips scroll sideways, with + Context beside them", () => {
+  it("wraps the chips to two rows and shortens a long one, so no button is cut off", () => {
     const row = block(composer, ".kasten-chat-chips");
-    expect(row).toMatch(/height:\s*33px/);
-    expect(row).toMatch(/box-sizing:\s*border-box/);
-    expect(row).not.toMatch(/flex-wrap:\s*wrap/);
-    const scrolling = block(composer, ".kasten-chat-chips-scroll");
-    expect(scrolling).toMatch(/flex-wrap:\s*nowrap/);
-    expect(scrolling).toMatch(/overflow-x:\s*auto/);
-    expect(scrolling).toMatch(/scrollbar-width:\s*none/);
-    expect(scrolling).toMatch(/min-width:\s*0/);
-    expect(block(composer, ".kasten-chat-chip")).toMatch(/flex:\s*none/);
-    expect(block(composer, ".kasten-chat .kasten-chat-add-button")).toMatch(/flex:\s*none/);
+    expect(row).toMatch(/flex-wrap:\s*wrap/);
+    expect(row).toMatch(/max-height:\s*66px/);
+    expect(row).toMatch(/overflow:\s*hidden auto/);
+    const chip = block(composer, ".kasten-chat-chip");
+    expect(chip).toMatch(/max-width:\s*min\(240px, 100%\)/);
+    expect(chip).toMatch(/min-width:\s*0/);
   });
 
   it("opens the list a chip holds over the box, so the box does not grow", () => {
@@ -69,8 +66,7 @@ describe("the message box's size", () => {
     expect(list).toMatch(/overflow:\s*auto/);
   });
 
-  it("opens the + Context menus from the box, which does not clip them", () => {
-    // The chips scroll, so a menu positioned from a chip's own container would be cut off by that row.
+  it("opens the menus of + from the box, which does not clip them", () => {
     expect(composer).not.toMatch(/\.kasten-chat-add\s*\{[^}]*position:\s*relative/);
     expect(block(composer, ".kasten-chat-add")).toMatch(/position:\s*static/);
   });

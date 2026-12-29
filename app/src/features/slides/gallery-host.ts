@@ -9,6 +9,7 @@ import { fileUrl } from "../../lib/vault/file-url";
 import type { VaultClient } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { assetVersion, onAssetFiles } from "./events";
+import { trashPictures } from "./trash-pictures";
 
 /** An asset as the editor's host image: what is known, and nothing for what is not. */
 export function hostImage(asset: AssetInfo): HostImage {
@@ -30,7 +31,7 @@ export function hostImage(asset: AssetInfo): HostImage {
   };
 }
 
-type GalleryMembers = Required<Pick<SlidesHost, "images" | "assetInfo" | "thumbnailUrl" | "imageUsage" | "setImageMeta" | "watchImages" | "openPath">> & Pick<SlidesHost, "addImage">;
+type GalleryMembers = Required<Pick<SlidesHost, "images" | "assetInfo" | "thumbnailUrl" | "imageUsage" | "setImageMeta" | "watchImages" | "openPath" | "trashImages">> & Pick<SlidesHost, "addImage">;
 
 /** The host members for the images drawer, on the vault's assets. */
 export function galleryHost(client: VaultClient): GalleryMembers {
@@ -55,6 +56,7 @@ export function galleryHost(client: VaultClient): GalleryMembers {
       }
       return made;
     },
+    trashImages: (paths) => trashPictures(client, paths),
     watchImages: (onChange) => onAssetFiles(() => onChange()),
     openPath: (path) => useWorkspace.getState().openPath(path, "tab"),
   };

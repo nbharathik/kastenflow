@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pixelsOf, rasterize, svgDocument } from "./raster.ts";
+import { pixelsOf, rasterize, rasterizeJpeg, svgDocument } from "./raster.ts";
 
 /** A PNG's first bytes: what a canvas answers `toBlob` with. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -56,6 +56,8 @@ describe("the SVG that holds the markup", () => {
 /** Stands in for the browser's picture loading and canvas, which jsdom does not have. */
 function fakeBrowser({ load = true, taint = false, context = true }: { load?: boolean; taint?: boolean; context?: boolean } = {}) {
   const drawn: { w: number; h: number }[] = [];
+  const filled: unknown[] = [];
+  const asked: unknown[] = [];
   const sources: string[] = [];
   class FakeImage {
     onload: (() => void) | null = null;
@@ -72,12 +74,21 @@ function fakeBrowser({ load = true, taint = false, context = true }: { load?: bo
   }
   vi.stubGlobal("Image", FakeImage);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() =>
-    context ? { drawImage: (_image: unknown, _x: number, _y: number, w: number, h: number) => drawn.push({ w, h }) } : null) as never);
-  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(((callback: (blob: Blob | null) => void) => {
+    context
+      ? {
+          fillStyle: "",
+          fillRect(_x: number, _y: number, w: number, h: number) {
+            filled.push([this.fillStyle, w, h, drawn.length]);
+          },
+          drawImage: (_image: unknown, _x: number, _y: number, w: number, h: number) => drawn.push({ w, h }),
+        }
+      : null) as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(((callback: (blob: Blob | null) => void, ...how: unknown[]) => {
+    asked.push(how);
     if (taint) throw new DOMException("Tainted canvases may not be exported.", "SecurityError");
     callback(new Blob([PNG as BlobPart], { type: "image/png" }));
   }) as never);
-  return { drawn, sources };
+  return { drawn, filled, asked, sources };
 }
 
 describe("rasterize", () => {
@@ -92,12 +103,20 @@ describe("rasterize", () => {
     const bytes = await rasterize("<span>x</span>", ".a{}", 400, 120, 3);
     expect(Array.from(bytes ?? [])).toEqual(Array.from(PNG));
     expect(browser.drawn).toEqual([{ w: 1200, h: 360 }]);
+    expect(browser.filled, "what the markup leaves open stays open").toEqual([]);
     // It is drawn from an SVG that carries the markup and the CSS itself.
     const [source] = browser.sources;
     expect(source).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
     const svg = decodeURIComponent((source ?? "").split(",").slice(1).join(","));
     expect(svg).toContain("<span>x</span>");
     expect(svg).toContain(".a{}");
+  });
+
+  it("gives a JPEG on paper as well, for a page that is never seen through", async () => {
+    const browser = fakeBrowser();
+    expect(await rasterizeJpeg("<span>x</span>", "", 100, 40, 3)).not.toBeNull();
+    expect(browser.filled, "white, before the slide is drawn").toEqual([["#fff", 300, 120, 0]]);
+    expect(browser.asked).toEqual([["image/jpeg", 0.94]]);
   });
 
   it("is null when the browser will not draw the SVG", async () => {

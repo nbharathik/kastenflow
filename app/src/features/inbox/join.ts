@@ -19,5 +19,5 @@ export function joinTags(collection: Pick<Collection, "query" | "when" | "filter
 /** Why a card cannot be added to the collection, or null when it can. */
 export function whyNotJoin(collection: Pick<Collection, "query" | "when" | "filter" | "problem" | "readOnly">): string | null {
   if (collection.problem || collection.readOnly) return "Cannot be changed here";
-  return joinTags(collection) === null ? "A search: cards match it" : null;
+  return joinTags(collection) === null ? "A search: notes match it" : null;
 }

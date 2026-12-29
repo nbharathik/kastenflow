@@ -9,17 +9,17 @@ use criterion::{BatchSize, Criterion};
 use kasten_core::index::Index;
 use kasten_core::{Instant, Kasten};
 
-use super::NOTES;
+use super::notes;
 
 /// The 10,000-note vault with 50 decks and 30 more projects added.
 fn extras_vault() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("kasten-bench-{NOTES}-extras"));
+        let dir = std::env::temp_dir().join(format!("kasten-bench-{}-extras", notes()));
         let done = dir.join(".extras-done");
         if !done.exists() {
             // The generator writes the same files again over an earlier, unfinished try.
-            kasten_core::generate::generate_vault(&dir, NOTES, 50, 42).unwrap();
+            kasten_core::generate::generate_vault(&dir, notes(), 50, 42).unwrap();
             kasten_core::generate::generate_decks(&dir, 50, 11).unwrap();
             kasten_core::generate::generate_projects(&dir, 30, 7).unwrap();
             Kasten::open(&dir).unwrap();

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { isoDay } from "../../../../lib/dates";
 import { MemoryVault } from "../../../workspace/preview/memory-vault";
 import { BoardController, type BoardDeps } from "./controller";
-import { EXPANDED, layout, nudge, removeSelection, setCardSize, setText } from "./gestures";
+import { announceIn } from "../../../../lib/say";
+import { EXPANDED, layout, nudge, removeSelection, restyleEdges, setCardSize, setText } from "./gestures";
 import { addLink, addNotes, newCard, projectOf } from "./making";
 import { select } from "./store";
 
@@ -37,6 +38,7 @@ async function setup(path = BOARD) {
     },
     trash: async (p) => void (await vault.trash(p)),
     enter: vi.fn(),
+    title: () => "Plan",
   };
   let notes = await vault.list();
   const board = new BoardController(path, await vault.board(path), deps);
@@ -82,6 +84,33 @@ describe("board gestures", () => {
     expect(disk.edges).toEqual([]);
   });
 
+  it("changes several connections as one step to undo", async () => {
+    const { board } = await setup();
+    await board.commit([{ kind: "connect", from: "t", to: "l" }]);
+    const colours = () => board.doc.edges.map((e) => e.color ?? null);
+    restyleEdges(board, board.doc.edges.map((e) => e.id), { color: "4" });
+    await board.queue.idle();
+    expect(colours()).toEqual(["4", "4"]);
+    await board.undo();
+    expect(colours()).toEqual([null, null]);
+  });
+
+  it("says what went and that it is back, and keeps the focus on the board", async () => {
+    const region = document.createElement("div");
+    announceIn("polite", region);
+    document.body.innerHTML = '<div class="kasten-board" tabindex="0"><div class="react-flow__node"><button></button></div></div>';
+    document.querySelector("button")!.focus();
+    const { board } = await setup();
+    select(board.store, ["t"]);
+    removeSelection(board);
+    expect(document.activeElement?.className).toBe("kasten-board");
+    expect(region.textContent).toMatch(/^Removed /);
+    await board.undo();
+    expect(region.lastChild?.textContent).toBe("Undone");
+    announceIn("polite", null);
+    document.body.innerHTML = "";
+  });
+
   it("reads a typed address as a web address", async () => {
     const { board, node } = await setup();
     setText(board, "l", "kasten.app/docs");
@@ -95,9 +124,13 @@ describe("board gestures", () => {
     const { board, toast, vault } = await setup();
     await vault.boardApply(BOARD, [{ kind: "remove", ids: ["t"] }]);
     await board.commit([{ kind: "text", id: "t", text: "Gone meanwhile" }]);
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/), "failed");
     expect(board.doc.nodes.some((n) => n.id === "t")).toBe(false);
     expect(board.history.canUndo).toBe(false);
+    // The thing written on is gone, the words are not: they are on a sticky where it was.
+    await board.flush();
+    expect(board.unsaved).toBe(false);
+    expect((await vault.board(BOARD)).nodes.find((n) => n.text === "Gone meanwhile")).toMatchObject({ kind: "text", x: 400, y: 0 });
   });
 
   it("says when a layout has nothing to work on", async () => {
@@ -113,11 +146,11 @@ describe("making things on a board", () => {
     expect(projectOf(BOARD)).toBe("demo");
     expect(projectOf("library/x.canvas")).toBeNull();
     const { board, node } = await setup();
-    const id = await newCard(board, { x: 100, y: 700 });
+    const id = await newCard(board, { x: 100, y: 700 }, { exact: true });
     expect(node(id!)).toMatchObject({ size: "expanded", x: 100, y: 700 });
     expect(node(id!)!.file).toMatch(/^projects\/demo\/cards\//);
     expect(board.store.getState().focusCard).toEqual({ id, at: "title" });
-    // Undoing the new card takes it off in one step; the note stays.
+    // Undoing the new card takes it off in one step (its note: FreshCard.test.tsx).
     await board.undo();
     expect(node(id!)).toBeUndefined();
     const loose = await setup("library/loose.canvas");

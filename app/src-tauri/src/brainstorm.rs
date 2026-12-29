@@ -14,6 +14,7 @@ use tauri::State;
 
 use crate::chat::commands::ChatState;
 use crate::chat::model::{Model, complete};
+use crate::chat::veil;
 use crate::commands::notes::OpenVault;
 
 /// The client name a brainstorm's session carries in History.
@@ -147,11 +148,17 @@ pub(crate) async fn run(
     }
     let (k, b) = (Arc::clone(&kasten), board.clone());
     let view = blocking(move || {
-        k.board(&k.resolve_board(&b).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())
+        let path = k.resolve_board(&b).map_err(|e| e.to_string())?;
+        k.for_ai(|now| {
+            if veil::hides_page(now, &path) {
+                return Err("This board is hidden from AI, so nothing was sent. You can show it to AI in the board's menu.".to_owned());
+            }
+            let view = k.board(&path).map_err(|e| e.to_string())?;
+            Ok(veil::board_shown(now, view))
+        })
     })
     .await?;
-    let answer = complete(model, SYSTEM, &request(&view, &topic, count)).await?;
+    let answer = complete(model, &kasten, SYSTEM, &request(&view, &topic, count)).await?;
     let ideas = parse_ideas(&answer, count)?;
     let label = label_of(&topic);
     blocking(move || {
@@ -317,6 +324,29 @@ mod tests {
             .unwrap();
         assert!(undone.conflict.is_none());
         assert_eq!(v.kasten.board(BOARD).unwrap().nodes.len(), before);
+    }
+
+    #[test]
+    fn a_hidden_card_is_not_told_of_and_a_hidden_board_not_asked_about() {
+        let v = vault();
+        let hide = |path: &str| {
+            let human = kasten_core::history::Actor::Human;
+            v.kasten
+                .set_hidden_from_ai(&human, path, Some(true), Instant::now())
+                .unwrap()
+        };
+        hide("projects/photo-organiser/cards/duplicate-score-for-photos.md");
+        let fake = Fake::new(vec![Step::Reply("[\"One\"]", vec![], Stop::End)]);
+        block_on(run(v.kasten.clone(), &fake, BOARD.into(), "x".into(), 3)).unwrap();
+        let sent = format!("{:?}", fake.sent());
+        assert!(
+            sent.contains("burst shots") && !sent.contains("Duplicate score for photos"),
+            "{sent}"
+        );
+        hide(BOARD);
+        let err = block_on(run(v.kasten.clone(), &fake, BOARD.into(), "x".into(), 3)).unwrap_err();
+        assert!(err.contains("hidden from AI"), "{err}");
+        assert_eq!(fake.sent().len(), 1);
     }
 
     #[test]

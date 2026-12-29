@@ -25,10 +25,13 @@ describe("a key of an input method's composition", () => {
 
   it("does not move a toggle's title into its body, while the same key outside a composition does", () => {
     editor.open("<details>\n<summary>Title</summary>\n\nInside.\n\n</details>\n");
-    const summary = editor.view.dom.querySelector<HTMLInputElement>(".kasten-toggle-summary")!;
-    expect(press(summary, { isComposing: true }).defaultPrevented).toBe(false);
-    expect(press(summary, { keyCode: 229 }).defaultPrevented).toBe(false);
-    expect(press(summary, {}).defaultPrevented).toBe(true);
+    editor.caret("Title", true);
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    expect(press(editor.view.dom, { isComposing: true }).defaultPrevented).toBe(false);
+    expect(press(editor.view.dom, { keyCode: 229 }).defaultPrevented).toBe(false);
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    expect(editor.doc.firstChild!.childCount).toBe(2);
+    expect(press(editor.view.dom, {}).defaultPrevented).toBe(true);
   });
 
   it("does not pick from a menu that owns the keyboard, nor keep the typing from the page", () => {

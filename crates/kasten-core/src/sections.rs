@@ -36,6 +36,12 @@ pub fn section_text(body: &str, heading: &str) -> Result<String> {
     Ok(lines[found.line + 1..end].concat())
 }
 
+/// The lines (from 0) of the section under `heading`, its heading line the first.
+pub fn section_span(body: &str, heading: &str) -> Result<std::ops::Range<usize>> {
+    let (found, end) = find(body, heading)?;
+    Ok(found.line..end.unwrap_or_else(|| body.split_inclusive('\n').count()))
+}
+
 /// The section under `heading` with its heading line, as it is in the body.
 pub fn section_with_heading(body: &str, heading: &str) -> Result<String> {
     let (found, end) = find(body, heading)?;
@@ -45,13 +51,26 @@ pub fn section_with_heading(body: &str, heading: &str) -> Result<String> {
 }
 
 /// Whether a line is an item of a bullet or numbered list (a to-do too).
-fn list_item(line: &str) -> bool {
+pub(crate) fn list_item(line: &str) -> bool {
     let line = line.trim_start();
     if ["- ", "* ", "+ "].iter().any(|b| line.starts_with(b)) {
         return true;
     }
     let digits = line.bytes().take_while(u8::is_ascii_digit).count();
     (1..10).contains(&digits) && [". ", ") "].iter().any(|m| line[digits..].starts_with(m))
+}
+
+/// `append_under` without a heading, with the line end the page around the
+/// body has: a body of one line has none to go by.
+pub(crate) fn append_at_end(body: &str, text: &str, eol: &str) -> String {
+    let base = body.trim_end_matches(['\n', '\r']);
+    if base.is_empty() {
+        return format!("{}{eol}", text.trim_start_matches(['\n', '\r']));
+    }
+    let last = base.rsplit('\n').next().unwrap_or_default();
+    let same_list = list_item(last) && list_item(text.lines().next().unwrap_or_default());
+    let gap = if same_list { "" } else { eol };
+    format!("{base}{eol}{gap}{text}{eol}")
 }
 
 /// `body` with `text` added at its end, or at the end of the section under
@@ -61,14 +80,7 @@ pub fn append_under(body: &str, text: &str, heading: Option<&str>) -> Result<Str
     let eol = eol_of(body);
     let text = text.trim_end_matches(['\n', '\r']);
     let Some(heading) = heading else {
-        let base = body.trim_end_matches(['\n', '\r']);
-        if base.is_empty() {
-            return Ok(format!("{}{eol}", text.trim_start_matches(['\n', '\r'])));
-        }
-        let last = base.rsplit('\n').next().unwrap_or_default();
-        let same_list = list_item(last) && list_item(text.lines().next().unwrap_or_default());
-        let gap = if same_list { "" } else { eol };
-        return Ok(format!("{base}{eol}{gap}{text}{eol}"));
+        return Ok(append_at_end(body, text, eol));
     };
     let (found, end) = find(body, heading)?;
     let lines: Vec<&str> = body.split_inclusive('\n').collect();

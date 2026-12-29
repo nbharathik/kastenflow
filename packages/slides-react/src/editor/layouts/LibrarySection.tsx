@@ -35,7 +35,7 @@ export function LibrarySection({ session, deck, imageUrl, view }: LibrarySection
       await library.remove?.(item.entry.id);
       session.host.notify?.(`Took “${item.layout.label}” out of My layouts. Decks that have a copy keep it.`);
     } catch (error) {
-      session.host.notify?.(`Could not take it out of My layouts: ${error instanceof Error ? error.message : String(error)}`);
+      session.host.notify?.(`Could not take it out of My layouts: ${error instanceof Error ? error.message : String(error)}`, "failed");
     }
     view.reload();
   };

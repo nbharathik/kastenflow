@@ -71,6 +71,10 @@ function Page() {
 const presenter = presenterOf(location.search);
 const presenterLink = presenter ? broadcastSync(presenter) : null;
 
-createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+root.render(
   <StrictMode>{presenterLink ? <PresenterWindow sync={presenterLink} onClose={() => window.close()} /> : <Page />}</StrictMode>,
 );
+
+// While developing, saving a file can run this page again: the page drawn before goes first, or two would take each other's nodes away.
+import.meta.hot?.dispose(() => root.unmount());

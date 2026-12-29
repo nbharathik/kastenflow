@@ -211,8 +211,8 @@ fn the_backup_is_looked_at_on_open_and_every_interval() {
     let two = two_computers();
     assert!(two.a.fetch_due(at(0).millis), "on open");
     assert_eq!(two.a.auto_pull(at(0), false).unwrap(), AutoPull::UpToDate);
-    assert!(!two.a.fetch_due(at(14).millis));
-    assert!(two.a.fetch_due(at(15).millis));
+    assert!(!two.a.fetch_due(at(4).millis));
+    assert!(two.a.fetch_due(at(5).millis));
 
     // A look that was held back does not count: try again at once.
     let two = two_computers();

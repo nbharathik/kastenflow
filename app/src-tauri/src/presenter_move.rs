@@ -154,7 +154,7 @@ pub struct ScreenInfo {
 pub fn present_screens(app: AppHandle) -> Vec<ScreenInfo> {
     let displays = crate::presenter_screen::displays_of(&app);
     let at = app
-        .get_webview_window(MAIN)
+        .get_window(MAIN)
         .as_ref()
         .and_then(crate::presenter_screen::outer_rect)
         .map(|w| display_of(&displays, w));
@@ -171,9 +171,7 @@ pub fn present_screens(app: AppHandle) -> Vec<ScreenInfo> {
 
 /// Puts the show and the presenter's window where `plan` says. Nothing is reloaded.
 fn apply(app: &AppHandle, displays: &[Display], plan: &Plan) -> Result<(), String> {
-    let main = app
-        .get_webview_window(MAIN)
-        .ok_or("The main window is not open")?;
+    let main = app.get_window(MAIN).ok_or("The main window is not open")?;
     let full = main.is_fullscreen().unwrap_or(false);
     if full {
         let _ = main.set_fullscreen(false);
@@ -193,7 +191,7 @@ fn apply(app: &AppHandle, displays: &[Display], plan: &Plan) -> Result<(), Strin
         let _ = main.set_fullscreen(true);
     }
     let presenter_area = plan.presenter.map(|i| displays[i].area);
-    if let (Some(area), Some(window)) = (presenter_area, app.get_webview_window(PRESENTER)) {
+    if let (Some(area), Some(window)) = (presenter_area, app.get_window(PRESENTER)) {
         let _ = window.unmaximize();
         let size = window
             .outer_size()
@@ -213,14 +211,12 @@ pub fn present_move(app: AppHandle, target: String) -> Result<(), String> {
     if crate::presenter_screen::origin().is_none() {
         return Err("No show is running".into());
     }
-    let main = app
-        .get_webview_window(MAIN)
-        .ok_or("The main window is not open")?;
+    let main = app.get_window(MAIN).ok_or("The main window is not open")?;
     let displays = crate::presenter_screen::displays_of(&app);
     let show =
         crate::presenter_screen::outer_rect(&main).ok_or("The window has no place to be read")?;
     let presenter = app
-        .get_webview_window(PRESENTER)
+        .get_window(PRESENTER)
         .as_ref()
         .and_then(crate::presenter_screen::outer_rect);
     match plan_move(&displays, show, presenter, &target) {
@@ -236,7 +232,7 @@ pub fn present_check(app: AppHandle) -> Result<bool, String> {
     if crate::presenter_screen::origin().is_none() {
         return Ok(false);
     }
-    let Some(main) = app.get_webview_window(MAIN) else {
+    let Some(main) = app.get_window(MAIN) else {
         return Ok(false);
     };
     let displays = crate::presenter_screen::displays_of(&app);

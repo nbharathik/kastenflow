@@ -6,15 +6,25 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { openUrl } from "../../../../../lib/api";
 import { Icon } from "../../../../../ui/Icon";
-import { asText, openableUrl } from "../../../../panel/properties/values";
+import { asText, linkFrom, openableUrl } from "../../../../panel/properties/values";
 import { useWorkspace } from "../../../../workspace/store";
 import { useLatest, type Move } from "../context";
 import { numberFrom, urlLabel } from "../format";
 import type { TypeCellProps } from "./types";
 
+/** What the core takes for an address. */
+const LINK = /:\/\/|^mailto:/;
+
 export function TextCell({ value, def, editing, seed, label, save, finish }: TypeCellProps) {
   const text = asText(value);
   const numeric = def.type === "number";
+  /** Saves what was typed; what the property cannot hold is said, with the words, and the value stays. */
+  const commit = (draft: string) => {
+    const next = numeric ? numberFrom(draft) : def.type === "url" ? linkFrom(draft) : draft.trim() || null;
+    const wrong = numeric && typeof next === "string" ? "a number" : def.type === "url" && next !== null && !LINK.test(String(next)) ? "a web address" : null;
+    if (!wrong) return save(next);
+    useWorkspace.getState().toast(`“${draft.trim()}” is not ${wrong}, so ${label} stays as it was`, "failed");
+  };
   if (editing) {
     return (
       <CellInput
@@ -22,14 +32,14 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
         seed={seed}
         label={label}
         numeric={numeric}
-        onCommit={(draft) => save(numeric ? numberFrom(draft) : draft.trim() || null)}
+        onCommit={commit}
         finish={finish}
       />
     );
   }
   if (!text) return null;
   if (def.type === "url" && openableUrl(text)) {
-    const open = () => openUrl(text.trim()).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err)));
+    const open = () => openUrl(text.trim()).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed"));
     return (
       <>
         <a
@@ -38,8 +48,9 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
           target="_blank"
           rel="noopener noreferrer"
           tabIndex={-1}
+          draggable={false}
           title={`${text} (Ctrl+click opens it)`}
-          // A plain click only picks the cell (and a double-click edits it).
+          // A plain click goes on to the cell, which edits the address.
           // Ctrl or Cmd+click opens the address itself, here rather than
           // through the app's handler for links, which never sees it.
           onMouseDown={(e) => e.preventDefault()}
@@ -63,7 +74,6 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
             e.stopPropagation();
             void open();
           }}
-          onDoubleClick={(e) => e.stopPropagation()}
         >
           <Icon name="external" className="size-3" />
         </button>

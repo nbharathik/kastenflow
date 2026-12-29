@@ -5,6 +5,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { runCommand } from "../commands/index.ts";
 import { MARKER } from "../commands/format.ts";
 import { textBox } from "../factory.ts";
@@ -18,6 +19,7 @@ const runsOf = (element: Element | undefined) => (element && (element.type === "
 
 async function withBox() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   const [id] = editor.session.elements.insert([textBox({ x: 40, y: 40, w: 400, h: 80 }, "Hello world")]) as [string];
   const now = () => editor.session.elements.find([id])[0];

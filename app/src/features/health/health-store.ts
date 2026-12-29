@@ -5,9 +5,12 @@
 
 import { create } from "zustand";
 
+import { keepSame } from "../../lib/keep-same";
 import type { ActivityFacts, Health } from "../../lib/vault/health-types";
-import type { VerifyReport } from "../../lib/vault/types";
+import type { Problem, VerifyReport } from "../../lib/vault/types";
+import { tellAway } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
+import type { Repair } from "./health-sections";
 
 interface HealthState {
   health: Health | null;
@@ -22,6 +25,14 @@ interface HealthState {
   refreshActivity(): Promise<void>;
   /** Checks the vault (the core's verify) and keeps what it found; throws what went wrong. */
   check(): Promise<VerifyReport | null>;
+  /** Takes what a repair has put right off the last check's list, so that it is not offered twice. */
+  repaired(repair: Repair): void;
+}
+
+/** Whether `repair` has put `problem` right: a page made is there for every link to its title. */
+export function putRight(repair: Repair, problem: Problem): boolean {
+  if (repair.kind === "create-page") return problem.kind === "unresolved-link" && problem.detail.toLowerCase().startsWith(`[[${repair.title.toLowerCase()}]]`);
+  return repair.kind === "redraw-picture" && problem.kind === "diagram-picture" && problem.path === `${repair.diagram}.svg`;
 }
 
 /** Readings can cross; only the newest one is kept. */
@@ -50,7 +61,12 @@ export const useHealth = create<HealthState>()((set, get) => ({
     if (!client) return set({ activity: null });
     try {
       const activity = await client.vaultActivity();
-      if (ticket === latestActivity) set({ activity });
+      if (ticket !== latestActivity) return;
+      // What went wrong with a file of KastenFlow's own and was put right is said once.
+      const told = get().activity?.notices ?? [];
+      for (const notice of activity.notices ?? []) if (!told.includes(notice)) useWorkspace.getState().toast(notice);
+      set({ activity: keepSame(get().activity, activity) });
+      tellAway(activity);
     } catch {
       // Keep the last reading; the next beat tries again.
     }
@@ -63,4 +79,14 @@ export const useHealth = create<HealthState>()((set, get) => ({
     await get().refresh();
     return report;
   },
+  repaired(repair) {
+    const { report } = get();
+    // The whole vault is not read again for it.
+    if (report) set({ report: { ...report, problems: report.problems.filter((problem) => !putRight(repair, problem)) } });
+  },
 }));
+
+// What was read of one vault says nothing about the next one opened.
+useWorkspace.subscribe((now, was) => {
+  if (now.client !== was.client) useHealth.setState({ health: null, activity: null, report: null, error: null });
+});

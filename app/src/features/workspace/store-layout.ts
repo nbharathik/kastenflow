@@ -1,28 +1,41 @@
 // The store's tabs, panes and side stack: actions over `tabs.ts`, the
-// layout kept in this browser so the window reopens as it was left.
+// layout kept for each vault (`vault-window.ts`), so that it reopens as it
+// was left.
 
-import { viewTransition } from "../../lib/view-transition";
-import { rekeyBoard } from "../boards/canvas/state/registry";
+import type { NoteMeta } from "../../lib/vault/types";
+import { followOnBoards, moveKey } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
+import { closeAfterAsking } from "./before-close";
+import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
+import { followLeft, startAnew } from "./page/left-at";
+import { followTyped } from "./page/typed-spots";
+import { followPins } from "../home/home-pins";
+import { followWorked } from "./worked";
+import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
+import { moveTabTo, splitOff } from "./tab-moves";
 import * as tabs from "./tabs";
 import type { Layout, Place } from "./tabs";
+import { names, type Saved } from "./saved";
+import { keep } from "./vault-window";
+import { rowsWent } from "./went";
 
-/** How to open something: in the current tab, a new tab, a new pane
+/** How to open something: in the current tab (`here`: a plain click, which
+ * follows the page's own "Always open in"; `full`: asked for), a new tab, a new pane
  * (`split`), the pane to the right of this one (`right`), the side stack
  * (Heptabase's card column), or a peek over the view: `peek` as Settings
  * chooses, `peek-side` and `peek-center` as asked (Notion's peeks). */
-export type OpenHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type OpenHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
-const HOWS: readonly OpenHow[] = ["here", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
+const HOWS: readonly OpenHow[] = ["here", "full", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
 
 /** `how` when it is a way to open, else `here`: for the editor's own link
  * kinds (`LinkHow`) and the `opens` key of a page, which share these names. */
 export const howFromName = (how: string | null | undefined): OpenHow => (HOWS.includes(how as OpenHow) ? (how as OpenHow) : "here");
 
-type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
+type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number; key?: string };
 
 /** The way a click asks to open: Ctrl or Cmd for a tab, Ctrl or Cmd with Alt
  * for the pane to the right, Shift for the stack, Alt for a split pane; the
@@ -37,10 +50,13 @@ export function howFrom(event: ClickKeys): OpenHow {
 }
 
 /** As `howFrom`, for a page picked in a view of many (a calendar, a
- * table, a board of cards): a plain click peeks at it, as in Notion. */
+ * table, a board of cards): a plain click opens it as Settings say for views,
+ * and beside the view while a page is open there. Enter then opens in full:
+ * the arrows and Space have shown the page beside already. */
 export function howFromView(event: ClickKeys): OpenHow {
   const how = howFrom(event);
-  return how === "here" ? "peek" : how;
+  if (how !== "here") return how;
+  return event.key === "Enter" && usePeek.getState().peek ? "full" : "peek";
 }
 
 export interface LayoutState {
@@ -52,6 +68,9 @@ export interface LayoutState {
   /** Notes open in the side stack, top first. */
   stack: string[];
   stackOpen: boolean;
+  /** Goes to where the focused tab came from, `steps` places back (one by default); `goForward` returns. */
+  goBack(steps?: number): void;
+  goForward(steps?: number): void;
   openTab(place: Place): void;
   /** Opens many places as tabs at once; `pinned` ones pinned. */
   openTabs(places: readonly Place[], pinned?: readonly Place[]): void;
@@ -70,9 +89,16 @@ export interface LayoutState {
   resizePanes(sizes: Readonly<Record<string, number>>): void;
   cycleTab(step: 1 | -1): void;
   togglePin(paneId: string, tabId: string): void;
-  moveTab(paneId: string, tabId: string, index: number): void;
+  /** Moves a tab to `index` in the pane `toPane` (its own, or another one, where it is then shown). */
+  moveTab(paneId: string, tabId: string, toPane: string, index: number): void;
+  /** Moves a tab out to a new pane, to the right of the pane `beside`. */
+  splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
+  /** A search tab looks for something else: its place keeps it, with no step in its way back. */
+  setSearchQuery(tabId: string, query: string): void;
+  /** A tab's place is known better now (a terminal that was started in it), with no step in its way back. */
+  settlePlace(tabId: string, place: Place): void;
   openInStack(path: string): void;
   /** Puts pages on the side stack in the given order, first on top. */
   stackAll(paths: readonly string[]): void;
@@ -84,34 +110,21 @@ export interface LayoutState {
   clearStack(): void;
 }
 
-const KEY = "kasten.layout";
 /** Pages the side stack holds; opening more drops the oldest. */
 export const MAX_STACK = 12;
 
-interface Saved {
-  layout: Layout;
-  stack: string[];
-  stackOpen: boolean;
-}
+/** Settings was a view in a tab before it became a window of its own. */
+const wasSettings = (place: Place): boolean => (place.view as string) === "settings";
 
-export function loadLayout(): Saved {
+/** The tabs and the side stack in what was kept; a missing or broken layout starts afresh. */
+export function readLayout(kept: Saved): { layout: Layout; stack: string[]; stackOpen: boolean } {
+  const layout = kept.layout as Layout | null | undefined;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
-    if (saved?.layout?.panes?.length && saved.layout.panes.every((p) => p.tabs.length > 0)) {
-      return { layout: saved.layout, stack: Array.isArray(saved.stack) ? saved.stack : [], stackOpen: Boolean(saved.stackOpen) };
-    }
+    if (layout?.panes?.length && layout.panes.every((p) => p.tabs.length > 0)) return { layout: tabs.dropPlaces(layout, wasSettings), stack: names(kept.stack), stackOpen: Boolean(kept.stackOpen) };
   } catch {
-    // A broken saved layout starts afresh.
+    // Panes that are none: afresh.
   }
   return { layout: tabs.initialLayout(), stack: [], stackOpen: false };
-}
-
-function saveLayout(state: Saved): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // The layout is a convenience; losing it is fine.
-  }
 }
 
 /** The fields derived from a layout, to set with it. */
@@ -121,45 +134,75 @@ export function derive(layout: Layout): Pick<LayoutState, "layout" | "place" | "
 }
 
 type Set = (partial: Partial<LayoutState> | ((s: LayoutState) => Partial<LayoutState>)) => void;
-type Get = () => LayoutState & { recentVisit(place: Place): void };
+type Get = () => LayoutState & { notes: readonly NoteMeta[]; recentVisit(place: Place): void };
 
 /** The layout actions, for the workspace store. */
 export function layoutSlice(set: Set, get: Get) {
   const apply = (next: Layout) => {
     // Going to another place, tab or pane: what a save just counted reaches the lists now, not up to 2 s after.
     settleStats();
+    keepYesterday(get().layout, get().notes);
     set(derive(next));
     const { stack, stackOpen } = get();
-    saveLayout({ layout: next, stack, stackOpen });
+    keep({ layout: next, stack, stackOpen });
+  };
+  /** Shows a layout in which `place` was opened: a tab that went on to it starts it afresh (a page at its top), also when it showed it before. A tab that shows it already is shown as it was left. */
+  const opened = (next: Layout, place: Place) => {
+    const { id } = tabs.currentTab(next);
+    const was = get().layout.panes.flatMap((p) => p.tabs).find((t) => t.id === id);
+    if (was && !tabs.samePlace(was.place, place)) {
+      forgetPlaceState(placeIn(id, place));
+      if (place.path) startAnew(id, place.path);
+    }
+    apply(next);
+    get().recentVisit(place);
   };
   const stackChange = (stack: string[], stackOpen: boolean) => {
     set({ stack, stackOpen });
-    saveLayout({ layout: get().layout, stack, stackOpen });
+    keep({ layout: get().layout, stack, stackOpen });
+  };
+  /** Goes `steps` along a tab's history. */
+  const step = (way: (layout: Layout) => Layout, steps = 1) => {
+    let next = get().layout;
+    for (let i = 0; i < steps; i++) next = way(next);
+    apply(next);
   };
   return {
     apply,
+    opened,
     actions: {
+      goBack(steps?: number) {
+        step(tabs.goBack, steps);
+      },
+      goForward(steps?: number) {
+        step(tabs.goForward, steps);
+      },
       openTab(place: Place) {
-        apply(tabs.openTab(get().layout, place));
-        get().recentVisit(place);
+        opened(tabs.openTab(get().layout, place), place);
       },
       openTabs(places: readonly Place[], pinned: readonly Place[] = []) {
         apply(tabs.openTabs(get().layout, places, pinned));
       },
       closeRight(paneId: string, tabId: string) {
-        apply(tabs.closeRight(get().layout, paneId, tabId));
+        const pane = get().layout.panes.find((p) => p.id === paneId);
+        const at = pane?.tabs.findIndex((t) => t.id === tabId) ?? -1;
+        const closing = at < 0 ? [] : pane!.tabs.slice(at + 1).filter((t) => !t.pinned);
+        closeAfterAsking(closing, () => apply(tabs.closeRight(get().layout, paneId, tabId)));
       },
       closeTab(paneId?: string, tabId?: string) {
         const { layout } = get();
         const pane = paneId ? (layout.panes.find((p) => p.id === paneId) ?? tabs.focusedPane(layout)) : tabs.focusedPane(layout);
-        apply(tabs.closeTab(layout, pane.id, tabId ?? pane.active));
+        const id = tabId ?? pane.active;
+        closeAfterAsking(
+          pane.tabs.filter((t) => t.id === id && !t.pinned),
+          () => apply(tabs.closeTab(get().layout, pane.id, id)),
+        );
       },
       reopenTab() {
         apply(tabs.reopenTab(get().layout));
       },
       selectTab(paneId: string, tabId: string) {
-        // The old tab's view fades into the new one's.
-        viewTransition(() => apply(tabs.selectTab(get().layout, paneId, tabId)));
+        apply(tabs.selectTab(get().layout, paneId, tabId));
       },
       focusPane(paneId: string) {
         if (get().layout.focus !== paneId) apply(tabs.focusPane(get().layout, paneId));
@@ -169,18 +212,21 @@ export function layoutSlice(set: Set, get: Get) {
       },
       splitRight(place?: Place) {
         const target = place ?? get().place;
-        apply(tabs.split(get().layout, target));
-        get().recentVisit(target);
+        opened(tabs.split(get().layout, target), target);
       },
       openRight(place: Place) {
-        apply(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces));
-        get().recentVisit(place);
+        opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
-        apply(tabs.closePane(get().layout, paneId));
+        const closing = get().layout.panes.length > 1 ? (get().layout.panes.find((p) => p.id === paneId)?.tabs ?? []) : [];
+        closeAfterAsking(closing, () => {
+          const { layout, notes } = get();
+          keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
+          apply(tabs.closePane(layout, paneId));
+        });
       },
       cycleTab(step: 1 | -1) {
-        viewTransition(() => apply(tabs.cycleTab(get().layout, step)));
+        apply(tabs.cycleTab(get().layout, step));
       },
       togglePin(paneId: string, tabId: string) {
         apply(tabs.togglePin(get().layout, paneId, tabId));
@@ -189,8 +235,19 @@ export function layoutSlice(set: Set, get: Get) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
         if (next !== get().layout) apply(next);
       },
-      moveTab(paneId: string, tabId: string, index: number) {
-        apply(tabs.moveTab(get().layout, paneId, tabId, index));
+      setSearchQuery(tabId: string, query: string) {
+        const next = tabs.setSearchQuery(get().layout, tabId, query);
+        if (next !== get().layout) apply(next);
+      },
+      settlePlace(tabId: string, place: Place) {
+        const next = tabs.settlePlace(get().layout, tabId, place);
+        if (next !== get().layout) apply(next);
+      },
+      moveTab(paneId: string, tabId: string, toPane: string, index: number) {
+        apply(moveTabTo(get().layout, paneId, tabId, toPane, index));
+      },
+      splitTab(paneId: string, tabId: string, beside: string) {
+        apply(splitOff(get().layout, paneId, tabId, beside));
       },
       openInStack(path: string) {
         // The stack holds pages; a board opens beside the current pane instead.
@@ -227,16 +284,22 @@ export function layoutSlice(set: Set, get: Get) {
         let layout = get().layout;
         for (const [from, to] of moves) {
           layout = tabs.renamePath(layout, from, to);
-          rekeyBoard(from);
+          moveKey(from, to);
         }
+        followOnBoards(moves);
         if (layout !== get().layout) apply(layout);
+        followLeft(moves);
+        rowsWent(moves);
+        followTyped(moves);
+        followWorked(moves);
+        followPins(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
-        const peek = usePeek.getState().peek;
-        const moved = peek && moves.get(peek.path);
-        if (moved) usePeek.getState().open(moved, peek.mode);
+        usePeek.getState().follow(moves);
         // Chats tied to a moved page, deck or diagram follow it (loaded on demand).
         void import("../chat/binding/moves").then((m) => m.rebindChats(moves), () => {});
+        // So does a comment being written about a page.
+        void import("../pages/comments/comment-drafts").then((m) => m.moveCommentDrafts(moves), () => {});
       },
     },
   };

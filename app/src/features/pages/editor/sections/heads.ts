@@ -20,9 +20,11 @@ export interface HeadSpec {
   first: boolean;
 }
 
-/** How to read a title bar's title again, and where its section starts, by the bar. */
+/** Marks a bar whose title changed after it was drawn: it may be used again for a section that has the title it was drawn with. */
+const RETITLED = "data-retitled";
+
+/** How to read a title bar's title again, by the bar. */
 const refreshers = new WeakMap<HTMLElement, () => void>();
-const places = new WeakMap<HTMLElement, () => number | undefined>();
 
 /** The bar for a section; `getPos` is where the section's divider is (0 for the first section). */
 export function sectionHead(view: EditorView, getPos: () => number | undefined, spec: HeadSpec): HTMLElement {
@@ -47,13 +49,14 @@ export function sectionHead(view: EditorView, getPos: () => number | undefined, 
     const pos = getPos();
     if (pos !== undefined) startPresenting(view, pos);
   });
-  places.set(head, getPos);
   refreshers.set(head, () => {
     const pos = getPos();
     if (pos === undefined) return;
     const section = sectionAtDivider(view.state.doc, spec.first ? null : pos);
     const text = section ? sectionTitle(view.state.doc, section) : null;
-    if (text !== null && title.textContent !== text) title.textContent = text;
+    if (text === null) return;
+    if (title.textContent !== text) title.textContent = text;
+    head.toggleAttribute(RETITLED, text !== spec.title);
   });
   return head;
 }
@@ -78,14 +81,16 @@ export function sectionFoot(view: EditorView, getPos: () => number | undefined, 
 
 /** Reads again the title of the section that position `at` is in: the title bar that starts it. */
 export function refreshHeads(view: EditorView, at: number): void {
-  let found: HTMLElement | null = null;
-  let from = -1;
-  for (const head of view.dom.querySelectorAll<HTMLElement>(".kasten-sec-head")) {
-    const pos = places.get(head)?.();
-    if (pos !== undefined && pos <= at && pos >= from) {
-      found = head;
-      from = pos;
-    }
+  // Up to the page's own block, then back over the blocks before it: the first bar met is the section's.
+  let block: ChildNode | null = view.domAtPos(at).node as ChildNode;
+  while (block && block.parentNode !== view.dom) block = block.parentNode as ChildNode | null;
+  for (; block; block = block.previousSibling) {
+    const refresh = refreshers.get(block as HTMLElement);
+    if (refresh) return refresh();
   }
-  if (found) refreshers.get(found)?.();
+}
+
+/** Reads again the titles that changed since their bars were drawn, once the cards were drawn anew and may have taken such a bar over. */
+export function refreshRetitled(view: EditorView): void {
+  for (const head of view.dom.querySelectorAll<HTMLElement>(`.kasten-sec-head[${RETITLED}]`)) refreshers.get(head)?.();
 }

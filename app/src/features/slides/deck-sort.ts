@@ -1,4 +1,4 @@
-// How the Slides view lists decks: found by words, ordered newest first (or by name, or by project), and remembered in this window.
+// How the Slides view lists decks: found by words, ordered newest first or by name, and remembered in this window.
 
 import type { DeckInfo, NoteMeta } from "../../lib/vault/types";
 import { projectTitle } from "../boards/store";
@@ -37,8 +37,15 @@ export function writeSort(sort: DeckSort): void {
 export function filterDecks(list: readonly DeckInfo[], notes: readonly NoteMeta[], query: string): DeckInfo[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...list];
+  // Each project is looked up once, not for every deck in it.
+  const titles = new Map<string, string>();
+  const titleOf = (project: string) => {
+    let title = titles.get(project);
+    if (title === undefined) titles.set(project, (title = projectTitle(notes, project)));
+    return title;
+  };
   return list.filter((deck) => {
-    const text = `${deck.title} ${deck.project ? projectTitle(notes, deck.project) : ""}`.toLowerCase();
+    const text = `${deck.title} ${deck.project ? titleOf(deck.project) : ""}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }
@@ -46,26 +53,7 @@ export function filterDecks(list: readonly DeckInfo[], notes: readonly NoteMeta[
 const byName = (a: DeckInfo, b: DeckInfo) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.path.localeCompare(b.path);
 const byRecent = (a: DeckInfo, b: DeckInfo) => b.modified - a.modified || byName(a, b);
 
-/** The decks in the order asked for. `project` is the order of the groups' contents too: newest first inside each project. */
+/** The decks in the order asked for. */
 export function sortDecks(list: readonly DeckInfo[], sort: DeckSort): DeckInfo[] {
   return [...list].sort(sort === "name" ? byName : byRecent);
-}
-
-export interface Group {
-  key: string;
-  title: string;
-  decks: DeckInfo[];
-}
-
-/** Decks by project (projects by title, loose decks last), newest first inside each. */
-export function groupByProject(decks: readonly DeckInfo[], notes: readonly NoteMeta[]): Group[] {
-  const byKey = new Map<string, Group>();
-  for (const deck of decks) {
-    const key = deck.project ?? "";
-    let group = byKey.get(key);
-    if (!group) byKey.set(key, (group = { key, title: key ? projectTitle(notes, key) : "Not in a project", decks: [] }));
-    group.decks.push(deck);
-  }
-  for (const group of byKey.values()) group.decks.sort(byRecent);
-  return [...byKey.values()].sort((a, b) => ((a.key === "") !== (b.key === "") ? (a.key === "" ? 1 : -1) : a.title.localeCompare(b.title)));
 }

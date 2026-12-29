@@ -74,28 +74,29 @@ pub(super) fn slide_level(found: &[Section]) -> Option<usize> {
     }
 }
 
-/// A list item's depth (0, or 1 when indented) and words, for `- x`, `* x`, `+ x`, `1. x` and `- [ ] x`.
-fn list_item(line: &str) -> Option<(usize, &str)> {
+/// A list item's depth (0, or 1 when indented), whether it is numbered, and its words, for `- x`, `* x`, `+ x`, `1. x` and `- [ ] x`.
+fn list_item(line: &str) -> Option<(usize, bool, &str)> {
     let indent = line.len() - line.trim_start().len();
     let t = line.trim_start();
-    let rest = if let Some(rest) = t.strip_prefix(['-', '*', '+']) {
-        rest.strip_prefix(' ')?
+    let (numbered, rest) = if let Some(rest) = t.strip_prefix(['-', '*', '+']) {
+        (false, rest.strip_prefix(' ')?)
     } else {
         let digits = t.bytes().take_while(u8::is_ascii_digit).count();
         let after = t.get(digits..)?;
         if digits == 0 || digits > 3 {
             return None;
         }
-        after
+        let words = after
             .strip_prefix(". ")
-            .or_else(|| after.strip_prefix(") "))?
+            .or_else(|| after.strip_prefix(") "))?;
+        (true, words)
     };
     let rest = rest.trim_start();
     let rest = ["[ ] ", "[x] ", "[X] "]
         .iter()
         .find_map(|b| rest.strip_prefix(b))
         .unwrap_or(rest);
-    Some((usize::from(indent >= 2), rest.trim()))
+    Some((usize::from(indent >= 2), numbered, rest.trim()))
 }
 
 /// The words of a quoted line without its `>` marks and a callout's header.
@@ -113,9 +114,7 @@ fn unquoted(line: &str) -> Option<&str> {
 
 fn skipped(line: &str) -> bool {
     let t = line.trim();
-    t.starts_with('|')
-        || t.starts_with("[^")
-        || (t.len() >= 3 && t.chars().all(|c| matches!(c, '-' | '*' | '_' | ' ')))
+    t.starts_with("[^") || (t.len() >= 3 && t.chars().all(|c| matches!(c, '-' | '*' | '_' | ' ')))
 }
 
 /// What a section's lines hold.
@@ -125,6 +124,22 @@ pub(super) struct Body {
     pub prose: Vec<String>,
     pub pictures: Vec<Picture>,
     pub keys: Vec<String>,
+    /// The tables, each as its lines of Markdown.
+    pub tables: Vec<Vec<String>>,
+    /// The lines that were quoted, when nothing but a quotation was read; a callout is no quotation.
+    pub quote: Vec<String>,
+}
+
+/// Whether two lines are the head of a table: cells between bars, then dashes between bars.
+fn heads_table(first: &str, second: Option<&String>) -> bool {
+    let is_row = |line: &str| line.trim().starts_with('|');
+    is_row(first)
+        && second.is_some_and(|line| {
+            let line = line.trim();
+            is_row(line)
+                && line.contains('-')
+                && line.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
+        })
 }
 
 fn escaped(line: &str) -> String {
@@ -142,13 +157,18 @@ impl Body {
         let mut body = Body::default();
         let mut paragraph = String::new();
         let mut fenced = false;
+        let mut in_table = false;
+        let mut only_quoted = true;
         let flush = |body: &mut Body, paragraph: &mut String| {
             if !paragraph.trim().is_empty() {
                 body.prose.push(escaped(paragraph.trim()));
             }
             paragraph.clear();
         };
-        for line in raw {
+        for (n, line) in raw.iter().enumerate() {
+            in_table &= line.trim().starts_with('|');
+            only_quoted &= line.trim().is_empty()
+                || (line.trim_start().starts_with('>') && unquoted(line).is_some());
             if is_fence(line) {
                 flush(&mut body, &mut paragraph);
                 fenced = !fenced;
@@ -169,6 +189,20 @@ impl Body {
                     body.keys.push(key);
                 }
             }
+            if in_table || (!fenced && heads_table(line, raw.get(n + 1))) {
+                flush(&mut body, &mut paragraph);
+                if !in_table {
+                    body.tables.push(Vec::new());
+                }
+                in_table = true;
+                if let Some(table) = body.tables.last_mut() {
+                    let row = plain(line);
+                    // A row may leave out its last bar; the outline wants it.
+                    let closed = row.ends_with('|') && !row.ends_with("\\|");
+                    table.push(if closed { row } else { format!("{row} |") });
+                }
+                continue;
+            }
             let (pictures, rest) = pictures_in(line);
             let had_picture = !pictures.is_empty();
             body.pictures.extend(pictures);
@@ -178,11 +212,13 @@ impl Body {
             let Some(rest) = unquoted(&rest) else {
                 continue;
             };
-            if let Some((depth, words)) = list_item(rest) {
+            if let Some((depth, numbered, words)) = list_item(rest) {
                 flush(&mut body, &mut paragraph);
                 let words = plain(words);
                 if !words.is_empty() {
-                    body.lines.push(format!("{}- {words}", "  ".repeat(depth)));
+                    let marker = if numbered { "1." } else { "-" };
+                    body.lines
+                        .push(format!("{}{marker} {words}", "  ".repeat(depth)));
                 }
             } else {
                 let words = plain(rest);
@@ -196,26 +232,43 @@ impl Body {
         while body.prose.last().is_some_and(String::is_empty) {
             body.prose.pop();
         }
+        if only_quoted && body.lines.is_empty() {
+            body.quote = body
+                .prose
+                .iter()
+                .filter(|p| !p.is_empty())
+                .cloned()
+                .collect();
+        }
         body
     }
 }
 
-/// `n` lines of a list, cut short, and the ones that did not fit.
+/// The marker of a line of a list, and its words.
+fn marked(line: &str) -> (&str, &str) {
+    let line = line.trim_start();
+    ["- ", "1. "]
+        .iter()
+        .find_map(|marker| Some((*marker, line.strip_prefix(marker)?)))
+        .unwrap_or(("- ", line))
+}
+
+/// The first lines of a list, cut short, and the ones that are not on the slide as they were written.
 pub(super) fn fitted(lines: &[String]) -> (Vec<String>, Vec<String>) {
     let mut shown = Vec::new();
     let mut spare = Vec::new();
     for line in lines {
-        if shown.len() < MOST_LINES {
-            let indent = line.len() - line.trim_start().len();
-            let words = line.trim_start().trim_start_matches("- ");
-            shown.push(format!(
-                "{}- {}",
-                " ".repeat(indent),
-                first_sentence(words, LINE_CHARS)
-            ));
-        } else {
-            spare.push(line.trim_start().trim_start_matches("- ").to_owned());
+        let (marker, words) = marked(line);
+        if shown.len() == MOST_LINES {
+            spare.push(words.to_owned());
+            continue;
         }
+        let indent = line.len() - line.trim_start().len();
+        let short = first_sentence(words, LINE_CHARS);
+        if short != words {
+            spare.push(words.to_owned());
+        }
+        shown.push(format!("{}{marker}{short}", " ".repeat(indent)));
     }
     (shown, spare)
 }
@@ -226,4 +279,38 @@ pub(super) fn joined(paragraphs: &[String]) -> String {
         text = text.replace("\n\n\n", "\n\n");
     }
     text.trim().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(text: &str) -> Body {
+        let lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        Body::read(&lines)
+    }
+
+    #[test]
+    fn numbers_tables_and_quotations_are_kept_for_the_slide() {
+        let body = read(
+            "Before.\n\n1. Cut\n2) Weld\n   - thin\n\n| a | b |\n|---|---|\n| 1 | 2\n\nAfter.",
+        );
+        assert_eq!(body.lines, ["1. Cut", "1. Weld", "  - thin"]);
+        assert_eq!(body.tables, [["| a | b |", "|---|---|", "| 1 | 2 |"]]);
+        assert_eq!(joined(&body.prose), "Before.\n\nAfter.");
+        assert!(body.quote.is_empty());
+        assert_eq!(read("> Less is more.").quote, ["Less is more."]);
+        assert!(read("> [!tip]\n> Less is more.").quote.is_empty());
+        assert!(read("> Less is more.\n\nHe said.").quote.is_empty());
+        // Bars that make no table are words.
+        assert_eq!(read("| a | b |").prose, ["| a | b |"]);
+    }
+
+    #[test]
+    fn what_is_cut_from_a_line_is_kept_for_the_notes() {
+        let long = format!("1. Short. {}", "Then more words ".repeat(12).trim());
+        let (shown, spare) = fitted(&[long.clone(), "- b".to_owned()]);
+        assert_eq!(shown, ["1. Short.", "- b"]);
+        assert_eq!(spare, [long.trim_start_matches("1. ")]);
+    }
 }

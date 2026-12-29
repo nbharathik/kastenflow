@@ -3,16 +3,16 @@
 
 import { useEffect, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 
-/** Closes while `open` on a press outside `root`. */
-export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, close: () => void): void {
+/** Closes while `open` on a press outside `root`, and outside `panel` where that is drawn somewhere else. */
+export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, close: () => void, panel?: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) close();
+      if (!root.current?.contains(event.target as Node) && !panel?.current?.contains(event.target as Node)) close();
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [open, root, close]);
+  }, [open, root, close, panel]);
 }
 
 /** Escape in an open panel closes it, and the board does not hear it. */
@@ -51,4 +51,28 @@ export function focusFirst(panel: HTMLElement | null): void {
 /** Hands the keys back to the board, as it was after a panel's choice. */
 export function focusBoard(from: Element | null): void {
   from?.closest<HTMLElement>(".kasten-board")?.focus({ preventScroll: true });
+}
+
+/** A ref for what comes and goes on the board: a bar, a card open to write in. Gone with the focus in it (one of its own
+ * buttons took it away), it leaves the keys to the board and not to the page round it, so Ctrl+Z is the board's. */
+export function handBack(part: HTMLElement | null) {
+  if (!part) return;
+  return () => {
+    if (part.contains(document.activeElement)) focusBoard(part);
+  };
+}
+
+/** The keys in a bar over something chosen: the arrows go along it, Escape goes back to the board. */
+export function inBar(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Escape") return moveAlong(event);
+  event.preventDefault();
+  event.stopPropagation();
+  focusBoard(event.currentTarget);
+}
+
+/** Closes a panel and gives the focus back to the button that opened it. */
+export function backToButton(root: HTMLElement | null, close: () => void): void {
+  const button = root?.querySelector<HTMLElement>("[aria-expanded='true']");
+  close();
+  button?.focus({ preventScroll: true });
 }

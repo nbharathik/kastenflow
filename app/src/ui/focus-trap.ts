@@ -2,7 +2,8 @@
 // round from its last control to its first, as the WAI-ARIA dialog
 // pattern asks. A key an editor or a menu already took is left to it.
 
-const FOCUSABLE = [
+/** What the keyboard can reach. */
+export const FOCUSABLE = [
   "a[href]",
   "button:not([disabled])",
   "input:not([disabled])",

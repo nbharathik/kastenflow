@@ -26,7 +26,7 @@ impl Index {
     /// Every note but templates, the latest changed first.
     pub(crate) fn embed_stamps(&self) -> Result<Vec<Stamped>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT num, path, modified, size FROM notes WHERE kind NOT IN ('template', 'ai-action')
+            "SELECT num, path, modified, size FROM notes WHERE kind NOT IN ('template', 'ai-action', 'automation')
              ORDER BY modified DESC, path",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -36,7 +36,9 @@ impl Index {
                 stamp: format!("{}:{}", r.get::<_, i64>(2)?, r.get::<_, i64>(3)?),
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<Stamped> = rows.collect::<std::result::Result<_, _>>()?;
+        crate::veil::scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// A note's title and body.
@@ -50,10 +52,13 @@ impl Index {
 
     /// How to show the note at `path`; None when it is gone or a template.
     pub(crate) fn shown(&self, path: &str) -> Result<Option<Shown>> {
+        if crate::veil::scope::hidden(path) {
+            return Ok(None);
+        }
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT title, icon, excerpt FROM notes WHERE path = ?1 AND kind NOT IN ('template', 'ai-action')",
+                "SELECT title, icon, excerpt FROM notes WHERE path = ?1 AND kind NOT IN ('template', 'ai-action', 'automation')",
             )?
             .query_row([path], |r| {
                 Ok(Shown {

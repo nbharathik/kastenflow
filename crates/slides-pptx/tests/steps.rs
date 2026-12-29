@@ -1,5 +1,5 @@
 //! A slide with steps in the file: a slide for each state, drawn as the editor draws that
-//! step, with its title and notes saying which, and the flags, sections and links that go
+//! step, with its title and its tag saying which, and the flags, sections and links that go
 //! with its slide.
 
 mod common;
@@ -62,6 +62,16 @@ fn notes_xml(package: &Package, number: usize) -> Option<String> {
         .parts
         .get(&format!("ppt/notesSlides/notesSlide{number}.xml"))
         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// What the tag of a page says: the slide it is, and which page of it.
+fn tag_of(package: &Package, number: usize) -> String {
+    let name = format!("ppt/tags/tag{number}.xml");
+    inspect::elements(&name, &package.parts[&name])
+        .into_iter()
+        .find(|(element, _)| element == "p:tag")
+        .map(|(_, attributes)| attributes["val"].clone())
+        .unwrap_or_default()
 }
 
 fn shows(xml: &str, words: &str) -> bool {
@@ -130,7 +140,7 @@ fn a_title_says_which_page_it_is_in_the_file_only() {
 }
 
 #[test]
-fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
+fn each_page_has_the_slides_notes_as_they_are_and_a_tag_naming_the_page() {
     let Fixture {
         deck,
         stepped,
@@ -140,24 +150,20 @@ fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
     for step in 0..=3 {
         let notes = notes_xml(&package, 3 + step).unwrap_or_default();
         assert!(shows(&notes, "Say hello."), "{notes}");
-        assert!(
-            shows(&notes, &format!("[kasten {stepped} step {}/4]", step + 1)),
-            "{notes}"
+        assert!(!notes.contains("kasten"), "nothing else to read: {notes}");
+        assert_eq!(
+            tag_of(&package, 3 + step),
+            format!("{stepped} step {}/4", step + 1)
         );
-        assert!(
-            notes.find("Say hello.") < notes.find("[kasten"),
-            "the marker comes last"
-        );
+        assert!(slide_xml(&package, 3 + step).contains("<p:custDataLst><p:tags r:id="));
     }
-    // A slide with no notes of its own has a page that holds only the marker naming it.
-    let bare = notes_xml(&package, 2).unwrap_or_default();
-    assert!(
-        shows(&bare, &format!("[kasten {plain}]")) && !bare.contains("step"),
-        "{bare}"
-    );
+    assert_eq!(tag_of(&package, 2), plain);
     for other in [1, 2, 7] {
-        let notes = notes_xml(&package, other).unwrap_or_default();
-        assert!(!shows(&notes, "Say hello."), "slide {other}: {notes}");
+        assert_eq!(
+            notes_xml(&package, other),
+            None,
+            "slide {other} has no notes"
+        );
     }
     let without = export(
         &deck,
@@ -167,20 +173,8 @@ fn the_notes_of_each_page_are_the_slides_and_then_a_marker_naming_the_page() {
         },
     );
     assert!(without.parts.keys().all(|name| !name.contains("notes")));
+    assert_eq!(tag_of(&without, 3), format!("{stepped} step 1/4"));
     assert_eq!(problems(&without), Vec::<String>::new());
-}
-
-#[test]
-fn a_slide_with_steps_and_no_notes_still_has_the_marker() {
-    let mut b = Builder::new("Light", "Bare", 5);
-    let slide = b.slide("title-only", json!({ "title": "Bare" }));
-    b.apply("set_slide_steps", json!({ "slide": slide.id, "steps": 1 }));
-    let package = export(&b.deck(), &Options::default());
-    let notes = notes_xml(&package, 3).unwrap_or_default();
-    assert!(
-        shows(&notes, &format!("[kasten {} step 2/2]", slide.id)),
-        "{notes}"
-    );
 }
 
 #[test]
@@ -190,7 +184,13 @@ fn hidden_and_backup_flags_go_to_every_page_of_a_slide() {
     } = fixture();
     let at = deck.index_of(&stepped).unwrap_or_default();
     deck.slides[at].hidden = true;
-    let package = export(&deck, &Options::default());
+    let package = export(
+        &deck,
+        &Options {
+            include_hidden: true,
+            ..Options::default()
+        },
+    );
     let hidden: Vec<bool> = inspect::slide_names(&package)
         .iter()
         .map(|part| {
@@ -290,12 +290,8 @@ fn final_writes_one_slide_for_each_slide_in_the_state_after_the_last_click() {
         "no suffix on the one slide"
     );
     let notes = notes_xml(&package, 3).unwrap_or_default();
-    assert!(
-        shows(&notes, "Say hello.")
-            && shows(&notes, &format!("[kasten {id}]"))
-            && !notes.contains("step "),
-        "the one slide is named, and no page of it: {notes}"
-    );
+    assert!(shows(&notes, "Say hello."), "{notes}");
+    assert_eq!(tag_of(&package, 3), id, "the slide, and no page of it");
     assert_eq!(problems(&package), Vec::<String>::new());
 }
 
@@ -373,4 +369,113 @@ fn libreoffice_reads_every_page_of_a_stepped_deck() {
             .and_then(|n| n.trim().parse::<usize>().ok());
         assert_eq!(counted, Some(pages), "{name}: {text}");
     }
+}
+
+fn animated() -> Options {
+    Options {
+        steps: StepsMode::Animate,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn a_slide_powerpoint_can_play_stays_one_and_one_it_cannot_is_a_page_for_each_state() {
+    let mut b = Builder::new("Light", "Steps", 5);
+    let come = b.slide("title-only", json!({ "title": "Come" }));
+    let ids = b.add(&come.id, json!([card("one", 40.0), card("two", 340.0)]));
+    b.apply(
+        "build_steps",
+        json!({ "slide": come.id, "ids": ids, "recipe": "reveal" }),
+    );
+    let walk = b.slide("title-only", json!({ "title": "Walk" }));
+    let ids = b.add(&walk.id, json!([card("one", 40.0), card("two", 340.0)]));
+    b.apply(
+        "build_steps",
+        json!({ "slide": walk.id, "ids": ids, "recipe": "walkthrough" }),
+    );
+    let deck = b.deck();
+    let package = export(&deck, &animated());
+    // The title slide, the animated one, and three states of the one that dims.
+    assert_eq!(inspect::slide_names(&package).len(), 5);
+    assert!(slide_xml(&package, 2).contains("<p:timing>"));
+    for page in 3..=5 {
+        let xml = slide_xml(&package, page);
+        assert!(!xml.contains("<p:timing>"), "{xml}");
+        assert!(!xml.contains("/3)"), "the title stays as it is: {xml}");
+    }
+}
+
+#[test]
+fn a_list_that_comes_item_by_item_is_animated_by_paragraph() {
+    let mut b = Builder::new("Light", "Steps", 6);
+    let slide = b.slide("title-only", json!({ "title": "List" }));
+    let ids = b.add(
+        &slide.id,
+        json!([{ "type": "text", "x": 60, "y": 150, "w": 500, "h": 200, "text": { "paragraphs": [
+            { "runs": [{ "t": "first" }], "list": "bullet" },
+            { "runs": [{ "t": "second" }], "list": "bullet" }
+        ] } }]),
+    );
+    b.apply(
+        "build_steps",
+        json!({ "slide": slide.id, "ids": ids, "recipe": "reveal" }),
+    );
+    let package = export(&b.deck(), &animated());
+    assert_eq!(inspect::slide_names(&package).len(), 2);
+    let xml = slide_xml(&package, 2);
+    assert!(
+        xml.contains(r#"<p:pRg st="0" end="0"/>"#) && xml.contains(r#"<p:pRg st="1" end="1"/>"#),
+        "{xml}"
+    );
+    assert_eq!(xml.matches(r#"build="p""#).count(), 1, "{xml}");
+}
+
+#[test]
+fn the_number_on_a_page_is_that_of_its_slide_and_the_notes_hold_only_what_was_written() {
+    let mut deck = fixture().deck;
+    deck.present.slide_numbers = true;
+    let package = export(&deck, &Options::default());
+    let numbered = |page: usize, number: &str| {
+        let xml = slide_xml(&package, page);
+        assert!(!xml.contains("slidenum"), "page {page}: {xml}");
+        assert!(
+            xml.contains(&format!("<a:t>{number}</a:t>")),
+            "page {page} says {number}: {xml}"
+        );
+    };
+    for page in 3..=6 {
+        numbered(page, "3");
+        let notes = notes_xml(&package, page).expect("notes");
+        assert!(
+            notes.contains("Say hello.") && !notes.contains("/4)"),
+            "{notes}"
+        );
+    }
+    numbered(7, "4");
+    // Where every slide is one page the field stays, so that slides can be moved about.
+    let whole = export(
+        &deck,
+        &Options {
+            steps: StepsMode::Final,
+            ..Options::default()
+        },
+    );
+    assert!(!slide_xml(&whole, 3).contains("<a:t>3</a:t>"));
+}
+
+#[test]
+fn one_slide_can_be_written_alone_even_a_hidden_one() {
+    let Fixture {
+        mut deck, plain, ..
+    } = fixture();
+    let at = deck.slides.iter().position(|s| s.id == plain).expect("it");
+    deck.slides[at].hidden = true;
+    let options = Options {
+        only: Some(plain),
+        ..Options::default()
+    };
+    let package = export(&deck, &options);
+    assert_eq!(inspect::slide_names(&package).len(), 1);
+    assert!(!slide_xml(&package, 1).contains(r#"show="0""#));
+    assert!(inspect::problems(&package).is_empty());
 }

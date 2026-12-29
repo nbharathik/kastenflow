@@ -38,10 +38,10 @@ describe("bindingOf", () => {
 
 describe("the window's default keys and the page editor's", () => {
   // The editor sees a key first, so a window key it also uses never runs while the caret is in a page.
-  const EDITOR_OWNED = ["Mod+B", "Mod+I", "Mod+U", "Mod+E", "Mod+D", "Mod+Shift+S", "Mod+Shift+X", "Mod+Shift+H", "Mod+Shift+ArrowUp", "Mod+Shift+ArrowDown", "Alt+Shift+ArrowUp", "Alt+Shift+ArrowDown", "Alt+Shift+ArrowLeft", "Alt+Shift+ArrowRight", "Mod+Alt+T", "Mod+Enter", "Mod+/", "Mod+F", "Mod+Alt+F", "Mod+Z", "Mod+Y", "Mod+Shift+Z", ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => `Mod+Alt+${d}`)];
+  const EDITOR_OWNED = ["Mod+B", "Mod+I", "Mod+U", "Mod+E", "Mod+D", "Mod+Shift+S", "Mod+Shift+X", "Mod+Shift+H", "Mod+Shift+M", "Mod+Shift+ArrowUp", "Mod+Shift+ArrowDown", "Alt+Shift+ArrowUp", "Alt+Shift+ArrowDown", "Alt+Shift+ArrowLeft", "Alt+Shift+ArrowRight", "Mod+Alt+T", "Mod+Enter", "Mod+/", "Mod+F", "Mod+Alt+F", "Mod+Z", "Mod+Y", "Mod+Shift+Z", ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => `Mod+Alt+${d}`)];
 
-  it("share none, so every window key runs from inside a page", () => {
-    const shared = Object.entries(DEFAULT_KEYS).flatMap(([id, keys]) => keys.filter((k) => EDITOR_OWNED.includes(k)).map((k) => `${id}: ${k}`));
+  it("share none but undo, which is each one's own, so every other window key runs from inside a page", () => {
+    const shared = Object.entries(DEFAULT_KEYS).filter(([id]) => id !== "undo" && id !== "redo").flatMap(([id, keys]) => keys.filter((k) => EDITOR_OWNED.includes(k)).map((k) => `${id}: ${k}`));
     expect(shared).toEqual([]);
   });
 
@@ -91,6 +91,13 @@ describe("resolveKeymap", () => {
     expect(keymap.calendar ?? []).toEqual([]);
   });
 
+  it("leaves a person's key to their command when a new version gives it to another", () => {
+    const keymap = resolveKeymap({ print: ["Mod+Q"] }, false);
+    expect(keymap.quit).toEqual([]);
+    expect(lookupFor(keymap).get("Mod+Q")).toBe("print");
+    expect(resolveKeymap({}, false).quit).toEqual(["Mod+Q"]);
+  });
+
   it("ignores stored keys that are not keys", () => {
     const keymap = resolveKeymap({ journal: ["J", 42 as unknown as string, "Mod+Shift+J"] }, false);
     expect(keymap.journal).toEqual(["Mod+Shift+J"]);
@@ -121,5 +128,12 @@ describe("assign", () => {
     expect(took).toEqual(["calendar"]);
     expect(resolveKeymap(overrides, false).calendar).toEqual([]);
     expect(lookupFor(resolveKeymap(overrides, false)).get("Mod+J")).toBe("journal");
+  });
+
+  it("leaves a key the person gave to a command there, whatever default a later version brings", () => {
+    const keymap = resolveKeymap({ trash: ["Mod+Alt+E"] }, false);
+    expect(keymap["last-typed"]).toEqual([]);
+    expect(lookupFor(keymap).get("Mod+Alt+E")).toBe("trash");
+    expect(resolveKeymap({}, false)["last-typed"]).toEqual(["Mod+Alt+E"]);
   });
 });

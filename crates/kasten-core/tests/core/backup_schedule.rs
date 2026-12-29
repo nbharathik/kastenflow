@@ -108,3 +108,70 @@ fn closing_pushes_only_what_is_new_and_not_straight_after_a_failure() {
     assert!(!k.push_on_close_due(NOW.millis + 3 * MIN));
     let _ = std::fs::remove_dir_all(&remote);
 }
+
+/// Points the vault's backup at `url` and lets it go there.
+fn back_up_to(k: &Kasten, url: &str) {
+    let mut config = k.config();
+    config.git.remote = Some(url.to_owned());
+    k.set_config(config).unwrap();
+    k.confirm_remote(Some(url));
+}
+
+#[test]
+fn a_day_without_the_internet_is_nothing_to_tell_but_three_are() {
+    let (t, k, _remote) = failing_remote();
+    // Nobody listens at this port.
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("https://{}/notes.git", free.local_addr().unwrap());
+    drop(free);
+    back_up_to(&k, &url);
+    let mut now = NOW.millis;
+    while now < NOW.millis + 24 * 60 * MIN {
+        assert!(matches!(k.push_if_due(now), Some(Err(_))));
+        now += 60 * MIN;
+    }
+    let told = |k: &Kasten, at| {
+        let status = k.backup_status(at);
+        (
+            status.notice.is_some(),
+            status.state == BackupState::Failing,
+        )
+    };
+    assert!(k.backup_status(now).offline);
+    assert_eq!(told(&k, now), (false, false));
+    assert!(
+        k.backup_status(now).unpushed > 0,
+        "it still knows what waits"
+    );
+    // Neither does a start in the morning, before anything was tried again.
+    drop(k);
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.confirm_remote(Some(&url));
+    assert_eq!(told(&k, now), (false, false));
+    assert_eq!(told(&k, NOW.millis + 72 * 60 * MIN), (true, true));
+}
+
+#[test]
+fn a_server_that_never_answers_holds_up_nothing_but_the_push() {
+    let (_t, k, _remote) = failing_remote();
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    back_up_to(
+        &k,
+        &format!("https://{}/notes.git", silent.local_addr().unwrap()),
+    );
+    std::thread::scope(|scope| {
+        let push = scope.spawn(|| k.push(NOW.millis));
+        let (connection, _) = silent.accept().unwrap();
+        let made = k
+            .create(&Actor::Human, &page("Written meanwhile"), NOW)
+            .unwrap();
+        assert!(!k.search("meanwhile", 5).unwrap().is_empty());
+        assert!(k.read(&made.meta.path).is_ok());
+        // Another push that is due does not queue up behind it.
+        assert!(k.push_if_due(NOW.millis + MIN).is_none());
+        assert!(!push.is_finished());
+        drop(connection);
+        drop(silent);
+        assert!(push.join().unwrap().is_err());
+    });
+}

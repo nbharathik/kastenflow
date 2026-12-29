@@ -3,6 +3,7 @@
 
 import { createContext, useContext, type CSSProperties, type DragEvent } from "react";
 
+import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { chipStyle, type Swatch } from "../panel/properties/schemas";
 import type { OpenHow } from "../workspace/store";
 import type { DateItem } from "./dates";
@@ -21,9 +22,9 @@ export interface Adding {
   kind: AddKind;
 }
 
-/** What is being dragged: a chip; a range, held by one of its days (`from`);
- * or a range's end, by the handle on its right edge. */
-export type Dragged = { kind: "item"; item: DateItem } | { kind: "range"; range: DateRange; from: string } | { kind: "end"; range: DateRange };
+/** What is being dragged: a chip; a to-do; a task page without a day; a range, held by one
+ * of its days (`from`); or a range's end, by the handle on its right edge. */
+export type Dragged = { kind: "item"; item: DateItem } | { kind: "task"; task: TaskRow } | { kind: "page"; note: NoteMeta } | { kind: "range"; range: DateRange; from: string } | { kind: "end"; range: DateRange };
 
 export interface CalendarActions {
   /** Opens a note: in place, or as the event's modifiers ask. */
@@ -44,7 +45,14 @@ export interface CalendarActions {
   dragEnd(): void;
   dragOver(day: string, event: DragEvent<HTMLElement>): void;
   dragLeave(day: string, event: DragEvent<HTMLElement>): void;
-  drop(day: string, event: DragEvent<HTMLElement>): void;
+  /** `at` is for a to-do: its new hour, or null for none; left out, it keeps its own. */
+  drop(day: string, event: DragEvent<HTMLElement>, at?: string | null): void;
+  /** Carried over the list of what has no day: whether it can go there. */
+  overNoDay(event: DragEvent<HTMLElement>): boolean;
+  /** Dropped there: its day goes. */
+  dropNoDay(event: DragEvent<HTMLElement>): void;
+  /** Puts a to-do on a day and an hour, or with a null day on none. Without `at` it keeps its hour. */
+  placeTask(task: TaskRow, day: string | null, at?: string | null): void;
   /** A chip held over ‹ or › turns to the period before or after. */
   dragStep(step: 1 | -1, event: DragEvent<HTMLElement>): void;
   dragStepEnd(): void;

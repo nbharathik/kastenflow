@@ -11,8 +11,8 @@ import type { SubDrop } from "./sub-drop";
 
 /** Row and header heights, in px; rows are all one height so they can be
  * windowed. They match --row-h and --head-h in table.css. */
-export const ROW_HEIGHT = 36;
-export const HEAD_HEIGHT = 36;
+export const ROW_HEIGHT = 34;
+export const HEAD_HEIGHT = 34;
 
 /** Where the active cell goes after an edit: Tab moves on, Shift+Tab back. */
 export type Move = "next" | "prev" | null;
@@ -36,8 +36,6 @@ export interface SubApi {
   addUnder(note: NoteMeta): void;
   indent(note: NoteMeta): void;
   outdent(note: NoteMeta): void;
-  /** The row's menu, at a point on the screen. */
-  menu(note: NoteMeta, x: number, y: number): void;
   /** What dropping the dragged rows on `over` would do, `fraction` of the way down it. */
   plan(dragged: readonly string[] | null, over: NoteMeta, fraction: number): SubDrop | null;
   /** Does what a plan says. */
@@ -51,6 +49,10 @@ export interface TableCtx {
   handle: RefObject<CellHandle | null>;
   /** Makes a cell the active one; keys go to the grid. */
   activate(row: number, col: number): void;
+  /** A click on a cell: it becomes the active one, or with Shift the range
+   * grows to it. True when the click may go on to edit the cell: a plain one
+   * does; Ctrl and Shift only pick. */
+  press(row: number, col: number, event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">): boolean;
   /** Opens a cell's editor, with the character typed to open it. */
   edit(path: string, key: string, seed?: string | null): void;
   /** Closes a cell's editor, moving on for Tab; keys go back to the grid

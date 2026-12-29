@@ -1,10 +1,9 @@
-import { SlideView } from "@kasten-slides/react";
+import { SlideView } from "@kasten-slides/react/slide-view";
 import type { Deck } from "@kasten-slides/wasm";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo } from "react";
 
-import { fileUrl } from "../../lib/vault/file-url";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
+import { useElementSize } from "../../lib/use-element-size";
+import { vaultPicture } from "./picture-url";
 
 /**
  * How a thumbnail sits in its space:
@@ -16,19 +15,9 @@ const imageUrl = (path: string) => fileUrl(path) ?? undefined;
  */
 export type ThumbFrame = "wide" | "fill" | "deck";
 
-/** A slide of a deck (the first unless `index` says another), drawn to fit its frame. */
-export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wide" }: { deck: Deck | null; index?: number; frame?: ThumbFrame }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const read = () => setRoom({ w: element.clientWidth, h: element.clientHeight });
-    read();
-    const watcher = new ResizeObserver(read);
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, []);
+/** A slide of a deck (the first unless `index` says another), drawn to fit its frame. With `hints` its empty slots say what goes there, as in the editor. */
+export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wide", hints = false }: { deck: Deck | null; index?: number; frame?: ThumbFrame; hints?: boolean }) {
+  const [box, room] = useElementSize<HTMLDivElement>();
   const slide = deck?.slides[Math.min(index, (deck?.slides.length ?? 1) - 1)];
   const own = frame === "deck" && deck ? `${deck.size.w} / ${deck.size.h}` : "16 / 9";
   // The frame's height follows from its width unless the parent sets it (`fill`).
@@ -48,7 +37,7 @@ export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wid
         <div className="grid size-full place-items-center text-12 text-muted">{deck ? "Empty deck" : ""}</div>
       ) : scale > 0 ? (
         <div style={{ width: deck.size.w, height: deck.size.h, transform: `translate(${left}px, ${top}px) scale(${scale})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode={hints ? "edit" : "thumbnail"} imageUrl={vaultPicture} />
         </div>
       ) : null}
     </div>

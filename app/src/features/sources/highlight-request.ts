@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { activeTab, focusedPane, type Pane } from "../workspace/layout";
 import { useWorkspace, type OpenHow } from "../workspace/store";
 
 export interface Spot {
@@ -19,8 +20,22 @@ type Take = (spot: Spot) => boolean;
 let pending: Spot | null = null;
 const readers = new Set<Take>();
 
-export function showSpot(spot: Spot, how?: OpenHow): void {
-  useWorkspace.getState().go({ view: "highlights", path: spot.source }, how);
+/** The pane beside the page that already shows `source`; none when the page's own pane does. */
+function paneShowing(source: string): string | undefined {
+  const { layout } = useWorkspace.getState();
+  const shows = (pane: Pane) => {
+    const { place } = activeTab(pane);
+    return place.view === "highlights" && place.path === source;
+  };
+  if (shows(focusedPane(layout))) return undefined;
+  return layout.panes.find(shows)?.id;
+}
+
+export function showSpot(spot: Spot, how: OpenHow = "here"): void {
+  // A PDF open beside the page is gone to there, not opened a second time. Who asks for it beside gets it.
+  const beside = how === "here" || how === "tab" ? paneShowing(spot.source) : undefined;
+  if (beside) useWorkspace.getState().focusPane(beside);
+  else useWorkspace.getState().go({ view: "highlights", path: spot.source }, how);
   pending = [...readers].some((take) => take(spot)) ? null : spot;
 }
 
@@ -55,7 +70,9 @@ function readEscapes(target: string): string {
 }
 
 /** A source link's spot: `sources/x.pdf#page=3&highlight=ID`, as highlight
- * cards write it, relative to the note at `from`. Null for other links. */
+ * cards write it, relative to the note at `from`. A note that was moved keeps
+ * its links as they were, and they still find their PDF: a link up and into
+ * `sources/` means the vault's own. Null for other links. */
 export function spotOfLink(href: string, from: string): Spot | null {
   const [target = "", fragment = ""] = href.split("#");
   const decoded = readEscapes(target);
@@ -65,8 +82,10 @@ export function spotOfLink(href: string, from: string): Spot | null {
     if (part === "..") parts.pop();
     else if (part && part !== ".") parts.push(part);
   }
-  const source = parts.join("/");
-  if (!source.startsWith("sources/")) return null;
+  const path = parts.join("/");
+  const moved = /^(?:\.\.\/)+(sources\/.+)$/.exec(decoded)?.[1];
+  const source = path.startsWith("sources/") ? path : moved;
+  if (!source) return null;
   const params = new URLSearchParams(fragment);
   const page = Number(params.get("page"));
   return { source, ...(Number.isInteger(page) && page > 0 ? { page } : {}), ...(params.get("highlight") ? { highlight: params.get("highlight")! } : {}) };

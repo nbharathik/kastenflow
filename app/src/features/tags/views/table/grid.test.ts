@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import type { Column } from "./columns";
-import { locate, moveFor, reveal, windowOf } from "./grid";
+import { locate, moveFor, overscanFor, reveal, windowOf } from "./grid";
 
 describe("where the active cell is", () => {
   const notes = ["a.md", "b.md", "c.md"].map((path) => ({ path }) as NoteMeta);
@@ -32,6 +32,17 @@ describe("the rows drawn", () => {
     // Scrolled past the end (rows removed meanwhile): the last rows.
     expect(windowOf(99_999, 360, 36, 50, 5)).toEqual({ start: 35, end: 50 });
     expect(windowOf(0, 360, 36, 0, 5)).toEqual({ start: 0, end: 0 });
+  });
+
+  it("draws ahead of the way it scrolls, and little for a jump", () => {
+    const at = (was: number, now: number) => windowOf(now, 720, 36, 2000, ...overscanFor(was, now, 720));
+    // 20 rows are in view, from row 100.
+    expect(at(3500, 3600)).toEqual({ start: 96, end: 128 });
+    expect(at(3700, 3600)).toEqual({ start: 92, end: 124 });
+    expect(at(3600, 3600)).toEqual({ start: 92, end: 128 });
+    expect(at(0, 3600)).toEqual({ start: 98, end: 122 });
+    // Row by row it draws one new row each time, not a batch.
+    expect(at(3600, 3636)).toEqual({ start: 97, end: 129 });
   });
 
   it("assumes a screenful before the table is measured", () => {

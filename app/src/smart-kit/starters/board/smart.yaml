@@ -1,0 +1,13 @@
+version: 1
+title: Status board
+kit: "1"
+queries:
+  cards:
+    tag: task
+size:
+  height: 460
+settings:
+  - { key: title, label: Title, type: text, default: Status board }
+  - { key: tag, label: Notes tagged, type: tag, default: task }
+  - { key: columns, label: "Columns, with commas between", type: text, default: "To do, Doing, Done" }
+  - { key: color, label: Colour, type: color, default: accent }

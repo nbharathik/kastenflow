@@ -1,0 +1,394 @@
+/* The frame, the tabs, and the lists every screen has. */
+
+.app {
+  position: fixed;
+  top: var(--top, 0);
+  right: 0;
+  left: 0;
+  display: flex;
+  height: var(--height, 100dvh);
+  flex-direction: column;
+}
+
+.banner {
+  display: flex;
+  min-height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-top: env(safe-area-inset-top);
+  background: var(--well);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.banner button {
+  min-height: 44px;
+  margin: -4px 0;
+  padding: 0 10px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.banner ~ .layers .bar {
+  padding-top: 0;
+}
+
+.layers {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+/* A layer that is not seen keeps its scroll and costs nothing. */
+.layer:not([data-shown], [data-leaving], .nothing-open) {
+  visibility: hidden;
+  content-visibility: hidden;
+}
+.layer.detail[data-shown],
+.layer[data-leaving] {
+  z-index: 1;
+}
+
+.screen {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+.bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 var(--edge);
+  border-bottom: 1px solid transparent;
+  background: var(--canvas);
+}
+.bar[data-under] {
+  border-color: var(--line);
+}
+.bar:has(.back) {
+  padding-left: max(4px, env(safe-area-inset-left));
+}
+.bar-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-title.small {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.bar-side {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+/* A note says its title itself; the bar takes over once that has gone by. */
+.reading .bar-title {
+  opacity: 0;
+  transition: opacity 140ms;
+}
+.reading .bar[data-under] .bar-title {
+  opacity: 1;
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.scrolled {
+  min-height: calc(100% + 1px);
+  padding: 4px 0 40px;
+  background: var(--canvas);
+  transform: translateY(var(--pulled, 0));
+  transition: transform 200ms var(--ease);
+}
+.scroller[data-pulling] .scrolled {
+  transition: none;
+}
+.pull {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: 60px;
+  align-items: center;
+  justify-content: center;
+  color: var(--faint);
+  opacity: 0;
+}
+.scroller[data-pulling] .pull {
+  opacity: 0.5;
+}
+.scroller[data-far] .pull {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.tabs a {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 52px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tabs a[aria-current] {
+  color: var(--ink);
+}
+.tabs a[aria-current] .icon {
+  color: var(--accent);
+}
+.tabs .icon {
+  width: 22px;
+  height: 22px;
+}
+.dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 9px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+/* With the keyboard up, the room belongs to what is being typed. */
+[data-keyboard] .tabs {
+  display: none;
+}
+
+.status-place:empty {
+  display: none;
+}
+.status {
+  padding: 2px var(--edge) 10px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.status button {
+  min-height: 44px;
+}
+.status.bad {
+  color: var(--bad);
+}
+.status progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: var(--well);
+}
+.status progress::-webkit-progress-bar {
+  background: var(--well);
+}
+.status progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.status progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.group {
+  margin-top: 12px;
+}
+.group-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px var(--edge) 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.group-name.late,
+.late {
+  color: var(--bad);
+}
+.group-why {
+  padding: 0 var(--edge) 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.row {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(20px, env(safe-area-inset-right)) 8px var(--edge);
+}
+.row:active {
+  background: var(--well);
+}
+.row:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .row:hover {
+    background: var(--panel);
+  }
+}
+.rows > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
+.row-text {
+  min-width: 0;
+  flex: 1;
+}
+.row-title,
+.row-under {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-under {
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+.row-side {
+  max-width: 40%;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A day is never cut. */
+.row-side:has(time) {
+  max-width: none;
+}
+.row-side .icon {
+  display: block;
+}
+.row.more {
+  color: var(--accent-ink);
+  font-size: 0.9375rem;
+}
+.row-end {
+  height: 1px;
+}
+.results .row-under {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.row mark {
+  border-radius: 2px;
+  background: var(--found);
+  color: var(--ink);
+}
+.ring {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+}
+.ring.done {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--canvas);
+}
+.ring .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.struck {
+  color: var(--faint);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px var(--edge);
+}
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--well);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.tag::after {
+  position: absolute;
+  inset: -8px -4px;
+  content: "";
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14vh 32px 32px;
+  color: var(--muted);
+  text-align: center;
+}
+.empty > .icon {
+  width: 28px;
+  height: 28px;
+  color: var(--faint);
+}
+.empty-title {
+  color: var(--ink);
+  font-weight: 500;
+}
+.empty-text {
+  max-width: 34ch;
+  font-size: 0.875rem;
+}
+.empty .button {
+  margin-top: 16px;
+}

@@ -5,7 +5,9 @@ import type { Collection, CollectionWhen, WhenField, WhenToken } from "../../lib
 const SPANS: Record<WhenToken, string> = {
   today: "today",
   yesterday: "yesterday",
+  tomorrow: "tomorrow",
   "this-week": "this week",
+  "last-week": "last week",
   "last-7-days": "in the last 7 days",
   "last-30-days": "in the last 30 days",
   "this-month": "this month",
@@ -23,7 +25,8 @@ export function describeWhen(when: CollectionWhen | null): string {
   return parts.join(" and ");
 }
 
-const KINDS = { table: "a table", kanban: "a board", list: "a list", calendar: "a calendar", gallery: "a gallery", timeline: "a timeline" } as const;
+/** A board, a calendar, a timeline and a chart are shown as a table here. */
+const KINDS = { table: "a table", kanban: "a table", list: "a list", calendar: "a table", gallery: "a gallery", timeline: "a table", chart: "a table" } as const;
 
 /** "a table of up to 500 notes". */
 export function describeDisplay(collection: Pick<Collection, "display">): string {

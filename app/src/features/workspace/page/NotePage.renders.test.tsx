@@ -2,7 +2,7 @@
 // do not make the open pages look their mentions up again.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import type { PageEditorProps } from "../../pages/editor/PageEditor";
@@ -10,6 +10,7 @@ import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { NotePage } from "./NotePage";
+import { pageParts } from "./page-parts";
 
 const PATH = "library/plan.md";
 const TEXT = "---\ntitle: Plan\n---\nMine.\n";
@@ -45,6 +46,8 @@ async function open() {
   await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
 }
 
+// The panel, the find bar and their like are at hand, as in a window that has been at rest.
+beforeAll(pageParts);
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 

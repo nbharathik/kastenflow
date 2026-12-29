@@ -223,6 +223,7 @@ fn a_deck_goes_to_the_trash_and_can_no_longer_be_worked_on() {
 fn lint_deck_lists_what_is_wrong_worst_first_with_the_fix_and_what_it_did_not_check() {
     let mut kit = Kit::new();
     let name = kit.make("# D\n\n## A\n- x");
+    with_picture(&mut kit, "x.png", 100, 100);
     kit.ok("add_elements", json!({ "deck": name, "slide": 2, "elements": [
         { "type": "text", "id": "far", "x": 900, "y": 100, "w": 200, "h": 60, "markdown": "off the edge" },
         { "type": "image", "id": "pic", "src": "assets/x.png", "x": 100, "y": 300, "w": 100, "h": 100 },

@@ -37,6 +37,27 @@ describe("text shortcuts", () => {
     expect(editor.save()).toBe('~~old~~ <span style="background-color: yellow">new</span>\n');
   });
 
+  it("code with Ctrl+E keeps the link and the bold of the words", () => {
+    editor.open("See [the page](https://example.com) and **this** now\n");
+    select("the page");
+    editor.press("e", ctrl);
+    select("this");
+    editor.press("e", ctrl);
+    expect(editor.save()).toBe("See [`the page`](https://example.com) and **`this`** now\n");
+    editor.press("e", ctrl);
+    expect(editor.save()).toBe("See [`the page`](https://example.com) and **this** now\n");
+  });
+
+  it("Ctrl+K on a link leaves it a link, and shows its address", () => {
+    const text = "See [the **big** page](https://example.com) now\n";
+    editor.open(text);
+    select("big");
+    editor.press("k", ctrl);
+    expect(editor.save()).toBe(text);
+    const { from, to } = editor.view.state.selection;
+    expect(editor.doc.textBetween(from, to)).toBe("the big page");
+  });
+
   it("leaves Ctrl+K without a selection to the page, for search", () => {
     editor.open("text\n").caret("text");
     const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
@@ -133,5 +154,23 @@ describe("typing shortcuts", () => {
     editor.open("x\n").caret("x", true);
     editor.type(" costs $5 and $10");
     expect(editor.save()).toBe("x costs $5 and $10\n");
+  });
+});
+
+describe("Escape in a peek", () => {
+  it("picks the block first, and leaves the second one to the peek, which closes", () => {
+    editor.open("One line\n");
+    const { view } = editor;
+    const around = document.createElement("div");
+    around.className = "kasten-peek-body";
+    view.dom.replaceWith(around);
+    around.append(view.dom);
+    const left: boolean[] = [];
+    around.addEventListener("keydown", (event) => left.push(!event.defaultPrevented));
+    const escape = () => view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    escape();
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    escape();
+    expect(left).toEqual([false, true]);
   });
 });

@@ -1,13 +1,19 @@
 // Collections pinned to Home or to a project's overview. A pin is a choice
-// about this window (it lives in its preferences, like the pinned pages), not
-// something in the vault: the collection itself is the file.
+// about this window, kept for each vault like the pinned pages
+// (workspace/vault-window.ts), not something in the vault: the collection
+// itself is the file.
 
 import { create } from "zustand";
+
+import { readSaved, type Saved } from "../workspace/saved";
+import { keep, kept, onVaultWindow } from "../workspace/vault-window";
 
 /** Where a collection can be pinned: Home, or the overview of the project in this folder (under `projects/`). */
 export type PinScope = { kind: "home" } | { kind: "project"; folder: string };
 
-const KEY = "kasten.collection-pins";
+/** Where all vaults kept them together once. Each takes them from there the first time, as a pin whose collection it does not have
+ * is not shown; they stay for an earlier version of the app. */
+const SHARED = "kasten.collection-pins";
 /** The most pinned in one place. */
 export const MAX_PINNED = 6;
 
@@ -19,28 +25,12 @@ interface Stored {
 const isPaths = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
 
 function read(): Stored {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (typeof saved === "object" && saved !== null) {
-      const { home, projects } = saved as Record<string, unknown>;
-      const folders: Record<string, string[]> = {};
-      if (typeof projects === "object" && projects !== null) {
-        for (const [folder, paths] of Object.entries(projects)) if (isPaths(paths)) folders[folder] = paths;
-      }
-      return { home: isPaths(home) ? home : [], projects: folders };
-    }
-  } catch {
-    // Nothing pinned, as at the start.
+  const { home, projects } = ((kept()?.collectionPins as Saved | undefined) ?? readSaved(SHARED)) ?? {};
+  const folders: Record<string, string[]> = {};
+  if (typeof projects === "object" && projects !== null) {
+    for (const [folder, paths] of Object.entries(projects)) if (isPaths(paths)) folders[folder] = paths;
   }
-  return { home: [], projects: {} };
-}
-
-function write(next: Stored): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // The pins last until the window closes.
-  }
+  return { home: isPaths(home) ? home : [], projects: folders };
 }
 
 /** The same empty list each time, so a view reading it does not see a change. */
@@ -78,18 +68,32 @@ export function forget(pins: Stored, path: string): Stored {
   return { home: keep(pins.home), projects };
 }
 
+/** `pins` with a collection back where `was` had it, under the path it came back as; a place that has filled up since stays as it is. */
+export function putBack(pins: Stored, was: Stored, from: string, to: string): Stored {
+  const back = (now: string[], then: string[]) => {
+    const at = then.indexOf(from);
+    return at < 0 || now.includes(to) || now.length >= MAX_PINNED ? now : [...now.slice(0, at), to, ...now.slice(at)];
+  };
+  const projects = Object.entries(was.projects).reduce((all, [folder, then]) => {
+    const paths = back(all[folder] ?? [], then);
+    return paths.length > 0 ? { ...all, [folder]: paths } : all;
+  }, pins.projects);
+  return { home: back(pins.home, was.home), projects };
+}
+
 interface PinState {
   pins: Stored;
   pin(scope: PinScope, path: string): void;
   unpin(scope: PinScope, path: string): void;
   moved(from: string, to: string): void;
   forget(path: string): void;
+  putBack(was: Stored, from: string, to: string): void;
 }
 
 export const usePins = create<PinState>()((set, get) => {
   const apply = (next: Stored) => {
     if (next !== get().pins) {
-      write(next);
+      keep({ collectionPins: next });
       set({ pins: next });
     }
   };
@@ -99,10 +103,12 @@ export const usePins = create<PinState>()((set, get) => {
     unpin: (scope, path) => apply(unpin(get().pins, scope, path)),
     moved: (from, to) => apply(moved(get().pins, from, to)),
     forget: (path) => apply(forget(get().pins, path)),
+    putBack: (was, from, to) => apply(putBack(get().pins, was, from, to)),
   };
 });
 
-/** Starts again from what is stored (for tests). */
+/** Starts again from what is kept for the open vault. */
 export function reloadPins(): void {
   usePins.setState({ pins: read() });
 }
+onVaultWindow(reloadPins);

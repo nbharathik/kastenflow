@@ -47,6 +47,10 @@ export interface PageBlock {
   hash: string;
   /** A table's size; the rows count its header. */
   table?: { rows: number; columns: number };
+  /** A heading's level, 1 to 6. */
+  level?: number;
+  /** A list's to-dos; `line` counts in the block, from 0. */
+  todos?: { line: number; done: boolean; text: string }[];
 }
 
 export interface PageBlocks {

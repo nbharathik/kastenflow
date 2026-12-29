@@ -1,5 +1,5 @@
-//! What agents may not write at all: templates and hidden folders, locked
-//! notes, links a locked note would lose, oversized writes. No trust or
+//! What agents may not write at all: templates, automations and hidden
+//! folders, locked notes, links a locked note would lose, oversized writes. No trust or
 //! approval lifts these.
 
 use super::Kasten;
@@ -8,6 +8,8 @@ use crate::agent::AgentOp;
 use crate::error::{Error, Result};
 use crate::frontmatter::{read_map, split};
 use crate::note::NoteFile;
+use crate::project_names::project_folder_in;
+use crate::slug::slugify;
 
 /// Whether agents must treat the page as locked: its lock is set, or its
 /// header cannot be read, so a lock in it cannot be seen. (A header the
@@ -28,10 +30,53 @@ pub(super) fn locked_for_agents(note: &NoteFile) -> bool {
     }
 }
 
+/// The longest title an agent may give, in characters. A title is copied into every page that links to it, so it is a
+/// name and no place for a text.
+const MOST_TITLE: usize = 200;
+
+fn title_fits(op: &AgentOp) -> Result<()> {
+    let title = match op {
+        AgentOp::CreateNote { title, .. }
+        | AgentOp::Rename { title, .. }
+        | AgentOp::CreateBoard { title, .. }
+        | AgentOp::CreateDeck { title, .. }
+        | AgentOp::CreateDiagram { title, .. }
+        | AgentOp::CreateLatexDoc { title, .. }
+        | AgentOp::SmartCreate { title, .. }
+        | AgentOp::StudioCreate { title, .. }
+        | AgentOp::CreateProject { title, .. }
+        | AgentOp::RenameBoard { title, .. }
+        | AgentOp::RenameDiagram { title, .. } => title,
+        _ => return Ok(()),
+    };
+    let long = title.chars().count();
+    if long <= MOST_TITLE {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "A title may be at most {MOST_TITLE} characters; this one has {long}. Put the rest in the page"
+    )))
+}
+
 impl Kasten {
-    /// A path agents may write by its form alone: not a template or a
-    /// private file.
+    /// A path agents may write by its form alone: not a template, an
+    /// automation or a private file. The whole folder of automations is
+    /// closed, so that no note in it can be turned into one.
     pub(super) fn writable_form(path: &str) -> Result<()> {
+        if crate::vault::in_automations(path) {
+            return Err(Error::Invalid(format!(
+                "{path} is read-only for agents: only a person makes, changes or removes automations"
+            )));
+        }
+        // Where capitals do not count, `agents.md` is the same file.
+        let same = cfg!(any(windows, target_os = "macos"));
+        if crate::guard::files::is_guide(path)
+            || (same && ["agents.md", "claude.md"].contains(&path.to_lowercase().as_str()))
+        {
+            return Err(Error::Invalid(format!(
+                "{path} holds the rules for agents: only the person changes it"
+            )));
+        }
         if crate::vault::in_templates(path) || path.starts_with('.') || path.contains("/.") {
             return Err(Error::Invalid(format!(
                 "{path} is read-only for agents (templates and hidden folders)"
@@ -55,7 +100,15 @@ impl Kasten {
         {
             return self.writable(source);
         }
-        // Boards, decks and diagrams have no lock: the folders and the file being there are all that is asked.
+        // An animation has no lock of its own; the pages that show it do (`animation_refusals`).
+        if crate::animation::is_path(path) {
+            return match super::animations::file_of(&self.vault, path)?.is_file() {
+                true => Ok(()),
+                false => Err(Error::NotFound(path.to_owned())),
+            };
+        }
+        // Decks and diagrams have no lock, and a board has them on its nodes (board_refusals.rs): the folders and the file being
+        // there are all that is asked.
         if let Some(ext) = [".canvas", ".deck", crate::diagrams::EXT]
             .into_iter()
             .find(|e| path.ends_with(e))
@@ -75,10 +128,14 @@ impl Kasten {
         Ok(())
     }
 
-    /// Refuses when a locked note other than `path` links to `title`: the
-    /// op would rewrite that link.
+    /// Refuses when a locked note other than `path` links to `title`, or by
+    /// path to the note at `path`: the op would rewrite that link.
     pub(super) fn no_locked_links(&self, title: &str, path: &str, doing: &str) -> Result<()> {
-        for other in self.index().linking(title)? {
+        let mut linking = self.index().linking(title)?;
+        if !path.is_empty() {
+            linking.extend(self.index().linking_by_path(&[path])?);
+        }
+        for other in linking {
             if other != path && self.vault.read(&other).is_ok_and(|n| locked_for_agents(&n)) {
                 return Err(Error::Invalid(format!(
                     "{other} is locked and links to “{title}”, so an agent cannot {doing}"
@@ -89,7 +146,7 @@ impl Kasten {
     }
 
     /// `no_locked_links` for a new note, when its title is already in use.
-    fn no_locked_links_to_namesake(&self, title: &str) -> Result<()> {
+    pub(super) fn no_locked_links_to_namesake(&self, title: &str) -> Result<()> {
         let title = title.trim();
         if self.index().by_title(title)?.is_empty() {
             return Ok(());
@@ -138,6 +195,7 @@ impl Kasten {
                 op.bytes() / 1024
             )));
         }
+        title_fits(op)?;
         if let Some(path) = op.path() {
             writable(path)?;
         }
@@ -146,14 +204,18 @@ impl Kasten {
                 title,
                 parent,
                 template,
+                project,
                 ..
             } => {
                 if let Some(parent) = parent {
                     writable(parent)?;
+                } else if let Some(name) = project {
+                    // Said now, not when a person has accepted it.
+                    project_folder_in(&self.vault, name)?;
                 }
                 if let Some(name) = template {
                     crate::ops::not_an_action(name)?;
-                    let path = format!("templates/{}.md", crate::slug::slugify(name));
+                    let path = format!("templates/{}.md", slugify(name));
                     if !self.vault.exists(&path) {
                         return Err(Error::Invalid(format!(
                             "No template called “{name}”; list_templates names them"
@@ -167,14 +229,27 @@ impl Kasten {
                 let title = self.vault.read(path)?.meta.title;
                 self.no_locked_links(&title, path, "rename it")?;
             }
-            // Sub-pages go to the trash along with their page.
+            // Sub-pages go to the trash along with their page, a board's locked
+            // nodes with their board, a locked card's page from under it, and with a project all that is in its
+            // folder.
             AgentOp::Trash { path, .. } => {
-                for going in self.with_sub_pages(path)? {
-                    self.writable(&going)?;
+                let going = self.going_with(path)?;
+                for page in &going.files {
+                    self.writable(page)?;
+                }
+                if let Some(folder) = &going.project {
+                    self.project_writable(folder)?;
+                }
+                for each in self.trash_touches(path)? {
+                    self.no_locked_nodes(&each)?;
+                    self.no_locked_cards(&each, "put it in the trash")?;
                 }
             }
+            AgentOp::BoardChanges { board, changes, .. } => {
+                self.board_lock_refusals(board, changes)?;
+            }
             // Sub-pages go along, and links to what moves may be rewritten.
-            AgentOp::Move { path, .. } => {
+            AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
                 let notes = self.index().notes()?;
                 if let Some(root) = notes.iter().find(|n| n.path == *path) {
                     for moved in crate::moving::subtree(&notes, root) {
@@ -207,6 +282,13 @@ impl Kasten {
             AgentOp::ExportLatexPdf { .. } => self.latex_export_refusals(op)?,
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => self.smart_refusals(op)?,
             AgentOp::DeckScript { .. } => self.deck_script_refusals(op)?,
+            AgentOp::MakeAnimation { place, .. } => {
+                self.animation_refusals(op)?;
+                if let Some(place) = place {
+                    self.refusals_with(place, staged_new, pages)?;
+                }
+            }
+            AgentOp::EditAnimation { .. } => self.animation_refusals(op)?,
             AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
                 self.studio_refusals(op)?
             }
@@ -223,7 +305,9 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
+            | AgentOp::ProjectStanding { .. }
             | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. }
             | AgentOp::UpdateProps { .. } => self.structure_refusals(op, staged_new)?,
             AgentOp::SetViewOrder { .. } => self.view_order_refusals(op)?,
             AgentOp::DuplicateNote { .. }
@@ -238,10 +322,15 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,
+            AgentOp::Organise { plan } => self.organise_refusals(plan)?,
             AgentOp::CreateDiagram { .. }
             | AgentOp::UpdateDiagram { .. }
             | AgentOp::EditDiagram { .. } => {

@@ -3,10 +3,12 @@
 
 import { backupFileNow, getLatest, gitTokenSave, setBackupFolder } from "../api";
 import type { LinkOutcome, Protection, RepoRow } from "../../../lib/vault/backup-types";
+import { writeEverything, writeEverythingOrStop } from "../../workspace/page/before-exit";
 import { useVaultStatus } from "../../workspace/status";
 import { useWorkspace } from "../../workspace/store";
+import { NO_KEYCHAIN } from "../parts";
 import { backupError, call, pushNow } from "./api";
-import { useBackupWizard, type Verdict } from "./state";
+import { useBackupWizard, type Summary, type Verdict } from "./state";
 
 const wizard = () => useBackupWizard.getState();
 
@@ -14,11 +16,14 @@ const wizard = () => useBackupWizard.getState();
 type Outcome = "done" | { held: Verdict };
 
 /** Runs a job on the "first backup" step. A name that is taken or a repository
- * held back sends the person back to the repository step, where the answer is. */
-async function run(retry: () => void, work: () => Promise<Outcome>): Promise<void> {
+ * held back sends the person back to the repository step, where the answer is;
+ * so does a sign-in that may not make one (`making`). */
+async function run(retry: () => void, work: () => Promise<Outcome>, making = false): Promise<void> {
   wizard().patch({ job: "running", problem: null, summary: null, verdict: null, taken: null, retry });
   wizard().go("first");
   try {
+    // What was typed a moment ago is in the first backup too.
+    await writeEverything();
     const outcome = await work();
     if (outcome === "done") {
       // Nothing left to retry, and a retry closure may hold a token.
@@ -29,7 +34,10 @@ async function run(retry: () => void, work: () => Promise<Outcome>): Promise<voi
     }
   } catch (err) {
     const failure = backupError(err);
-    if (failure.kind === "nameTaken" && failure.existing) {
+    if (making && (failure.kind === "noAccess" || failure.kind === "cannotWrite")) {
+      wizard().patch({ job: "idle", cannotCreate: true, problem: "This sign-in may not make a repository. Make a private one on GitHub, then choose it here." });
+      wizard().go("repo");
+    } else if (failure.kind === "nameTaken" && failure.existing) {
       wizard().patch({ job: "idle", taken: failure.existing });
       wizard().go("repo");
     } else {
@@ -46,7 +54,26 @@ export function createBackup(name: string): Promise<void> {
     () => void createBackup(name),
     async () => {
       const made = await call("github_create_backup", { name });
-      wizard().patch({ summary: { kind: "github", fullName: made.fullName, htmlUrl: made.htmlUrl, visibility: made.visibility, protection: made.protection } });
+      const summary: Summary = { kind: "github", fullName: made.fullName, htmlUrl: made.htmlUrl, visibility: made.visibility, protection: made.protection };
+      if (made.problem) {
+        // Trying again must not make a second repository.
+        wizard().patch({ retry: () => void sendFirst(summary) });
+        throw new Error(made.problem);
+      }
+      wizard().patch({ summary });
+      return "done";
+    },
+    true,
+  );
+}
+
+/** Backs up into the repository that was just made, when the first try did not go through. */
+function sendFirst(summary: Summary): Promise<void> {
+  return run(
+    () => void sendFirst(summary),
+    async () => {
+      await pushNow();
+      wizard().patch({ summary });
       return "done";
     },
   );
@@ -66,7 +93,10 @@ export function linkBackup(repo: RepoRow, protection: Protection | null): Promis
         throw err;
       }
       if (outcome.result === "refused") return { held: { kind: "refused", repo, choices: outcome.choices } };
-      if (outcome.behind) await getLatest();
+      if (outcome.behind) {
+        await writeEverythingOrStop();
+        await getLatest();
+      }
       await pushNow();
       wizard().patch({ summary: { kind: "github", fullName: repo.fullName, htmlUrl: repo.htmlUrl, visibility: repo.visibility, protection } });
       return "done";
@@ -84,7 +114,8 @@ export function backUpToHost(remote: string, username: string, token: string): P
       const config = await client.getConfig();
       await client.setConfig({ ...config, git: { ...config.git, remote } });
       if (token.trim()) {
-        await gitTokenSave(remote, token.trim(), username.trim() || undefined);
+        const kept = await gitTokenSave(remote, token.trim(), username.trim() || undefined);
+        if (!kept.remembered) useWorkspace.getState().toast(`Token works. ${NO_KEYCHAIN}`);
         // The keychain has it now: a retry needs no copy of the token in memory.
         wizard().patch({ retry: () => void backUpToHost(remote, username, "") });
       }

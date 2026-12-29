@@ -1,9 +1,11 @@
 // The note's tags as chips, with "Add tag" suggesting every tag in the vault
 // and every tag that has a schema.
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState, type MouseEvent } from "react";
 
+import { useFlip } from "../../../lib/flip";
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
+import { Icon } from "../../../ui/Icon";
 import { composing } from "../../pages/editor/ui/ime";
 import { useWorkspace } from "../../workspace/store";
 import { chipStyle, schemaOf, swatch } from "./schemas";
@@ -55,25 +57,56 @@ interface TagEditorProps {
   schemas: TagSchema[] | null;
   onAdd(tag: string): void;
   onRemove(tag: string): void;
+  /** Opens a tag's database: the tag's name is a button then. */
+  onOpen?(tag: string, event: MouseEvent): void;
+  /** Whether a tag is being added, where the editor's owner has a button for that too; "Add tag" is only a plus then, unless `words` says so. */
+  adding?: boolean;
+  words?: boolean;
+  /** `byKey`: closed with Escape. */
+  onAdding?(adding: boolean, byKey: boolean): void;
 }
 
-export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
-  const [adding, setAdding] = useState(false);
+export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: asked, words, onAdding }: TagEditorProps) {
+  const [own, setOwn] = useState(false);
+  const adding = asked ?? own;
+  const setAdding = (on: boolean, byKey = false) => (onAdding ? onAdding(on, byKey) : setOwn(on));
+  // Closed with Escape, the field gives the keyboard back to the button it took the place of.
+  const [back, setBack] = useState(false);
+  const chips = useRef<HTMLDivElement>(null);
+  useFlip(chips, tags.join("\n"));
   return (
-    <div className="kasten-chips">
+    <div ref={chips} className="kasten-chips">
       {tags.map((tag) => (
-        <span key={tag} className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
-          <span className="kasten-chip-text">{tag}</span>
-          <button type="button" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
+        <span key={tag} data-item="" data-flip={tag} className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
+          {onOpen ? (
+            <button type="button" className="kasten-chip-text kasten-chip-name" title={`Open #${tag} as a database`} onClick={(event) => onOpen(tag, event)}>
+              {tag}
+            </button>
+          ) : (
+            <span className="kasten-chip-text">{tag}</span>
+          )}
+          <button type="button" data-next="" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
             ×
           </button>
         </span>
       ))}
       {adding ? (
-        <TagInput tags={tags} schemas={schemas} onAdd={onAdd} onDone={() => setAdding(false)} />
+        <TagInput
+          tags={tags}
+          schemas={schemas}
+          onAdd={onAdd}
+          onDone={(byKey) => {
+            setBack(byKey);
+            setAdding(false, byKey);
+          }}
+        />
+      ) : onAdding && !words ? (
+        <button type="button" className="kasten-chip-plus" aria-label="Add tag" title="Add tag" onClick={() => setAdding(true)}>
+          <Icon name="plus" className="size-3.5" />
+        </button>
       ) : (
-        <button type="button" className="kasten-chip-add" onClick={() => setAdding(true)}>
-          + Add tag
+        <button type="button" data-flip="+" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
+          <Icon name="plus" className="size-3.5" /> Add tag
         </button>
       )}
     </div>
@@ -82,7 +115,7 @@ export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
 
 /** The text field with its suggestions; mounted only while adding, so the
  * vault's tags are gathered only then. */
-function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: TagSchema[] | null; onAdd(tag: string): void; onDone(): void }) {
+function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: TagSchema[] | null; onAdd(tag: string): void; onDone(byKey: boolean): void }) {
   const notes = useWorkspace((s) => s.notes);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -111,7 +144,7 @@ function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: T
           setQuery(e.target.value);
           setActive(0);
         }}
-        onBlur={onDone}
+        onBlur={() => onDone(false)}
         onKeyDown={(e) => {
           if (composing(e.nativeEvent)) return;
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -123,7 +156,7 @@ function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: T
             pick(options[active]);
           } else if (e.key === "Escape") {
             e.preventDefault();
-            onDone();
+            onDone(true);
           }
         }}
       />

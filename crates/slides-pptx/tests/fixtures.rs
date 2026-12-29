@@ -34,27 +34,30 @@ fn every_fixture_deck_exports_into_a_package_that_holds_together() {
         let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
         let deck = slides_core::parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
         let none = Files::default();
-        let first =
-            export(&deck, &none, &Options::default()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        // Hidden slides too: every slide a fixture has is to be written.
+        let whole = Options {
+            include_hidden: true,
+            ..Options::default()
+        };
+        let first = export(&deck, &none, &whole).unwrap_or_else(|e| panic!("{name}: {e}"));
         let package = inspect::open(&first.bytes);
         let problems = inspect::problems(&package);
         assert!(problems.is_empty(), "{name}: {problems:#?}");
         // A slide with steps is a page for each of its states.
         assert_eq!(
             inspect::slide_names(&package).len(),
-            slides_pptx::pages(&deck, &Options::default()).len(),
+            slides_pptx::pages(&deck, &whole).len(),
             "{name}"
         );
         // Pictures are not beside the fixtures, and math is kept as its source: those are the only things to report.
         for warning in &first.warnings {
-            let known = ["picture", "image", "inline math"];
+            let known = ["picture", "image", "inline math", "hidden or backup"];
             assert!(
                 known.iter().any(|word| warning.message.contains(word)),
                 "{name}: {warning:?}"
             );
         }
-        let second =
-            export(&deck, &none, &Options::default()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let second = export(&deck, &none, &whole).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(first.bytes, second.bytes, "{name} is not the same twice");
     }
 }

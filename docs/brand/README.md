@@ -55,7 +55,7 @@ In the app, the mark follows the theme (`--color-ink` and `--color-canvas`). The
 
 ## Type
 
-The wordmark is the word *KastenFlow*, one word with a capital F, in the system UI font, weight 700, tracked in by 2–3 %. The app ships no web fonts. The social preview was rendered once with Inter (SIL Open Font License), which is not part of the app.
+The wordmark is the word *KastenFlow*, one word with a capital F, in the system UI font, weight 700, tracked in by 2–3 %. The app ships no web fonts. The social preview is drawn by `scripts/site-live.mjs`.
 
 ## Do and don't
 

@@ -9,7 +9,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
 
-import { inTauri } from "./api";
+import { inWindow } from "./api";
 
 /** The levels Ctrl+= and Ctrl+- step through. */
 export const LEVELS = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
@@ -43,7 +43,6 @@ export function displayOf(monitor: MonitorLike): Display {
  * unknown width (a browser tab, which has its own zoom) stays at 100%. */
 export function autoLevel(width: number): number {
   if (!(width > 0)) return 1;
-  if (width < 1400) return 0.9;
   if (width <= 2200) return 1;
   return width <= 3000 ? 1.1 : 1.25;
 }
@@ -158,7 +157,7 @@ const tauriHost: ZoomHost = {
   },
 };
 
-const hostNow = (): ZoomHost => (inTauri() ? tauriHost : browserHost);
+const hostNow = (): ZoomHost => (inWindow() ? tauriHost : browserHost);
 
 /** What this window shows: the choice for its display and the level it comes to. */
 export const useZoom = create<{ choice: ZoomChoice; level: number; auto: number }>()(() => ({ choice: "auto", level: 1, auto: 1 }));

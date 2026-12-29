@@ -3,6 +3,7 @@
 // click installs it and restarts.
 
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { installAndRestart } from "./install";
 import { selectAvailable, useUpdates } from "./store";
 
@@ -22,7 +23,7 @@ export function UpdatePill({ install = installAndRestart }: { install?: () => Pr
         className={PILL}
       >
         <Icon name="download" className="size-3" />
-        {phase === "installing" ? "Installing…" : "Restart to update"}
+        <Words room="Restart to update">{phase === "installing" ? "Installing…" : "Restart to update"}</Words>
       </button>
     );
   }

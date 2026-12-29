@@ -1,23 +1,26 @@
 // A deck inside a page (`![[talk.deck]]`): its current slide, drawn as the
 // Slides home draws a thumbnail but at the width of the page, with arrows and
-// a count to look through it, and two icons: Present and Open. Nothing here edits the deck.
+// a count to look through it, and icons: keep this slide as the one the page shows, Present and Open. Nothing here edits the deck.
 
-import { SlideView } from "@kasten-slides/react";
+import { ScaledSlide, SlideBoundary, SlideView, citesWorks, followReferences } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { fileUrl } from "../../lib/vault/file-url";
+import { vaultPicture } from "./picture-url";
 import { IconButton } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
+import type { DeckSlide } from "../pages/editor/links";
 import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
+import { kastenHost } from "./kasten-host";
 import { useDecks } from "./store";
-
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
+import { Said } from "../../ui/Said";
 
 type Loaded = { status: "loading" } | { status: "failed"; message: string } | { status: "ready"; deck: Deck };
 
 /** The deck at `path`, read again when its file changes. */
-function useDeck(path: string): Loaded {
+function useDeck(path: string, round: number): Loaded {
   const client = useWorkspace((s) => s.client);
   // The decks list is read again whenever a deck file changes.
   const modified = useDecks((s) => s.list.find((d) => d.path === path)?.modified);
@@ -39,47 +42,67 @@ function useDeck(path: string): Loaded {
     return () => {
       live = false;
     };
-  }, [client, path, modified]);
+  }, [client, path, modified, round]);
   return loaded;
 }
 
 /** The slide, scaled to the width it is given. */
 function Slide({ deck, at }: { deck: Deck; at: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const read = () => setWidth(element.clientWidth);
-    read();
-    const watcher = new ResizeObserver(read);
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, []);
   const slide = deck.slides[at];
   return (
-    <div ref={box} className="relative w-full overflow-hidden bg-canvas" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }} aria-hidden="true">
-      {slide && width > 0 && (
-        <div style={{ width: deck.size.w, height: deck.size.h, transform: `scale(${width / deck.size.w})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
-        </div>
-      )}
+    <div aria-hidden="true">
+      <ScaledSlide size={deck.size} className="w-full bg-canvas">
+        {slide && (
+          <SlideBoundary size={deck.size} on={[slide]}>
+            <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={vaultPicture} />
+          </SlideBoundary>
+        )}
+      </ScaledSlide>
     </div>
   );
 }
 
-export function DeckEmbedView({ path }: { path: string }) {
-  const loaded = useDeck(path);
-  const [index, setIndex] = useState(0);
-  if (loaded.status === "loading") return <p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>;
-  if (loaded.status === "failed") return <p className="px-3 py-6 text-center text-13 text-muted">{loaded.message}</p>;
+/** Gives the page the vault's bibliography for as long as a deck that cites is in it: an open deck editor does so, and here there may be none. */
+function useReferences(path: string, cites: boolean): void {
+  const client = useWorkspace((s) => s.client);
+  useEffect(() => {
+    if (!client || !cites) return;
+    return followReferences(kastenHost(client, path, "", () => {}));
+  }, [client, path, cites]);
+}
+
+export function DeckEmbedView({ path, slide }: { path: string; slide?: DeckSlide }) {
+  const [round, setRound] = useState(0);
+  const loaded = useDeck(path, round);
+  // Where the person has gone; until then it is the slide the page names, wherever that is in the deck by now.
+  const [gone, setIndex] = useState<number | null>(null);
+  const [chosen, setChosen] = useState(slide?.id ?? null);
+  useReferences(path, loaded.status === "ready" && citesWorks(loaded.deck));
+  if (loaded.status === "loading") return <Wait className="py-6 text-center" label="Opening the deck" />;
+  if (loaded.status === "failed") return <ErrorLine className="px-3 py-6" message={loaded.message} onRetry={() => setRound((n) => n + 1)} />;
   const { deck } = loaded;
   const count = deck.slides.length;
   if (count === 0) return <p className="px-3 py-6 text-center text-13 text-muted">An empty deck.</p>;
   // The deck may have lost slides since the one shown was chosen.
-  const at = Math.min(index, count - 1);
+  const named = chosen === null ? 0 : deck.slides.findIndex((one) => one.id === chosen);
+  const at = Math.min(gone ?? Math.max(named, 0), count - 1);
+  const kept = chosen !== null && at === named;
+  const keep = () => {
+    const next = kept ? null : (deck.slides[at]?.id ?? null);
+    // It stays on this slide whichever the page names now.
+    setIndex(at);
+    if (slide?.choose(next)) setChosen(next);
+  };
   const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
   const { client, openPath, toast } = useWorkspace.getState();
+  const present = () => {
+    // The deck in the page is then on the last slide shown.
+    const land = (slide: string) => {
+      const last = deck.slides.findIndex((one) => one.id === slide);
+      if (last >= 0) setIndex(last);
+    };
+    if (client) void presentFrom(client, path, deck, at, toast, land).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`, "failed"));
+  };
   return (
     <div
       className="kasten-deck-view"
@@ -92,13 +115,14 @@ export function DeckEmbedView({ path }: { path: string }) {
       <Slide deck={deck} at={at} />
       <div className="flex h-8 items-center gap-1 border-t border-line px-2 text-13 text-muted">
         <IconButton icon="chevron-left" label="Previous slide" size="sm" disabled={at === 0} onClick={() => go(at - 1)} />
-        <span className="min-w-12 text-center tabular-nums" aria-live="polite">
+        <Said about="slide" className="min-w-12 text-center tabular-nums">
           {at + 1} / {count}
-        </span>
+        </Said>
         <IconButton icon="chevron" label="Next slide" size="sm" disabled={at === count - 1} onClick={() => go(at + 1)} />
         <span className="flex-1" />
-        <IconButton icon="present" label="Present from this slide" size="sm" onClick={() => client && void presentFrom(client, path, deck, at, toast)} />
-        <IconButton icon="arrow-up-right" label="Open the deck" size="sm" onClick={() => openPath(path)} />
+        {slide && count > 1 && <IconButton icon="pin" label={kept ? "Begin at the first slide again" : "Always show this slide here"} size="sm" active={kept} onClick={keep} />}
+        <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />
+        <IconButton icon="expand" label="Open the deck" size="sm" onClick={() => openPath(path)} />
       </div>
     </div>
   );

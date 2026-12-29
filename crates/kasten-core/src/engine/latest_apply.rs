@@ -10,6 +10,9 @@
 //! - Files the other side removed go last, and only while they still hold
 //!   what history does.
 //! - Git's index follows, so the next commit builds on what came in.
+//! - What the folder cannot or must not hold never stops the others: a name
+//!   this system does not have, or one behind a link, stays in history, and the files of a `.git`
+//!   folder within the vault are not taken in.
 
 use std::collections::HashSet;
 use std::fs;
@@ -19,7 +22,7 @@ use std::path::Path;
 use super::Kasten;
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
-use crate::history::{History, blob_id, local_only};
+use crate::history::{History, behind_link, blob_id, cannot_be_here, local_only};
 
 /// Why the files could not all be written.
 pub(super) enum Stopped {
@@ -76,13 +79,25 @@ impl Kasten {
         let changed = history
             .changed_between(from, to)
             .map_err(Stopped::InTheWay)?;
+        let (passed, changed): (Vec<String>, Vec<String>) = changed
+            .into_iter()
+            .filter(|path| !local_only(path))
+            .partition(|path| cannot_be_here(path) || behind_link(self.root(), path));
         let steps = self
             .plan(history, from, to, &changed)
             .map_err(Stopped::InTheWay)?;
         self.write_steps(history, to, &steps)
             .map_err(Stopped::PartWay)?;
-        let index: Vec<(String, bool)> = steps.iter().map(|s| (s.path.clone(), s.keep)).collect();
-        history.index_paths(&index).map_err(Stopped::PartWay)
+        let mut index: Vec<(String, bool)> =
+            steps.iter().map(|s| (s.path.clone(), s.keep)).collect();
+        // Not here, but the other computer took it away: it goes from history.
+        for path in passed {
+            let there = history.blob_id_at(to, &path).map_err(Stopped::PartWay)?;
+            if there.is_none() {
+                index.push((path, false));
+            }
+        }
+        history.index_paths(to, &index).map_err(Stopped::PartWay)
     }
 
     /// Every changed file, and whether it is written or removed. Files
@@ -95,10 +110,14 @@ impl Kasten {
         changed: &[String],
     ) -> Result<Vec<Step>> {
         let mut steps = Vec::new();
-        for path in changed.iter().filter(|p| !local_only(p)) {
-            let file = self.vault.tracked_file(path)?;
+        for path in changed {
             let want = history.blob_id_at(to, path)?;
             let was = history.blob_id_at(from, path)?;
+            // A repository of its own, or a name that is not text: no file to write.
+            if want.is_none() && was.is_none() {
+                continue;
+            }
+            let file = self.vault.committed_file(path)?;
             let now = held_at(&file, path, was.is_some())?;
             if now != want && now != was {
                 return Err(in_the_way(path, was.is_some()));
@@ -134,7 +153,7 @@ impl Kasten {
             self.remove_latest(history, to, &step.path)?;
         }
         for (done, step) in writes.into_iter().enumerate() {
-            let file = self.vault.tracked_file(&step.path)?;
+            let file = self.vault.committed_file(&step.path)?;
             let bytes = history
                 .blob_in_tree(to, &step.path)?
                 .ok_or_else(|| Error::Git(format!("{} is missing from the latest", step.path)))?;
@@ -156,11 +175,11 @@ impl Kasten {
     /// Removes a file the other side removed, with any folder it leaves
     /// empty, as git's checkout does.
     fn remove_latest(&self, history: &History, to: &str, path: &str) -> Result<()> {
-        let file = self.vault.tracked_file(path)?;
+        let file = self.vault.committed_file(path)?;
         if history.blob_id_at(to, path)?.is_some() {
             return Ok(());
         }
-        match fs::remove_file(&file) {
+        match crate::in_use::remove_file(&file) {
             Ok(()) => {}
             Err(err) if err.kind() == ErrorKind::NotFound => {}
             Err(err) => return Err(err.into()),

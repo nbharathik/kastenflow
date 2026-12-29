@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Kasten;
 use super::latest_apply::Stopped;
+use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split};
 use crate::history::{History, merging::unrelated, redacted};
@@ -52,6 +53,8 @@ pub struct Latest {
     /// The other computer's settings and tag schemas set aside under
     /// `.kasten/conflicts/`.
     pub set_aside: Vec<String>,
+    /// The settings that came in let agents do more here than before.
+    pub agents_freer: bool,
 }
 
 impl Latest {
@@ -62,7 +65,30 @@ impl Latest {
             changed: Vec::new(),
             copies: Vec::new(),
             set_aside: Vec::new(),
+            agents_freer: false,
         }
+    }
+
+    /// This one together with `finished`, one stopped part way that was
+    /// finished just before it: what that brought is news too.
+    fn after(self, finished: Option<Latest>) -> Latest {
+        let Some(mut all) = finished else {
+            return self;
+        };
+        if self.outcome == LatestOutcome::UpToDate {
+            return all;
+        }
+        if self.outcome == LatestOutcome::Merged {
+            all.outcome = LatestOutcome::Merged;
+        }
+        all.head = self.head;
+        all.changed.extend(self.changed);
+        all.changed.sort();
+        all.changed.dedup();
+        all.copies.extend(self.copies);
+        all.set_aside.extend(self.set_aside);
+        all.agents_freer |= self.agents_freer;
+        all
     }
 }
 
@@ -120,7 +146,9 @@ impl Kasten {
             Error::Invalid("No backup is set up on this computer to get the latest from".into())
         })?;
         let token = self.git_token();
-        self.finish_get_latest(now)?;
+        let finished = self.finish_get_latest(now)?;
+        self.join_after_new_start(&url, token.as_ref())
+            .map_err(|err| redacted(err, token.as_ref()))?;
         // The network, outside the write lock: typing goes on meanwhile.
         let fetched = history
             .fetch_latest(&url, token.as_ref())
@@ -129,18 +157,23 @@ impl Kasten {
             Some(theirs) => {
                 // What the backup held when looked at: not "waiting" here.
                 self.note_fetched(&url, &theirs);
-                self.take_latest(history, &theirs, now, fast_forward_only)
+                let latest = self.take_latest(history, &theirs, now, fast_forward_only)?;
+                Ok(match latest {
+                    Some(latest) => Some(latest.after(finished)),
+                    None => finished,
+                })
             }
-            None => Ok(Some(Latest::nothing(history.head()))),
+            None => Ok(Some(Latest::nothing(history.head()).after(finished))),
         }
     }
 
     /// Gets the latest from a backup file, as from a remote.
     pub fn get_latest_from_file(&self, bundle: &Path, now: Instant) -> Result<Latest> {
         let history = self.history_or_err()?;
-        self.finish_get_latest(now)?;
+        let finished = self.finish_get_latest(now)?;
         let theirs = history.fetch_bundle(bundle)?;
         self.take_latest(history, &theirs, now, false)?
+            .map(|latest| latest.after(finished))
             .ok_or_else(|| Error::Invalid("Getting the latest did not finish".into()))
     }
 
@@ -172,10 +205,11 @@ impl Kasten {
             if !history.related(&ours, theirs)? {
                 return Err(unrelated());
             }
-            if fast_forward_only && !history.holds(theirs, &ours) {
+            let forward = history.holds(theirs, &ours) && !history.holds_git_folders(theirs)?;
+            if fast_forward_only && !forward {
                 return Ok(None);
             }
-            let journal = if history.holds(theirs, &ours) {
+            let journal = if forward {
                 Journal {
                     tree: history.tree_of(theirs)?,
                     ours,
@@ -219,6 +253,12 @@ impl Kasten {
     /// finished.
     fn write_latest(&self, history: &History, journal: &Journal, first: bool) -> Result<()> {
         let ours = history.tree_of(&journal.ours)?;
+        if let Err(err) = self.hold_agents(history, &journal.tree) {
+            if first {
+                self.clear_journal();
+            }
+            return Err(err);
+        }
         match self.apply_latest(history, &ours, &journal.tree) {
             Ok(()) => Ok(()),
             Err(Stopped::InTheWay(err)) => {
@@ -259,7 +299,10 @@ impl Kasten {
             state.backup.behind = false;
             state.backup.refused = 0;
         }
-        let changed = history.changed_between(&history.tree_of(&journal.ours)?, &journal.tree)?;
+        let ours = history.tree_of(&journal.ours)?;
+        let changed = history.changed_between(&ours, &journal.tree)?;
+        let agents_freer = changed.iter().any(|path| path == CONFIG_PATH)
+            && self.agents_held(history, &ours, &journal.tree);
         self.refresh_or_later(&changed);
         self.state().last_commit = Some(now.millis);
         Ok(Latest {
@@ -272,6 +315,7 @@ impl Kasten {
             changed,
             copies: journal.copies.clone(),
             set_aside: journal.set_aside.clone(),
+            agents_freer,
         })
     }
 
@@ -311,7 +355,7 @@ impl Kasten {
         let ours_tree = history.tree_of(ours)?;
         let mut rewrites: Vec<(String, Vec<u8>)> = Vec::new();
         for path in history.changed_between(&ours_tree, tree)? {
-            if !path.ends_with(".md")
+            if !crate::note_name::is_note(&path)
                 || copies.contains(&path)
                 || history.blob_in_tree(&ours_tree, &path)?.is_some()
             {

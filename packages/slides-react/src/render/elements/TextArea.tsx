@@ -19,10 +19,12 @@ export interface TextAreaProps {
   prompt?: string | undefined;
   /** An extra class for the box of words (the columns of a text box set in two or three). */
   className?: string | undefined;
+  /** The texts of the slide this one shrinks with, by the name of their group. */
+  group?: string | undefined;
 }
 
 /** Words in a box: the one place the renderer calls the text module. */
-export function TextArea({ cx, text, baseStyle, width, height, valign, prompt, className }: TextAreaProps): JSX.Element {
+export function TextArea({ cx, text, baseStyle, width, height, valign, prompt, className, group }: TextAreaProps): JSX.Element {
   const extras: TextBlockExtras = {
     insets: text.insets ?? DEFAULT_INSETS,
     valign,
@@ -30,5 +32,5 @@ export function TextArea({ cx, text, baseStyle, width, height, valign, prompt, c
     step: cx.step,
     emptyPrompt: prompt,
   };
-  return <FittedTextBlock theme={cx.theme} text={text} baseStyle={baseStyle} width={width} height={height} {...extras} {...(className ? { className } : {})} />;
+  return <FittedTextBlock theme={cx.theme} text={text} baseStyle={baseStyle} width={width} height={height} {...extras} with={group && cx.peers ? { peers: cx.peers, group } : undefined} {...(className ? { className } : {})} />;
 }

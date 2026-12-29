@@ -7,8 +7,8 @@ import type { Arrangement } from "../../workspace/project-order";
 
 export type StatusFilter = "all" | "active" | "paused" | "done";
 /** A look at what needs attention, chosen from the counts above the list. */
-export type Focus = "overdue" | "review" | "stale";
-export type SortId = "manual" | "recent" | "name" | "overdue";
+export type Focus = "need" | "overdue" | "review" | "stale";
+export type SortId = "manual" | "deadline" | "recent" | "name" | "progress" | "overdue";
 export type HubLayout = "gallery" | "list";
 
 export const STATUS_FILTERS: readonly { id: StatusFilter; label: string }[] = [
@@ -20,8 +20,10 @@ export const STATUS_FILTERS: readonly { id: StatusFilter; label: string }[] = [
 
 export const SORTS: readonly { id: SortId; label: string }[] = [
   { id: "manual", label: "Pinned first, your order" },
+  { id: "deadline", label: "Deadline" },
   { id: "recent", label: "Recently active" },
   { id: "name", label: "Name" },
+  { id: "progress", label: "Most to-dos open" },
   { id: "overdue", label: "Overdue first" },
 ];
 
@@ -69,7 +71,8 @@ export function filterProjects(list: readonly ProjectSummary[], query: HubQuery,
   return list.filter((s) => {
     if (s.archived !== query.archived) return false;
     if (query.status !== "all" && s.status !== WANTS[query.status]) return false;
-    if (query.focus === "overdue" && overdueOf(s) === 0) return false;
+    // As the count beside it: what is done does not press any more.
+    if (query.focus === "overdue" && (s.status === "Done" || overdueOf(s) === 0)) return false;
     if (query.focus === "review" && !s.reviewDue) return false;
     if (query.focus === "stale" && !isStale(s, now)) return false;
     if (words.length === 0) return true;
@@ -80,7 +83,8 @@ export function filterProjects(list: readonly ProjectSummary[], query: HubQuery,
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const byTitle = (a: ProjectSummary, b: ProjectSummary) => collator.compare(a.title, b.title) || collator.compare(a.path, b.path);
-const touched = (s: ProjectSummary) => s.latest?.modified ?? 0;
+/** When the person last worked in it; when anyone did, where that is not known. */
+const touched = (s: ProjectSummary) => (s.mine ?? s.latest)?.modified ?? 0;
 
 /** The sidebar's arrangement: pinned projects first, each group in the order
  * the person dragged, projects nobody arranged after those, by title. */
@@ -101,6 +105,7 @@ export function sortProjects(list: readonly ProjectSummary[], sort: SortId, pref
   if (sort === "manual") return arranged(list, prefs);
   const copy = [...list];
   if (sort === "recent") return copy.sort((a, b) => touched(b) - touched(a) || byTitle(a, b));
+  if (sort === "progress") return copy.sort((a, b) => openOf(b) - openOf(a) || byTitle(a, b));
   if (sort === "overdue") return copy.sort((a, b) => overdueOf(b) - overdueOf(a) || byTitle(a, b));
   return copy.sort(byTitle);
 }

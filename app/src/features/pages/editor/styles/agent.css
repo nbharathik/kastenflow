@@ -118,11 +118,17 @@
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
 
-  & .kasten-agent-anchor:has(+ .kasten-agent-block:hover) .kasten-agent-quick,
+  & .kasten-agent-anchor:has(+ .kasten-agent-block:hover) .kasten-agent-quick {
+    opacity: 1;
+    pointer-events: auto;
+    transition-delay: var(--motion-rest);
+  }
+
   & .kasten-agent-anchor:hover .kasten-agent-quick,
   & .kasten-agent-quick:focus-within {
     opacity: 1;
     pointer-events: auto;
+    transition-delay: 0ms;
   }
 }
 

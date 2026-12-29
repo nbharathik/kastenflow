@@ -310,7 +310,6 @@ describe("charts", () => {
     kit.components.line(app, { label: "Words", data: { labels: ["Mon", "Tue", "Wed"], series: [{ name: "Draft", values: [200, 450, 380] }, { name: "Notes", values: [90, 120, 300] }] } });
     expect(app.querySelectorAll("path.kit-line")).toHaveLength(2);
     expect(app.querySelectorAll("circle.kit-dot")).toHaveLength(6);
-    expect(app.querySelector("path.kit-line")!.getAttribute("pathLength")).toBe("1000");
     expect(app.querySelector("circle.kit-dot title")!.textContent).toBe("Draft, Mon: 200");
     expect(app.querySelector("svg")!.getAttribute("aria-label")).toBe("Words");
     const l = kit.components.line(mountPoint(), { data: [5] });

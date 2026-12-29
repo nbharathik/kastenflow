@@ -123,3 +123,26 @@ describe("note embeds", () => {
     expect(links.create).toHaveBeenCalledWith("Hotel ideas", true);
   });
 });
+
+describe("a picture on the web in an embedded page", () => {
+  it("is never given to this window's document as a picture", async () => {
+    const made: string[] = [];
+    const set = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name: string, value: string) {
+      if (this.localName === "img" && name === "src" && this.ownerDocument === document) made.push(value);
+      set.call(this, name, value);
+    };
+    try {
+      const { links } = provider({ value: "1" });
+      links.embed = () => ({ stamp: "1", load: async () => ({ title: "Trip plan", markdown: "![A map](https://pictures.example/a.png)\n", url: (src) => src }) });
+      await open("![[Trip plan]]\n", links);
+      await settle();
+    } finally {
+      Element.prototype.setAttribute = set;
+    }
+    const said = root!.querySelector(".kasten-embed-body")!;
+    expect(said.textContent).toMatch(/A map.*pictures\.example/);
+    expect(said.querySelector("img")).toBeNull();
+    expect(made).toEqual([]);
+  });
+});

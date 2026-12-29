@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>From a page</title>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "From a page",
+  "inputs": [
+    {
+      "name": "sales",
+      "kind": "table",
+      "value": "month,sum\nJan,3\n\"Feb, early\",\"a \"\"good\"\" one\"",
+      "label": "Sales",
+      "from": {
+        "kind": "table",
+        "page": "01K0PAGE0000000000000000AB",
+        "index": 1,
+        "heading": "Numbers | 2026",
+        "ownKey": [
+          1,
+          null
+        ]
+      }
+    },
+    {
+      "name": "papers",
+      "kind": "table",
+      "value": "Title,Year\nA,2020",
+      "from": {
+        "kind": "tag",
+        "tag": "paper"
+      },
+      "unknown": {
+        "kept": true
+      }
+    },
+    {
+      "name": "later",
+      "kind": "text",
+      "value": "x",
+      "from": {
+        "kind": "something newer"
+      }
+    }
+  ],
+  "still": {
+    "of": "bf8d2aa4130be700",
+    "step": 0,
+    "time": 0
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+bars(rows("sales"));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+</svg>

@@ -3,7 +3,12 @@
 // popover and the store. What a model takes is capabilities.ts.
 
 import type { Range } from "./capabilities";
-import type { GenerationSettings } from "./types";
+import type { Effort, GenerationSettings } from "./types";
+
+/** The efforts a model may take, the least first, as the person reads them. */
+export const EFFORT_LABELS: Readonly<Record<Effort, string>> = { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Maximum" };
+
+const isEffort = (value: unknown): value is Effort => typeof value === "string" && Object.hasOwn(EFFORT_LABELS, value);
 
 /** Nothing set: every provider's own defaults. */
 export const NO_SETTINGS: Readonly<GenerationSettings> = Object.freeze({});
@@ -31,21 +36,23 @@ export function inRange(text: string, range: Range, whole = false): number | und
 /** Stored or received settings, checked: anything else is left out. */
 export function readSettings(raw: unknown): GenerationSettings {
   if (!raw || typeof raw !== "object") return {};
-  const { reasoningEffort, thinkingBudget, temperature, maxOutputTokens } = raw as Record<string, unknown>;
+  const { reasoningEffort, thinkingBudget, temperature, maxOutputTokens, contextTokens } = raw as Record<string, unknown>;
   const out: GenerationSettings = {};
-  if (reasoningEffort === "minimal" || reasoningEffort === "low" || reasoningEffort === "medium" || reasoningEffort === "high") out.reasoningEffort = reasoningEffort;
+  if (isEffort(reasoningEffort)) out.reasoningEffort = reasoningEffort;
   if (typeof thinkingBudget === "number" && Number.isFinite(thinkingBudget)) out.thinkingBudget = thinkingBudget;
   if (typeof temperature === "number" && Number.isFinite(temperature)) out.temperature = temperature;
   if (typeof maxOutputTokens === "number" && Number.isFinite(maxOutputTokens)) out.maxOutputTokens = maxOutputTokens;
+  if (typeof contextTokens === "number" && Number.isFinite(contextTokens)) out.contextTokens = contextTokens;
   return out;
 }
 
 /** A short line for what is set, for the button's title: "High effort · 8,000 thinking tokens". */
 export function describe(settings: GenerationSettings): string {
   const parts: string[] = [];
-  if (settings.reasoningEffort) parts.push(`${settings.reasoningEffort[0]!.toUpperCase()}${settings.reasoningEffort.slice(1)} effort`);
+  if (settings.reasoningEffort) parts.push(`${EFFORT_LABELS[settings.reasoningEffort]} effort`);
   if (settings.thinkingBudget !== undefined) parts.push(`${settings.thinkingBudget.toLocaleString("en")} thinking tokens`);
   if (settings.temperature !== undefined) parts.push(`temperature ${settings.temperature}`);
   if (settings.maxOutputTokens !== undefined) parts.push(`up to ${settings.maxOutputTokens.toLocaleString("en")} tokens`);
+  if (settings.contextTokens !== undefined) parts.push(`reads ${settings.contextTokens.toLocaleString("en")} tokens at once`);
   return parts.join(" · ");
 }

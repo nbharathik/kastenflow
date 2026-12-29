@@ -11,8 +11,12 @@ use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 mod import;
 mod lint;
+mod look;
 mod pages;
+mod photo;
 mod references;
+mod talk;
+mod talk_update;
 
 /// An error as JSON text: `{"kind": "noSuchSlide", "id": "...", "message": "..."}`.
 fn fail(e: slides_core::Error) -> JsValue {
@@ -85,12 +89,13 @@ struct NewDeckOptions {
     examples: bool,
 }
 
-/// The pictures of a deck, by the paths it names them with.
-struct Pictures(HashMap<String, Vec<u8>>);
+/// The pictures of a deck, by the paths it names them with. Each is a piece of what the caller
+/// gave, not a copy: the pictures of a large deck are in memory often enough without it.
+struct Pictures<'a>(HashMap<String, &'a [u8]>);
 
-impl slides_pptx::Media for Pictures {
+impl slides_pptx::Media for Pictures<'_> {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        self.0.get(path).cloned()
+        self.0.get(path).map(|picture| picture.to_vec())
     }
 }
 
@@ -109,6 +114,9 @@ struct ExportOptions {
     notes: Option<bool>,
     include_hidden: Option<bool>,
     steps: Option<StepsOption>,
+    only: Option<String>,
+    cut_cropped: Option<bool>,
+    today: Option<String>,
 }
 
 /// An exported file and what could not be written exactly.
@@ -120,10 +128,10 @@ pub struct PptxFile {
 
 #[wasm_bindgen]
 impl PptxFile {
-    /// The `.pptx` file.
+    /// The `.pptx` file. It is handed over, not copied: asked for again, it is empty.
     #[wasm_bindgen(getter)]
-    pub fn bytes(&self) -> Vec<u8> {
-        self.bytes.clone()
+    pub fn bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.bytes)
     }
 
     /// `[{"slide": ..., "element": ..., "message": ...}]` as JSON text.
@@ -174,6 +182,12 @@ pub fn expand_element(
 #[wasm_bindgen(js_name = warmUp)]
 pub fn warm_up() {
     slides_core::composites::warm_up();
+}
+
+/// A part of `warmUp`, for a page that must be able to answer in between; says whether there is more.
+#[wasm_bindgen(js_name = warmUpStep)]
+pub fn warm_up_step() -> bool {
+    slides_core::composites::warm_up_step()
 }
 
 /// A deck being edited.
@@ -234,6 +248,15 @@ impl SlidesEngine {
             .map_err(fail)
     }
 
+    /// Gives a deck just made the empty slides of a talk for a purpose (a name of `purposes`) in place of
+    /// the slides it has. The look, the page size and the title stay, and there is nothing to undo.
+    #[wasm_bindgen(js_name = startFor)]
+    pub fn start_for(&mut self, purpose: &str, seed: f64) -> Result<(), JsValue> {
+        let made = Engine::new(self.inner.deck().clone(), seed as u64);
+        self.inner = made.starting_for(purpose, seed as u64).map_err(fail)?;
+        Ok(())
+    }
+
     /// The text of a template made of this deck: its look, with its slides as examples when
     /// `keep_slides`, and a new id. `seed` starts its ids.
     #[wasm_bindgen(js_name = templateText)]
@@ -269,6 +292,23 @@ impl SlidesEngine {
         json(self.inner.deck())
     }
 
+    /// The other looks the slide could have, best first, as JSON:
+    /// `[{"look": "steps", "label": "Steps", "hint": "...", "slide": {...}}]`, each with the slide as it would be.
+    pub fn ideas(&self, slide: &str) -> Result<String, JsValue> {
+        json(&slides_core::arrange::ideas(self.inner.deck(), slide))
+    }
+
+    /// The items of a ready-made part or a card grid, and where the next one would begin, as JSON;
+    /// `null` for anything else, and for a part whose items no longer stand evenly.
+    #[wasm_bindgen(js_name = partItems)]
+    pub fn part_items(&self, slide: &str, id: &str) -> Result<String, JsValue> {
+        json(&slides_core::parts::grow::items_on(
+            self.inner.deck(),
+            slide,
+            id,
+        ))
+    }
+
     /// The deck as a Markdown outline: a heading for each slide, its text, and its notes.
     pub fn outline(&self) -> String {
         slides_core::outline::outline_of(self.inner.deck())
@@ -301,6 +341,15 @@ impl SlidesEngine {
             .apply_into_last(op, input)
             .map_err(fail)
             .and_then(|applied| json(&applied))
+    }
+
+    /// The deck becomes what `text`, its file as somebody else changed it, says: one step of undo. Returns the changes.
+    #[wasm_bindgen(js_name = takeIn)]
+    pub fn take_in(&mut self, text: &str) -> Result<String, JsValue> {
+        canonical::parse(text)
+            .and_then(|deck| self.inner.take_in(deck))
+            .map_err(fail)
+            .and_then(|changes| json(&changes))
     }
 
     /// Applies `[["op", {...}], ...]` as one step. Returns a JSON array of results.
@@ -342,7 +391,7 @@ impl SlidesEngine {
                     "the pictures are shorter than their lengths say",
                 ))
             })?;
-            pictures.insert(name, part.to_vec());
+            pictures.insert(name, part);
             at = end;
         }
         let defaults = slides_pptx::Options::default();
@@ -359,6 +408,9 @@ impl SlidesEngine {
                     Some(StepsOption::Animate) => slides_pptx::StepsMode::Animate,
                     None => defaults.steps,
                 },
+                only: options.only,
+                cut_cropped: options.cut_cropped.unwrap_or(defaults.cut_cropped),
+                today: options.today.as_deref().and_then(slides_pptx::Day::read),
                 ..defaults
             },
             shared.as_deref(),
@@ -419,7 +471,7 @@ mod tests {
     #[test]
     fn exports_a_deck_as_a_zip_of_parts() {
         let engine = SlidesEngine::create("Deck", "Light", 3.0).unwrap();
-        let file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
+        let mut file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
         let bytes = file.bytes();
         assert_eq!(&bytes[..2], b"PK");
         let text = String::from_utf8_lossy(&bytes);
@@ -440,7 +492,7 @@ mod tests {
             )
             .unwrap();
         let count = |options: &str| {
-            let file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
+            let mut file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
             let bytes = file.bytes();
             let text = String::from_utf8_lossy(&bytes);
             (1..=4)
@@ -487,7 +539,7 @@ mod tests {
         let deck: serde_json::Value = serde_json::from_str(&engine.deck().unwrap()).unwrap();
         assert_eq!(deck["size"]["h"], 720.0);
         assert_eq!(deck["theme"]["name"], "Pitch");
-        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(7));
+        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(13));
         assert!(!engine.can_undo(), "a new deck has nothing to undo");
         // A deck made without the options is the one `create` makes.
         let plain = SlidesEngine::create_with(r#"{"title":"Talk","theme":"Light"}"#, 4.0).unwrap();
@@ -520,7 +572,7 @@ mod tests {
         );
 
         let names: Vec<String> = serde_json::from_str(&built_in_layouts().unwrap()).unwrap();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 19);
         assert!(names.contains(&"title-body".to_owned()));
     }
 

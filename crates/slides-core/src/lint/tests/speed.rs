@@ -11,7 +11,7 @@ use super::{bench, text};
 use crate::canonical;
 use crate::lint::{lint_deck, lint_slide};
 
-fn fixtures() -> Vec<(String, String)> {
+pub(super) fn fixtures() -> Vec<(String, String)> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/decks");
     let mut out: Vec<_> = fs::read_dir(dir)
         .unwrap()

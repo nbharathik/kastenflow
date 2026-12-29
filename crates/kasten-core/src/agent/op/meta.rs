@@ -15,7 +15,7 @@ impl AgentOp {
             AgentOp::UpdateProps { .. } => "update_props",
             AgentOp::Tags { .. } => "tags",
             AgentOp::Rename { .. } => "rename_note",
-            AgentOp::Move { .. } => "move_note",
+            AgentOp::Move { .. } | AgentOp::ToInbox { .. } => "move_note",
             AgentOp::JournalAppend { .. } => "journal_append",
             AgentOp::Trash { .. } => "trash_note",
             AgentOp::Edit { .. } => "propose_edit",
@@ -43,6 +43,8 @@ impl AgentOp {
             AgentOp::SmartWrite { .. } => "smart_write",
             AgentOp::SmartDelete { .. } => "smart_delete",
             AgentOp::DeckScript { .. } => "deck_script",
+            AgentOp::MakeAnimation { .. } => "make_animation",
+            AgentOp::EditAnimation { .. } => "edit_animation",
             AgentOp::StudioWrite { .. } => "studio_write",
             AgentOp::StudioCreate { .. } => "studio_create",
             AgentOp::RequestSmartPages { .. } => "request_smart_pages",
@@ -52,7 +54,9 @@ impl AgentOp {
             AgentOp::ReorderChildren { .. } => "reorder_children",
             AgentOp::CreateProject { .. } => "create_project",
             AgentOp::SetProjectState { .. } => "set_project_state",
+            AgentOp::ProjectStanding { .. } => "project_standing",
             AgentOp::SetTagViews { .. } => "set_tag_views",
+            AgentOp::RenameTag { .. } => "rename_tag",
             AgentOp::SetViewOrder { .. } => "set_view_order",
             AgentOp::DuplicateNote { .. } => "duplicate_note",
             AgentOp::RestoreNote { .. } => "restore_note",
@@ -66,10 +70,16 @@ impl AgentOp {
             AgentOp::UpdateCollection { .. } => "update_collection",
             AgentOp::AddReference { .. } => "add_reference",
             AgentOp::RenameDiagram { .. } => "rename_diagram",
+            AgentOp::RenameBoard { .. } => "rename_board",
             AgentOp::MoveDiagram { .. } => "move_diagram",
+            AgentOp::MoveBoard { .. } => "move_board",
             AgentOp::DuplicateDiagram { .. } => "duplicate_diagram",
+            AgentOp::DuplicateBoard { .. } => "duplicate_board",
             AgentOp::UndoSession { .. } => "undo_session",
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
+            AgentOp::MergeNotes { .. } => "merge_notes",
+            AgentOp::SplitPage { .. } => "split_page",
+            AgentOp::Organise { .. } => "organise_project",
         }
     }
 
@@ -82,6 +92,7 @@ impl AgentOp {
             | AgentOp::Tags { path, .. }
             | AgentOp::Rename { path, .. }
             | AgentOp::Move { path, .. }
+            | AgentOp::ToInbox { path }
             | AgentOp::Trash { path, .. }
             | AgentOp::Edit { path, .. }
             | AgentOp::UpdateDiagram { path, .. }
@@ -89,6 +100,7 @@ impl AgentOp {
             | AgentOp::EditPage { path, .. }
             | AgentOp::SetParent { path, .. }
             | AgentOp::SetProjectState { path, .. }
+            | AgentOp::ProjectStanding { path, .. }
             | AgentOp::ReorderChildren { parent: path, .. }
             | AgentOp::DuplicateNote { path }
             | AgentOp::SetNoteMeta { path, .. }
@@ -97,13 +109,23 @@ impl AgentOp {
             | AgentOp::AddComment { path, .. }
             | AgentOp::ResolveComment { path, .. }
             | AgentOp::RenameDiagram { path, .. }
+            | AgentOp::RenameBoard { path, .. }
             | AgentOp::MoveDiagram { path, .. }
+            | AgentOp::MoveBoard { path, .. }
             | AgentOp::DuplicateDiagram { path }
+            | AgentOp::DuplicateBoard { path }
+            | AgentOp::SplitPage { path, .. }
+            | AgentOp::MergeNotes { into: path, .. }
+            | AgentOp::EditAnimation { path, .. }
             | AgentOp::EditDeck { path, .. } => Some(path),
+            // The page or deck that shows the new file.
+            AgentOp::MakeAnimation { place, .. } => place.as_deref().and_then(AgentOp::path),
             // The deck the saved file belongs to.
             AgentOp::DeckScript { deck, .. } => Some(deck),
             // The smart page whose folder changes; the file is inside it.
             AgentOp::SmartWrite { page, .. } | AgentOp::SmartDelete { page, .. } => Some(page),
+            // The page a new smart page is shown in, if any.
+            AgentOp::SmartCreate { into, .. } => into.as_deref(),
             // The Studio's project page, whose folder changes; the file is inside it.
             AgentOp::StudioWrite { page, .. } => Some(page),
             // A new file has no file yet.
@@ -186,8 +208,14 @@ impl AgentOp {
                 let len = |text: &Option<String>| text.as_ref().map_or(0, String::len);
                 page.len() + len(section) + len(doc) + len(title) + template.len() + len(project)
             }
-            AgentOp::SmartCreate { title, files, .. } => {
+            AgentOp::SmartCreate {
+                title,
+                files,
+                after,
+                ..
+            } => {
                 title.len()
+                    + after.as_ref().map_or(0, String::len)
                     + files
                         .iter()
                         .map(|f| f.path.len() + f.content.len())
@@ -196,6 +224,16 @@ impl AgentOp {
             AgentOp::SmartWrite { content, .. } => content.len(),
             AgentOp::SmartDelete { .. } => 0,
             AgentOp::DeckScript { file, content, .. } => file.len() + content.len(),
+            // The still is the app's drawing, not the agent's words; the place is weighed as the op it is.
+            AgentOp::MakeAnimation { settings, code, .. } => {
+                code.len() + serde_json::to_string(settings).map_or(0, |s| s.len())
+            }
+            AgentOp::EditAnimation { code, settings, .. } => {
+                code.as_ref().map_or(0, String::len)
+                    + settings.as_ref().map_or(0, |settings| {
+                        serde_json::to_string(settings).map_or(0, |s| s.len())
+                    })
+            }
             AgentOp::StudioWrite { path, content, .. } => path.len() + content.len(),
             AgentOp::StudioCreate { title, starter, .. } => {
                 title.len() + starter.as_ref().map_or(0, String::len)
@@ -208,7 +246,10 @@ impl AgentOp {
             AgentOp::EditDiagram { steps, .. } => {
                 serde_json::to_string(steps).map_or(0, |s| s.len())
             }
-            AgentOp::Move { .. } | AgentOp::Trash { .. } | AgentOp::SetParent { .. } => 0,
+            AgentOp::Move { .. }
+            | AgentOp::ToInbox { .. }
+            | AgentOp::Trash { .. }
+            | AgentOp::SetParent { .. } => 0,
             AgentOp::Batch { ops, .. } => ops.iter().map(AgentOp::bytes).sum(),
             AgentOp::ReorderChildren { ids, .. } => sum(ids),
             AgentOp::CreateProject { title, setup } => {
@@ -217,9 +258,11 @@ impl AgentOp {
             AgentOp::SetProjectState { state, .. } => {
                 serde_json::to_string(state).map_or(0, |s| s.len())
             }
+            AgentOp::ProjectStanding { standing, .. } => standing.text.len(),
             AgentOp::SetTagViews { tag, views } => {
                 tag.len() + serde_json::to_string(views).map_or(0, |v| v.len())
             }
+            AgentOp::RenameTag { tag, to } => tag.len() + to.len(),
             AgentOp::SetViewOrder { tag, view, ids } => tag.len() + view.len() + sum(ids),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -227,7 +270,9 @@ impl AgentOp {
             | AgentOp::SetTask { .. }
             | AgentOp::ResolveComment { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => 0,
             AgentOp::SetNoteMeta { key, value, .. } => {
                 key.len() + value.as_ref().map_or(0, String::len)
@@ -246,6 +291,18 @@ impl AgentOp {
                 key.len() + fields.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>()
             }
             AgentOp::RenameDiagram { title, .. } => title.len(),
+            AgentOp::RenameBoard { title, .. } => title.len(),
+            AgentOp::MergeNotes { from, .. } => sum(from),
+            AgentOp::SplitPage {
+                headings,
+                blocks,
+                title,
+                ..
+            } => {
+                let named: usize = blocks.iter().map(|b| b.block.len() + b.hash.len()).sum();
+                sum(headings) + named + title.as_ref().map_or(0, String::len)
+            }
+            AgentOp::Organise { plan } => plan.bytes(),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

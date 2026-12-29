@@ -43,7 +43,7 @@ const MAX_PREVIEW: usize = 1024 * 1024;
 const PNG_HEAD: usize = 24;
 
 /// One program at a time: the window runs them in turn.
-static ONE: Mutex<()> = Mutex::new(());
+pub(super) static ONE: Mutex<()> = Mutex::new(());
 
 /// The PNG's width and height, if these bytes are one.
 fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -67,7 +67,7 @@ fn lines(value: &Value) -> Vec<String> {
 }
 
 /// A PNG as the window said it (base64), when it is one and fits `most` bytes.
-fn png_of(text: &str, most: usize) -> Result<(Vec<u8>, u32, u32), String> {
+pub(super) fn png_of(text: &str, most: usize) -> Result<(Vec<u8>, u32, u32), String> {
     if text.len() > most / 3 * 4 + 8 {
         return Err(
             "The picture the code drew is too big to send. Ask for a smaller one".to_owned(),
@@ -236,24 +236,26 @@ pub fn handle(side: &dyn Side, request: &Request, call: &Call) -> Result<Value, 
     else {
         return Err("The app does not know how to do that".to_owned());
     };
+    // Whoever does not say who it is is asked nothing for: the app's own window does not come this way.
+    let Some(session) = &request.session else {
+        return Err("The request does not say whose it is, so nothing is run for it".to_owned());
+    };
     let bytes = side.payload(&request.id)?;
     let payload: GeneratorPayload = serde_json::from_slice(&bytes)
         .map_err(|_| "The code that came with the request could not be read".to_owned())?;
     payload.check().map_err(|why| why.to_string())?;
     let _alone = ONE.lock().unwrap_or_else(|p| p.into_inner());
     let deck = deck.as_deref().unwrap_or_default();
-    // Code a person wrote is theirs to run; code an agent wrote waits for them, until they have allowed
-    // this very code in this deck (other code, or code in no deck, asks again).
-    if let Some(session) = &request.session {
-        let hash = settings::code_hash(&payload.code);
-        if !side.generator_allowed(deck, &hash) {
-            permission(side, deck, &session.client, &payload, &hash)?;
-        }
+    // Code an agent wrote waits for the person, until they have allowed this very code in this deck
+    // (other code, or code in no deck, asks again).
+    let hash = settings::code_hash(&payload.code);
+    if !side.generator_allowed(deck, &hash) {
+        permission(side, deck, &session.client, &payload, &hash)?;
     }
     let run = clamp_run_ms(*timeout_ms);
     let job = json!({
         "deck": deck,
-        "agent": request.session.as_ref().map(|s| s.client.clone()),
+        "agent": session.client,
         "output": output.word(),
         "timeoutMs": run,
         "code": payload.code,

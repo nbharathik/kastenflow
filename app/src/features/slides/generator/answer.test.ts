@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { base64Of } from "../../diagrams/draw-png";
+import { base64Of } from "../../../lib/base64";
 import { type AnswerDeps, type RunJob, answerRunJob, errorWords } from "./answer";
 import type { FrameHost } from "./sandbox";
 

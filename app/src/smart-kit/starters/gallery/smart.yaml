@@ -6,3 +6,8 @@ queries:
     tag: picture
 size:
   height: 500
+settings:
+  - { key: title, label: Title, type: text, default: Gallery }
+  - { key: tag, label: Notes tagged, type: tag, default: picture }
+  - { key: columns, label: "Pictures in a row (0 fits the width)", type: number, default: 0, min: 0, max: 8 }
+  - { key: color, label: Colour, type: color, default: accent }

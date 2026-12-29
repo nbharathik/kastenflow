@@ -1,0 +1,11 @@
+{
+  "ask": "Show me a chart of this month's tasks by week",
+  "good": "```widget\nchart: Tasks this month\nshow: tasks\nstate: all\nwhen: this month\nby: week\nas: bars\n```",
+  "sloppy": "Here's the chart you asked for:\n\n```yaml\ntype: bar_chart\ntitle: \"Tasks this month\"\ndata_source: vault\nshow: tasks\nstatus: \"all\"\nperiod: this_month\ngroupBy: week\ncolors: [red, green]\n```",
+  "broken": "I can't see your tasks from here, but a chart of this month's tasks is a good idea. You could group them by week: the first week often has the most, and the last one the fewest.",
+  "expect": {
+    "kinds": [
+      "chart"
+    ]
+  }
+}

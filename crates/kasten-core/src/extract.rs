@@ -64,6 +64,9 @@ pub fn extract_titled(body: &str, title: Option<&str>) -> Extract {
     let mut out = Extract::default();
     let mut repeat = title.map(str::trim).filter(|t| !t.is_empty());
     let mut fence: Option<(char, usize)> = None;
+    // How many `>` stand before the fence that is open: a line with fewer is
+    // outside its quote, and ends it.
+    let mut quoted = 0;
     let mut excerpt = String::new();
     let mut excerpt_chars = 0;
     // Inside a `$$` block: equations stay out of the excerpt.
@@ -71,7 +74,14 @@ pub fn extract_titled(body: &str, title: Option<&str>) -> Extract {
     for (i, raw) in body.lines().enumerate() {
         let line = raw.trim_end_matches('\r');
         out.words += count_words(line);
-        let (after, marker) = fence_after(fence, line);
+        let (inner, depth) = unquoted(line, if fence.is_some() { quoted } else { usize::MAX });
+        if depth < quoted {
+            fence = None;
+        }
+        let (after, marker) = fence_after(fence, inner);
+        if fence.is_none() {
+            quoted = if after.is_some() { depth } else { 0 };
+        }
         fence = after;
         if marker || fence.is_some() {
             continue;
@@ -106,7 +116,10 @@ pub fn extract_titled(body: &str, title: Option<&str>) -> Extract {
         {
             out.headings.push(heading);
         }
-        if maybe_task && let Some(task) = task(&code_free, i) {
+        if maybe_task
+            && says_something(line)
+            && let Some(task) = task(&code_free, i)
+        {
             out.tasks.push(task);
         }
         let trimmed = line.trim();
@@ -138,6 +151,25 @@ pub fn extract_titled(body: &str, title: Option<&str>) -> Extract {
     }
     out.excerpt = truncate(&excerpt, EXCERPT_CHARS);
     out
+}
+
+/// `line` without the `>` of the quotes it is in, `most` of them at most, and
+/// how many those were.
+fn unquoted(line: &str, most: usize) -> (&str, usize) {
+    let mut rest = line;
+    let mut depth = 0;
+    while depth < most {
+        let start = rest.trim_start_matches(' ');
+        let Some(after) = start
+            .strip_prefix('>')
+            .filter(|_| rest.len() - start.len() <= 3)
+        else {
+            break;
+        };
+        rest = after.strip_prefix(' ').unwrap_or(after);
+        depth += 1;
+    }
+    (rest, depth)
 }
 
 fn truncate(text: &str, max: usize) -> String {
@@ -194,17 +226,41 @@ fn fence_marker(line: &str) -> Option<(char, usize)> {
     (n >= 3).then_some((c, n))
 }
 
-/// The line with `code spans` blanked out.
+/// The line with `code spans` blanked out. One ends at as many backticks as it
+/// starts with; a single one that nothing ends takes the rest of the line. A
+/// backtick after a backslash is a backtick.
 pub(crate) fn without_code_spans(line: &str) -> String {
+    let ticks = |text: &str| text.len() - text.trim_start_matches('`').len();
     let mut out = String::with_capacity(line.len());
-    let mut in_code = false;
-    for c in line.chars() {
-        if c == '`' {
-            in_code = !in_code;
-            out.push(' ');
-        } else {
-            out.push(if in_code { ' ' } else { c });
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        let run = ticks(rest);
+        if run == 0 {
+            let more = rest[c.len_utf8()..].chars().next().filter(|_| c == '\\');
+            let size = c.len_utf8() + more.map_or(0, char::len_utf8);
+            out.push_str(&rest[..size]);
+            rest = &rest[size..];
+            continue;
         }
+        let mut end = run;
+        let closed = loop {
+            let Some(next) = rest[end..].find('`') else {
+                break false;
+            };
+            end += next;
+            let found = ticks(&rest[end..]);
+            end += found;
+            if found == run {
+                break true;
+            }
+        };
+        let size = match (closed, run) {
+            (true, _) => end,
+            (false, 1) => rest.len(),
+            (false, _) => run,
+        };
+        out.extend(rest[..size].chars().map(|_| ' '));
+        rest = &rest[size..];
     }
     out
 }
@@ -240,8 +296,7 @@ pub(crate) fn wiki_refs(line: &str) -> Vec<WikiRef> {
         let inner = &after[..end];
         let used = start + 2 + end + 2;
         if !escaped && !inner.is_empty() && !inner.contains('[') {
-            let target = inner.split('|').next().unwrap_or(inner);
-            let title = target.split('#').next().unwrap_or(target).trim();
+            let title = crate::links::parts(inner).target;
             if !title.is_empty() {
                 out.push(WikiRef {
                     target: title.to_owned(),
@@ -270,12 +325,21 @@ fn heading(line: &str, i: usize) -> Option<Heading> {
         return None;
     }
     // Only inline marks: "## 4. Evaluation" keeps its number.
-    let text = inline_text(rest.trim().trim_end_matches('#').trim());
+    let text = inline_text(crate::pages::without_name(
+        rest.trim().trim_end_matches('#').trim(),
+    ));
     (!text.is_empty()).then_some(Heading {
         level: level as u8,
         text,
         line: i,
     })
+}
+
+/// Whether there are words after a line's box: a to-do that is still empty is
+/// nothing to do yet. Editors write an empty line as `<br />`.
+fn says_something(line: &str) -> bool {
+    let words = line.split_once(']').map_or("", |(_, rest)| rest.trim());
+    !matches!(words, "" | "<br />" | "<br/>" | "<br>")
 }
 
 fn task(line: &str, i: usize) -> Option<Task> {
@@ -295,6 +359,10 @@ fn task(line: &str, i: usize) -> Option<Task> {
         "[x]" | "[X]" => true,
         _ => return None,
     };
+    // `[x](address)` is a link that is called x.
+    if rest[3..].starts_with('(') {
+        return None;
+    }
     let text = rest[3..].trim();
     let (due, at) = match due_at(text) {
         Some((day, at)) => (Some(day), at),

@@ -183,32 +183,19 @@ describe("the Edit menu", () => {
 });
 
 describe("the File menu", () => {
-  it("offers the five downloads and print when the host can do them, and not otherwise", async () => {
+  it("offers Export and Print when the host can do them, and not otherwise", async () => {
     const { ui } = await setup();
     click(bar("File"));
-    expect(isDisabled(row(/^Download/))).toBe(true);
+    expect(isDisabled(row(/^Export/))).toBe(true);
     expect(isDisabled(row(/^Print/))).toBe(true);
     fireEvent.keyDown(document.body, { key: "Escape" });
 
-    const exportAs = vi.fn();
-    const print = vi.fn();
-    act(() => void (ui.actions = { exportAs, print }));
-    click(bar("File"));
-    fireEvent.click(row(/^Download/));
-    for (const name of [/^Microsoft PowerPoint/, /^PDF document/, /^PNG image/, /^Markdown outline/, /^Web page/]) expect(isDisabled(row(name)), String(name)).toBe(false);
-    // A picture has a size and a PDF is made by printing: both ask what they need first.
-    fireEvent.click(row(/^PNG image/));
-    expect(ui.state.dialog).toBe("png");
-    expect(exportAs).not.toHaveBeenCalled();
-    act(() => ui.openDialog(null));
-    click(bar("File"));
-    fireEvent.click(row(/^Download/));
-    fireEvent.click(row(/^PDF document/));
-    expect(ui.state.dialog).toBe("export");
-    act(() => ui.openDialog(null));
-    click(bar("File"));
-    fireEvent.click(row(/^Print/));
-    expect(ui.state.dialog).toBe("export");
-    expect(print).not.toHaveBeenCalled();
+    act(() => void (ui.actions = { exportAs: vi.fn(), print: vi.fn() }));
+    for (const name of [/^Export/, /^Print/]) {
+      click(bar("File"));
+      fireEvent.click(row(name));
+      expect(ui.state.dialog).toBe("export");
+      act(() => ui.openDialog(null));
+    }
   });
 });

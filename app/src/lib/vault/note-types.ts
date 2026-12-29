@@ -29,6 +29,10 @@ export interface NoteMeta {
   props: Record<string, unknown>;
   /** Read-only for agents. */
   locked: boolean;
+  /** The page's own choice to be hidden from AI, when it makes one; `VaultClient.hiddenFromAi` weighs the rest. */
+  hiddenFromAi?: boolean;
+  /** Where the page opens, and what is in it (`opens` in its frontmatter), as written. */
+  opens?: string;
   /** For a page: the ids of its sub-pages in the order they show; those it
    * does not name come after, alphabetically. */
   childrenOrder?: string[];
@@ -39,6 +43,8 @@ export interface NoteFile {
   text: string;
   /** Pass back when saving, so changes made meanwhile are noticed. */
   hash: string;
+  /** How the file holds its text, when not as UTF-8. The next change writes it as UTF-8. */
+  encoding?: "UTF-16" | "Windows-1252" | null;
 }
 
 /** A note after an op that can move files: every [from, to] move the op
@@ -49,6 +55,8 @@ export interface Placed extends NoteFile {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still point at the old place. */
   notRelinked?: string[];
+  /** The one commit that holds all of it; `undoCommit` takes it back to the byte. Null without history. */
+  commit?: string | null;
 }
 
 export type Saved =
@@ -83,6 +91,26 @@ export interface Hit {
   icon: string | null;
   snippet: string;
   score: number;
+}
+
+/** Something on a board or in a diagram whose words match a search. */
+export interface ThingHit {
+  path: string;
+  title: string;
+  kind: "board" | "diagram";
+  /** The id of the thing on it; none when the title itself matches. */
+  node?: string;
+  snippet: string;
+  /** Where it is in a diagram: a rectangle on a page (counted from 0), in the page's own units. */
+  place?: ThingPlace;
+}
+
+export interface ThingPlace {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A note that links a day (`[[2026-10-01]]`) outside a to-do. */
@@ -124,6 +152,19 @@ export interface Renamed {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still name the old title. */
   notRelinked?: string[];
+  /** As in `Placed`. */
+  commit?: string | null;
+}
+
+/** What a project holds besides its own page, as the trash takes it. */
+export interface ProjectContents {
+  /** Notes of every kind, those filed elsewhere under one of its pages too. */
+  pages: number;
+  boards: number;
+  decks: number;
+  diagrams: number;
+  /** Everything else: pictures, PDFs, sources, data. */
+  files: number;
 }
 
 export interface Trashed {
@@ -133,6 +174,8 @@ export interface Trashed {
   when: string;
   /** How many sub-pages went to the trash with it; they come back with it. */
   inside: number;
+  /** For a project, all that went with its page and comes back with it. */
+  project?: ProjectContents;
 }
 
 export interface TaskRow {
@@ -151,4 +194,4 @@ export interface TaskRow {
 }
 
 /** The frontmatter keys `setMeta` changes. */
-export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
+export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme" | "language";

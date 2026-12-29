@@ -40,7 +40,7 @@ mod shared;
 mod types;
 mod worker;
 
-pub use browser::find_browser;
+pub use browser::{find_browser, find_program};
 pub use error::{Error, Result};
 pub use media::{FolderMedia, Media, NoMedia};
 pub use renderer::{Options, Renderer};

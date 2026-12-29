@@ -74,6 +74,16 @@ export function planOf(deck: Deck): Plan {
   return { deck, columns, numbers, count: numbers.size };
 }
 
+/**
+ * Why there is nothing to present, print or export, in words for a person; null when there is something. `pages` is how many slides
+ * there would be: those of a show when left out. (On paper a backup slide under a hidden one is still a page.)
+ */
+export function nothingToShow(deck: Deck, pages: number = planOf(deck).columns.length): string | null {
+  if (pages > 0) return null;
+  if (deck.slides.length === 0) return "This deck has no slides yet.";
+  return "Every slide in this deck is hidden. Turn off “Skip slide” on at least one of them and try again.";
+}
+
 /** The slide at a place in the plan, or undefined when there is none. */
 export function slideIn(plan: Plan, h: number, v: number): Slide | undefined {
   return plan.columns[h]?.slides[v];
@@ -112,16 +122,27 @@ export function positionOf(plan: Plan, slideId: string, step = 0): Position | nu
   return null;
 }
 
+/** The position of the slide that is number `number` among the slides shown, as it appears; null when there is none. */
+export function slideNumbered(plan: Plan, number: number): Position | null {
+  for (const [id, place] of plan.numbers) if (place === number) return positionOf(plan, id);
+  return null;
+}
+
+/** Where a number typed on the keys goes, in every window of a talk: to that slide, or to the nearest one when there is none of it. */
+export function slideNearest(plan: Plan, number: number): Position | null {
+  return slideNumbered(plan, Math.min(Math.max(Math.trunc(number) || 1, 1), plan.count));
+}
+
 /**
  * Where "present from this slide" begins: `index` counts the deck's slides, hidden ones too. A slide that is
- * skipped begins at the next one that is shown, or the last one when nothing after it is.
+ * skipped begins at the next one that is shown, or the last one when nothing after it is. `step` is how many of its steps are up.
  */
-export function startPosition(plan: Plan, index: number): Position {
+export function startPosition(plan: Plan, index: number, step = 0): Position {
   const slides = plan.deck.slides;
   const from = Math.min(Math.max(Math.trunc(index) || 0, 0), Math.max(slides.length - 1, 0));
   for (let i = from; i < slides.length; i++) {
     const slide = slides[i];
-    const found = slide ? positionOf(plan, slide.id) : null;
+    const found = slide ? positionOf(plan, slide.id, i === from ? step : 0) : null;
     if (found) return found;
   }
   return { h: Math.max(plan.columns.length - 1, 0), v: 0, f: -1 };
@@ -164,12 +185,16 @@ export const lastPosition = (plan: Plan): Position => ({ h: Math.max(plan.column
 
 export const samePosition = (a: Position, b: Position): boolean => a.h === b.h && a.v === b.v && a.f === b.f;
 
-/** What reveal.js calls a position. */
+/** What reveal.js calls a position. The white screen is the show's own, which reveal.js knows nothing of. */
 export interface RevealState {
   indexh: number;
   indexv: number;
   indexf?: number | undefined;
+  /** The black screen is up. */
   paused?: boolean | undefined;
+  white?: boolean | undefined;
+  /** The talk is over: "End of show" is on the screen. The show's own too. */
+  ended?: boolean | undefined;
   overview?: boolean | undefined;
 }
 

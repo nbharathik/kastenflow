@@ -7,6 +7,7 @@ use crate::common;
 use std::fs;
 
 use common::{NOW, dev_vault};
+use kasten_core::animation::{AnimationEdit, NewAnimation};
 use kasten_core::assets::AssetUsage;
 use kasten_core::board::BoardChange;
 use kasten_core::history::Actor;
@@ -265,6 +266,78 @@ fn one_scan_gives_the_use_of_every_picture_and_agrees_with_asking_one_by_one() {
     }
     assert!(k.asset_usage(&unused).unwrap().is_empty());
     assert_eq!(k.asset_usage(&photo).unwrap().count(), 2);
+}
+
+#[test]
+fn a_file_an_animation_is_given_is_used_and_an_animation_is_used_where_it_is_shown() {
+    let (t, k) = open();
+    let photo = keep(&k, "photo.jpg", "photo.jpg");
+    write(&t, "assets/sales.csv", "month,sold\nMay,4\n");
+    let settings = |inputs: serde_json::Value| {
+        json!({ "title": "Sales & more", "inputs": inputs })
+            .as_object()
+            .unwrap()
+            .clone()
+    };
+    let made = k
+        .create_animation(
+            &Actor::Human,
+            &NewAnimation {
+                settings: settings(json!([
+                    { "name": "sales", "kind": "table", "asset": "assets/sales.csv" },
+                    { "name": "again", "kind": "table", "asset": "assets/sales.csv" },
+                    { "name": "photo", "kind": "picture", "asset": &photo },
+                    { "name": "words", "kind": "text", "value": "assets/no.png" },
+                ])),
+                code: "play(create(circle()));".into(),
+                still: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    for file in ["assets/sales.csv", &photo] {
+        let usage = k.asset_usage(file).unwrap();
+        assert_eq!(paths(&usage.animations), [made.path.as_str()], "{file}");
+        assert_eq!(usage.animations[0].title, "Sales & more");
+        assert_eq!(usage.count(), 1);
+    }
+    assert!(k.asset_usage("assets/no.png").unwrap().is_empty());
+    assert!(k.asset_usage(&made.path).unwrap().is_empty());
+
+    // The animation itself, in a page, on a slide and on a whiteboard.
+    write(&t, "inbox/a.md", &format!("![Sales](../{})\n", made.path));
+    write(
+        &t,
+        "library/d.deck",
+        &deck(
+            "D",
+            json!([{ "id": "s-1", "layout": "blank", "elements": [picture(&made.path)] }]),
+            json!({}),
+        ),
+    );
+    write(
+        &t,
+        "library/b.canvas",
+        &json!({ "nodes": [{ "id": "n", "type": "file", "file": &made.path, "x": 0, "y": 0, "width": 9, "height": 9 }], "edges": [] }).to_string(),
+    );
+    let usage = k.asset_usage(&made.path).unwrap();
+    assert_eq!(paths(&usage.notes), ["inbox/a.md"]);
+    assert_eq!(paths(&usage.boards), ["library/b.canvas"]);
+    assert_eq!(usage.decks[0].slides[0].number, 1);
+
+    // Another input, and the animation in the trash: neither is remembered as it was.
+    let change = AnimationEdit {
+        settings: Some(settings(
+            json!([{ "name": "photo", "kind": "picture", "asset": &photo }]),
+        )),
+        ..AnimationEdit::default()
+    };
+    k.edit_animation(&Actor::Human, &made.path, &change, None, NOW)
+        .unwrap();
+    assert!(k.asset_usage("assets/sales.csv").unwrap().is_empty());
+    assert_eq!(k.asset_usage(&photo).unwrap().animations.len(), 1);
+    k.trash_animation(&Actor::Human, &made.path, NOW).unwrap();
+    assert!(k.asset_usage(&photo).unwrap().is_empty());
 }
 
 #[test]

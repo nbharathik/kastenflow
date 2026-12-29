@@ -78,12 +78,12 @@ fn every_page_of_a_hidden_slide_goes_with_it() {
     let mut deck = deck_of(&[2, 1]);
     deck.slides[1].hidden = true;
     deck.slides[2].backup = true;
-    assert_eq!(pages(&deck, &Options::default()).len(), 1 + 3 + 2);
-    let lean = Options {
-        include_hidden: false,
+    let whole = Options {
+        include_hidden: true,
         ..Options::default()
     };
-    assert_eq!(places(&pages(&deck, &lean)), [(0, Some(0))]);
+    assert_eq!(pages(&deck, &whole).len(), 1 + 3 + 2);
+    assert_eq!(places(&pages(&deck, &Options::default())), [(0, Some(0))]);
 }
 
 #[test]
@@ -195,47 +195,20 @@ fn the_suffix_takes_the_look_of_the_last_words_and_a_blank_or_missing_title_gets
 }
 
 #[test]
-fn the_notes_of_each_page_end_with_a_marker_that_names_the_slide_and_the_page() {
-    let mut deck = deck_of(&[3, 0]);
-    let id = deck.slides[1].id.clone();
-    let page = |step| Page {
-        slide: 1,
-        step: Some(step),
-    };
-    assert_eq!(
-        page_notes(&deck.slides[1], &page(1), StepsMode::Expand),
-        [format!("[kasten {id} step 2/4]")],
-        "a slide with no notes has just the marker"
-    );
-    deck.slides[1].notes = "Say this first.\n\nThen this.".to_owned();
-    for step in 0..=3 {
-        assert_eq!(
-            page_notes(&deck.slides[1], &page(step), StepsMode::Expand),
-            [
-                "Say this first.".to_owned(),
-                String::new(),
-                "Then this.".to_owned(),
-                String::new(),
-                format!("[kasten {id} step {}/4]", step + 1)
-            ]
-        );
-    }
-    let plain = |slide: usize, mode| {
-        page_notes(
+fn a_page_of_a_slide_written_as_several_knows_which_it_is_and_of_how_many() {
+    let deck = deck_of(&[3, 0]);
+    let of = |slide: usize, step, mode| {
+        page_of(
             &deck.slides[slide],
             &Page {
                 slide,
-                step: Some(0),
+                step: Some(step),
             },
             mode,
         )
     };
-    assert_eq!(
-        plain(1, StepsMode::Final),
-        ["Say this first.", "", "Then this."]
-    );
-    assert!(
-        plain(2, StepsMode::Expand).is_empty(),
-        "a slide with no steps has no marker"
-    );
+    assert_eq!(of(1, 0, StepsMode::Expand), Some((1, 4)));
+    assert_eq!(of(1, 3, StepsMode::Expand), Some((4, 4)));
+    assert_eq!(of(1, 3, StepsMode::Final), None, "one page for the slide");
+    assert_eq!(of(2, 0, StepsMode::Expand), None, "a slide with no steps");
 }

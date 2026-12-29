@@ -1,0 +1,9 @@
+---
+id: 01MANTA1W17EX4Z0SF1QXEXK7W
+title: Trashed child
+type: page
+created: 2026-12-25T05:20:49Z
+updated: 2026-12-25T05:20:49Z
+parent: 01MANTA1VWG97BTFEC3XAB2B03
+---
+y

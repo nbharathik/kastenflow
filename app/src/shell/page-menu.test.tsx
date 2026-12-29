@@ -1,51 +1,66 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../features/workspace/overlays/commands";
-import type { NoteMeta } from "../lib/vault/types";
+import { useTags } from "../features/tags/store";
+import { usePrefs } from "../features/workspace/prefs";
+import type { NoteMeta, TagSchema } from "../lib/vault/types";
 import { Menu } from "./Menu";
 import type { MenuEntry } from "./menu-types";
 import { PALETTE_IDS, pageMenuEntries } from "./page-menu";
 
 const note = (extra: Partial<NoteMeta>) => ({ path: "library/a.md", id: "a", title: "A", kind: "page", locked: false, tags: [], props: {}, ...extra }) as NoteMeta;
-const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
+const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false });
 
-/** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows. */
+/** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows, "= x" a row that stays at the foot. */
 function outline(list: MenuEntry[], depth = ""): string[] {
   return list.flatMap((e) => {
     if (e === "divider") return ["-"];
     if ("heading" in e) return [`${depth}# ${e.heading}`];
     if ("custom" in e) return [`${depth}[${e.id}]`];
     if ("submenu" in e) return [`${depth}> ${e.label}`, ...outline(e.submenu, `${depth}  `)];
+    if ("foot" in e) return e.foot.map((row) => `= ${row.label}`);
     return [`${depth}${e.label}`];
   });
 }
 
-/** The labels of rows that do something (submenu parents and headings left out). */
+/** The labels of rows that do something (submenu parents and headings left out). A submenu with a command of its own counts as one row. */
 const labels = (list: MenuEntry[]): string[] =>
-  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? labels(e.submenu) : [e.label]));
+  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? (PALETTE_IDS[e.label] ? [e.label] : labels(e.submenu)) : "foot" in e ? labels(e.foot) : [e.label]));
 
+// Folded by how many there are, so that both ways are met here.
+beforeEach(() => usePrefs.setState({ propsFold: "auto" }));
 afterEach(cleanup);
 
 describe("the page menu's structure", () => {
   // Smart pages are off until a person turns the plugin on, so the default menu has no smart rows.
-  it("a note: icon rows, Page, View, Present & export, Ask AI, Trash; no Project, no smart rows", () => {
+  it("a note: its link, where to open it, its style, what is done to it, View, Present & export, Ask AI, and the trash at the foot; no Project, no smart rows", () => {
     expect(outline(entries(note({ path: "library/a.md" })))).toEqual([
       "Copy link",
-      "Open in new tab",
-      "Open in split view",
-      "Open in side peek",
-      "Open links from this page in…",
+      "> Open in",
+      "  New tab",
+      "  Split view",
+      "  Side peek",
+      "  Own window",
+      "> Always open in",
+      "Publish to the web…",
       "-",
       "[style]",
-      "# Page",
+      "> Add",
+      "  Icon",
+      "  Cover",
+      "  Property",
+      "  Tag",
       "Duplicate",
       "Move to…",
+      "Merge into…",
       "Save as template",
       "Lock for agents",
+      "Hide from AI",
       "-",
       "> View",
       "  Show Markdown file",
+      "  Write this page as a talk",
       "  Sections layout",
       "  Focus mode",
       "  Fold all sections",
@@ -56,11 +71,12 @@ describe("the page menu's structure", () => {
       "  Present this page",
       "  Turn sections into a deck",
       "  Copy as Markdown",
+      "  Export…",
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",
-      "-",
-      "Move to Trash",
+      "Use as an AI skill",
+      "= Move to Trash",
     ]);
   });
 
@@ -68,6 +84,15 @@ describe("the page menu's structure", () => {
     const list = outline(entries(note({ kind: "project", path: "projects/trip/trip.md" })));
     expect(list).toContain("> Project");
     expect(list).toContain("  Hide project home");
+    // Its own page always opens in full, so the words are about the pages in it.
+    expect(list).toContain("> Pages inside open in");
+    expect(list).not.toContain("> Always open in");
+  });
+
+  it("Add has only what the page does not have yet, and a day of the journal has none", () => {
+    const adds = (n: NoteMeta) => outline(entries(n)).filter((row, i, all) => row === "> Add" || all.slice(0, i).lastIndexOf("> Add") >= 0).slice(1).filter((row, i, all) => row.startsWith("  ") && all.slice(0, i).every((r) => r.startsWith("  ")));
+    expect(adds(note({ icon: "🌱", cover: "gradient-1" }))).toEqual(["  Property", "  Tag"]);
+    expect(outline(entries(note({ kind: "journal", path: "journal/2026-10-22.md" })))).not.toContain("> Add");
   });
 
   it("a locked page offers Unlock", () => {
@@ -84,8 +109,15 @@ describe("the page menu's structure", () => {
   });
 
   it("offers Fold or Unfold properties only on a page that has some", () => {
+    usePrefs.setState({ propsFold: "auto", propsFolded: {} });
     expect(labels(entries(note({})))).not.toContain("Fold properties");
-    expect(labels(entries(note({ tags: ["paper"] })))).toContain("Fold properties");
+    // A tag alone is no property, but what it asks for is, also while it is empty.
+    const paper = () => labels(entries(note({ tags: ["paper"] })));
+    useTags.setState({ schemas: [] });
+    expect(paper()).not.toContain("Fold properties");
+    useTags.setState({ schemas: [{ name: "Paper", properties: [{ key: "status", type: "text" }] } as unknown as TagSchema] });
+    expect(paper()).toContain("Fold properties");
+    useTags.setState({ schemas: null });
     const many = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };
     const folded = labels(entries(note({ id: "many", props: many })));
     expect(folded).toContain("Unfold properties");
@@ -110,11 +142,8 @@ describe("the page menu in use", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Page options" }), { detail: 0 }));
   };
 
-  it("scrolls on a short window and focuses the first row", async () => {
+  it("focuses the first row", async () => {
     await open();
-    const menu = screen.getByRole("menu", { name: "Page options" });
-    expect(menu.className).toContain("max-h-[calc(100vh-2rem)]");
-    expect(menu.className).toContain("overflow-auto");
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: /^Copy link/ }));
   });
 

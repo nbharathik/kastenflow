@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{append_blocks, join, key_blocks, set_key, split, still_readable};
 use crate::journal_path::journal_path_in;
 use crate::note::NoteFile;
-use crate::ops::{Kind, NewNote, create_note, eol_of};
+use crate::ops::{Kind, NewNote, create_note, eol_of, template_file};
 use crate::slug::slugify;
 use crate::template_vars::{day_and_time, fill};
 use crate::time::Instant;
@@ -42,12 +42,23 @@ pub fn journal_day_from(
     if vault.exists(&path) {
         return vault.read(&path);
     }
+    create_note(vault, &new_journal_day(vault, project, date, chosen)?, now)
+}
+
+/// The day `journal_day_from` makes when it is not there yet: which template
+/// it starts from. A staged change plans the day from the same.
+pub(crate) fn new_journal_day(
+    vault: &Vault,
+    project: Option<&str>,
+    date: &str,
+    chosen: Option<&str>,
+) -> Result<NewNote> {
     let Some((day, _)) = day_and_time(date) else {
         return Err(Error::Invalid(format!("Not a day: {date}")));
     };
     let chosen = chosen
-        .map(slugify)
-        .filter(|name| !name.is_empty() && vault.exists(&format!("templates/{name}.md")));
+        .filter(|name| !name.trim().is_empty() && vault.exists(&template_file(vault, name)))
+        .map(str::to_owned);
     // A project's own template, written for its days, is used as written.
     let own = (project.is_some()
         && vault.exists(&format!("templates/{PROJECT_JOURNAL_TEMPLATE}.md")))
@@ -56,7 +67,7 @@ pub fn journal_day_from(
         (vault.exists("templates/journal.md") && !old_journal_template(vault))
             .then(|| "journal".to_owned())
     });
-    let new = NewNote {
+    Ok(NewNote {
         kind: Kind::Journal,
         title: day.to_owned(),
         date: date.to_owned(),
@@ -64,8 +75,7 @@ pub fn journal_day_from(
         parent: None,
         template,
         icon: None,
-    };
-    create_note(vault, &new, now)
+    })
 }
 
 /// Whether the vault's journal template is the one vaults were given until
@@ -135,9 +145,7 @@ pub fn apply_template(
             "Templates only start empty pages".to_owned(),
         ));
     }
-    let source = vault
-        .read(&format!("templates/{}.md", slugify(template)))?
-        .text;
+    let source = vault.read(&template_file(vault, template))?.text;
     let meta = &current.meta;
     if day_and_time(date).is_none() {
         return Err(Error::Invalid(format!("Not a day: {date}")));
@@ -161,7 +169,7 @@ pub fn apply_template(
         .map(|(_, block)| block)
         .collect();
     let mut prefix = append_blocks(parts.prefix, &blocks, eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,

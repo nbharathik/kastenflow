@@ -32,7 +32,7 @@ fn counts(xml: &str) -> (usize, usize) {
 fn a_table_is_a_grid_of_rows_and_cells_that_fills_its_box() {
     let el = table(json!({
         "columns": [100, 300], "headerRow": true,
-        "rows": [{ "cells": [cell("Name"), cell("Value")] }, { "cells": [cell("alpha"), cell("1")] }]
+        "rows": [{ "cells": [cell("Key"), cell("Value")] }, { "cells": [cell("alpha"), cell("1")] }]
     }));
     let out = written(&el);
     assert!(
@@ -52,17 +52,17 @@ fn a_table_is_a_grid_of_rows_and_cells_that_fills_its_box() {
 #[test]
 fn widths_and_heights_are_scaled_to_the_box() {
     let el = table(json!({
-        "columns": [50, 50], "w": 400, "h": 90,
-        "rows": [{ "height": 10, "cells": [cell("a"), cell("b")] }, { "cells": [cell("c"), cell("d")] }]
+        "columns": [50, 50], "w": 400, "h": 160,
+        "rows": [{ "height": 30, "cells": [cell("a"), cell("b")] }, { "height": 50, "cells": [cell("c"), cell("d")] }]
     }));
     let out = written(&el);
-    // Two columns of 200 units, and rows of 10 and 80 scaled to 90 stay 10 and 80.
+    // Two columns of 200 units, and rows of 30 and 50 are 60 and 100 of 160.
     assert!(
         out.contains(r#"<a:gridCol w="1905000"/><a:gridCol w="1905000"/>"#),
         "{out}"
     );
     assert!(
-        out.contains(r#"<a:tr h="95250">"#) && out.contains(r#"<a:tr h="762000">"#),
+        out.contains(r#"<a:tr h="571500">"#) && out.contains(r#"<a:tr h="952500">"#),
         "{out}"
     );
 }
@@ -231,11 +231,12 @@ fn a_column_or_row_of_no_size_keeps_a_hair_and_the_others_are_not_moved() {
         out.contains(r#"<a:gridCol w="952500"/><a:gridCol w="1"/><a:gridCol w="952499"/>"#),
         "{out}"
     );
+    // A row is never lower than its words.
     let flat =
         table(json!({ "columns": [10], "w": 0, "h": 0, "rows": [{ "cells": [cell("a")] }] }));
     let out = written(&flat);
     assert!(
-        out.contains(r#"<a:gridCol w="1"/>"#) && out.contains(r#"<a:tr h="1">"#),
+        out.contains(r#"<a:gridCol w="1"/>"#) && out.contains(r#"<a:tr h="461274">"#),
         "{out}"
     );
 }

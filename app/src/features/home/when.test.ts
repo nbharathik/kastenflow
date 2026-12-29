@@ -13,10 +13,12 @@ describe("how long ago, in as few characters as a row can spare", () => {
     expect(ago(minutes(12), NOW)).toBe("12m");
     expect(ago(minutes(59), NOW)).toBe("59m");
     expect(ago(minutes(60), NOW)).toBe("1h");
-    expect(ago(minutes(60 * 23 + 59), NOW)).toBe("23h");
+    expect(ago(minutes(60 * 13 + 59), NOW)).toBe("13h");
   });
 
   it("says Yesterday, then days, then the day itself", () => {
+    // Last evening is yesterday, though not a day ago yet.
+    expect(ago(minutes(60 * 15), NOW)).toBe("Yesterday");
     expect(ago(minutes(60 * 24), NOW)).toBe("Yesterday");
     expect(ago(minutes(60 * 24 * 3), NOW)).toBe("3d");
     expect(ago(minutes(60 * 24 * 6), NOW)).toBe("6d");

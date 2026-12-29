@@ -76,7 +76,7 @@ pub(super) fn node_element(
 pub(super) struct Flow {
     pub direction: Direction,
     pub back: bool,
-    /// The two boxes are level with each other.
+    /// The two boxes are in line with each other along the way the diagram runs.
     pub level: bool,
 }
 
@@ -92,11 +92,10 @@ pub(super) fn connector(
         (Direction::TopDown, false) => (Side::Bottom, Side::Top),
         (Direction::TopDown, true) => (Side::Top, Side::Bottom),
     };
-    // A bent line reads well between columns; between rows it would run along the boxes' edges.
-    let route = if flow.direction == Direction::LeftToRight && !flow.level {
-        Route::Elbow
-    } else {
+    let route = if flow.level {
         Route::Straight
+    } else {
+        Route::Elbow
     };
     let mut base = Base::new(id).place(0.0, 0.0, 1.0, 1.0);
     base.style = Some(Style {

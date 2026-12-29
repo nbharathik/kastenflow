@@ -15,7 +15,7 @@
 //!   widest marker of its level at its size, so every item of a level sets its words alike,
 //!   and each level sits under the words of the one above.
 
-use crate::model::{ListKind, ListStyle, Paragraph};
+use crate::model::{ListKind, ListStyle, Paragraph, TextStyle};
 
 /// The deepest list level: PowerPoint and Google Slides offer nine.
 pub const MAX_LEVEL: usize = 8;
@@ -53,6 +53,22 @@ impl ListStyle {
 /// The level of a paragraph, from 0 to the deepest there is.
 pub fn level(paragraph: &Paragraph) -> usize {
     usize::from(paragraph.level.unwrap_or(0)).min(MAX_LEVEL)
+}
+
+/// The size of a paragraph's marker as a share of its words': its own, else what its text style says
+/// of bullets. A number is as large as the words it counts unless the paragraph says otherwise.
+pub fn bullet_scale(paragraph: &Paragraph, style: Option<&TextStyle>) -> f64 {
+    let usable = |share: &f64| share.is_finite() && *share > 0.0;
+    paragraph
+        .bullet_size
+        .filter(usable)
+        .or_else(|| {
+            style
+                .filter(|_| paragraph.list == Some(ListKind::Bullet))
+                .and_then(|s| s.bullet_size)
+                .filter(usable)
+        })
+        .unwrap_or(1.0)
 }
 
 /// The style a list of `kind` has at `level` when nothing says otherwise.

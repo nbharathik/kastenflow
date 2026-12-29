@@ -1,7 +1,7 @@
 //! Properties, tags and how connected each note is.
 
 use kasten_core::tags::TagSchema;
-use kasten_core::{AddedKit, Instant, KitInfo, NoteFile, NoteStats};
+use kasten_core::{AddedKit, Instant, KitInfo, NamedBlock, NoteFile, NoteStats};
 use serde_json::{Map, Value};
 use tauri::State;
 
@@ -100,6 +100,17 @@ pub fn replace_section(
     markdown: String,
 ) -> Result<NoteFile, String> {
     state.run(|k| k.replace_section(&HUMAN, &path, &heading, &markdown, Instant::now()))
+}
+
+/// Names the block on `line` of the page's body, unless it has a name, for a link to it.
+#[tauri::command(async)]
+pub fn name_block(
+    state: State<'_, OpenVault>,
+    path: String,
+    base: String,
+    line: usize,
+) -> Result<NamedBlock, String> {
+    state.run(|k| k.name_block(&HUMAN, &path, &base, line, Instant::now()))
 }
 
 /// Adds Markdown at the end of the note, or of the section under `heading`.

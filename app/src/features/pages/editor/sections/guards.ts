@@ -5,7 +5,7 @@ import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
 import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
 import { AttrStep, DocAttrStep, Mapping, ReplaceAroundStep, type Step } from "@milkdown/kit/prose/transform";
 
-import { LOAD_META, type HiddenRange } from "./key";
+import { fromFile, type HiddenRange } from "./key";
 
 /** A step that changes a node's markup (a heading's id) or wraps what stays
  * as it was: nothing a reader of the folded blocks would see edited. */
@@ -28,8 +28,8 @@ export function touched(trs: readonly Transaction[], hidden: readonly HiddenRang
   return [...found];
 }
 
-/** Whether `trs` opened a page, which restores its folds rather than touching them. */
-export const opened = (trs: readonly Transaction[]) => trs.some((tr) => tr.getMeta(LOAD_META) === true);
+/** Whether `trs` opened a page or took in its file, which restores its folds rather than touching them. */
+export const opened = (trs: readonly Transaction[]) => trs.some(fromFile);
 
 const hiddenAt = (hidden: readonly HiddenRange[], from: number, to: number) => hidden.find((range) => from >= range.from && to <= range.to);
 

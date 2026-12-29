@@ -1,6 +1,7 @@
 /* A dashboard's to-dos and its quick-note field. */
 
 .kasten-todos {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -19,13 +20,37 @@
 .kasten-todo:hover,
 .kasten-todo-add:focus-within {
   background: var(--color-hover);
+  transition-duration: 0s;
 }
-.kasten-todo input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
+.kasten-todo-add:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+.kasten-todo > .ui-tick {
   margin-top: 2.5px;
-  accent-color: var(--color-accent);
+}
+/* The words, the day and the page: one line on Home. In a project's narrower
+   cards, words too long for that line get all of it, and the rest goes below. */
+.kasten-todo-body {
+  display: contents;
+}
+.kasten-project-home .kasten-todo-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 2px 8px;
+}
+/* On a line of its own the day stands under the words, its padding outside. */
+.kasten-project-home .kasten-todo-due {
+  margin-left: -4px;
+}
+.kasten-project-home .kasten-todo-body:not(:has(> .is-none:last-child)) {
+  flex-wrap: wrap;
+
+  & > .kasten-todo-text {
+    flex-basis: auto;
+  }
 }
 .kasten-todo-text {
   min-width: 0;
@@ -38,20 +63,43 @@
 }
 .kasten-todo-due {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 0 4px;
   border-radius: var(--radius-sm);
-  background: var(--color-well);
   color: var(--color-muted);
   font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
   line-height: 19px;
 }
 .kasten-todo-due.is-late {
-  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   color: var(--color-danger);
 }
-.kasten-todo-due.is-today {
-  background: var(--color-soft);
-  color: var(--color-accent);
+/* The day is a button, and a field while it is changed. */
+.kasten-task-day {
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.kasten-task-day.is-none {
+  align-self: center;
+  background: none;
+  color: var(--color-faint);
+}
+.kasten-task-day:hover {
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.kasten-task-day:active {
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.kasten-task-day-field {
+  width: 128px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-canvas);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-ink);
+  font-size: var(--text-12);
 }
 .kasten-todo-page {
   max-width: 40%;
@@ -63,20 +111,54 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* In half a dashboard's width the words get the row, and where they are written and their day stand under them. */
+@container (max-width: 420px) {
+  .kasten-todo.is-placed {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .is-placed > .kasten-todo-text {
+    flex-basis: calc(100% - 22px);
+  }
+  .is-placed > .kasten-todo-page {
+    max-width: calc(100% - 142px);
+    margin-left: 22px;
+  }
+}
 .kasten-todo-page:hover {
   color: var(--color-ink);
   text-decoration: underline;
 }
+/* Where there is little room, the words keep the line and the day stands under them. */
+@container (max-width: 420px) {
+  .kasten-todo:has(> .kasten-todo-due:not(.is-none)) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+
+    & > .kasten-todo-text {
+      flex-basis: calc(100% - 22px);
+    }
+    & > .kasten-todo-due {
+      margin-left: 22px;
+    }
+  }
+}
 .kasten-todo-add {
+  flex-wrap: wrap;
   align-items: center;
   margin: 0 -4px 2px;
 }
+/* The round mark of the to-dos under it, only lighter: there is nothing to tick yet. */
 .kasten-todo-box {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  border: 1.5px dashed var(--color-line-strong);
-  border-radius: 3px;
+  border: 1.6px solid var(--color-line-strong);
+  border-radius: 50%;
+}
+.kasten-todo-understood {
+  flex-basis: 100%;
+  padding-left: 22px;
 }
 .kasten-todo-add input {
   min-width: 0;
@@ -115,6 +197,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 8px 0 6px;
+}
+.kasten-todo-skeleton[data-late="false"] {
+  visibility: hidden;
 }
 .kasten-todo-bone {
   height: 10px;

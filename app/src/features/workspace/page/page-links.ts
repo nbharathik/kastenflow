@@ -67,7 +67,7 @@ export function pageLinks(path: () => string): Pick<LinkProvider, "pages" | "fin
       const to = found && ("note" in found ? found.note.path : found.choices[0]!.path);
       // A plain click follows this page's `opens` key, else Settings → Pages
       // (a peek or the side stack has chosen already, before it gets here).
-      const how = asked && asked !== "here" ? howFromName(asked) : linkOpens(path());
+      const how = asked && asked !== "here" ? howFromName(asked) : linkOpens(path(), undefined, to || undefined);
       if (to && heading) return openAt(to, { heading }, how);
       if (to) return workspace.openPath(to, how);
       void workspace.openTitle(target, how);
@@ -80,7 +80,7 @@ export function pageLinks(path: () => string): Pick<LinkProvider, "pages" | "fin
 export function clicksOpen(links: LinkProvider, here: LinkHow): LinkProvider {
   if (here === "here") return links;
   const to = (how?: LinkHow): LinkHow => (!how || how === "here" ? here : how);
-  const { openFile, openBoard, openDeck, openDiagram, openDatabase } = links;
+  const { openFile, openBoard, openDeck, openDiagram, openDatabase, openProjectView } = links;
   return {
     ...links,
     open: (target, how, heading) => links.open(target, to(how), heading),
@@ -89,5 +89,6 @@ export function clicksOpen(links: LinkProvider, here: LinkHow): LinkProvider {
     ...(openDeck && { openDeck: (path: string, how?: LinkHow) => openDeck(path, to(how)) }),
     ...(openDiagram && { openDiagram: (path: string, how?: LinkHow) => openDiagram(path, to(how)) }),
     ...(openDatabase && { openDatabase: (tag: string, how?: LinkHow) => openDatabase(tag, to(how)) }),
+    ...(openProjectView && { openProjectView: (project: string, name: string, how?: LinkHow) => openProjectView(project, name, to(how)) }),
   };
 }

@@ -1,0 +1,15 @@
+version: 1
+title: Focus timer
+kit: "1"
+queries:
+  work:
+    tag: focus
+size:
+  height: 320
+settings:
+  - { key: title, label: Title, type: text, default: Focus timer }
+  - { key: tag, label: Notes tagged, type: tag, default: focus }
+  - { key: minutes, label: Minutes of focus, type: number, default: 25, min: 1, max: 180 }
+  - { key: rest, label: Minutes of rest, type: number, default: 5, min: 0, max: 60 }
+  - { key: log, label: Write each round into the note, type: toggle, default: true }
+  - { key: color, label: Colour, type: color, default: accent }

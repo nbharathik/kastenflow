@@ -3,6 +3,11 @@
 //! Obsidian's inline `#tags`. Rewriting changes only the links it is asked
 //! to; every other byte stays as it was.
 
+use std::cell::Cell;
+use std::collections::HashSet;
+
+use super::prose::{code_spans, lines};
+
 /// A link as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Link {
@@ -25,87 +30,6 @@ pub(crate) enum Link {
     },
 }
 
-/// A fence that opens a code block (``` or ~~~, three or more) or `$$`.
-fn fence_of(line: &str) -> Option<(u8, usize)> {
-    let trimmed = line.trim_end_matches(['\n', '\r']);
-    let body = trimmed.trim_start_matches(' ');
-    if trimmed.len() - body.len() > 3 {
-        return None;
-    }
-    if body.trim_end() == "$$" {
-        return Some((b'$', 2));
-    }
-    let first = *body.as_bytes().first()?;
-    if first != b'`' && first != b'~' {
-        return None;
-    }
-    let count = body.bytes().take_while(|&b| b == first).count();
-    (count >= 3).then_some((first, count))
-}
-
-/// Whether `line` closes a block opened by `open`.
-fn closes(line: &str, open: (u8, usize)) -> bool {
-    fence_of(line).is_some_and(|(c, n)| {
-        let rest = line.trim().trim_start_matches(c as char);
-        c == open.0 && n >= open.1 && rest.is_empty()
-    })
-}
-
-/// The lines outside code blocks, each with whether it is inside one.
-fn lines(body: &str) -> Vec<(&str, bool)> {
-    let mut open: Option<(u8, usize)> = None;
-    body.split_inclusive('\n')
-        .map(|line| match open {
-            Some(fence) => {
-                if closes(line, fence) {
-                    open = None;
-                }
-                (line, true)
-            }
-            None => {
-                open = fence_of(line);
-                (line, open.is_some())
-            }
-        })
-        .collect()
-}
-
-/// Byte ranges of the line's inline code spans, backticks included.
-fn code_spans(line: &str) -> Vec<(usize, usize)> {
-    let bytes = line.as_bytes();
-    let mut spans = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] != b'`' || (i > 0 && bytes[i - 1] == b'\\') {
-            i += 1;
-            continue;
-        }
-        let run = bytes[i..].iter().take_while(|&&b| b == b'`').count();
-        let mut j = i + run;
-        let mut end = None;
-        while j < bytes.len() {
-            if bytes[j] == b'`' {
-                let close = bytes[j..].iter().take_while(|&&b| b == b'`').count();
-                if close == run {
-                    end = Some(j + close);
-                    break;
-                }
-                j += close;
-            } else {
-                j += 1;
-            }
-        }
-        match end {
-            Some(end) => {
-                spans.push((i, end));
-                i = end;
-            }
-            None => i += run,
-        }
-    }
-    spans
-}
-
 /// Replaces links outside code with what `change` returns for them.
 pub(crate) fn rewrite_links(body: &str, mut change: impl FnMut(&Link) -> Option<String>) -> String {
     let mut out = String::with_capacity(body.len());
@@ -120,18 +44,18 @@ pub(crate) fn rewrite_links(body: &str, mut change: impl FnMut(&Link) -> Option<
 }
 
 fn rewrite_line(line: &str, change: &mut impl FnMut(&Link) -> Option<String>) -> String {
-    let code = code_spans(line);
+    let signs = Signs::new(line);
     let bytes = line.as_bytes();
     let mut out = String::new();
     let (mut i, mut copied) = (0, 0);
     while i < bytes.len() {
-        if let Some(&(_, end)) = code.iter().find(|(start, _)| *start == i) {
-            i = end;
+        if let Ok(at) = signs.code.binary_search_by_key(&i, |&(start, _)| start) {
+            i = signs.code[at].1;
             continue;
         }
         let starts = bytes[i] == b'[' || (bytes[i] == b'!' && bytes.get(i + 1) == Some(&b'['));
         let found = if starts && (i == 0 || bytes[i - 1] != b'\\') {
-            parse_link(line, i, &code)
+            parse_link(line, i, &signs)
         } else {
             None
         };
@@ -157,20 +81,86 @@ fn rewrite_line(line: &str, change: &mut impl FnMut(&Link) -> Option<String>) ->
     out
 }
 
+/// Whether `at` is in one of the spans, which stand in order.
 fn in_code(code: &[(usize, usize)], at: usize) -> bool {
-    code.iter().any(|&(start, end)| at >= start && at < end)
+    let before = code.partition_point(|&(start, _)| start <= at);
+    before > 0 && at < code[before - 1].1
+}
+
+/// Where the signs of links stand in a line, found once: a line may be
+/// megabytes long, and every `[` in it may begin a link.
+struct Signs {
+    code: Vec<(usize, usize)>,
+    /// Each `[` with the `]` that closes it, in order.
+    pairs: Vec<(usize, usize)>,
+    /// Where `[[` and `]]` stand, those that overlap as well.
+    opens: Vec<usize>,
+    closes: Vec<usize>,
+    /// How far may still be looked for targets that turn out to be none, so a
+    /// line made of them is given up on in time.
+    left: Cell<usize>,
+}
+
+impl Signs {
+    fn new(line: &str) -> Signs {
+        let bytes = line.as_bytes();
+        let (mut pairs, mut waiting) = (Vec::new(), Vec::new());
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => i += 1,
+                b'[' => waiting.push(i),
+                b']' => pairs.extend(waiting.pop().map(|open| (open, i))),
+                _ => {}
+            }
+            i += 1;
+        }
+        pairs.sort_unstable();
+        let doubled = |sign: &[u8; 2]| {
+            let two = bytes.windows(2).enumerate();
+            two.filter(|(_, w)| w == sign).map(|(at, _)| at).collect()
+        };
+        Signs {
+            code: code_spans(line),
+            pairs,
+            opens: doubled(b"[["),
+            closes: doubled(b"]]"),
+            left: Cell::new(16 * line.len() + 16 * REACH),
+        }
+    }
+
+    /// The `]` that closes the `[` at `open`.
+    fn close_of(&self, open: usize) -> Option<usize> {
+        let at = self.pairs.binary_search_by_key(&open, |&(start, _)| start);
+        at.ok().map(|at| self.pairs[at].1)
+    }
+}
+
+/// The first of `places`, which stand in order, at `from` or after it.
+fn next_of(places: &[usize], from: usize) -> Option<usize> {
+    places.get(places.partition_point(|&at| at < from)).copied()
+}
+
+/// How far a link's text, its target and its title reach, in bytes. What is
+/// longer is left as it is written.
+const REACH: usize = 4096;
+
+/// Where `line` ends for what begins at `from`.
+fn reach(line: &str, from: usize) -> usize {
+    line.floor_char_boundary(from.saturating_add(REACH))
 }
 
 /// The link starting at `i` (`[` or `!`), and where it ends.
-fn parse_link(line: &str, i: usize, code: &[(usize, usize)]) -> Option<(usize, Link)> {
+fn parse_link(line: &str, i: usize, signs: &Signs) -> Option<(usize, Link)> {
     let bytes = line.as_bytes();
     let bang = bytes[i] == b'!';
     let open = i + usize::from(bang);
     if line[open..].starts_with("[[") {
         let inner_start = open + 2;
-        let close = inner_start + line[inner_start..].find("]]")?;
+        let close = next_of(&signs.closes, inner_start)?;
+        let another = next_of(&signs.opens, inner_start).is_some_and(|at| at + 2 <= close);
         let inner = &line[inner_start..close];
-        if inner.is_empty() || inner.contains("[[") || in_code(code, close) {
+        if inner.is_empty() || another || in_code(&signs.code, close) {
             return None;
         }
         let (target, alias, escaped_pipe) = match inner.find('|') {
@@ -194,32 +184,42 @@ fn parse_link(line: &str, i: usize, code: &[(usize, usize)]) -> Option<(usize, L
         return Some((close + 2, link));
     }
     // `[text]`, brackets inside balanced.
-    let mut depth = 0usize;
-    let mut j = open;
-    let close = loop {
-        match bytes.get(j)? {
-            b'\\' => j += 1,
-            b'[' => depth += 1,
-            b']' => {
-                depth -= 1;
-                if depth == 0 {
-                    break j;
-                }
-            }
-            _ => {}
-        }
-        j += 1;
-    };
-    if bytes.get(close + 1) != Some(&b'(') {
+    let close = signs.close_of(open)?;
+    if bytes.get(close + 1) != Some(&b'(') || close - open > REACH || signs.left.get() == 0 {
         return None;
     }
     let mut k = close + 2;
+    let Some((destination, title)) = target(line, &mut k) else {
+        let looked = signs.left.get().saturating_sub(k - close);
+        signs.left.set(looked);
+        return None;
+    };
+    let link = Link::Markdown {
+        image: bang,
+        text: line[open + 1..close].to_owned(),
+        destination,
+        title,
+    };
+    Some((k + 1, link))
+}
+
+/// Where a link leads and its title, read from `at`, just after the `(`. `at` is then at the `)`, or where it was
+/// clear that this is no link.
+fn target(line: &str, at: &mut usize) -> Option<(String, Option<String>)> {
+    let bytes = line.as_bytes();
+    let mut k = *at;
     while matches!(bytes.get(k), Some(b' ' | b'\t')) {
         k += 1;
     }
     let destination;
+    let bytes = &bytes[..reach(line, k)];
     if bytes.get(k) == Some(&b'<') {
-        let end = k + 1 + line[k + 1..].find('>')?;
+        let end = line[k + 1..bytes.len()].find('>');
+        let Some(end) = end else {
+            *at = bytes.len();
+            return None;
+        };
+        let end = k + 1 + end;
         destination = &line[k + 1..end];
         k = end + 1;
     } else {
@@ -236,15 +236,24 @@ fn parse_link(line: &str, i: usize, code: &[(usize, usize)]) -> Option<(usize, L
             }
             k += 1;
         }
+        *at = k.min(line.len());
+        if k >= bytes.len() && bytes.len() < line.len() {
+            return None;
+        }
         destination = &line[start..k.min(line.len())];
     }
     while matches!(bytes.get(k), Some(b' ' | b'\t')) {
         k += 1;
     }
     let mut title = None;
+    let bytes = &line.as_bytes()[..reach(line, k)];
     if let Some(&q @ (b'"' | b'\'' | b'(')) = bytes.get(k) {
         let end_quote = if q == b'(' { b')' } else { q };
-        let end = k + 1 + bytes[k + 1..].iter().position(|&b| b == end_quote)?;
+        let Some(end) = bytes[k + 1..].iter().position(|&b| b == end_quote) else {
+            *at = bytes.len();
+            return None;
+        };
+        let end = k + 1 + end;
         title = Some(line[k..=end].to_owned());
         k = end + 1;
         while matches!(bytes.get(k), Some(b' ' | b'\t')) {
@@ -254,13 +263,8 @@ fn parse_link(line: &str, i: usize, code: &[(usize, usize)]) -> Option<(usize, L
     if bytes.get(k) != Some(&b')') {
         return None;
     }
-    let link = Link::Markdown {
-        image: bang,
-        text: line[open + 1..close].to_owned(),
-        destination: destination.to_owned(),
-        title,
-    };
-    Some((k + 1, link))
+    *at = k;
+    Some((destination.to_owned(), title))
 }
 
 /// `[[title#heading|alias]]` as Kasten writes links.
@@ -293,6 +297,7 @@ fn is_tag_char(c: char) -> bool {
 /// `#tag` or `#nested/tag` after a space or at a line's start, not `#123`.
 pub(crate) fn inline_tags(body: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
+    let mut seen = HashSet::new();
     for (line, code) in lines(body) {
         if code {
             continue;
@@ -313,7 +318,7 @@ pub(crate) fn inline_tags(body: &str) -> Vec<String> {
             if tag.is_empty() || tag.chars().all(|c| c.is_ascii_digit()) {
                 continue;
             }
-            if !tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
+            if seen.insert(tag.to_lowercase()) {
                 tags.push(tag.to_owned());
             }
         }

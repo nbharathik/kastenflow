@@ -1,4 +1,4 @@
-// The health page (Settings → History and backup): how the vault stands, in
+// The health page (Settings → Privacy and safety): how the vault stands, in
 // sections, with what to look at under each. Looking changes nothing: it reads
 // the health report and the lists the window already holds. "Check now" reads
 // every file (the core's check); a repair is shown first, and done only when
@@ -10,6 +10,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
+import { useBackupStatus } from "../backup/use-backup-status";
+import { useClashes } from "../clashes/store";
 import { useBrowserOn } from "../browser/prefs";
 import { browserBackend } from "../browser/backend";
 import { useDiagramEditor } from "../diagrams/editor";
@@ -70,10 +73,14 @@ export function HealthCenter() {
     return () => clearTimeout(timer);
   }, [client, stamp, pending, commitError]);
 
+  const remote = useVaultStatus((s) => s.status?.remote ?? null);
+  const backup = useBackupStatus((s) => s.status);
+  const clashList = useClashes((s) => s.list);
+  const clashes = useMemo(() => (clashList ? new Set(clashList.map((item) => item.copy)) : null), [clashList]);
   const editorInstalled = editor ? editor.installed : null;
   const sections = useMemo(
-    () => (health ? sectionsOf({ health, saves, commitError, report, diagrams, notes, editorInstalled, browser: { available: browserBackend().available, on: browserOn } }) : []),
-    [health, saves, commitError, report, diagrams, notes, editorInstalled, browserOn],
+    () => (health ? sectionsOf({ health, saves, commitError, report, diagrams, notes, remote, backup, clashes, editorInstalled, browser: { available: browserBackend().available, on: browserOn } }) : []),
+    [health, saves, commitError, report, diagrams, notes, remote, backup, clashes, editorInstalled, browserOn],
   );
 
   if (!client) return null;
@@ -82,7 +89,7 @@ export function HealthCenter() {
     try {
       await useHealth.getState().check();
     } catch (err) {
-      useWorkspace.getState().toast(message(err));
+      useWorkspace.getState().toast(message(err), "failed");
     } finally {
       setChecking(false);
     }
@@ -97,7 +104,7 @@ export function HealthCenter() {
           Refresh
         </Button>
         <Button size="sm" icon="check" disabled={checking} onClick={() => void check()}>
-          {checking ? "Checking…" : "Check now"}
+          <Words room="Checking…">{checking ? "Checking…" : "Check now"}</Words>
         </Button>
       </div>
       {health ? (
@@ -115,7 +122,7 @@ function SectionView({ section, context, onRepaired }: { section: Section; conte
   return (
     <section className="kasten-health-section" aria-label={section.title} data-section={section.id} data-level={section.level}>
       <span aria-hidden="true" className={`kasten-health-dot ${DOT[section.level]}`} />
-      <h4 className="kasten-health-title">
+      <h4 className="kasten-health-title" tabIndex={-1}>
         {section.title}
         <span className="sr-only"> — {WORD[section.level]}</span>
       </h4>

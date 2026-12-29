@@ -1,0 +1,124 @@
+/* The next talk on the Slides page, the question after it, and the window that sets its day. Colours, type and motion are the app's tokens. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .td-head {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-13);
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .td-large {
+    display: grid;
+    grid-template: "slide says" 1fr "slide buttons" auto / minmax(200px, 320px) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    row-gap: var(--space-3);
+    border-radius: var(--radius-xl);
+    cursor: default;
+  }
+  .td-large:not(:last-child) {
+    margin-bottom: var(--space-3);
+  }
+  .td-slide {
+    position: relative;
+    grid-area: slide;
+    align-self: start;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-xl);
+    background: var(--color-well);
+  }
+  /* The hairline is drawn over the slide, so that a dark one and a light one end at the same edge. */
+  .td-slide::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-ring);
+    pointer-events: none;
+    transition: box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .td-list:not([data-by-keys]) .td-large:hover .td-slide::after {
+    box-shadow: var(--shadow-ring-strong);
+  }
+  .td-list[data-by-keys]:is(:focus-within, [data-led]) .td-large[data-current] .td-slide {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .td-says {
+    display: flex;
+    min-width: 0;
+    grid-area: says;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .td-title {
+    overflow: hidden;
+    font-size: var(--text-16);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-when {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-13);
+  }
+  .td-when > b,
+  .td-ask b {
+    font-weight: 600;
+  }
+  .td-fact {
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    line-height: 18px;
+  }
+  .td-fact > .is-over {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .td-again {
+    color: var(--color-ink);
+    text-decoration: underline;
+  }
+  .td-buttons {
+    display: flex;
+    grid-area: buttons;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .td-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .td-ask b {
+    color: var(--color-ink);
+  }
+
+  .td-read {
+    min-height: 18px;
+    color: var(--color-ink);
+    font-size: var(--text-12);
+    line-height: 18px;
+  }
+  .td-fields {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .td-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-12);
+  }
+  .td-field.is-wide {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availableNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
+import { availableNav, bestNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeNav, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
 
 const ids = (items: readonly NavItem[]) => items.map((i) => i.id as string);
 
@@ -17,7 +17,7 @@ describe("the registry of views", () => {
       ["Capture", ["inbox", "journal"]],
       ["Think", ["boards", "slides", "graph"]],
       ["Organise", ["projects", "library", "tags", "collections", "tasks", "calendar", "reviews", "highlights", "references"]],
-      ["Tools", ["chat", "browser", "import", "history", "trash", "review"]],
+      ["Tools", ["skills", "chat", "automations", "agents", "browser", "published", "import", "history", "trash", "search", "review"]],
     ]);
   });
 
@@ -40,7 +40,7 @@ describe("the registry of views", () => {
   });
 
   it("pins the daily drivers until the person chooses", () => {
-    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar"]);
+    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
   });
 
   it("has no Captures row: its database is the Tag Database's, so that row shows it open", () => {
@@ -68,7 +68,6 @@ describe("the registry of views", () => {
   it("names every view for a tab, there or not", () => {
     expect(findNav("trash")?.label).toBe("Trash");
     expect(findNav("review")?.label).toBe("Review");
-    expect(findNav("settings")?.label).toBe("Settings");
     expect(findNav("home")).toBeUndefined();
   });
 });
@@ -92,39 +91,32 @@ describe("pinned views", () => {
     expect(moveNav(["a", "b"], "b", 1)).toEqual(["a", "b"]);
     expect(moveNav(["a", "b"], "z", 1)).toEqual(["a", "b"]);
   });
+
+  it("puts a dragged view before the one it is let go over, pinned before or not", () => {
+    expect(placeNav(["a", "b", "c"], "x", 1)).toEqual(["a", "x", "b", "c"]);
+    expect(placeNav(["a", "b", "c"], "a", 2)).toEqual(["b", "a", "c"]);
+    expect(placeNav(["a", "b", "c"], "c", 0)).toEqual(["c", "a", "b"]);
+    expect(placeNav(["a", "b", "c"], "b", 3)).toEqual(["a", "c", "b"]);
+    expect(placeNav(["a", "b"], "b", 1)).toEqual(["a", "b"]);
+  });
 });
 
 describe("what the sidebar shows", () => {
   const pinned = ["inbox", "journal", "tasks", "calendar"];
 
   it("shows the pinned views, in the order pinned", () => {
-    expect(ids(sidebarNav(["tasks", "inbox"], {}))).toEqual(["tasks", "inbox"]);
-    expect(ids(sidebarNav(pinned, {}))).toEqual(pinned);
-  });
-
-  it("keeps an unpinned view in sight while it is open", () => {
-    expect(ids(sidebarNav(pinned, { open: "slides" }))).toEqual([...pinned, "slides"]);
-    // A pinned one open is not shown twice.
-    expect(ids(sidebarNav(pinned, { open: "tasks" }))).toEqual(pinned);
-    // A view with no row (Home, a page) adds nothing.
-    expect(ids(sidebarNav(pinned, { open: "home" }))).toEqual(pinned);
-  });
-
-  it("keeps an unpinned view with a count in sight", () => {
-    expect(ids(sidebarNav(["journal"], { counted: new Set(["inbox"]) }))).toEqual(["journal", "inbox"]);
-    expect(ids(sidebarNav(["journal"], { open: "trash", counted: new Set(["inbox", "history"]) }))).toEqual(["journal", "inbox", "history", "trash"]);
+    expect(ids(sidebarNav(["tasks", "inbox"]))).toEqual(["tasks", "inbox"]);
+    expect(ids(sidebarNav(pinned))).toEqual(pinned);
   });
 
   it("never shows a view that is not there", () => {
-    expect(ids(sidebarNav(["browser", "inbox"], { open: "browser", counted: new Set(["browser"]) }))).toEqual(["inbox"]);
+    expect(ids(sidebarNav(["browser", "inbox"]))).toEqual(["inbox"]);
   });
 
-  it("shows Review when proposals wait, where it keeps its rule", () => {
+  it("shows Review, once pinned, while proposals wait", () => {
     const waiting: NavItem[] = NAV.map((item) => (item.id === "review" ? { ...item, available: () => true } : item)).filter((i) => i.available?.() ?? true);
-    // Counted, not pinned: it shows.
-    expect(ids(sidebarNav(pinned, { counted: new Set(["review"]) }, waiting))).toEqual([...pinned, "review"]);
-    // Without a count it does not.
-    expect(ids(sidebarNav(pinned, {}, waiting))).toEqual(pinned);
+    expect(ids(sidebarNav(["review", "inbox"], waiting))).toEqual(["review", "inbox"]);
+    expect(ids(sidebarNav(["review", "inbox"]))).toEqual(["inbox"]);
   });
 
   it("narrows the list by label, any case, dropping groups left empty", () => {
@@ -132,5 +124,17 @@ describe("what the sidebar shows", () => {
     expect(groupedNav(items, "TA").map((g) => [g.label, ids(g.items)])).toEqual([["Organise", ["tags", "tasks"]]]);
     expect(groupedNav(items, "  ")).toEqual(groupedNav(items));
     expect(groupedNav(items, "zzz")).toEqual([]);
+    // A view that was called otherwise is found by that name still.
+    expect(bestNav(items, "card library")?.id).toBe("library");
+    expect(groupedNav(items, "tag database").map((g) => ids(g.items))).toEqual([["tags"]]);
+  });
+
+  it("opens the view that begins with what was typed, before one that only has it", () => {
+    const diagrams: NavItem = { id: "plugin:diagrams", label: "Diagrams", icon: "diagram", group: "think" };
+    const best = (query: string) => bestNav([diagrams, ...NAV], query)?.id;
+    expect(best("gra")).toBe("graph");
+    expect(best("data")).toBe("tags");
+    expect(best("AGR")).toBe("plugin:diagrams");
+    expect(best("zzz")).toBeUndefined();
   });
 });

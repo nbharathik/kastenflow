@@ -1,4 +1,4 @@
-/* The slides to review after their pages changed. */
+/* The slides to review after their pages changed: a tick, what it is, and the slide before and after. */
 
 .ks-rv-note {
   margin: 0;
@@ -14,18 +14,30 @@
   list-style: none;
 }
 
+/* A long talk draws only the rows in view. */
+.ks-rv-list > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
 .ks-rv-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
+  cursor: pointer;
+}
+
+.ks-rv-row.is-on {
+  border-color: var(--ks-accent);
 }
 
 .ks-rv-row.is-missing {
-  opacity: 0.7;
+  color: var(--ks-ink-2);
+  cursor: default;
 }
 
 .ks-rv-what {
@@ -33,6 +45,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ks-rv-slide {
@@ -40,7 +53,43 @@
 }
 
 .ks-rv-page,
-.ks-rv-state {
+.ks-rv-state,
+.ks-rv-picture figcaption {
   color: var(--ks-ink-2);
   font-size: 12px;
+}
+
+.ks-rv-pictures {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ks-ink-2);
+}
+
+.ks-rv-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  text-align: center;
+}
+
+.ks-rv-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-sizing: content-box;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius);
+  color: var(--ks-ink-2);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .ks-rv-row {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+  .ks-rv-pictures {
+    grid-column: 2;
+  }
 }

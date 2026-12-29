@@ -2,10 +2,15 @@
 //! Changing one property edits only that
 //! property's lines; every other byte of the frontmatter stays.
 
+mod names;
+
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, set_key_raw, yaml_flow_scalar, yaml_ok, yaml_scalar};
+use crate::tag_yaml::trailing_comment;
+
+pub(crate) use names::rename_props;
 
 /// A JSON value as one line of YAML: scalars plain or quoted, lists and
 /// maps in flow style.
@@ -74,6 +79,16 @@ fn props_block(lines: &[&str]) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
+/// Whether the block at `start` holds its value on its own line, as a flow
+/// mapping does (`props: {a: 1}`).
+fn written_inline(lines: &[&str], start: usize, end: usize) -> bool {
+    let value = lines[start]["props".len()..]
+        .trim_start_matches([' ', '\t'])
+        .trim_start_matches(':')
+        .trim();
+    end == start + 1 && !value.is_empty() && !value.starts_with('#')
+}
+
 /// The indentation of a block mapping's entries, from its first entry.
 fn indent_of(lines: &[&str], start: usize, end: usize) -> Option<String> {
     lines[start + 1..end]
@@ -93,15 +108,7 @@ pub fn set_props(prefix: &str, changes: &Map<String, Value>, eol: &str) -> Resul
     }
     let lines: Vec<&str> = prefix.split_inclusive('\n').collect();
     let block = props_block(&lines);
-    let inline = block.is_some_and(|(start, end)| {
-        end == start + 1 && {
-            let value = lines[start]["props".len()..]
-                .trim_start_matches([' ', '\t'])
-                .trim_start_matches(':')
-                .trim();
-            !value.is_empty() && !value.starts_with('#')
-        }
-    });
+    let inline = block.is_some_and(|(start, end)| written_inline(&lines, start, end));
     let indent = block.and_then(|(s, e)| indent_of(&lines, s, e));
     let (Some((start, end)), Some(indent), false) = (block, indent, inline) else {
         // Writing `props:` afresh starts from what the YAML parser reads. Where
@@ -153,9 +160,21 @@ pub fn set_props(prefix: &str, changes: &Map<String, Value>, eol: &str) -> Resul
         let until = at.map_or(0, |i| {
             i + 1 + entries[i + 1..].iter().take_while(|l| belongs(l)).count()
         });
+        // A comment after a value on one line stays when the value changes.
+        let comment = match at {
+            Some(i) if until == i + 1 => {
+                let old = &entries[i][indent.len()..];
+                let name = if old.starts_with(written.as_str()) {
+                    &written
+                } else {
+                    key
+                };
+                trailing_comment(old, name)
+            }
+            _ => String::new(),
+        };
         let line = format!(
-            "{indent}{}: {}{line_eol}",
-            yaml_scalar(key),
+            "{indent}{written}: {}{comment}{line_eol}",
             yaml_value(value)
         );
         match (at, value.is_null()) {
@@ -183,7 +202,7 @@ fn rewrite(prefix: &str, changes: &Map<String, Value>, eol: &str) -> String {
     let mut props = props_of(prefix);
     for (key, value) in changes {
         if value.is_null() {
-            props.remove(key);
+            props.shift_remove(key);
         } else {
             props.insert(key.clone(), value.clone());
         }
@@ -241,7 +260,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             out,
-            "---\ntitle: T\nprops:\n  status: Drafting\n  deadline: 2026-10-15\n  notes: |\n    long\n    text\n  venue: CHI\ntags: [a]\n---\n"
+            "---\ntitle: T\nprops:\n  status: Drafting  # stage\n  deadline: 2026-10-15\n  notes: |\n    long\n    text\n  venue: CHI\ntags: [a]\n---\n"
         );
         let out = set_props(prefix, &changes(json!({"notes": null})), "\n").unwrap();
         assert_eq!(

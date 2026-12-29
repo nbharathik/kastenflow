@@ -58,10 +58,10 @@ export function setLayoutDesign(session: EditorSession, name: string, design: Sl
   return done?.output.detached;
 }
 
-/** Puts a template's look on the deck: its theme and, when `resize`, its page size. The words and elements of every slide stay. */
-export function applyTemplateTheme(session: EditorSession, template: { theme: Theme; size: { w: number; h: number } }, resize: boolean): boolean {
-  return session.run(() => session.core.apply("apply_template", { theme: template.theme, size: template.size, ...(resize ? { resize } : {}) })) !== undefined;
-}
+export type LookOperations = Parameters<EditorSession["core"]["applyBatch"]>[0];
+
+/** What puts the look of a deck on another: its theme and, when `resize`, its page size. The words and elements of every slide stay. */
+export const templateOperations = (template: { theme: Theme; size: { w: number; h: number } }, resize: boolean): LookOperations => [["apply_template", { theme: template.theme, size: template.size, ...(resize ? { resize } : {}) }]];
 
 /** How many slides use a layout. */
 export const slidesOn = (session: EditorSession, name: string): number => session.deck.slides.filter((slide) => slide.layout === name).length;

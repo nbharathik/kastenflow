@@ -1,0 +1,21 @@
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-term-mark {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border: 1px solid var(--color-faint);
+    border-radius: 50%;
+  }
+  .kasten-term-mark[data-live] {
+    border-color: var(--color-muted);
+    background: var(--color-muted);
+  }
+  @media (forced-colors: active) {
+    .kasten-term-mark[data-live] {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+}

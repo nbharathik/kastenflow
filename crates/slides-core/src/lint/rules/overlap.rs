@@ -27,7 +27,7 @@ fn has_text(scene: &Scene, leaf: &Leaf) -> bool {
     matches!(
         leaf.el,
         Element::Text(_) | Element::Shape(_) | Element::Table(_)
-    ) && parts(scene, leaf).iter().any(|p| !is_blank(p.text))
+    ) && parts(scene, leaf).iter().any(|p| !is_blank(&p.text))
 }
 
 fn is_shape(leaf: &Leaf) -> bool {

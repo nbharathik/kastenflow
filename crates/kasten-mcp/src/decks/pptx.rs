@@ -13,7 +13,7 @@ use slides_core::agent::{StoreError, StoreResult};
 use slides_core::lint::Refs;
 use slides_core::{Deck, canonical};
 use slides_pptx::import::{ImportOptions, import};
-use slides_pptx::{Media, Options, export_with};
+use slides_pptx::{Day, Media, Options, export_with};
 
 use super::marks;
 use super::store::{Request, failed};
@@ -53,8 +53,14 @@ pub(super) fn export(
     staged: Option<&Mutex<ChangeSet>>,
     deck: &Deck,
     refs: Option<&Refs>,
+    hidden: bool,
 ) -> StoreResult<(Vec<u8>, Vec<String>)> {
-    let made = export_with(deck, &Pictures(kasten, staged), &Options::default(), refs)
+    let options = Options {
+        today: Day::read(&kasten_core::today()),
+        include_hidden: hidden,
+        ..Options::default()
+    };
+    let made = export_with(deck, &Pictures(kasten, staged), &options, refs)
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
     let warnings = made
         .warnings
@@ -157,6 +163,8 @@ pub(super) fn read(path: &str, bytes: &[u8], title: Option<&str>, seed: u64) -> 
     let options = ImportOptions {
         seed,
         title: title.map(str::to_owned).or(stem),
+        // As the app reads them: a chart can be drawn and changed, an object kept as it was cannot.
+        native_charts: true,
         ..ImportOptions::default()
     };
     let made = import(bytes, &options).map_err(|e| {

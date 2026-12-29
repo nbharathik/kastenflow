@@ -1,0 +1,12 @@
+version: 1
+title: Reading list
+kit: "1"
+queries:
+  books:
+    tag: book
+size:
+  height: 480
+settings:
+  - { key: title, label: Title, type: text, default: Reading list }
+  - { key: tag, label: Notes tagged, type: tag, default: book }
+  - { key: color, label: Colour, type: color, default: accent }

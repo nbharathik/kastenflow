@@ -11,12 +11,12 @@ describe("provider presets", () => {
       "Ollama openai http://localhost:11434/v1",
       "LM Studio openai http://localhost:1234/v1",
       "vLLM openai http://localhost:8000/v1",
-      "Custom openai ",
+      "Another server openai ",
     ]);
-    expect(PRESETS.filter((p) => p.local).map((p) => p.id)).toEqual(["ollama", "lmstudio", "vllm"]);
+    expect(PRESETS.filter((p) => p.group === "here").map((p) => p.id)).toEqual(["ollama", "lmstudio", "vllm"]);
   });
 
-  it("knows a provider's service by kind and address, else Custom", () => {
+  it("knows a provider's service by kind and address, else Another server", () => {
     expect(presetOf("openai", " HTTP://localhost:11434/v1/ ").id).toBe("ollama");
     expect(presetOf("anthropic", "https://api.anthropic.com/").id).toBe("anthropic");
     // The same address under the other kind is someone's own set-up.

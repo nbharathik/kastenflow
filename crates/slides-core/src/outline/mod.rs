@@ -22,14 +22,17 @@
 //!
 //! [`outline_of`] titles a slide with the text in its `title` slot, else its
 //! first text, else the name of its layout. Every other text is a block, a
-//! picture is `![alt](src)`, a table is a pipe table, and whatever else is on
-//! the slide is counted in a comment. Headings become plain paragraphs, so
+//! picture is `![alt](src)`, a table is a pipe table, code is a fenced block, a
+//! chart is the table of its numbers, and a formula, a conversation, cards, a
+//! film and the like are the words they show. Whatever has no words (a line, an
+//! empty shape) is counted in a comment. Headings become plain paragraphs, so
 //! that no line in a block starts a slide. [`parse_outline`] reads that back.
 
 use crate::model::Paragraph;
 
 mod parse;
 mod render;
+mod things;
 
 #[cfg(test)]
 mod tests;

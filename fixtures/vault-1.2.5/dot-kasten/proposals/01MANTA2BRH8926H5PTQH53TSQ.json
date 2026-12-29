@@ -1,0 +1,25 @@
+{
+  "id": "01MANTA2BRH8926H5PTQH53TSQ",
+  "created": "2026-12-25T05:20:49Z",
+  "session": "01MANTA2B7ZJMYQGRQ70VZZXXJ",
+  "client": "codex",
+  "status": "pending",
+  "op": {
+    "kind": "template",
+    "name": "Sample",
+    "text": "---\ntitle: \"{{title}}\"\ntype: page\n---\n# Sample\n",
+    "base": null,
+    "reason": null
+  },
+  "target": {
+    "path": "templates/sample.md",
+    "title": "Sample"
+  },
+  "reason": "A template made or changed by an agent always waits for review",
+  "note": null,
+  "diff": "Make the template “Sample”\n\n--- a/templates/sample.md\n+++ b/templates/sample.md\n@@ -1,0 +1,5 @@\n+---\n+title: \"{{title}}\"\n+type: page\n+---\n+# Sample\n",
+  "before": null,
+  "after": "---\ntitle: \"{{title}}\"\ntype: page\n---\n# Sample\n",
+  "decided": null,
+  "decidedBy": null
+}

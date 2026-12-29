@@ -50,7 +50,7 @@ export function DiagramPicker() {
       diagramChanged(path);
       answer({ path, created: true });
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
       setMaking(false);
     }
   };
@@ -58,7 +58,7 @@ export function DiagramPicker() {
   return (
     <Modal label="Choose a diagram" onClose={() => answer(null)} className="w-[min(560px,94vw)] p-5">
       <h2 className="text-16 font-semibold">Choose a diagram</h2>
-      <label className="mt-3 flex h-9 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent/60">
+      <label className="mt-3 flex h-9 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent">
         <Icon name="search" />
         <input autoFocus type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
       </label>
@@ -71,7 +71,7 @@ export function DiagramPicker() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-14 font-medium">{d.title}</span>
-                <span className={`block truncate text-12 ${d.problem ? "text-danger" : "text-muted"}`}>{d.problem ? "Cannot be read" : d.project ? projectTitle(notes, d.project) : "Library"}</span>
+                <span className={`block truncate text-12 ${d.problem ? "text-danger" : "text-muted"}`}>{d.problem ? "Cannot be read" : d.project ? projectTitle(notes, d.project) : "No project"}</span>
               </span>
             </button>
           </li>

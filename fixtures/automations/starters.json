@@ -1,0 +1,150 @@
+[
+  {
+    "id": "weekly-review",
+    "line": "A review page with your week filled in, every Friday afternoon.",
+    "draft": {
+      "title": "Weekly review",
+      "when": {
+        "kind": "time",
+        "every": "week",
+        "days": [
+          "friday"
+        ],
+        "at": "16:00"
+      },
+      "steps": [
+        {
+          "kind": "fill",
+          "what": "weekly-review",
+          "into": "page"
+        }
+      ],
+      "prompt": "",
+      "limits": {
+        "turns": 20,
+        "minutes": 10,
+        "tokens": 200000,
+        "dollars": 0.5,
+        "runs-a-day": 10
+      },
+      "withoutReview": false
+    }
+  },
+  {
+    "id": "inbox-triage",
+    "line": "The built-in chat proposes a home for each note in the Inbox.",
+    "draft": {
+      "title": "Inbox triage",
+      "when": {
+        "kind": "time",
+        "every": "day",
+        "at": "17:00"
+      },
+      "steps": [
+        {
+          "kind": "ask",
+          "engine": "chat"
+        }
+      ],
+      "prompt": "Look at the notes in the Inbox. For each one, propose where it belongs:\n\n- the project it fits, if one clearly does\n- one or two tags that are already in use\n- a clearer title, if it has none\n\nChange nothing you are unsure about. Close with a short list of what you left alone, and why.",
+      "limits": {
+        "turns": 20,
+        "minutes": 10,
+        "tokens": 200000,
+        "dollars": 0.5,
+        "runs-a-day": 10
+      },
+      "withoutReview": false
+    }
+  },
+  {
+    "id": "sleeping-projects",
+    "line": "Projects nothing has changed in for 30 days, in Monday's journal.",
+    "draft": {
+      "title": "Projects that sleep",
+      "when": {
+        "kind": "time",
+        "every": "week",
+        "days": [
+          "monday"
+        ],
+        "at": "09:00"
+      },
+      "steps": [
+        {
+          "kind": "fill",
+          "what": "sleeping-projects",
+          "into": "journal"
+        }
+      ],
+      "prompt": "",
+      "limits": {
+        "turns": 20,
+        "minutes": 10,
+        "tokens": 200000,
+        "dollars": 0.5,
+        "runs-a-day": 10
+      },
+      "withoutReview": false
+    }
+  },
+  {
+    "id": "link-suggestions",
+    "line": "Notes that name another note without linking to it, on a page.",
+    "draft": {
+      "title": "Link suggestions",
+      "when": {
+        "kind": "time",
+        "every": "week",
+        "days": [
+          "sunday"
+        ],
+        "at": "10:00"
+      },
+      "steps": [
+        {
+          "kind": "fill",
+          "what": "link-suggestions",
+          "into": "page"
+        }
+      ],
+      "prompt": "",
+      "limits": {
+        "turns": 20,
+        "minutes": 10,
+        "tokens": 200000,
+        "dollars": 0.5,
+        "runs-a-day": 10
+      },
+      "withoutReview": false
+    }
+  },
+  {
+    "id": "day-summary",
+    "line": "What you did today, in the journal every evening.",
+    "draft": {
+      "title": "Summary of the day",
+      "when": {
+        "kind": "time",
+        "every": "day",
+        "at": "18:00"
+      },
+      "steps": [
+        {
+          "kind": "fill",
+          "what": "day-summary",
+          "into": "journal"
+        }
+      ],
+      "prompt": "",
+      "limits": {
+        "turns": 20,
+        "minutes": 10,
+        "tokens": 200000,
+        "dollars": 0.5,
+        "runs-a-day": 10
+      },
+      "withoutReview": false
+    }
+  }
+]

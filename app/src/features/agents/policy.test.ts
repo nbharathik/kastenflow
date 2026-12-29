@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentPolicy, AgentPolicyView } from "../../lib/vault/types";
-import { autonomousOn, boxOf, ended, scopeWords, timeOf, turnedOff, untilFor, untilWords, withMode, withProject } from "./policy";
+import { autonomousOn, boxOf, ended, scopeWords, timeOf, turnedOff, untilFor, untilWords, waitWords, withMode, withProject } from "./policy";
 
 const NOW = Date.parse("2026-10-22T10:00:00Z");
 const HOUR = 3_600_000;
@@ -85,5 +85,25 @@ describe("the policy a choice makes", () => {
     const on: AgentPolicy = { mode: "autonomous", until: "2026-10-22T11:00:00.000Z", projects: { thesis: "review", talks: "autonomous" } };
     expect(turnedOff(on)).toEqual({ mode: "balanced", until: null, projects: { thesis: "review" } });
     expect(turnedOff({ mode: "review", until: null, projects: {} })).toEqual({ mode: "review", until: null, projects: {} });
+  });
+});
+
+describe("what waits for you", () => {
+  const title = (folder: string) => (folder === "gone" ? null : folder.toUpperCase());
+
+  it("is the vault's rule, and the projects with another one", () => {
+    expect(waitWords(null, title)).toHaveLength(1);
+    expect(waitWords(view({ projects: { talks: "balanced" } }), title)).toHaveLength(1);
+    const said = waitWords(view({ projects: { thesis: "review", talks: "autonomous", gone: "review" }, autonomousProjects: ["talks"] }), title);
+    expect(said[0]).toContain("big or risky");
+    expect(said.slice(1)).toEqual(["In THESIS, every change waits here.", "In TALKS, agents may work by themselves now."]);
+  });
+
+  it("says what holds now, not what was set until an hour ago", () => {
+    const over = view({ mode: "autonomous", active: "balanced", projects: { talks: "autonomous" } });
+    expect(waitWords(over, title)).toEqual([expect.stringContaining("big or risky")]);
+    expect(waitWords({ ...over, active: "review" }, title)[1]).toBe("In TALKS, only big or risky changes wait here.");
+    const many = Object.fromEntries(["a", "b", "c", "d", "e"].map((f) => [f, "review" as const]));
+    expect(waitWords(view({ projects: many }), title)[1]).toBe("In A, B, C and 2 more, every change waits here.");
   });
 });

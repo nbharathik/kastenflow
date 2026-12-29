@@ -222,7 +222,12 @@ fn refusals_and_broken_streams_are_errors_in_words() {
     let failure = block_on(model.reply(&call, &|_| {}, &AtomicBool::new(false))).unwrap_err();
     assert_eq!(
         failure.message,
-        "Test provider answered 401: invalid x-api-key. Check the API key in Settings."
+        "The key for Test provider was not accepted. Check it in Settings, or paste a new one."
+    );
+    let detail = failure.detail.unwrap();
+    assert!(
+        detail.starts_with("HTTP 401: invalid x-api-key (authentication_error)"),
+        "{detail}"
     );
     server.join().unwrap();
 
@@ -243,7 +248,7 @@ fn refusals_and_broken_streams_are_errors_in_words() {
     assert!(
         failure
             .message
-            .contains("closed before the answer was complete"),
+            .contains("lost before the answer was complete"),
         "{}",
         failure.message
     );
@@ -264,7 +269,7 @@ fn refusals_and_broken_streams_are_errors_in_words() {
     assert!(
         failure
             .message
-            .starts_with("Could not reach Test provider: "),
+            .starts_with("Test provider is not running on this computer."),
         "{}",
         failure.message
     );

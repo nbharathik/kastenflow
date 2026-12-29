@@ -86,8 +86,14 @@ export interface TextEditorHandle {
   caretRect(): { left: number; top: number; right: number; bottom: number } | null;
   /** Capitals, lower case, each word capitalised, or a capital at the start of each sentence: the selection, or the word at the caret. */
   changeCase(mode: CaseMode): void;
+  /** The words of the paragraph before the caret, or null while something is selected. */
+  beforeCaret(): string | null;
+  /** Takes away this many characters before the caret; with `line`, the paragraph too when nothing else is in it and it is not the only one. */
+  cutBefore(count: number, line?: boolean): void;
   /** Types text where the selection is. */
   insertText(text: string): void;
+  /** Whether an input method is in the middle of a word. */
+  composing(): boolean;
 }
 
 /** What nothing selected looks like: no overrides, left aligned. */
@@ -255,6 +261,21 @@ export function createHandle(current: () => MountedEditor | null, fallback: () =
         return null;
       }
     },
+    beforeCaret() {
+      const view = current()?.view;
+      if (!view || !view.state.selection.empty) return null;
+      const { $head } = view.state.selection;
+      return $head.parent.textBetween(0, $head.parentOffset, undefined, "\n");
+    },
+    cutBefore(count, line = false) {
+      const view = current()?.view;
+      if (!view || !view.state.selection.empty) return;
+      const { $head, head } = view.state.selection;
+      const taken = Math.min(count, $head.parentOffset);
+      if (taken === 0) return;
+      const whole = line && taken === $head.parent.content.size && $head.depth === 1 && view.state.doc.childCount > 1;
+      view.dispatch(whole ? view.state.tr.delete($head.before(), $head.after()) : view.state.tr.delete(head - taken, head));
+    },
     changeCase: (mode) => run(changeCase(mode)),
     insertText(text) {
       const view = current()?.view;
@@ -262,6 +283,7 @@ export function createHandle(current: () => MountedEditor | null, fallback: () =
       view.dispatch(view.state.tr.insertText(text));
       view.focus();
     },
+    composing: () => current()?.view.composing ?? false,
   };
   views.set(handle, () => current()?.view ?? null);
   return handle;

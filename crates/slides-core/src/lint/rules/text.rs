@@ -1,19 +1,20 @@
 //! The words: whether they fit their boxes, whether they are big enough to
 //! read, and whether there are too many.
 
+use crate::arrange::repeats;
 use crate::model::{Element, TextFit};
-use crate::text_fit::MIN_SCALE;
+use crate::text_fit::least_height;
 
 use super::super::geometry::units;
 use super::super::model::Measures;
-use super::super::scene::{Scene, is_blank};
+use super::super::scene::{Scene, is_blank, title_of, together};
 use super::super::texts::{
     describe_leaf, parts, sentence, shown_runs, size_of, style_name, words_in,
 };
-use super::{Found, Sink, element_of};
+use super::{Found, Sink, element_of, tables};
 
 /// How much bigger than its box measured text may be before it is an error.
-const SLACK: f64 = 1.05;
+pub(super) const SLACK: f64 = 1.05;
 /// The same for text that was estimated, not measured.
 const SLACK_ESTIMATED: f64 = 1.25;
 
@@ -34,7 +35,13 @@ const NOT_PROSE: &[&str] = &[
     "video",
     "audio",
     "token-probs",
+    "chart",
+    "timer",
+    "qr",
 ];
+
+/// A cell of a table with no more words than this is a name or a figure: it is looked up, not read.
+const LOOKED_UP: usize = 3;
 
 /// Checks the measures against the boxes. Returns how many text elements had none.
 pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
@@ -48,7 +55,7 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
         let carries = matches!(
             leaf.el,
             Element::Text(_) | Element::Shape(_) | Element::Table(_)
-        ) && parts(scene, leaf).iter().any(|p| !is_blank(p.text));
+        ) && parts(scene, leaf).iter().any(|p| !is_blank(&p.text));
         let Some(rect) = leaf.rect.filter(|_| carries) else {
             continue;
         };
@@ -58,11 +65,21 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
         };
         let area_w = m.area_width.unwrap_or(rect.w);
         let area_h = m.area_height.unwrap_or(rect.h);
+        if let Element::Table(table) = leaf.el {
+            tables::overflow(scene, leaf, table, rect, m, measures.estimated, sink);
+            continue;
+        }
+        let theme = &scene.deck.theme;
         // A box that shrinks its words to fit is only too small when even the smallest size does not fit them,
         // and one that grows to fit them is never too small.
-        let tall = match leaf.el.text().and_then(|t| t.fit.as_ref()) {
-            Some(TextFit::Resize) => false,
-            Some(TextFit::Shrink) => m.text_height * MIN_SCALE > area_h * slack + 1e-6,
+        let shrinks = leaf.el.text().filter(|t| t.fit == Some(TextFit::Shrink));
+        let tall = match (leaf.el.text().and_then(|t| t.fit.as_ref()), shrinks) {
+            (Some(TextFit::Resize), _) => false,
+            (_, Some(text)) => {
+                let base = parts(scene, leaf).into_iter().next().map(|p| p.base);
+                let base = base.as_deref().unwrap_or("body");
+                least_height(theme, base, text, area_w, m.text_height) > area_h * slack + 1e-6
+            }
             _ => m.text_height > area_h * slack + 1e-6,
         };
         let wide = m.text_width > area_w * slack + 1e-6;
@@ -84,6 +101,22 @@ pub fn overflow(scene: &Scene, measures: &Measures, sink: &mut Sink) -> usize {
                 units(m.text_width),
                 units(area_w)
             ));
+        }
+        if tall && shrinks.is_some() && theme.is_calm() {
+            // The words are already as small as this deck sets them, so there is one thing left to do.
+            sink.add(Found {
+                rule: "text-overflow",
+                order: leaf.z + 1,
+                key: leaf.owner.map_or(leaf.el.id(), |o| o.id),
+                rank: -m.text_height / area_h.max(1.0),
+                element: Some(element_of(scene, leaf.unit)),
+                message: format!(
+                    "This is too much for one slide: the words in {} do not fit even at the smallest size.",
+                    describe_leaf(leaf)
+                ),
+                hint: "Split the slide in two, or say less and keep the rest for the notes.",
+            });
+            continue;
         }
         let worst = (m.text_height / area_h.max(1.0)).max(m.text_width / area_w.max(1.0));
         sink.add(Found {
@@ -162,8 +195,14 @@ pub fn word_count(scene: &Scene, sink: &mut Sink) {
         .leaves
         .iter()
         .filter(|l| l.owner.is_none_or(|o| !NOT_PROSE.contains(&o.kind)))
-        .flat_map(|l| parts(scene, l))
-        .map(|p| words_in(p.text))
+        .flat_map(|l| {
+            let least = match l.el {
+                Element::Table(_) => LOOKED_UP + 1,
+                _ => 0,
+            };
+            let counts = parts(scene, l).into_iter().map(|p| words_in(&p.text));
+            counts.filter(move |words| *words >= least)
+        })
         .sum();
     if total > MOST_WORDS {
         sink.add(Found {
@@ -173,7 +212,39 @@ pub fn word_count(scene: &Scene, sink: &mut Sink) {
             rank: 0.0,
             element: None,
             message: sentence(&format!("this slide has {total} words; more than {MOST_WORDS} is a wall of text for an audience.")),
-            hint: "Split it over two slides, cut it down to the key phrases, or move the detail into the speaker notes.",
+            hint: "Split it over two slides, cut it down to the key phrases, or move the detail into the speaker notes (set_notes).",
+        });
+    }
+}
+
+/// A text box that says the title again and nothing else.
+pub fn repeats_title(scene: &Scene, sink: &mut Sink) {
+    let Some((title, words)) = title_of(scene) else {
+        return;
+    };
+    let words = words.plain_text();
+    for leaf in scene.leaves.iter().filter(|l| l.z != title.z) {
+        // A shape may well carry the title's words: the middle of a diagram names what the slide is about.
+        let Element::Text(text) = leaf.el else {
+            continue;
+        };
+        if leaf.owner.is_some()
+            || !together(leaf.visible, title.visible)
+            || !repeats(&words, &text.text.paragraphs)
+        {
+            continue;
+        }
+        sink.add(Found {
+            rule: "repeats-title",
+            order: leaf.z + 1,
+            key: leaf.el.id(),
+            rank: 0.0,
+            element: Some(element_of(scene, leaf.unit)),
+            message: sentence(&format!(
+                "{} only says the title again.",
+                describe_leaf(leaf)
+            )),
+            hint: "Delete it (delete_elements), or say something the title does not (set_text).",
         });
     }
 }

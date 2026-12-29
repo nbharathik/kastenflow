@@ -11,11 +11,17 @@ import { isoDay } from "../../lib/dates";
 import type { NoteFile } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import type { ModelCapabilities } from "./capabilities";
-import type { AttachKind, AttachmentInfo, Binding, ChatBudgets, ChatLimits, ChatSnapshot, DeletedArchived, ImportedBindings, LoadedThread, RequestOutcome, ThreadSummary } from "./agent-types";
+import type { AttachKind, AttachmentInfo, Binding, ChatBudgets, ChatLimits, ChatSnapshot, DeletedArchived, ImportedBindings, LoadedThread, RequestOutcome, Said, ThreadSummary } from "./agent-types";
 import { lazyPreviewChat } from "./preview/lazy-chat";
-import type { ActionCatalog, ActionRun, ApplyResult, Brainstormed, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderCheck, ProviderDraft, Recalculated, WriteRequest, Written } from "./types";
+import { savedFirst } from "./saved-first";
+import type { ActionCatalog, ActionRun, ApplyResult, Brainstormed, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderCheck, ProviderDraft, FoundHere, Recalculated, WriteRequest, Written } from "./types";
 
 export interface ChatClient {
+  /** The AI on this computer a chat can use at once: servers that run and agents that are installed. Asked when the person
+   * opens a chat with no AI set up, never by itself, and never past this computer. */
+  foundHere(): Promise<FoundHere[]>;
+  /** Starts the local server the app knows by `id` (Ollama, LM Studio); rejects with why not. */
+  startLocal(id: "ollama" | "lmstudio"): Promise<void>;
   /** `app` through the core, `preview` for the browser's stand-in. */
   readonly kind: "app" | "preview";
   providers(): Promise<ChatProvider[]>;
@@ -100,6 +106,8 @@ export interface ChatClient {
   continueTurn(chat: string): Promise<ChatTurn | null>;
   /** The saved threads of this vault, the latest first. */
   threads(): Promise<ThreadSummary[]>;
+  /** The saved chats in which these words were said, the latest first. */
+  searchChats(query: string): Promise<Said[]>;
   /** A saved thread: the window's own copy of it, and where the backend is with it. */
   load(chat: string): Promise<LoadedThread>;
   /** Saves the window's copy of a thread (messages, chips, plan, settings). */
@@ -146,6 +154,8 @@ export function tauriChat(): ChatClient {
   let listening: Promise<unknown> = Promise.resolve();
   return {
     kind: "app",
+    foundHere: () => invoke<FoundHere[]>("chat_found_here"),
+    startLocal: (id) => invoke<void>("chat_start_local", { id }),
     providers: () => invoke<ChatProvider[]>("chat_providers"),
     saveProvider: (provider, key) => invoke<ChatProvider[]>("save_chat_provider", { provider, key }),
     removeProvider: (name) => invoke<ChatProvider[]>("remove_chat_provider", { name }),
@@ -188,6 +198,7 @@ export function tauriChat(): ChatClient {
     dropAttachment: (id) => invoke<void>("chat_attachment_drop", { id }),
     continueTurn: async (chat) => (await invoke<ChatTurn | null>("chat_continue", { id: chat })) ?? null,
     threads: () => invoke<ThreadSummary[]>("chat_threads"),
+    searchChats: (query) => invoke<Said[]>("chat_search", { query }),
     load: (chat) => invoke<LoadedThread>("chat_load", { id: chat }),
     saveUi: (chat, ui) => invoke<void>("chat_save_ui", { id: chat, ui }),
     state: (chat, sinceSeq) => invoke<ChatSnapshot>("chat_state", { id: chat, sinceSeq }),
@@ -213,7 +224,7 @@ export function tauriChat(): ChatClient {
  * everywhere else (loaded when first used, so the app never carries it). */
 export function connectChat(): ChatClient {
   const vault = () => useWorkspace.getState().client;
-  if (inTauri()) return tauriChat();
+  if (inTauri()) return savedFirst(tauriChat());
   // The demo (`?demo=1.2.2`) answers the planning request with proposed changes; its code loads only then.
-  return inDemo() ? lazyPreviewChat(vault, () => import("./demo/chat").then((m) => m.demoChat(vault))) : lazyPreviewChat(vault);
+  return savedFirst(inDemo() ? lazyPreviewChat(vault, () => import("./demo/chat").then((m) => m.demoChat(vault))) : lazyPreviewChat(vault));
 }

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus timer</title>
+  <link rel="stylesheet" href="smart://kit/1/kit.css">
+  <link rel="stylesheet" href="smart://kit/1/kit-visual.css">
+  <style>
+    .timer { display: grid; justify-items: center; gap: 0.75rem; }
+    .clock { position: relative; width: 11rem; }
+    .clock svg { display: block; width: 100%; transform: rotate(-90deg); }
+    .clock circle { fill: none; stroke-width: 4; stroke: var(--color-well); }
+    .clock .left { stroke: var(--kit-accent); stroke-linecap: round; }
+    .time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: var(--text-40); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .time small { font-size: var(--text-12); font-weight: 400; letter-spacing: 0; color: var(--color-muted); }
+    .on { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; font-size: var(--text-13); color: var(--color-muted); }
+    .on select { max-width: 16rem; }
+    .timer .kit-add { justify-content: center; margin: 0; }
+    .timer .kit-add input { text-align: center; }
+    .timer .kit-add:not(:focus-within) .kit-btn { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 data-setting="title">Focus timer</h1>
+    <div id="empty" class="kit-state" role="status" hidden></div>
+    <div id="content" hidden></div>
+  </main>
+  <script src="smart://kit/1/kit.js"></script>
+  <script src="smart://kit/1/lib/dom.js"></script>
+  <script src="smart://kit/1/lib/dates.js"></script>
+  <script src="smart://kit/1/lib/format.js"></script>
+  <script src="smart://kit/1/lib/keys.js"></script>
+  <script src="smart://kit/1/lib/ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

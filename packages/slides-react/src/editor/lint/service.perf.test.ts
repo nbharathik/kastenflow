@@ -71,7 +71,7 @@ describe("what lint costs the editor, on a deck of 60 slides", () => {
     expect(service.stats.slidesChecked - before).toBe(SLIDES);
   });
 
-  it("finds a problem on one slide of sixty without checking the other fifty-nine again", async () => {
+  it("finds a problem on one slide of sixty without checking the whole deck again", async () => {
     const { service, session, clock } = await deck60();
     clock.settle();
     const slide = session.deck.slides[41]!.id;
@@ -79,7 +79,8 @@ describe("what lint costs the editor, on a deck of 60 slides", () => {
     const withProblems = service.getSnapshot().issues.size;
     session.core.apply("add_elements", { slide, elements: [offEdge("wide")] });
     clock.settle();
-    expect(service.stats.slidesChecked - before).toBe(1);
+    // The slide itself, and the two that carry a hint about the slides around them (all sixty are alike): it may be gone now.
+    expect(service.stats.slidesChecked - before).toBe(3);
     // The box hangs off the edge and lies over the slide's own text.
     expect(service.issuesOf(slide).map((i) => i.rule)).toContain("off-slide");
     expect(service.getSnapshot().issues.size).toBe(withProblems + 1);

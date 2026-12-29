@@ -2,8 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const steps: string[] = [];
+const writing = vi.hoisted(() => ({ fails: null as string | null }));
 vi.mock("../workspace/page/before-exit", () => ({
-  writeEverything: vi.fn(async () => void steps.push("written")),
+  writeEverythingOrStop: vi.fn(async () => {
+    if (writing.fails) throw new Error(writing.fails);
+    steps.push("written");
+  }),
 }));
 
 import type { DownloadProgress, UpdateInfo } from "../../lib/api";
@@ -37,6 +41,7 @@ const fetched = (version: string | null) =>
 
 beforeEach(() => {
   steps.length = 0;
+  writing.fails = null;
   localStorage.clear();
   useWorkspace.setState({ toasts: [] });
   useUpdates.setState({ info: null, open: false, skipped: undefined, canInstall: true, phase: "idle", progress: null, installError: null });
@@ -61,12 +66,43 @@ describe("downloading a new version", () => {
   });
 });
 
+describe("a check after a download", () => {
+  it("starts afresh after a failure and for a newer release, and keeps a download that is still the newest", async () => {
+    const found = (latest: string) => useUpdates.getState().check(async () => ({ ...newer, latest }));
+    useUpdates.setState({ info: newer, phase: "failed", installError: "offline" });
+    await found("0.3.0");
+    expect(useUpdates.getState()).toMatchObject({ phase: "idle", installError: null });
+    useUpdates.setState({ phase: "ready", progress: 1 });
+    await found("0.3.0");
+    expect(useUpdates.getState().phase).toBe("ready");
+    await found("0.4.0");
+    expect(useUpdates.getState()).toMatchObject({ phase: "idle", progress: null });
+  });
+});
+
 describe("installing", () => {
   it("writes and commits what was typed before it installs, and stays busy while Kasten restarts", async () => {
     const install = vi.fn(async () => void steps.push("installed"));
     await installAndRestart(fetched("0.3.0"), install);
     expect(steps).toEqual(["written", "installed"]);
     expect(useUpdates.getState().phase).toBe("installing");
+  });
+
+  it("installs nothing while something is not saved, says what it is, and goes on from there", async () => {
+    writing.fails = "“Plan” could not be saved, so nothing else was done.";
+    const install = vi.fn(async () => void steps.push("installed"));
+    const prepare = fetched("0.3.0");
+    await installAndRestart(prepare, install);
+    expect(install).not.toHaveBeenCalled();
+    expect(useUpdates.getState()).toMatchObject({ phase: "ready", installError: null });
+    const notice = useWorkspace.getState().toasts.at(-1)!;
+    expect(notice).toMatchObject({ failed: true, text: "The new version was not installed: “Plan” could not be saved, so nothing else was done." });
+
+    writing.fails = null;
+    notice.action!.run();
+    await vi.waitFor(() => expect(steps).toEqual(["written", "installed"]));
+    // It was here already.
+    expect(prepare).toHaveBeenCalledTimes(1);
   });
 
   it("installs nothing when the download fails, and says why an install failed", async () => {
@@ -139,6 +175,8 @@ describe("What's new, where Kasten installs in place", () => {
     expect(screen.getByRole("alert").textContent).toContain("Could not reach GitHub.");
     fireEvent.click(screen.getByRole("button", { name: /Download \(9 MB\)/ }));
     expect(open).toHaveBeenCalledWith(newer.download!.url);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(install).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,0 +1,91 @@
+/* Animations to choose from, as tiles. The colours are the page's own, with plain ones where it names none. */
+.kag {
+  --kag-ink: var(--color-ink, #31302e);
+  --kag-muted: var(--color-muted, #64615c);
+  --kag-line: var(--color-line, rgb(0 0 0 / 0.1));
+  --kag-accent: var(--color-accent, #0075de);
+  color: var(--kag-ink);
+}
+.kag-name {
+  padding: 12px 0 6px;
+  color: var(--kag-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.kag > :first-child > .kag-name {
+  padding-top: 2px;
+}
+.kag-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.kag-tile {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.kag-tile[aria-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+.kag-still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--kag-line);
+  container-type: size;
+}
+.kag-tile:hover .kag-still {
+  box-shadow: 0 0 0 1px var(--kag-muted);
+}
+.kag-tile:focus-visible .kag-still {
+  box-shadow: 0 0 0 2px var(--kag-accent);
+}
+.kag-view {
+  width: min(100cqw, 100cqh * var(--ka-ratio));
+}
+.kag-broken {
+  color: #64615c;
+  font-size: 12px;
+}
+.kag-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 2px 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.kag-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kag-steps {
+  flex: none;
+  color: var(--kag-muted);
+  font-size: 12px;
+}
+@media (forced-colors: active) {
+  .kag-still {
+    border: 1px solid ButtonText;
+  }
+  .kag-tile:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

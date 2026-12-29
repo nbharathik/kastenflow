@@ -1,6 +1,7 @@
 //! Setups a person saved from a project: `templates/setups/<slug>.yaml` and,
 //! beside it, a folder `templates/setups/<slug>/` of skeleton pages
-//! (`pages/<name>.md`) and tag schemas (`vault/tags/<name>.yaml`). This file
+//! (`pages/<name>.md`), whiteboards, decks and diagrams (`setup_things`) and
+//! tag schemas (`vault/tags/<name>.yaml`). This file
 //! reads them back: the list of saved setups, and a saved setup as the same
 //! `Loaded` the built-in ones give, so applying one goes through the code a
 //! built-in setup does. Everything a saved file names is checked here, since
@@ -13,7 +14,9 @@ use std::fs;
 
 use serde_json::{Map, Value};
 
+use super::setup_things::{HELD, KINDS, MAX_THING_BYTES, MAX_THINGS, MAX_THINGS_BYTES, readable};
 use super::setups::{Manifest, SETUPS, SetupInfo, VAULT, manifest};
+use crate::diagrams;
 use crate::error::{Error, Result};
 use crate::loose::Loose;
 use crate::slug::{slugify, windows_device};
@@ -70,10 +73,18 @@ pub(super) fn no_such(id: &str) -> Error {
 
 /// Whether `rel` is a skeleton page a setup may hold: `pages/<name>.md`.
 pub(super) fn page_ok(rel: &str) -> bool {
-    let Some(name) = rel.strip_prefix("pages/") else {
+    file_ok(rel, "pages", ".md")
+}
+
+/// Whether `rel` is `<folder>/<name><ext>` with one plain file name.
+pub(super) fn file_ok(rel: &str, folder: &str, ext: &str) -> bool {
+    let Some(name) = rel
+        .strip_prefix(folder)
+        .and_then(|rest| rest.strip_prefix('/'))
+    else {
         return false;
     };
-    let Some(stem) = name.strip_suffix(".md") else {
+    let Some(stem) = name.strip_suffix(ext) else {
         return false;
     };
     !stem.is_empty()
@@ -97,6 +108,8 @@ pub(super) struct Saved {
     pub manifest: Manifest,
     /// The pages it names, those it may hold only.
     pub pages: Vec<String>,
+    /// Its whiteboards, decks and diagrams (`boards/<name>.canvas`…).
+    pub things: Vec<String>,
     pub tags: Vec<String>,
     /// The first entry (a page, a tag or the home) it may not name.
     pub refused: Option<String>,
@@ -129,6 +142,28 @@ fn entries(value: Option<&Value>, refused: &mut Option<String>) -> Vec<String> {
     out
 }
 
+/// The files a list names, those `ok` lets through.
+fn files_named(
+    value: Option<&Value>,
+    refused: &mut Option<String>,
+    ok: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for rel in entries(value, refused) {
+        if out.contains(&rel) {
+            continue;
+        }
+        // Two names a disk that ignores case reads as one file are refused:
+        // the second would be taken for the first.
+        if ok(&rel) && !out.iter().any(|p| p.to_lowercase() == rel.to_lowercase()) {
+            out.push(rel);
+        } else {
+            refused.get_or_insert(rel);
+        }
+    }
+    out
+}
+
 /// Reads the manifest text of the saved setup `slug`.
 pub(super) fn parse(slug: &str, yaml: &str) -> Result<Saved> {
     let Loose(value) = serde_saphyr::from_str::<Loose>(yaml).map_err(|_| {
@@ -142,22 +177,11 @@ pub(super) fn parse(slug: &str, yaml: &str) -> Result<Saved> {
         )));
     };
     let mut refused = None;
-    let mut pages = Vec::new();
-    for rel in entries(map.get("pages"), &mut refused) {
-        if page_ok(&rel) {
-            if pages.contains(&rel) {
-                continue;
-            }
-            // Two names a disk that ignores case reads as one file are refused:
-            // the second would be taken for the first.
-            if pages.iter().any(|p| p.to_lowercase() == rel.to_lowercase()) {
-                refused.get_or_insert(rel);
-            } else {
-                pages.push(rel);
-            }
-        } else {
-            refused.get_or_insert(rel);
-        }
+    let pages = files_named(map.get("pages"), &mut refused, page_ok);
+    let mut things = Vec::new();
+    for kind in &KINDS {
+        let ok = |rel: &str| file_ok(rel, kind.folder, kind.ext);
+        things.extend(files_named(map.get(kind.folder), &mut refused, ok));
     }
     let mut tags = Vec::new();
     for name in entries(map.get("tags"), &mut refused) {
@@ -186,6 +210,7 @@ pub(super) fn parse(slug: &str, yaml: &str) -> Result<Saved> {
             props,
         },
         pages,
+        things,
         tags,
         refused,
     })
@@ -210,7 +235,7 @@ fn manifest_text(vault: &Vault, slug: &str) -> Result<Option<String>> {
 }
 
 /// A file of a saved setup, read with the size limit.
-fn read_file(vault: &Vault, slug: &str, rel: &str, exts: &[&str]) -> Result<String> {
+fn read_file(vault: &Vault, slug: &str, rel: &str, exts: &[&str], most: usize) -> Result<String> {
     let path = format!("{DIR}/{slug}/{rel}");
     let file = vault.file_of(&path, exts)?;
     let meta = fs::symlink_metadata(&file).map_err(|_| {
@@ -223,10 +248,10 @@ fn read_file(vault: &Vault, slug: &str, rel: &str, exts: &[&str]) -> Result<Stri
             "The setup “{slug}” lists {rel}, which is not a file"
         )));
     }
-    if meta.len() as usize > MAX_FILE_BYTES {
+    if meta.len() as usize > most {
         return Err(Error::Invalid(format!(
             "{rel} in the setup “{slug}” is too large to use (at most {} KB)",
-            MAX_FILE_BYTES / 1024
+            most / 1024
         )));
     }
     fs::read_to_string(&file)
@@ -253,6 +278,55 @@ pub(super) fn load(vault: &Vault, id: &str) -> Result<Loaded> {
     })
 }
 
+/// Adds the setup's whiteboards, decks and diagrams to `files`, each checked to be one.
+fn things_of(
+    vault: &Vault,
+    slug: &str,
+    things: &[String],
+    files: &mut Vec<(String, String)>,
+) -> Result<()> {
+    if things.len() > MAX_THINGS {
+        return Err(Error::Invalid(format!(
+            "The setup “{slug}” names more than {MAX_THINGS} whiteboards, decks and diagrams"
+        )));
+    }
+    let mut total = 0;
+    let mut add = |rel: String| -> Result<()> {
+        let raw = read_file(
+            vault,
+            slug,
+            &format!("{rel}{HELD}"),
+            &[HELD],
+            MAX_THING_BYTES,
+        )?;
+        if !readable(&rel, &raw) {
+            return Err(Error::Invalid(format!(
+                "{rel} in the setup “{slug}” cannot be read"
+            )));
+        }
+        total += raw.len();
+        files.push((rel, raw));
+        Ok(())
+    };
+    for rel in things {
+        add(rel.clone())?;
+        // A diagram's picture is not named: it comes along when it is there.
+        if rel.ends_with(diagrams::EXT) {
+            let picture = diagrams::sidecar_of(rel);
+            let held = vault.file_of(&format!("{DIR}/{slug}/{picture}{HELD}"), &[HELD]);
+            if held.is_ok_and(|file| file.is_file()) {
+                add(picture)?;
+            }
+        }
+    }
+    if total > MAX_THINGS_BYTES {
+        return Err(Error::Invalid(format!(
+            "The setup “{slug}” is too large to use"
+        )));
+    }
+    Ok(())
+}
+
 fn load_saved(vault: &Vault, slug: &str, id: &str) -> Result<Loaded> {
     let yaml = manifest_text(vault, slug)?.ok_or_else(|| no_such(id))?;
     let saved = parse(slug, &yaml)?;
@@ -269,13 +343,13 @@ fn load_saved(vault: &Vault, slug: &str, id: &str) -> Result<Loaded> {
     let mut files = Vec::new();
     let mut total = 0;
     for rel in &saved.pages {
-        let raw = read_file(vault, slug, rel, &[".md"])?;
+        let raw = read_file(vault, slug, rel, &[".md"], MAX_FILE_BYTES)?;
         total += raw.len();
         files.push((rel.clone(), raw));
     }
     for name in &saved.tags {
         let rel = format!("{VAULT}tags/{name}.yaml");
-        let raw = read_file(vault, slug, &rel, &[".yaml"])?;
+        let raw = read_file(vault, slug, &rel, &[".yaml"], MAX_FILE_BYTES)?;
         // The file is named for the tag it makes; a schema that says it is
         // another tag would take that tag's name once applied.
         let declared = serde_saphyr::from_str::<crate::loose::Loose>(&raw)
@@ -297,6 +371,7 @@ fn load_saved(vault: &Vault, slug: &str, id: &str) -> Result<Loaded> {
         total += raw.len();
         files.push((rel, raw));
     }
+    things_of(vault, slug, &saved.things, &mut files)?;
     if total > MAX_TOTAL_BYTES {
         return Err(Error::Invalid(format!(
             "The setup “{slug}” is too large to use"
@@ -321,9 +396,10 @@ fn info_of(slug: &str, saved: Saved) -> SetupInfo {
         name: saved.manifest.name,
         summary: saved.manifest.summary,
         files: {
-            let mut pages = saved.pages;
-            pages.sort();
-            pages
+            let mut files = saved.pages;
+            files.extend(saved.things);
+            files.sort();
+            files
         },
         tags: {
             let mut tags = saved.tags;

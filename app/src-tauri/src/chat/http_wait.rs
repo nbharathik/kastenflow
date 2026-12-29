@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use super::errors::{FailKind, StreamError};
 use super::http::{IDLE, Kind};
-use super::model::{Failure, Reply};
-use super::sse::SseEvent;
+use super::local::ollama;
+use super::model::{Failure, Reply, Used};
+use super::sse::{SseEvent, SseParser};
 use super::{anthropic, openai, responses};
 
 /// How often a wait looks at the stop flag.
@@ -19,6 +20,8 @@ pub(super) enum Decoder {
     Anthropic(anthropic::Stream),
     OpenAi(openai::Stream),
     Responses(responses::Stream),
+    /// Ollama's own chat.
+    Ollama(ollama::Stream),
 }
 
 impl Decoder {
@@ -35,6 +38,7 @@ impl Decoder {
             Decoder::Anthropic(s) => s.event(event),
             Decoder::OpenAi(s) => s.event(event),
             Decoder::Responses(s) => s.event(event),
+            Decoder::Ollama(s) => s.event(event),
         }
     }
 
@@ -43,6 +47,7 @@ impl Decoder {
             Decoder::Anthropic(s) => s.ended(),
             Decoder::OpenAi(s) => s.ended(),
             Decoder::Responses(s) => s.ended(),
+            Decoder::Ollama(s) => s.ended(),
         }
     }
 
@@ -54,6 +59,7 @@ impl Decoder {
             Decoder::Anthropic(s) => s.call_done(),
             Decoder::OpenAi(s) => s.call_done(),
             Decoder::Responses(s) => s.call_done(),
+            Decoder::Ollama(s) => s.call_done(),
         }
     }
 
@@ -63,6 +69,17 @@ impl Decoder {
             Decoder::Anthropic(s) => s.error(),
             Decoder::OpenAi(s) => s.error(),
             Decoder::Responses(s) => s.error(),
+            Decoder::Ollama(s) => s.error(),
+        }
+    }
+
+    /// What the request took, if the provider said.
+    pub(super) fn used(&self) -> Option<Used> {
+        match self {
+            Decoder::Anthropic(s) => s.used(),
+            Decoder::OpenAi(s) => s.used(),
+            Decoder::Responses(s) => s.used(),
+            Decoder::Ollama(s) => s.used(),
         }
     }
 
@@ -71,6 +88,7 @@ impl Decoder {
             Decoder::Anthropic(s) => s.complete(),
             Decoder::OpenAi(s) => s.complete(),
             Decoder::Responses(s) => s.complete(),
+            Decoder::Ollama(s) => s.complete(),
         }
     }
 
@@ -79,6 +97,7 @@ impl Decoder {
             Decoder::Anthropic(s) => s.reply(cancelled),
             Decoder::OpenAi(s) => s.reply(cancelled),
             Decoder::Responses(s) => s.reply(cancelled),
+            Decoder::Ollama(s) => s.reply(cancelled),
         }
     }
 
@@ -87,8 +106,39 @@ impl Decoder {
         let partial = self.reply(true);
         Failure {
             message,
+            detail: None,
             partial: (!partial.text.trim().is_empty()).then_some(partial),
             kind,
+        }
+    }
+}
+
+/// What cuts the bytes of an answer into its events.
+pub(super) enum Pieces {
+    Events(SseParser),
+    /// Ollama's own chat: a JSON object to a line.
+    Lines(ollama::Lines),
+}
+
+impl Pieces {
+    pub(super) fn push(&mut self, bytes: &[u8]) -> Vec<SseEvent> {
+        match self {
+            Pieces::Events(p) => p.push(bytes),
+            Pieces::Lines(p) => p.push(bytes),
+        }
+    }
+
+    pub(super) fn finish(&mut self) -> Vec<SseEvent> {
+        match self {
+            Pieces::Events(p) => p.finish(),
+            Pieces::Lines(p) => p.finish(),
+        }
+    }
+
+    pub(super) fn overflowed(&self) -> bool {
+        match self {
+            Pieces::Events(p) => p.overflowed(),
+            Pieces::Lines(p) => p.overflowed(),
         }
     }
 }

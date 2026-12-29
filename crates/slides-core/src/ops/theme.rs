@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use super::layouts::free_name;
 use super::util::merge_patch;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
@@ -39,7 +40,7 @@ impl Op for SetTitle {
 
 op_types! {
     pub struct ApplyTheme {
-        /// A built-in theme: `Light`, `Dark`, `Serif`, `Lecture`, `Minimal`, `Bold`, `Modern`, `Academic`, `Pitch`, `Dark Studio` or `Warm Paper`.
+        /// A built-in theme: `Light`, `Classic`, `Warm Paper`, `Academic`, `Lecture`, `Modern`, `Minimal`, `Bold` or `Report`, or the dark version of one (`Dark`, `Classic Dark` and so on).
         pub name: String,
     }
 }
@@ -78,10 +79,17 @@ pub(super) fn set_logo(theme: &mut Theme, src: &str, size: &Size) {
 impl Op for ApplyTheme {
     type Output = ();
     const NAME: &'static str = "apply_theme";
-    const ABOUT: &'static str = "Switch the deck to a built-in theme (Light, Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio, Warm Paper). Slides keep their layouts and content and take the new colours, fonts and slot positions, fitted to the deck's page size; a logo set on the old theme carries over, and so do the layouts someone made (they go after the theme's own).";
+    const ABOUT: &'static str = "Switch the deck to a built-in theme (Light, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold, Report; most have a dark version: Dark, Classic Dark, Warm Paper Dark ...). Slides keep their layouts and content and take the new colours, fonts and slot positions, fitted to the deck's page size; a logo set on the old theme carries over, and so do the layouts someone made (they go after the theme's own).";
 
-    fn scope(&self, _: &Deck) -> Scope {
+    fn scope(&self, deck: &Deck) -> Scope {
+        let renamed = own_with_a_name_taken_since(&deck.theme);
         Scope {
+            slides: deck
+                .slides
+                .iter()
+                .filter(|s| renamed.contains(&s.layout))
+                .map(|s| s.id.clone())
+                .collect(),
             theme: true,
             ..Scope::default()
         }
@@ -105,19 +113,61 @@ impl Op for ApplyTheme {
         if let Some(logo) = logo_of(&cx.deck.theme) {
             set_logo(&mut theme, &logo, &cx.deck.size);
         }
-        keep_own_layouts(&cx.deck.theme, &mut theme);
+        step_aside(cx.deck, &theme);
+        keep_own_layouts(cx.deck, &mut theme);
         cx.deck.theme = theme;
         Ok(())
+    }
+}
+
+/// The names of layouts a person made in a theme of an earlier version that the designs have a layout
+/// of their own for since: "Agenda" was free then.
+fn own_with_a_name_taken_since(theme: &Theme) -> Vec<String> {
+    let twelve = catalog::earlier::light();
+    let since =
+        |name: &str| catalog::BUILT_IN_LAYOUTS.contains(&name) && twelve.layout(name).is_none();
+    if theme.is_calm() {
+        return Vec::new();
+    }
+    theme
+        .layouts
+        .iter()
+        .filter(|l| since(&l.name))
+        .map(|l| l.name.clone())
+        .collect()
+}
+
+/// Gives those layouts a free name, on the slides that use them too, so that the layout of the same
+/// name in the theme that comes does not take their place.
+pub(super) fn step_aside(deck: &mut Deck, new: &Theme) {
+    let taken = own_with_a_name_taken_since(&deck.theme);
+    for name in taken.into_iter().filter(|n| new.layout(n).is_some()) {
+        let free = free_name(&deck.theme, &name);
+        for layout in deck.theme.layouts.iter_mut().filter(|l| l.name == name) {
+            layout.name.clone_from(&free);
+        }
+        for slide in deck.slides.iter_mut().filter(|s| s.layout == name) {
+            slide.layout.clone_from(&free);
+        }
+        if deck.theme.new_slide_layout.as_deref() == Some(&name) {
+            deck.theme.new_slide_layout = Some(free);
+        }
     }
 }
 
 /// The layouts of the theme being left that the new one does not have (the ones a person made, or
 /// came with the deck) go on after the new theme's own, with the text styles their slots need, so
 /// no slide loses its layout and nobody loses a layout they made. The layout new slides start
-/// from is kept.
-pub(super) fn keep_own_layouts(old: &Theme, new: &mut Theme) {
+/// from is kept. A layout every design has, which an earlier theme lacks, goes along only when a slide uses it.
+pub(super) fn keep_own_layouts(deck: &Deck, new: &mut Theme) {
+    let old = &deck.theme;
+    let idle = |name: &str| {
+        old.is_calm()
+            && catalog::BUILT_IN_LAYOUTS.contains(&name)
+            && deck.slides.iter().all(|s| s.layout != name)
+    };
     for layout in &old.layouts {
-        if new.layouts.iter().any(|l| l.name == layout.name) {
+        if new.layouts.iter().any(|l| l.name == layout.name) || idle(&layout.name) {
             continue;
         }
         new.layouts.push(layout.clone());

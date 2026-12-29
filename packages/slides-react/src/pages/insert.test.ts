@@ -133,6 +133,17 @@ describe("a link to a page", () => {
     expect(updatable(made)).toBe(false);
   });
 
+  it("has a box that a long name fits in", async () => {
+    const { session, plan } = await open();
+    const long = "What we learnt about reading rooms in the first winter of the hall";
+    const made = async (title: string) => session.elements.find([(await insertPage(session, { mode: "link", page: { ...plan, title }, section: "Risks" }))!])[0]!;
+    const short = await made("Plan");
+    const wide = await made(long);
+    expect(wide.w!).toBeGreaterThan(short.w!);
+    expect(wide.w!).toBeLessThan(session.deck.size.w);
+    expect(wide.h!).toBeGreaterThan(short.h!);
+  });
+
   it("can be a card that carries the link on the whole box", async () => {
     const { session, plan } = await open();
     const id = await insertPage(session, { mode: "link", page: plan, card: true });

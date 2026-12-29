@@ -19,7 +19,8 @@ interface Pointed {
 /** Controls that act in the presenter's view and reach the show on their own (a video's play button): not clicked a second time. */
 const OWN_CONTROLS = "video, audio, iframe, button, input, select, textarea";
 
-function placeOf(event: Pointed, slide: string, over: Element = event.currentTarget): LaserAt | null {
+/** The place of the pointer on a slide, as shares of its width and height; null for one that has no size. */
+export function placeOf(event: Pointed, slide: string, over: Element = event.currentTarget): LaserAt | null {
   const box = over.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return null;
   const within = (value: number) => Math.min(Math.max(value, 0), 1);
@@ -118,6 +119,9 @@ export function zoomShow(reveal: Element | null, element: string | null): void {
   const picture = reveal.querySelector<HTMLElement>(`.slides section.present [data-el="${CSS.escape(element)}"] img.ks-image-pic`);
   picture?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 }
+
+/** The element id of the picture the show has up large, or null. */
+export const zoomedOn = (reveal: Element | null): string | null => (reveal ? (hostOf(reveal).querySelector<HTMLElement>(".ks-show-lightbox")?.dataset.picture ?? null) : null);
 
 /** Tells `told` each time the show shows a picture large or puts it away. Returns how to stop. */
 export function watchZoom(reveal: Element | null, told: (element: string | null) => void): () => void {

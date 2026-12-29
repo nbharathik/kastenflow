@@ -5,7 +5,7 @@
 import type { Ctx } from "@milkdown/kit/ctx";
 import { $ctx } from "@milkdown/kit/utils";
 
-import type { TagViewKind } from "../../../lib/vault/types";
+import type { BlockLines, TagViewKind } from "../../../lib/vault/types";
 import type { DatabasePlan, TableSpot } from "./tables/database";
 
 export interface PageLink {
@@ -21,7 +21,7 @@ export interface PageLink {
  * right, the side stack, or a peek (as chosen, at the side or in the
  * centre). The editor asks for the first five, from the click's keys; a page
  * shown in a peek or a quick-glance card sends a plain click on. */
-export type LinkHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type LinkHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
 /** The way a click on a link asks to open it: Ctrl or Cmd for a tab, with Alt
  * for the pane to the right, Shift for the side stack, Alt for a split; the
@@ -37,6 +37,14 @@ export function linkHowOf(event: { button?: number; ctrlKey?: boolean; metaKey?:
 
 /** Where a link goes: a page, pages to choose from, or none. */
 export type LinkFound = { page: PageLink } | { choices: PageLink[] } | null;
+
+/** The slide of a deck that a page shows first (`![[talk.deck#slide]]`), by its id. */
+export interface DeckSlide {
+  /** The first one of the deck when null. */
+  id: string | null;
+  /** Writes another into the page, or none; false when the page cannot be written in. */
+  choose(id: string | null): boolean;
+}
 
 export interface LinkProvider {
   /** Every page a link can point at, in the order the menu offers them. */
@@ -54,11 +62,17 @@ export interface LinkProvider {
   /** The headings of `page`, for `[[Title#`: null while they are read,
    * and `then` is called once they are. */
   headings?(page: PageLink, then: () => void): readonly string[] | null;
+  /** The blocks of `page`, for `[[Title#^`: "own" for the page being written, null while they are read, and `then` is called once they are. */
+  blocks?(page: PageLink, then: () => void): PageBlockList | "own" | null;
+  /** Gives the block on `line` of a saved page a name and resolves to it; null when that was refused, which the host says. */
+  nameBlock?(page: PageLink, base: string, line: number): Promise<string | null>;
+  /** The first words of the block called `name` on the page `target` names, when they are known already; nothing is read for them. */
+  blockWords?(target: string, name: string): string | null;
+  /** Copies a link to the block of this page called `name`. */
+  copyBlock?(name: string): void;
   /** Creates a page called `title`, and opens it when `open` is set;
    * resolves to the page, or null when it was not made. */
   create?(title: string, open?: boolean): Promise<PageLink | null> | void;
-  /** The start of a page, for the card shown while hovering a link. */
-  preview?(target: string): Promise<PagePreview | null>;
   /** Copies a `kasten:` link to a heading of this page, the `nth` one with
    * that text (from 1), for "Copy link to this location". */
   copyLocation?(heading: { text: string; nth: number }): void;
@@ -88,7 +102,7 @@ export interface LinkProvider {
   createDeck?(title: string): Promise<string | null>;
   /** Draws the deck at `path` into `host`, slide by slide, and returns how
    * to take it away again. */
-  mountDeck?(host: HTMLElement, path: string): () => void;
+  mountDeck?(host: HTMLElement, path: string, slide?: DeckSlide): () => void;
   /** Opens the deck at `path`. */
   openDeck?(path: string, how?: LinkHow): void;
   /** Diagrams a page can show (`![[Flow.drawio]]`), newest first. */
@@ -100,8 +114,28 @@ export interface LinkProvider {
   mountDiagram?(host: HTMLElement, path: string): () => void;
   /** Opens the diagram at `path` in a tab (or as `how` says). */
   openDiagram?(path: string, how?: LinkHow): void;
+  /** Draws the animation at `path` into `host`, alive, with its small bar; returns how to take it away. */
+  mountAnimation?(host: HTMLElement, path: string, how?: AnimationMount): () => void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
+  /** Why no smart page can be made on this page now, with what turns them on; null when they are on. */
+  smartOff?(): SmartOff | null;
+  /** The starters and the person's own templates for a new smart page: those known now, and `then` is called once there are more. */
+  smartStarters?(then: () => void): readonly SmartStarter[];
+  /** The smart pages of the vault, the last changed first, read as `smartStarters` is. */
+  smartPages?(then: () => void): readonly SmartPageLink[];
+  /** Makes a smart page from the starter with this id beside this page (in its project); null when it was refused, which has been said. */
+  createSmart?(starter: string): Promise<SmartEmbed | null>;
+  /** Opens the gallery of blocks for a spot in this page; `closed` is called as it closes, before a pick is placed. */
+  blockGallery?(spot: BlockSpot, closed: () => void): void;
+  /** Starts a chat that makes a smart page of what this page is about. */
+  askSmart?(): void;
+  /** Draws a widget of the page into `host`, live; without it the editor shows its text. */
+  mountWidget?(host: HTMLElement, spec: WidgetSpec): MountedWidget;
+  /** Whether a model can be asked for a block here ("/ask for a block"). */
+  canAskForBlock?(): boolean;
+  /** Draws the box that asks a model for a block into `host`; returns how to take it away. */
+  mountAskBlock?(host: HTMLElement, spec: AskBlockSpec): () => void;
   /** Shows the Open menu at a right-click on a link to the vault file at
    * `path`; true when it did (it has taken the click, so the browser's own
    * menu stays away). */
@@ -109,6 +143,8 @@ export interface LinkProvider {
   /** The title of the web page at `url`, read when a pasted link is turned
    * into a bookmark or a mention; null when it could not be read. */
   webTitle?(url: string): Promise<string | null>;
+  /** What a `kasten:` address pasted into the page reads as: the name of the place it goes to. Null when it goes nowhere. */
+  placeName?(href: string): string | null;
   /** The people the `@` menu lists first: pages tagged `person` or `people`. */
   people?(): PageLink[];
   /** The day weeks start on, for `@next week`: 1 Monday, 0 Sunday, 6 Saturday. */
@@ -126,6 +162,16 @@ export interface LinkProvider {
   /** The name of `tag`'s first view of kind `view`, one added when it has
    * none; null when that was refused. */
   viewOf?(tag: string, view: TagViewKind): Promise<string | null>;
+  /** Draws a view of picked pages (a list of links in the page, as `api` has it) into `host`, live, and returns how to take it away. */
+  mountPagesView?(host: HTMLElement, api: PagesViewApi): () => void;
+  /** The views of the project this page is in; none for a page in no project. */
+  projectViews?(): ProjectViewLink[];
+  /** Draws the view called `name` into `host`, live, of the project that the link target `project` means ("" for the page's own); returns how to take it away. */
+  mountProjectView?(host: HTMLElement, project: string, name: string): () => void;
+  /** Opens that view in its project. */
+  openProjectView?(project: string, name: string, how?: LinkHow): void;
+  /** Columns were made in this page: the page may offer them more room. */
+  madeColumns?(): void;
   /** Copies `text` to the clipboard and tells the person `done` ("Copied the table as CSV"). */
   copyText?(text: string, done: string): void;
   /** Turns a table into a tag database: the tag with its properties, a note per
@@ -136,6 +182,98 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+  /** Moves blocks of this page to a new page (`new`) or to one the person chooses, with a link in their place: one commit that one Undo
+   * takes back. The host does it all, as for a table: it saves what was typed, has the core write both pages, shows the saved page again
+   * and says what was done or why not. Without it the block menu offers nothing. */
+  moveBlocks?(blocks: PickedBlocks, to: "new" | "choose"): Promise<void> | void;
+}
+
+/** A block a link can go to. */
+export interface BlockChoice {
+  /** The line it starts on in the page's body, from 0. */
+  line: number;
+  name: string | null;
+  words: string;
+}
+
+export interface PageBlockList {
+  /** The version of the page they were read in. */
+  base: string;
+  blocks: readonly BlockChoice[];
+}
+
+/** Blocks picked in the editor, to be moved. */
+export interface PickedBlocks {
+  /** What a new page of them is called. */
+  title: string;
+  count: number;
+  /** The lines they stand on in `body`, the page as saved, or the sentence saying why they cannot be told. */
+  lines(body: string): { lines: BlockLines } | { error: string };
+}
+
+/** A view of picked pages in the page, for what draws it: its text (features/pages-view/form.ts) and how to change it. */
+export interface PagesViewApi {
+  /** The block's text now. */
+  source(): string;
+  /** Calls `listener` whenever the text changes, by whatever changed it. */
+  subscribe(listener: () => void): () => void;
+  /** Whether the page can be written in now. */
+  editable(): boolean;
+  /** False once the page was closed or drawn anew: this block is gone then. */
+  open(): boolean;
+  /** Changes the text as one step of the page's undo; false when the page cannot be written in, or the block is gone. */
+  change(edit: (source: string) => string): boolean;
+  /** Just made by hand and still empty: it asks which pages go in. */
+  fresh: boolean;
+}
+
+/** A view of a project a page can show (`![[Trip#view:Board]]`), as the slash menu offers it. */
+export interface ProjectViewLink {
+  /** The inside of the link to it from this page. */
+  value: string;
+  label: string;
+  icon: string;
+  description: string;
+  keywords: string[];
+}
+
+/** What a widget opens with: its settings, the box to change it by asking, or its lines as text. */
+export type WidgetOpen = "settings" | "ask" | "text";
+
+/** A widget of the page, as its block has it now, and how it is changed. */
+export interface WidgetSpec {
+  /** The block's lines. */
+  source: string;
+  editable: boolean;
+  /** The page whose widget it is, when that is another than the editor's (a page shown inside this one). */
+  path?: string;
+  /** Set once, when something is to open. */
+  open?: WidgetOpen;
+  /** The page's Markdown as it is now. */
+  body(): string;
+  /** Writes the block's new lines; `gather` joins quick changes into one step for Undo. */
+  write(source: string, gather?: boolean): void;
+  /** Takes the block out of the page. */
+  remove(): void;
+  /** Gives the keys back to the page, with the block picked. */
+  leave(): void;
+}
+
+/** The place a block is asked for in, and what becomes of it. */
+export interface AskBlockSpec {
+  /** The page's words before and after the caret. */
+  before: string;
+  after: string;
+  body(): string;
+  /** Puts the block's lines in the page, at the caret. */
+  take(source: string): void;
+  close(): void;
+}
+
+export interface MountedWidget {
+  /** Shows the widget as it is now. */
+  show(spec: WidgetSpec): void;
+  unmount(): void;
 }
 
 export interface DatabaseLink {
@@ -257,9 +395,58 @@ export function isFileTarget(target: string): boolean {
   return extension !== undefined && FILE_EXTENSIONS.has(extension.toLowerCase());
 }
 
+/** What the place an animation stands in can do with it; an embed of another page gives none of it. */
+export interface AnimationMount {
+  /** Rows for the menu of its bar, such as its caption. */
+  actions?: { label: string; onSelect(): void }[];
+  /** Takes it out of the page; its file stays. */
+  onRemove?(): void;
+  /** Escape was pressed in the living picture: the page has the keys again. */
+  onLeave?(): void;
+}
+
 export interface EmbedSource {
   stamp: string;
   load(): Promise<EmbeddedPage>;
+}
+
+/** Smart pages are off here: one sentence, what the button says, and what turns them on (false when that did not work, which has been said). */
+export interface SmartOff {
+  text: string;
+  label: string;
+  open(): Promise<boolean>;
+}
+
+export interface SmartStarter {
+  id: string;
+  name: string;
+  summary: string;
+  /** The name of one of the app's icons. */
+  icon: string;
+  /** More words that find it. */
+  words: string;
+}
+
+export interface SmartPageLink {
+  /** What stands in its embed, from this page. */
+  embed: string;
+  title: string;
+  /** Where it lives, such as its project. */
+  hint?: string;
+}
+
+/** Something just made to be shown in the page. */
+export interface SmartEmbed {
+  /** What stands between `![[` and `]]`. */
+  embed: string;
+  /** Told once it stands in the page, with how to take it out again (false when this editor has gone); null when there was no place left for it. */
+  placed(takeOut: (() => boolean) | null): void;
+}
+
+/** A spot in the page that a pick of the gallery goes to. */
+export interface BlockSpot {
+  insert(embed: string): void;
+  insertMade(made: Promise<SmartEmbed | null>, waiting: string): void;
 }
 
 /** A smart page shown as a block: its path and id, and the view asked for. */
@@ -272,6 +459,8 @@ export interface SmartBlockSpec {
 }
 
 export interface EmbeddedPage {
+  /** Its vault path, for the widgets in it. */
+  path?: string;
   title: string;
   icon?: string;
   /** Set when the page is a smart page: it is drawn as its live view, not as its Markdown. */
@@ -280,13 +469,8 @@ export interface EmbeddedPage {
   markdown: string;
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
-}
-
-export interface PagePreview {
-  title: string;
-  icon?: string;
-  /** A few lines of the page as plain text. */
-  text: string;
+  /** The vault path of a file the page links to; null for the web. */
+  fileOf?(src: string): string | null;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };
@@ -312,7 +496,8 @@ export interface WikiTarget {
 /** Splits `Title#Heading|alias` into its parts. */
 export function parseWikiTarget(value: string): WikiTarget {
   const bar = value.indexOf("|");
-  const target = bar < 0 ? value : value.slice(0, bar);
+  // In a table the bar before the alias is written `\|`.
+  const target = bar < 0 ? value : value.slice(0, bar).replace(/\\$/, "");
   const alias = bar < 0 ? "" : value.slice(bar + 1);
   const hash = target.indexOf("#");
   return {

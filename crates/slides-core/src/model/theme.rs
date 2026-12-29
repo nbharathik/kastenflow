@@ -74,6 +74,30 @@ model! {
         pub space_before: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub space_after: Option<f64>,
+        /// How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It
+        /// says something only of a style that is `bold`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub weight: Option<f64>,
+        /// Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tracking: Option<f64>,
+        /// The sizes, in points, of the levels below the first; a level past the end takes the last. Every
+        /// level is as large as the first when there are none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub levels: Vec<f64>,
+        /// The smallest size, in points, that "shrink text on overflow" sets words of this style to. It
+        /// goes there a step at a time. Half the size when absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub min_size: Option<f64>,
+        /// The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub bullet_size: Option<f64>,
+        /// The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub bullet_color: Option<String>,
+        /// Figures of one width, so numbers under each other line up.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub tabular: bool,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -164,6 +188,11 @@ model! {
         /// blank layout when absent or when the deck has no layout of that name.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub new_slide_layout: Option<String>,
+        /// How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one
+        /// accent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from
+        /// before there was a choice, whose parts keep the look they had.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub parts: Option<String>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -190,7 +219,89 @@ impl Colors {
     }
 }
 
+/// The value of [`Theme::parts`] that asks for the calm look.
+pub const CALM: &str = "calm";
+
+/// The step, in points, by which "shrink text on overflow" goes down to a style's smallest size.
+const SHRINK_STEP: f64 = 2.0;
+
+impl TextStyle {
+    /// A style of a size, a colour and a font, with nothing else set.
+    pub fn new(size: f64, color: &str, font: &str) -> TextStyle {
+        TextStyle {
+            size,
+            color: color.to_owned(),
+            font: font.to_owned(),
+            bold: false,
+            italic: false,
+            align: None,
+            line_spacing: None,
+            space_before: None,
+            space_after: None,
+            weight: None,
+            tracking: None,
+            levels: Vec::new(),
+            min_size: None,
+            bullet_size: None,
+            bullet_color: None,
+            tabular: false,
+            extra: Extra::new(),
+        }
+    }
+
+    /// The size of words at a list level, in points.
+    pub fn size_at(&self, level: usize) -> f64 {
+        level
+            .checked_sub(1)
+            .and_then(|below| self.levels.get(below).or(self.levels.last()))
+            .copied()
+            .filter(|size| size.is_finite() && *size > 0.0)
+            .unwrap_or(self.size)
+    }
+
+    /// The scales "shrink text on overflow" may set words of this style at, the largest first, when the
+    /// style names a smallest size: whole steps down to it, so slides of a deck end up in a few sizes
+    /// and not in a different one each.
+    pub fn shrink_steps(&self) -> Option<Vec<f64>> {
+        let least = self
+            .min_size
+            .filter(|size| *size > 0.0 && *size <= self.size)?;
+        let mut steps = Vec::new();
+        let mut size = self.size;
+        while size > least + 1e-6 {
+            steps.push(size / self.size);
+            size -= SHRINK_STEP;
+        }
+        steps.push(least / self.size);
+        Some(steps)
+    }
+}
+
 impl Theme {
+    /// Whether the parts of a slide are drawn calm: see [`Theme::parts`].
+    pub fn is_calm(&self) -> bool {
+        self.parts.as_deref() == Some(CALM)
+    }
+
+    /// The text style the cells of a table are set in: a calm theme has one of its own.
+    pub fn cell_style(&self) -> &'static str {
+        if self.is_calm() && self.text_styles.contains_key("table") {
+            "table"
+        } else {
+            "body"
+        }
+    }
+
+    /// Where the words of a cell that does not say stand in it: a calm theme sets them on its middle, so
+    /// a tall row has as much room over a line as under it.
+    pub fn cell_valign(&self) -> VAlign {
+        if self.is_calm() {
+            VAlign::Middle
+        } else {
+            VAlign::Top
+        }
+    }
+
     pub fn layout(&self, name: &str) -> Option<&Layout> {
         self.layouts.iter().find(|l| l.name == name)
     }

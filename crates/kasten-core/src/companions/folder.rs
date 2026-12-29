@@ -36,9 +36,8 @@ pub fn page_of_member(path: &str) -> Option<String> {
         part.len() > FOLDER_SUFFIX.len() && part.to_ascii_lowercase().ends_with(FOLDER_SUFFIX)
     })?;
     let folder = parts[..=end].join("/");
-    Some(format!(
-        "{}.md",
-        &folder[..folder.len() - FOLDER_SUFFIX.len()]
+    Some(crate::note_name::note_of_companion(
+        &folder[..folder.len() - FOLDER_SUFFIX.len()],
     ))
 }
 
@@ -55,9 +54,12 @@ pub(crate) fn existing_dir(vault: &Vault, note: &str) -> Option<String> {
 /// Whether anything stands at the folder name of the page at `note` (a stray
 /// folder a deleted page left, or a link): such a name is not given to a page.
 pub(crate) fn dir_taken(vault: &Vault, note: &str) -> bool {
-    vault
-        .path_of(note)
-        .is_ok_and(|page| fs::symlink_metadata(page.with_extension("smart")).is_ok())
+    vault.path_of(note).is_ok()
+        && dir_of(note).is_some_and(|dir| {
+            vault
+                .tracked_file(&dir)
+                .is_ok_and(|dir| fs::symlink_metadata(dir).is_ok())
+        })
 }
 
 /// Every file in the folder `dir` (a vault path), sorted. Links are not

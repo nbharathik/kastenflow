@@ -8,7 +8,7 @@ import type { Deck } from "@kasten-slides/wasm";
 import type { DeckFile, VaultClient } from "../../../lib/vault/types";
 import type { Agent } from "../../workspace/preview/agent-sessions";
 import type { ChatEvent, ContextChip } from "../types";
-import { change, check, plan, read } from "./deck-edit";
+import { change, check, plan, read, redesign } from "./deck-edit";
 
 /** The slide the person is looking at, and the elements selected on it. */
 export interface SlideAsk {
@@ -49,6 +49,8 @@ const INTRO =
 
 const REMOVAL = /\b(?:remove|delete|drop|cut)\b[^.?!]*\bslides?\b/i;
 const CHECK = /\b(?:lint|check)\b/i;
+/** What the editor's "Improve the design" tasks ask. */
+const DESIGN = /\bimprove the design of (this deck)?/i;
 const DIAGRAM = /\bdiagram\b/i;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -80,6 +82,9 @@ export async function playDeck(turn: DeckTurn): Promise<boolean> {
     return stream("\n\nThat slide is not in the deck any more, so there is nothing to change.");
   }
   say({ kind: "toolResult", result: { id: read1, ok: true, summary: `Read slide ${made.number} of ${named(deck.title)}`, paths: [] } });
+
+  const design = DESIGN.exec(turn.text);
+  if (design) return designing(turn, file.text, deck, design[1] ? deck.slides.map((s) => s.id) : [ask.slide]);
 
   // "All the other slides": every slide but the one being talked about.
   if (REMOVAL.test(turn.text)) return removal(turn, deck.title, deck.slides.filter((s) => s.id !== ask.slide).map((s) => s.id));
@@ -114,6 +119,27 @@ export async function playDeck(turn: DeckTurn): Promise<boolean> {
   }
   const after = `\n\nI shortened ${count(made.lines, "line")} on slide ${made.number}. They carry a star until you accept them or change them yourself: right-click one to accept it, or use “Accept all” below. “Undo this chat's changes” takes it all back.`;
   return linting(turn, written, deck.title, after);
+}
+
+/** The slides laid out another way by the engine's own ideas, which move the words and never change them. */
+async function designing(turn: DeckTurn, text: string, deck: Deck, slides: string[]): Promise<boolean> {
+  const id = turn.id();
+  turn.say({ kind: "tool", tool: { id, name: "update_elements", input: { deck: turn.ask.deck, operations: slides.map((slide) => ({ op: "rearrange_slide", input: { slide } })) } } });
+  await turn.pause();
+  try {
+    if (!turn.vault?.agentEditDeck) throw new Error("this preview keeps no agent versions of a deck");
+    const made = await redesign(text, slides, { by: turn.agent.client, session: turn.agent.session, at: Date.now() });
+    if (made.changed.length === 0) {
+      turn.say({ kind: "toolResult", result: { id, ok: true, summary: `Nothing to change in ${named(deck.title)}`, paths: [] } });
+      return turn.stream("\n\nThe slides stand as they should: I changed nothing.");
+    }
+    const saved = await turn.vault.agentEditDeck(turn.agent, turn.ask.deck, made.text, `edit ${deck.title} § update elements (rearrange slide)`);
+    turn.say({ kind: "toolResult", result: { id, ok: true, summary: `Changed ${named(deck.title)}`, paths: [turn.ask.deck] } });
+    return linting(turn, saved.text, deck.title, `\n\nI gave ${count(made.changed.length, "slide")} another look and changed no word. “Review” above shows each before and after.`);
+  } catch (err) {
+    turn.say({ kind: "toolResult", result: { id, ok: false, summary: `Could not change ${named(deck.title)}: ${message(err)}`, paths: [] } });
+    return turn.stream(`\n\nThe change was not made: ${message(err)}.`);
+  }
 }
 
 /** The deck checked, then what to say. */

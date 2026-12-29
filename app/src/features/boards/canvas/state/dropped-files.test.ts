@@ -13,7 +13,7 @@ async function setup() {
     [BOARD]: JSON.stringify({ nodes: [], edges: [] }),
   });
   const toast = vi.fn();
-  const deps: BoardDeps = { client: vault, notes: () => [], toast, open: vi.fn(), create: vi.fn(), trash: vi.fn(), enter: vi.fn() };
+  const deps: BoardDeps = { client: vault, notes: () => [], toast, open: vi.fn(), create: vi.fn(), trash: vi.fn(), enter: vi.fn(), title: () => "Main" };
   const board = new BoardController(BOARD, await vault.board(BOARD), deps);
   return { vault, board, toast };
 }
@@ -39,11 +39,21 @@ describe("files dropped on a board", () => {
     expect(board.store.getState().nodes.filter((n) => n.selected).map((n) => n.id)).toEqual(ids);
   });
 
+  it("shows the card a file has already, and says so", async () => {
+    const { board, toast } = await setup();
+    const picture = () => [file("Town map.png", "image/png")];
+    const [first] = await addFiles(board, picture(), { x: 0, y: 0 }, async () => null);
+    expect(await addFiles(board, picture(), { x: 900, y: 900 }, async () => null)).toEqual([first]);
+    expect(board.doc.nodes).toHaveLength(1);
+    expect(board.store.getState().reveal).toBe(first);
+    expect(toast).toHaveBeenCalledWith("This file is on this board already");
+  });
+
   it("leaves out a file the vault refuses, saying why", async () => {
     const { vault, board, toast } = await setup();
     const ids = await addFiles(board, [file("setup.exe", "application/octet-stream")], { x: 0, y: 0 }, async () => null);
     expect(ids).toEqual([]);
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/not files that run/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/not files that run/), "failed");
     expect((await vault.board(BOARD)).nodes).toEqual([]);
   });
 

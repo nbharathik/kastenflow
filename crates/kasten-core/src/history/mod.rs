@@ -3,44 +3,88 @@
 //! their session in trailers. History is only ever added to: nothing here
 //! amends, rebases, resets or force-pushes.
 
+mod adding;
+mod aside;
 mod auth;
+mod brought;
 mod bundle;
 mod changes;
+mod copying;
+mod damage;
 mod fetch;
 mod folder;
+mod git_settings;
+mod guarding;
+mod heal;
+mod held;
+mod kept_log;
 mod locks;
 mod log;
+mod log_walk;
+mod loose;
+mod made_here;
+mod mend;
 pub(crate) mod merging;
+mod moved;
 mod named;
+mod notes_changed;
+mod packing;
+mod plain;
 mod push;
 mod remote;
+mod renew;
 mod restage;
+mod shelter;
+mod span;
 mod start;
 mod trail;
+mod trust;
+mod twice;
+mod untrash;
+mod waiting;
+mod walk;
 mod worktree;
+mod writing_out;
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use git2::{Repository, RepositoryOpenFlags, Signature, StatusOptions};
+use git2::{Repository, RepositoryOpenFlags, Signature};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
+pub use adding::LeftOut;
 pub use auth::{GitToken, SignIn, choose, https_origin, redact, redacted};
+pub use brought::git_starts_nothing;
 pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_bundle};
 pub use changes::FileChange;
+pub(crate) use copying::is_copy;
 pub use fetch::clone_backup;
-pub(crate) use folder::local_only;
+pub(crate) use folder::{behind_link, cannot_be_here, in_git_folder, local_only};
 use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
+pub(crate) use mend::{Found, find};
+pub(crate) use moved::{MOVED_FROM, page_id};
 pub use named::{LABEL_MAX, clean_label};
+pub(crate) use notes_changed::{Edited, NoteChange, Reader};
+pub use packing::Packed;
+pub(crate) use plain::unreachable;
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
+pub use renew::HistorySource;
+pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
+pub(crate) use shelter::{bring_back, is_gone, take_the_place};
+pub(crate) use span::{LINK_FOLLOWING_OPS, SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
+pub use trust::{GitAsks, keep_trust_in, know_vaults};
+pub(crate) use trust::{clean, trust as trust_folder};
+pub(crate) use trust::{kept_here, key as vault_key};
 pub(crate) use worktree::blob_id;
 
 /// Who made a change.
@@ -85,6 +129,17 @@ impl From<git2::Error> for Error {
 pub struct History {
     repo: Mutex<Repository>,
     root: PathBuf,
+    /// The files no entry could take in, and why (history/adding.rs).
+    left_out: Mutex<BTreeMap<String, String>>,
+    /// What is damaged in it, or was (history/damage.rs).
+    damage: Mutex<damage::Damage>,
+    /// The last answers of `log` (history/kept_log.rs).
+    logs: Mutex<kept_log::KeptLogs>,
+    /// The last answers of `first_change`.
+    makings: Mutex<kept_log::KeptMakings>,
+    /// Where history goes on from while an agent is watched, as this program
+    /// knows it: the refs in the vault are in the agent's reach (history/guarding.rs).
+    mark: Mutex<Option<guarding::Mark>>,
 }
 
 impl std::fmt::Debug for History {
@@ -106,10 +161,19 @@ impl History {
         // Best effort: `dirty` leaves the local files out regardless.
         let _ = exclude_local(root);
         let _ = keep_line_endings(&repo);
-        Ok(Some(History {
+        Ok(Some(History::over(repo, root)))
+    }
+
+    fn over(repo: Repository, root: &Path) -> History {
+        History {
             repo: Mutex::new(repo),
             root: root.to_owned(),
-        }))
+            left_out: Mutex::default(),
+            damage: Mutex::default(),
+            logs: Mutex::default(),
+            makings: Mutex::default(),
+            mark: Mutex::default(),
+        }
     }
 
     pub(crate) fn repo(&self) -> MutexGuard<'_, Repository> {
@@ -123,14 +187,24 @@ impl History {
     /// an MCP server) would be missing from it, and the next `write_tree` would
     /// put the old files back. Reading again, unforced, takes only a file that
     /// changed.
+    ///
+    /// A vault can arrive without that file (a copy or a sync that left it
+    /// out). Git then reads an empty list, and the next commit would say that
+    /// every other file was deleted; the newest commit's own list stands in.
     pub(crate) fn fresh_index(repo: &Repository) -> Result<git2::Index> {
         let mut index = repo.index()?;
         index.read(false)?;
+        if !repo.path().join("index").exists()
+            && let Ok(newest) = repo.head().and_then(|head| head.peel_to_tree())
+        {
+            index.read_tree(&newest)?;
+        }
         Ok(index)
     }
 
     /// Commits the current state of `paths` (added, changed or gone).
-    /// Returns the new commit's id, or None when nothing changed.
+    /// Returns the new commit's id, or None when nothing changed. A file that
+    /// cannot be read is left out and named by `left_out`.
     pub fn commit(
         &self,
         paths: &[String],
@@ -150,8 +224,40 @@ impl History {
         op: &str,
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
+        self.commit_told(paths, &|_| message.to_owned(), actor, op, trailers)
+    }
+
+    /// `commit_with`, whose message is made from the paths that went in: a
+    /// file left out is in no entry, and is not named by one.
+    pub(crate) fn commit_told(
+        &self,
+        paths: &[String],
+        message: &dyn Fn(&[String]) -> String,
+        actor: &Actor,
+        op: &str,
+        trailers: &[(&str, String)],
+    ) -> Result<Option<String>> {
+        let was = RefCell::default();
+        self.mending(&was, paths, || {
+            self.commit_once(paths, message, actor, op, trailers, &was)
+        })
+    }
+
+    /// One try of `commit_told`. Notes in `was` what git's list had for the
+    /// paths, the first time.
+    fn commit_once(
+        &self,
+        paths: &[String],
+        message: &dyn Fn(&[String]) -> String,
+        actor: &Actor,
+        op: &str,
+        trailers: &[(&str, String)],
+        was: &RefCell<Vec<heal::Before>>,
+    ) -> Result<Option<String>> {
         self.clear_stale_locks();
+        self.guard_mend()?;
         let _writing = Writing::start(&self.root);
+        let asked = paths;
         // Files too big for GitHub stay out; the list of them goes in.
         let screened = crate::backup::skip::screen(&self.root, paths);
         let mut paths = screened.keep;
@@ -161,14 +267,17 @@ impl History {
         {
             let repo = self.repo();
             let mut index = Self::fresh_index(&repo)?;
-            for path in paths.iter().filter(|p| !local_only(p)) {
-                let rel = Path::new(path);
-                if self.root.join(rel).is_file() {
-                    index.add_path(rel)?;
-                } else if index.get_path(rel, 0).is_some() {
-                    index.remove_path(rel)?;
-                }
+            let mut was = was.borrow_mut();
+            if was.is_empty() {
+                was.extend(paths.iter().map(|path| {
+                    let held = index.get_path(Path::new(path), 0);
+                    (path.clone(), held.map(|entry| (entry.mode, entry.id)))
+                }));
             }
+            drop(was);
+            self.folders_were_read()?;
+            paths.retain(|path| !Self::kept_out(&repo, &index, path));
+            self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
             // it would block every push.
@@ -186,7 +295,12 @@ impl History {
             }
             index.write()?;
         }
-        self.commit_index(message, actor, op, trailers)
+        let went: Vec<String> = asked
+            .iter()
+            .filter(|path| paths.contains(path) && !self.is_left_out(path))
+            .cloned()
+            .collect();
+        self.commit_index(&message(&went), actor, op, trailers)
     }
 
     /// A commit that changes no file, recording a decision in its trailers
@@ -198,9 +312,12 @@ impl History {
         op: &str,
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
-        self.clear_stale_locks();
-        let _writing = Writing::start(&self.root);
-        self.write_commit(message, actor, op, trailers, true)
+        self.mending(&RefCell::default(), &[], || {
+            self.clear_stale_locks();
+            self.guard_mend()?;
+            let _writing = Writing::start(&self.root);
+            self.write_commit(message, actor, op, trailers, true)
+        })
     }
 
     fn commit_index(
@@ -224,7 +341,12 @@ impl History {
         let repo = self.repo();
         let mut index = Self::fresh_index(&repo)?;
         let tree_id = index.write_tree()?;
-        let head = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
+        let head = match mend::newest(&repo) {
+            Ok(id) => id.map(|id| repo.find_commit(id)).transpose()?,
+            Err(_) if repo.head().is_err() => None,
+            // Never an entry that seems to be the first one.
+            Err(err) => return Err(err),
+        };
         if !empty && head.as_ref().is_some_and(|h| h.tree_id() == tree_id) {
             return Ok(None);
         }
@@ -239,26 +361,8 @@ impl History {
             &tree,
             &parents,
         )?;
+        self.guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
         Ok(Some(id.to_string()))
-    }
-
-    /// Paths that differ from the last commit, ignored files aside.
-    pub fn dirty(&self) -> Result<Vec<String>> {
-        let repo = self.repo();
-        let mut options = StatusOptions::new();
-        options
-            .include_untracked(true)
-            .recurse_untracked_dirs(true)
-            .include_ignored(false);
-        let statuses = repo.statuses(Some(&mut options))?;
-        let mut out: Vec<String> = statuses
-            .iter()
-            .filter_map(|e| e.path().ok().map(str::to_owned))
-            .filter(|p| !local_only(p))
-            .collect();
-        out.sort();
-        out.dedup();
-        Ok(out)
     }
 
     /// The checked-out branch.
@@ -291,8 +395,10 @@ pub(crate) fn keep_line_endings(repo: &Repository) -> Result<()> {
     Ok(())
 }
 
-/// The repository at `root` itself, never one further up.
+/// The repository at `root` itself, never one further up, and only when its
+/// `.git` folder was looked at first (history/trust.rs).
 fn open_here(root: &Path) -> Result<Repository> {
+    trust::check(root)?;
     Ok(Repository::open_ext(
         root,
         RepositoryOpenFlags::NO_SEARCH,
@@ -320,8 +426,8 @@ fn signature(repo: &Repository, actor: &Actor) -> Result<Signature<'static>> {
     })
 }
 
-/// The commit message: agent commits carry their session and op as
-/// trailers, accepted proposals who approved them, and undo commits what
+/// The commit message: agent commits carry the agent's name, their session
+/// and op as trailers, accepted proposals who approved them, and undo commits what
 /// they undo.
 fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]) -> String {
     // One line, whatever a title or path in it holds, so nothing in it can
@@ -333,13 +439,19 @@ fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]
         .collect();
     let mut trailers: Vec<(&str, String)> = match actor {
         Actor::Human => vec![],
-        Actor::Agent { session, .. } => {
+        Actor::Agent { client, session } => {
             vec![
+                ("Kasten-Agent", client.clone()),
                 ("Kasten-Session", session.clone()),
                 ("Kasten-Op", op.to_owned()),
             ]
         }
-        Actor::Approved { session, by, .. } => vec![
+        Actor::Approved {
+            client,
+            session,
+            by,
+        } => vec![
+            ("Kasten-Agent", client.clone()),
             ("Kasten-Session", session.clone()),
             ("Kasten-Op", op.to_owned()),
             ("Approved-by", by.clone()),

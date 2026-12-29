@@ -64,7 +64,7 @@ export function ShapeMenu({ session, tool }: { session: EditorSession; tool: str
 
   return (
     <>
-      <ToolButton icon="shapes" label="Shape" menu on={tool.startsWith("shape:")} {...dd.trigger} />
+      <ToolButton icon="shapes" label="Shape" text="Shape" menu on={tool.startsWith("shape:")} {...dd.trigger} />
       {dd.anchor ? (
         <Popover anchor={dd.anchor} onClose={dd.close} label="Shapes">
           <div ref={grid} className="ks-shape-menu" onKeyDown={onKeyDown}>

@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Brings a note back from the trash, with its sub-pages. Name it by title or the path list_trash gives. It comes back where it was, or under a free name if that place is taken."
+        description = "Brings a note back from the trash, with its sub-pages; a project's page brings the whole project back. Name it by title or the path list_trash gives. It comes back where it was, or under a free name if that place is taken."
     )]
     async fn restore_note(
         &self,
@@ -39,7 +39,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl) or layout (sections). Title: rename_note. A page's lock is only the user's to set. Locked pages are refused."
+        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl), opens (where the page, the pages inside it and its links open: here, tab, right, peek-side, peek-center, stack) or layout (sections). Title: rename_note. A page's lock is only the user's to set. Locked pages are refused."
     )]
     async fn set_note_meta(
         &self,
@@ -75,7 +75,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Ticks or unticks one to-do (a `- [ ]` line) in a note, changing only that check box. Give the line and the note's hash from list_tasks; a note that changed since is refused, so read the to-dos again."
+        description = "Ticks or unticks one to-do (a `- [ ]` line) in a note, changing only that check box. One that ends in words like `every monday` keeps its done line and gets its next one under it (`next` tells its line and day); unticking takes that back. Give the line and the note's hash from list_tasks; a note that changed since is refused, so read the to-dos again."
     )]
     async fn set_task(
         &self,
@@ -86,7 +86,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Notes in the trash that can come back, newest first, with where each was. Use restore_note to bring one back.",
+        description = "Notes in the trash that can come back, newest first, with where each was. A project is one entry, and `project` counts what it holds. Use restore_note to bring one back.",
         annotations(read_only_hint = true)
     )]
     async fn list_trash(&self) -> CallToolResult {
@@ -102,7 +102,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Every project at a glance: status, health, next action, review date, open to-dos and how many notes, boards and decks it holds. Use it before set_project_state.",
+        description = "Every project at a glance: status, health, how it stands in one sentence (`standing`), next action, review date, open to-dos and how many notes, boards and decks it holds. Use it before set_project_state.",
         annotations(read_only_hint = true)
     )]
     async fn list_projects(&self, Parameters(a): Parameters<ListProjectsArgs>) -> CallToolResult {
@@ -182,6 +182,17 @@ impl KastenServer {
         Parameters(a): Parameters<ListReferencesArgs>,
     ) -> CallToolResult {
         self.run(move |k| tools::list_references(k, a)).await
+    }
+
+    #[tool(
+        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it. query: words that must all be in it, its comment or its source's title; source: one PDF or page by path, title or id; color: yellow, green, blue, pink or purple; limit: 50 unless given, at most 200; skip: the `next` of the last answer.",
+        annotations(read_only_hint = true)
+    )]
+    async fn list_highlights(
+        &self,
+        Parameters(a): Parameters<ListHighlightsArgs>,
+    ) -> CallToolResult {
+        self.run(move |k| tools::list_highlights(k, a)).await
     }
 
     #[tool(

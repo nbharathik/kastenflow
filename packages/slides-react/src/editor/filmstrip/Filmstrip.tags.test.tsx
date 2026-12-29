@@ -9,10 +9,12 @@ afterEach(cleanup);
 
 describe("slide tags", () => {
   it("tags the picked slides, lists only a tag's slides, and takes a tag away", async () => {
-    const { session } = await setup({ slides: 4 });
+    const { session, ui } = await setup({ slides: 4 });
     const ids = idsOf(session);
     act(() => session.selectSlides([ids[1]!, ids[3]!], ids[1]));
-    fireEvent.click(screen.getByRole("button", { name: "+ Tag" }));
+    // The first tag is asked for from the menu of the slides; until there is one the list has no bar for them.
+    expect(screen.queryByRole("toolbar", { name: "Slide tags" })).toBeNull();
+    await act(async () => runCommand("slide.tag", { session, ui }));
     const field = screen.getByRole("textbox", { name: "New tag for the picked slides" });
     fireEvent.change(field, { target: { value: "Pricing" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -29,10 +31,12 @@ describe("slide tags", () => {
   });
 
   it("shows a slide added while a tag is picked, rather than hiding it from the list", async () => {
-    const { session } = await setup({ slides: 3 });
+    const { session, ui } = await setup({ slides: 3 });
     const ids = idsOf(session);
     act(() => session.selectSlides([ids[1]!], ids[1]));
-    fireEvent.click(screen.getByRole("button", { name: "+ Tag" }));
+    // The first tag is asked for from the menu of the slides; until there is one the list has no bar for them.
+    expect(screen.queryByRole("toolbar", { name: "Slide tags" })).toBeNull();
+    await act(async () => runCommand("slide.tag", { session, ui }));
     const field = screen.getByRole("textbox", { name: "New tag for the picked slides" });
     fireEvent.change(field, { target: { value: "Pricing" } });
     fireEvent.keyDown(field, { key: "Enter" });

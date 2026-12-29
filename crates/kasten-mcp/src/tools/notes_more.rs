@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use kasten_core::agent::AgentOp;
-use kasten_core::{Error, Instant, Kasten, Result};
+use kasten_core::days::{DAY_WORDS, WEEK_START, span};
+use kasten_core::{Error, Kasten, Result};
 use serde_json::{Value, json};
 
 use super::lookup::Lookup;
@@ -59,7 +60,7 @@ pub(crate) fn list_trash(k: &Kasten) -> Result<Value> {
     let notes: Vec<_> = k
         .list_trash()?
         .into_iter()
-        .filter(|t| t.original.ends_with(".md"))
+        .filter(|t| kasten_core::note_name::is_note(&t.original))
         .collect();
     Ok(json!({ "total": notes.len(), "trash": as_json(notes)? }))
 }
@@ -68,18 +69,6 @@ pub(crate) fn list_projects(k: &Kasten, a: ListProjectsArgs) -> Result<Value> {
     let day = a.today.unwrap_or_else(today);
     let projects = k.project_summaries(&day)?;
     Ok(json!({ "today": day, "total": projects.len(), "projects": as_json(projects)? }))
-}
-
-/// The day seven days after `day`.
-fn week_after(day: &str) -> Option<String> {
-    let start = kasten_core::policy::parse_time(day)?;
-    Some(
-        Instant {
-            millis: start + 7 * 86_400_000,
-        }
-        .rfc3339()[..10]
-            .to_owned(),
-    )
 }
 
 /// Where a to-do lives, as the Tasks view names places.
@@ -97,7 +86,23 @@ fn place_of(path: &str) -> String {
     }
 }
 
-fn choice<'a>(
+/// The place asked for. One there is not is refused: an empty list would say
+/// that nothing is left to do there.
+fn asked_place(k: &Kasten, given: Option<&str>) -> Result<String> {
+    let place = given.map_or("all", str::trim);
+    if let Some(name) = place.strip_prefix("project:") {
+        return Ok(format!("project:{}", k.project_folder(name)?));
+    }
+    match place {
+        "" => Ok("all".to_owned()),
+        "all" | "journal" | "other" => Ok(place.to_owned()),
+        _ => Err(Error::Invalid(
+            "where is one of: all, journal, other, project:<folder name>".to_owned(),
+        )),
+    }
+}
+
+pub(super) fn choice<'a>(
     given: &'a Option<String>,
     ok: &[&str],
     default: &'a str,
@@ -118,16 +123,24 @@ fn choice<'a>(
 /// overdue before dated before undated.
 pub(crate) fn list_tasks(k: &Kasten, a: ListTasksArgs) -> Result<Value> {
     let status = choice(&a.status, &["open", "done", "all"], "open", "status")?;
-    let due = choice(
-        &a.due,
-        &["any", "overdue", "today", "week", "none"],
-        "any",
-        "due",
-    )?;
-    let place = a.place.as_deref().map_or("all", str::trim);
+    let kinds: Vec<&str> = ["any", "week", "none"]
+        .into_iter()
+        .chain(DAY_WORDS)
+        .collect();
+    let due = choice(&a.due, &kinds, "any", "due")?;
+    let place = asked_place(k, a.place.as_deref())?;
     let day = a.today.clone().unwrap_or_else(today);
-    let week = week_after(&day)
-        .ok_or_else(|| Error::Invalid(format!("Today is a day written YYYY-MM-DD, not “{day}”")))?;
+    // `week` is the next seven days, by its older name.
+    let word = if due == "week" { "next-7-days" } else { due };
+    let days = match span(word, &day, WEEK_START) {
+        Some(days) => Some(days),
+        None if span("today", &day, WEEK_START).is_some() => None,
+        None => {
+            return Err(Error::Invalid(format!(
+                "Today is a day written YYYY-MM-DD, not “{day}”"
+            )));
+        }
+    };
     let words: Vec<String> = a
         .text
         .as_deref()
@@ -145,14 +158,13 @@ pub(crate) fn list_tasks(k: &Kasten, a: ListTasksArgs) -> Result<Value> {
         })
         .filter(|r| place == "all" || place_of(&r.path) == place)
         .filter(|r| match due {
-            "overdue" => !r.done && r.due.as_deref().is_some_and(|d| d < day.as_str()),
-            "today" => r.due.as_deref() == Some(day.as_str()),
-            "week" => r
-                .due
-                .as_deref()
-                .is_some_and(|d| d >= day.as_str() && d <= week.as_str()),
+            "any" => true,
             "none" => r.due.is_none(),
-            _ => true,
+            "overdue" if r.done => false,
+            _ => match (&days, &r.due) {
+                (Some(days), Some(due)) => days.holds(due),
+                _ => false,
+            },
         })
         .filter(|r| {
             let hay = format!("{} {}", r.text, r.title).to_lowercase();

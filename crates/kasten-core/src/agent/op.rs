@@ -11,7 +11,9 @@ use crate::board::BoardChange;
 use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
-use crate::pages::PageStep;
+use crate::pages::{BlockRef, PageStep};
+use crate::plan::Plan;
+use crate::standing::StandingInput;
 
 mod meta;
 #[cfg(test)]
@@ -84,6 +86,11 @@ pub enum AgentOp {
         path: String,
         #[serde(default)]
         project: Option<String>,
+    },
+    /// Back into the Inbox, where `Move` without a project goes to the
+    /// library. Only an automation's own steps make it: no tool does.
+    ToInbox {
+        path: String,
     },
     JournalAppend {
         date: String,
@@ -360,15 +367,27 @@ pub enum AgentOp {
     /// A new smart page made whole: the page with `layout: smart` and its
     /// code folder (`files`, text only, with an `index.html`), in one commit.
     /// Nothing is there yet to be read, so no base.
+    ///
+    /// With `into` the new page is also shown in that page: an embed on a line
+    /// of its own, in the same commit. Where it goes is worked out against the
+    /// page as it is when the op runs, so writing in the page meanwhile is kept.
     SmartCreate {
         title: String,
-        /// The project folder to put it in; none means the library.
+        /// The project folder to put it in; none means the project of `into`,
+        /// else the library.
         #[serde(default)]
         project: Option<String>,
         /// Path of the parent page.
         #[serde(default)]
         parent: Option<String>,
         files: Vec<SmartNewFile>,
+        /// Path of the page to show it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
+        /// Where in that page: under this heading, or after the block with
+        /// this text; its end when none is given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<String>,
         #[serde(default)]
         reason: Option<String>,
     },
@@ -391,6 +410,38 @@ pub enum AgentOp {
         content: String,
         #[serde(default)]
         base: String,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A new animation in `assets/` and, with `place`, where it is shown: words added to a page
+    /// (`append`) or a picture put on a slide (`edit_deck`). `asset` is the path the file would get;
+    /// `place` names it by that, and is told the real one when the name is taken meanwhile. The file
+    /// and its place are one change, which one undo takes back.
+    MakeAnimation {
+        /// `title`, and whatever else is set (`description`, `inputs`, the steps of a run).
+        settings: Map<String, Value>,
+        code: String,
+        /// The picture a run of the program drew; without it the file says it is not drawn yet.
+        #[serde(default)]
+        still: Option<String>,
+        asset: String,
+        #[serde(default)]
+        place: Option<Box<AgentOp>>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A change to an animation: each part that is given takes the old one's place (settings key by
+    /// key, null takes one out). `base` is what the agent read (`animation::version`): a file that
+    /// somebody wrote in since is left as it is.
+    EditAnimation {
+        path: String,
+        base: String,
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        settings: Option<Map<String, Value>>,
+        #[serde(default)]
+        still: Option<String>,
         #[serde(default)]
         reason: Option<String>,
     },
@@ -478,10 +529,24 @@ pub enum AgentOp {
         path: String,
         state: ProjectState,
     },
+    /// How a project stands, in one sentence: a line under "Updates" on its
+    /// page, and its health to match.
+    ProjectStanding {
+        /// The project page's path, `projects/<name>/_project.md`.
+        path: String,
+        standing: StandingInput,
+        /// The day it is said on, `YYYY-MM-DD`.
+        day: String,
+    },
     /// The views a tag's database shows, replacing the ones it showed before.
     SetTagViews {
         tag: String,
         views: Vec<Value>,
+    },
+    /// A tag given another name everywhere, or merged into one there is.
+    RenameTag {
+        tag: String,
+        to: String,
     },
     /// The order a tag's database shows the rows of one of its views in, by
     /// note id, first to last. Stored as `order` in the view; used only when
@@ -500,8 +565,8 @@ pub enum AgentOp {
     RestoreNote {
         path: String,
     },
-    /// One page header key: `icon`, `cover`, `font`, `width`, `text` or
-    /// `layout`. No value takes the key off.
+    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `opens`,
+    /// `layout`, `slides-theme` or `language`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,
@@ -531,11 +596,14 @@ pub enum AgentOp {
         done: bool,
         base: String,
     },
-    /// A comment on a page, signed by the agent.
+    /// A comment on a page, signed by the agent. With `reply_to`, the id of
+    /// a comment there, it is an answer to that one and stands where it does.
     AddComment {
         path: String,
         anchor: Anchor,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_to: Option<String>,
     },
     /// A comment resolved, or opened again.
     ResolveComment {
@@ -566,6 +634,19 @@ pub enum AgentOp {
         #[serde(default)]
         allow_duplicate: bool,
     },
+    /// A board's new title: its file, links, embeds and cards follow.
+    RenameBoard {
+        path: String,
+        title: String,
+    },
+    MoveBoard {
+        path: String,
+        #[serde(default)]
+        project: Option<String>,
+    },
+    DuplicateBoard {
+        path: String,
+    },
     RenameDiagram {
         path: String,
         title: String,
@@ -587,7 +668,8 @@ pub enum AgentOp {
     /// A project saved as a setup new projects can start from: `project` is
     /// its folder or its page's path, `title` the setup's name, `slug` its
     /// file name (blank makes one of the title), `pages` the vault paths of
-    /// the pages kept (none: those directly under the project's `pages/`).
+    /// the pages, whiteboards, decks and diagrams kept (none: the pages
+    /// directly under the project's `pages/`).
     SaveProjectSetup {
         project: String,
         #[serde(default)]
@@ -595,6 +677,36 @@ pub enum AgentOp {
         title: String,
         #[serde(default)]
         pages: Option<Vec<String>>,
+    },
+    /// The text of the notes at `from` put at the end of `into`, each under a
+    /// heading with its title; those notes go to the trash, links go along.
+    MergeNotes {
+        into: String,
+        from: Vec<String>,
+    },
+    /// A page's sections made its sub-pages: those under `headings`, or every
+    /// one at `level`, or, with neither, at its highest level.
+    SplitPage {
+        path: String,
+        #[serde(default)]
+        headings: Vec<String>,
+        #[serde(default)]
+        level: Option<u8>,
+        /// Instead of sections: these neighbouring blocks become one page
+        /// called `title`, or go to the end of the page `into`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        blocks: Vec<BlockRef>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
+    },
+    /// A plan for a whole project (the `plan` module). It is always kept for
+    /// the person, in every mode: they tick what they want, and only that is
+    /// made, as one change.
+    #[serde(rename = "organise_project")]
+    Organise {
+        plan: Plan,
     },
 }
 
@@ -619,6 +731,7 @@ impl AgentOp {
                 | AgentOp::JournalDay { .. }
                 | AgentOp::CreateCollection { .. }
                 | AgentOp::DuplicateDiagram { .. }
+                | AgentOp::DuplicateBoard { .. }
                 | AgentOp::Template { base: None, .. }
         ) || matches!(self, AgentOp::SaveSource { base, .. } if base.is_empty())
     }

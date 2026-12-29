@@ -59,6 +59,17 @@ export interface ReplaceRequest {
   expect: Expected[];
 }
 
+/** Where to look: a project with everything in it (its folder's name), the notes a collection shows, or every note. */
+export type ReplaceScope = { kind: "project"; slug: string } | { kind: "pages"; paths: string[] } | { kind: "vault" };
+
+/** Replace what the preview of a wider place showed. */
+export interface WideReplace {
+  scope: ReplaceScope;
+  spec: FindSpec;
+  with: string;
+  expect: Expected[];
+}
+
 /** What a replace did. */
 export interface Replaced {
   /** The commit it made: Undo takes it back whole (`undoCommit`). Null in the browser preview. */
@@ -90,4 +101,8 @@ export interface ReplaceOps {
    * takes back. Refused if any page changed since the preview. Save open
    * pages first. */
   replaceUnder(request: ReplaceRequest): Promise<Replaced>;
+  /** As `findUnder`, in a project, a collection or the whole vault. */
+  findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes?: number): Promise<NoteMatches[]>;
+  /** As `replaceUnder`, for what `findWithin` showed: one commit, or nothing. */
+  replaceWithin(request: WideReplace): Promise<Replaced>;
 }

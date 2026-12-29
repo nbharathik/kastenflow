@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use slides_bib::{Kind, Span, expand, fields_of, macros, scan};
+use slides_bib::{Kind, MOST_VALUE, PieceKind, Span, expand, fields_of, macros, scan};
 
 use super::layout::{Edit, insertion, removal, replacement};
 use super::style::{check_name, check_value, eol_of};
@@ -152,6 +152,59 @@ pub fn set_fields(
     }
     let new = apply(text, edits)?;
     verify(text, &new, key, &named)?;
+    Ok(new)
+}
+
+/// The whole value of an entry's field, of which a reader keeps no more than
+/// `MOST_VALUE` bytes. None when the entry has no such field, and when its end
+/// is not known: it was never closed, or it uses a macro that was read cut short.
+pub fn whole_value(text: &str, key: &str, name: &str) -> Option<String> {
+    let spans = scan(text);
+    let field = find(text, &spans, key)?.field(name)?;
+    if !field.complete {
+        return None;
+    }
+    let known = macros(text, &spans);
+    let mut out = String::new();
+    for piece in &field.pieces {
+        match piece.kind {
+            PieceKind::Braced | PieceKind::Quoted => out.push_str(text.get(piece.text.clone())?),
+            PieceKind::Word => {
+                let word = expand(text, std::slice::from_ref(piece), &known)?;
+                if word.len() + char::MAX.len_utf8() > MOST_VALUE {
+                    return None;
+                }
+                out.push_str(&word);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The text with a field that is there given `value`, which may be longer than
+/// `set_fields` takes: for a change inside what `whole_value` gave.
+pub fn set_whole_value(text: &str, key: &str, name: &str, value: &str) -> Result<String> {
+    let spans = scan(text);
+    let span = find(text, &spans, key).ok_or_else(|| missing(key))?;
+    if !span.closed {
+        return Err(open_entry(text, span));
+    }
+    let field = span
+        .field(name)
+        .ok_or_else(|| refuse(format!("“{key}” has no field {name}")))?;
+    let new = apply(text, vec![replacement(text, field, value)])?;
+    let read = value[..value.floor_char_boundary(MOST_VALUE)].to_owned();
+    verify(
+        text,
+        &new,
+        key,
+        &BTreeMap::from([(name.to_owned(), Some(read))]),
+    )?;
+    if whole_value(&new, key, name).as_deref() != Some(value) {
+        return Err(refuse(format!(
+            "The change to “{key}” could not be made safely; edit the file by hand"
+        )));
+    }
     Ok(new)
 }
 

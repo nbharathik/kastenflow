@@ -1,14 +1,13 @@
 // The views the sidebar can list, in one registry. A view that arrives later
 // (Diagrams, Graph, Browser) needs one line here: an id, a label, an icon, a
-// group, whether it is pinned until the person says otherwise, and, while its
-// view is not there yet, an `available` that says no.
+// group and, while its view is not there yet, an `available` that says no.
 //
-// The sidebar shows the pinned views (the person's choice, Settings and the
-// "More views" list change it) and keeps a view that is not pinned in sight
-// while it is the one open or has a count on it. Everything else is one click
-// away in "More views".
+// The sidebar shows the pinned views, which the person chooses in "All views"
+// and in Settings, and no others: opening a view never changes the list. All
+// of them are one click away in "All views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
+import { usePublish } from "../features/publish/request";
 import { useReview } from "../features/review/store";
 import type { Place, ViewId } from "../features/workspace/store";
 import { sidebarRows, viewById } from "../plugins/contributions";
@@ -31,46 +30,50 @@ export interface NavItem {
   label: string;
   icon: IconName;
   group: NavGroup;
-  /** Pinned to the sidebar until the person unpins it. */
-  pinned?: boolean;
+  /** Other words "All views" finds it by, in lower case: names it had before. */
+  words?: string;
   /** Whether the view is there to open; absent means it is. */
   available?: () => boolean;
 }
 
-/** Every view the sidebar can list, grouped as "More views" shows them. */
+/** Every view the sidebar can list, grouped as "All views" shows them. */
 export const NAV: readonly NavItem[] = [
-  { id: "inbox", label: "Inbox", icon: "inbox", group: "capture", pinned: true },
-  { id: "journal", label: "Journal", icon: "journal", group: "capture", pinned: true },
+  { id: "inbox", label: "Inbox", icon: "inbox", group: "capture" },
+  { id: "journal", label: "Journal", icon: "journal", group: "capture" },
   { id: "boards", label: "Whiteboards", icon: "board", group: "think" },
   { id: "slides", label: "Slides", icon: "present", group: "think" },
   { id: "graph", label: "Graph", icon: "graph", group: "think" },
   { id: "projects", label: "Projects", icon: "project", group: "organise" },
-  { id: "library", label: "Card Library", icon: "library", group: "organise" },
-  { id: "tags", label: "Tag Database", icon: "tag", group: "organise" },
-  { id: "collections", label: "Collections", icon: "filter", group: "organise" },
-  { id: "tasks", label: "Tasks", icon: "tasks", group: "organise", pinned: true },
-  { id: "calendar", label: "Calendar", icon: "calendar", group: "organise", pinned: true },
+  { id: "library", label: "All notes", icon: "library", group: "organise", words: "card library" },
+  { id: "tags", label: "Tags", icon: "tag", group: "organise", words: "tag database" },
+  { id: "collections", label: "Collections", icon: "bookmark", group: "organise" },
+  { id: "tasks", label: "Tasks", icon: "tasks", group: "organise" },
+  { id: "calendar", label: "Calendar", icon: "calendar", group: "organise" },
   { id: "reviews", label: "Reviews", icon: "calendar-check", group: "organise" },
   { id: "highlights", label: "Highlights", icon: "highlight", group: "organise" },
   { id: "references", label: "References", icon: "book", group: "organise" },
+  { id: "skills", label: "Skills", icon: "wand", group: "tools" },
   { id: "chat", label: "Chat", icon: "chat", group: "tools" },
+  { id: "automations", label: "Automations", icon: "zap", group: "tools" },
+  { id: "agents", label: "Agents", icon: "agent", group: "tools" },
   // Only once the browser is turned on in Settings.
   { id: "browser", label: "Browser", icon: "globe", group: "tools", available: () => useBrowserPrefs.getState().enabled },
+  // Only once something is on the web.
+  { id: "published", label: "Published", icon: "globe", group: "tools", available: () => (usePublish.getState().published?.items.length ?? 0) > 0 },
   { id: "import", label: "Import", icon: "import", group: "tools" },
   { id: "history", label: "History", icon: "history", group: "tools" },
   { id: "trash", label: "Trash", icon: "trash", group: "tools" },
+  // Opened by its key and from the palette, and not listed: the sidebar has a Search of its own at its top.
+  { id: "search", label: "Search", icon: "search", group: "tools", available: () => false },
   // Only while agent proposals wait.
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];
-
-/** Settings has its own button at the foot of the sidebar. */
-export const SETTINGS_NAV: NavItem = { id: "settings", label: "Settings", icon: "settings", group: "tools" };
 
 /** The tab a view's row opens: the Browser's row opens a browser tab, at its start page. */
 export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : { view: id as ViewId });
 
 /** Whether the focused tab shows the view of a row. The Captures database is
- * the Tag Database's, so that row shows it open. */
+ * one of Tags, so that row shows it open. */
 export function showsNav(open: Place, id: string): boolean {
   return open.view === (id === "browser" ? "web" : id);
 }
@@ -88,7 +91,7 @@ export function availableNav(): NavItem[] {
 
 /** A view's entry, whether or not it is there to open: for its title. */
 export function findNav(id: ViewId): NavItem | undefined {
-  const own = NAV.find((n) => n.id === id) ?? (id === SETTINGS_NAV.id ? SETTINGS_NAV : undefined);
+  const own = NAV.find((n) => n.id === id);
   if (own || !id.startsWith("plugin:")) return own;
   const row = sidebarRows().find((r) => r.id === id);
   if (row) return row;
@@ -96,8 +99,8 @@ export function findNav(id: ViewId): NavItem | undefined {
   return view ? { id: view.id, label: view.title, icon: view.icon, group: "tools" } : undefined;
 }
 
-/** The ids pinned until the person chooses, in the registry's order. */
-export const defaultPinned = (): NavId[] => NAV.filter((n) => n.pinned).map((n) => n.id);
+/** The ids pinned until the person chooses, in their order. */
+export const defaultPinned = (): NavId[] => ["inbox", "journal", "tasks", "calendar", "slides"];
 
 /** The pinned ids for a saved list: the usual ones when none was saved,
  * else what was saved, less ids no view has (a view that went away) and repeats. */
@@ -109,25 +112,35 @@ export function pinnedIds(saved: readonly string[] | null): NavId[] {
   return [...new Set(renamed)].filter((id): id is NavId => known.has(id) || id.startsWith("plugin:"));
 }
 
-/** What shows in the sidebar's views list: the pinned views in their
- * order, then the others that must stay in sight, the view open and the views
- * with a count, in the registry's order. Views that are not there yet never show. */
-export function sidebarNav(pinned: readonly string[], keep: { open?: string; counted?: ReadonlySet<string> }, items: readonly NavItem[] = availableNav()): NavItem[] {
+/** What shows in the sidebar's views list: the pinned views in their order, less those that are not there yet. */
+export function sidebarNav(pinned: readonly string[], items: readonly NavItem[] = availableNav()): NavItem[] {
   const byId = new Map(items.map((item) => [item.id as string, item]));
-  const list = pinned.map((id) => byId.get(id)).filter((item): item is NavItem => item !== undefined);
-  const have = new Set(list.map((item) => item.id as string));
-  const stays = items.filter((item) => !have.has(item.id) && (item.id === keep.open || keep.counted?.has(item.id)));
-  return [...list, ...stays];
+  return pinned.map((id) => byId.get(id)).filter((item): item is NavItem => item !== undefined);
 }
 
-/** `items` by group, each group in the registry's order, keeping those whose label has `query` in it (any case); empty groups left out. */
+/** `items` by group, each group in the registry's order, keeping those whose label or other words have `query` in them (any case); empty groups left out. */
 export function groupedNav(items: readonly NavItem[], query = ""): { id: NavGroup; label: string; items: NavItem[] }[] {
   const text = query.trim().toLowerCase();
-  return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text))) })).filter((group) => group.items.length > 0);
+  return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text) || i.words?.includes(text))) })).filter((group) => group.items.length > 0);
+}
+
+/** The one of `items` that Enter opens for what was typed: the first whose name begins with it, else one with a word that does, else any that has it. */
+export function bestNav(items: readonly NavItem[], query: string): NavItem | undefined {
+  const text = query.trim().toLowerCase();
+  const name = (item: NavItem) => item.label.toLowerCase();
+  return items.find((i) => name(i).startsWith(text)) ?? items.find((i) => name(i).includes(` ${text}`)) ?? items.find((i) => name(i).includes(text) || i.words?.includes(text));
 }
 
 /** The pinned list with `id` added at its end, or unchanged when it is there. */
 export const pin = (pinned: readonly string[], id: string): string[] => (pinned.includes(id) ? [...pinned] : [...pinned, id]);
+
+/** The pinned list with `id` before the one that is at `at` now, taken from its old place if it was pinned: for a view dragged there. */
+export function placeNav(pinned: readonly string[], id: string, at: number): string[] {
+  const was = pinned.indexOf(id);
+  const list = pinned.filter((p) => p !== id);
+  list.splice(was >= 0 && was < at ? at - 1 : at, 0, id);
+  return list;
+}
 
 /** The pinned list without `id`. */
 export const unpin = (pinned: readonly string[], id: string): string[] => pinned.filter((p) => p !== id);

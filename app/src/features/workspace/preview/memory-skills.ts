@@ -2,7 +2,7 @@
 // three starter pages), run on the preview's notes. Safe to run again: it only adds what is missing. Inside the
 // app the core does this (kasten-core skills_setup.rs); keep the two in step.
 
-import type { SkillsSetup } from "../../../lib/vault/project-types";
+import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import type { PropDef, TagSchema, TagView } from "../../../lib/vault/tag-types";
 import type { NewNote, NoteFile, NoteMeta } from "../../../lib/vault/types";
 
@@ -13,6 +13,7 @@ const wanted = (): PropDef[] => [
   { key: "Kind", type: "select", options: ["skill", "style", "memory"] },
   { key: "For", type: "multi_select", options: ["pages", "slides", "boards", "diagrams", "any"] },
   { key: "Status", type: "select", options: ["active", "draft"] },
+  { key: "When to use", type: "text", options: [] },
   { key: "Example", type: "text", options: [] },
 ];
 
@@ -31,18 +32,12 @@ export interface SkillsHost {
   tagSchemas(): Promise<TagSchema[]>;
   setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema>;
   setTagViews(tag: string, views: TagView[]): Promise<TagSchema>;
+  setTags(path: string, add: string[], remove: string[]): Promise<NoteFile>;
+  updateProps(path: string, props: Record<string, unknown>): Promise<NoteFile>;
 }
 
-export async function setUpSkills(host: SkillsHost, day: string): Promise<SkillsSetup> {
-  const written: string[] = [];
-  const notes = await host.list();
-  let project = notes.find((n) => n.kind === "project" && n.title.toLowerCase() === PROJECT.toLowerCase())?.path;
-  if (!project) {
-    project = (await host.create({ kind: "project", title: PROJECT, date: day, template: null })).meta.path;
-    written.push(project);
-  }
-  const folder = /^projects\/([^/]+)\//.exec(project)?.[1] ?? "";
-
+/** The #skill database, made or completed. */
+async function ensureDatabase(host: SkillsHost, written: string[]): Promise<void> {
   const schema = (await host.tagSchemas()).find((s) => s.name.toLowerCase() === TAG);
   if (!schema) {
     written.push((await host.setTagProperties(TAG, wanted())).path);
@@ -52,7 +47,26 @@ export async function setUpSkills(host: SkillsHost, day: string): Promise<Skills
     if (missing.length) written.push((await host.setTagProperties(TAG, [...schema.properties, ...missing])).path);
     if (!schema.views.length) written.push((await host.setTagViews(TAG, [TABLE])).path);
   }
+}
 
+/** The Skills project and the database, without any page in them. */
+async function prepare(host: SkillsHost, day: string): Promise<SkillsSetup> {
+  const written: string[] = [];
+  const notes = await host.list();
+  let project = notes.find((n) => n.kind === "project" && n.title.toLowerCase() === PROJECT.toLowerCase())?.path;
+  if (!project) {
+    project = (await host.create({ kind: "project", title: PROJECT, date: day, template: null })).meta.path;
+    written.push(project);
+  }
+  const folder = /^projects\/([^/]+)\//.exec(project)?.[1] ?? "";
+
+  await ensureDatabase(host, written);
+  return { project, folder, written };
+}
+
+export async function setUpSkills(host: SkillsHost, day: string): Promise<SkillsSetup> {
+  const notes = await host.list();
+  const { project, folder, written } = await prepare(host, day);
   const have = notes.filter((n) => n.tags.some((t) => t.toLowerCase() === TAG)).map((n) => n.title.toLowerCase());
   for (const starter of STARTERS) {
     if (have.includes(starter.title.toLowerCase())) continue;
@@ -60,4 +74,25 @@ export async function setUpSkills(host: SkillsHost, day: string): Promise<Skills
     written.push(made.meta.path);
   }
   return { project, folder, written: [...new Set(written)] };
+}
+
+const isSkill = (note: NoteMeta) => note.tags.some((t) => t.toLowerCase() === TAG);
+
+/** A new skill, as the core's add_skill makes it. */
+export async function addSkill(host: SkillsHost, skill: SkillDraft, day: string): Promise<NoteFile> {
+  const title = skill.title.trim();
+  if (!title || !skill.body.trim()) throw new Error(title ? "A skill needs some text: say what to do, in a few plain lines" : "A skill needs a name");
+  if ((await host.list()).some((n) => isSkill(n) && n.title.toLowerCase() === title.toLowerCase())) throw new Error(`There is a skill called “${title}” already. Give this one another name`);
+  const { folder } = await prepare(host, day);
+  const when = skill.when?.trim();
+  const props = { Kind: skill.kind, For: skill.for.length ? skill.for : ["any"], Status: skill.status ?? "active", ...(when ? { "When to use": when } : {}) };
+  return host.create({ kind: "page", title, date: day, project: folder, template: null, tags: [TAG], props, body: `${skill.body.trim()}\n` });
+}
+
+/** A page used as a skill where it is, as the core's use_as_skill does. */
+export async function useAsSkill(host: SkillsHost, path: string, choice: SkillChoice): Promise<NoteFile> {
+  await ensureDatabase(host, []);
+  await host.setTags(path, [TAG], []);
+  const when = choice.when?.trim();
+  return host.updateProps(path, { Kind: choice.kind, For: choice.for.length ? choice.for : ["any"], Status: "active", ...(when ? { "When to use": when } : {}) });
 }

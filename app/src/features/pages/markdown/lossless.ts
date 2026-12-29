@@ -14,6 +14,7 @@ import {
   parseVisible,
   type BlockRange,
   type MarkdownCodec,
+  type ReadBlock,
   type Snapshot,
   type Unit,
 } from "./codec";
@@ -26,23 +27,29 @@ export interface Loaded<N> {
   snapshot: Snapshot<N>;
 }
 
-/** Parses `body` block by block, remembering each block's source. */
-export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N> {
+/** Parses `body`, remembering each block's source. `beside` is definitions (link references, footnotes) that stand elsewhere, for a
+ * body that is part of a longer text. */
+export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string, beside = ""): Loaded<N> {
   const eol = detectEol(body);
-  const ranges = checkedRanges(codec, body);
+  // Read in one go, a text knows only the definitions in it.
+  const ranges = checkedRanges(codec, body, beside === "");
   if (!ranges) return wholeBodyFallback(codec, body, eol);
 
   const context = ranges
     .filter((r) => r.context)
     .map((r) => body.slice(r.start, r.end))
     .join("\n\n");
-  const parseBlock = contextualParser(codec, context);
+  const parseBlock = contextualParser(codec, [context, beside].filter(Boolean).join("\n\n"));
+  const nodesOf = (r: BlockRange | ReadBlock<N>, src: string): N[] => {
+    if ("nodes" in r) return r.nodes.filter((n) => !isBlank(codec, n));
+    return r.context ? parseVisible(codec, src) : parseBlock(src);
+  };
 
   const units: Unit<N>[] = [];
   let pos = 0;
   for (const r of ranges) {
     const src = body.slice(r.start, r.end);
-    units.push({ gap: body.slice(pos, r.start), src, nodes: r.context ? parseVisible(codec, src) : parseBlock(src) });
+    units.push({ gap: body.slice(pos, r.start), src, nodes: nodesOf(r, src) });
     pos = r.end;
   }
   return { nodes: units.flatMap((u) => u.nodes), snapshot: { units, tail: body.slice(pos), eol, context } };
@@ -71,10 +78,10 @@ export function rebaseSnapshot<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>
 }
 
 /** Ranges must be ordered, disjoint and separated only by whitespace. */
-function checkedRanges<N>(codec: MarkdownCodec<N>, body: string): BlockRange[] | null {
-  let ranges: BlockRange[];
+function checkedRanges<N>(codec: MarkdownCodec<N>, body: string, atOnce: boolean): BlockRange[] | ReadBlock<N>[] | null {
+  let ranges: BlockRange[] | ReadBlock<N>[];
   try {
-    ranges = codec.blockRanges(body);
+    ranges = atOnce && codec.read ? codec.read(body) : codec.blockRanges(body);
   } catch {
     return null;
   }
@@ -90,7 +97,7 @@ function checkedRanges<N>(codec: MarkdownCodec<N>, body: string): BlockRange[] |
 /** Last resort when the tokenizer's ranges cannot be trusted: one block. */
 function wholeBodyFallback<N>(codec: MarkdownCodec<N>, body: string, eol: "\n" | "\r\n"): Loaded<N> {
   const lead = /^\s*/.exec(body)![0];
-  const trimmed = body.slice(lead.length).replace(/\s+$/, "");
+  const trimmed = body.slice(lead.length).trimEnd();
   if (trimmed === "") return { nodes: [], snapshot: { units: [], tail: body, eol, context: "" } };
   const nodes = parseVisible(codec, body);
   const unit = { gap: lead, src: trimmed, nodes };

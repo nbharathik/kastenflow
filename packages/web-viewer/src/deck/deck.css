@@ -1,0 +1,30 @@
+html,
+body,
+#slides {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}
+.strip {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  outline: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.strip > section {
+  display: grid;
+  flex: 0 0 100%;
+  overflow: hidden;
+  place-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.slide {
+  overflow: hidden;
+}

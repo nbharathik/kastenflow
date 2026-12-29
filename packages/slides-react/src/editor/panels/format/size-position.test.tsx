@@ -164,11 +164,12 @@ describe("Size and rotation: more kinds of element", () => {
     const title = first.elements.find((e) => e.placeholder === "title")!;
     expect(title.x).toBeUndefined();
     edit(() => kit.session.select([title.id]));
-    expect(input("X").value).toBe("64");
-    expect(input("W").value).toBe("832");
+    const slot = kit.session.deck.theme.layouts.find((l) => l.name === first.layout)!.placeholders.find((p) => p.role === "title")!;
+    expect(input("X").value).toBe(String(slot.x));
+    expect(input("W").value).toBe(String(slot.w));
     enter(input("X"), "100");
     const moved = kit.session.deck.slides[0]!.elements.find((e) => e.id === title.id)!;
-    expect([moved.x, moved.y, moved.w, moved.h]).toEqual([100, 140, 832, 148]);
+    expect([moved.x, moved.y, moved.w, moved.h]).toEqual([100, slot.y, slot.w, slot.h]);
     expect(kit.errors).toEqual([]);
   });
 
@@ -257,7 +258,7 @@ describe("Position", () => {
 describe("Which sections show", () => {
   it("shows a section only for the elements it is for", async () => {
     const kit = await mount({ elements: [rect(0, 0, 50, 50, { shape: "roundRect" })] });
-    expect(sections()).toEqual(["size", "position", "fill", "border", "radius", "shadow", "text", "access"]);
+    expect(sections()).toEqual(["text", "fill", "border", "radius", "shadow", "opacity", "size", "position", "access"]);
     edit(() => kit.session.select([]));
     expect(sections()).toEqual(["background", "layout", "transition", "numbers", "theme"]);
   });

@@ -25,5 +25,5 @@ export async function askForSummary(project: NoteMeta, notes: readonly NoteMeta[
   if (useChat.getState().providers === null) await chat.loadProviders();
   const title = titleOf(project);
   const sent = await chat.send(id, `Summarize the project [[${title}]] in a few lines: what it is about, where it stands, the open to-dos and what to do next.`);
-  if (!sent) useWorkspace.getState().toast("Set up an AI provider in Settings to ask for a summary", { label: "Set up", run: () => openProviders() });
+  if (!sent) useWorkspace.getState().toast("Set up an AI in Settings to ask for a summary", { label: "Set up", run: () => openProviders() });
 }

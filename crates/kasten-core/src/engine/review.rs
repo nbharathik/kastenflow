@@ -12,6 +12,7 @@ use crate::frontmatter::split;
 use crate::history::Actor;
 use crate::id::ulid_at;
 use crate::journal_path::journal_path_in;
+use crate::rollback::Rollback;
 use crate::sections::{append_under, replace_section};
 use crate::time::Instant;
 
@@ -25,6 +26,51 @@ pub(super) struct Preview {
 }
 
 impl Kasten {
+    /// What a new page brings besides its title and text, a line each: the reviewer says yes to all of it.
+    fn new_page_words(&self, op: &AgentOp) -> String {
+        let AgentOp::CreateNote {
+            note_type,
+            project,
+            tags,
+            props,
+            parent,
+            template,
+            ..
+        } = op
+        else {
+            return String::new();
+        };
+        let mut out = String::new();
+        let mut line = |name: &str, value: String| {
+            // One line each, whatever is in it: nothing can pass for another line.
+            let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            out.push_str(&format!("\n{name}: {value}"));
+        };
+        if note_type != "page" {
+            line("Kind", note_type.clone());
+        }
+        if project.is_some() {
+            line("Project", self.project_title(project.as_deref()));
+        }
+        if let Some(parent) = parent {
+            let title = self.vault.read(parent).map(|n| n.meta.title);
+            line("Under", title.unwrap_or_else(|_| parent.clone()));
+        }
+        if let Some(template) = template {
+            line("Template", template.clone());
+        }
+        if !tags.is_empty() {
+            line("Tags", tags.join(", "));
+        }
+        for (key, value) in props {
+            let shown = value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_owned);
+            line(key, shown);
+        }
+        out
+    }
+
     /// What a proposal shows a reviewer: the note, the text before and
     /// after, and a diff or a description.
     pub(super) fn preview(&self, op: &AgentOp) -> Result<Preview> {
@@ -58,6 +104,9 @@ impl Kasten {
         if let Some(file) = self.studio_op_preview(op)? {
             return Ok(file);
         }
+        if let Some(animation) = self.animation_preview(op)? {
+            return Ok(animation);
+        }
         if let Some(page) = self.page_op_preview(op)? {
             return Ok(page);
         }
@@ -86,7 +135,7 @@ impl Kasten {
         }
         let note = op
             .path()
-            .filter(|p| p.ends_with(".md"))
+            .filter(|p| crate::note_name::is_note(p))
             .map(|p| self.vault.read(p))
             .transpose()?;
         let target = match (&note, op.path()) {
@@ -120,14 +169,19 @@ impl Kasten {
                 (Some(b), Some(after), String::new())
             }
             AgentOp::Edit { body: new, .. } => (body.clone(), Some(new.clone()), String::new()),
-            AgentOp::Capture { markdown, .. } => (
-                None,
-                Some(markdown.clone()),
-                "Capture a new card".to_owned(),
-            ),
-            AgentOp::CreateNote { title, body, .. } => {
-                (None, Some(body.clone()), format!("Create “{title}”"))
+            AgentOp::Capture { markdown, tags } => {
+                let words = if tags.is_empty() {
+                    "Add a quick note".to_owned()
+                } else {
+                    format!("Add a quick note\nTags: {}", tags.join(", "))
+                };
+                (None, Some(markdown.clone()), words)
             }
+            AgentOp::CreateNote { title, body, .. } => (
+                None,
+                Some(body.clone()),
+                format!("Create “{title}”{}", self.new_page_words(op)),
+            ),
             AgentOp::JournalAppend {
                 date,
                 markdown,
@@ -186,11 +240,12 @@ impl Kasten {
                     project.as_deref().unwrap_or("the library")
                 ),
             ),
+            AgentOp::ToInbox { .. } => (None, None, format!("Move “{title}” to the Inbox")),
             AgentOp::Trash { path, .. } if path.ends_with(".canvas") => {
                 let text = std::fs::read_to_string(self.vault.file_of(path, &[".canvas"])?).ok();
                 (text, None, format!("Move the board {path} to the trash"))
             }
-            AgentOp::Trash { .. } => (body.clone(), None, format!("Move “{title}” to the trash")),
+            AgentOp::Trash { path, .. } => (body.clone(), None, self.trash_words(path, &title)),
             // Shown before the note is read, above.
             AgentOp::Batch { .. }
             | AgentOp::Template { .. }
@@ -210,6 +265,8 @@ impl Kasten {
             | AgentOp::SmartWrite { .. }
             | AgentOp::SmartDelete { .. }
             | AgentOp::DeckScript { .. }
+            | AgentOp::MakeAnimation { .. }
+            | AgentOp::EditAnimation { .. }
             | AgentOp::StudioWrite { .. }
             | AgentOp::StudioCreate { .. }
             | AgentOp::EditPage { .. }
@@ -219,7 +276,9 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => (None, None, self.structure_words(op, &title)),
+            | AgentOp::ProjectStanding { .. }
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => (None, None, self.structure_words(op, &title)),
             AgentOp::SetViewOrder { .. } => (None, None, self.view_order_words(op)),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -233,10 +292,17 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => (None, None, self.parity_words(op, &title)),
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                (None, None, self.reshape_words(op, &title))
+            }
             AgentOp::SaveProjectSetup { .. } => (None, None, self.setup_save_words(op)),
+            AgentOp::Organise { plan } => (None, None, self.organise_words(plan)?),
             AgentOp::CreateBoard { title, .. } => {
                 (None, None, format!("Create the board “{title}”"))
             }
@@ -320,6 +386,14 @@ impl Kasten {
         reason: &str,
         now: Instant,
     ) -> Result<String> {
+        let checked;
+        let op = match op {
+            AgentOp::Organise { plan } => {
+                checked = self.organise_kept(plan)?;
+                &checked
+            }
+            other => other,
+        };
         let Preview {
             target,
             before,
@@ -342,11 +416,14 @@ impl Kasten {
             | AgentOp::SmartWrite { reason, .. }
             | AgentOp::SmartDelete { reason, .. }
             | AgentOp::DeckScript { reason, .. }
+            | AgentOp::MakeAnimation { reason, .. }
+            | AgentOp::EditAnimation { reason, .. }
             | AgentOp::StudioWrite { reason, .. }
             | AgentOp::StudioCreate { reason, .. }
             | AgentOp::EditPage { reason, .. }
             | AgentOp::UpdateDiagram { reason, .. } => reason.clone(),
             AgentOp::RequestSmartPages { reason, .. } => Some(reason.trim().to_owned()),
+            AgentOp::Organise { plan } => plan.note.clone(),
             _ => None,
         };
         let proposal = Proposal {
@@ -364,6 +441,7 @@ impl Kasten {
             after,
             decided: None,
             decided_by: None,
+            kept: false,
         };
         let rel = Proposal::pending_path(&proposal.id);
         self.apply(&session.actor(), "propose", false, now.millis, |vault| {
@@ -378,10 +456,16 @@ impl Kasten {
 
     /// Proposals waiting for review, oldest first.
     pub fn proposals(&self) -> Result<Vec<Proposal>> {
-        Proposal::pending(self.vault.root())
+        let mut found = Proposal::pending(self.vault.root())?;
+        // One that waits from before its page was hidden is the person's to decide, and no AI's to read.
+        if let Some(veil) = crate::veil::scope::veil().filter(|veil| !veil.is_empty()) {
+            found.retain(|each| !super::hidden::op_names_hidden(&veil, &each.op));
+        }
+        Ok(found)
     }
 
-    /// Applies a proposal as its agent's change, approved by `by`.
+    /// Applies a proposal as its agent's change, approved by `by`. A plan for
+    /// a project is refused here and keeps waiting (`accept_plan`).
     pub fn accept_proposal(&self, id: &str, by: &str, now: Instant) -> Result<Value> {
         // One decision at a time: a proposal decided twice at once is found
         // pending only once.
@@ -390,12 +474,16 @@ impl Kasten {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut proposal = Proposal::read(self.vault.root(), id)?;
+        if matches!(proposal.op, AgentOp::Organise { .. }) {
+            return Err(super::plan_review::only_ticked());
+        }
         self.refusals(&proposal.op)?;
         let actor = Actor::Approved {
             client: proposal.client.clone(),
             session: proposal.session.clone(),
             by: by.to_owned(),
         };
+        let _named = self.names(&proposal.op);
         let value = match (&proposal.op, &proposal.before, &proposal.after) {
             // What the reviewer saw, never what the section holds now.
             (AgentOp::ReplaceSection { path, heading, .. }, Some(before), Some(after)) => {
@@ -416,9 +504,11 @@ impl Kasten {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut proposal = Proposal::read(self.vault.root(), id)?;
         proposal.status = ProposalStatus::Rejected;
-        self.archive(&Actor::Human, proposal, by, "reject", now)
+        self.archive(&Actor::Human, proposal, by, "reject", now)?;
+        Ok(())
     }
 
+    /// Moves a decided proposal to the archive; answers the commit that did.
     pub(super) fn archive(
         &self,
         actor: &Actor,
@@ -426,22 +516,37 @@ impl Kasten {
         by: &str,
         verb: &str,
         now: Instant,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         proposal.decided = Some(now.rfc3339());
         proposal.decided_by = Some(by.to_owned());
         let from = Proposal::pending_path(&proposal.id);
         let to = Proposal::archive_path(&proposal.id);
-        self.apply(actor, verb, false, now.millis, |vault| {
+        self.apply_committing(actor, verb, false, now.millis, &[], |vault| {
             let root = vault.root();
-            std::fs::create_dir_all(root.join(&to).parent().unwrap_or(root))?;
-            // A move, then the decision written into the moved file.
-            std::fs::rename(root.join(&from), root.join(&to))?;
-            proposal.write(root, &to)?;
+            // A move, then the decision written into the moved file. Without
+            // the second the proposal goes back: it would be gone from Review
+            // and undecided.
+            let mut done = Rollback::default();
+            // An accepted undo of the session that asked for it has taken the
+            // waiting file out already: only the decision is left to write.
+            let waits = root.join(&from).exists();
+            if waits {
+                done.rename(&root.join(&from), &root.join(&to))?;
+            }
+            if let Err(err) = proposal.write(root, &to) {
+                done.put_back();
+                return Err(err);
+            }
             Ok(Change {
                 message: format!("{verb}: {}", proposal.summary()),
-                paths: vec![from.clone(), to.clone()],
+                paths: waits
+                    .then(|| from.clone())
+                    .into_iter()
+                    .chain([to.clone()])
+                    .collect(),
                 value: (),
             })
         })
+        .map(|((), commit)| commit)
     }
 }

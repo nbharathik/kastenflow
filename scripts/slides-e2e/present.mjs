@@ -64,10 +64,11 @@ export async function run({ browser, base, shots, check }) {
     await press("b", 300);
     check("B takes it down", !(await has("paused")));
     await press("o", 700);
-    check("O opens the overview", await has("overview"));
+    const overview = page.getByRole("dialog", { name: "All slides" });
+    check("O opens the overview", (await overview.count()) === 1 && (await overview.locator(".ks-pv-pick").count()) === numberOf(talk, ids.picture));
     await shot("overview");
     await press("Escape", 500);
-    check("Escape closes the overview and does not leave the show", !(await has("overview")) && (await page.locator(".ks-show").count()) === 1);
+    check("Escape closes the overview and does not leave the show", (await overview.count()) === 0 && (await page.locator(".ks-show").count()) === 1);
     await press("l");
     await page.mouse.move(300, 200);
     await page.mouse.move(420, 260);
@@ -80,7 +81,7 @@ export async function run({ browser, base, shots, check }) {
     check("L shows a dot that follows the pointer", !laser.hidden && Math.abs(laser.x - 420) <= 2 && Math.abs(laser.y - 260) <= 2, JSON.stringify(laser));
     await press("l");
     check("L again puts it away", await page.evaluate(() => document.querySelector(".ks-show-laser").hidden));
-    await page.keyboard.press("Shift+/");
+    await page.keyboard.press("Shift+Slash");
     await page.waitForTimeout(200);
     check("? shows the list of keys", (await page.locator(".ks-show-hints").count()) === 1);
     await press("Escape");

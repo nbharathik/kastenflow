@@ -5,7 +5,7 @@ import { newDeck } from "../../test/engine.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
 import { hashText, indexedDbJournal, memoryJournal } from "./journal.ts";
-import { JOURNAL_DELAY, detect, discard, follow, keyOf, recover } from "./recovery.ts";
+import { JOURNAL_DELAY, detect, discard, follow, followToTheEnd, keyOf, recover } from "./recovery.ts";
 import { RecoveryHost } from "./RecoveryHost.tsx";
 
 afterEach(() => {
@@ -102,6 +102,28 @@ describe("writing", () => {
     stop();
   });
 
+  it("names the file as it is now once a change from outside was taken in", async () => {
+    const { session, journal } = await setup();
+    const stop = follow(session, journal);
+    const outside = await editedText((s) => void s.slides.add({ layout: "blank" }));
+    act(() => session.receive(outside));
+    act(() => void session.slides.add({ layout: "blank" }));
+    await vi.advanceTimersByTimeAsync(JOURNAL_DELAY);
+    expect((await journal.read("decks/talk.deck"))?.base).toBe(hashText(outside));
+    stop();
+  });
+
+  it("names the file as it is now once a change the host wrote was adopted", async () => {
+    const { session, journal } = await setup();
+    const stop = follow(session, journal);
+    const written = await editedText((s) => void s.slides.add({ layout: "blank" }));
+    act(() => void session.adopt(written));
+    act(() => void session.slides.add({ layout: "blank" }));
+    await vi.advanceTimersByTimeAsync(JOURNAL_DELAY);
+    expect((await journal.read("decks/talk.deck"))?.base).toBe(hashText(written));
+    stop();
+  });
+
   it("stops writing when told to", async () => {
     const { session, journal } = await setup();
     const stop = follow(session, journal);
@@ -109,6 +131,43 @@ describe("writing", () => {
     act(() => void session.slides.add({ layout: "blank" }));
     await vi.advanceTimersByTimeAsync(JOURNAL_DELAY * 2);
     expect(await journal.read("decks/talk.deck")).toBeNull();
+  });
+
+  it("goes on to the last save as the deck is closed, so what was saved is not offered later as lost", async () => {
+    const { session, host, journal } = await setup();
+    followToTheEnd(session, journal);
+    followToTheEnd(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    await vi.advanceTimersByTimeAsync(JOURNAL_DELAY);
+    expect(journal.entries.size).toBe(1);
+    act(() => void session.slides.add({ layout: "blank" }));
+    await act(() => session.dispose());
+    expect(host.saves).toHaveLength(1);
+    expect(journal.entries.size).toBe(0);
+    expect(host.notices).toEqual([]);
+  });
+
+  it("has the last edits when the deck is closed and they cannot be saved, and says so", async () => {
+    const { session, host, journal } = await setup();
+    host.save = () => Promise.reject(new Error("The disk is full"));
+    followToTheEnd(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    const text = session.core.save();
+    await act(() => session.dispose());
+    expect((await journal.read("decks/talk.deck"))?.text).toBe(text);
+    expect(host.notices.join(" ")).toContain("could not be saved");
+  });
+
+  it("is empty when the last save went to a copy, since all of it is there", async () => {
+    const { session, host, journal } = await setup();
+    host.save = () => Promise.resolve({ status: "conflict", theirs: "theirs", copy: "decks/talk (conflict).deck" });
+    followToTheEnd(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    await vi.advanceTimersByTimeAsync(JOURNAL_DELAY);
+    expect(journal.entries.size).toBe(1);
+    await act(() => session.dispose());
+    expect(journal.entries.size).toBe(0);
+    expect(host.notices).toEqual([]);
   });
 
   it("names the deck by its id where the host does not say where it is kept", async () => {
@@ -129,6 +188,17 @@ describe("finding what was never saved", () => {
     expect(offer?.fileChanged).toBe(false);
     await journal.write("decks/talk.deck", { text, time: 1, base: "someone-else-changed-it" });
     expect((await detect(session, journal))?.fileChanged).toBe(true);
+  });
+
+  it("offers nothing, and keeps the entry, when the deck was closed while the journal was read", async () => {
+    const { session, journal } = await setup();
+    await journal.write("decks/talk.deck", { text: "edits", time: 1, base: "b" });
+    const asked = detect(session, journal);
+    await session.dispose();
+    expect(await asked).toBeNull();
+    // The other way round: a journal that answers long after.
+    expect(await detect(session, journal)).toBeNull();
+    expect((await journal.read("decks/talk.deck"))?.text).toBe("edits");
   });
 
   it("offers nothing when the journal is empty, when it holds the deck as it is, or when it cannot be read", async () => {
@@ -152,7 +222,7 @@ describe("recovering and discarding", () => {
     const offer = (await detect(session, journal))!;
     let done = false;
     await act(async () => {
-      done = recover(session, offer);
+      done = recover(session, offer, journal);
     });
     expect(done).toBe(true);
     expect(session.deck.slides).toHaveLength(2);
@@ -162,9 +232,9 @@ describe("recovering and discarding", () => {
   });
 
   it("refuses text that is not a deck and changes nothing", async () => {
-    const { session } = await setup();
+    const { session, journal } = await setup();
     const before = session.core.save();
-    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false })).toBe(false);
+    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false, key: "decks/talk.deck" }, journal)).toBe(false);
     expect(session.core.save()).toBe(before);
   });
 
@@ -219,11 +289,71 @@ describe("the offer on opening", () => {
     await screen.findByRole("dialog");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect((await journal.read("decks/talk.deck"))?.text).toBe(text);
+    expect((await detect(session, journal))?.entry.text).toBe(text);
     cleanup();
     const other = await setup("decks/other.deck");
     const view = render(<RecoveryHost session={other.session} />);
     await Promise.resolve();
     expect(view.container.innerHTML).toBe("");
+  });
+
+  it("after 'Not now' keeps what is done next as well, and offers the two one after the other", async () => {
+    const older = await editedText((s) => void s.slides.add({ layout: "blank" }));
+    const { session, journal } = await setup();
+    await journal.write("decks/talk.deck", { text: older, time: 1, base: hashText(session.core.save()) });
+    render(<RecoveryHost session={session} />);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    await waitFor(async () => expect(await journal.read("decks/talk.deck")).toBeNull());
+    // The app ends before this is saved.
+    act(() => void (session.slides.add({ layout: "blank" }), session.slides.add({ layout: "blank" })));
+    const newer = session.core.save();
+    await waitFor(async () => expect((await journal.read("decks/talk.deck"))?.text).toBe(newer), { timeout: 5_000 });
+    cleanup();
+
+    const next = await setup();
+    const first = (await detect(next.session, journal))!;
+    expect(first.entry.text).toBe(newer);
+    await act(async () => void recover(next.session, first, journal));
+    await journal.clear("decks/talk.deck");
+    const last = await setup();
+    const second = (await detect(last.session, journal))!;
+    expect(second.entry.text).toBe(older);
+    await act(async () => void recover(last.session, second, journal));
+    await waitFor(() => expect(last.host.saves.length).toBeGreaterThan(0));
+    await waitFor(async () => expect(await detect((await setup()).session, journal)).toBeNull());
+  });
+});
+
+describe("two vaults with a deck of the same path", () => {
+  it("keeps their edits apart", async () => {
+    const a = await setup();
+    a.host.recoveryName = "/notes/one";
+    const b = await setup();
+    b.host.recoveryName = "/notes/two";
+    expect(keyOf(a.session)).not.toBe(keyOf(b.session));
+  });
+
+  it("still finds what an older version kept without the name of the vault, for the deck it is of only", async () => {
+    const { session, host, journal } = await setup();
+    const opened = session.core.save();
+    const base = hashText(opened);
+    act(() => void session.slides.add({ layout: "blank" }));
+    const text = session.core.save();
+    act(() => session.undo());
+    host.recoveryName = "/notes/one";
+    await journal.write("decks/talk.deck", { text, time: 1, base });
+    const found = await detect(session, journal);
+    expect(found?.entry.text).toBe(text);
+    // It has moved under the vault's own name, so another vault is not asked about it.
+    expect(await journal.read("decks/talk.deck")).toBeNull();
+    expect((await journal.read(keyOf(session)))?.text).toBe(text);
+
+    const other = await setup();
+    other.host.recoveryName = "/notes/two";
+    other.host.recovery = journal;
+    const elsewhere = text.replaceAll(session.deck.id, "another-deck");
+    await journal.write("decks/talk.deck", { text: elsewhere, time: 1, base });
+    expect(await detect(other.session, journal)).toBeNull();
+    expect((await journal.read("decks/talk.deck"))?.text).toBe(elsewhere);
   });
 });

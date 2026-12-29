@@ -43,7 +43,7 @@ async function signedIn() {
   click(/^GitHub \(recommended\)/);
   await screen.findByLabelText("Sign-in code");
   await act(async () => signInEnds({ state: "signed", login: "ada" }));
-  await heading("Choose the repository");
+  await heading("A private repository");
 }
 
 describe("the guided backup setup", () => {
@@ -65,7 +65,7 @@ describe("the guided backup setup", () => {
     expect(screen.getByText(/Waiting for you to approve/)).toBeTruthy();
 
     await act(async () => signInEnds({ state: "signed", login: "ada" }));
-    await heading("Choose the repository");
+    await heading("A private repository");
     // The name is filled in from the vault and checked as it stands.
     const name = (await screen.findByLabelText("Repository name")) as HTMLInputElement;
     await vi.waitFor(() => expect(name.value).toBe("my-notes"));
@@ -101,7 +101,7 @@ describe("the guided backup setup", () => {
     show();
     await heading("Where should your backup go?");
     click(/^GitHub \(recommended\)/);
-    await heading("Choose the repository");
+    await heading("A private repository");
     expect(called("github_sign_in_start")).toHaveLength(0);
   });
 });
@@ -165,7 +165,7 @@ describe("other ways to sign in", () => {
     fireEvent.change(screen.getByLabelText("Token"), { target: { value: "github_pat_x" } });
     fireEvent.change(screen.getByLabelText("Repository to use (optional)"), { target: { value: "ada/notes" } });
     click("Sign in with token");
-    await heading("Choose the repository");
+    await heading("A private repository");
     expect(called("github_token_sign_in")[0]![1]).toEqual({ token: "github_pat_x", repo: "ada/notes" });
   });
 
@@ -189,7 +189,7 @@ describe("other ways to sign in", () => {
     bk.handlers.github_gh_cli_available = () => true;
     await start();
     click("Use the GitHub command line");
-    await heading("Choose the repository");
+    await heading("A private repository");
     expect(called("github_gh_cli_sign_in")).toHaveLength(1);
   });
 });
@@ -203,7 +203,7 @@ describe("making the repository", () => {
     await signedIn();
     await screen.findByText("That name is free.");
     click("Create private repo");
-    expect(await screen.findByText("That name is taken — use the existing repo?")).toBeTruthy();
+    expect(await screen.findByText("That name is taken. Use the repository that has it?")).toBeTruthy();
     click("Use ada/my-notes");
     expect(await screen.findByText("Backed up · private · ada/my-notes · protection on")).toBeTruthy();
     expect(called("backup_link_existing")[0]![1]).toEqual({ url: "https://github.com/ada/my-notes.git" });
@@ -212,7 +212,7 @@ describe("making the repository", () => {
   it("notices a taken name while typing", async () => {
     bk.handlers.github_name_available = () => false;
     await signedIn();
-    expect(await screen.findByText("That name is taken — use the existing repo?")).toBeTruthy();
+    expect(await screen.findByText("That name is taken. Use the repository that has it?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Use ada/my-notes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create private repo" })).toBeNull();
   });
@@ -231,6 +231,18 @@ describe("making the repository", () => {
     expect(await screen.findByText(/^Backed up · private/)).toBeTruthy();
     // Nothing left to retry: the closure (which can hold a token) is let go.
     expect(useBackupWizard.getState().retry).toBeNull();
+  });
+
+  it("only backs up again when the repository was made and the first backup did not go through", async () => {
+    bk.handlers.github_create_backup = ({ name }) => ({ ...row(`ada/${name}`), protection: { state: "protected", reason: null }, problem: "Could not reach GitHub." });
+    await signedIn();
+    await screen.findByText("That name is free.");
+    click("Create private repo");
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not reach GitHub.");
+    click("Try again");
+    expect(await screen.findByText("Backed up · private · ada/my-notes · protection on")).toBeTruthy();
+    expect(called("github_create_backup")).toHaveLength(1);
+    expect(called("push_now")).toHaveLength(1);
   });
 
   it("shows progress while the first backup runs", async () => {
@@ -257,7 +269,26 @@ describe("keeping progress", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => openBackupWizard());
-    expect(await heading("Choose the repository")).toBeTruthy();
+    expect(await heading("A private repository")).toBeTruthy();
+  });
+
+  it("keeps the typed address of another git host, and never the token", async () => {
+    show();
+    click(/^Another git host/);
+    const address = "https://git.example.com/ada/notes.git";
+    fireEvent.change(await screen.findByLabelText("Repository address"), { target: { value: address } });
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value: "secret" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => openBackupWizard());
+    expect(await screen.findByLabelText("Repository address")).toHaveProperty("value", address);
+    expect(screen.getByLabelText("Token")).toHaveProperty("value", "");
+    expect(JSON.stringify(useBackupWizard.getState())).not.toContain("secret");
+  });
+
+  it("says when no keychain can keep the sign-in", async () => {
+    bk.handlers.github_account = () => ({ login: null, signedIn: false, sessionOnly: true, canSignIn: true, suggested: "my-notes" });
+    await signedIn();
+    expect(await screen.findByText(/lasts until KastenFlow quits/)).toBeTruthy();
   });
 
   it("closes from the first step with Later", async () => {
@@ -280,13 +311,13 @@ describe("a keyboard-only run", () => {
     await screen.findByLabelText("Sign-in code");
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sign in to GitHub" }));
     await act(async () => signInEnds({ state: "signed", login: "ada" }));
-    expect(document.activeElement).toBe(await heading("Choose the repository"));
+    expect(document.activeElement).toBe(await heading("A private repository"));
     // The name field submits on Enter: it is a form.
     const name = await screen.findByLabelText("Repository name");
     await screen.findByText("That name is free.");
     fireEvent.submit(name.closest("form")!);
     expect(await screen.findByText(/^Backed up · private/)).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Your first backup" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "First sync" }));
   });
 });
 

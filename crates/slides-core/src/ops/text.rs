@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::layout::slot_text;
+use super::layout::words_of;
 use super::util::element_mut;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
@@ -68,14 +68,14 @@ impl Op for SetText {
             .iter_mut()
             .find(|s| s.id == self.slide)
             .ok_or_else(|| Error::no_slide(&self.slide))?;
-        let list = {
+        let slot = {
             let e = slide
                 .element(&self.id)
                 .ok_or_else(|| Error::no_element(&self.slide, &self.id))?;
-            placeholder_of(theme, slide, e).and_then(|d| d.list.clone())
+            placeholder_of(theme, slide, e)
         };
         let e = element_mut(slide, &self.id)?;
-        let fresh = keeping_box(slot_text(list.as_ref(), Some(&self.markdown)), e.text());
+        let fresh = keeping_box(words_of(slot, Some(&self.markdown)), e.text());
         put(e, fresh)
     }
 }

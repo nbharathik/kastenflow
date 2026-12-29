@@ -59,7 +59,9 @@ fn a_fresh_list_is_kept_and_comes_back_with_its_date_when_the_next_one_fails() {
         let second = models::listing(&account, &http, &url, Some(dir.clone())).await;
         let error = second.error.unwrap();
         assert!(
-            error.starts_with("Could not load your models: ") && error.contains("503"),
+            error.starts_with("Could not load your models: ")
+                && error.contains("ChatGPT is busy")
+                && !error.contains("503"),
             "{error}"
         );
         assert_eq!(second.models, first.models, "the last list that was read");

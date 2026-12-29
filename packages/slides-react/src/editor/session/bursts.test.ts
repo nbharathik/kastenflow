@@ -29,8 +29,9 @@ describe("nudging", () => {
     const steps = session.state.revision;
     for (let i = 0; i < 5; i += 1) session.elements.nudge(1, 0);
     expect(at(a).x).toBe(105);
-    // Each tap changes the deck, so each is a revision; undo takes them all back at once.
+    // Each tap changes the deck, so each is a revision; undo takes them all back at once, and the list of steps has them as one.
     expect(session.state.revision).toBe(steps + 5);
+    expect(session.stepLog.rows().filter((row) => row.label === "Move elements")).toHaveLength(1);
     session.undo();
     expect(at(a).x).toBe(100);
     session.redo();

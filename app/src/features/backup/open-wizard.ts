@@ -3,12 +3,12 @@
 
 import { useWorkspace } from "../workspace/store";
 
-/** Opens the guided setup; answers false (and says so) when it cannot. */
-export async function openWizard(): Promise<boolean> {
+/** Opens the guided setup, at the sign-in to GitHub when that is what was asked for; answers false (and says so) when it cannot. */
+export async function openWizard(where?: "github"): Promise<boolean> {
   try {
-    const wizard = (await import("./wizard/index")) as { openBackupWizard?: () => void };
+    const wizard = (await import("./wizard/index")) as { openBackupWizard?: (where?: "github") => void };
     if (typeof wizard.openBackupWizard === "function") {
-      wizard.openBackupWizard();
+      wizard.openBackupWizard(where);
       return true;
     }
   } catch {

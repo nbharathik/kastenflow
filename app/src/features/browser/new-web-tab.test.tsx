@@ -62,8 +62,8 @@ function Harness() {
 describe("the browser bar's New web tab button", () => {
   it("is named, and tells the window when it is pressed", () => {
     const onNewTab = vi.fn();
-    const props = { url: "https://example.com/", loading: false, live: true, fullScreen: false, address: { current: null }, target: { kind: "inbox" as const }, reading: false };
-    render(<BrowserBar {...props} onGo={() => {}} onNav={() => {}} onNewTab={onNewTab} onFull={() => {}} onSystem={() => {}} onCapture={() => {}} onSendTo={() => {}} />);
+    const props = { url: "https://example.com/", loading: false, live: true, fullScreen: false, address: { current: null }, target: { kind: "inbox" as const }, reading: false, favourite: false };
+    render(<BrowserBar {...props} onGo={() => true} onEdit={() => {}} onFavourite={() => {}} onNav={() => {}} onNewTab={onNewTab} onFull={() => {}} onSystem={() => {}} onCapture={() => {}} onSendTo={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "New web tab" }));
     expect(onNewTab).toHaveBeenCalledTimes(1);
   });
@@ -93,7 +93,7 @@ describe("Ctrl+T and the tab strip's plus", () => {
 
   it("do the same from the plus", () => {
     show(openTab(initialLayout({ view: "home" }), { view: "web", url: "https://example.com/" }));
-    render(<NewTabButton />);
+    render(<NewTabButton pane={useWorkspace.getState().layout.panes[0]!} />);
     fireEvent.click(screen.getByRole("button", { name: "New tab" }));
     expect(tabs()).toEqual([{ view: "home" }, { view: "web", url: "https://example.com/" }, { view: "web" }]);
     show(initialLayout({ view: "page", path: "a.md" }));

@@ -1,19 +1,53 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { wasmGuard } from "../scripts/vite-wasm-guard.mjs";
 import { benchResults } from "./dev-bench.ts";
 import { devCsp } from "./dev-csp.ts";
 import { drawioDev } from "./dev-drawio.ts";
+import { startFiles } from "./start-files.ts";
 
 // Settings follow the Tauri 2 + Vite guide: a fixed dev port the Rust side
 // knows about (tauri.conf.json devUrl), and no watching of the Rust sources.
 const host = process.env.TAURI_DEV_HOST;
 
+// The main window, the quick capture window's small page, and the presenter's window's page (the view alone, not the app).
+const page = (name: string) => normalizePath(fileURLToPath(new URL(name, import.meta.url)));
+const pages = { main: page("index.html"), capture: page("capture.html"), presenter: page("presenter.html") };
+
+// The views opened most, with the modules that load as each one opens: together these come in a few files (start-files.ts).
+const at = (...names: string[]) => names.map((name) => page(`src/features/${name}.tsx`));
+const views = {
+  // A journal shows its days as pages, so it needs no files of its own.
+  page: at("workspace/page/NotePage"),
+  deck: at("slides/DeckView"),
+  board: at("boards/canvas/BoardCanvas"),
+  home: at("home/Home"),
+  // The cards of Home that a person adds.
+  cards: at("home/Schedule", "home/ExtraCards", "home/AgentsToday"),
+  thumbs: at("home/ThumbCards"),
+  inbox: at("inbox/Inbox"),
+  calendar: at("calendar/CalendarView"),
+  library: at("library/LibraryView"),
+  settings: at("workspace/views/settings/SettingsWindow"),
+  tasks: at("tasks/TasksView"),
+  boards: at("boards/BoardsHome"),
+  slides: at("slides/SlidesHome"),
+  tags: at("tags/TagDatabase"),
+  chat: at("chat/ChatDock"),
+  panel: at("panel/RightPanel"),
+  // The browser preview's vault, so that opening it does not load a view it shares a part with.
+  preview: [page("src/features/workspace/preview/connect-preview.ts")],
+};
+/** KaTeX loads with the first formula; the reader of `$…$` only mentions it. */
+const apart = /[\\/]node_modules[\\/]katex[\\/]/;
+
 export default defineConfig({
   // drawioDev serves the real diagram editor to the preview, when it was unpacked into public/drawio, and keeps it out of builds.
-  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults()],
+  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults(), startFiles(pages, views, apart)],
   clearScreen: false,
   server: {
     port: 1420,
@@ -45,10 +79,12 @@ export default defineConfig({
     // Assets load from disk inside the app, not over a network; the editor
     // chunk (Milkdown, CodeMirror, KaTeX) is large but lazy.
     chunkSizeWarningLimit: 2500,
+    // A font stays a file of its own. Vite writes small files into the styles as text, and the old-format copies of four faces of Lato
+    // are small: every window that shows a slide loaded them before it could draw, and none ever used them (the woff2 comes first).
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     // dist/.vite/manifest.json lists each entry's chunks, for the first-page size gate.
     manifest: true,
-    // The main window, the quick capture window's small page, and the presenter's window's page (the view alone, not the app).
-    rollupOptions: { input: { main: "index.html", capture: "capture.html", presenter: "presenter.html" } },
+    rollupOptions: { input: pages },
     minify: process.env.TAURI_ENV_DEBUG ? false : undefined,
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
   },

@@ -39,7 +39,7 @@ function OpenFile({ backend, path }: { backend: LatexBackend; path: string }) {
       .docs()
       .then((list) => {
         if (stale) return;
-        rememberDocs(list.map((d) => d.folder));
+        rememberDocs(list);
         setDocs(list);
       })
       .catch((err: unknown) => {
@@ -50,7 +50,8 @@ function OpenFile({ backend, path }: { backend: LatexBackend; path: string }) {
     };
   }, [backend, path]);
 
-  if (problem) {
+  // A document that is open stays when the list cannot be read again (the tab is shown again, another of its files is opened).
+  if (problem && !docs) {
     return (
       <div className="latex-note" role="alert">
         <p className="m-0">{problem}</p>

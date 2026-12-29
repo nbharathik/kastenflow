@@ -8,6 +8,7 @@ use serde::Serialize;
 use super::Index;
 use crate::error::Result;
 use crate::journal_path::project_journal_of;
+use crate::veil::scope;
 
 /// A project that has a journal note for a day.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -77,7 +78,9 @@ impl Index {
                 date: date.to_owned(),
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<ProjectJournalRef> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// The days of the journal of the project in `folder`, newest first:
@@ -89,6 +92,13 @@ impl Index {
         offset: usize,
     ) -> Result<(usize, Vec<ProjectJournalEntry>)> {
         let files = day_files(folder);
+        // For an AI the hidden days are left out before the days are counted.
+        let veiled = scope::veil().is_some_and(|veil| !veil.is_empty());
+        let (skip, most) = if veiled {
+            (0, i64::MAX)
+        } else {
+            (offset as i64, limit as i64)
+        };
         let total = self.conn.query_row(
             "SELECT COUNT(*) FROM notes WHERE project = ?1 AND path GLOB ?2",
             params![folder, files],
@@ -98,7 +108,7 @@ impl Index {
             "SELECT path, excerpt, words, modified FROM notes
              WHERE project = ?1 AND path GLOB ?2 ORDER BY path DESC LIMIT ?3 OFFSET ?4",
         )?;
-        let rows = stmt.query_map(params![folder, files, limit as i64, offset as i64], |r| {
+        let rows = stmt.query_map(params![folder, files, most, skip], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -118,6 +128,11 @@ impl Index {
                     modified,
                 });
             }
+        }
+        if veiled {
+            scope::sift(&mut days, |day| &day.path);
+            let total = days.len();
+            return Ok((total, days.into_iter().skip(offset).take(limit).collect()));
         }
         Ok((total, days))
     }

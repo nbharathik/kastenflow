@@ -2,6 +2,7 @@
 // open marks, and the post to the results writer.
 
 import { median, p95, worst } from "./measure";
+import type { Seen } from "./watch-page";
 
 export interface MarkLite {
   name: string;
@@ -13,6 +14,8 @@ export interface Run {
   /** The `kasten:` marks inside this run's time window, in time order. */
   marks: MarkLite[];
   longTasks?: number[];
+  /** What a person saw meanwhile, where a scenario looks at it. */
+  seen?: Seen;
 }
 
 export interface Report {
@@ -25,6 +28,8 @@ export interface Report {
   worst: number;
   longTasks: { count: number; worst: number };
   split: Record<string, number>;
+  /** The worst of all runs, for scripts/bench-limits.mjs: these are counts, which a busy computer does not change. */
+  seen?: Seen;
   extra: Record<string, unknown>;
 }
 
@@ -65,6 +70,14 @@ export function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** The worst of what the runs saw, or undefined when none looked. */
+export function worstSeen(runs: readonly Run[]): Seen | undefined {
+  const seen = runs.flatMap((run) => run.seen ?? []);
+  if (seen.length === 0) return undefined;
+  const most = (key: keyof Seen) => worst(seen.map((s) => s[key]));
+  return { emptyMs: round(most("emptyMs")), shift: Math.round(most("shift") * 10_000) / 10_000, updates: most("updates") };
+}
+
 export function environment(): string {
   const tauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   if (tauri) return import.meta.env.DEV ? "tauri-dev" : "tauri-build";
@@ -84,6 +97,7 @@ export function summarise(scenario: string, env: string, runs: readonly Run[], e
     worst: round(worst(times)),
     longTasks: { count: tasks.length, worst: round(worst(tasks)) },
     split: split(runs),
+    seen: worstSeen(runs),
     extra,
   };
 }

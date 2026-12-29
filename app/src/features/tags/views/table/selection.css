@@ -1,35 +1,40 @@
 /* Picking rows, putting them in order by hand, and opening one beside the
-   table: the checkbox and grip in the title cell (they show on hover, with the
-   keyboard, or while rows are picked), the picked row's tint, the line where a
-   dragged row would land, and the bar that floats under the table. Tokens only,
-   so light and dark follow the theme. */
+   table: the checkbox in the title cell (with the keyboard, and in every row
+   once one is picked: "Select" in a row's menu, or X), the grip, the picked
+   row's tint, the line where a dragged row would land. Tokens only, so light
+   and dark follow the theme. */
 
 .kasten-table-pick {
-  flex: none;
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 18px;
   width: 14px;
   height: 14px;
-  margin: 0 -2px 0 -2px;
+  margin: 0;
   accent-color: var(--color-accent);
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--motion-fast);
 
-  .kasten-table-row:hover &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active &,
   .kasten-table.has-picks &,
   &:checked,
   &:indeterminate,
   &:focus-visible {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
 .kasten-table-grip {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 2px;
   display: grid;
-  flex: none;
   place-items: center;
   width: 14px;
   height: 20px;
-  margin: 0 -6px 0 -2px;
   border-radius: var(--radius-xs);
   color: var(--color-muted);
   cursor: grab;
@@ -57,58 +62,49 @@
 /* A picked row. */
 .kasten-table-row.is-picked {
   --row-bg: color-mix(in srgb, var(--color-accent) 8%, var(--color-canvas));
+  --row-hover: color-mix(in srgb, var(--color-accent) 12%, var(--color-canvas));
 }
 
-/* "Open" on hover: the row in the side peek. Beside the sub-item "+" when there is one. */
-.kasten-table-open {
+/* "Open beside" and "…" at the end of a title. The title gives up its end for them, so that they never lie on its words. */
+.kasten-table-row-tools {
   position: absolute;
   top: 50%;
-  right: 6px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--radius-xs);
-  background: var(--cell-bg);
-  color: var(--color-muted);
-  font-size: var(--text-11);
-  font-weight: 500;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  visibility: hidden;
   opacity: 0;
   transform: translateY(-50%);
   transition:
     opacity var(--motion-fast),
-    background-color var(--motion-fast),
-    color var(--motion-fast);
+    visibility var(--motion-fast);
 
-  .kasten-table-row:hover &,
-  .kasten-table-cell.is-active &,
-  &:focus-visible {
+  .kasten-table-row:hover .kasten-table-cell:not(.is-editing) > &,
+  .kasten-table-scroll:focus .kasten-table-cell.is-active:not(.is-editing) > & {
+    visibility: visible;
     opacity: 1;
-  }
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
-  }
-
-  .kasten-table-cell:has(.kasten-table-add-sub) & {
-    right: 34px;
   }
 }
 
-/* The bar under the table takes no room of its own: it sticks to the bottom of
-   the window while rows are picked and opens its menus upward. */
-.kasten-table-bulk {
-  position: sticky;
-  bottom: 16px;
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  height: 0;
-  pointer-events: none;
+.kasten-table-row:hover > .kasten-table-cell.is-title:not(.is-editing),
+.kasten-table-scroll:focus .kasten-table-cell.is-title.is-active:not(.is-editing),
+/* Wrapped titles keep the room, or their lines would break anew as the pointer passes. */
+.kasten-table.is-wrap .kasten-table-cell.is-title {
+  padding-right: 58px;
+}
 
-  & > div {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
+/* No pointer to rest on a row: they are always there. */
+@media (hover: none) {
+  .kasten-table-row-tools {
+    visibility: visible;
+    opacity: 1;
   }
+  .kasten-table-cell.is-title:not(.is-editing) {
+    padding-right: 58px;
+  }
+}
+
+/* Room under the last row for the bar that lies over the table's foot, so that it never hides one. */
+.kasten-table-bar-room {
+  height: calc(var(--bar-pane) + var(--space-8));
 }

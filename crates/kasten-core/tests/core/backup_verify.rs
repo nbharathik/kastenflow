@@ -103,3 +103,54 @@ fn an_unreachable_backup_is_an_error_not_a_pass() {
     assert!(result.is_err());
     assert_eq!(k.backup_status(NOW.millis + MIN).verified_at, None);
 }
+
+/// Every object of the backup is on this computer too, so only a backup that
+/// is read itself shows that one of them is damaged there.
+#[test]
+fn a_damaged_backup_is_found_and_the_last_good_check_stays() {
+    let (_t, k, remote) = with_backup();
+    k.back_up_now(NOW.millis);
+    let good = NOW.millis + MIN;
+    let check = k.verify_remote(good).unwrap();
+    assert!(check.ok && check.objects > 0, "{check:?}");
+
+    damage(&remote.0.join("objects"));
+    let check = k.verify_remote(good + DAY).unwrap();
+    assert!(!check.ok, "{check:?}");
+    assert_eq!(check.verified_at, Some(good));
+    assert_eq!(k.backup_status(good + DAY).verified_at, Some(good));
+
+    // The check of the vault names it too, and counts it.
+    let report = k.verify_with_backup(good + DAY).unwrap();
+    assert!(
+        report.problems.iter().any(|p| p.kind == "backup"),
+        "{:?}",
+        report.problems
+    );
+    assert_eq!(k.last_check().unwrap().problems, report.problems.len());
+    // Nothing of the copy that was read stays behind.
+    let left = std::fs::read_dir(k.root().join(".kasten/cache")).unwrap();
+    assert!(
+        left.flatten()
+            .all(|e| !e.file_name().to_string_lossy().starts_with("backup-check"))
+    );
+}
+
+/// Turns over the bytes in the middle of every pack and object below `dir`.
+fn damage(dir: &std::path::Path) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            damage(&path);
+        } else if path.extension().is_none_or(|end| end == "pack") {
+            let mut bytes = std::fs::read(&path).unwrap();
+            let middle = bytes.len() / 2;
+            for byte in bytes.iter_mut().skip(middle).take(40) {
+                *byte ^= 0xff;
+            }
+            // Git keeps its files read-only.
+            std::fs::remove_file(&path).unwrap();
+            std::fs::write(&path, bytes).unwrap();
+        }
+    }
+}

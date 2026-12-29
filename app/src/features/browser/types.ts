@@ -27,9 +27,9 @@ export type Nav = { action: "back" } | { action: "forward" } | { action: "reload
 
 /** What would be kept, shown before anything is written. */
 export interface Previewed {
-  /** Hand this back to confirm or discard. */
+  /** Hand this back to confirm or discard; empty for a PDF, which is kept by its address instead. */
   token: string;
-  kind: "selection" | "page";
+  kind: "selection" | "page" | "pdf";
   url: string;
   title: string;
   site: string;
@@ -48,6 +48,10 @@ export interface Saved {
   title: string;
   /** Where it went, in words. */
   place: string;
+  /** It was added to a page as a quote, not made a card of its own. */
+  quoted?: boolean;
+  /** The commit it is, to undo a quote with; none when the vault keeps no history. */
+  commit?: string | null;
 }
 
 /** How the window reaches the browser: the app's commands, or a stand-in. */

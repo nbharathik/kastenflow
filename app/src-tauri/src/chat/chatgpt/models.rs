@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::authorize::RESOURCE;
+use super::hold::Denied;
 use super::session::Account;
 use super::words;
 use crate::chat::cache;
-use crate::chat::errors::unreachable;
+use crate::chat::errors::{FailKind, Told, outside_a_chat, told_unreachable};
 
 const LIMIT: Duration = Duration::from_secs(20);
 
@@ -50,8 +51,9 @@ pub async fn list(
     account: &Account,
     http: &reqwest::Client,
     url: &str,
-) -> Result<Vec<String>, String> {
-    let mut token = account.access(http).await?;
+) -> Result<Vec<String>, Told> {
+    let signed_out = |why: Denied| words::denied(&why);
+    let mut token = account.token(http).await.map_err(signed_out)?.value;
     let mut refreshed = false;
     loop {
         let response = http
@@ -60,23 +62,29 @@ pub async fn list(
             .timeout(LIMIT)
             .send()
             .await
-            .map_err(|e| unreachable("ChatGPT", url, &e))?;
+            .map_err(|e| told_unreachable("ChatGPT", url, &e))?;
         let status = response.status().as_u16();
         let body = response
             .text()
             .await
-            .map_err(|e| unreachable("ChatGPT", url, &e))?;
+            .map_err(|e| told_unreachable("ChatGPT", url, &e))?;
         if status == 401 && !refreshed {
             refreshed = true;
-            token = account.after_rejection(http, &token).await?;
+            token = account
+                .token_after(http, &token)
+                .await
+                .map_err(signed_out)?
+                .value;
             continue;
         }
         if status != 200 {
-            return Err(words::refused("ChatGPT", status, &body));
+            return Err(words::refused("ChatGPT", None, status, &body).asked_at(url));
         }
         let models = parse(&body);
         if models.is_empty() {
-            return Err("ChatGPT listed no models for this account".to_owned());
+            let message =
+                "ChatGPT listed no models for this account. Check its plan on their website.";
+            return Err(Told::new(FailKind::ModelUnavailable, message, ""));
         }
         return Ok(models);
     }
@@ -143,7 +151,10 @@ pub async fn listing(
             }
         }
         Err(why) => {
-            let error = Some(format!("Could not load your models: {why}"));
+            let error = Some(format!(
+                "Could not load your models: {}",
+                outside_a_chat(&why.message)
+            ));
             let earlier = dir
                 .as_deref()
                 .and_then(|dir| cache::read::<Cached>(dir, CACHE))

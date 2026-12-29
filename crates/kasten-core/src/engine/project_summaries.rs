@@ -1,7 +1,7 @@
 //! Every project at a glance, for the Projects hub: its state, what is due,
 //! what it holds and when it last changed. The index answers for notes,
-//! tasks and to-dos in a few grouped queries; boards and decks come from the
-//! file cache. Reads and writes nothing.
+//! tasks and to-dos in a few grouped queries; boards, decks and diagrams come
+//! from the file cache. Reads and writes nothing.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,8 +12,10 @@ use serde_json::Value;
 use super::Kasten;
 use super::boards::project_of;
 use super::projects::{HEALTHS, STATUSES};
+use crate::diagrams::title_of;
 use crate::error::{Error, Result};
 use crate::index::{Counts, ProjectRows};
+use crate::standing::Standing;
 
 /// The index's answer for one day, with the version of the index file it was
 /// read at (it moves when another program changes the file).
@@ -51,14 +53,14 @@ pub struct NextAction {
     pub done: bool,
 }
 
-/// The newest thing in a project: a note, a board or a deck.
+/// The newest thing in a project: a note, a board, a deck or a diagram.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LatestActivity {
     /// Milliseconds since the Unix epoch.
     pub modified: u64,
     pub path: String,
     pub title: String,
-    /// The note's own kind, or `board` or `deck`.
+    /// The note's own kind, or `board`, `deck` or `diagram`.
     pub kind: String,
 }
 
@@ -87,6 +89,10 @@ pub struct ProjectSummary {
     /// Active, Paused or Done; a page with no status is Active, one with a
     /// status this version does not know reads as Other.
     pub status: String,
+    /// The day a Paused project comes back by itself, and why it is paused.
+    /// None for a project that is not (or no longer) paused.
+    pub paused_until: Option<String>,
+    pub paused_for: Option<String>,
     pub health: Option<String>,
     pub next_action: Option<NextAction>,
     pub last_review: Option<String>,
@@ -98,13 +104,20 @@ pub struct ProjectSummary {
     /// To-do lines.
     pub checklist: TaskCounts,
     pub latest: Option<LatestActivity>,
+    /// The newest thing the person changed themselves (not an agent, a sync or
+    /// another program); `modified` is when they did. None when History does
+    /// not say.
+    pub mine: Option<LatestActivity>,
     pub last_update: Option<LastUpdate>,
+    /// The newest line under "Updates" on the project's page.
+    pub standing: Option<Standing>,
     pub notes: u32,
     pub boards: u32,
     pub decks: u32,
+    pub diagrams: u32,
 }
 
-/// The boards (or decks) of one project: how many, and the newest.
+/// The boards (or decks, or diagrams) of one project: how many, and the newest.
 #[derive(Debug, Clone, Default)]
 struct Files {
     count: u32,
@@ -141,9 +154,7 @@ fn text(props: &Value, key: &str) -> Option<String> {
 
 /// A property that is a day, as `YYYY-MM-DD` (a time after it is dropped).
 fn day(props: &Value, key: &str) -> Option<String> {
-    let value = text(props, key)?;
-    let head = value.get(..10)?;
-    crate::dates::is_real_day(head).then(|| head.to_owned())
+    crate::days::day_of(&text(props, key)?)
 }
 
 /// `value` as spelled in `allowed`, `Other` when it is none of them.
@@ -173,25 +184,45 @@ impl Kasten {
             )));
         }
         let rows = self.kept_project_rows(today)?;
-        // Boards and decks by project: how many, and the newest.
-        let walked = self.walk_facts(&[".canvas", ".deck"])?;
+        // Boards, decks and diagrams by project: how many, and the newest.
+        let walked = self.walk_facts(&[".canvas", ".deck", ".drawio"])?;
         let mut boards: HashMap<String, Files> = HashMap::new();
+        let mut things: HashMap<String, (&str, String)> = HashMap::new();
         for (file, facts) in walked.boards {
             Files::add(&mut boards, &file.path, file.modified, &facts.title);
+            things.insert(file.path, ("board", facts.title.clone()));
         }
         let mut decks: HashMap<String, Files> = HashMap::new();
         for (file, facts) in walked.decks {
             if !crate::deck::is_template(&file.path) {
                 Files::add(&mut decks, &file.path, file.modified, &facts.title);
+                things.insert(file.path, ("deck", facts.title.clone()));
             }
         }
+        let mut diagrams: HashMap<String, Files> = HashMap::new();
+        for file in walked.diagrams {
+            let title = title_of(&file.path);
+            Files::add(&mut diagrams, &file.path, file.modified, &title);
+            things.insert(file.path, ("diagram", title));
+        }
+        let mut mine = self.own_things(&rows, &things)?;
 
         let mut out = Vec::with_capacity(rows.pages.len());
         for page in &rows.pages {
+            if crate::veil::scope::hidden(&page.path) {
+                continue;
+            }
             let props = &page.props;
             let archived = is_archived(props);
-            let status =
+            let mut status =
                 text(props, "status").map_or_else(|| "Active".to_owned(), |s| known(&s, &STATUSES));
+            let mut paused_until = day(props, "paused_until").filter(|_| status == "Paused");
+            let mut paused_for = text(props, "paused_for").filter(|_| status == "Paused");
+            // Its day has come: it is Active again, and nothing is written.
+            if paused_until.as_deref().is_some_and(|d| d <= today) {
+                "Active".clone_into(&mut status);
+                (paused_until, paused_for) = (None, None);
+            }
             let review_after = day(props, "review_after");
             let review_due = review_after.as_deref().is_some_and(|d| d <= today)
                 && status != "Done"
@@ -208,7 +239,8 @@ impl Kasten {
             });
             let board = boards.get(&page.folder).cloned().unwrap_or_default();
             let deck = decks.get(&page.folder).cloned().unwrap_or_default();
-            for (kind, files) in [("board", &board), ("deck", &deck)] {
+            let diagram = diagrams.get(&page.folder).cloned().unwrap_or_default();
+            for (kind, files) in [("board", &board), ("deck", &deck), ("diagram", &diagram)] {
                 if let Some(newest) = &files.newest
                     && latest.as_ref().is_none_or(|l| newest.modified > l.modified)
                 {
@@ -239,19 +271,19 @@ impl Kasten {
                     .unwrap_or_default()
                     .into(),
                 latest,
+                mine: mine.remove(&page.folder),
+                paused_until,
+                paused_for,
                 last_update: rows.updates.get(&page.folder).map(|u| LastUpdate {
                     path: u.path.clone(),
                     title: u.title.clone(),
-                    date: u
-                        .date
-                        .as_deref()
-                        .and_then(|d| d.get(..10))
-                        .filter(|d| crate::dates::is_real_day(d))
-                        .map(str::to_owned),
+                    date: u.date.as_deref().and_then(crate::days::day_of),
                 }),
+                standing: page.standing.clone(),
                 notes: rows.notes.get(&page.folder).copied().unwrap_or(0),
                 boards: board.count,
                 decks: deck.count,
+                diagrams: diagram.count,
                 path: page.path.clone(),
                 folder: page.folder.clone(),
                 id: page.id.clone(),
@@ -261,6 +293,41 @@ impl Kasten {
             });
         }
         Ok(out)
+    }
+
+    /// The newest thing the person changed in each project, as the summaries
+    /// show it. `things` are the boards, decks and diagrams, by path.
+    fn own_things(
+        &self,
+        rows: &ProjectRows,
+        things: &HashMap<String, (&str, String)>,
+    ) -> Result<HashMap<String, LatestActivity>> {
+        let listed = |path: &str| -> Option<(String, String)> {
+            if let Some((kind, title)) = things.get(path) {
+                return Some(((*kind).to_owned(), title.clone()));
+            }
+            let note = path
+                .ends_with(".md")
+                .then(|| self.index().note(path).ok().flatten())??;
+            (note.kind != "template").then_some((note.kind, note.title))
+        };
+        let folders = rows.pages.iter().map(|p| p.folder.as_str()).collect();
+        let own = self.own_work(&folders, &|path| listed(path).is_some())?;
+        Ok(own
+            .into_iter()
+            .filter_map(|(folder, own)| {
+                let (kind, title) = listed(&own.path)?;
+                Some((
+                    folder,
+                    LatestActivity {
+                        modified: own.at,
+                        path: own.path,
+                        title,
+                        kind,
+                    },
+                ))
+            })
+            .collect())
     }
 
     /// The index's rows for `today`, read once and kept. After a change made

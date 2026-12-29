@@ -3,12 +3,17 @@
 //! or written, so no op can reach outside the vault or into its private
 //! folders (`.git`, `.kasten`, `.trash`).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
 use crate::error::{Error, Result};
+use crate::guard::files::is_guide;
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
+use crate::note_name::ends_in;
+use crate::veil::scope;
 
 /// The largest Markdown file the bulk scans (the list of notes, the search index) read: a file over it is left out of them,
 /// and is not touched. A note is text a person wrote; this is far past any, and the scans read every note into memory.
@@ -26,18 +31,42 @@ pub struct FileStat {
 #[derive(Debug, Clone)]
 pub struct Vault {
     root: PathBuf,
+    /// The folders a walk could not read, by path.
+    unread: Arc<Mutex<BTreeSet<String>>>,
+    /// The pages in an old encoding that an op on another page wrote anew, to
+    /// keep their links right.
+    reencoded: Arc<Mutex<BTreeSet<String>>>,
+}
+
+/// The path of `name` in the folder `prefix`, which is empty for the vault's own.
+fn within(prefix: &str, name: &str) -> String {
+    if prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{prefix}/{name}")
+    }
 }
 
 /// Folders Kasten never lists or writes notes into.
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
 }
 
 /// Whether a vault path is in `templates/`, however its folder is spelled:
 /// on macOS and Windows `Templates/` and `TEMPLATEſ/` are the same folder.
 pub(crate) fn in_templates(rel: &str) -> bool {
+    first_is(rel, "templates")
+}
+
+/// The same for `automations/`.
+pub(crate) fn in_automations(rel: &str) -> bool {
+    first_is(rel, crate::automation::FOLDER)
+}
+
+/// Whether the first folder of `rel` is `folder` (lower case) in any spelling.
+fn first_is(rel: &str, folder: &str) -> bool {
     let first = rel.split('/').next().unwrap_or(rel);
-    first.to_lowercase() == "templates" || first.to_uppercase() == "TEMPLATES"
+    first.to_lowercase() == folder || first.to_uppercase() == folder.to_uppercase()
 }
 
 /// A name Windows reads as another: it drops trailing dots and spaces
@@ -71,7 +100,11 @@ impl Vault {
                 root.display()
             )));
         }
-        Ok(Vault { root })
+        Ok(Vault {
+            root,
+            unread: Arc::default(),
+            reencoded: Arc::default(),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -79,7 +112,7 @@ impl Vault {
     }
 
     /// The file for a vault-relative note path, after checking the path is
-    /// plain: forward slashes, no `.` or `..`, no private folder, ends in `.md`.
+    /// plain: forward slashes, no `.` or `..`, no private folder, ends as a note does.
     pub fn path_of(&self, rel: &str) -> Result<PathBuf> {
         self.file_of(rel, &[".md"])
     }
@@ -92,7 +125,14 @@ impl Vault {
     /// for another file or a device are refused.
     pub fn file_of(&self, rel: &str, exts: &[&str]) -> Result<PathBuf> {
         let path = self.named(rel, exts)?;
+        // For an AI, what is hidden from it is not there (`veil`).
+        if scope::hidden(rel) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         self.no_links(rel)?;
+        if !crate::note_name::spelled_as_on_disk(rel, &path) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(path)
     }
 
@@ -102,20 +142,41 @@ impl Vault {
     /// however a commit spells it, since a shared vault can carry any
     /// history.
     pub fn tracked_file(&self, rel: &str) -> Result<PathBuf> {
+        if rel.contains(['\\', ':']) {
+            return Err(Error::InvalidPath(rel.to_owned()));
+        }
+        self.committed_file(rel)
+    }
+
+    /// The file a path in the vault's own files names (a board's card, a note
+    /// of work under way), if it is there. Anybody can have written such a
+    /// path, so it is held to the vault before the disk is asked: another
+    /// computer's share would be given this person's sign-in, and a pipe
+    /// never answers.
+    pub fn named_file(&self, rel: &str) -> Option<PathBuf> {
+        self.committed_file(rel).ok().filter(|file| file.is_file())
+    }
+
+    /// `tracked_file` for a file that history says this vault had, under
+    /// whatever name the system lets a file have: outside Windows a name may
+    /// hold a `:` ("Screenshot 10:30.png") or a backslash.
+    pub(crate) fn committed_file(&self, rel: &str) -> Result<PathBuf> {
         let invalid = || Error::InvalidPath(rel.to_owned());
-        if rel.is_empty() || rel.starts_with('/') || rel.contains(['\\', ':', '\0']) {
+        if rel.is_empty()
+            || rel.starts_with('/')
+            || rel.contains('\0')
+            || (cfg!(windows) && rel.contains(['\\', ':']))
+        {
             return Err(invalid());
         }
         let mut path = self.root.clone();
-        for (i, part) in rel.split('/').enumerate() {
-            let git = i == 0
-                && part
-                    .trim_end_matches(['.', ' '])
-                    .eq_ignore_ascii_case(".git");
+        if crate::history::in_git_folder(rel) {
+            return Err(invalid());
+        }
+        for part in rel.split('/') {
             if part.is_empty()
                 || part == "."
                 || part == ".."
-                || git
                 || (cfg!(windows) && aliases_on_windows(part))
             {
                 return Err(invalid());
@@ -123,6 +184,9 @@ impl Vault {
             path.push(part);
         }
         self.no_links(rel)?;
+        if scope::hidden(rel) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(path)
     }
 
@@ -150,6 +214,37 @@ impl Vault {
         self.named(rel, &[".md"]).is_ok()
     }
 
+    /// The note a path without its ending names, as links write it: the `.md`
+    /// file when there is one, else the one with another ending of a note.
+    pub(crate) fn note_at(&self, stem: &str) -> Option<String> {
+        let usual = format!("{stem}{}", crate::note_name::NOTE_EXT);
+        let there = self.exists(&usual);
+        let (dir, name) = stem.rsplit_once('/').unwrap_or(("", stem));
+        // Refuses what is not a plain path before any folder is read.
+        self.path_of(&usual).ok()?;
+        // A disk that ignores case finds `Old.MD` as `Old.md` too: only there
+        // the folder is read for the name the file has.
+        if there && !self.exists(&format!("{stem}.MD")) {
+            return Some(usual);
+        }
+        let mut found: Vec<String> = fs::read_dir(self.root.join(dir))
+            .ok()?
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|file| crate::note_name::note_stem(file) == Some(name))
+            .map(|file| within(dir, &file))
+            .filter(|path| self.exists(path))
+            .collect();
+        if found.contains(&usual) {
+            return Some(usual);
+        }
+        if found.is_empty() {
+            return there.then_some(usual);
+        }
+        found.sort();
+        found.into_iter().next()
+    }
+
     /// The file `rel` names, checked by its form: forward slashes, no `.`
     /// or `..`, no private first folder, one of `exts`, and on Windows no
     /// name that stands for another.
@@ -158,7 +253,7 @@ impl Vault {
         if rel.is_empty()
             || rel.starts_with('/')
             || rel.contains(['\\', ':', '\0'])
-            || !exts.iter().any(|ext| rel.ends_with(ext))
+            || !exts.iter().any(|ext| ends_in(rel, ext))
         {
             return Err(invalid());
         }
@@ -178,10 +273,12 @@ impl Vault {
     }
 
     /// Every note in the vault, sorted by path. Templates are included, with
-    /// kind `template`.
+    /// kind `template`; the texts for agents in the vault's own folder
+    /// (`AGENTS.md`, `CLAUDE.md`) are no notes, here and in every walk below.
     pub fn notes(&self) -> Result<Vec<NoteMeta>> {
         let mut out = Vec::new();
         self.walk(&self.root, "", &mut out)?;
+        scope::sift(&mut out, |note| &note.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -196,6 +293,7 @@ impl Vault {
     pub fn files_among(&self, exts: &[&str]) -> Result<Vec<FileStat>> {
         let mut out = Vec::new();
         self.walk_stats(&self.root, "", exts, &mut out)?;
+        scope::sift(&mut out, |file| &file.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -203,7 +301,73 @@ impl Vault {
     /// Whether any file ending in `ext` outside private folders is `wanted` (given its vault path). It stops at the
     /// first, and reads no file and no size: a look that is cheap when there is one, and a walk when there is none.
     pub fn any_file(&self, ext: &str, wanted: &dyn Fn(&str) -> bool) -> Result<bool> {
-        self.any_in(&self.root, "", ext, wanted)
+        self.any_in(&self.root, "", ext, &|path| {
+            !scope::hidden(path) && wanted(path)
+        })
+    }
+
+    /// What is in the folder `prefix`. One that cannot be read (another
+    /// account's, a drive that went) is noted and counts as empty, so it
+    /// hides itself and not the whole vault; only the vault's own folder is
+    /// an error.
+    fn entries(&self, dir: &Path, prefix: &str) -> Result<Vec<fs::DirEntry>> {
+        let found = fs::read_dir(dir).and_then(Iterator::collect);
+        match found {
+            Err(err) if prefix.is_empty() => Err(err.into()),
+            Err(err) => {
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    self.unread_folders().insert(prefix.to_owned());
+                }
+                Ok(Vec::new())
+            }
+            Ok(entries) => Ok(entries),
+        }
+    }
+
+    fn unread_folders(&self) -> std::sync::MutexGuard<'_, BTreeSet<String>> {
+        self.unread.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Notes a folder that could not be read by other means than a walk.
+    pub(crate) fn note_unread(&self, folder: String) {
+        self.unread_folders().insert(folder);
+    }
+
+    /// The folders that cannot be read, by path, as far as the walks so far
+    /// met them. One that can be read again, or is gone, is forgotten.
+    pub fn unread(&self) -> Vec<String> {
+        let mut folders = self.unread_folders();
+        folders.retain(|folder| {
+            fs::read_dir(self.root.join(folder))
+                .is_err_and(|err| err.kind() != std::io::ErrorKind::NotFound)
+        });
+        folders.iter().cloned().collect()
+    }
+
+    /// Notes that the page at `rel` was in an old encoding and is in UTF-8
+    /// now, though nobody opened it.
+    pub(crate) fn note_reencoded(&self, rel: &str) {
+        let mut pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        pages.insert(rel.to_owned());
+    }
+
+    /// A sentence about those pages, if there were any.
+    pub(crate) fn reencoded_notice(&self) -> Option<String> {
+        let pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        let first: Vec<&str> = pages.iter().take(3).map(String::as_str).collect();
+        let more = match pages.len() {
+            0 => return None,
+            1..=3 => String::new(),
+            n => format!(" and {} more", n - 3),
+        };
+        let one = pages.len() == 1;
+        Some(format!(
+            "{}{more} {} in an old encoding and {} saved as UTF-8 when {} links were updated",
+            first.join(", "),
+            if one { "was" } else { "were" },
+            if one { "is" } else { "are" },
+            if one { "its" } else { "their" },
+        ))
     }
 
     fn any_in(
@@ -213,25 +377,21 @@ impl Vault {
         ext: &str,
         wanted: &dyn Fn(&str) -> bool,
     ) -> Result<bool> {
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
+        for entry in self.entries(dir, prefix)? {
             let file_name = entry.file_name();
             let name = file_name.to_string_lossy();
-            let kind = entry.file_type()?;
-            let rel = || {
-                if prefix.is_empty() {
-                    name.to_string()
-                } else {
-                    format!("{prefix}/{name}")
-                }
+            let Ok(kind) = entry.file_type() else {
+                continue;
             };
+            let rel = || within(prefix, &name);
             if kind.is_dir() && !private(&name) {
                 if self.any_in(&entry.path(), &rel(), ext, wanted)? {
                     return Ok(true);
                 }
             } else if kind.is_file()
                 && !name.starts_with('.')
-                && name.ends_with(ext)
+                && ends_in(&name, ext)
+                && !is_guide(&rel())
                 && wanted(&rel())
             {
                 return Ok(true);
@@ -253,6 +413,7 @@ impl Vault {
         if fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir()) {
             self.walk_stats(&path, dir, &[ext], &mut out)?;
         }
+        scope::sift(&mut out, |file| &file.path);
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
     }
@@ -264,28 +425,27 @@ impl Vault {
         exts: &[&str],
         out: &mut Vec<FileStat>,
     ) -> Result<()> {
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
+        for entry in self.entries(dir, prefix)? {
             let file_name = entry.file_name();
             let name = file_name.to_string_lossy();
-            let kind = entry.file_type()?;
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             // The path is made only for what is used: a folder to go into or
             // a file that is wanted, not for each of the vault's other files.
-            let rel = || {
-                if prefix.is_empty() {
-                    name.to_string()
-                } else {
-                    format!("{prefix}/{name}")
-                }
-            };
+            let rel = || within(prefix, &name);
             if kind.is_dir() && !private(&name) {
                 self.walk_stats(&entry.path(), &rel(), exts, out)?;
             } else if kind.is_file()
                 && !name.starts_with('.')
-                && exts.iter().any(|ext| name.ends_with(ext))
+                && exts.iter().any(|ext| ends_in(&name, ext))
+                && !is_guide(&rel())
             {
                 let rel = rel();
-                let meta = entry.metadata()?;
+                // Gone since the folder was read.
+                let Ok(meta) = entry.metadata() else {
+                    continue;
+                };
                 let modified = meta
                     .modified()
                     .ok()
@@ -302,24 +462,25 @@ impl Vault {
     }
 
     fn walk(&self, dir: &Path, prefix: &str, out: &mut Vec<NoteMeta>) -> Result<()> {
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
+        for entry in self.entries(dir, prefix)? {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let kind = entry.file_type()?;
-            let rel = if prefix.is_empty() {
-                name.clone()
-            } else {
-                format!("{prefix}/{name}")
+            let Ok(kind) = entry.file_type() else {
+                continue;
             };
+            let rel = within(prefix, &name);
             // Symbolic links are not followed, so a link cannot loop or lead out.
             if kind.is_dir() && !private(&name) {
                 self.walk(&entry.path(), &rel, out)?;
-            } else if kind.is_file() && name.ends_with(".md") && !name.starts_with('.') {
+            } else if kind.is_file()
+                && crate::note_name::is_note(&name)
+                && !name.starts_with('.')
+                && !is_guide(&rel)
+            {
                 // A file far past any note is not read into memory here.
                 if entry.metadata().is_ok_and(|m| m.len() > MOST_NOTE_BYTES) {
                     continue;
                 }
-                let Ok(text) = fs::read_to_string(entry.path()) else {
+                let Ok(text) = crate::note_text::read(&entry.path()) else {
                     continue;
                 };
                 out.push(meta_for(&rel, &text, modified(&entry.path())));
@@ -331,13 +492,21 @@ impl Vault {
     /// A note's text, hash and metadata.
     pub fn read(&self, rel: &str) -> Result<NoteFile> {
         let path = self.path_of(rel)?;
-        let text = fs::read_to_string(&path).map_err(|err| match err.kind() {
-            std::io::ErrorKind::NotFound => Error::NotFound(rel.to_owned()),
-            _ => Error::Io(err),
-        })?;
+        let (text, encoding) =
+            crate::note_text::read_with_encoding(&path).map_err(|err| match err.kind() {
+                std::io::ErrorKind::NotFound => Error::NotFound(rel.to_owned()),
+                _ => Error::Io(err),
+            })?;
+        // The file itself has the last word: the index may not have seen it yet.
+        if scope::veil().is_some()
+            && crate::veil::own_choice(crate::frontmatter::split(&text).prefix) == Some(true)
+        {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(NoteFile {
             meta: meta_for(rel, &text, modified(&path)),
             hash: content_hash(&text),
+            encoding,
             text,
         })
     }

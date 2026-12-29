@@ -1,26 +1,6 @@
 /* Home's cards with a full day in them: Today's groups, the agents' strip and
    list, the folds that open in place and the places that hold a card's size.
-   Only opacity moves, and the fold's height; every length is a motion token. */
-
-/* A part of a card that opens in place: the row height runs 0fr to 1fr. */
-.kasten-fold {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-base) var(--ease-standard);
-}
-.kasten-fold[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-.kasten-fold-inner {
-  min-height: 0;
-  overflow: clip;
-  overflow-clip-margin: 2px;
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-standard);
-}
-.kasten-fold[data-open="true"] > .kasten-fold-inner {
-  opacity: 1;
-}
+   Only opacity moves; every length is a motion token. */
 
 /* Today */
 .kasten-today {
@@ -93,7 +73,8 @@
   opacity: 0.6;
 }
 .kasten-next-cap {
-  display: block;
+  display: flex;
+  gap: 12px;
   padding: 2px 4px 0;
   color: var(--color-accent);
   font-size: var(--text-12);
@@ -114,30 +95,7 @@
 .kasten-today-note.is-overlap {
   color: var(--color-ink);
 }
-/* Full title on focus: the row grows to hold it. */
-.kasten-home .kasten-today .kasten-dash-row:focus-visible {
-  height: auto;
-  min-height: 28px;
-  padding-block: 4px;
-}
-.kasten-home .kasten-today .kasten-dash-row:focus-visible .kasten-dash-row-title {
-  overflow: visible;
-  white-space: normal;
-}
-.kasten-home-side .kasten-todo:focus-within {
-  height: auto;
-  min-height: 28px;
-}
-.kasten-home-side .kasten-todo:focus-within .kasten-todo-text {
-  overflow: visible;
-  white-space: normal;
-}
-.kasten-home .kasten-dash-row:focus-visible .kasten-dash-row-title {
-  overflow: visible;
-  white-space: normal;
-}
-
-/* Agents: the strip under the top line, the totals, the one-line sessions. */
+/* Agents: the strip at the foot, the totals, the one-line sessions. */
 .kasten-agent-strip {
   display: flex;
   flex-wrap: wrap;
@@ -160,6 +118,17 @@
   align-items: center;
   gap: 8px;
   text-align: left;
+}
+/* Until when a session is trusted is never cut off: it takes a line of its own where there is no room. */
+.kasten-agent-oneline.is-trusted {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.kasten-agent-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-12);
 }
 .kasten-agent-oneline-text {
   min-width: 0;
@@ -186,25 +155,4 @@
 }
 .kasten-card-place {
   min-height: 56px;
-}
-
-/* A narrow pane: Today and the agents come above the list, not below it. */
-@container kasten-home (max-width: 700px) {
-  .kasten-home .kasten-home-body {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .kasten-home .kasten-home-main,
-  .kasten-home .kasten-home-side {
-    display: contents;
-  }
-  .kasten-home-cell[data-section="favourites"],
-  .kasten-home-cell[data-section="projects"] {
-    order: -3;
-  }
-  .kasten-home-cell[data-section="schedule"],
-  .kasten-home-cell[data-section="agents"] {
-    order: -2;
-  }
 }

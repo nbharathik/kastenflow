@@ -53,9 +53,9 @@ export interface KastenDemo {
   /** What the fakes hold now, for a script that checks. */
   state(): Record<string, unknown>;
   backup: {
-    /** Where the status bar starts: `off` ("Backup off"), `notBackedUp` (amber "Not backed up yet") or `backedUp`. */
+    /** Where the status bar starts: `off` ("Sync is off"), `notBackedUp` (amber "Not synced yet") or `backedUp`. */
     preset(name: Preset): Promise<void>;
-    /** Makes the last backup `minutes` old ("Backed up 2 minutes ago"). */
+    /** Makes the last backup `minutes` old ("Synced 2 minutes ago"). */
     ageMinutes(minutes: number): Promise<void>;
     /** The next Get latest answers: `changes` brings in two files, `upToDate` nothing. */
     queueLatest(...next: LatestKind[]): void;

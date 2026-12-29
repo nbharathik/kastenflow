@@ -22,6 +22,19 @@
   animation: kasten-fade var(--motion-base) var(--ease-standard);
 }
 
+.ui-wait-long {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  animation: kasten-fade var(--motion-base) var(--ease-standard);
+}
+
+.ui-wait.is-view .ui-wait-long {
+  padding: 24px 0 0;
+}
+
 .ui-spinner {
   display: block;
   width: 12px;

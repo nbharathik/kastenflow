@@ -1,4 +1,5 @@
-// AI in a page: which text an answer is about, marked while the panel is
+// The AI panel of a page in a window of its own, which has no chat (ask-here.ts
+// says which of the two answers): which text an answer is about, marked while the panel is
 // open, and the panel's place in the page, just below that text. The panel
 // itself is React (AiPanel.tsx), drawn into the element placed here.
 // Nothing here changes the page; place.ts does, once an answer is taken.
@@ -7,7 +8,10 @@ import { Plugin, PluginKey, type EditorState } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { isShown } from "../../../../shell/visible-dom";
 import type { WriteAction } from "../../../chat/types";
+import { askAboutSelection } from "./ask-here";
+import { openAskMenu } from "./ask-menu";
 import { selectionMenu } from "./context-menu";
 
 /** An opening of the panel. */
@@ -48,6 +52,22 @@ export function blockEnd(state: EditorState, pos: number): number {
 export function aiRange(state: EditorState): AiRange | null {
   const open = key.getState(state);
   return open ? { from: open.from, to: open.to } : null;
+}
+
+/** Sent to the panel's place when Escape is pressed in the page. */
+export const LEAVE = "kasten-ai-leave";
+
+/** A menu over the page, which Escape closes before the panel. */
+const MENUS = '[role="menu"], [role="listbox"]';
+
+/** Escape in the page's text closes an open panel, as it does in the panel. */
+function leaves(view: EditorView, event: KeyboardEvent): boolean {
+  const open = key.getState(view.state);
+  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !open) return false;
+  if ([...document.querySelectorAll(MENUS)].some(isShown)) return false;
+  event.preventDefault();
+  open.host.dispatchEvent(new CustomEvent(LEAVE));
+  return true;
 }
 
 /** Hears the openings of `view`'s panel; returns how to stop. */
@@ -111,8 +131,9 @@ export const aiPlugin = $prose(
           return DecorationSet.create(state.doc, marks);
         },
         handleDOMEvents: {
+          keydown: leaves,
           // Right-click on selected text: Explain and Ask AI beside Copy and Cut.
-          contextmenu: (view, event) => selectionMenu(view, event, (action) => void openAi(view, action)),
+          contextmenu: (view, event) => selectionMenu(view, event, (action) => (action === "ask" ? openAskMenu(view, { x: event.clientX, y: event.clientY }) : void askAboutSelection(view, { kind: "explain" }))),
         },
       },
     }),

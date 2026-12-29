@@ -3,12 +3,13 @@
 // app makes. The same file also holds the two calls about a page that is
 // already saved (the capture lookups), which share the vault's index.
 
+import type { DayWord } from "../day-words";
 import type { DraftRule } from "./draft-rule";
 import type { NoteFile, NoteMeta } from "./note-types";
 import type { TagViewKind, ViewFilter } from "./tag-types";
 
 /** The spans of days a collection can look at; the app turns one into a range of days when it runs the collection. */
-export const WHEN_TOKENS = ["today", "yesterday", "this-week", "last-7-days", "last-30-days", "this-month", "last-month", "this-year", "next-7-days"] as const;
+export const WHEN_TOKENS = ["today", "yesterday", "tomorrow", "this-week", "last-week", "last-7-days", "last-30-days", "this-month", "last-month", "this-year", "next-7-days"] as const satisfies readonly DayWord[];
 export type WhenToken = (typeof WHEN_TOKENS)[number];
 
 /** The day fields a span can be about: when a note was last changed, made, or either. */
@@ -75,8 +76,8 @@ export interface CapturedBefore {
   captured: string | null;
 }
 
-/** What clipping a page did: it was kept, or it was already saved and nothing was written. */
-export type ClipOutcome = { kind: "saved"; note: NoteFile } | { kind: "existing"; existing: CapturedBefore[] };
+/** What clipping a page did: it was kept, it was already saved, or the address is a PDF's, which `fetchSource` keeps. Nothing was written for the last two. */
+export type ClipOutcome = { kind: "saved"; note: NoteFile } | { kind: "existing"; existing: CapturedBefore[] } | { kind: "pdf"; url: string };
 
 /** What adding a tag to many pages did. */
 export interface TagAdded {

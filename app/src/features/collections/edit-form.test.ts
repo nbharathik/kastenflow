@@ -63,6 +63,24 @@ describe("the edit form", () => {
     expect(filtersOf([{ key: "n", op: "is", value: "" }])).toEqual([{ key: "n", op: "is", value: "" }]);
   });
 
+  it("leaves the file's own words where the person changed something else", () => {
+    // Written by hand or by an agent: two kinds of day, a number, a yes or no, a key from a newer version, a sort with no direction.
+    const c = collection({
+      when: { updated: "last-30-days", created: "this-year" },
+      filter: [
+        { key: "pages", op: "is", value: 5 },
+        { key: "read", op: "is", value: true, note: "mine" } as Collection["filter"][number],
+      ],
+      sort: [{ key: "captured" }],
+    });
+    expect(editsOf(c, formOf(c))).toEqual({});
+    expect(editsOf(c, { ...formOf(c), query: "x" })).toEqual({ query: "x" });
+    expect(editsOf(c, { ...formOf(c), whenToken: "today" })).toEqual({ when: { updated: "today", created: "this-year" } });
+    expect(editsOf(c, { ...formOf(c), whenField: "created", whenToken: "today" })).toEqual({ when: { created: "today" } });
+    expect(editsOf(c, { ...formOf(c), whenField: "" })).toEqual({ when: null });
+    expect(editsOf(c, { ...formOf(c), filters: [...formOf(c).filters, { key: "site", op: "is", value: "a" }] })).toEqual({ filter: [...c.filter, { key: "site", op: "is", value: "a" }] });
+  });
+
   it("keeps the display's other keys when the kind or the limit changes", () => {
     const c = collection();
     expect(editsOf(c, { ...formOf(c), kind: "gallery" })).toEqual({ display: { type: "gallery", columns: ["title", "site"], limit: 500 } });

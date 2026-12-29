@@ -23,7 +23,6 @@ export function Group({ id, children }: { id: string; children: ReactNode }): JS
 
 const LABELS: Record<string, string> = {
   history: "History",
-  zoom: "Zoom",
   insert: "Insert",
   slide: "Slide",
   font: "Font",

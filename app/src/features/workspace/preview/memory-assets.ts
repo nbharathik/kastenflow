@@ -4,8 +4,9 @@
 // from, who added it, its size, tags, a caption and a citation key; and where
 // one is used is worked out by looking, never stored.
 
-import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, ClipRect, DeckUse, NewAsset } from "../../../lib/vault/asset-types";
+import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, ClipRect, DeckUse, NewAsset, TableFile } from "../../../lib/vault/asset-types";
 import { resolveLink } from "../../../lib/vault/assets";
+import { pictureAddress } from "../../../lib/picture-address";
 import { keepFileUrl } from "../../../lib/vault/file-url";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { type Fence, fenceAfter } from "../links";
@@ -141,6 +142,9 @@ export function isAssetPath(path: string): boolean {
   return path.startsWith("assets/") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
+/** Whether the file at `path` is a CSV file, by its ending (engine/asset_tables.rs). */
+export const isTable = (path: string): boolean => /\.[ct]sv$/i.test(path);
+
 export class MemoryAssets {
   private readonly items = new Map<string, Stored>();
 
@@ -150,6 +154,12 @@ export class MemoryAssets {
 
   bytesOf(path: string): Uint8Array | undefined {
     return this.items.get(path)?.bytes;
+  }
+
+  /** The CSV files, newest first. */
+  tables(): TableFile[] {
+    const found = [...this.items.values()].filter(({ info }) => isTable(info.path));
+    return found.map(({ info }) => ({ path: info.path, bytes: info.bytes, modified: info.added })).sort((a, b) => b.modified - a.modified || a.path.localeCompare(b.path));
   }
 
   /** Keeps a picture; the same bytes anywhere in assets/ come back as they are. */
@@ -194,12 +204,42 @@ export class MemoryAssets {
       described: true,
     };
     this.items.set(path, { bytes, info });
+    this.show(path, bytes);
+    return { path, created: true, asset: { ...info } };
+  }
+
+  /** The same picture with other bytes, as an op that changes the file leaves it. */
+  replace(path: string, bytes: Uint8Array): void {
+    const held = this.items.get(path);
+    if (!held) throw new Error(`There is no picture at ${path}`);
+    const size = pictureSize(bytes);
+    this.items.set(path, { bytes, info: { ...held.info, bytes: bytes.length, sha256: sha256Hex(bytes), width: size?.w ?? null, height: size?.h ?? null } });
+    this.show(path, bytes);
+  }
+
+  remove(path: string): void {
+    this.items.delete(path);
+  }
+
+  /** Takes a picture out, whole, to be put back as it was. */
+  take(path: string): Stored {
+    const held = this.items.get(path);
+    if (!held) throw new Error(`There is no picture at ${path}`);
+    this.items.delete(path);
+    return held;
+  }
+
+  put(path: string, held: Stored): void {
+    this.items.set(path, held);
+    this.show(path, held.bytes);
+  }
+
+  private show(path: string, bytes: Uint8Array): void {
     try {
-      keepFileUrl(path, URL.createObjectURL(new Blob([bytes as BlobPart], { type: typeOf(path) })));
+      keepFileUrl(path, pictureAddress(bytes, typeOf(path)));
     } catch {
       // Kept, but shown as a missing picture.
     }
-    return { path, created: true, asset: { ...info } };
   }
 
   /** The pictures, newest first. */

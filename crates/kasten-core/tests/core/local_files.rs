@@ -161,6 +161,13 @@ fn linked_git_metadata_is_refused_before_local_excludes_are_written() {
     assert!(!outside.join("exclude").exists());
 }
 
+/// Opens the vault, which works without its history, and says why it has none.
+fn without_history(root: &Path) -> String {
+    let k = Kasten::open(root).expect("the vault opens");
+    assert!(!k.has_history());
+    k.history_trouble().expect("said").what
+}
+
 /// Another repository, standing beside the vault.
 fn elsewhere(root: &Path) -> git2::Repository {
     git2::Repository::init(root.with_extension("elsewhere")).unwrap()
@@ -183,7 +190,7 @@ fn history_never_goes_through_a_git_file_into_another_repository() {
     let gitfile = format!("gitdir: {}\n", theirs.path().display());
     fs::write(root.join(".git"), &gitfile).unwrap();
 
-    let err = Kasten::open(root).expect_err("refused").to_string();
+    let err = without_history(root);
     assert!(err.contains(".git"), "{err}");
     untouched(&theirs);
 
@@ -231,7 +238,7 @@ fn history_never_goes_through_a_link_into_another_repository() {
     let theirs = elsewhere(root);
     std::os::unix::fs::symlink(theirs.path(), root.join(".git")).unwrap();
 
-    let err = Kasten::open(root).expect_err("refused").to_string();
+    let err = without_history(root);
     assert!(err.contains(".git") && err.contains("link"), "{err}");
     untouched(&theirs);
 
@@ -239,7 +246,8 @@ fn history_never_goes_through_a_link_into_another_repository() {
     let nowhere = root.with_extension("nowhere");
     fs::remove_file(root.join(".git")).unwrap();
     std::os::unix::fs::symlink(&nowhere, root.join(".git")).unwrap();
-    assert!(Kasten::open(root).is_err());
+    without_history(root);
+    assert!(!nowhere.exists(), "a repository was made outside the vault");
     let k = {
         fs::remove_file(root.join(".git")).unwrap();
         let k = Kasten::open(root).unwrap();
@@ -265,7 +273,7 @@ fn history_never_works_a_folder_or_repository_the_git_folder_names() {
     config
         .set_str("core.worktree", outside.to_str().unwrap())
         .unwrap();
-    let err = Kasten::open(root).expect_err("refused").to_string();
+    let err = without_history(root);
     assert!(err.contains(".git"), "{err}");
     fs::remove_dir_all(&outside).unwrap();
 
@@ -281,7 +289,7 @@ fn history_never_works_a_folder_or_repository_the_git_folder_names() {
         theirs.path().display().to_string(),
     )
     .unwrap();
-    let err = Kasten::open(root).expect_err("refused").to_string();
+    let err = without_history(root);
     assert!(err.contains(".git"), "{err}");
     untouched(&theirs);
     fs::remove_dir_all(theirs.path().parent().unwrap()).unwrap();

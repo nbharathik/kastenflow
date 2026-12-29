@@ -19,7 +19,7 @@ fn chat(messages: Vec<ChatMessage>, w: f64, h: f64) -> ChatEl {
 }
 
 fn parts_of(el: ChatEl) -> Vec<Element> {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     expand_element(&theme, "blank", &Element::Chat(el)).unwrap_or_default()
 }
 

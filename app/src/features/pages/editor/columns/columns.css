@@ -1,6 +1,6 @@
 /* Columns (columns/view.ts): the blocks between <!-- columns --> and
    <!-- /columns -->, side by side. The widths come from the node view as
-   --kf-columns (grid tracks) and a --kf-cut per gutter; below 640 px the
+   --kf-columns (grid tracks) and a --kf-cut per gutter; in a narrow pane the
    columns stack, in the order the Markdown reads. */
 
 .kasten-page-editor .kasten-columns {
@@ -74,9 +74,8 @@
   outline: none;
 }
 
-/* Narrow windows and narrow panes: one column under the other. The media query
-   covers engines without container queries. */
-@media (max-width: 639px) {
+/* Narrow panes: one column under the other, the sooner the more there are. */
+@container (max-width: 459px) {
   .kasten-page-editor .kasten-columns-body {
     grid-template-columns: 1fr;
     row-gap: 4px;
@@ -87,13 +86,38 @@
   }
 }
 
-@container (max-width: 639px) {
-  .kasten-page-editor .kasten-columns-body {
+@container (max-width: 559px) {
+  .kasten-page-editor .kasten-columns[data-count="3"] .kasten-columns-body {
     grid-template-columns: 1fr;
     row-gap: 4px;
   }
 
-  .kasten-page-editor .kasten-columns-gutters {
+  .kasten-page-editor .kasten-columns[data-count="3"] .kasten-columns-gutters {
     display: none;
+  }
+}
+
+@container (max-width: 639px) {
+  .kasten-page-editor .kasten-columns[data-count="many"] .kasten-columns-body {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+
+  .kasten-page-editor .kasten-columns[data-count="many"] .kasten-columns-gutters {
+    display: none;
+  }
+}
+
+/* Engines without container queries go by the window. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 639px) {
+    .kasten-page-editor .kasten-columns-body {
+      grid-template-columns: 1fr;
+      row-gap: 4px;
+    }
+
+    .kasten-page-editor .kasten-columns-gutters {
+      display: none;
+    }
   }
 }

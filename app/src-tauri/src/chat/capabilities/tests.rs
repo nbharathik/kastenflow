@@ -22,7 +22,7 @@ fn the_table_is_pinned_to_its_version() {
     let table: Vec<String> = RULES.iter().map(|r| format!("{r:?}")).collect();
     assert_eq!(
         (CAPABILITIES_VERSION, fingerprint(&table.join("\n"))),
-        (3, 6_117_609_148_501_804_219)
+        (4, 4_787_463_551_660_659_843)
     );
 }
 
@@ -31,6 +31,8 @@ fn the_claude_5_models_start_at_an_effort_and_keep_the_answer_length_the_person_
     use super::resolve::with_defaults;
     for (model, effort) in [
         ("claude-fable-5-2", "high"),
+        ("claude-opus-5-6", "medium"),
+        ("claude-sonnet-5-6", "medium"),
         ("claude-opus-5-5", "medium"),
         ("claude-opus-5", "high"),
         ("claude-sonnet-5-5", "high"),
@@ -285,7 +287,21 @@ fn an_effort_is_taken_where_the_table_offers_it() {
         Some(Effort::High)
     );
     assert!(refusal(LOCAL, "llama3", &high).contains("does not take a reasoning effort"));
-    assert!(refusal(CLAUDE, "claude-opus-5-5", &high).contains("reasoning effort"));
+    assert!(refusal(CLAUDE, "claude-haiku-4-5", &high).contains("reasoning effort"));
+    // A Claude model gets the chosen effort as its own; one that does not tie
+    // its thinking to the conversation is not asked to.
+    let max = set(|s| s.reasoning_effort = Some(Effort::Max));
+    for (model, bound) in [("claude-opus-5-6", true), ("claude-opus-4-8", false)] {
+        let caps = lookup(CLAUDE, model);
+        let applied = super::resolve::with_defaults(&caps, resolve(&caps, &max).unwrap());
+        assert_eq!(applied.claude_effort, Some("max"), "{model}");
+        assert_eq!(
+            (applied.effort, applied.claude_bound),
+            (None, bound),
+            "{model}"
+        );
+    }
+    assert!(refusal(OPENAI, "gpt-5.5", &max).contains("“max”"));
     assert!(refusal(OPENAI, "gpt-4o", &high).contains("reasoning effort"));
     // Minimal is for OpenAI's own API; the plan's list starts at low.
     let minimal = set(|s| s.reasoning_effort = Some(Effort::Minimal));

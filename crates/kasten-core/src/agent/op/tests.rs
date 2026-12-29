@@ -115,6 +115,7 @@ fn parity_ops_round_trip_as_json_as_proposals_keep_them() {
                 suffix: None,
             },
             text: "Check".into(),
+            reply_to: None,
         },
         AgentOp::UpdateCollection {
             path: "views/a.yaml".into(),

@@ -106,6 +106,14 @@ pub struct DiagramPicture {
     pub bytes: Vec<u8>,
 }
 
+/// A page of the host that slides were made from, as it is now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentPage {
+    pub title: String,
+    /// Its Markdown, without the frontmatter.
+    pub markdown: String,
+}
+
 /// What a store is asked to draw.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Draw {
@@ -154,6 +162,12 @@ pub trait Store {
     /// The decks, most recently changed first.
     fn decks(&mut self) -> StoreResult<Vec<DeckInfo>>;
 
+    /// The deck's own name, for a store that also takes a title: an answer then names a file that is there, and a deck
+    /// asked for by its title and by its file is one deck. A name the store does not know comes back as it is.
+    fn own_name(&mut self, name: &str) -> String {
+        name.to_owned()
+    }
+
     fn read(&mut self, name: &str) -> StoreResult<DeckText>;
 
     /// Writes `text` as the deck `name` if the deck is still at the version
@@ -185,6 +199,12 @@ pub trait Store {
         Ok(())
     }
 
+    /// The page slides of a deck were made from, by its path and its own id, as an assistant may read it. `None` when there
+    /// is none, when it cannot be read, or when an assistant may not: which of those it is is not said.
+    fn page(&mut self, _path: &str, _id: Option<&str>) -> Option<AgentPage> {
+        None
+    }
+
     /// The keys of the bibliography, when the store has one.
     fn references(&mut self) -> Option<Refs> {
         None
@@ -201,8 +221,8 @@ pub trait Store {
         unavailable("Reading a file")
     }
 
-    /// The deck as a PowerPoint file, and what could not be written exactly.
-    fn make_pptx(&mut self, _deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    /// The deck as a PowerPoint file, and what could not be written exactly. Its hidden and backup slides go in only when `hidden`.
+    fn make_pptx(&mut self, _deck: &Deck, _hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         unavailable("PowerPoint export")
     }
 
@@ -219,6 +239,12 @@ pub trait Store {
     /// Draws a slide, or all of them, as a PNG for the agent to look at. Only a store that has something to draw with can.
     fn draw(&mut self, _deck: &Deck, _what: Draw) -> StoreResult<Drawn> {
         unavailable("Drawing a slide")
+    }
+
+    /// Every slide in one picture, for a build that was just written: a store may give up sooner than for a drawing that
+    /// was asked for, since the build's answer waits for it.
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        self.draw(deck, Draw::Grid)
     }
 
     /// Draws a slide before and after a change, side by side, with the changed boxes outlined.
@@ -265,6 +291,24 @@ pub trait Store {
     /// of the code, so the agent can fix it.
     fn run_generator(&mut self, _job: &GeneratorJob) -> StoreResult<GeneratorDrawn> {
         unavailable("Running a code picture")
+    }
+
+    /// The animation at `path`, read from its file without running it; `None` when there is none that can be read.
+    fn animation(&mut self, _path: &str) -> Option<super::AnimationFacts> {
+        None
+    }
+
+    /// Writes an animation's file and runs its program once where programs are run safely (in KastenFlow, the app's
+    /// sandbox). Nothing is kept. One that does not run is an error whose words say what to put right, with the line.
+    fn run_animation(&mut self, _job: &super::AnimationJob) -> StoreResult<super::AnimationRan> {
+        unavailable("Running an animation")
+    }
+
+    /// Keeps a picture with the next `save` that names it, in one change with it, so that one that never comes leaves
+    /// nothing behind. Returns the path to name it by; the deck that was saved says where it is. A store that cannot
+    /// do both together keeps it at once.
+    fn hold_asset(&mut self, name: &str, bytes: &[u8]) -> StoreResult<String> {
+        self.add_asset(name, bytes)
     }
 
     /// The scripts and notes saved beside the deck `deck` (`results.js`, `design.txt`, `resume.txt`), by name.

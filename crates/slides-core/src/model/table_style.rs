@@ -25,6 +25,12 @@ model! {
         /// The last row is set apart, as a total row is.
         #[serde(default, skip_serializing_if = "is_false")]
         pub last_row: bool,
+        /// The one column, counted from 0, whose words are set in the accent: the figures the slide is about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub highlight_column: Option<usize>,
+        /// The one row, counted from 0 with the header, that is set in the accent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub highlight_row: Option<usize>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -64,6 +70,8 @@ struct Tint(&'static str, f64);
 enum Rules {
     Grid,
     Horizontal,
+    /// A line under each row but the last, and a stronger one under the header.
+    Under,
     Outer,
     Nothing,
 }
@@ -82,7 +90,7 @@ struct Preset {
 
 const GRID: Tint = Tint("text2", 0.3);
 
-static PRESETS: [Preset; 10] = [
+static PRESETS: [Preset; 11] = [
     Preset {
         id: "grid",
         label: "Plain grid",
@@ -183,7 +191,44 @@ static PRESETS: [Preset; 10] = [
         rules: Rules::Grid,
         rule: Tint("accent3", 0.3),
     },
+    Preset {
+        id: PLAIN,
+        label: "Thin lines",
+        header: None,
+        header_text: None,
+        band: Some(Tint("bg2", 0.6)),
+        first: None,
+        rules: Rules::Under,
+        rule: Tint("text2", 0.35),
+    },
 ];
+
+/// The style a table without one is drawn in when the theme is calm: thin lines under the rows.
+const PLAIN: &str = "lines";
+
+impl TableStyle {
+    /// A style with nothing set apart.
+    pub fn new(preset: &str) -> TableStyle {
+        TableStyle {
+            preset: preset.to_owned(),
+            banded_rows: false,
+            first_column: false,
+            last_row: false,
+            highlight_column: None,
+            highlight_row: None,
+            extra: Extra::new(),
+        }
+    }
+}
+
+/// The style a table is drawn in: its own, else the thin lines of a calm theme, else none (the plain
+/// grid every table had before).
+pub fn drawn_table_style(theme: &super::Theme, table: &super::TableEl) -> Option<TableStyle> {
+    table
+        .table_style
+        .clone()
+        .or_else(|| theme.is_calm().then(|| TableStyle::new(PLAIN)))
+}
 
 /// The ids of the table styles, in the order a gallery shows them.
 pub fn table_style_ids() -> Vec<&'static str> {
@@ -211,6 +256,18 @@ pub struct CellLook {
     pub right: Option<Stroke>,
     pub bottom: Option<Stroke>,
     pub left: Option<Stroke>,
+    /// Whether the words stand on the table's own left or right edge, with no room kept beside them.
+    pub flush: (bool, bool),
+}
+
+/// Whether the words of the first and of the last column stand on the edges of a table of thin lines: they
+/// do when nothing is shaded, so a table begins on the same line as the title over it.
+fn flush(style: &TableStyle, rules: Rules, cols: usize, col: usize) -> (bool, bool) {
+    let open = rules == Rules::Under
+        && !style.banded_rows
+        && style.highlight_row.is_none()
+        && style.highlight_column != Some(col);
+    (open && col == 0, open && col + 1 == cols)
 }
 
 fn fill(t: Tint) -> Fill {
@@ -251,7 +308,10 @@ pub fn cell_look(
     let data_row = row.saturating_sub(usize::from(header_row));
     let band = style.banded_rows && !header && !last && data_row % 2 == 1;
 
-    let mut out = CellLook::default();
+    let mut out = CellLook {
+        flush: flush(style, p.rules, cols, col),
+        ..CellLook::default()
+    };
     if header {
         out.fill = p.header.map(fill);
         out.text = p.header_text;
@@ -265,6 +325,14 @@ pub fn cell_look(
         out.fill = p.band.map(fill);
     }
 
+    let chosen = style.highlight_row == Some(row) || style.highlight_column == Some(col);
+    if chosen && !(header && p.header_text.is_some()) {
+        // One thing is pointed out: its words in the accent, on the faintest ground of it.
+        out.fill = Some(fill(Tint("accent1", 0.08)));
+        out.text = Some("accent1");
+        out.bold = true;
+    }
+
     let thin = 1.0;
     match p.rules {
         Rules::Grid => {
@@ -275,6 +343,21 @@ pub fn cell_look(
         Rules::Horizontal => {
             out.top = Some(line(p.rule, thin));
             out.bottom = Some(line(p.rule, if header { thin * 2.0 } else { thin }));
+        }
+        Rules::Under => {
+            if header {
+                out.bottom = Some(line(Tint("text1", 0.7), thin));
+            } else if row + 1 < rows {
+                out.bottom = Some(line(p.rule, thin));
+            }
+            // The line above is the row before's: said too, so the two sides of one edge agree.
+            if row > 0 {
+                out.top = Some(if header_row && row == 1 {
+                    line(Tint("text1", 0.7), thin)
+                } else {
+                    line(p.rule, thin)
+                });
+            }
         }
         Rules::Outer => {
             if row == 0 {
@@ -307,18 +390,15 @@ mod tests {
 
     fn style(preset: &str) -> TableStyle {
         TableStyle {
-            preset: preset.to_owned(),
             banded_rows: true,
-            first_column: false,
-            last_row: false,
-            extra: Extra::new(),
+            ..TableStyle::new(preset)
         }
     }
 
     #[test]
-    fn there_are_ten_styles_each_with_a_label() {
+    fn there_are_eleven_styles_each_with_a_label() {
         let ids = table_style_ids();
-        assert_eq!(ids.len(), 10);
+        assert_eq!(ids.len(), 11);
         assert!(ids.iter().all(|id| table_style_label(id).is_some()));
     }
 
@@ -369,6 +449,20 @@ mod tests {
         let corner = cell_look(&s, false, 3, 3, 0, 0);
         assert!(corner.top.is_some() && corner.left.is_some());
         assert!(corner.right.is_none() && corner.bottom.is_none());
+    }
+
+    #[test]
+    fn a_highlighted_column_is_set_in_the_accent_and_nothing_else_changes() {
+        let mut s = TableStyle::new("lines");
+        s.highlight_column = Some(1);
+        let chosen = cell_look(&s, true, 3, 3, 1, 1);
+        assert_eq!(chosen.text, Some("accent1"));
+        assert!(chosen.bold && chosen.fill.is_some());
+        let other = cell_look(&s, true, 3, 3, 1, 2);
+        assert!(other.text.is_none() && other.fill.is_none() && !other.bold);
+        // Thin lines are under the rows only.
+        assert!(other.bottom.is_some() && other.left.is_none());
+        assert!(cell_look(&s, true, 3, 3, 2, 2).bottom.is_none());
     }
 
     #[test]

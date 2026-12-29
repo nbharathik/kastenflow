@@ -8,13 +8,15 @@ use std::path::PathBuf;
 use kasten_core::Instant;
 use kasten_core::history::{Actor, CommitInfo};
 use kasten_core::smart::ops::Restored;
-use kasten_core::smart::{BridgeCall, BridgeError, BridgeErrorCode, ErrorLog, ErrorReport};
+use kasten_core::smart::{
+    BridgeCall, BridgeError, BridgeErrorCode, ErrorLog, ErrorReport, PageSetting,
+};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use super::runtime::Runtime;
-use super::trust::Trust;
+use super::trust::{Touched, Trust};
 use super::{bridge, errors, page, settings, trust};
 use crate::commands::notes::OpenVault;
 
@@ -48,6 +50,8 @@ pub struct PageInfo {
     pub web_images: bool,
     /// The named views the manifest offers (`![[Page#name]]`).
     pub views: Vec<NamedView>,
+    /// What a person may change without the code, with the values that hold.
+    pub settings: Vec<PageSetting>,
 }
 
 /// A view the manifest names, and the file it is drawn from when it is not the main page.
@@ -84,25 +88,6 @@ pub(super) fn bound(
     }
 }
 
-/// Begins a frame for the smart page at `page`: gives the secret its address
-/// and everything it loads carry. Only the window's code can ask; the page's
-/// own code, which sees only its own address, cannot learn another frame's.
-#[tauri::command(async)]
-pub fn smart_frame_open(
-    app: AppHandle,
-    state: State<'_, OpenVault>,
-    runtime: State<'_, Runtime>,
-    page: String,
-) -> Result<String, String> {
-    let kasten = state.require()?;
-    let note = page::read(&kasten, &page)?;
-    // Smart pages being off, a vault this computer has not been told may run its pages, and a page
-    // nobody has vouched for (an agent's, or written outside KastenFlow) that a person has not allowed
-    // yet, stop here: no secret, so nothing is served and no call is answered.
-    trust::may_open(&kasten, &note, data_dir(&app).as_deref(), Instant::now())?;
-    runtime.open_frame(&note.meta.id.unwrap_or_default())
-}
-
 /// Who made the page and whether it waits for a person's "Allow to run".
 #[tauri::command(async)]
 pub fn smart_trust(
@@ -121,25 +106,33 @@ pub fn smart_trust(
 }
 
 /// A person's "Allow to run" for the page, which is also their word that this vault's smart
-/// pages may run on this computer. Only the window calls it; no agent tool and no page can.
+/// pages may run on this computer. `stamp` is the one `smart_trust` gave with the question: if the
+/// code changed since, it is not allowed and the person is told. Only the window calls it; no agent
+/// tool and no page can.
 #[tauri::command(async)]
 pub fn smart_allow_run(
     app: AppHandle,
     state: State<'_, OpenVault>,
     page: String,
+    stamp: Option<String>,
 ) -> Result<(), String> {
     let kasten = state.require()?;
-    let id = page::read(&kasten, &page)?.meta.id.unwrap_or_default();
+    let note = page::read(&kasten, &page)?;
     let dir = data_dir(&app).ok_or("KastenFlow has no place to keep this choice.")?;
-    trust::allow_run(&dir, &id)
+    trust::allow_run(&kasten, &note, &dir, stamp.as_deref())
 }
 
-/// Keeps that a person turned smart pages on in this vault here: the switch is vault data and a
-/// vault that is copied or cloned brings it, so only a person's own act in the app counts as
-/// this computer's say. A failure to keep it only means one more click on the page.
-fn allowed_here(app: &AppHandle) {
+/// Keeps that a person turned smart pages on or off here, for the vault or for `project`: the switch is
+/// vault data and a vault that is copied, cloned or synced brings it, so only a person's own act in
+/// the app counts as this computer's say. A failure to keep it only means one more click on the page.
+pub fn switched_here(
+    app: &AppHandle,
+    kasten: &kasten_core::Kasten,
+    project: Option<&str>,
+    on: Option<bool>,
+) {
     if let Some(dir) = data_dir(app) {
-        let _ = settings::set_vault_allowed(&dir);
+        let _ = settings::person_switched(&dir, kasten, project, on);
     }
 }
 
@@ -183,9 +176,8 @@ pub fn smart_set_run_enabled(
     kasten
         .set_plugin_enabled(&Actor::Human, kasten_core::SMART_PLUGIN, on, Instant::now())
         .map_err(|e| e.to_string())?;
-    if on {
-        allowed_here(&app);
-    } else {
+    switched_here(&app, &kasten, None, Some(on));
+    if !on {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())
@@ -223,9 +215,13 @@ pub fn smart_set_project_setting(
             Instant::now(),
         )
         .map_err(|e| e.to_string())?;
-    if setting == kasten_core::ProjectSmart::On {
-        allowed_here(&app);
-    } else {
+    let on = match setting {
+        kasten_core::ProjectSmart::On => Some(true),
+        kasten_core::ProjectSmart::Off => Some(false),
+        kasten_core::ProjectSmart::Vault => None,
+    };
+    switched_here(&app, &kasten, Some(&project), on);
+    if on != Some(true) {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())
@@ -250,21 +246,53 @@ pub fn smart_history(
 /// commit that Undo takes back. A person's action; the window alone calls it.
 #[tauri::command(async)]
 pub fn smart_restore_version(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     page: String,
     rev: String,
 ) -> Result<Restored, String> {
     let kasten = state.require()?;
     page::read(&kasten, &page)?;
-    kasten
-        .smart_restore_version(&Actor::Human, &page, &rev, Instant::now())
-        .map_err(|e| e.to_string())
+    restore_version(
+        &kasten,
+        data_dir(&app).as_deref(),
+        &page,
+        &rev,
+        Instant::now(),
+    )
 }
 
-/// Ends a frame: its address stops serving and its calls are refused.
-#[tauri::command(async)]
-pub fn smart_frame_close(runtime: State<'_, Runtime>, frame: String) {
-    runtime.close_frame(&frame);
+/// `smart_restore_version`; a page that was allowed as it was stays allowed, as the person chose this.
+pub(super) fn restore_version(
+    kasten: &kasten_core::Kasten,
+    data_dir: Option<&std::path::Path>,
+    page: &str,
+    rev: &str,
+    now: Instant,
+) -> Result<Restored, String> {
+    let folder = kasten_core::smart::sidecar_dir(page).unwrap_or_default();
+    let inside = |path: &String| {
+        path.strip_prefix(&folder)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .map(str::to_owned)
+    };
+    trust::renote_after(
+        kasten,
+        data_dir,
+        page,
+        || {
+            kasten
+                .smart_restore_version(&Actor::Human, page, rev, now)
+                .map_err(|e| e.to_string())
+        },
+        |restored| {
+            let back = restored.written.iter().filter_map(inside);
+            let gone = restored.removed.iter().filter_map(inside);
+            back.map(Touched::PutBack)
+                .chain(gone.map(Touched::Gone))
+                .collect()
+        },
+    )
 }
 
 /// One call from a smart page's frame, made for the page at `page` by the
@@ -318,6 +346,7 @@ pub fn smart_page_info(
         .unwrap_or_default();
     Ok(PageInfo {
         views,
+        settings: super::page_settings::of(&kasten, &path, listing.manifest.as_ref()),
         web_images: web_images_of(&app, &kasten, &path, &id),
         ready: listing.exists && listing.files.iter().any(|f| f.path == "index.html"),
         height: size.as_ref().and_then(|s| s.height),
@@ -388,9 +417,9 @@ pub fn smart_set_web_images(
     state: State<'_, OpenVault>,
     page: String,
     allow: bool,
+    stamp: Option<String>,
 ) -> Result<(), String> {
     let kasten = state.require()?;
-    let id = page::read(&kasten, &page)?.meta.id.unwrap_or_default();
     let dir = data_dir(&app).ok_or("KastenFlow has no place to keep this choice.")?;
-    settings::set_web_images(&dir, &id, allow, &page::fingerprint(&kasten, &page))
+    trust::set_pictures(&kasten, &dir, &page, allow, stamp.as_deref())
 }

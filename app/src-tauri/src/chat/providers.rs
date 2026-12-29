@@ -85,7 +85,12 @@ pub fn find(kasten: &Kasten, name: &str) -> Result<Provider, String> {
         .providers
         .into_iter()
         .find(|p| p.name == name.trim())
-        .ok_or_else(|| format!("No AI provider called “{}”", name.trim()))
+        .ok_or_else(|| {
+            format!(
+                "No AI called “{}” is set up in Settings. Choose another one, or add it there.",
+                name.trim()
+            )
+        })
 }
 
 fn checked(input: ProviderInput) -> Result<Provider, String> {
@@ -107,7 +112,7 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
     if !base_url.is_empty() && !base_url.starts_with("http://") && !base_url.starts_with("https://")
     {
         return Err(format!(
-            "The base URL starts with http:// or https://, not “{base_url}”"
+            "The address starts with http:// or https://, not “{base_url}”"
         ));
     }
     if kind == Kind::OpenAi {
@@ -116,7 +121,7 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
     // Its requests go to OpenAI and nowhere else, so there is no address to
     // set (and none a vault's settings could redirect the sign-in to).
     if kind == Kind::ChatGpt && !base_url.is_empty() {
-        return Err("A ChatGPT sign-in has a fixed address; leave the base URL empty".to_owned());
+        return Err("A ChatGPT sign-in has a fixed address; leave the address empty".to_owned());
     }
     Ok(Provider {
         name: name.to_owned(),
@@ -129,7 +134,8 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
 /// Adds the provider, or replaces the one of the same name where it is.
 /// `key`: None leaves a stored key alone, empty deletes it, anything else
 /// is stored. The key goes first, so a keychain that refuses it changes
-/// nothing.
+/// nothing. A key kept for the address the provider had before is forgotten:
+/// nothing would lead to it any more, not even removing the provider.
 pub fn save(
     kasten: &Kasten,
     keys: &dyn KeyStore,
@@ -144,11 +150,22 @@ pub fn save(
     }
     let mut config = kasten.config();
     let providers = &mut config.ai.providers;
-    match providers.iter_mut().find(|p| p.name == provider.name) {
-        Some(existing) => *existing = provider,
-        None => providers.push(provider),
-    }
+    let place = providers.iter().position(|p| p.name == provider.name);
+    let before = match place {
+        Some(at) => Some(std::mem::replace(&mut providers[at], provider.clone())),
+        None => {
+            providers.push(provider.clone());
+            None
+        }
+    };
     kasten.set_config(config).map_err(|e| e.to_string())?;
+    if let Some(before) = before
+        && address::origin_of(&before).ok() != address::origin_of(&provider).ok()
+    {
+        address::forget_key(keys, &before).map_err(|e| {
+            format!("Saved, but the key for the address before is still in the keychain: {e}")
+        })?;
+    }
     Ok(list(kasten, keys))
 }
 

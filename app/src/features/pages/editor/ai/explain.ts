@@ -1,9 +1,9 @@
 // What can be done with an answer that is only read (an explanation, or an
 // AI action that writes nothing): copy it, or carry on with it in the chat.
 
-import { useShell } from "../../../../lib/store";
 import { isoDay } from "../../../../lib/dates";
 import { noteChip } from "../../../chat/context";
+import { openChat } from "../../../chat/frame";
 import { prefillMessage } from "../../../chat/message-drafts";
 import { activePath } from "../../../chat/open-pages";
 import { useChat } from "../../../chat/store";
@@ -35,7 +35,7 @@ export function carryOn(parts: { title: string; passage: string; answer: string 
 export function continueInChat(parts: { title: string; passage: string; answer: string }): void {
   const id = useChat.getState().start({ open: true });
   prefillMessage(id, carryOn(parts));
-  useShell.getState().toggleChat(true);
+  openChat();
 }
 
 /** Copies the answer; says so. */
@@ -45,20 +45,21 @@ export async function copyAnswer(text: string): Promise<void> {
     await navigator.clipboard.writeText(text);
     toast("Copied the answer");
   } catch {
-    toast("The answer could not be copied");
+    toast("The answer could not be copied", "failed");
   }
 }
 
-/** The page in front as a chip, for a chat about it; none when no page is open. */
-export function pageChip(): Chip | null {
-  const path = activePath();
+/** The page at `path`, else the one in front, as a chip for a chat about it; none when no page is open. */
+export function pageChip(path: string | null = activePath()): Chip | null {
   const note = path ? noteAt(useWorkspace.getState().notes, path) : undefined;
   return note ? noteChip(note) : null;
 }
 
-/** The project folder and the day an action works from, for the page in front. */
-export function pageFacts(): { project: string | null; date: string } {
-  const path = activePath();
+/** Which page the text of an action is from; an empty path when nobody knows. */
+export const pageFrom = (path: string | null = activePath()): string[] => [path ?? ""];
+
+/** The project folder and the day an action works from, for the page at `path`, else the one in front. */
+export function pageFacts(path: string | null = activePath()): { project: string | null; date: string } {
   const note = path ? noteAt(useWorkspace.getState().notes, path) : undefined;
   return { project: note?.project ?? null, date: isoDay(new Date()) };
 }

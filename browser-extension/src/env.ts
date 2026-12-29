@@ -8,6 +8,8 @@ import type { PaperTags } from "./model.js";
 /** `chrome.storage.local`: only this extension's own keys. */
 export interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;
+  /** Everything there is. */
+  all(): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string[]): Promise<void>;
 }
@@ -18,6 +20,7 @@ export interface Tab {
   /** The address the browser shows (not the one the page reports). */
   url?: string;
   title?: string;
+  windowId?: number;
 }
 
 /** `fetch`, as the extension calls it. */
@@ -31,6 +34,8 @@ export interface PageRead {
   selectionText: string;
   html: string;
   text: string;
+  /** What kind of document it is, as the browser says (`text/html`, `application/pdf`). */
+  contentType?: string;
   /** The tags the page describes itself by, for "Save as paper". */
   paper?: PaperTags;
 }

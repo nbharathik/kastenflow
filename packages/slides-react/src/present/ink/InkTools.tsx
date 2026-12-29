@@ -1,31 +1,30 @@
 // The tools that choose how to draw: the colours, undo of the last stroke, clear, and "Keep ink". In the show they appear over the toolbar
-// while a pen is in hand; in the presenter's view the same strip sits above the slide, with the pen, the highlighter and the laser.
+// while a pen is in hand; in the presenter's view the same strip takes the place of the filmstrip.
 
 import { type JSX, useEffect, useSyncExternalStore } from "react";
 
+import { typingIn } from "../runtime/dom.js";
+import { type KeyPress, actionOf } from "../runtime/keys.js";
 import { INK_COLORS } from "./model.ts";
 import type { InkStore } from "./store.ts";
 import "./ink.css";
 
 const NAMES = { red: "Red", blue: "Blue", green: "Green", yellow: "Yellow", white: "White", black: "Black" } as const;
 
-/** Whether a key press goes to a field the person is typing in. */
-const typing = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-
-/** The keys of the ink in a window that has no reveal.js to bind them (the presenter's view): P, H, E and L. Returns whether the key was one. */
-export function inkKey(store: InkStore, event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target">, laser: boolean): boolean {
-  if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return false;
-  switch (event.key.toLowerCase()) {
-    case "p":
+/** The keys of the ink in a window without the show's own tools (the presenter's view): P, H, E and L. Returns whether the key was one. */
+export function inkKey(store: InkStore, event: KeyPress & { target: EventTarget | null }, laser: boolean): boolean {
+  if (typingIn(event.target)) return false;
+  switch (actionOf(event)) {
+    case "pen":
       store.toggleTool("pen");
       return true;
-    case "h":
+    case "highlighter":
       store.toggleTool("highlighter");
       return true;
-    case "e":
+    case "erase":
       store.clear();
       return true;
-    case "l":
+    case "laser":
       if (!laser) return false;
       store.setLaser(!store.getSnapshot().laser);
       return true;
@@ -36,28 +35,24 @@ export function inkKey(store: InkStore, event: Pick<KeyboardEvent, "key" | "ctrl
 
 export interface InkToolsProps {
   store: InkStore;
-  /** Also show the buttons that pick up the pen, the highlighter and the laser (the presenter's view; the show has its own toolbar). */
+  /** Also show which of the two it draws with (the presenter's view; the show has them in its own toolbar). */
   pickers?: boolean;
-  /** The strip shows even with no pen in hand. */
-  always?: boolean;
 }
 
-export function InkTools({ store, pickers = false, always = false }: InkToolsProps): JSX.Element | null {
+/** The strip is there only while a pen is in hand. */
+export function InkTools({ store, pickers = false }: InkToolsProps): JSX.Element | null {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const hasInk = state.strokes.length > 0;
-  if (!pickers && !always && state.tool === null) return null;
+  if (state.tool === null) return null;
   return (
     <div className="ks-ink-tools" role="toolbar" aria-label="Ink">
       {pickers ? (
         <>
-          <button type="button" className="ks-ink-button" aria-pressed={state.tool === "pen"} title="Pen (P)" onClick={() => store.toggleTool("pen")}>
+          <button type="button" className="ks-ink-button" aria-pressed={state.tool === "pen"} title="Pen (P)" onClick={() => store.setTool("pen")}>
             Pen
           </button>
-          <button type="button" className="ks-ink-button" aria-pressed={state.tool === "highlighter"} title="Highlighter (H)" onClick={() => store.toggleTool("highlighter")}>
+          <button type="button" className="ks-ink-button" aria-pressed={state.tool === "highlighter"} title="Highlighter (H)" onClick={() => store.setTool("highlighter")}>
             Highlighter
-          </button>
-          <button type="button" className="ks-ink-button" aria-pressed={state.laser} title="Laser pointer on the audience's screen (L)" onClick={() => store.setLaser(!state.laser)}>
-            Laser
           </button>
         </>
       ) : null}

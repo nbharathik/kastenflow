@@ -212,11 +212,9 @@ fn a_failure_is_an_error_in_words() {
         ",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"message\":\"x\"}}",
     );
     let event = sse.push(limit.as_bytes()).remove(0);
+    // The code is kept: the plain words are made from it (chatgpt::words).
     let err = Stream::default().event(&event).unwrap_err();
-    assert!(
-        err.contains("usage limit is reached") && err.contains("ChatGPT, Settings, Usage"),
-        "{err}"
-    );
+    assert_eq!(err, "x (subscription_sharing_usage_limit_exceeded)");
 
     let other = data(
         "error",

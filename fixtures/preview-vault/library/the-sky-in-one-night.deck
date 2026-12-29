@@ -1,0 +1,1358 @@
+{
+  "format": "kasten-deck",
+  "formatVersion": 1,
+  "id": "d-rvqplexa",
+  "present": {
+    "slideNumbers": false,
+    "stepLabel": "Step {n} / {total}"
+  },
+  "size": {
+    "h": 540,
+    "w": 960
+  },
+  "slides": [
+    {
+      "elements": [
+        {
+          "id": "e-iw9s296r",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "The sky in one night"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-l8s8ri9a",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What to look for without a telescope"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-ai7t0sbm",
+      "layout": "title",
+      "notes": "Dim the room before this slide."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-b4opns3k",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Give your eyes twenty minutes"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-lz3zzwsb",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "No phone, no torch"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Look beside a faint thing, not at it"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-mnrb7tu3",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-9titi16r",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What comes when"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "children": [
+            {
+              "h": 312,
+              "id": "e-spymjjai",
+              "style": {
+                "stroke": {
+                  "alpha": 0.55,
+                  "color": "text2",
+                  "width": 1
+                }
+              },
+              "type": "line",
+              "w": 0,
+              "x": 542.4,
+              "y": 80.67
+            },
+            {
+              "h": 33.33,
+              "id": "e-5wrc5kuc",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Dusk"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158.4,
+              "x": 368,
+              "y": 64
+            },
+            {
+              "h": 10,
+              "id": "e-jadl2fhb",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 537.4,
+              "y": 75.67
+            },
+            {
+              "h": 104,
+              "id": "e-2s3l5s8v",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "The brightest points: mostly planets"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 329.6,
+              "x": 566.4,
+              "y": 64
+            },
+            {
+              "h": 33.33,
+              "id": "e-lrsqg3it",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "An hour later"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158.4,
+              "x": 368,
+              "y": 168
+            },
+            {
+              "h": 10,
+              "id": "e-b6xauvbb",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 537.4,
+              "y": 179.67
+            },
+            {
+              "h": 104,
+              "id": "e-cwqcam7h",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "The first patterns"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 329.6,
+              "x": 566.4,
+              "y": 168
+            },
+            {
+              "h": 33.33,
+              "id": "e-w69x3az4",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Midnight"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158.4,
+              "x": 368,
+              "y": 272
+            },
+            {
+              "h": 10,
+              "id": "e-7u3o2lfp",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 537.4,
+              "y": 283.67
+            },
+            {
+              "h": 104,
+              "id": "e-86cj3m47",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "The band across the sky"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 329.6,
+              "x": 566.4,
+              "y": 272
+            },
+            {
+              "h": 33.33,
+              "id": "e-swlm478c",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Before dawn"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158.4,
+              "x": 368,
+              "y": 376
+            },
+            {
+              "h": 10,
+              "id": "e-c3euz1ij",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 537.4,
+              "y": 387.67
+            },
+            {
+              "h": 104,
+              "id": "e-95tlr61q",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "The stars of the next season"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 329.6,
+              "x": 566.4,
+              "y": 376
+            }
+          ],
+          "h": 416,
+          "id": "e-2ep473fc",
+          "name": "Timeline",
+          "type": "group",
+          "w": 528,
+          "x": 368,
+          "y": 64
+        }
+      ],
+      "id": "s-a2qi99mh",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-9myg591q",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "It all turns about one star"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-n4wk3edj",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Find the pole star, and look again in an hour"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Everything has moved but that one"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-96etcp5u",
+      "layout": "title-body",
+      "notes": "North of the equator. Say so."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-lbyfusge",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Planet or star?"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-eomekmu1",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Stars twinkle"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Planets mostly shine with a steady light"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "A point that moves while you look is an aircraft, or a satellite"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-m9euqxyb",
+      "layout": "title-body"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "accent1": "#83cba6",
+      "accent2": "#e2a07e",
+      "accent3": "#d9bf74",
+      "accent4": "#8cc6a4",
+      "accent5": "#b3a7e0",
+      "accent6": "#8cc3cf",
+      "bg1": "#131a17",
+      "bg2": "#1f2925",
+      "text1": "#e8eeea",
+      "text2": "#a2b0a8"
+    },
+    "dimmedOpacity": 0.25,
+    "fonts": {
+      "body": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Lato"
+      },
+      "code": {
+        "fallback": [
+          "Consolas",
+          "monospace"
+        ],
+        "family": "Roboto Mono"
+      },
+      "heading": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Inter"
+      }
+    },
+    "highlight": {
+      "color": "accent1",
+      "width": 2
+    },
+    "layouts": [
+      {
+        "hideMaster": true,
+        "label": "Title",
+        "name": "title",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the title of the talk",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add your name, the place and the date",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "background": {
+          "color": "bg2"
+        },
+        "hideMaster": true,
+        "label": "Section",
+        "name": "section",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the name of this part",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add one line on what it is about",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Agenda",
+        "name": "agenda",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 433.6,
+            "kind": "text",
+            "list": "number",
+            "prompt": "Click to add the parts of the talk, one on each line",
+            "role": "body",
+            "style": "agenda",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "label": "Text",
+        "name": "title-body",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 433.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add three or four short points",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "label": "Title only",
+        "name": "title-only",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "label": "Two columns",
+        "name": "two-columns",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 433.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the first column",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 259.2,
+            "x": 358.4,
+            "y": 51.2
+          },
+          {
+            "h": 433.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the second column",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 259.2,
+            "x": 646.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "label": "Comparison",
+        "name": "comparison",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the first",
+            "role": "label",
+            "style": "label",
+            "valign": "top",
+            "w": 259.2,
+            "x": 358.4,
+            "y": 51.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the second",
+            "role": "label2",
+            "style": "label",
+            "valign": "top",
+            "w": 259.2,
+            "x": 646.4,
+            "y": 51.2
+          },
+          {
+            "h": 389.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 259.2,
+            "x": 358.4,
+            "y": 95.2
+          },
+          {
+            "h": 389.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 259.2,
+            "x": 646.4,
+            "y": 95.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Picture right",
+        "name": "title-image",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 403.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 269.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 54.4,
+            "y": 215.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 496,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "label": "Picture left",
+        "name": "image-left",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 403.2,
+            "x": 502.4,
+            "y": 51.2
+          },
+          {
+            "h": 269.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 502.4,
+            "y": 215.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 0,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Full picture",
+        "name": "image-full",
+        "placeholders": [
+          {
+            "h": 432,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 960,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 71.6,
+            "kind": "text",
+            "prompt": "Click to add one line about the picture",
+            "role": "title",
+            "style": "lead",
+            "valign": "top",
+            "w": 755.2,
+            "x": 54.4,
+            "y": 443.2
+          }
+        ]
+      },
+      {
+        "label": "Picture with caption",
+        "name": "image-caption",
+        "placeholders": [
+          {
+            "h": 368,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 56
+          },
+          {
+            "h": 53.6,
+            "kind": "text",
+            "prompt": "Click to add what the picture shows and who made it",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 431.2
+          }
+        ]
+      },
+      {
+        "label": "Table",
+        "name": "table",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 372,
+            "kind": "text",
+            "prompt": "Click to add a table",
+            "role": "table",
+            "style": "body",
+            "valign": "top",
+            "w": 528,
+            "x": 368,
+            "y": 64
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Chart",
+        "name": "chart",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add what the chart shows, in one sentence",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 372,
+            "kind": "text",
+            "prompt": "Click to add a chart",
+            "role": "chart",
+            "style": "body",
+            "valign": "top",
+            "w": 528,
+            "x": 368,
+            "y": 64
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Big number",
+        "name": "big-number",
+        "placeholders": [
+          {
+            "h": 265.6,
+            "kind": "text",
+            "prompt": "Click to add a number",
+            "role": "number",
+            "style": "big-number",
+            "valign": "bottom",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 131.6,
+            "kind": "text",
+            "prompt": "Click to add what it counts",
+            "role": "label",
+            "style": "lead",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 353.2
+          }
+        ]
+      },
+      {
+        "label": "Quote",
+        "name": "quote",
+        "placeholders": [
+          {
+            "h": 261.6,
+            "kind": "text",
+            "prompt": "Click to add the words",
+            "role": "quote",
+            "style": "quote",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 73.6,
+            "kind": "text",
+            "prompt": "Click to add who said it, and where",
+            "role": "caption",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 851.2,
+            "x": 54.4,
+            "y": 359.2
+          }
+        ]
+      },
+      {
+        "label": "Code",
+        "name": "code",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 425.6,
+            "kind": "text",
+            "prompt": "Click to add code",
+            "role": "code",
+            "style": "code",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 59.2
+          }
+        ]
+      },
+      {
+        "label": "References",
+        "name": "references",
+        "placeholders": [
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 283.2,
+            "x": 54.4,
+            "y": 51.2
+          },
+          {
+            "h": 433.6,
+            "kind": "text",
+            "prompt": "Click to add the works you used, one on each line",
+            "role": "body",
+            "style": "reference",
+            "valign": "top",
+            "w": 547.2,
+            "x": 358.4,
+            "y": 51.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Thanks",
+        "name": "thanks",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add a word of thanks",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 779.2,
+            "x": 54.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add how to reach you",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 54.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Blank",
+        "name": "blank",
+        "placeholders": []
+      }
+    ],
+    "master": [
+      {
+        "h": 24,
+        "id": "master-number",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "right",
+              "runs": [
+                {
+                  "field": "slideNumber",
+                  "t": "‹#›"
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 80,
+        "x": 825.6,
+        "y": 490
+      }
+    ],
+    "name": "Modern Dark",
+    "parts": "calm",
+    "textStyles": {
+      "agenda": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 24,
+        "spaceAfter": 15
+      },
+      "big-number": {
+        "bold": true,
+        "color": "accent1",
+        "font": "heading",
+        "lineSpacing": 1,
+        "minSize": 48,
+        "size": 120,
+        "tracking": -0.025,
+        "weight": 600
+      },
+      "body": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "levels": [
+          18,
+          16
+        ],
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 22,
+        "spaceAfter": 9
+      },
+      "caption": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.35,
+        "minSize": 12,
+        "size": 14,
+        "tabular": true
+      },
+      "citation": {
+        "color": "text2",
+        "font": "body",
+        "size": 12
+      },
+      "code": {
+        "color": "text1",
+        "font": "code",
+        "lineSpacing": 1.4,
+        "minSize": 12,
+        "size": 16
+      },
+      "display": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 35,
+        "size": 48,
+        "tracking": -0.018,
+        "weight": 600
+      },
+      "label": {
+        "bold": true,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.25,
+        "minSize": 16,
+        "size": 20,
+        "weight": 600
+      },
+      "lead": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 26,
+        "spaceAfter": 0
+      },
+      "quote": {
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.3,
+        "minSize": 22,
+        "size": 27,
+        "tracking": -0.01
+      },
+      "reference": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 12,
+        "size": 16,
+        "spaceAfter": 8
+      },
+      "running": {
+        "color": "text2",
+        "font": "body",
+        "size": 12,
+        "tabular": true
+      },
+      "small": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 14,
+        "size": 18,
+        "spaceAfter": 4
+      },
+      "subtitle": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 21,
+        "spaceAfter": 0
+      },
+      "table": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.2,
+        "size": 17,
+        "tabular": true
+      },
+      "title": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 20,
+        "size": 28,
+        "tracking": -0.01,
+        "weight": 600
+      }
+    }
+  },
+  "title": "The sky in one night"
+}

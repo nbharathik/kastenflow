@@ -18,6 +18,9 @@
   padding: 4px 10px 10px;
   font-family: var(--font-sans);
   font-size: var(--text-13);
+  /* The text being written asks for these, and with them the browser lays out each cell the slow way as rows scroll in. */
+  line-break: auto;
+  overflow-wrap: normal;
 
   & > .kasten-tagdb {
     height: 100%;

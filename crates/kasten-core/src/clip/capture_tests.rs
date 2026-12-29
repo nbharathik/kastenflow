@@ -12,7 +12,7 @@ fn the_default_database_is_the_one_a_first_capture_makes() {
 fn text_becomes_paragraphs_that_start_no_block() {
     assert_eq!(
         paragraphs("a\r\nb\n\n\n# c\n- d\n1. e\n> f\n```\nplain"),
-        "a  \nb\n\n\\# c  \n\\- d  \n\\1. e  \n\\> f  \n\\```  \nplain"
+        "a  \nb\n\n\\# c  \n\\- d  \n1\\. e  \n\\> f  \n\\```  \nplain"
     );
     assert_eq!(paragraphs(" \n\t\n"), "");
 }

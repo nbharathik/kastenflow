@@ -1,15 +1,20 @@
-// The breadcrumb above a page: clicks with keys, the Open menu, and the parents a long one leaves out.
+// The path above a page: clicks with keys, the Open menu, what is beside each part, and the parents a long one leaves out.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePeek } from "../features/peek/store";
+import { newPlace, TERMINAL_VIEW } from "../features/terminal/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
+import { fetchPutOff } from "../lib/later";
 import type { NoteMeta } from "../lib/vault/types";
+import { faceWithout } from "../plugins/off";
 import { OpenMenuHost } from "./open-menu";
+import { usePaneBars } from "./pane-bar";
+import { pagePath } from "./path";
 import { TopBar } from "./TopBar";
 
 function note(path: string, title: string, extra: Partial<NoteMeta> = {}): NoteMeta {
@@ -50,11 +55,11 @@ function bar(path = "projects/demo/pages/four.md") {
   useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "page", path })), stack: [], stackOpen: false, recent: [], toasts: [] });
   render(
     <>
-      <TopBar pane={state().layout.panes[0]!} first />
+      <TopBar pane={state().layout.panes[0]!} />
       <OpenMenuHost />
     </>,
   );
-  return screen.getByRole("navigation", { name: "Breadcrumb" });
+  return screen.getByRole("navigation", { name: "Where you are" });
 }
 
 beforeEach(() => {
@@ -62,18 +67,34 @@ beforeEach(() => {
   usePrefs.setState({ newTabs: false, pageLinksOpen: "here", rightReplaces: true });
   usePeek.setState({ peek: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("the breadcrumb", () => {
+  it("says where the sidebar shows a page of no project: in Pages, or in its folder", () => {
+    const first = (n: NoteMeta) => pagePath([n], n, false)[0]!.label;
+    const loose = note("library/plan.md", "Plan");
+    expect(first({ ...loose, kind: "page", project: null, parent: null })).toBe("Pages");
+    expect(first({ ...loose, path: "Areas/Health/run.md", kind: "page", project: null, parent: null })).toBe("Areas/Health");
+  });
+
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
+    // Each part is 120 wide, in a row of 704 with two buttons at its end: the middle gives way.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(704);
     const crumbs = bar();
-    const names = [...crumbs.querySelectorAll("button")].map((b) => b.textContent?.trim());
-    expect(names).toEqual(["Demo", "…", "Two", "Three"]);
+    const names = () => [...crumbs.querySelectorAll("button:not(.ui-panebar-slot)")].map((b) => b.textContent?.trim());
+    // The page's own name waits while its title is in sight, and its room goes to the way there.
+    expect(names()).toEqual(["Demo", "…", "Two", "Three", "Four"]);
+    act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
+    expect(names()).toEqual(["Demo", "…", "Three", "Four"]);
     expect(crumbs.textContent).toContain("Four");
     // The dots are a button that names what it holds, and opens a menu of the parents left out.
     fireEvent.click(within(crumbs).getByRole("button", { name: "Show the parents left out" }));
     const left = within(screen.getByRole("menu", { name: "Show the parents left out" })).getAllByRole("menuitem");
-    expect(left.map((item) => item.textContent)).toEqual(["One"]);
+    expect(left.map((item) => item.textContent)).toEqual(["One", "Two"]);
     fireEvent.click(left[0]!);
     expect(state().place).toEqual({ view: "page", path: "projects/demo/pages/one.md" });
   });
@@ -87,7 +108,7 @@ describe("the breadcrumb", () => {
 
   it("opens a parent as the keys say: a tab, the stack, a split, the pane to the right", () => {
     const crumbs = bar();
-    const three = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "Three" });
+    const three = () => within(screen.getByRole("navigation", { name: "Where you are" })).getByRole("button", { name: "Three" });
     fireEvent.click(three(), { ctrlKey: true });
     expect(paneTabs(0)).toEqual(["projects/demo/pages/four.md", "projects/demo/pages/three.md"]);
     fireEvent.click(within(crumbs).getByRole("button", { name: "Two" }), { shiftKey: true });
@@ -107,8 +128,62 @@ describe("the breadcrumb", () => {
     const crumbs = bar();
     fireEvent.contextMenu(within(crumbs).getByRole("button", { name: "Two" }), { clientX: 30, clientY: 30 });
     const menu = screen.getByRole("menu", { name: "Open" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /^Open in side peek/ }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open beside" }));
     expect(usePeek.getState().peek).toEqual({ path: "projects/demo/pages/two.md", mode: "side" });
+  });
+
+  it("lists what is beside a part, filters it by typing and opens it with Enter", async () => {
+    const crumbs = bar();
+    useWorkspace.setState({ notes: [...NOTES, note("projects/demo/pages/tides.md", "Tides"), note("projects/demo/pages/tents.md", "Tents")] });
+    fireEvent.keyDown(within(crumbs).getByRole("button", { name: "One" }), { key: "ArrowDown" });
+    const list = await screen.findByRole("dialog", { name: "Beside One" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(expect.arrayContaining(["One", "Tides", "Tents"]));
+    const field = within(list).getByRole("combobox");
+    // What is typed goes into the field, letter after letter.
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "t" } });
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "tid" } });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Tides"]);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(state().place.path).toBe("projects/demo/pages/tides.md");
+  });
+
+  it("has an arrow before each part that lists what is beside it, also before the page's own name shows", async () => {
+    const crumbs = bar();
+    const arrows = within(crumbs).getAllByRole("button", { name: /^Beside / });
+    expect(arrows.map((b) => b.getAttribute("aria-label"))).toEqual(["Beside One", "Beside Two", "Beside Three", "Beside Four"]);
+    // Tab stops at the last one only: the others' names open the same list.
+    expect(arrows.map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    fireEvent.click(arrows[3]!);
+    const list = await screen.findByRole("dialog", { name: "Beside Four" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toContain("Four");
+    expect(arrows[3]!.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("names the page itself only once its title has scrolled away", () => {
+    const crumbs = bar();
+    const own = () => within(crumbs).getByText("Four").closest("[data-crumb]")!;
+    expect(own().hasAttribute("data-away")).toBe(true);
+    act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
+    expect(own().hasAttribute("data-away")).toBe(false);
+  });
+
+  it("names a terminal as its view, never by its inner id", () => {
+    const { path } = newPlace();
+    useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: TERMINAL_VIEW, path })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    const where = screen.getByRole("navigation", { name: "Where you are" });
+    expect(where.textContent).toBe("Terminal");
+    // Nor on its tab while the plugin loads.
+    expect(faceWithout(TERMINAL_VIEW, path)?.title).toBe("Terminal");
+  });
+
+  it("shows a diagram under its project", () => {
+    useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "plugin:diagrams", path: "projects/demo/diagrams/Login-flow.drawio" })) });
+    render(<TopBar pane={state().layout.panes[0]!} />);
+    const where = screen.getByRole("navigation", { name: "Where you are" });
+    expect([...where.querySelectorAll("[data-crumb]")].map((c) => c.textContent)).toEqual(["Diagrams", "Demo", "Login flow"]);
   });
 
   it("shows no dots when the chain is short", () => {
@@ -118,13 +193,16 @@ describe("the breadcrumb", () => {
 });
 
 describe("the page menu", () => {
-  it("opens the page in a side peek, and offers where its links open", () => {
+  it("opens the page in a side peek, and offers where it opens when clicked", async () => {
+    await fetchPutOff();
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
-    const labels = within(screen.getByRole("menu", { name: "Page options" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toContain("Open in side peek");
-    expect(labels).toContain("Open links from this page in…");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open in side peek" }));
+    // The entries load when the menu is first opened.
+    expect(await within(screen.getByRole("menu", { name: "Page options" })).findByRole("menuitem", { name: "Always open in" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Open in" }));
+    const labels = within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
+    expect(labels).toContain("Side peek");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Side peek" }));
     expect(usePeek.getState().peek).toEqual({ path: "projects/demo/pages/four.md", mode: "side" });
   });
 });

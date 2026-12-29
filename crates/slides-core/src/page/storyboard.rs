@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::cited::{cites_next, groups_in, spoken};
 use super::lines::item_of;
 use super::{
     Block, PageSection, blocks, fingerprint, parts, plain, section_markdown, sections,
@@ -52,13 +53,13 @@ pub struct StoryEntry {
     /// The point the slide makes: the first sentence of the section's first paragraph. It leads the slide's words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<String>,
-    /// What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula.
+    /// What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula, and a quotation that is all the section says.
     #[serde(default)]
     pub evidence: Vec<String>,
     /// What the speaker says: the section's prose, as Markdown. It goes to the slide's notes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
-    /// The layout of the slide; `title-body`, or `section` for a slide with no words, when absent.
+    /// The layout of the slide; the one that suits its content when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
     /// Whether the evidence holds a picture, a table, code or a formula.
@@ -78,7 +79,16 @@ pub struct StoryChunk {
     pub markdown: String,
 }
 
-/// The first sentence of some Markdown, at most [`POINT_CHARS`] characters long.
+/// Where the brackets around the byte at `at` begin, when it stands between two: a link's words, or a citation such as `[@key, p. 4]`.
+fn bracket_around(text: &str, at: usize) -> Option<usize> {
+    let open = text[..at].rfind(['[', ']'])?;
+    let closes = text[at..].find(['[', ']']).map(|i| &text[at + i..]);
+    (text[open..].starts_with('[') && closes.is_some_and(|rest| rest.starts_with(']')))
+        .then_some(open)
+}
+
+/// The first sentence of some Markdown, at most [`POINT_CHARS`] characters long. A stop between brackets ends no sentence,
+/// and the works it cites go with it, whether they stand before the stop or after it.
 fn first_sentence(markdown: &str) -> String {
     let flat = markdown.split_whitespace().collect::<Vec<_>>().join(" ");
     let end = flat
@@ -89,12 +99,28 @@ fn first_sentence(markdown: &str) -> String {
                     .chars()
                     .next()
                     .is_none_or(char::is_whitespace)
+                && bracket_around(&flat, i).is_none()
         })
         .map_or(flat.len(), |(i, c)| i + c.len_utf8());
+    let end = end + cites_next(&flat[end..]);
     let sentence = &flat[..end];
     if sentence.chars().count() > POINT_CHARS {
-        let cut: String = sentence.chars().take(POINT_CHARS - 1).collect();
-        format!("{}…", cut.trim_end())
+        let most = sentence
+            .char_indices()
+            .nth(POINT_CHARS - 1)
+            .map_or(sentence.len(), |(i, _)| i);
+        // Half a citation says nothing.
+        let end = match bracket_around(sentence, most) {
+            Some(open) if sentence[open..].starts_with("[@") => open,
+            _ => most,
+        };
+        let cut = sentence[..end].trim_end_matches('\\').trim_end();
+        let mut out = format!("{cut}…");
+        for group in groups_in(&sentence[end..]) {
+            out.push(' ');
+            out.push_str(&group);
+        }
+        out
     } else {
         sentence.to_owned()
     }
@@ -181,16 +207,121 @@ fn is_media(block: &Block) -> bool {
     )
 }
 
+/// The most characters of a quotation that a slide shows whole.
+const QUOTE_CHARS: usize = 400;
+
+/// The evidence of a section that is only a quotation, perhaps with a line on who said it: the words themselves, which
+/// are all there is to show. A callout is a sentence like any other. None for a section that holds anything else.
+fn quoted(under: &[Block]) -> Option<Vec<String>> {
+    let said: Vec<&Block> = under.iter().filter(|b| !matches!(b, Block::Rule)).collect();
+    let (last, before) = said.split_last()?;
+    let is_quote = |b: &Block| matches!(b, Block::Quote { .. });
+    let by = |b: &Block| {
+        matches!(b, Block::Paragraph { runs }
+            if plain(runs).trim_start().starts_with(['\u{2014}', '\u{2013}']))
+    };
+    let quotes = before.iter().all(|b| is_quote(b));
+    if !quotes || !(is_quote(last) || (by(last) && !before.is_empty())) {
+        return None;
+    }
+    let mut is_callout = false;
+    let lines: Vec<String> = said
+        .iter()
+        .filter_map(|b| match b {
+            Block::Quote { callout, runs } => {
+                is_callout |= callout.is_some();
+                let words = inline(runs);
+                Some(if is_callout {
+                    words
+                } else {
+                    format!("> {words}")
+                })
+            }
+            Block::Paragraph { runs } => Some(inline(runs)),
+            _ => None,
+        })
+        .collect();
+    let whole = lines.iter().map(|l| l.chars().count()).sum::<usize>() <= QUOTE_CHARS;
+    if whole {
+        return Some(lines);
+    }
+    // A long one is shown by its first sentence, as prose is; the speaker has all of it.
+    let first = lines.first()?;
+    Some(vec![match first.strip_prefix("> ") {
+        Some(words) => format!("> {}", first_sentence(words)),
+        None => first_sentence(first),
+    }])
+}
+
+/// Whether a line of a quotation says where it is from: it leads to a place of the host, or it is a citation.
+fn says_source(block: &Block) -> bool {
+    let Block::Quote {
+        callout: None,
+        runs,
+    } = block
+    else {
+        return false;
+    };
+    let led = runs.iter().any(|r| {
+        r.link
+            .as_deref()
+            .is_some_and(|l| l.starts_with("page:kasten:"))
+    });
+    led || {
+        let words = plain(runs);
+        cites_next(words.trim()) == words.trim().len() && !words.trim().is_empty()
+    }
+}
+
+/// The evidence of a section that opens with a passage brought from a source: its words, the line that leads back to them,
+/// and the sentence a person wrote under it. None for any other section.
+fn from_source(under: &[Block]) -> Option<Vec<String>> {
+    let said: Vec<&Block> = under.iter().filter(|b| !matches!(b, Block::Rule)).collect();
+    let at = said.iter().position(|b| says_source(b))?;
+    let (words, source) = (&said[..at], said[at]);
+    let mut lines = Vec::new();
+    for block in words {
+        let Block::Quote {
+            callout: None,
+            runs,
+        } = block
+        else {
+            return None;
+        };
+        lines.push(inline(runs));
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    if lines.iter().map(|l| l.chars().count()).sum::<usize>() > QUOTE_CHARS {
+        lines = vec![first_sentence(&lines[0])];
+    }
+    let mut out: Vec<String> = lines.into_iter().map(|l| format!("> {l}")).collect();
+    if let Block::Quote { runs, .. } = source {
+        out.push(format!("> {}", inline(runs)));
+    }
+    // What was noted while reading is for the speaker.
+    let own = said[at + 1..].iter().find_map(|b| match b {
+        Block::Paragraph { runs } => Some(inline(runs)).filter(|w| !w.starts_with("Comment: ")),
+        _ => None,
+    });
+    out.extend(own.map(|w| first_sentence(&w)));
+    Some(out)
+}
+
 /// An entry from the blocks under a heading (the heading itself is `title`).
 fn entry_of(title: &str, under: &[Block], sources: Vec<StorySource>) -> StoryEntry {
     let mut evidence = Vec::new();
     let mut prose = Vec::new();
     let mut point = None;
+    let passage = from_source(under);
+    let quote = passage.is_none().then(|| quoted(under)).flatten();
+    let led = passage.is_some() || quote.is_some();
     for block in under {
         match block {
             Block::Paragraph { runs } => {
                 let words = inline(runs);
-                if point.is_none() && !words.is_empty() {
+                if !led && point.is_none() && !words.is_empty() {
                     point = Some(first_sentence(&words));
                 }
                 prose.push(words);
@@ -199,11 +330,18 @@ fn entry_of(title: &str, under: &[Block], sources: Vec<StorySource>) -> StoryEnt
             other => evidence.extend(evidence_of(other)),
         }
     }
+    if let Some(quote) = quote {
+        evidence = quote;
+    }
+    if let Some(mut lines) = passage {
+        lines.append(&mut evidence);
+        evidence = lines;
+    }
     StoryEntry {
         title: title.to_owned(),
         point,
         evidence,
-        notes: Some(prose.join("\n\n")).filter(|n| !n.is_empty()),
+        notes: Some(spoken(&prose.join("\n\n"))).filter(|n| !n.is_empty()),
         layout: None,
         media: under.iter().any(is_media),
         sources,
@@ -398,6 +536,15 @@ pub fn draft_chunks(source: &StorySource, chunks: &[StoryChunk]) -> Vec<StoryEnt
             }
             if title.is_empty() {
                 title = "Untitled".to_owned();
+            }
+            // A part with no heading is called by its first words. A passage says them itself, so its slide has the page's name.
+            if let (Some(lines), Some(page)) = (from_source(&under), &source.title)
+                && !page.trim().is_empty()
+                && lines[0]
+                    .trim_start_matches("> ")
+                    .starts_with(title.trim_end_matches('…').trim_end())
+            {
+                title = page.trim().to_owned();
             }
             let mine = entry_of(&title, &under, Vec::new());
             let found = section_markdown(&source.markdown, &title)

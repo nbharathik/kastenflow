@@ -21,6 +21,7 @@ import {
   reopenTab,
   resizePanes,
   selectTab,
+  settlePlace,
   split,
   togglePin,
   type Layout,
@@ -60,6 +61,14 @@ describe("tabs", () => {
     expect(places(l)).toEqual(["b.md", "c.md", "a.md"]);
   });
 
+  it("opens a new tab from a pinned one after the other pinned ones", () => {
+    let l = navigate(initialLayout(), page("a.md"));
+    for (const path of ["b.md", "c.md"]) l = openTab(l, page(path));
+    for (const { id } of focusedPane(l).tabs.slice(0, 2)) l = togglePin(l, l.focus, id);
+    l = selectTab(l, l.focus, focusedPane(l).tabs[0]!.id);
+    expect(places(openTab(l, page("new.md")))).toEqual(["a.md", "b.md", "new.md", "c.md"]);
+  });
+
   it("closes tabs, keeps pinned ones, and reopens the last closed", () => {
     let l = navigate(initialLayout(), page("a.md"));
     l = openTab(l, page("b.md"));
@@ -74,6 +83,8 @@ describe("tabs", () => {
     let single = navigate(initialLayout(), page("x.md"));
     single = closeTab(single, single.focus, currentTab(single).id);
     expect(currentTab(single).place).toEqual(HOME);
+    // Home itself, closed again, is not what comes back next.
+    expect(currentTab(reopenTab(closeTab(single, single.focus, currentTab(single).id))).place).not.toEqual(HOME);
   });
 
   it("splits into at most three panes and closes empty ones", () => {
@@ -126,6 +137,31 @@ describe("tabs", () => {
     expect(opensOwnTab(home, { view: "inbox" })).toBe(false);
     expect(opensOwnTab({ view: "journal" }, { view: "journal", path: "journal/2026/2026-09-24.md" })).toBe(false);
     expect(opensOwnTab({ view: "boards", path: "a.canvas" }, { view: "boards", path: "b.canvas" })).toBe(false);
+  });
+
+  it("keeps the views of one project, its journal's days too, in one tab when pages open in new ones", () => {
+    const trip = "projects/trip/_project.md";
+    const day = { view: "journal", path: "projects/trip/journal/2026/2026-09-24.md" } as const;
+    const theirs = { view: "journal", path: "projects/trip/journal" } as const;
+    for (const [from, to] of [[theirs, day], [page(trip), theirs], [{ view: "overview", path: trip }, day], [day, page(trip)], [page(trip), { view: "overview", path: trip }]] as const) {
+      expect(opensOwnTab(from, to)).toBe(false);
+    }
+    // Another journal and another project are other places.
+    expect(opensOwnTab({ view: "journal" }, theirs)).toBe(true);
+    expect(opensOwnTab(day, { view: "journal", path: "projects/other/journal" })).toBe(true);
+    expect(opensOwnTab(page("projects/other/_project.md"), theirs)).toBe(true);
+    expect(opensOwnTab(page("projects/trip/pages/plan.md"), day)).toBe(true);
+  });
+
+  it("leaves a journal past midnight on the day it was on, and its earlier steps on today", () => {
+    const theirs = { view: "journal", path: "projects/trip/journal" } as const;
+    let l = navigate(initialLayout(), theirs);
+    l = navigate(l, page("a.md"));
+    l = navigate(l, theirs);
+    const day = { view: "journal", path: "projects/trip/journal/2026/2026-09-24.md" } as const;
+    l = settlePlace(l, currentTab(l).id, day);
+    expect(currentTab(l).place).toEqual(day);
+    expect(currentTab(l).back).toEqual([HOME, theirs, page("a.md")]);
   });
 
   it("follows renamed notes and forgets trashed ones", () => {

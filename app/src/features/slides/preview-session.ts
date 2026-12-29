@@ -103,7 +103,7 @@ export class PreviewSession implements WebPreviewHandle {
   }
 
   openExternal(): void {
-    openUrl(this.state.url).catch((err: unknown) => useWorkspace.getState().toast(message(err)));
+    openUrl(this.state.url).catch((err: unknown) => useWorkspace.getState().toast(message(err), "failed"));
   }
 
   hide(): void {

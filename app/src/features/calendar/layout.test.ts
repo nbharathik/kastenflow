@@ -6,7 +6,6 @@ import { addDays, byDay, dateItems, dateRanges, type DateItem } from "./dates";
 import { fitBars, weekBars } from "./lanes";
 import {
   briefRange,
-  calendarKey,
   chipTone,
   dayEntries,
   dayLabel,
@@ -18,6 +17,7 @@ import {
   newTaskProps,
   nudgeDays,
   periodDays,
+  periodBrief,
   periodTitle,
   rangeLabel,
   shiftAnchor,
@@ -67,9 +67,15 @@ const TASK: TagSchema = {
 };
 
 describe("periods", () => {
-  it("draws six weeks for a month and seven days for a week", () => {
+  it("draws the weeks that hold a day of the month, and seven days for a week", () => {
     const month = periodDays("2026-09-24", "month");
-    expect(month).toHaveLength(6);
+    expect(month).toHaveLength(5);
+    expect(month.at(-1)!.at(-1)).toBe("2026-10-04");
+    // Four weeks at the least (a February that starts on a Monday), six at the most.
+    expect(periodDays("2027-02-10", "month")).toHaveLength(4);
+    expect(periodDays("2026-08-10", "month")).toHaveLength(6);
+    // Weeks from Sunday are other weeks.
+    expect(periodDays("2027-02-10", "month", 0)).toHaveLength(5);
     expect(month[0]![0]).toBe("2026-08-31");
     expect(periodDays("2026-09-24", "week")).toEqual([["2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24", "2026-09-25", "2026-09-26", "2026-09-27"]]);
   });
@@ -97,6 +103,10 @@ describe("periods", () => {
 
   it("names a month, and a week by its first and last day", () => {
     expect(periodTitle("2026-09-24", "month")).toBe(new Date(2026, 8, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    expect(periodBrief("2026-09-24", "agenda")).toBe(new Date(2026, 8, 1).toLocaleDateString(undefined, { month: "short", year: "numeric" }));
+    expect(periodBrief("2026-09-30", "week").length).toBeLessThan(periodTitle("2026-09-30", "week").length);
+    // Over the end of a year too: no years, which a narrow bar has no room for.
+    expect(periodBrief("2026-12-30", "week")).not.toMatch(/202\d/);
     const week = periodTitle("2026-09-30", "week");
     // The week of 30 September runs into October: both months are named.
     expect(week).toContain(new Date(2026, 8, 28).toLocaleDateString(undefined, { month: "long" }));
@@ -149,12 +159,12 @@ describe("a day's entries", () => {
     expect(fit([1, 2, 3, 4, 5], 3, (n) => n === 2)).toEqual({ shown: [1, 2], more: 3 });
   });
 
-  it("counts bars that do not fit in “+N more”, which then needs its line", () => {
+  it("counts bars that do not fit in “N more”, which then needs its line", () => {
     expect(fit([1, 2], 2, undefined, 0)).toEqual({ shown: [1, 2], more: 0 });
     expect(fit([1, 2], 2, undefined, 1)).toEqual({ shown: [1], more: 2 });
     expect(fit([1], 1, undefined, 2)).toEqual({ shown: [], more: 3 });
     expect(fit([], 1, undefined, 2)).toEqual({ shown: [], more: 2 });
-    // Lanes can take every line but the one "+N more" needs.
+    // Lanes can take every line but the one "N more" needs.
     expect(fit([1, 2, 3], 1)).toEqual({ shown: [], more: 3 });
     expect(fit([1], 1)).toEqual({ shown: [1], more: 0 });
     expect(fit([], 0)).toEqual({ shown: [], more: 0 });
@@ -275,20 +285,6 @@ describe("moving", () => {
     expect(stretchDays(key("ArrowRight", { metaKey: true }))).toBeNull();
     expect(nudgeDays(key("ArrowRight"))).toBeNull();
   });
-
-  it("maps plain keys to the calendar's moves", () => {
-    const key = (k: string, extra: Partial<KeyboardEvent> = {}) => ({ key: k, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...extra });
-    expect(calendarKey(key("ArrowLeft"))).toBe("prev");
-    expect(calendarKey(key("ArrowRight"))).toBe("next");
-    expect(calendarKey(key("t"))).toBe("today");
-    expect(calendarKey(key("T", { shiftKey: true }))).toBe("today");
-    expect(calendarKey(key("m"))).toBe("month");
-    expect(calendarKey(key("w"))).toBe("week");
-    expect(calendarKey(key("a"))).toBe("agenda");
-    expect(calendarKey(key("ArrowLeft", { altKey: true }))).toBeNull();
-    expect(calendarKey(key("t", { ctrlKey: true }))).toBeNull();
-    expect(calendarKey(key("x"))).toBeNull();
-  });
 });
 
 describe("speed", () => {
@@ -305,7 +301,7 @@ describe("speed", () => {
     const ranges = dateRanges(notes, schemas);
     const days = byDay(withMoves(items, new Map([[itemId(items[0]!), ["2026-09-24"]]])));
     const weeks = periodDays("2026-09-24", "month");
-    const shown = rangesBetween(withRangeMoves(ranges, new Map([[rangeId(ranges[0]!), ["2026-09-24", "2026-09-27"]]])), weeks[0]![0]!, weeks[5]![6]!);
+    const shown = rangesBetween(withRangeMoves(ranges, new Map([[rangeId(ranges[0]!), ["2026-09-24", "2026-09-27"]]])), weeks[0]![0]!, weeks.at(-1)![6]!);
     for (const week of weeks) {
       const bars = weekBars(shown, week);
       const singles = week.map((day) => days.get(day)?.length ?? 0);

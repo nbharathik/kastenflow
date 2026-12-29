@@ -27,6 +27,9 @@
   line-height: 1.5;
   color: var(--color-ink);
   animation: kasten-enter var(--motion-fast) var(--ease-standard);
+  /* Never taller than the pane (useInView.ts), and clear of its edges when it is scrolled into view. */
+  max-height: calc(var(--kasten-ai-room, 100vh) - 48px);
+  scroll-margin-block: 24px;
 }
 
 .kasten-ai-head {
@@ -108,7 +111,10 @@
   }
 }
 
+/* The part that gives way, so the buttons below it stay. */
 .kasten-ai-preview {
+  flex: 0 1 auto;
+  min-height: 48px;
   max-height: 360px;
   overflow-y: auto;
   padding: 8px 10px;
@@ -129,6 +135,7 @@
 
 .kasten-ai-foot {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;

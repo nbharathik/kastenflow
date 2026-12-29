@@ -17,7 +17,10 @@ fn problem(link: &str) -> Option<String> {
 #[test]
 fn a_link_to_a_slide_that_is_not_there_is_an_error_on_an_element_or_on_words() {
     let mut b = bench();
-    let (other, _) = b.add_slide("title-only", json!({ "title": "Other" }));
+    let (other, _) = b.add_slide(
+        "section",
+        json!({ "title": "Other", "subtitle": "Its part" }),
+    );
     let mut shape = super::shape("box", "rect", 64.0, 100.0, 100.0, 60.0, "accent1");
     shape["link"] = json!("slide:s-nope");
     let mut fine = super::shape("fine", "rect", 200.0, 100.0, 100.0, 60.0, "accent2");

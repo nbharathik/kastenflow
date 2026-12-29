@@ -156,13 +156,13 @@ describe("Code: language", () => {
 });
 
 describe("Code: looks", () => {
-  it("chooses dark or light colours", async () => {
+  it("chooses dark or light colours, light in a light design until then", async () => {
     const kit = await mount({ elements: [block()] });
-    expect(within(section("code")).getByRole("radio", { name: "Dark code colours" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(section("code")).getByRole("radio", { name: "Light code colours" }));
-    expect(codeOf(kit).theme).toBe("light");
+    expect(within(section("code")).getByRole("radio", { name: "Light code colours" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(section("code")).getByRole("radio", { name: "Dark code colours" }));
+    expect(codeOf(kit).theme).toBe("dark");
     edit(() => kit.session.undo());
-    expect(within(section("code")).getByRole("radio", { name: "Dark code colours" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(section("code")).getByRole("radio", { name: "Light code colours" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("turns line numbers on, and sets the number the first line has", async () => {
@@ -189,7 +189,7 @@ describe("Code: looks", () => {
   });
 
   it("shows Mixed for blocks that are set differently, and sets them all", async () => {
-    const kit = await mount({ elements: [block({ theme: "light" }), block({ y: 20 })] });
+    const kit = await mount({ elements: [block({ theme: "dark" }), block({ y: 20 })] });
     expect(within(section("code")).getAllByRole("radio").every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
     fireEvent.click(within(section("code")).getByRole("radio", { name: "Dark code colours" }));
     expect(kit.ids.map((id) => (held(kit, id) as Code).theme)).toEqual(["dark", "dark"]);

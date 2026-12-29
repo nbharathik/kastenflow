@@ -60,7 +60,7 @@
   /**
    * The bridge client. `transport` is `{ post(message), listen(fn) }`: the kit
    * posts requests `{id, kind, args}` and gets answers `{id, ok, value|error}`
-   * and events `{event: init|watch|theme, ...}`.
+   * and events `{event: init|settings|watch|theme, ...}`.
    */
   function createBridge(options) {
     const transport = options.transport;
@@ -68,16 +68,27 @@
     const pending = new Map();
     const watches = new Map();
     const themeHandlers = new Set();
+    const settingHandlers = new Set();
     let nextId = 1;
     let nextWatch = 1;
     let init = null;
     let theme = null;
+    let settingsKnown = false;
     const readyWaiters = [];
 
     function applyInit(info) {
       if (init && init.pageId) return;
       init = info;
       readyWaiters.splice(0).forEach((resolve) => resolve(init));
+    }
+
+    /** The page's settings as the app told them; a page without any has none, which is known too. */
+    function applySettings(next) {
+      const values = isObj(next) ? next : {};
+      if (settingsKnown && JSON.stringify(values) === JSON.stringify(api.settings)) return;
+      settingsKnown = true;
+      api.settings = Object.freeze(Object.assign({}, values));
+      settingHandlers.forEach((fn) => fn(api.settings));
     }
 
     function onMessage(msg) {
@@ -96,6 +107,7 @@
 
     function onEvent(msg) {
       if (msg.event === "init") applyInit({ pageId: String(msg.pageId || ""), theme: msg.theme, view: msg.view });
+      if (msg.event === "init" || msg.event === "settings") applySettings(msg.settings);
       if (msg.event === "init" || msg.event === "theme") {
         if (msg.theme !== "light" && msg.theme !== "dark") return;
         theme = msg.theme;
@@ -105,8 +117,6 @@
         if (cb) cb(msg.value);
       }
     }
-    transport.listen(onMessage);
-
     function call(kind, args, opts) {
       const check = CHECKS[kind];
       const a = args === undefined || args === null ? {} : args;
@@ -146,6 +156,19 @@
     }
 
     const api = { call };
+    /** The page's settings by key, each with the value that holds; empty until the app has said hello. */
+    api.settings = Object.freeze({});
+    /** One setting, or `fallback` while it is unset or left empty. */
+    api.setting = (key, fallback) => {
+      const value = api.settings[key];
+      return value === undefined || value === null || value === "" ? fallback : value;
+    };
+    /** `fn(settings)` once they are known and again on every change. Returns a function that stops it. */
+    api.onSettings = (fn) => {
+      settingHandlers.add(fn);
+      if (settingsKnown) fn(api.settings);
+      return () => settingHandlers.delete(fn);
+    };
     ["query", "list", "read", "search", "journal", "tasks", "board", "open", "resize", "update", "addTags", "createNote", "append", "toggleTodo", "dataGet", "dataSet"].forEach((k) => {
       api[k] = shorthand(k);
     });
@@ -207,7 +230,9 @@
       if (init) return;
       theme = info.theme === "light" || info.theme === "dark" ? info.theme : theme;
       applyInit(info);
+      if (!settingsKnown) applySettings(info.settings);
     };
+    transport.listen(onMessage);
     return api;
   }
   kit.createBridge = createBridge;
@@ -286,7 +311,28 @@
   }
   kit.applyTheme = applyTheme;
 
+  const COLOURS = ["accent", "blue", "green", "amber", "red", "purple", "teal", "grey"];
+  /**
+   * Show the page's settings in its markup: the text of every element with
+   * `data-setting="key"` (one whose setting is not declared keeps its own text), and
+   * `--setting-<key>` on <html> for a colour.
+   */
+  function showSettings(settings) {
+    const html = root.document.documentElement;
+    Object.keys(settings).forEach((key) => {
+      const value = settings[key];
+      if (COLOURS.includes(value)) html.style.setProperty("--setting-" + key, "var(--kasten-" + value + ")");
+      else html.style.removeProperty("--setting-" + key);
+    });
+    root.document.querySelectorAll("[data-setting]").forEach((el) => {
+      const value = settings[el.getAttribute("data-setting")];
+      if (value !== undefined && value !== null) el.textContent = String(value);
+    });
+  }
+  kit.showSettings = showSettings;
+
   let undoCapture = null;
+  let undoLeave = null;
   /**
    * Start the bridge: window.kasten, theme following, error capture. It runs by
    * itself in a smart frame; a test passes its own `transport`.
@@ -306,6 +352,13 @@
     const bridge = createBridge({ transport, timeout: opts.timeout });
     root.kasten = bridge;
     bridge.onTheme(applyTheme);
+    bridge.onSettings(showSettings);
+    // An Escape nothing on the page wanted leaves the block: the app takes the focus back.
+    const leave = (e) => {
+      if (e.key === "Escape" && !e.defaultPrevented) transport.post({ event: "leave" });
+    };
+    root.addEventListener("keydown", leave);
+    undoLeave = () => root.removeEventListener("keydown", leave);
     if (opts.captureErrors !== false) undoCapture = captureErrors(bridge, root);
     // If the hello was missed, the theme call still tells the page its colours.
     bridge
@@ -320,6 +373,8 @@
   kit.stop = function stop() {
     if (undoCapture) undoCapture();
     undoCapture = null;
+    if (undoLeave) undoLeave();
+    undoLeave = null;
   };
 
   if (root.parent && root.parent !== root && !root.__kitManual) kit.start();

@@ -299,7 +299,7 @@ describe("what it does to all the blocks", () => {
     editor.open("## Plan\n\nText\n");
     select(rangeBetween(editor.doc, unit("Text"), unit("Text")));
     expect(groupIntoToggle(range())(view.state, view.dispatch)).toBe(true);
-    expect(find(view.state.doc, (n) => n.type.name === "toggle").node.attrs.summary).toBe("Text");
+    expect(find(view.state.doc, (n) => n.type.name === "toggle").node.firstChild!.textContent).toBe("Text");
     // Items of a list cannot leave it to become a toggle.
     editor.open("- a\n- b\n");
     select(rangeBetween(editor.doc, unit("a"), unit("b")));
@@ -329,6 +329,16 @@ describe("what it does to all the blocks", () => {
     select(rangeBetween(editor.doc, unit("P"), unit("Q")));
     view.dispatch(moveBlocksTo(view.state, range(), unit("y"))!);
     expect(editor.save()).toBe("- x\n- P\n- Q\n- y\n");
+  });
+
+  it("opens their menu with Ctrl+/", () => {
+    editor.open(BODY);
+    select(rangeBetween(editor.doc, unit("B"), unit("C")));
+    editor.press("/", { ctrlKey: true });
+    const menu = document.querySelector('.kasten-menu[aria-label="Block menu"]');
+    expect(menu?.textContent).toContain("Group into toggle");
+    menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    menu?.remove();
   });
 
   it("also moves with Ctrl+Shift+arrow, as the handle does by dragging", () => {

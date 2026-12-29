@@ -3,7 +3,7 @@
 // are applied to what it found. Nothing here writes: a collection's notes are
 // never stored, and dropping a note on one never changes the note.
 
-import { addDays, dateOf, daysInMonth, isoDay, startOfWeek } from "../../lib/dates";
+import { daySpan, withDays } from "../../lib/day-words";
 import { COLLECTION_LIMITS, type Collection, type CollectionWhen, type WhenToken } from "../../lib/vault/collection-types";
 import type { NoteMeta, TagSchema, TagView, VaultClient } from "../../lib/vault/types";
 import { applyView } from "../tags/model";
@@ -16,38 +16,10 @@ export interface DayRange {
 /** How many notes a collection shows unless its display says. */
 export const DEFAULT_SHOWN = 500;
 
-const pad = (n: number, size = 2) => String(n).padStart(size, "0");
-
 /** The days a span covers, both ends included, as of `today` (`YYYY-MM-DD`); `weekStart` is the day weeks start on (1 Monday, 0 Sunday). */
 export function whenRange(token: WhenToken, today: string, weekStart = 1): DayRange {
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
-  switch (token) {
-    case "today":
-      return { from: today, to: today };
-    case "yesterday": {
-      const day = addDays(today, -1);
-      return { from: day, to: day };
-    }
-    case "this-week": {
-      const from = isoDay(startOfWeek(dateOf(today), weekStart));
-      return { from, to: addDays(from, 6) };
-    }
-    case "last-7-days":
-      return { from: addDays(today, -7), to: today };
-    case "last-30-days":
-      return { from: addDays(today, -30), to: today };
-    case "next-7-days":
-      return { from: today, to: addDays(today, 7) };
-    case "this-month":
-      return { from: `${pad(year, 4)}-${pad(month)}-01`, to: `${pad(year, 4)}-${pad(month)}-${pad(daysInMonth(year, month))}` };
-    case "last-month": {
-      const [y, m] = month === 1 ? [year - 1, 12] : [year, month - 1];
-      return { from: `${pad(y!, 4)}-${pad(m!)}-01`, to: `${pad(y!, 4)}-${pad(m!)}-${pad(daysInMonth(y!, m!))}` };
-    }
-    case "this-year":
-      return { from: `${pad(year, 4)}-01-01`, to: `${pad(year, 4)}-12-31` };
-  }
+  // Every word a collection can name has both ends.
+  return daySpan(token, today, weekStart) as DayRange;
 }
 
 /** `updated:2026-09-10..2026-10-10`, one filter for each field a `when` names. */
@@ -62,7 +34,7 @@ export function expandWhen(when: CollectionWhen | null, today: string, weekStart
 
 /** What goes to the search engine: the collection's query and its days. */
 export function fullQuery(collection: Pick<Collection, "query" | "when">, today: string, weekStart = 1): string {
-  return [collection.query.trim(), ...expandWhen(collection.when, today, weekStart)].filter((part) => part !== "").join(" ");
+  return [withDays(collection.query.trim(), today, weekStart), ...expandWhen(collection.when, today, weekStart)].filter((part) => part !== "").join(" ");
 }
 
 /** The collection as a tag database view, for the filters, sorts and columns. */
@@ -111,6 +83,6 @@ export async function runCollection(client: VaultClient, collection: Collection,
     const byPath = new Map(notes.map((n) => [n.path, n]));
     found = hits.map((h) => byPath.get(h.path)).filter((n): n is NoteMeta => n !== undefined);
   }
-  const shown = applyView(found, viewOf(collection), schemas.length > 0 ? mergedSchema(schemas) : null);
+  const shown = applyView(found, viewOf(collection), schemas.length > 0 ? mergedSchema(schemas) : null, { today, weekStart });
   return { notes: shown.slice(0, shownLimit(collection)), total: shown.length, query, capped };
 }

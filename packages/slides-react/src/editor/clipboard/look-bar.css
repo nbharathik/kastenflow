@@ -1,0 +1,23 @@
+/* The small bar beside something pasted from another deck, and the line that offers a project's new look. */
+.ks-look-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-canvas);
+  box-shadow: var(--ks-shadow-pop);
+  color: var(--ks-ink);
+  font-size: 12px;
+}
+.ks-look-bar > span {
+  padding: 0 8px;
+}
+.ks-look-bar.is-line {
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+}

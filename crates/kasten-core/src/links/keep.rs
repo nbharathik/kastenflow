@@ -1,12 +1,15 @@
 //! Keeping links where they went: after an op changes titles, paths or
 //! projects, a link that went to one note is rewritten to go there still.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 
-use super::{Directory, Place, Resolution, scan, title_key};
+use super::files::file_link;
+use super::paths::{Files, Follow};
+use super::relations::Change;
+use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
-use crate::frontmatter::{join, split};
+use crate::frontmatter::{join, set_key, split};
 use crate::note::NoteMeta;
 use crate::ops::eol_of;
 use crate::rollback::Rollback;
@@ -30,7 +33,8 @@ pub fn keep_links(
     let mut last = 0;
     for span in scan::link_spans(body) {
         let inner = &body[span.clone()];
-        let Some(kept) = kept(inner, before, after, moved, from_before, from_after) else {
+        let table = in_table_row(body, span.start);
+        let Some(kept) = kept(inner, table, before, after, moved, from_before, from_after) else {
             continue;
         };
         out.push_str(&body[last..span.start]);
@@ -44,17 +48,18 @@ pub fn keep_links(
     Some(out)
 }
 
-/// The link's new inner text, when it has to change.
+/// The link's new inner text, when it has to change. `table` says that it
+/// stands in a table's row.
 fn kept(
     inner: &str,
+    table: bool,
     before: &Directory,
     after: &Directory,
     moved: &HashMap<String, String>,
     from_before: Place,
     from_after: Place,
 ) -> Option<String> {
-    let cut = inner.find(['|', '#']).unwrap_or(inner.len());
-    let target = inner[..cut].trim();
+    let target = parts(inner).target;
     let Resolution::Note(was) = before.resolve(target, from_before) else {
         return None;
     };
@@ -63,7 +68,7 @@ fn kept(
             .get(&was.path)
             .map_or(was.path.as_str(), String::as_str),
     )?;
-    let (heading, alias) = split_rest(&inner[cut..]);
+    let (heading, alias, bar) = split_rest(inner);
     // An alias that only repeated the title follows the title.
     let alias_was_title = alias.is_some_and(|a| title_key(a) == title_key(&was.title));
     let goes =
@@ -82,25 +87,28 @@ fn kept(
         text.push_str(heading);
     }
     if let Some(alias) = alias {
-        text.push('|');
+        text.push_str(if table { "\\|" } else { bar });
         text.push_str(&alias);
     }
     (text != inner).then_some(text)
 }
 
-/// The raw `#heading` and `|alias` after a link's target.
-fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
-    match rest.strip_prefix('#') {
-        Some(after) => match after.split_once('|') {
-            Some((heading, alias)) => (Some(heading), Some(alias)),
-            None => (Some(after), None),
-        },
-        None => (None, rest.strip_prefix('|')),
-    }
+/// The raw `#heading` and `|alias` of a link's inner text, and the bar before
+/// the alias as it was written: `\|` in a table.
+pub(super) fn split_rest(inner: &str) -> (Option<&str>, Option<&str>, &'static str) {
+    let (head, alias) = match inner.split_once('|') {
+        Some((head, alias)) => (head, Some(alias)),
+        None => (inner, None),
+    };
+    let (head, bar) = match head.strip_suffix('\\').filter(|_| alias.is_some()) {
+        Some(head) => (head, "\\|"),
+        None => (head, "|"),
+    };
+    (head.split_once('#').map(|(_, heading)| heading), alias, bar)
 }
 
-/// Runs `keep_links` over the notes at `paths` (as they are after the op),
-/// writing each that changes. `before` and `after` are every note's
+/// Runs `keep_links`, and the same for links by path, over the notes at
+/// `paths` (as they are after the op), writing each that changes. `before` and `after` are every note's
 /// metadata on either side of the op; `moved` maps old paths to new ones.
 /// Returns the paths written.
 pub fn keep_in_vault(
@@ -127,7 +135,7 @@ pub(crate) fn keep_in_vault_with(
 }
 
 /// What keeping links did: the notes it rewrote, and the ones whose links
-/// needed it and could not be written (held open, read-only, gone).
+/// needed it and could not be read or written (held open, read-only).
 #[derive(Debug, Default)]
 pub(crate) struct Kept {
     pub written: Vec<String>,
@@ -153,8 +161,29 @@ pub(crate) fn keep_in_vault_report(
         .collect();
     let was_at: HashMap<&str, &NoteMeta> = before.iter().map(|n| (n.path.as_str(), n)).collect();
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
+    // Links by path break only when a file moved.
+    let there = |path: &str| vault.root().join(path).exists();
+    let was_there = |path: &str| there(path) && !back.contains_key(path);
+    let (was_files, now_files) = if moved.is_empty() {
+        (Files::new([], &was_there), Files::new([], &there))
+    } else {
+        (
+            Files::new(before.iter().map(|n| n.path.as_str()), &was_there),
+            Files::new(after.iter().map(|n| n.path.as_str()), &there),
+        )
+    };
+    let follow = Follow {
+        before: &was_files,
+        after: &now_files,
+        moved,
+    };
     let mut seen = HashSet::new();
     let mut kept = Kept::default();
+    let change = Change {
+        before: &was_dir,
+        after: &now_dir,
+        moved,
+    };
     for path in paths {
         if !seen.insert(path.as_str()) {
             continue;
@@ -162,7 +191,7 @@ pub(crate) fn keep_in_vault_report(
         let Some(now) = now_at.get(path.as_str()).copied() else {
             continue;
         };
-        if now.kind == "template" || crate::vault::in_templates(path) {
+        if crate::note::is_aside(&now.kind) || crate::vault::in_templates(path) {
             continue;
         }
         let was = was_at
@@ -174,23 +203,64 @@ pub(crate) fn keep_in_vault_report(
         let Ok(file) = vault.path_of(path) else {
             continue;
         };
-        let Ok(text) = fs::read_to_string(&file) else {
-            continue;
+        let (text, encoding) = match crate::note_text::read_with_encoding(&file) {
+            Ok(read) => read,
+            Err(err) => {
+                // Its links could not even be looked at: that is told too.
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    kept.skipped.push(path.clone());
+                }
+                continue;
+            }
         };
         let parts = split(&text);
-        let Some(body) = keep_links(
+        let linked = keep_links(
             parts.body,
             &was_dir,
             &now_dir,
             moved,
             Place::of(was),
             Place::of(now),
-        ) else {
-            continue;
+        );
+        // Links by path go on leading there, to pages and to other files.
+        let filed = if moved.is_empty() {
+            None
+        } else {
+            follow.body(linked.as_deref().unwrap_or(parts.body), &was.path, path)
         };
-        let text_now = join(parts.prefix, &body, eol_of(&text));
+        let place = |at: &str| match moved.get(at) {
+            Some(to) => Some(to.clone()),
+            None => there(at).then(|| at.to_owned()),
+        };
+        let cover = now
+            .cover
+            .as_deref()
+            .and_then(|cover| file_link(cover, &was.path, &now.path, &place));
+        let related = match change.prefix(parts.prefix, Place::of(was), Place::of(now)) {
+            Ok(related) => related,
+            Err(()) => {
+                kept.skipped.push(path.clone());
+                None
+            }
+        };
+        if linked.is_none() && filed.is_none() && cover.is_none() && related.is_none() {
+            continue;
+        }
+        let eol = eol_of(&text);
+        let front = related.as_deref().unwrap_or(parts.prefix);
+        let prefix = match &cover {
+            Some(cover) => Cow::Owned(set_key(front, "cover", Some(cover), eol)),
+            None => Cow::Borrowed(front),
+        };
+        let body = filed.or(linked);
+        let text_now = join(&prefix, body.as_deref().unwrap_or(parts.body), eol);
         match done.write(&file, text_now.as_bytes(), Some(text.clone().into_bytes())) {
-            Ok(()) => kept.written.push(path.clone()),
+            Ok(()) => {
+                kept.written.push(path.clone());
+                if encoding.is_some() {
+                    vault.note_reencoded(path);
+                }
+            }
             Err(_) => kept.skipped.push(path.clone()),
         }
     }

@@ -62,7 +62,7 @@ describe("the right panel in split view", () => {
     const [left] = await twoPanels();
     expect(left.style.maxWidth).toBe(`${PANEL_SHARE * 100}%`);
     // The page is 600 px wide here: the panel shows 270 px of the 400 asked for.
-    Object.defineProperty(left.parentElement!, "clientWidth", { configurable: true, value: 600 });
+    Object.defineProperty(left.closest(".kasten-page")!, "clientWidth", { configurable: true, value: 600 });
     const handle = within(left).getByRole("separator", { name: "Resize the panel" });
     act(() => usePanel.getState().setWidth(useShell.getState().panels[0]!, 400, true));
     // Wider than what shows keeps the 400; narrower starts from the 270 shown.

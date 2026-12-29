@@ -59,16 +59,19 @@
   animation: none;
 }
 
-/* A long run of steps, folded. */
+/* A run of steps, folded into the line that says what they came to. */
 .kasten-chat-run {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 
 .kasten-chat-run-toggle {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
   height: 24px;
+  /* The words stand on the text's edge; the arrow hangs a little out of it. */
+  margin-left: -4px;
   padding: 0 8px 0 4px;
   border-radius: var(--radius-lg);
   color: var(--notion-text-2);
@@ -81,6 +84,7 @@
 }
 
 .kasten-chat-run-chevron {
+  flex: none;
   transition: transform var(--motion-fast) var(--ease-standard);
 
   [data-open="true"] > .kasten-chat-run-toggle > & {
@@ -88,10 +92,24 @@
   }
 }
 
-/* Rows of a run: the steps that need a look stay when it is folded, so they sit as ordinary rows. */
+.kasten-chat-run-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-chat-run-time {
+  flex: none;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows of a run stand under its words. The steps that need a look stay when it is folded, so they sit as ordinary rows. */
 .kasten-chat-run > .kasten-chat-tool,
 .kasten-chat-run-rows > .kasten-chat-tool {
-  margin: 4px 0;
+  margin: 2px 0 2px 16px;
 }
 
 /* The question's own buttons: copy, and edit. */

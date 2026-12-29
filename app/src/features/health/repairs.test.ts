@@ -101,4 +101,44 @@ describe("applying a repair", () => {
     await expect(plan.apply()).rejects.toThrow("Install the diagram editor");
     expect(useDiagramHost.getState().queue).toEqual([]);
   });
+
+  it("answers for a .git folder that can start programs, with what was seen", async () => {
+    const clean = vi.spyOn(vault, "cleanGitFolder").mockResolvedValue();
+    const trust = vi.spyOn(vault, "trustGitFolder").mockResolvedValue();
+    const without = planRepair({ kind: "clean-git", mark: "m1" }, { editorInstalled: true });
+    expect(without.leaves).toContain("nothing is deleted");
+    expect(await without.apply()).toBe("History is on again.");
+    expect(clean).toHaveBeenCalledWith("m1");
+    await planRepair({ kind: "trust-git", mark: "m1" }, { editorInstalled: true }).apply();
+    expect(trust).toHaveBeenCalledWith("m1");
+  });
+
+  it("brings the history back or starts a new one, and names where the damaged one went", async () => {
+    const start = vi.spyOn(vault, "startHistoryAgain").mockResolvedValue(".git-damaged-20261224-1405");
+    const bring = vi.spyOn(vault, "historyFromBackup").mockResolvedValue(null);
+    const ctx = { editorInstalled: true };
+    const again = planRepair({ kind: "start-history" }, ctx);
+    expect(again.leaves).toContain("nothing is deleted");
+    expect(again.leaves).toContain("Versions from before are not in the new history");
+    const backedUp = planRepair({ kind: "start-history", backedUp: true }, ctx);
+    expect(backedUp.will.join(" ")).toContain("Join it with your backup");
+    expect(backedUp.leaves).toContain("Bring the history back from your backup");
+    expect(await again.apply()).toContain(".git-damaged-20261224-1405");
+    expect(start).toHaveBeenCalledOnce();
+    await planRepair({ kind: "history-from-backup" }, ctx).apply();
+    expect(bring).toHaveBeenLastCalledWith(null);
+    const file = planRepair({ kind: "history-from-file" }, ctx);
+    expect(file.ask?.label).toBe("Backup file");
+    await expect(file.apply(" ")).rejects.toThrow("Type where");
+    await file.apply(" ~/a.bundle ");
+    expect(bring).toHaveBeenLastCalledWith("~/a.bundle");
+  });
+
+  it("writes the settings file again and says where the damaged one is", async () => {
+    const write = vi.spyOn(vault, "writeSettingsAgain").mockResolvedValue();
+    const plan = planRepair({ kind: "write-settings" }, { editorInstalled: true });
+    expect(plan.leaves).toContain("kept beside it");
+    await plan.apply();
+    expect(write).toHaveBeenCalledOnce();
+  });
 });

@@ -3,11 +3,12 @@
 // one inside the page (slide by slide, loaded when the first is shown), and
 // opening one.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
+import { Wait } from "../../../ui/Wait";
 import { UpdatedBadge } from "../../health/UpdatedBadge";
 import type { LinkProvider } from "../../pages/editor/links";
 import { useDecks } from "../../slides/store";
@@ -17,7 +18,7 @@ import { projectTitle } from "../../boards/store";
 type DeckLinks = Required<Pick<LinkProvider, "decks" | "createDeck" | "mountDeck" | "openDeck">>;
 
 /** The deck view and the slide engine load when the first deck is shown. */
-const LazyDeckEmbed = lazy(() => import("../../slides/DeckEmbedView").then((m) => ({ default: m.DeckEmbedView })));
+const LazyDeckEmbed = lazyNow(() => import("../../slides/DeckEmbedView").then((m) => m.DeckEmbedView));
 
 export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined): DeckLinks {
   return {
@@ -40,17 +41,15 @@ export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined)
         await useDecks.getState().load();
         return path;
       } catch (err) {
-        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
         return null;
       }
     },
-    mountDeck: (host, path) => {
+    mountDeck: (host, path, slide) => {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <Suspense fallback={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>}>
-            <LazyDeckEmbed path={path} />
-          </Suspense>
+          <LazyDeckEmbed waiting={<Wait className="py-6 text-center" label="Opening the deck" />} path={path} {...(slide ? { slide } : {})} />
           <UpdatedBadge kind="deck" path={path} />
         </ViewBoundary>,
       );

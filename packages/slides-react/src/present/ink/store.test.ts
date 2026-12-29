@@ -119,6 +119,24 @@ describe("the slide changing", () => {
     store.finish();
     expect(store.getSnapshot().strokes).toEqual([]);
   });
+
+  it("remembers what was drawn on every slide for after the show, but not what was cleared", () => {
+    const store = new InkStore();
+    const draw = (slide: string): void => {
+      store.setSlide(slide);
+      store.setTool("pen");
+      store.begin(0.1, 0.1);
+      store.extend(0.2, 0.2);
+      store.finish();
+    };
+    draw("a");
+    draw("b");
+    store.clear();
+    draw("a");
+    store.setSlide("c");
+    expect(store.getSnapshot().strokes).toEqual([]);
+    expect([...store.drawn()].map(([slide, strokes]) => [slide, strokes.length])).toEqual([["a", 2]]);
+  });
 });
 
 describe("the other window's ink", () => {
@@ -148,6 +166,23 @@ describe("the other window's ink", () => {
     store.receive({ op: "add", slide: "s3", stroke });
     store.setSlide("s3");
     expect(store.getSnapshot().strokes).toHaveLength(1);
+  });
+
+  it("is all given to a window that comes later, also before that window has its slide", () => {
+    const { store } = made();
+    store.setTool("pen");
+    draw(store, [[0, 0], [0.1, 0.1]]);
+    draw(store, [[0.2, 0.2], [0.3, 0.3]]);
+    const late = new InkStore();
+    for (const event of store.known()) late.receive(event);
+    late.setSlide("s1");
+    expect(late.getSnapshot().strokes).toEqual(store.getSnapshot().strokes);
+    // Told again, it holds each stroke once. The ink goes with the slide there as it does here.
+    for (const event of store.known()) late.receive(event);
+    expect(late.getSnapshot().strokes).toHaveLength(2);
+    late.setSlide("s2");
+    late.setSlide("s1");
+    expect(late.getSnapshot().strokes).toEqual([]);
   });
 
   it("takes the other window's choice to keep ink without saying it back", () => {

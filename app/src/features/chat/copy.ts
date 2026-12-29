@@ -36,6 +36,7 @@ export async function copyLastAnswer(thread: Thread | undefined, markdown = fals
     return false;
   }
   const went = await copyToClipboard(markdown ? answerText(answer) : plainAnswer(answer));
-  toast(went ? "Copied the last answer" : "Could not copy");
+  if (went) toast("Copied the last answer");
+  else toast("Could not copy", "failed");
   return went;
 }

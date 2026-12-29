@@ -19,6 +19,10 @@ export function boardChip(board: Pick<BoardInfo, "path" | "title">): Chip {
   return { kind: "board", label: board.title, ref: [board.path] };
 }
 
+export function deckChip(deck: { path: string; title: string }): Chip {
+  return { kind: "deck", label: deck.title, ref: [deck.path] };
+}
+
 /** A tag's notes as one of its views shows them. */
 export function tagChip(tag: string, view: TagView | null): Chip {
   return { kind: "tag", label: view ? `#${tag} · ${view.name}` : `#${tag}`, ref: view ? [tag, view.name] : [tag] };

@@ -95,7 +95,7 @@ describe("the badge on a picture of a diagram", () => {
     });
     await waitFor(() => expect(badge()).not.toBeNull());
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Refresh Flow" })));
-    expect(host.notify).toHaveBeenCalledWith("Install the diagram editor to draw it");
+    expect(host.notify).toHaveBeenCalledWith("Install the diagram editor to draw it", "failed");
     expect(badge()).not.toBeNull();
   });
 

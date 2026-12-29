@@ -11,6 +11,7 @@ use super::chatgpt::{account, signed_in, token};
 use super::flaky::{Act, say, serve_acts};
 use super::http::{client, provider};
 use super::streams::CLAUDE;
+use crate::chat::chatgpt::words::stream_told;
 use crate::chat::errors::FailKind;
 use crate::chat::http::HttpModel;
 use crate::chat::model::{Call, Message, Model, Stop};
@@ -32,11 +33,11 @@ fn data(kind: &str, rest: &str) -> String {
 fn the_responses_stream_says_what_its_errors_mean() {
     let cases = [
         ("rate_limit_exceeded", FailKind::RateLimited, true),
-        ("usage_limit_reached", FailKind::RateLimited, false),
-        ("insufficient_quota", FailKind::RateLimited, false),
+        ("usage_limit_reached", FailKind::Credit, false),
+        ("insufficient_quota", FailKind::Credit, false),
         (
             "subscription_sharing_usage_limit_exceeded",
-            FailKind::RateLimited,
+            FailKind::Credit,
             false,
         ),
         ("server_error", FailKind::Connection, true),
@@ -66,17 +67,14 @@ fn the_responses_stream_says_what_its_errors_mean() {
     }
     // A plan that is used up says where to look, whichever code says so.
     for code in ["usage_limit_reached", "insufficient_quota"] {
-        let failed = data(
-            "response.failed",
-            &format!(",\"response\":{{\"error\":{{\"code\":\"{code}\"}}}}"),
-        );
-        let words = responses::Stream::default()
-            .event(&events(&failed)[0])
-            .unwrap_err();
+        let told = stream_told(FailKind::Credit, "ChatGPT", "m", code, code);
         assert!(
-            words.contains("usage limit is reached") && words.contains("ChatGPT, Settings, Usage"),
-            "{words}"
+            told.message.contains("used up for now")
+                && told.message.contains("ChatGPT, Settings, Usage"),
+            "{}",
+            told.message
         );
+        assert_eq!(told.detail.as_deref(), Some(code));
     }
 }
 
@@ -160,7 +158,7 @@ fn a_provider_that_is_overloaded_mid_stream_is_asked_again() {
 }
 
 #[test]
-fn a_plan_that_runs_out_mid_stream_is_a_rate_limit_that_is_not_asked_again() {
+fn a_plan_that_runs_out_mid_stream_is_used_up_credit_that_is_not_asked_again() {
     let used_up = data(
         "response.failed",
         ",\"response\":{\"error\":{\"code\":\"usage_limit_reached\",\"message\":\"x\"}}",
@@ -176,7 +174,7 @@ fn a_plan_that_runs_out_mid_stream_is_a_rate_limit_that_is_not_asked_again() {
         .with_account(account)
         .at(&format!("{base}/v1/responses"));
     let failure = *ask_once(&model).unwrap_err();
-    assert_eq!(failure.kind, FailKind::RateLimited);
+    assert_eq!(failure.kind, FailKind::Credit);
     assert!(
         failure.message.contains("ChatGPT, Settings, Usage"),
         "{}",

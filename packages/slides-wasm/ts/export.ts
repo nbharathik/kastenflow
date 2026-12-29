@@ -6,14 +6,21 @@ import type { Deck } from "./generated/index.ts";
 export interface ExportOptions {
   /** Write the speaker notes (default true). */
   notes?: boolean;
-  /** Keep hidden and backup slides, still hidden in the file (default true). */
+  /** Keep hidden and backup slides, still hidden in the file (default false: whoever has the file can show them). A warning says how many stay out or go in. */
   includeHidden?: boolean;
   /**
    * What a slide with steps becomes: `expand` (the default) is a slide for each state, in order,
-   * titled "Title (2/5)" with the same words in its notes; `final` is one slide, as it stands
-   * after the last click.
+   * titled "Title (2/5)"; `final` is one slide, as it stands after the last click; `animate` is one
+   * slide with the clicks as PowerPoint animations, and a slide for each state where a step is one
+   * PowerPoint has no animation for. Slides keep the numbers they have in a talk either way.
    */
   steps?: "expand" | "final" | "animate";
+  /** Write this slide alone, by id, even when it is hidden. */
+  only?: string;
+  /** Cut the cropped part of a picture out of its pixels (default true). When false it is only hidden in the file, and whoever has the file can bring it back. */
+  cutCropped?: boolean;
+  /** The day it is, as `2026-03-05`: what today's date on the slides says until a program that opens the file brings it up to date. Without it, it says its format. */
+  today?: string;
 }
 
 /** Something an export could not do exactly, and so did another way. */

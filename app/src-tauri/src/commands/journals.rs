@@ -1,9 +1,8 @@
 //! Project journals: adding to a day of the vault's journal or a project's,
-//! and the two lists the journal views read (the projects that wrote on a
-//! day, and the days of one project's journal). Both lists come from the
-//! index; `journal_day` itself is in notes.rs.
+//! and the projects that wrote on a day, from the index; `journal_day` itself
+//! is in notes.rs.
 
-use kasten_core::index::{ProjectJournalPage, ProjectJournalRef};
+use kasten_core::index::ProjectJournalRef;
 use kasten_core::{Instant, Kasten, NoteFile};
 use tauri::State;
 
@@ -40,18 +39,4 @@ pub fn project_journals_on(
     date: String,
 ) -> Result<Vec<ProjectJournalRef>, String> {
     state.run(|k: &Kasten| k.project_journals_on(&date))
-}
-
-/// The days of a project's journal, newest first: `limit` (default 30, at
-/// most 200) after the first `offset` (default 0), and how many there are.
-#[tauri::command(async)]
-pub fn project_journal_days(
-    state: State<'_, OpenVault>,
-    project: String,
-    limit: Option<usize>,
-    offset: Option<usize>,
-) -> Result<ProjectJournalPage, String> {
-    state.run(|k: &Kasten| {
-        k.project_journal_days(&project, limit.unwrap_or(30), offset.unwrap_or(0))
-    })
 }

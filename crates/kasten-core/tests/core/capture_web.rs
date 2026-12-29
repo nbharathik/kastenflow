@@ -9,7 +9,7 @@ use crate::common;
 
 use common::{NOW, dev_vault};
 use kasten_core::Kasten;
-use kasten_core::clip::{Target, WebCapture};
+use kasten_core::clip::{OwnWords, Target, WebCapture};
 use kasten_core::history::Actor;
 
 const URL: &str = "https://example.com/guide/slip-box";
@@ -35,6 +35,7 @@ fn selection(html: &str) -> WebCapture {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
+        note: None,
     }
 }
 
@@ -212,6 +213,26 @@ fn quotes_a_selection_into_a_page_and_keeps_the_rest_byte_for_byte() {
 }
 
 #[test]
+fn a_quote_is_taken_out_of_its_page_again_and_nothing_else_is() {
+    let (t, k) = open();
+    let before = text_of(&t, ROADMAP);
+    let page = Target::Page {
+        path: ROADMAP.to_owned(),
+        heading: None,
+    };
+    let (_, commit) = k
+        .capture_web_committing(&Actor::Human, &selection(SELECTION), &page, NOW)
+        .unwrap();
+    let commit = commit.unwrap();
+    assert_eq!(k.log(None, 1).unwrap()[0].id, commit);
+    assert_ne!(text_of(&t, ROADMAP), before);
+    assert_eq!(k.undo_commit(&commit, NOW).unwrap().conflict, None);
+    // The page has its body back; only the time it was changed may differ.
+    let body = |text: &str| text.split_once("---\n# Photo").unwrap().1.to_owned();
+    assert_eq!(body(&text_of(&t, ROADMAP)), body(&before));
+}
+
+#[test]
 fn quotes_under_a_heading_and_touches_no_other_line() {
     let t = dev_vault();
     let notes = "---\ntitle: Reading list\ntype: page\n---\n# Reading list\n\n## Reading\n\n- one\n\n## Later\n\n- two\n";
@@ -306,7 +327,7 @@ fn plain_text_cannot_form_a_link_or_a_tag() {
     let (_t, k) = open();
     let text = WebCapture {
         html: None,
-        text: Some("See [the docs](https://evil.example) now\r\nsecond line\r\n\r\n<script>x()</script> and <3".to_owned()),
+        text: Some("See [the docs](https://evil.example) now\r\nsecond line\r\n\r\n<script>x()</script> and <3\r\n\r\n1. First\r\n2) # Second\r\n- third".to_owned()),
         ..selection("")
     };
     let note = k
@@ -314,7 +335,7 @@ fn plain_text_cannot_form_a_link_or_a_tag() {
         .unwrap();
     assert!(
         note.text.contains(
-            "See \\[the docs\\](https://evil.example) now  \nsecond line\n\n\\<script>x()\\</script> and <3\n"
+            "See \\[the docs\\](https://evil.example) now  \nsecond line\n\n\\<script>x()\\</script> and <3\n\n1\\. First  \n2\\) # Second  \n\\- third\n"
         ),
         "{}",
         note.text
@@ -481,4 +502,45 @@ fn a_vault_that_already_has_the_captures_database_keeps_it_as_it_is() {
         .unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), shipped);
     assert_eq!(changed(&k), ["inbox/slip-box-basics.md"]);
+}
+
+#[test]
+fn a_hostile_note_breaks_neither_the_frontmatter_nor_the_page_s_text() {
+    let (_t, k) = open();
+    let with = |text: &str| WebCapture {
+        note: Some(OwnWords {
+            text: text.to_owned(),
+            written: Some("2026-12-25T10:00".to_owned()),
+        }),
+        ..selection("<h2>The page's part</h2><p>Its words.</p>")
+    };
+    for text in [
+        "---\ntype: page\ntags: [x]\n---\nhello",
+        "```\ncode that never ends",
+        "<!-- a comment that never ends",
+        "<script>\n$$\n~~~~",
+        "| a | b |\n> quoted",
+    ] {
+        let note = k
+            .capture_web(&Actor::Human, &with(text), &Target::Inbox, NOW)
+            .unwrap();
+        assert_eq!(note.meta.kind, "card", "{text}");
+        assert_eq!(note.meta.tags, ["capture"], "{text}");
+        assert_eq!(note.meta.props["url"], URL, "{text}");
+        let headings = kasten_core::extract::extract(&note.text).headings;
+        assert!(
+            headings.iter().any(|h| h.text == "The page's part"),
+            "{}",
+            note.text
+        );
+    }
+    // A blank one leaves the card as one without.
+    let blank = k
+        .capture_web(&Actor::Human, &with(" \n "), &Target::Inbox, NOW)
+        .unwrap();
+    assert!(
+        blank.text.contains("---\n## The page's part"),
+        "{}",
+        blank.text
+    );
 }

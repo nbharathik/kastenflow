@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { split, summarise, type Run } from "./report";
+import { split, summarise, worstSeen, type Run } from "./report";
 
 const run = (ms: number, marks: Record<string, number>): Run => ({
   ms,
@@ -31,5 +31,11 @@ describe("report", () => {
     const report = summarise("open", "dev", [run(10, {}), run(30, {}), run(20, {})]);
     expect(report).toMatchObject({ scenario: "open", env: "dev", runs: 3, median: 20, worst: 30 });
     expect(report.longTasks).toEqual({ count: 0, worst: 0 });
+  });
+
+  it("reports the worst that any run saw, so that one bad opening is not lost in the middle", () => {
+    const runs = [{ ...run(10, {}), seen: { emptyMs: 0, shift: 0.00004, updates: 2 } }, { ...run(12, {}), seen: { emptyMs: 33.34, shift: 0.0123456, updates: 1 } }, run(9, {})];
+    expect(summarise("open", "dev", runs).seen).toEqual({ emptyMs: 33.3, shift: 0.0123, updates: 2 });
+    expect(worstSeen([run(10, {})])).toBeUndefined();
   });
 });

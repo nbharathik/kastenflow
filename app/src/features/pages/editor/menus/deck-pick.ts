@@ -12,14 +12,13 @@ import { closesWith } from "../ui/close-with-editor";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
 import { markSpot, takeSpot } from "./embed-spot";
 import { placeEmbed } from "./mention";
+import { findTitles } from "./mention-sections";
 
 const MOST = 8;
 
 /** Decks whose titles match, those starting with the query first. */
 export function matchDecks(decks: readonly DeckLink[], query: string): DeckLink[] {
-  const q = query.trim().toLowerCase();
-  const found = decks.filter((d) => d.title.toLowerCase().includes(q));
-  return found.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q))).slice(0, MOST);
+  return findTitles(decks, (d) => d.title, query, MOST);
 }
 
 function sections(links: LinkProvider, query: string, pick: (path: string | null, title: string) => void): MenuSection[] {

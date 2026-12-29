@@ -1,16 +1,19 @@
 // Threads that outlive the window. A thread with something in it is written
 // (the window's copy, `chat_save_ui`) when a message is sent, when its turn
-// ends, and as it changes; the saved threads of the vault are listed when the
+// ends, and as it changes; a copy that could not be written is tried again and
+// the chat says so meanwhile. The saved threads of the vault are listed when the
 // chat starts; one is brought back when it is opened, or when an event names a
 // chat this window does not know (a window that was reloaded while it worked).
 
 import type { StoreApi } from "zustand";
 
-import { adoptFailureOf, type AdoptFailure, type ThreadSummary } from "./agent-types";
+import { adoptFailureOf, type ThreadSummary } from "./agent-types";
 import type { ChatClient } from "./client";
-import { Persister, blobOf, reconcile, restore } from "./saved-thread";
+import { Persister } from "./persister";
+import { blobOf } from "./saved-size";
+import { reconcile, restore } from "./saved-thread";
 import type { ChatState } from "./store";
-import type { Thread } from "./thread";
+import { isEmptyThread, type Thread } from "./thread";
 import type { ChatEvent } from "./types";
 
 /** The events kept for a chat the window is still loading. */
@@ -19,7 +22,7 @@ const MOST_BUFFERED = 5000;
 const bySeq = (a: ChatEvent, b: ChatEvent) => (a.seq ?? 0) - (b.seq ?? 0);
 
 /** `map` without `id`. */
-function without(map: Record<string, AdoptFailure>, id: string): Record<string, AdoptFailure> {
+function without<T>(map: Record<string, T>, id: string): Record<string, T> {
   const next = { ...map };
   delete next[id];
   return next;
@@ -47,7 +50,7 @@ export interface Persistence {
 
 let active: Persistence | null = null;
 
-/** Writes what changed now and waits for it (a test, or before the window closes). */
+/** Writes what changed now and waits for it. */
 export const flushSaves = (): Promise<void> => active?.flush() ?? Promise.resolve();
 
 export function persistence(api: StoreApi<ChatState>, fold: (events: ChatEvent[]) => void): Persistence {
@@ -64,6 +67,8 @@ export function persistence(api: StoreApi<ChatState>, fold: (events: ChatEvent[]
   const failed = new Set<string>();
   /** Threads just brought back: writing them again would change nothing. */
   const fresh = new WeakSet<Thread>();
+  /** Threads written since the window opened: one that was is written again when it is emptied, so what was taken out does not come back. */
+  const written = new Set<string>();
 
   function watch(client: ChatClient | null): void {
     unsubscribe?.();
@@ -76,16 +81,24 @@ export function persistence(api: StoreApi<ChatState>, fold: (events: ChatEvent[]
     buffered.clear();
     ignored.clear();
     failed.clear();
+    written.clear();
     if (!client) return;
-    const mine = new Persister(async (id) => {
-      const thread = get().threads[id];
-      if (thread && thread.messages.length > 0) await client.saveUi(id, blobOf(thread));
-    });
+    const worth = (thread: Thread) => !isEmptyThread(thread) || written.has(thread.id) || Boolean(get().saved[thread.id]);
+    const mine = new Persister(
+      async (id) => {
+        const thread = get().threads[id];
+        if (!thread || !worth(thread)) return;
+        await client.saveUi(id, blobOf(thread));
+        written.add(id);
+      },
+      undefined,
+      (id, problem) => set((s) => ({ notKept: problem === null ? without(s.notKept, id) : { ...s.notKept, [id]: problem } })),
+    );
     writer = mine;
     unsubscribe = api.subscribe((state, before) => {
       if (state.threads === before.threads) return;
       for (const [id, thread] of Object.entries(state.threads)) {
-        if (thread !== before.threads[id] && thread.messages.length > 0 && !fresh.has(thread)) mine.mark(id);
+        if (thread !== before.threads[id] && worth(thread) && !fresh.has(thread)) mine.mark(id);
       }
     });
     // A window that goes out of sight, or away, writes what it has at once.
@@ -124,7 +137,7 @@ export function persistence(api: StoreApi<ChatState>, fold: (events: ChatEvent[]
         fold(events);
         const now = get().threads[id];
         if (now) set((s) => ({ threads: { ...s.threads, [id]: reconcile(now, loaded.status) } }));
-        if (get().adoptFailures[id]) set((s) => without(s.adoptFailures, id));
+        if (get().adoptFailures[id]) set((s) => ({ adoptFailures: without(s.adoptFailures, id) }));
         return true;
       } catch (err) {
         // Never an empty new thread: the person is told, and offered Retry or a new chat.
@@ -218,13 +231,14 @@ export function persistence(api: StoreApi<ChatState>, fold: (events: ChatEvent[]
 
     retry(id) {
       failed.delete(id);
-      set((s) => without(s.adoptFailures, id));
+      set((s) => ({ adoptFailures: without(s.adoptFailures, id) }));
       return adopt(id);
     },
 
     gone(id) {
       ignored.add(id);
       buffered.delete(id);
+      if (get().notKept[id]) set((s) => ({ notKept: without(s.notKept, id) }));
     },
 
     allow(id) {

@@ -8,7 +8,9 @@ import type { TagAdded } from "../../lib/vault/collection-types";
 import type { NoteMeta, TagSchema, TagView, VaultClient } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
+import { undoCommitted, type Say } from "../workspace/undo";
 import { applyView, notesWith, scoped } from "./model";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** Where the pages are going: the view they should show up in. */
 export interface Destination {
@@ -24,17 +26,9 @@ export interface Destination {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Takes an addition back: its one commit, else the tag off each page. */
-export async function undoAdded(client: VaultClient, added: TagAdded): Promise<void> {
-  const { noteChanged, refresh, toast } = useWorkspace.getState();
-  if (added.commit) {
-    const undone = await client.undoCommit(added.commit);
-    // A page changed since is left as it is, and said so.
-    if (undone.conflict) toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()})`);
-    await refresh();
-    return;
-  }
-  for (const note of added.changed) noteChanged((await client.setTags(note.path, [], [added.tag])).meta);
+/** Takes the tag off each page it was added to, where no commit is there to take back. */
+async function untag(client: VaultClient, added: TagAdded): Promise<void> {
+  for (const note of added.changed) useWorkspace.getState().noteChanged((await client.setTags(note.path, [], [added.tag])).meta);
 }
 
 /** The pages among `changed` that the view does not list now that they carry the tag. */
@@ -46,13 +40,13 @@ export function hiddenBy(changed: readonly NoteMeta[], destination: Destination,
 /** Adds the tag to the pages at `paths` (pages only: a board or a PDF dropped with them is left out). Null when nothing could be done, which is toasted. */
 export async function addPagesToTag(paths: readonly string[], destination: Destination): Promise<TagAdded | null> {
   const { client, noteChanged, toast } = useWorkspace.getState();
-  const pages = [...new Set(paths.filter((p) => p.endsWith(".md")))];
+  const pages = [...new Set(paths.filter((p) => isPagePath(p)))];
   if (!client || pages.length === 0) return null;
   let added: TagAdded;
   try {
     added = await client.addTagToMany(pages, destination.tag);
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
   for (const note of added.changed) noteChanged(note);
@@ -63,7 +57,13 @@ export async function addPagesToTag(paths: readonly string[], destination: Desti
   }
   const had = added.already.length > 0 ? `, ${added.already.length} already had it` : "";
   const first = added.changed.length === 1 ? `“${titleOf(added.changed[0]!)}”` : plural(added.changed.length, "page");
-  toast(`Added ${first} to #${tag}${had}`, { label: "Undo", run: () => void undoAdded(client, added).catch((err: unknown) => toast(message(err))) });
+  const said = `Took ${first} out of #${tag}`;
+  const untagged = async (say: Say) => {
+    await untag(client, added);
+    say(said);
+    return true;
+  };
+  toast(`Added ${first} to #${tag}${had}`, undoCommitted(added.commit, { said, then: useWorkspace.getState().refresh }) ?? { label: "Undo", run: untagged });
   const hidden = hiddenBy(added.changed, destination, useWorkspace.getState().notes);
   if (hidden.length > 0) {
     toast(`${plural(hidden.length, "added page")} ${hidden.length === 1 ? "is" : "are"} hidden by this view’s filters`, destination.reveal ? { label: "Reveal", run: () => destination.reveal!(hidden) } : undefined);

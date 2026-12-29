@@ -7,8 +7,10 @@ import { flushOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { DiagramEditor } from "./DiagramEditor";
 import { DiagramPicker } from "./DiagramPicker";
+import { renameDiagram } from "./actions";
 import { DrawioFrame } from "./DrawioFrame";
 import { useDiagramHost, type PngJob } from "./host-store";
+import { RenameDialog } from "./RenameDialog";
 import { diagramChanged } from "./store";
 
 /** The most diagrams drawn again at once. */
@@ -23,6 +25,7 @@ const PNG_GIVE_UP_MS = 30_000;
 export default function DiagramHost() {
   const modal = useDiagramHost((s) => s.modal);
   const picking = useDiagramHost((s) => s.picker !== null);
+  const renaming = useDiagramHost((s) => s.renaming);
   const queue = useDiagramHost((s) => s.queue);
   const pngs = useDiagramHost((s) => s.pngs);
   return (
@@ -35,6 +38,7 @@ export default function DiagramHost() {
       ))}
       {modal && <EditInModal path={modal} />}
       {picking && <DiagramPicker />}
+      {renaming && <RenameDialog key={renaming.path} title={renaming.title} onClose={() => useDiagramHost.setState({ renaming: null })} onRename={(title) => void renameDiagram(renaming.path, title)} />}
     </>
   );
 }

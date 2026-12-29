@@ -1,0 +1,13 @@
+/* A project's view inside a page: as tall as what it holds, up to a point, and
+   then it scrolls by itself. A table and a timeline draw what is in view, for
+   which they need a height. */
+
+.kasten-view-in-page {
+  max-height: min(560px, 60vh);
+  overflow: auto;
+
+  &.is-table,
+  &.is-timeline {
+    height: min(360px, 60vh);
+  }
+}

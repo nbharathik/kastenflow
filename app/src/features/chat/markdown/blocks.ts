@@ -35,7 +35,10 @@ const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)])(?:([ \t]+)(.*))?$/;
 const QUOTE = /^ {0,3}> ?(.*)$/;
 const TABLE_RULE = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 
-const blank = (line: string | undefined) => line === undefined || line.trim() === "";
+/** The comments around a view of pages, whose links show as the list they are. */
+const VIEW_MARK = /^ {0,3}<!--[ \t]*(?:\/view|view[ \t]+(?:list|table|gallery|kanban|board)(?:[ \t]+\{.*\})?)[ \t]*-->[ \t]*$/i;
+
+const blank = (line: string | undefined) => line === undefined || line.trim() === "" || VIEW_MARK.test(line);
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
 /** Cells of a table row; `\|` is a pipe inside a cell. */

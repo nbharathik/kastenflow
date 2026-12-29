@@ -21,8 +21,21 @@ fn fresh(t: &common::TempVault) -> Vec<ProjectSummary> {
 
 /// The engine's answer equals a fresh engine's, and says so with the step.
 fn same_as_fresh(t: &common::TempVault, k: &Kasten, step: &str) -> Vec<ProjectSummary> {
+    // An edit that waits for its commit is known as the person's to this
+    // engine alone; everything else is the same already.
+    let without_mine = |mut all: Vec<ProjectSummary>| {
+        all.iter_mut().for_each(|p| p.mine = None);
+        all
+    };
+    let waiting = k.project_summaries(TODAY).unwrap();
+    assert_eq!(
+        without_mine(waiting),
+        without_mine(fresh(t)),
+        "after {step}"
+    );
+    k.commit_edits().unwrap();
     let kept = k.project_summaries(TODAY).unwrap();
-    assert_eq!(kept, fresh(t), "after {step}");
+    assert_eq!(kept, fresh(t), "after {step}, committed");
     kept
 }
 

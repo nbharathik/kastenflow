@@ -4,12 +4,13 @@
 // this (kasten-core's diagrams module and engine/diagrams.rs).
 
 import { BLANK_DIAGRAM } from "../../../lib/vault/diagram-types";
-import type { DiagramFile, DiagramInfo, DiagramMoved, DiagramPreview, DiagramSaved, NoteFile, Trashed } from "../../../lib/vault/types";
+import type { DiagramFile, DiagramInfo, DiagramMoved, DiagramPreview, DiagramSaved, NoteFile, ThingHit, Trashed } from "../../../lib/vault/types";
 import { stemOfPath, stemOfTitle, titleOfPath, validTitle } from "../../diagrams/names";
 import { relinkBoards } from "./board-extras";
 import { checkSvg, checkXml, contentOfSvg, diagramInPng, MAX_BYTES, retarget, stamped, stampOf } from "./diagram-text";
 import { draftSvg } from "./draft-svg";
 import { MemoryDecks } from "./memory-decks";
+import { findThings, inDiagram, onBoard } from "./things";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { contentHash, stamps } from "./vault-text";
 
@@ -40,6 +41,12 @@ export class MemoryDiagrams extends MemoryDecks {
     const xml = this.sourcesOf()[path];
     if (xml === undefined) throw new Error(`No note at ${path}`);
     return xml;
+  }
+
+  async searchThings(query: string, limit = 20): Promise<ThingHit[]> {
+    const boards = Object.entries(this.data.boards ?? {}).map(([path, text]) => onBoard(path, text));
+    const diagrams = Object.entries(this.sourcesOf()).map(([path, xml]) => inDiagram(path, xml));
+    return findThings([...boards, ...diagrams], query, limit);
   }
 
   private previewOf(path: string, hash: string): DiagramPreview {

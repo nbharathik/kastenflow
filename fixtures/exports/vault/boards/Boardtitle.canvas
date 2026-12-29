@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    { "id": "group", "type": "group", "x": -20, "y": -60, "width": 620, "height": 300, "label": "Boardgroup" },
+    { "id": "a", "type": "text", "x": 0, "y": 0, "width": 220, "height": 120, "text": "A sticky with **bold** words", "color": "3" },
+    { "id": "b", "type": "file", "x": 340, "y": 0, "width": 240, "height": 140, "file": "library/Mentionwords page.md" },
+    { "id": "c", "type": "link", "x": 0, "y": 280, "width": 220, "height": 80, "url": "https://example.com/board" }
+  ],
+  "edges": [
+    { "id": "e", "fromNode": "a", "fromSide": "right", "toNode": "b", "toSide": "left", "label": "leads to" }
+  ]
+}

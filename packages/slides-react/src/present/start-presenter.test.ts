@@ -14,7 +14,8 @@ import { echoBus } from "./wire.ts";
 
 const slide = (id: string): Slide => ({ id, layout: "blank", elements: [] });
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
-const session = (): EditorSession => ({ deck, state: { slideId: "a" }, exports: {} }) as unknown as EditorSession;
+const landed = vi.fn();
+const session = (): EditorSession => ({ deck, state: { slideId: "a" }, exports: {}, goTo: landed }) as unknown as EditorSession;
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
 
 const presentDeck = (h: SlidesHost, options?: PresentOptions) =>
@@ -135,6 +136,54 @@ describe("the presenter's window can be opened again", () => {
     await until(() => expect(opened).toHaveLength(4));
   });
 
+  it("is brought to the front by S while it is open, and opened anew once it has gone without a word", async () => {
+    const { open, opened } = windows();
+    let there = true;
+    const front = vi.fn(async () => there);
+    const openPresenter = vi.fn(async () => ({ ...(await open()), front }));
+    await presentDeck(host({ openPresenter }), { presenter: true });
+    await until(ready);
+    await press("s", 83);
+    await until(() => expect(front).toHaveBeenCalledTimes(1));
+    await tick(30);
+    expect(openPresenter).toHaveBeenCalledTimes(1);
+    expect(opened[0]?.close).not.toHaveBeenCalled();
+    there = false;
+    await press("s", 83);
+    await until(() => expect(openPresenter).toHaveBeenCalledTimes(2));
+    expect(opened[0]?.close).toHaveBeenCalledTimes(1);
+    // The new window joins in: it is given the deck, and where the talk is.
+    await until(() => expect(opened[1]?.heard.some((m) => m.type === "deck")).toBe(true));
+  });
+
+  it("is given the ink that is there when it comes late, as it is given the deck", async () => {
+    const { open, opened } = windows();
+    await presentDeck(host({ openPresenter: vi.fn(open) }), { presenter: true });
+    await until(ready);
+    await until(() => expect(opened).toHaveLength(1));
+    const { presenter, heard } = opened[0]!;
+    const stroke = { id: "p-1", tool: "pen", color: "red", width: 0.0045, points: [0, 0, 0.5, 0.5] } as const;
+    presenter.post({ type: "ink", ink: { op: "add", slide: "a", stroke: { ...stroke, points: [...stroke.points] } } });
+    await tick(30);
+    heard.length = 0;
+    // The window is loaded again: it asks as it did at first.
+    presenter.post({ type: "hello" });
+    await until(() => expect(heard.map((m) => m.type)).toContain("ink"));
+    expect(heard[0]?.type).toBe("deck");
+    expect(heard).toContainEqual({ type: "ink", ink: { op: "add", slide: "a", stroke } });
+  });
+
+  it("leaves the editor on the last slide shown", async () => {
+    landed.mockClear();
+    await presentDeck(host(), {});
+    await until(ready);
+    await press("ArrowRight", 39);
+    await press("ArrowRight", 39);
+    await until(() => expect(document.querySelector('.slides section.present[data-slide="c"]')).not.toBeNull());
+    await leave();
+    expect(landed.mock.calls).toEqual([["c"]]);
+  });
+
   it("tells the presenter's window goodbye when the show ends, and lets go of the link", async () => {
     const { open, opened } = windows();
     await presentDeck(host({ openPresenter: open }), { presenter: true });
@@ -162,5 +211,32 @@ describe("the presenter's window can be opened again", () => {
     await until(() => expect(notify).toHaveBeenCalledTimes(1));
     await press("s", 83);
     await until(() => expect(opened).toHaveLength(1));
+  });
+});
+
+describe("a deck with something missing", () => {
+  const picture = (id: string, src: string): Slide => ({ id, layout: "blank", elements: [{ type: "image", id: `${id}-pic`, src, alt: "", x: 100, y: 100, w: 300, h: 200 }] });
+  const gaps: Deck = { ...deck, slides: [slide("a"), picture("b", "assets/there.png"), picture("c", "assets/gone.png")] };
+  const readImage = async (path: string) => (path.includes("gone") ? undefined : new Uint8Array([1]));
+  const begin = (h: SlidesHost, options?: PresentOptions) => act(async () => void (await startDeck({ ...session(), deck: gaps } as EditorSession, h, "start", options)));
+  const words = "A picture is missing on slide 3.";
+
+  it("is shown at once, and the person presenting is told in their own window, also in one that comes later", async () => {
+    const notify = vi.fn();
+    const { open, opened } = windows();
+    await begin(host({ openPresenter: open, readImage, notify }), { presenter: true });
+    await until(ready);
+    await until(() => expect(opened[0]?.heard).toContainEqual({ type: "note", text: words }));
+    opened[0]!.heard.length = 0;
+    opened[0]!.presenter.post({ type: "hello" });
+    await until(() => expect(opened[0]?.heard).toContainEqual({ type: "note", text: words }));
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("says it through the host where there is no presenter's window", async () => {
+    const notify = vi.fn();
+    await begin(host({ readImage, notify }));
+    await until(ready);
+    await until(() => expect(notify).toHaveBeenCalledWith(words));
   });
 });

@@ -1,0 +1,23 @@
+/* The sentence being read aloud, in the page. */
+.kasten-aloud-now {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* A picture or code is marked around it: a ground would not show. */
+.kasten-aloud-now:is(div, pre, figure, table) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  background: none;
+}
+@media (forced-colors: active) {
+  .kasten-aloud-now {
+    outline: var(--focus-ring);
+  }
+}
+
+/* No voice on this computer: the bar over picked words does not offer it. */
+html:not([data-aloud]) [data-toolbar-item="kasten-aloud"] {
+  display: none;
+}

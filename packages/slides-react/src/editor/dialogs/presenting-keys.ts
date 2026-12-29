@@ -1,7 +1,7 @@
 // The keys of a show, for the editor's help: the shortcuts dialog's "Presenting" section and the "Presenting" card. The list is the show's
-// own (`present/runtime/chrome.js`, the list its `?` shows), so the help and the show cannot differ.
+// own (`present/runtime/keys.js`, the list its `?` shows), so the help and the show cannot differ.
 
-import { INK_KEYS, LEAVE_KEY, PRESENTER_KEY, SHOW_KEYS, TIMER_KEYS } from "../../present/runtime/chrome.js";
+import { INK_KEYS, LEAVE_KEY, PRESENTER_KEY, SHOW_KEYS, TIMER_KEYS } from "../../present/runtime/keys.js";
 import { keysOf } from "../commands/index.ts";
 
 export interface PresentingKey {

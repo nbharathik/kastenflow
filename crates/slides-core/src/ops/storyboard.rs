@@ -10,15 +10,20 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_from_words;
 use super::composites::follow_content;
 use super::layout::{layout_names, placeholder_element};
-use super::pages::{assemble, name_of, room_for};
+use super::pages::{assemble, gather, name_of, room_for};
 use super::util::{assign_ids, element_mut, slide_mut};
 use super::{Cx, Op, Scope, op_types};
+use crate::arrange::Before;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
-use crate::model::{Deck, Element, PageSource, Paragraph, Run, Slide, SourceKind, Text, TextFit};
-use crate::page::{self, Sizes, StoryEntry};
+use crate::model::{
+    Deck, Element, Layout, PageSource, Paragraph, Run, Slide, SourceKind, Text, TextFit,
+};
+use crate::page::{self, Room, Sizes, StoryEntry};
+use crate::table_fit::suit_columns;
 
 /// The most slides one storyboard makes.
 const MOST_ENTRIES: usize = 200;
@@ -53,6 +58,10 @@ op_types! {
         pub omitted: Vec<Omitted>,
     }
 }
+
+/// The slot a slide's title goes in: the title's, or on a layout of one figure or one picture the slot of the words
+/// that go with it.
+pub(super) const TITLE_SLOTS: [&str; 3] = ["title", "number", "caption"];
 
 /// The page source an entry's words carry: the first section it came from, with the fingerprint of the Markdown that was read.
 fn source_of(entry: &StoryEntry) -> Option<PageSource> {
@@ -90,7 +99,7 @@ fn called(source: &page::StorySource) -> String {
 impl Op for AddStoryboardSlides {
     type Output = AddedStoryboard;
     const NAME: &'static str = "add_storyboard_slides";
-    const ABOUT: &'static str = "Make slides from a storyboard drafted from a page of the host: for each entry a slide titled with the entry's title, the point and evidence as its words (one element, with its pictures, tables and code beside them), and the notes as the speaker notes. The words remember the section of the page they came from, so they can be brought up to date when the page changes. Pictures that are not in the host's store are left out and listed.";
+    const ABOUT: &'static str = "Make slides from a storyboard drafted from a page of the host: for each entry a slide titled with the entry's title, the point and evidence set out as suits them (one element: large words, steps, a table, a picture beside), and the notes as the speaker notes. The words remember the section of the page they came from, so they can be brought up to date when the page changes. Pictures that are not in the host's store are left out and listed.";
 
     fn scope(&self, _: &Deck) -> Scope {
         Scope::default().with_order()
@@ -109,31 +118,28 @@ impl Op for AddStoryboardSlides {
                 format!("a storyboard makes at most {MOST_ENTRIES} slides at a time"),
             ));
         }
-        // Every layout is found before anything is made, so a wrong name changes nothing.
-        let mut layouts = Vec::with_capacity(self.entries.len());
-        for entry in &self.entries {
-            let (blocks, _) = page::body_blocks(entry);
-            let name = entry
-                .layout
-                .as_deref()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .unwrap_or(if blocks.is_empty() {
-                    "section"
-                } else {
-                    "title-body"
-                });
-            let layout = cx.deck.theme.layout(name).cloned().ok_or_else(|| {
+        // Every layout that is named is found before anything is made, so a wrong name changes nothing.
+        let find = |deck: &Deck, name: &str| {
+            deck.theme.layout(name).cloned().ok_or_else(|| {
                 Error::bad_input(
                     Self::NAME,
                     format!(
                         "the theme has no layout `{name}`; it has: {}",
-                        layout_names(cx.deck)
+                        layout_names(deck)
                     ),
                 )
-            })?;
-            layouts.push(layout);
-        }
+            })
+        };
+        let named: Vec<Option<Layout>> = self
+            .entries
+            .iter()
+            .map(|entry| {
+                let name = entry.layout.as_deref().map(str::trim);
+                name.filter(|l| !l.is_empty())
+                    .map(|name| find(cx.deck, name))
+                    .transpose()
+            })
+            .collect::<Result<_>>()?;
         let mut at = match &self.after {
             Some(id) => {
                 let i = cx.deck.index_of(id).ok_or_else(|| Error::no_slide(id))?;
@@ -148,7 +154,27 @@ impl Op for AddStoryboardSlides {
         let mut taken: HashSet<String> = cx.deck.slides.iter().map(|s| s.id.clone()).collect();
         let mut made = Vec::with_capacity(self.entries.len());
         let mut omitted = Vec::new();
-        for (n, (entry, layout)) in self.entries.iter().zip(&layouts).enumerate() {
+        for (n, (entry, named)) in self.entries.iter().zip(named).enumerate() {
+            let title = Some(entry.title.trim())
+                .filter(|t| !t.is_empty())
+                .unwrap_or("Untitled");
+            let (blocks, left_out) = page::body_blocks(entry);
+            // The content picks the layout and the way it is set out, unless the person named a layout.
+            let is_named = named.is_some();
+            let (layout, form) = match named {
+                Some(layout) => (layout, None),
+                None => {
+                    let (name, form) = page::choose(
+                        &cx.deck.theme,
+                        &cx.deck.size,
+                        title,
+                        &blocks,
+                        &Before::of(&cx.deck.slides[..at]),
+                        &self.sizes,
+                    );
+                    (find(cx.deck, name)?, form)
+                }
+            };
             let id = cx.ids.fresh(SLIDE, |c| taken.contains(c));
             taken.insert(id.clone());
             let mut slide = Slide::new(id.clone(), layout.name.clone());
@@ -156,10 +182,8 @@ impl Op for AddStoryboardSlides {
             let mut used = HashSet::new();
 
             // The title: the layout's own slot, so the slide follows its layout.
-            let title = Some(entry.title.trim())
-                .filter(|t| !t.is_empty())
-                .unwrap_or("Untitled");
-            match layout.placeholder("title") {
+            let slot = TITLE_SLOTS.iter().find_map(|role| layout.placeholder(role));
+            match slot.filter(|def| def.role == "title" || !is_named) {
                 Some(def) => {
                     let eid = cx.ids.fresh(ELEMENT, |c| used.contains(c));
                     used.insert(eid.clone());
@@ -186,7 +210,6 @@ impl Op for AddStoryboardSlides {
             }
 
             // The words and what goes with them, as one element that remembers its page.
-            let (blocks, left_out) = page::body_blocks(entry);
             for src in left_out {
                 omitted.push(Omitted {
                     entry: n,
@@ -194,25 +217,59 @@ impl Op for AddStoryboardSlides {
                     reason: format!("The picture {src} is on the web, and a deck keeps only pictures from the host's store."),
                 });
             }
-            let area = room_for(&cx.deck.size, &cx.deck.theme, &slide);
-            let parts = page::contents(&blocks, area, &self.sizes);
-            if !parts.is_empty() {
-                let source = source_of(entry);
-                let name = source
-                    .as_ref()
-                    .map_or_else(|| "Slide contents".to_owned(), name_of);
-                let mut top = vec![assemble(parts, source, name)];
-                assign_ids(&mut top, &mut used, cx.ids, true);
-                let mut element = top.remove(0);
-                let fingerprint = page::made_of(&element);
-                if let Some(source) = element.base_mut().source.as_mut() {
-                    source.made = Some(fingerprint);
+            let source = source_of(entry);
+            let name = source
+                .as_ref()
+                .map_or_else(|| "Slide contents".to_owned(), name_of);
+            let theme = &cx.deck.theme;
+            let content = match form {
+                Some(form) => {
+                    let room = Room::of(theme, &cx.deck.size, &layout.name, form);
+                    let shown = page::shown(title, &blocks);
+                    page::make(theme, form, shown, room.area, room.places, &self.sizes)
+                        .filter(|parts| !parts.is_empty())
+                        .map(|parts| gather(parts, form, room.area, source, name))
                 }
-                slide.elements.push(element);
+                None if is_named => {
+                    let area = room_for(&cx.deck.size, theme, &slide);
+                    let mut parts = page::contents(&blocks, area, &self.sizes);
+                    suit_columns(theme, &mut parts);
+                    (!parts.is_empty()).then(|| assemble(parts, source, name))
+                }
+                None => None,
+            };
+            let is_bare = content.is_none();
+            if let Some(element) = content {
+                let mut top = vec![element];
+                assign_ids(&mut top, &mut used, cx.ids, true);
+                slide.elements.push(top.remove(0));
                 follow_content(&mut slide);
             }
+            cite_from_words(&cx.deck.size, &cx.deck.theme, &mut slide, cx.ids);
+            // What it says is known once its citations are at the foot of the slide.
+            for element in &mut slide.elements {
+                if element.base().source.is_some() {
+                    let fingerprint = page::made_of(element);
+                    if let Some(source) = element.base_mut().source.as_mut() {
+                        source.made = Some(fingerprint);
+                    }
+                }
+            }
 
-            if let [first, rest @ ..] = entry.sources.as_slice() {
+            if let [first] = entry.sources.as_slice()
+                && is_bare
+                && !blocks.is_empty()
+                && first.section.is_some()
+            {
+                omitted.push(Omitted {
+                    entry: n,
+                    what: "update".to_owned(),
+                    reason: format!(
+                        "“{}” only says its title again, so its slide is the title alone and is not kept in step with the page.",
+                        called(first)
+                    ),
+                });
+            } else if let [first, rest @ ..] = entry.sources.as_slice() {
                 for other in rest {
                     omitted.push(Omitted {
                         entry: n,

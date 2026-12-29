@@ -8,6 +8,7 @@
 import { DeckEngine, loadSlides, type Deck } from "@kasten-slides/wasm";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { useNews } from "../../../lib/use-kept";
 import type { Proposal } from "../../../lib/vault/types";
 import { Callout } from "../ui";
 import { count, descriptionOf } from "../words";
@@ -57,7 +58,10 @@ interface VersionsProps {
 export function DeckVersions({ before: beforeText, after: afterText, words = "", gone = "The deck that would go to the trash", bare = false }: VersionsProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
 
+  const otherTexts = useNews();
   useEffect(() => {
+    // The same two texts, shown again with their tab: the slides drawn are still theirs.
+    if (!otherTexts(beforeText, afterText) && loaded.status === "ready") return;
     let live = true;
     setLoaded({ status: "loading" });
     Promise.all([beforeText === null ? null : open(beforeText), afterText === null ? null : open(afterText)]).then(
@@ -164,7 +168,9 @@ function Side({ name, placed, deck, title, empty, tone }: { name: string; placed
         {placed ? (
           <SlideThumb deck={deck} slide={placed.slide} number={placed.number} label={`${name}: slide ${placed.number}, ${title}`} />
         ) : (
-          <div className="grid aspect-video place-items-center bg-panel text-12 text-muted">{empty}</div>
+          <div className="grid place-items-center bg-panel text-12 text-muted" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }}>
+            {empty}
+          </div>
         )}
       </div>
     </figure>

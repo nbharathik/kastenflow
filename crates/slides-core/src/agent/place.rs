@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::edit::apply_all;
 use super::images;
+use super::make_room;
 use super::read::slide_id;
 use super::session::Agent;
 use super::store::Store;
@@ -199,16 +200,17 @@ fn number(v: &Value, key: &str) -> Result<f64, ToolError> {
 }
 
 pub fn place_image(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
-    place_image_with(agent, store, args, None)
+    place_image_with(agent, store, args, &[])
 }
 
-/// `place_image`, and with a `generator` block (a code picture's program) the picture carries it in
-/// the same change, so one undo takes the picture and its program away together.
+/// `place_image`, and the picture gets `fields` (a code picture's program, how an animation behaves) in
+/// the same change, so one undo takes the picture and all of it away together. On a picture that is there
+/// they are merged into what it has, and null takes a field away.
 pub(super) fn place_image_with(
     agent: &mut Agent,
     store: &mut dyn Store,
     args: &Value,
-    generator: Option<&Value>,
+    fields: &[(&str, Value)],
 ) -> ToolResult {
     let name = agent.deck_name(store, args)?;
     let src = args.get("src").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| ToolError::new("`src` is the picture's path, such as `assets/figure.png`; search_assets lists the pictures and add_asset adds one."))?;
@@ -239,6 +241,7 @@ pub(super) fn place_image_with(
         let requested = args.get("placeholder").and_then(Value::as_str);
         let by_id = args.get("id").and_then(Value::as_str);
         let empty_slot = slide.elements.iter().find(|e| matches!(e, Element::Image(i) if i.src.trim().is_empty() && e.base().placeholder.is_some()));
+        let mut moves = Vec::new();
         let (mode, target, existing): (&str, Rect, Option<String>) = if let Some(b) = args.get("box").filter(|b| b.is_object()) {
             let area = Rect { x: number(b, "x")?, y: number(b, "y")?, w: number(b, "w")?, h: number(b, "h")? };
             if area.w < LEAST || area.h < LEAST {
@@ -247,7 +250,11 @@ pub(super) fn place_image_with(
             ("box", area, by_id.map(str::to_owned))
         } else if args.get("auto").and_then(Value::as_bool) == Some(true) {
             let bounds = bounds_of(deck, slide);
-            let free = free_space(aspect, bounds, &obstacles_of(deck, slide)).ok_or_else(|| ToolError::new("There is no free space on this slide big enough for the picture. Give a `box`, or make room by moving or resizing what is there."))?;
+            let mut free = free_space(aspect, bounds, &obstacles_of(deck, slide));
+            if let Some((place, moved)) = make_room::beside(deck, slide, aspect, bounds, free) {
+                (free, moves) = (Some(place), moved);
+            }
+            let free = free.ok_or_else(|| ToolError::new("There is no free space on this slide big enough for the picture. Give a `box`, or make room by moving or resizing what is there."))?;
             ("auto", free, by_id.map(str::to_owned))
         } else {
             let slot = match (requested, by_id) {
@@ -267,13 +274,13 @@ pub(super) fn place_image_with(
         if let Some(alt) = &alt {
             patch["alt"] = json!(alt);
         }
-        if let Some(block) = generator {
-            patch["generator"] = block.clone();
+        for (key, value) in fields {
+            patch[*key] = value.clone();
         }
         if let Some(source) = &source {
             patch["source"] = source.clone();
         }
-        let (operations, element) = match existing {
+        let (mut operations, element) = match existing {
             Some(id) => (
                 vec![
                     ("patch_elements".to_owned(), json!({ "slide": slide_key, "patches": [{ "id": id, "patch": patch }] })),
@@ -286,8 +293,8 @@ pub(super) fn place_image_with(
                 if let Some(alt) = &alt {
                     image["alt"] = json!(alt);
                 }
-                if let Some(block) = generator {
-                    image["generator"] = block.clone();
+                for (key, value) in fields.iter().filter(|(_, value)| !value.is_null()) {
+                    image[*key] = value.clone();
                 }
                 if let Some(source) = &source {
                     image["source"] = source.clone();
@@ -295,6 +302,9 @@ pub(super) fn place_image_with(
                 (vec![("add_elements".to_owned(), json!({ "slide": slide_key, "elements": [image] }))], None)
             }
         };
+        if !moves.is_empty() {
+            operations.push(("transform_elements".to_owned(), json!({ "slide": slide_key, "items": moves })));
+        }
         let results = apply_all(engine, operations)?;
         let element = element.or_else(|| results.first().and_then(|r| r["ids"][0].as_str().map(str::to_owned)));
         Ok(json!({ "element": element, "mode": mode, "box": { "x": placed.x, "y": placed.y, "w": placed.w, "h": placed.h }, "picture": { "width": pw, "height": ph } }))

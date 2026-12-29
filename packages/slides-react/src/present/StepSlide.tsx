@@ -6,6 +6,7 @@ import { type JSX, memo, useContext, useLayoutEffect, useMemo, useRef } from "re
 
 import { SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { SlideAnimations } from "./animation/SlideAnimations.tsx";
 import { PresentContext } from "./context.ts";
 import { InkLayer } from "./ink/InkLayer.tsx";
 import { LazyLiveLayer } from "./LazyLiveLayer.tsx";
@@ -33,7 +34,7 @@ export const effectOf = (deck: Deck): Effect => deck.present.effect ?? "fade";
 
 function StepSlideImpl({ deck, slide, number, count, step, live, ready = false, imageUrl }: StepSlideProps): JSX.Element {
   const stage = useRef<HTMLDivElement>(null);
-  const { ink } = useContext(PresentContext);
+  const { ink, animations } = useContext(PresentContext);
   const fresh = useMemo(() => newcomers<HTMLElement>(), []);
   const opened = useMemo(() => uncovered<HTMLElement>(), []);
   const effect = effectOf(deck);
@@ -59,7 +60,9 @@ function StepSlideImpl({ deck, slide, number, count, step, live, ready = false, 
 
   return (
     <div ref={stage} className="ks-show-slide" role="group" aria-roledescription="slide" aria-label={`Slide ${number} of ${count}`} style={{ width: deck.size.w, height: deck.size.h }}>
-      <SlideView deck={deck} slide={slide} number={number} count={count} step={slide.steps ? step : undefined} mode="present" imageUrl={imageUrl} />
+      <SlideAnimations slide={slide} step={step} live={live} channel={live || ready ? animations : undefined}>
+        <SlideView deck={deck} slide={slide} number={number} count={count} step={slide.steps ? step : undefined} mode="present" imageUrl={imageUrl} />
+      </SlideAnimations>
       {live || ready ? <LazyLiveLayer deck={deck} slide={slide} step={step} imageUrl={imageUrl} ready={!live} /> : null}
       {live && ink ? <InkLayer store={ink} aspect={deck.size.h / deck.size.w} /> : null}
     </div>

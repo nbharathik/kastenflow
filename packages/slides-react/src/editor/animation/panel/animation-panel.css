@@ -1,0 +1,119 @@
+/* The panel's section for a living animation. */
+.ks-an-starts .ks-segmented {
+  display: flex;
+}
+.ks-an-starts .ks-seg {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.ks-an-quiet.ks-btn {
+  height: 24px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-an-quiet.ks-btn:hover {
+  background: var(--ks-hover);
+  color: var(--ks-ink);
+}
+.ks-an-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ks-an-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.ks-an-steps li[data-runs-in] {
+  padding-left: 36px;
+  color: var(--ks-muted);
+}
+.ks-an-steps input {
+  flex: none;
+  margin: 0 0 0 2px;
+  accent-color: var(--ks-accent);
+}
+.ks-an-step {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ks-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ks-an-step:hover {
+  background: var(--ks-hover);
+}
+.ks-an-step[aria-pressed="true"] {
+  background: var(--ks-selected);
+}
+.ks-an-step:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
+}
+.ks-an-value > .ks-an-quiet {
+  margin-left: 78px;
+}
+.ks-an-value > .ks-sp-row.is-wide + .ks-an-quiet {
+  margin-left: 0;
+}
+.ks-an-unknown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ks-an-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ks-an-ask {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+.ks-an-ask .ks-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The dialog around the code: as wide and high as the window lets it be. */
+.ks-an-code {
+  height: min(68vh, 680px);
+  min-height: 320px;
+}
+.ks-an-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.ks-an-changed > span {
+  flex: 1 1 240px;
+}
+.ks-an-films {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ks-an-value .ks-sp-area {
+  height: 76px;
+}

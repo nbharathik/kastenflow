@@ -37,7 +37,7 @@ export async function addNotesToBoard(paths: string[], board: { path: string; ti
     const target = "path" in board ? board : { path: await deps.client.createBoard(board.title, sharedProject([...notes])), title: board.title };
     announce(await addToBoard(deps, paths, target), useWorkspace.getState().toast);
   } catch (err) {
-    useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+    useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }
 

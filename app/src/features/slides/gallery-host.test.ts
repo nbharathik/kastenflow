@@ -4,8 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssetInfo } from "../../lib/vault/asset-types";
 import type { VaultClient } from "../../lib/vault/types";
+import { MemoryVault } from "../workspace/preview/memory-vault";
+import { useWorkspace } from "../workspace/store";
+import { useUndo } from "../workspace/undo";
 import { assetFilesChanged, assetVersion } from "./events";
 import { galleryHost, hostImage } from "./gallery-host";
+import { trashedWords } from "./trash-pictures";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -123,5 +127,30 @@ describe("the host members", () => {
     stop();
     assetFilesChanged(["assets/w.png"]);
     expect(seen).toEqual([1]);
+  });
+});
+
+describe("unused pictures", () => {
+  const png = (n: number) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, n]);
+
+  it("go to the trash together and come back with Undo, byte for byte; one that is used stays", async () => {
+    const vault = new MemoryVault({ "library/shows.md": "---\ntitle: Shows c\n---\n![[c.png]]\n" });
+    await useWorkspace.getState().connect({ client: vault });
+    const [a, b, c] = [await vault.saveAsset("a.png", png(1)), await vault.saveAsset("b.png", png(2)), await vault.saveAsset("c.png", png(3))];
+    await expect(vault.trashAssets([c])).rejects.toThrow("Shows c");
+    const host = galleryHost(vault);
+    await host.trashImages([a, b]);
+    expect((await vault.assets()).map((one) => one.path)).toEqual([c]);
+    expect((await vault.listTrash()).map((one) => one.title).sort()).toEqual(["a.png", "b.png"]);
+    const step = useUndo.getState().done.at(-1)!;
+    expect(step.text).toBe("Moved 2 pictures to the trash");
+    expect(await step.fits!()).toBe(true);
+    await step.run(() => {});
+    expect(await vault.readAsset(b)).toEqual(png(2));
+    expect(await vault.listTrash()).toEqual([]);
+  });
+
+  it("are named with what stayed", () => {
+    expect(trashedWords(["assets/a.png"], [{ path: "assets/b.png", usedIn: "Notes" }])).toBe("Moved “a.png” to the trash. “b.png” stayed, as “Notes” uses it");
   });
 });

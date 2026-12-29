@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { DEFAULT_REVIEW, readSaved, useReviewPrefs } from "./review-prefs";
+import { DEFAULT_REVIEW, lastSaved, readSaved, useReviewPrefs } from "./review-prefs";
 import { lastLine, reminderDay, reminderDue } from "./reminder";
 
 // 2026-10-11 is a Sunday, so 2026-10-09 is the Friday before it.
@@ -52,6 +52,21 @@ describe("saying when a review was last done", () => {
     expect(lastLine("weekly", "2026-10-08", SUNDAY)).toMatch(/^Last weekly review: .*\b8\b/);
     expect(lastLine("weekly", SUNDAY, SUNDAY)).toBe("The weekly review is marked done for today");
     expect(lastLine("daily", "2026-10-10", SUNDAY)).toBe("No daily review since yesterday");
+  });
+});
+
+describe("the last review, from the saved pages", () => {
+  const page = (review: string, date: unknown, kind: "page" | "template" = "page") => ({ kind, props: { review, date } });
+
+  it("is the newest of its kind, whatever order the pages are in", () => {
+    const notes = [page("weekly", "2026-10-02"), page("weekly", "2026-10-09"), page("weekly", "2026-09-25"), page("daily", "2026-10-10")];
+    expect(lastSaved(notes, "weekly", SUNDAY)).toBe("2026-10-09");
+    expect(lastSaved(notes, "daily", SUNDAY)).toBe("2026-10-10");
+  });
+
+  it("does not count a template, a project's review, a day to come or one that is no day", () => {
+    const notes = [page("weekly", "2026-10-09", "template"), page("project", "2026-10-09"), page("weekly", "2026-10-12"), page("weekly", "soon"), page("weekly", undefined)];
+    expect(lastSaved(notes, "weekly", SUNDAY)).toBeNull();
   });
 });
 

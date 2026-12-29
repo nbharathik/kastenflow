@@ -11,7 +11,6 @@
   box-shadow: var(--shadow-modal);
   color: var(--notion-text);
   font-family: var(--notion-font);
-  animation: kasten-rise var(--motion-slow) var(--ease-standard);
 }
 
 .kasten-gallery-side {
@@ -361,7 +360,7 @@
 .kasten-kits {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -414,11 +413,12 @@
 }
 
 .kasten-gallery-tabs {
-  margin: 0 0 8px;
+  align-self: flex-start;
+  margin: 12px 12px 4px;
 }
 
 .kasten-gallery-note {
-  margin: 4px 4px 0;
+  margin: 4px 16px 0;
   color: var(--color-muted);
   font-size: var(--text-13);
 }
@@ -426,8 +426,34 @@
 .kasten-gallery-kits {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
+}
+
+/* The kits scroll under their heading. */
+.kasten-gallery-kits > .kasten-kits {
   overflow: auto;
-  padding-bottom: 16px;
+  padding: 16px;
+}
+
+.kasten-gallery-kits .kasten-kits {
+  padding: 0 16px;
+}
+
+/* A narrow window: the template's name has a line of its own, and what is done with it stands below. */
+@media (max-width: 1000px) {
+  .kasten-gallery-head {
+    flex-wrap: wrap;
+  }
+
+  .kasten-gallery-head > div:first-child {
+    flex: 1 1 calc(100% - 48px);
+  }
+
+  .kasten-gallery-head > .kasten-gallery-close {
+    order: 1;
+  }
+
+  .kasten-gallery-head > :is(.kasten-gallery-title, .kasten-gallery-use, .kasten-gallery-edit) {
+    order: 2;
+  }
 }

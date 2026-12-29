@@ -76,6 +76,32 @@ impl ListDoc {
         }
     }
 
+    /// A key of the document itself.
+    pub(crate) fn get(&self, key: &str) -> Option<&Value> {
+        self.doc.get(key)
+    }
+
+    /// Joins the keys around the entries with those of another version, by
+    /// `with` (the version both came from, this one, the other). The entries
+    /// stay as they are here.
+    pub(crate) fn join(
+        &mut self,
+        base: &ListDoc,
+        theirs: &ListDoc,
+        with: impl Fn(
+            &Map<String, Value>,
+            &Map<String, Value>,
+            &Map<String, Value>,
+        ) -> Map<String, Value>,
+    ) {
+        let entries = self.doc.get(self.key).cloned();
+        let mut doc = with(&base.doc, &self.doc, &theirs.doc);
+        if let Some(entries) = entries {
+            doc.insert(self.key.to_owned(), entries);
+        }
+        self.doc = doc;
+    }
+
     /// The entry with this id, to change in place.
     pub(crate) fn find_mut(&mut self, id: &str, what: &str) -> Result<&mut Map<String, Value>> {
         self.items_mut()

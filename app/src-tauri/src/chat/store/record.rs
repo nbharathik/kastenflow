@@ -8,8 +8,9 @@ use serde_json::Value;
 use crate::chat::WriteMode;
 use crate::chat::binding::Binding;
 use crate::chat::capabilities::GenerationSettings;
-use crate::chat::model::Message;
+use crate::chat::model::{Message, Used};
 use crate::chat::plan::PlanItem;
+use crate::chat::threads::Queued;
 
 /// The file format's version. A file of a newer version is left alone.
 pub const VERSION: u32 = 1;
@@ -71,6 +72,9 @@ pub struct Record {
     #[serde(default)]
     pub day: String,
     pub messages: Vec<Message>,
+    /// Messages sent while a turn worked that no step has taken up yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub queue: Vec<Queued>,
     #[serde(default)]
     pub plan: Vec<PlanItem>,
     /// The last event number given in this thread.
@@ -91,6 +95,9 @@ pub struct Record {
     /// The page, deck, diagram or document the thread is about.
     #[serde(default)]
     pub bound: Option<Binding>,
+    /// Tokens the chat's requests took, as the providers reported them.
+    #[serde(default)]
+    pub used: Used,
     /// Which snapshot of the thread this is, so an older one never replaces a
     /// newer one that was written first. Not saved.
     #[serde(skip)]

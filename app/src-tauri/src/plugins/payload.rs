@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use kasten_core::in_use::rename_folder;
 use reqwest::Url;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -204,12 +205,12 @@ fn place(staging: &Path, target: &Path, label: &str) -> Result<(), String> {
     forget_folder(&old);
     let had = target.exists();
     if had {
-        fs::rename(target, &old)
+        rename_folder(target, &old)
             .map_err(|err| format!("The old copy of {label} could not be set aside: {err}"))?;
     }
-    if let Err(err) = fs::rename(staging, target) {
+    if let Err(err) = rename_folder(staging, target) {
         if had {
-            let _ = fs::rename(&old, target);
+            let _ = rename_folder(&old, target);
         }
         return Err(format!("{label} could not be put in place: {err}"));
     }

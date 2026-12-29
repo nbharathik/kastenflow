@@ -1,0 +1,85 @@
+/* Blocks of a page on their way onto a slide: the free place they would take, and the offer to put what did not fit on a next slide.
+   Drawn over the slide, never in it, in the editor's own colours. */
+.ks-drop-place {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  border: 2px dashed var(--ks-accent);
+  border-radius: var(--ks-radius);
+  pointer-events: none;
+}
+
+.ks-rest {
+  position: absolute;
+  z-index: 7;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-canvas);
+  color: var(--ks-ink);
+  box-shadow: var(--ks-shadow-pop);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.ks-rest-close {
+  width: 24px;
+  height: 24px;
+}
+
+/* The page as it was and as it is now, side by side. */
+.ks-pc-note {
+  margin: 0 0 12px;
+  color: var(--ks-ink-2);
+  font-size: 13px;
+}
+.ks-pc-note.is-told {
+  color: var(--ks-ink);
+  font-weight: 500;
+}
+.ks-pc-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ks-pc-side {
+  min-width: 0;
+}
+.ks-pc-side h3 {
+  margin: 0 0 4px;
+  color: var(--ks-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ks-pc-text {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+  color: var(--ks-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ks-pc-text:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
+.ks-pc-text ins,
+.ks-pc-text del {
+  border-radius: 2px;
+  background: var(--ks-hover);
+  font-weight: 600;
+}
+.ks-pc-text ins {
+  text-decoration: underline;
+}

@@ -1,0 +1,81 @@
+/* A change that comes into an open page from elsewhere (take-in-motion.ts):
+   the blocks it touches get a soft edge in the colour of who wrote it, its
+   words fade in, and a small tag says who is at work. */
+
+.kasten-page-editor {
+  position: relative;
+}
+
+.kasten-page-editor .milkdown .ProseMirror > .kasten-live-block.is-new {
+  animation: kasten-live-in var(--motion-slow) var(--ease-standard) var(--live-late, 0ms) backwards;
+}
+
+/* Only once it is known that someone else wrote it: not for one's own Undo. */
+.kasten-page-editor.is-written-by .milkdown .ProseMirror > .kasten-live-block {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: -12px;
+    width: 3px;
+    border-radius: var(--radius-xs);
+    background: hsl(var(--live-hue, 266) 60% 55%);
+    pointer-events: none;
+    animation: kasten-live-out 1.4s var(--ease-standard) both;
+  }
+}
+
+/* One edge at a time: the mark of who wrote it stands there once this one is gone. */
+.kasten-page-editor.is-written-by .milkdown .ProseMirror > .kasten-live-block.kasten-agent-block::after {
+  opacity: 0;
+}
+
+.kasten-live-words {
+  animation: kasten-live-in var(--motion-slow) var(--ease-standard) var(--live-late, 0ms) backwards;
+}
+
+.kasten-page-editor > .kasten-live-gone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: none;
+
+  & > .ProseMirror {
+    padding: 0;
+  }
+}
+
+.kasten-live-tag {
+  position: absolute;
+  right: calc(100% + 14px);
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--live-hue, 266) 60% 40%);
+  color: var(--color-on-accent);
+  font: 500 var(--text-12)/20px var(--notion-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: kasten-live-out 1.4s var(--ease-standard) both;
+}
+
+@keyframes kasten-live-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes kasten-live-in {
+  from {
+    opacity: 0;
+  }
+}

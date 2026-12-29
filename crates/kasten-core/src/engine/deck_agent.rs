@@ -69,7 +69,7 @@ pub(super) fn title_or_name(text: &str, path: &str) -> String {
 
 /// The text a deck op writes. An agent's own write is the version with the marks that badge its work; a change a
 /// person accepted in the review is the plain one, since they have looked at it.
-fn text_to_write<'a>(actor: &Actor, text: &'a str, marked: Option<&'a str>) -> &'a str {
+pub(super) fn text_to_write<'a>(actor: &Actor, text: &'a str, marked: Option<&'a str>) -> &'a str {
     match (actor, marked) {
         (Actor::Agent { .. }, Some(marked)) => marked,
         _ => text,

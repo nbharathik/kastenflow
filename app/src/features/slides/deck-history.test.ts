@@ -26,6 +26,12 @@ describe("who made a version", () => {
 });
 
 describe("a deck's saved versions", () => {
+  it("can be made at once of what the vault has gathered so far", async () => {
+    const commitEdits = vi.fn(() => Promise.resolve("c9"));
+    await deckHistory({ history: vi.fn(), version: vi.fn(), commitEdits }, "decks/talk.deck").keep?.();
+    expect(commitEdits).toHaveBeenCalledOnce();
+  });
+
   it("are the commits that changed the deck's file, newest first as the vault gives them, without the merges", async () => {
     const history = vi.fn(() => Promise.resolve([commit({ id: "c3", agent: true, author: "agent:chat" }), commit({ id: "c2", merge: true }), commit({ id: "c1", summary: "deck: create Talk" })]));
     const host = deckHistory({ history, version: vi.fn() }, "decks/talk.deck");

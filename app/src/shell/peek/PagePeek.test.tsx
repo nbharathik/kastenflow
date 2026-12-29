@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mockReactFlow } from "../../features/boards/canvas/test/flow-mocks";
 import { usePeek } from "../../features/peek/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
@@ -14,6 +15,7 @@ const SEED = {
   "library/plan.md": "---\ntitle: Plan\n---\nThe plan, with [[Other]] in it.\n",
   "library/notes.md": "---\ntitle: Notes\n---\nSome notes.\n",
   "library/other.md": "---\ntitle: Other\n---\nAnother page.\n",
+  "library/map.canvas": '{"nodes":[{"id":"s","type":"text","text":"A sticky","x":0,"y":0,"width":260,"height":120}],"edges":[],"x-kasten":{"title":"Map"}}',
 };
 
 beforeAll(async () => { await loadNotePage(); }, 60_000);
@@ -41,8 +43,27 @@ describe("page peeks", () => {
     expect(peek.querySelector(".kasten-peek-title")?.textContent).toContain("Plan");
     // The view behind stays where it was.
     expect(useWorkspace.getState().place.path).toBe("library/notes.md");
+    // Drawn is not yet listening: it takes the keys once it has the focus.
+    await vi.waitFor(() => expect(peek.contains(document.activeElement)).toBe(true));
     await act(async () => fireEvent.keyDown(document, { key: "Escape" }));
-    expect(screen.queryByRole("dialog", { name: "Page peek" })).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Page peek" })).toBeNull());
+  });
+
+  it("shows a whiteboard with its name, Present and its menu in the peek's own row", async () => {
+    mockReactFlow();
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/map.canvas", "peek"));
+    const peek = await screen.findByRole("dialog", { name: "Page peek" });
+    const present = await within(peek).findByRole("button", { name: "Present" }, { timeout: 10_000 });
+    expect(present.closest("header")!.textContent).toContain("Map");
+    expect(within(peek).getAllByRole("button", { name: "Board actions" })).toHaveLength(1);
+    expect(within(peek).queryByRole("toolbar", { name: "Whiteboard actions" })).toBeNull();
+    fireEvent.click(within(peek).getByRole("button", { name: "Board actions" }));
+    // The row above has the ways to show it, and focus mode is the page's behind it.
+    const rows = within(screen.getByRole("menu", { name: "Board actions" })).getAllByRole("menuitem").map((row) => row.textContent);
+    for (const label of ["Layout", "Rename…", "Move to Trash"]) expect(rows).toContain(label);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in" }));
+    expect(within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((row) => row.querySelector("[data-menu-label]")!.textContent)).toEqual(["To the right", "New tab"]);
   });
 
   it("follows a link inside the peek in the peek, keeping the page behind", async () => {
@@ -68,6 +89,44 @@ describe("page peeks", () => {
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Open as full page" })));
     expect(usePeek.getState().peek).toBeNull();
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "library/plan.md" });
+  });
+
+  it("stays while rows and buttons beside it are pressed, and closes when the view beside goes elsewhere", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const peek = await screen.findByRole("dialog", { name: "Page peek" });
+    const pane = screen.getAllByRole("region", { name: "Pane" })[0]!;
+    // Beside the panes, not over them.
+    expect(peek.parentElement?.contains(pane)).toBe(true);
+    await act(async () => fireEvent.pointerDown(within(pane).getAllByRole("button")[0]!));
+    await act(async () => fireEvent.pointerDown(within(screen.getByRole("navigation", { name: "Sidebar" })).getAllByRole("button")[0]!));
+    expect(usePeek.getState().peek?.path).toBe("library/plan.md");
+    await act(async () => useWorkspace.getState().openPath("library/other.md", "full"));
+    expect(usePeek.getState().peek).toBeNull();
+  });
+
+  it("is made wider from its edge with the keys, and keeps that", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const edge = await screen.findByRole("separator", { name: "Resize the peek" });
+    const was = Number(edge.getAttribute("aria-valuenow"));
+    await act(async () => fireEvent.keyDown(edge, { key: "ArrowLeft" }));
+    expect(Number(edge.getAttribute("aria-valuenow"))).toBe(was + 16);
+    expect(localStorage.getItem("kasten.peek.width")).toBe(String(was + 16));
+  });
+
+  it("gets its old width back with Escape while its edge is dragged, and stays open", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const edge = await screen.findByRole("separator", { name: "Resize the peek" });
+    const was = edge.getAttribute("aria-valuenow");
+    await act(async () => fireEvent.pointerDown(edge, { button: 0, clientX: 600, pointerId: 1 }));
+    await act(async () => fireEvent.pointerMove(window, { clientX: 540, pointerId: 1 }));
+    expect(edge.getAttribute("aria-valuenow")).not.toBe(was);
+    await act(async () => fireEvent.keyDown(document.body, { key: "Escape" }));
+    expect(edge.getAttribute("aria-valuenow")).toBe(was);
+    expect(document.body.classList.contains("kasten-resizing")).toBe(false);
+    expect(usePeek.getState().peek).not.toBeNull();
   });
 
   it("opens the page in place when Settings asks for full pages", async () => {
@@ -113,7 +172,8 @@ describe("page peeks", () => {
   it("opens a page in the side peek from the page menu", async () => {
     await shell();
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Page options" })));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Open in side peek/ })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Open in" })));
+    await act(async () => fireEvent.click(within(screen.getByRole("menu", { name: "Open in" })).getByRole("menuitem", { name: "Side peek" })));
     expect(usePeek.getState().peek).toEqual({ path: "library/notes.md", mode: "side" });
   });
 });

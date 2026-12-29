@@ -29,6 +29,7 @@ fn fields(op: &AgentOp) -> Vec<&String> {
         | AgentOp::Tags { path, .. }
         | AgentOp::Rename { path, .. }
         | AgentOp::Move { path, .. }
+        | AgentOp::ToInbox { path }
         | AgentOp::EditPage { path, .. } => vec![path],
         AgentOp::SetParent { path, parent } => {
             let mut all = vec![path];
@@ -50,6 +51,7 @@ fn fields_mut(op: &mut AgentOp) -> Vec<&mut String> {
         | AgentOp::Tags { path, .. }
         | AgentOp::Rename { path, .. }
         | AgentOp::Move { path, .. }
+        | AgentOp::ToInbox { path }
         | AgentOp::EditPage { path, .. } => vec![path],
         AgentOp::SetParent { path, parent } => {
             let mut all = vec![path];
@@ -155,7 +157,7 @@ pub fn follow(results: &mut [Value], op: &AgentOp, answer: &Value) {
                 }
             }
         }
-        AgentOp::Rename { path, .. } | AgentOp::Move { path, .. } => {
+        AgentOp::Rename { path, .. } | AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
             let now = answer
                 .get("note")
                 .unwrap_or(answer)

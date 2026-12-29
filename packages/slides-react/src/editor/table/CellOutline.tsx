@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 
-import { cellRect, layoutTable } from "../../render/table-layout.ts";
+import { drawnTable } from "../../render/table-fit.ts";
+import { cellRect } from "../../render/table-layout.ts";
 import { frame } from "../canvas/Overlay.tsx";
 import type { EditorSession } from "../session/session.ts";
 import { useEditor } from "../useEditor.ts";
@@ -20,7 +21,7 @@ export function CellOutline({ session, zoom }: { session: EditorSession; zoom: n
   const table = session.scope.find((element) => element.id === cells.table);
   const box = table?.type === "table" ? session.elements.boxOf(table) : null;
   if (table?.type !== "table" || !box) return null;
-  const laid = layoutTable(table, box.w, box.h);
+  const laid = drawnTable(state.deck.theme, table, box.w, box.h);
   const range = rangeOfSelection(table, cells);
   const left = sum(laid.columns.slice(0, range.left));
   const top = sum(laid.rows.slice(0, range.top));

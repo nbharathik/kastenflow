@@ -1,16 +1,4 @@
-/* The tall column at the right: the whole height of the editor, beside the bars and the slide, as wide as the person made it. */
-.ks-frame {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
-.ks-column {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
+/* The column at the right, in the place of the side panel, as wide as the person made it. */
 .ks-dock {
   position: relative;
   flex: none;
@@ -23,6 +11,14 @@
   background: var(--ks-panel);
   outline: none;
 }
+/* On its way out it lies over the rest, which has its room already. */
+.ks-dock.is-going {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
 .ks-dock.is-dragging {
   -webkit-user-select: none;
   user-select: none;
@@ -34,7 +30,7 @@
   top: 0;
   bottom: 0;
   width: 9px;
-  cursor: ew-resize;
+  cursor: col-resize;
   touch-action: none;
   outline: none;
 }
@@ -43,17 +39,20 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 3px;
-  width: 3px;
+  left: 3.5px;
+  width: 2px;
   background: transparent;
   transition: background var(--ks-fast) var(--ks-ease);
 }
-.ks-dock-edge:hover::after,
+.ks-dock-edge:hover::after {
+  background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  transition-delay: 120ms;
+}
 .ks-dock-edge:focus-visible::after,
 .ks-dock-edge.is-active::after {
   background: var(--ks-accent);
+  transition-delay: 0ms;
 }
-/* The head lines up with the title bar beside it. */
 .ks-dock-head {
   flex: none;
   display: flex;
@@ -112,4 +111,15 @@
 .ks-dock-notes > * {
   flex: 1;
   min-height: 0;
+}
+/* What the assistant changed of the design and nobody has looked at: a line under the tabs. */
+.ks-dock-review {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--ks-line);
+  color: var(--ks-ink);
 }

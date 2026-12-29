@@ -93,9 +93,9 @@ describe("a new deck's second slide", () => {
     const thumbs = view.container.querySelectorAll(".ks-thumb .ks-slide");
     expect(thumbs).toHaveLength(2);
     expect(view.container.querySelectorAll('[data-el="master-number"]'), "no number on either slide").toHaveLength(0);
-    // Turned on in the deck's options, the number is drawn on both.
+    // Turned on in the deck's options, the number is drawn on the second; a title slide is slide 1 without saying so.
     act(() => session.slides.setSlideNumbers(true));
-    expect(view.container.querySelectorAll('[data-el="master-number"]')).toHaveLength(2);
+    expect(view.container.querySelectorAll('[data-el="master-number"]')).toHaveLength(1);
   });
 });
 
@@ -149,12 +149,12 @@ describe("New slide, the command and its key", () => {
   });
 });
 
-describe("View, New slides", () => {
+describe("Slide, New slides start as", () => {
   it("is a sub-menu with Blank and Same as current, one checked, that sets the choice", async () => {
     const { session, ui } = await openEditor();
     render(<MenuBar session={session} ui={ui} />);
-    click(bar("View"));
-    click(row(/^New slides/));
+    click(bar("Slide"));
+    click(row(/^New slides start as/));
     expect(row("Blank").getAttribute("aria-checked")).toBe("true");
     expect(row("Same as current").getAttribute("aria-checked")).toBe("false");
     fireEvent.click(row("Same as current"));
@@ -204,6 +204,17 @@ describe("the button under the filmstrip", () => {
     expect(slides(session)).toBe(3);
     expect(layoutOf(session, session.state.slideId)).toBe("two-columns");
     expect(screen.queryByRole("listbox", { name: "Layouts" }), "the menu closes").toBeNull();
+  });
+
+  it("has the keys as soon as it is open: the arrows walk the layouts, and Delete is not for the slides", async () => {
+    const { session } = await strip();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a layout for the new slide" }));
+    const options = screen.getAllByRole("option").filter((option) => option.hasAttribute("data-layout"));
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0]!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(options[1]);
+    fireEvent.keyDown(options[1]!, { key: "Delete" });
+    expect(slides(session)).toBe(2);
   });
 
   it("has the setting under the layouts, where it can be changed", async () => {

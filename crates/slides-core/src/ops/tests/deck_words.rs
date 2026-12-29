@@ -161,3 +161,21 @@ fn unknown_fields_of_a_font_survive_a_round_trip() {
     .expect("fonts");
     assert!(bytes(e.deck()).contains("\"licence\""));
 }
+
+#[test]
+fn a_deck_says_its_language_by_a_code_and_can_say_none_again() {
+    let mut e = engine();
+    let set = |e: &mut Engine, language: Value| {
+        e.apply("set_deck_language", json!({ "language": language }))
+            .map(|_| ())
+    };
+    for code in ["da", "pt-BR", "zh-Hans"] {
+        set(&mut e, json!(code)).expect(code);
+        assert_eq!(e.deck().present.language.as_deref(), Some(code));
+    }
+    for bad in ["Danish", "d", "da_DK", "da\"", ""] {
+        assert!(set(&mut e, json!(bad)).is_err(), "{bad}");
+    }
+    set(&mut e, Value::Null).expect("none");
+    assert!(!bytes(e.deck()).contains("language"));
+}

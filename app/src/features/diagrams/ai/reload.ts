@@ -40,9 +40,7 @@ export function useReloadOnChange(options: { client: VaultClient | null; session
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!client) return;
-    return onDiagramChanged((changed) => {
-      const open = session.current;
-      if (!open || changed !== open.path) return;
+    const compare = (open: DrawioSession) =>
       void reloadFromDisk(client, open).then((result) => {
         if (result.outcome === "loaded") say.current.onLoaded();
         else if (result.outcome === "kept" && told.current !== result.hash) {
@@ -50,6 +48,11 @@ export function useReloadOnChange(options: { client: VaultClient | null; session
           say.current.onKept();
         }
       });
+    // The tab is shown again: nobody listened while it was hidden.
+    if (session.current) compare(session.current);
+    return onDiagramChanged((changed) => {
+      const open = session.current;
+      if (open && changed === open.path) compare(open);
     });
   }, [client, session]);
 }

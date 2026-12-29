@@ -21,6 +21,14 @@ pub fn write(path: &Path, deck: &Deck) -> Result<(), String> {
     fs::rename(temporary, path).map_err(|e| format!("cannot replace {}: {e}", path.display()))
 }
 
+/// The day it is, in UTC.
+pub fn today() -> slides_pptx::Day {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    slides_pptx::Day::of_unix(i64::try_from(seconds).unwrap_or(0))
+}
+
 /// Something to start the ids from, different for every run.
 pub fn seed() -> u64 {
     let nanos = std::time::SystemTime::now()

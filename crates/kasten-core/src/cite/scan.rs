@@ -54,7 +54,7 @@ fn key_end(group: &str, at: usize) -> Option<usize> {
 }
 
 /// Byte ranges of the inline code spans of `line`, backticks included.
-fn code_spans(line: &str) -> Vec<Range<usize>> {
+pub(crate) fn code_spans(line: &str) -> Vec<Range<usize>> {
     let bytes = line.as_bytes();
     let mut spans = Vec::new();
     let mut i = 0;
@@ -173,6 +173,15 @@ fn in_line(line: &str, base: usize, out: &mut Vec<Cite>) {
         }
         i = close + 1;
     }
+}
+
+/// The citations in one line of prose. The ranges are bytes of `line`.
+pub(crate) fn citations_in_line(line: &str) -> Vec<Cite> {
+    let mut out = Vec::new();
+    if line.contains('@') && line.contains('[') {
+        in_line(line, 0, &mut out);
+    }
+    out
 }
 
 /// The citations in a page's text, in order, outside its frontmatter and code.

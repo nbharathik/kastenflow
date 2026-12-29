@@ -33,7 +33,10 @@ pub struct SetNoteMetaArgs {
     pub note: String,
     /// What to change: `icon` (an emoji or icon name), `cover` (a picture's
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
-    /// or full), `text` (small, normal, large or xl) or `layout` (sections).
+    /// or full), `text` (small, normal, large or xl), `opens` (here, tab,
+    /// right, peek-side, peek-center or stack), `layout` (sections or
+    /// talk), `slides-theme` (a built-in theme's name or a template deck's
+    /// path) or `language` (the code of the language it is written in: `da`).
     pub key: String,
     /// The new value; null or left out takes the setting off the page.
     pub value: Option<String>,
@@ -55,9 +58,9 @@ pub struct ApplyTemplateArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct JournalDayArgs {
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
-    /// A project's folder name or title: its own journal, not the vault's.
+    /// A project's folder name or title: its own journal.
     pub project: Option<String>,
 }
 
@@ -67,7 +70,8 @@ pub struct JournalDayArgs {
 pub struct ListTasksArgs {
     /// `open` (default), `done` or `all`.
     pub status: Option<String>,
-    /// `any` (default), `overdue`, `today`, `week` (the next seven days) or `none` (no day).
+    /// `any` (default), `none` (no day), or a word such as `overdue`, `today`,
+    /// `tomorrow`, `this-week`, `next-7-days`, `this-month`.
     pub due: Option<String>,
     /// `all` (default), `journal`, `other` (pages in no project) or
     /// `project:<folder name>`.
@@ -75,9 +79,9 @@ pub struct ListTasksArgs {
     pub place: Option<String>,
     /// Words that must all be in the to-do or its page's title.
     pub text: Option<String>,
-    /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today (UTC).
+    /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today.
     pub today: Option<String>,
-    /// At most this many (default 100, at most 500).
+    /// Default 100, at most 500.
     pub limit: Option<usize>,
 }
 
@@ -100,7 +104,7 @@ pub struct SetTaskArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ListProjectsArgs {
-    /// Today, YYYY-MM-DD, for what is overdue. Defaults to today (UTC).
+    /// Today, YYYY-MM-DD, for what is overdue. Defaults to today.
     pub today: Option<String>,
 }
 
@@ -118,6 +122,8 @@ pub struct AddCommentArgs {
     pub nth: Option<u32>,
     /// The words in that section the comment is about.
     pub quote: Option<String>,
+    /// The comment this answers.
+    pub reply_to: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -174,8 +180,20 @@ pub struct UpdateCollectionArgs {
 pub struct ListReferencesArgs {
     /// Words that must all be in the reference's key or fields.
     pub query: Option<String>,
-    /// At most this many (default 50, at most 200).
+    /// Default 50, at most 200.
     pub limit: Option<usize>,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+// Its fields are told of in the tool's own words, which cost an agent less.
+pub struct ListHighlightsArgs {
+    pub query: Option<String>,
+    pub source: Option<String>,
+    pub color: Option<String>,
+    pub limit: Option<usize>,
+    pub skip: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -197,13 +215,12 @@ pub struct AddReferenceArgs {
     pub allow_duplicate: bool,
 }
 
-/// One step on a whiteboard.
+// One step on a whiteboard.
 #[derive(Debug, Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
+#[schemars(crate = "rmcp::schemars", inline)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum BoardStep {
-    /// A sticky (260 by 120) at x, y (0 if left out: use `arrange`). Later
-    /// steps may name it by its words.
+    /// A sticky (260 by 120) at x, y (0 if left out: use `arrange`).
     AddSticky {
         text: String,
         #[serde(default)]
@@ -211,8 +228,7 @@ pub enum BoardStep {
         #[serde(default)]
         y: i64,
     },
-    /// Moves a node's top-left corner to x, y. A node is named by its id or
-    /// its words (a card's title, a section's label, a sticky's text).
+    /// Moves a node's top-left corner to x, y.
     Move { id: String, x: i64, y: i64 },
     /// Sizes a node; x and y, if given, are its new top-left corner.
     Resize {
@@ -222,8 +238,8 @@ pub enum BoardStep {
         width: i64,
         height: i64,
     },
-    /// An arrow between two nodes (ids or words), from the facing sides unless
-    /// sides are given. Joined nodes keep their arrow.
+    /// An arrow between two nodes, from the facing sides unless sides are
+    /// given. Joined nodes keep their arrow.
     Connect {
         from: String,
         to: String,
@@ -231,7 +247,7 @@ pub enum BoardStep {
         from_side: Option<String>,
         to_side: Option<String>,
     },
-    /// A titled section around nodes (ids or words), as group_on_board does.
+    /// A titled section around nodes.
     Group { ids: Vec<String>, label: String },
     /// Lines nodes up: `how` is left, centre, right, top, middle or bottom.
     Align { ids: Vec<String>, how: String },
@@ -253,8 +269,8 @@ pub enum BoardStep {
         #[serde(default)]
         ids: Vec<String>,
     },
-    /// Locks nodes so later steps leave them alone (or unlocks them). Unlock
-    /// only if the person asks.
+    /// Locks nodes so later steps leave them alone. Only the person unlocks
+    /// one.
     Lock { ids: Vec<String>, locked: bool },
     /// Takes nodes off the board with their arrows; their notes stay. Many at
     /// once waits for the user.
@@ -319,6 +335,8 @@ pub enum BoardStep {
     CardSize { id: String, size: Option<String> },
     /// Folds a section to its label (true) or opens it again (false).
     Collapse { id: String, collapsed: bool },
+    /// Moves nodes to the `front` or the `back` of what overlaps them.
+    Stack { ids: Vec<String>, to: String },
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -327,17 +345,44 @@ pub enum BoardStep {
 pub struct BoardEditArgs {
     /// The board's title or vault path (`.canvas`).
     pub board: String,
-    /// The steps, in order (at most 200), all made or none. Name a node by its
-    /// id (from read_board) or its words, also one a step above made. Layout
-    /// rules: `read_board` with kind `help`.
+    /// At most 200. A node's words are a card's title, a section's label or a
+    /// sticky's text. Layout rules: `read_board` with kind `help`.
     pub steps: Vec<BoardStep>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub struct RenameBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+    /// The new title. Links, embeds and cards that name it follow.
+    pub title: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MoveBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+    /// The project's folder name; left out: the library.
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct DuplicateBoardArgs {
+    /// Its title or vault path.
+    pub board: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RenameDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// The new title. Links and embeds that name it follow.
     pub title: String,
@@ -347,9 +392,9 @@ pub struct RenameDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MoveDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
-    /// The project's folder name under projects/; left out moves it to the library.
+    /// The project's folder name; left out: the library.
     pub project: Option<String>,
 }
 
@@ -357,7 +402,7 @@ pub struct MoveDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DuplicateDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
 }
 
@@ -373,9 +418,8 @@ pub struct ListSessionsArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ActivityDigestArgs {
-    /// How far back to look: a span like `24h` or `3d`, `today`, a day like
-    /// `2026-10-23`, or a time like `2026-10-23T08:00:00Z` (all UTC).
-    /// Left out, the last 24 hours.
+    /// A span like `24h` or `3d`, `today`, a day (`2026-10-23`, as on this
+    /// computer) or a time (`2026-10-23T08:00:00Z`); else the last 24 hours.
     pub since: Option<String>,
 }
 
@@ -383,8 +427,7 @@ pub struct ActivityDigestArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct UndoSessionArgs {
-    /// The session to take back, from list_sessions. Left out takes back
-    /// your own. Another session's changes wait for the user's review unless
+    /// From list_sessions; else your own. Another session's changes wait for the user's review unless
     /// the user lets you work on your own.
     pub session: Option<String>,
 }

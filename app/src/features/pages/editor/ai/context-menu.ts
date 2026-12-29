@@ -5,6 +5,8 @@
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { WriteAction } from "../../../chat/types";
+import { takesAnimations } from "../blocks/animation-block";
+import { animateText } from "../menus/animate";
 import { closesWith } from "../ui/close-with-editor";
 import { Popover } from "../ui/popover";
 
@@ -27,6 +29,7 @@ export function selectionMenu(view: EditorView, event: MouseEvent, open: (action
     view.focus();
     document.execCommand(name);
   };
+  const { from, to } = view.state.selection;
   closesWith(
     view,
     new Popover(
@@ -35,6 +38,7 @@ export function selectionMenu(view: EditorView, event: MouseEvent, open: (action
           items: [
             { key: "explain", label: "Explain", icon: "icon:bulb", description: "Say what the selected text means; the page stays as it is.", onPick: () => open("explain") },
             { key: "ask-ai", label: "Ask AI…", icon: "icon:sparkle", description: "Ask AI to change the selected text or write about it.", onPick: () => open("ask") },
+            ...(takesAnimations(view) ? [{ key: "animate", label: "Animate this", icon: "icon:zap", description: "Ask AI for an animation of the selected text, under it.", onPick: () => animateText(view, from, to) }] : []),
             // Loaded on demand: the chat is not part of the editor.
             { key: "add-to-chat", label: "Add to chat", icon: "icon:chat", description: "Keep the selected text with the chat, to ask about it.", hint: "Ctrl+Alt+L", onPick: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) },
           ],

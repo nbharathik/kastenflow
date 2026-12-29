@@ -58,6 +58,13 @@ export const reviewField = StateField.define<Review | null>({
 /** The answer waiting to be kept or undone, if there is one. */
 export const reviewOf = (state: EditorState): Review | null => state.field(reviewField, false) ?? null;
 
+/** The text without an answer that waits to be kept: what is saved and built meanwhile. */
+export function withoutAnswer(state: EditorState): string {
+  const review = reviewOf(state);
+  if (!review) return state.doc.toString();
+  return state.sliceDoc(0, review.from) + review.before + state.sliceDoc(review.to);
+}
+
 /** Puts `text` in place of the range `from`–`to` and marks it for review. */
 export function applyAnswer(view: EditorView, from: number, to: number, text: string): void {
   const before = view.state.sliceDoc(from, to);

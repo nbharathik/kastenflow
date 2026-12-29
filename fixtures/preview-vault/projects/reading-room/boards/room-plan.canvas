@@ -1,0 +1,23 @@
+{
+  "nodes": [
+    {"id": "g1", "type": "group", "label": "Under the window", "x": 0, "y": 0, "width": 680, "height": 250, "color": "5"},
+    {"id": "g2", "type": "group", "label": "Along the walls", "x": 0, "y": 320, "width": 680, "height": 250, "color": "4"},
+    {"id": "g3", "type": "group", "label": "In the middle", "x": 760, "y": 320, "width": 680, "height": 250, "color": "3"},
+    {"id": "g4", "type": "group", "label": "By the door", "x": 760, "y": 640, "width": 680, "height": 250},
+    {"id": "n1", "type": "file", "file": "projects/reading-room/cards/low-bookcases.md", "x": 40, "y": 60, "width": 280, "height": 150},
+    {"id": "n2", "type": "text", "text": "Books stay below the sill, so the window opens.", "x": 360, "y": 60, "width": 280, "height": 150},
+    {"id": "n3", "type": "file", "file": "projects/reading-room/cards/armchairs.md", "x": 40, "y": 380, "width": 280, "height": 150},
+    {"id": "n4", "type": "file", "file": "projects/reading-room/cards/reading-lamps.md", "x": 360, "y": 380, "width": 280, "height": 150},
+    {"id": "n5", "type": "file", "file": "projects/reading-room/cards/long-table.md", "x": 800, "y": 380, "width": 280, "height": 150},
+    {"id": "n6", "type": "file", "file": "projects/reading-room/cards/wool-rug.md", "x": 1120, "y": 380, "width": 280, "height": 150},
+    {"id": "n7", "type": "file", "file": "projects/reading-room/cards/coat-hooks.md", "x": 800, "y": 700, "width": 280, "height": 150},
+    {"id": "n8", "type": "file", "file": "projects/reading-room/cards/door-sign.md", "x": 1120, "y": 700, "width": 280, "height": 150},
+    {"id": "n9", "type": "file", "file": "library/good-light-for-reading.md", "x": 360, "y": 700, "width": 280, "height": 150},
+    {"id": "n10", "type": "text", "text": "90 cm to pass behind the chairs", "x": 960, "y": 130, "width": 280, "height": 80, "color": "3"}
+  ],
+  "edges": [
+    {"id": "e1", "fromNode": "n9", "fromSide": "top", "toNode": "n4", "toSide": "bottom", "label": "why these"},
+    {"id": "e2", "fromNode": "n10", "fromSide": "bottom", "toNode": "g3", "toSide": "top"}
+  ],
+  "x-kasten": {"title": "Room plan"}
+}

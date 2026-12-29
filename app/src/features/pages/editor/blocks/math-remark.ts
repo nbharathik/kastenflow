@@ -1,4 +1,3 @@
-import type { RemarkProcessor } from "../remark-context";
 // `$…$` and `$$…$$`, read as Pandoc and Obsidian read them.
 // remark-math finds the candidates; an inline span whose dollars touch a space
 // on the inside, or whose closing dollar comes right before a digit, goes back
@@ -8,6 +7,7 @@ import type { RemarkProcessor } from "../remark-context";
 import { $remark } from "@milkdown/kit/utils";
 import remarkMath from "remark-math";
 
+import type { RemarkProcessor } from "../remark-context";
 import { eachParent, type MdNode } from "./mdast";
 
 /** How many dollars fence `raw`: two for `$$…$$`, else one. */
@@ -60,11 +60,42 @@ export function mathOpenings(text: string): number[] {
   return opens;
 }
 
-/** remark-math, under Kasten's own name (Crepe's math feature stays off). */
-export const remarkMathSyntax = $remark("kastenMathSyntax", () => remarkMath);
+type State = (code: number | null) => State | undefined;
+interface Tokenizing {
+  events: [string, unknown, unknown][];
+  sliceSerialize(token: unknown): string;
+}
+interface Construct {
+  tokenize(this: Tokenizing, effects: unknown, ok: State, nok: State): State;
+}
 
-/** Checks every inline span against Pandoc's rule, and writes math back as read. */
+const DOLLAR = 36;
 
+/** `construct` finds two dollars; they are math only by Pandoc's rule. When they are not, the first one is text and
+ * the search goes on after it, so the second can still open the formula after a price: `$5 today and $x$`. */
+function byPandocsRule(construct: Construct): Construct {
+  return {
+    ...construct,
+    tokenize(effects, ok, nok) {
+      const checked: State = (code) => {
+        const token = this.events[this.events.length - 1]![1];
+        const next = code !== null && code > 0 ? String.fromCodePoint(code) : "";
+        return (validInline(this.sliceSerialize(token), next) ? ok : nok)(code);
+      };
+      return construct.tokenize.call(this, effects, checked, nok);
+    },
+  };
+}
+
+/** remark-math, under Kasten's own name (Crepe's math feature stays off), with Pandoc's rule for what is math. */
+export const remarkMathSyntax = $remark("kastenMathSyntax", () => function (this: RemarkProcessor) {
+  remarkMath.call(this as never);
+  const extensions = this.data().micromarkExtensions as { text?: Record<number, Construct> }[];
+  const math = extensions[extensions.length - 1]!;
+  extensions[extensions.length - 1] = { ...math, text: { ...math.text, [DOLLAR]: byPandocsRule(math.text![DOLLAR]!) } };
+});
+
+/** Checks every inline span once more against its source, and writes math back as read. */
 export const remarkKastenMath = $remark("kastenMath", () => function (this: RemarkProcessor) {
   const data = this.data();
   (data.toMarkdownExtensions ??= []).push({
@@ -93,6 +124,8 @@ export const remarkKastenMath = $remark("kastenMath", () => function (this: Rema
 
 /** An inline span as math with its dollars, or back to text when it is not math. */
 function checked(node: MdNode, src: string): MdNode {
+  // In a title it was read already, from the title's own text.
+  if (node.dollars !== undefined) return node;
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   const raw = start !== undefined && end !== undefined ? src.slice(start, end) : `$${node.value ?? ""}$`;

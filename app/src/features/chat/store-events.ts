@@ -8,10 +8,11 @@ import { deckFilesChanged } from "../slides/events";
 import { useWorkspace } from "../workspace/store";
 import type { ChatEvent } from "./types";
 import type { Outcome } from "./unread";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** Notes and boards a tool wrote, so lists and open pages show them. */
 export function touched(paths: string[]): void {
-  const notes = paths.filter((p) => p.endsWith(".md"));
+  const notes = paths.filter((p) => isPagePath(p));
   if (notes.length > 0) void useWorkspace.getState().filesChanged(notes);
   boardFilesChanged(paths);
   // An open deck takes in what a tool changed in it, and so does an open diagram.

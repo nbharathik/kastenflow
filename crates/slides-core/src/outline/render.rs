@@ -1,6 +1,7 @@
 //! A deck as a Markdown outline: the deck's title, then for every slide a
 //! heading, a block for each thing on it, and its notes.
 
+use super::things;
 use crate::markdown::{self, escape_inline, fence_closes, fence_open, to_markdown};
 use crate::model::{Deck, Element, Paragraph, Slide, TableEl, Text};
 
@@ -35,16 +36,7 @@ fn section(deck: &Deck, slide: &Slide) -> String {
         if Some(i) == title_at {
             continue;
         }
-        match element {
-            Element::Text(t) => blocks.extend(text_block(&t.text)),
-            Element::Image(image) if !image.src.is_empty() => {
-                let alt = image.base.alt.as_deref().unwrap_or_default();
-                blocks.push(markdown::image_markdown(alt, &image.src));
-            }
-            Element::Image(_) => {}
-            Element::Table(t) => blocks.extend(table_block(t)),
-            _ => others += 1,
-        }
+        others += add(element, &mut blocks);
     }
     if others > 0 {
         let s = if others == 1 { "" } else { "s" };
@@ -60,6 +52,25 @@ fn section(deck: &Deck, slide: &Slide) -> String {
         out.push('\n');
     }
     out
+}
+
+/// Adds what an element says to the blocks, and answers how many things there have nothing to say.
+fn add(element: &Element, blocks: &mut Vec<String>) -> usize {
+    match element {
+        Element::Text(t) => blocks.extend(text_block(&t.text)),
+        Element::Image(image) if !image.src.is_empty() => {
+            let alt = image.base.alt.as_deref().unwrap_or_default();
+            blocks.push(markdown::image_markdown(alt, &image.src));
+        }
+        Element::Image(_) => {}
+        Element::Table(t) => blocks.extend(table_block(t)),
+        Element::Group(g) => return g.children.iter().map(|child| add(child, blocks)).sum(),
+        other => match things::block_of(other) {
+            Some(block) => blocks.push(block),
+            None => return 1,
+        },
+    }
+    0
 }
 
 /// The comment after a slide's title: its layout, unless it is the usual
@@ -123,7 +134,7 @@ fn title_of(deck: &Deck, slide: &Slide) -> (String, Option<usize>) {
 /// paragraphs, since a heading line here would start a slide. Code or math
 /// that runs over a line break becomes plain text, since a line inside it
 /// could not be told from the structure around it.
-fn text_block(text: &Text) -> Option<String> {
+pub(super) fn text_block(text: &Text) -> Option<String> {
     let paragraphs: Vec<Paragraph> = text
         .paragraphs
         .iter()
@@ -178,14 +189,22 @@ fn keep_notes_marker_unique(md: &str) -> String {
 
 /// A table as a GitHub-style pipe table. Its first row is the header.
 fn table_block(table: &TableEl) -> Option<String> {
-    let width = table.rows.iter().map(|r| r.cells.len()).max()?;
+    let rows = table.rows.iter();
+    pipe_table(
+        rows.map(|r| r.cells.iter().map(|c| cell_text(&c.text)).collect())
+            .collect(),
+    )
+}
+
+/// Rows of cells that are Markdown already, the first of them the header.
+pub(super) fn pipe_table(rows: Vec<Vec<String>>) -> Option<String> {
+    let width = rows.iter().map(Vec::len).max()?;
     if width == 0 {
         return None;
     }
     let line = |cells: Vec<String>| format!("| {} |", cells.join(" | "));
     let mut lines: Vec<String> = Vec::new();
-    for (k, row) in table.rows.iter().enumerate() {
-        let mut cells: Vec<String> = row.cells.iter().map(|c| cell_text(&c.text)).collect();
+    for (k, mut cells) in rows.into_iter().enumerate() {
         cells.resize(width, String::new());
         lines.push(line(cells));
         if k == 0 {
@@ -196,7 +215,7 @@ fn table_block(table: &TableEl) -> Option<String> {
 }
 
 /// A table cell on one line, its pipes escaped.
-fn cell_text(text: &Text) -> String {
+pub(super) fn cell_text(text: &Text) -> String {
     let lines: Vec<String> = text
         .paragraphs
         .iter()

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Supply and demand</title>
+<desc>Two lines cross where the amount people want to buy is the amount others want to sell. Dragging the demand line moves the price and the amount.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Supply and demand",
+  "description": "Two lines cross where the amount people want to buy is the amount others want to sell. Dragging the demand line moves the price and the amount.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 0
+    }
+  ],
+  "still": {
+    "of": "5d03d269cb5f0974",
+    "step": 0,
+    "time": 0
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Drag the demand line to the left or right");
+const graph = axes({ x: [0, 100], y: [0, 100], w: 560, h: 340, at: [360, 290], labels: ["amount", "price"], ticks: 0 });
+const shift = value(0);
+const demand = graph.plot((x) => 85 + shift.value - 0.75 * x, { color: "accent", thickness: 5 });
+graph.plot((x) => 15 + 0.65 * x, { color: "accent2", thickness: 5, name: "Supply" });
+// Where the two lines meet.
+const meet = () => {
+  const amount = (70 + shift.value) / 1.4;
+  return [amount, 15 + 0.65 * amount];
+};
+const point = graph.dot(meet, { r: 9, color: "text" });
+graph.mark({ x: () => meet()[0] });
+graph.mark({ y: () => meet()[1] });
+text("Supply", { x: 682, y: 188, size: 20, color: "accent2", weight: 600 });
+const name = text("Demand", { size: 20, color: "accent", weight: 600 });
+const says = text("", { x: 820, y: 300, size: 24, align: "center" });
+always(() => {
+  const [amount, price] = meet();
+  name.moveTo(graph.X(16), graph.Y(85 + shift.value - 12) - 34);
+  says.text = `Price: ${price.toFixed(0)}\nAmount: ${amount.toFixed(0)}`;
+});
+drag(demand, (x, y) => {
+  const [amount, price] = graph.valueAt(x, y);
+  shift.value = clamp(price - 85 + 0.75 * amount, -25, 25);
+}, { name: "Demand" });
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="644.05" x="-322.03" y="12.07">Drag the demand line to the left or right</tspan></text></g><path d="M80 460L652 460" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M641.73 455.04L652 460L641.73 464.96" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M80 460L80 108" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M75.04 118.27L80 108L84.96 118.27" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><g transform="translate(648 444)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="64.34" x="-64.34" y="6.39">amount</tspan></text></g><g transform="translate(94 114)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="43.42" x="0" y="6.39">price</tspan></text></g><path d="M80 171L84.67 173.13L89.33 175.25L94 177.38L98.67 179.5L103.33 181.63L108 183.75L112.67 185.88L117.33 188L122 190.13L126.67 192.25L131.33 194.38L136 196.5L140.67 198.63L145.33 200.75L150 202.88L154.67 205L159.33 207.13L164 209.25L168.67 211.38L173.33 213.5L178 215.63L182.67 217.75L187.33 219.87L192 222L196.67 224.13L201.33 226.25L206 228.38L210.67 230.5L215.33 232.63L220 234.75L224.67 236.88L229.33 239L234 241.12L238.67 243.25L243.33 245.38L248 247.5L252.67 249.63L257.33 251.75L262 253.88L266.67 256L271.33 258.13L276 260.25L280.67 262.38L285.33 264.5L290 266.63L294.67 268.75L299.33 270.88L304 273L308.67 275.13L313.33 277.25L318 279.38L322.67 281.5L327.33 283.63L332 285.75L336.67 287.88L341.33 290L346 292.13L350.67 294.25L355.33 296.38L360 298.5L364.67 300.63L369.33 302.75L374 304.88L378.67 307L383.33 309.13L388 311.25L392.67 313.38L397.33 315.5L402 317.63L406.67 319.75L411.33 321.88L416 324L420.67 326.13L425.33 328.25L430 330.38L434.67 332.5L439.33 334.63L444 336.75L448.67 338.88L453.33 341L458 343.13L462.67 345.25L467.33 347.38L472 349.5L476.67 351.63L481.33 353.75L486 355.88L490.67 358L495.33 360.13L500 362.25L504.67 364.38L509.33 366.5L514 368.63L518.67 370.75L523.33 372.88L528 375L532.67 377.13L537.33 379.25L542 381.38L546.67 383.5L551.33 385.63L556 387.75L560.67 389.88L565.33 392L570 394.13L574.67 396.25L579.33 398.38L584 400.5L588.67 402.63L593.33 404.75L598 406.88L602.67 409L607.33 411.13L612 413.25L616.67 415.38L621.33 417.5L626 419.63L630.67 421.75L635.33 423.88L640 426" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/><path d="M80 409L84.67 407.16L89.33 405.32L94 403.48L98.67 401.63L103.33 399.79L108 397.95L112.67 396.11L117.33 394.27L122 392.43L126.67 390.58L131.33 388.74L136 386.9L140.67 385.06L145.33 383.22L150 381.38L154.67 379.53L159.33 377.69L164 375.85L168.67 374.01L173.33 372.17L178 370.33L182.67 368.48L187.33 366.64L192 364.8L196.67 362.96L201.33 361.12L206 359.28L210.67 357.43L215.33 355.59L220 353.75L224.67 351.91L229.33 350.07L234 348.23L238.67 346.38L243.33 344.54L248 342.7L252.67 340.86L257.33 339.02L262 337.18L266.67 335.33L271.33 333.49L276 331.65L280.67 329.81L285.33 327.97L290 326.13L294.67 324.28L299.33 322.44L304 320.6L308.67 318.76L313.33 316.92L318 315.08L322.67 313.23L327.33 311.39L332 309.55L336.67 307.71L341.33 305.87L346 304.02L350.67 302.18L355.33 300.34L360 298.5L364.67 296.66L369.33 294.82L374 292.98L378.67 291.13L383.33 289.29L388 287.45L392.67 285.61L397.33 283.77L402 281.92L406.67 280.08L411.33 278.24L416 276.4L420.67 274.56L425.33 272.72L430 270.88L434.67 269.03L439.33 267.19L444 265.35L448.67 263.51L453.33 261.67L458 259.83L462.67 257.98L467.33 256.14L472 254.3L476.67 252.46L481.33 250.62L486 248.78L490.67 246.93L495.33 245.09L500 243.25L504.67 241.41L509.33 239.57L514 237.73L518.67 235.88L523.33 234.04L528 232.2L532.67 230.36L537.33 228.52L542 226.68L546.67 224.83L551.33 222.99L556 221.15L560.67 219.31L565.33 217.47L570 215.63L574.67 213.78L579.33 211.94L584 210.1L588.67 208.26L593.33 206.42L598 204.58L602.67 202.73L607.33 200.89L612 199.05L616.67 197.21L621.33 195.37L626 193.53L630.67 191.68L635.33 189.84L640 188" fill="none" stroke="#c2500a" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/><g transform="translate(360 298.5)"><path d="M-9 0A9 9 0 1 1 9 0A9 9 0 1 1 -9 0Z" fill="#31302e" stroke="none"/></g><path d="M360 460L360 120" fill="none" stroke="#64615c" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M80 298.5L640 298.5" fill="none" stroke="#64615c" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><g transform="translate(682 188)"><text fill="#c2500a" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="67.38" x="-33.69" y="7.1">Supply</tspan></text></g><g transform="translate(169.6 177.8)"><text fill="#0075de" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="80.48" x="-40.24" y="7.1">Demand</tspan></text></g><g transform="translate(820 300)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="24" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="102.76" x="-51.38" y="-7.32">Price: 48</tspan><tspan lengthAdjust="spacingAndGlyphs" textLength="132.38" x="-66.19" y="24.36">Amount: 50</tspan></text></g>
+</svg>

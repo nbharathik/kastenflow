@@ -71,7 +71,7 @@ fn a_crop_of_its_own_comes_before_covering() {
         bottom: 0.0,
         extra: Extra::new(),
     });
-    let out = run(el);
+    let out = run_cropped(Element::Image(el), false, false);
     assert!(
         out.xml
             .contains(r#"<a:srcRect l="10000" t="0" r="10000" b="0"/><a:stretch>"#),

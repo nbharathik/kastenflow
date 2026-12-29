@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("../../../backup/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../backup/api")>()), canBackUp: () => true }));
 vi.mock("./SafetyRows", () => ({ SafetyRows: () => null }));
+vi.mock("../../../backup/SyncCard", () => ({ SyncCard: () => null }));
 vi.mock("../VaultSafety", () => ({ VaultSafety: () => null }));
 
 import { WHEN } from "../../../backup/schedule";

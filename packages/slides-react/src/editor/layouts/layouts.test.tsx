@@ -2,6 +2,7 @@
 
 import { DeckEngine } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SlideView } from "../../render/index.ts";
@@ -104,7 +105,7 @@ describe("the layouts of a deck in the New slide menu", () => {
     const { picker, session } = await menu();
     const option = within(picker).getByRole("option", { name: "Poster" });
     expect(option.textContent).toContain("Yours");
-    expect(within(picker).getByRole("option", { name: "Title + body" }).textContent).not.toContain("Yours");
+    expect(within(picker).getByRole("option", { name: "Text" }).textContent).not.toContain("Yours");
     expect(picker.querySelectorAll(".ks-lt .ks-slide")).toHaveLength(session.deck.theme.layouts.length);
     const thumb = option.querySelector(".ks-lt");
     expect(thumb?.querySelectorAll("[data-master]").length, "the stripe of the layout").toBeGreaterThan(0);
@@ -238,11 +239,11 @@ describe("the layout designer", () => {
 
   it("opens the layout on the editor's own canvas, its slots as boxes with what they ask for", async () => {
     const { root } = await designer();
-    expect(root.getAttribute("aria-label")).toBe("Edit layout Title + body");
+    expect(root.getAttribute("aria-label")).toBe("Edit layout Text");
     expect(root.textContent).toContain("1 slide follows it");
     expect(root.querySelector(".ks-slide")).toBeTruthy();
     expect(within(root).getByRole("button", { name: "Add slot" })).toBeTruthy();
-    expect(root.textContent).toContain("Click to add title");
+    expect(root.textContent).toContain("Click to add the one thing this slide says");
   });
 
   it("changes the layout and every slide that follows it when it is done, in one step, and leaves the words alone", async () => {
@@ -250,7 +251,7 @@ describe("the layout designer", () => {
     const before = session.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders.length;
     const revision = session.state.revision;
     fireEvent.click(within(root).getByRole("button", { name: "Add slot" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Picture/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Picture./ }));
     fireEvent.click(within(root).getByRole("button", { name: "Done" }));
     const layout = session.deck.theme.layouts.find((l) => l.name === "title-body")!;
     expect(layout.placeholders).toHaveLength(before + 1);
@@ -298,6 +299,34 @@ describe("the layout designer", () => {
     fireEvent.click(within(root).getByRole("checkbox", { name: "Hide the theme's graphics" }));
     fireEvent.click(within(root).getByRole("button", { name: "Done" }));
     expect(session.deck.theme.layouts.find((l) => l.name === "title-body")?.hideMaster).toBe(true);
+  });
+
+  it("keeps what was drawn on the layout while the tab is hidden", async () => {
+    const kit = await mountDialogs({ blank: false, prepare: (engine) => void engine.apply("add_slide", { layout: "title-body", content: { title: "Findings", body: "- one" } }) });
+    kit.view.unmount();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Dialogs session={kit.session} ui={kit.ui} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    act(() => kit.ui.openLayoutDesign("title-body"));
+    const root = await screen.findByTestId("layout-designer", {}, { timeout: 60_000 });
+    const slots = () => screen.getByTestId("layout-designer").querySelectorAll(".ks-slide [data-placeholder]").length;
+    const before = slots();
+    fireEvent.click(within(root).getByRole("button", { name: "Add slot" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Picture./ }));
+    expect(slots()).toBe(before + 1);
+
+    view.rerender(tab("hidden"));
+    await act(async () => {});
+    view.rerender(tab("visible"));
+    await act(async () => {});
+
+    expect(slots()).toBe(before + 1);
+    fireEvent.click(within(screen.getByTestId("layout-designer")).getByRole("button", { name: "Done" }));
+    expect(kit.session.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders.at(-1)).toMatchObject({ kind: "image" });
+    expect(kit.errors).toEqual([]);
   });
 });
 
@@ -368,8 +397,8 @@ describe("where the layouts and templates are in the menus", () => {
     const kit = await poster();
     const menu = (id: string) => labelsOf(barMenus(kit).find((m) => m.id === id)!.items());
     expect(menu("slide")).toEqual(expect.arrayContaining(["Save slide as layout…", "Edit this layout…", "Reset slide to layout", "Manage layouts…"]));
-    expect(menu("file")).toEqual(expect.arrayContaining(["Save as template…", "Apply a template…"]));
-    expect(menu("view")).toContain("My default layout");
+    expect(menu("file")).toEqual(expect.arrayContaining(["Save as template…", "Look like another deck…"]));
+    expect(menu("slide")).toContain("My default layout");
   });
 });
 

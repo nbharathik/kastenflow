@@ -32,14 +32,14 @@ describe("the Insert menu", () => {
     return [...open.querySelectorAll(":scope > button > .ks-menu-label")].map((r) => r.firstChild?.textContent);
   };
 
-  it("lists the twelve composites under their groups, and then the gallery", async () => {
+  it("lists the composites and ready-made parts under their groups, and then the gallery", async () => {
     await setup();
     click(bar("Insert"));
-    expect(rowNames().at(-2)).toMatch(/^Insert gallery/);
+    expect(rowNames().at(-3)).toMatch(/^Insert gallery/);
     expect(row(/^Insert gallery/).textContent).toMatch(/Ctrl\+\/|⌘\//);
     expect(itemsOf(/^Text & content/)).toEqual(["Text box", "Formula", "Code block", "Citation…", "Emoji…"]);
     // A web page is also last under Media, besides under Pages & links.
-    expect(itemsOf(/^Media/)).toEqual(["Image from computer…", "Image from the gallery…", "Audio…", "Video…", "Icon…", "Web page…"]);
+    expect(itemsOf(/^Media/)).toEqual(["Image from computer…", "Image from the gallery…", "Animation…", "Audio…", "Video…", "Icon…", "Web page…"]);
     expect(itemsOf(/^Data/)).toEqual(["Table…", "Chart", "Line chart", "Pie chart", "Token probabilities"]);
     // A page of the vault only where the host has pages.
     expect(itemsOf(/^Pages & links/)).toEqual(["Web page…", "Insert link…", "QR code"]);
@@ -49,13 +49,14 @@ describe("the Insert menu", () => {
       "Step label",
       "Timer",
       "Mermaid diagram…",
-      "Agenda block",
-      "Quote block",
-      "Key number block",
-      "Timeline block",
-      "Team block",
-      "Comparison block",
-      "2 × 2 grid block",
+      "Agenda",
+      "Timeline",
+      "Numbered steps",
+      "Comparison",
+      "2 by 2",
+      "Team",
+      "Quote",
+      "Key number",
     ]);
   });
 

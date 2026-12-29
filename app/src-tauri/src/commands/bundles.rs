@@ -22,13 +22,22 @@ pub fn plan_export(state: State<'_, OpenVault>, project: String) -> Result<Bundl
 }
 
 /// Writes the project's bundle into `dest`, a new or empty folder outside the vault.
+/// The project's files that no page links to go along unless `unlinked` is false.
 #[tauri::command(async)]
 pub fn export_project(
     state: State<'_, OpenVault>,
     project: String,
     dest: String,
+    unlinked: Option<bool>,
 ) -> Result<BundleExported, String> {
-    state.run(|k| k.export_project(&project, &folder(&dest), Instant::now()))
+    state.run(|k| {
+        k.export_project_with(
+            &project,
+            &folder(&dest),
+            unlinked.unwrap_or(true),
+            Instant::now(),
+        )
+    })
 }
 
 #[cfg(test)]

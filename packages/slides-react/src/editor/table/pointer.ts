@@ -1,9 +1,10 @@
 // What a press, a drag and a double click do on the cells of a table. The canvas controller only hands the pointer here; the places are
-// found from the table as it is drawn (`layoutTable`, in the table's own units) and the cells picked go through the session.
+// found from the table as it is drawn (`drawnTable`, in the table's own units) and the cells picked go through the session.
 
 import type { Element } from "@kasten-slides/wasm";
 
-import { type Place, layoutTable, placeAt } from "../../render/table-layout.ts";
+import { drawnTable } from "../../render/table-fit.ts";
+import { type Place, placeAt } from "../../render/table-layout.ts";
 import type { EditorSession } from "../session/session.ts";
 import { type CellSelection, selectionAt } from "./cells.ts";
 
@@ -37,7 +38,7 @@ export function placeUnder(session: EditorSession, id: string, point: Point, cla
   const dy = point.y - cy;
   const x = cx + dx * Math.cos(-turn) - dy * Math.sin(-turn) - box.x;
   const y = cy + dx * Math.sin(-turn) + dy * Math.cos(-turn) - box.y;
-  return placeAt(layoutTable(table, box.w, box.h), x, y, clamp);
+  return placeAt(drawnTable(session.deck.theme, table, box.w, box.h), x, y, clamp);
 }
 
 /** Whether the cells of table `id` can be picked and written in: it is a table, and it is not locked. */

@@ -3,7 +3,7 @@
 import type { TextSize } from "../prefs";
 
 /** Page text in pixels at the usual 16px root. */
-export const TEXT_PX: Record<TextSize, number> = { small: 14, normal: 16, large: 18, xl: 20 };
+export const TEXT_PX: Record<TextSize, number> = { small: 13, normal: 15, large: 17, xl: 19 };
 
 /** `--page-font-size` for a size. It is in rem, as the type scale is, so it
  * follows the root rather than a fixed pixel. */

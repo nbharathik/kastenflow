@@ -28,6 +28,11 @@ impl From<slides_core::Error> for Failure {
     }
 }
 
+/// A number of things in words: `1 slide`, `2 slides`.
+pub fn count(n: usize, thing: &str) -> String {
+    format!("{n} {thing}{}", if n == 1 { "" } else { "s" })
+}
+
 fn word<'a>(args: &'a Args, at: usize, what: &str) -> Result<&'a str, Failure> {
     args.positional
         .get(at)
@@ -78,10 +83,10 @@ fn new(args: &Args) -> Result<(), Failure> {
 fn info(args: &Args) -> Result<(), Failure> {
     let deck = deckfile::read(Path::new(word(args, 1, "a deck file")?))?;
     println!(
-        "{} ({} theme, {} slides)",
+        "{} ({} theme, {})",
         deck.title,
         deck.theme.name,
-        deck.slides.len()
+        count(deck.slides.len(), "slide")
     );
     for (i, slide) in deck.slides.iter().enumerate() {
         let title = slide
@@ -176,7 +181,7 @@ fn apply(args: &Args) -> Result<(), Failure> {
 
 fn validate(args: &Args) -> Result<(), Failure> {
     let deck = deckfile::read(Path::new(word(args, 1, "a deck file")?))?;
-    println!("ok: {} slides", deck.slides.len());
+    println!("ok: {}", count(deck.slides.len(), "slide"));
     Ok(())
 }
 

@@ -24,5 +24,16 @@ export function selectionChip(snapshot: SelectionSnapshot, kept: boolean): Chip 
   };
 }
 
+/** The chip for the block of the page with the cursor, while nothing is selected. It goes to the model as a passage of the page, like a selection. */
+export function blockChip({ source, text, heading }: SelectionSnapshot): Chip {
+  return {
+    kind: "selection",
+    label: `Block · “${firstWords(text)}”`,
+    ref: [],
+    origin: "auto",
+    selection: { source, text: text.trim(), ...(heading ? { heading } : {}), pinned: false },
+  };
+}
+
 /** The most snippets one chat keeps with "Add to chat". */
 export const MAX_KEPT = 5;

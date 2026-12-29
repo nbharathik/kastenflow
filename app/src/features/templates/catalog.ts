@@ -34,7 +34,7 @@ const KNOWN: Record<string, Known> = {
   "course-notes": { label: "Course notes", category: "Knowledge", description: "Modules to tick off, notes by module, exercises and questions." },
   "podcast-notes": { label: "Podcast or video", category: "Knowledge", description: "Notes with timestamps and ideas to follow up." },
   "article-notes": { label: "Article notes", category: "Knowledge", description: "The argument, its evidence and where you agree." },
-  card: { label: "Card", category: "Basics", description: "A small note for one idea, for boards and the inbox." },
+  card: { label: "Card", category: "Basics", description: "A short note for one idea, for boards and the Inbox." },
   project: { label: "Project", category: "Basics", description: "Goals, milestones, tasks and links for a new project." },
   meeting: { label: "Meeting notes", category: "Work", description: "Agenda, notes, decisions and action items." },
   "one-on-one": { label: "1:1", category: "Work", description: "A running agenda for one-to-one meetings, with growth and follow-ups." },
@@ -92,6 +92,9 @@ export interface TemplateInfo {
 
 const sentence = (label: string) => (label.charAt(0).toUpperCase() + label.slice(1)).replace(/[-_]/g, " ");
 
+/** What a template is called where it is chosen: its name in the gallery, else its file's name in words. */
+export const templateLabel = (name: string): string => KNOWN[name]?.label ?? sentence(name.split("/").pop()!);
+
 /** Every template the vault has, in gallery order. */
 export function catalog(notes: readonly NoteMeta[]): TemplateInfo[] {
   const out = templates(notes)
@@ -101,7 +104,7 @@ export function catalog(notes: readonly NoteMeta[]): TemplateInfo[] {
       const known = KNOWN[name];
       return {
         name,
-        label: known?.label ?? sentence(name),
+        label: templateLabel(name),
         icon: note.icon ? iconOf(note) : templateIcon(name),
         category: known?.category ?? "Your templates",
         description: known?.description ?? (note.excerpt || "A template of your own."),
@@ -119,4 +122,11 @@ export function filterCatalog(list: TemplateInfo[], query: string): TemplateInfo
   const q = query.trim().toLowerCase();
   if (!q) return list;
   return list.filter((t) => `${t.label} ${t.description} ${t.category} ${t.name}`.toLowerCase().includes(q));
+}
+
+/** The one Enter takes: a template called what was typed goes before one that only mentions it. */
+export function bestMatch(shown: readonly TemplateInfo[], query: string): TemplateInfo | undefined {
+  const q = query.trim().toLowerCase();
+  const named = (test: (label: string) => boolean) => (q ? shown.find((t) => test(t.label.toLowerCase())) : undefined);
+  return named((l) => l === q) ?? named((l) => l.startsWith(q)) ?? named((l) => l.includes(q)) ?? shown[0];
 }

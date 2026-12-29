@@ -4,22 +4,29 @@
 use super::Kasten;
 use crate::error::Result;
 use crate::history::CommitInfo;
-use crate::index::TaskRow;
+use crate::index::{NoteFilter, TaskFilter, TaskRow};
 use crate::note::{NoteFile, NoteMeta};
 use crate::search::{Backlink, DayMention, Hit};
 
 impl Kasten {
     /// Notes about what the note at `path` is about, the most alike first.
     pub fn related(&self, path: &str, limit: usize) -> Result<Vec<crate::index::Related>> {
-        self.index().related(path, limit)
+        self.with_index(|index| index.related(path, limit))
     }
 
-    /// Every note, from the index. AI actions are not among them: they are
-    /// not notes to open or link, and `ai_actions` lists them.
+    /// Every note, from the index. AI actions and automations are not among
+    /// them: they are not notes to open or link, and `ai_actions` and
+    /// `automations` list them.
     pub fn list(&self) -> Result<Vec<NoteMeta>> {
-        let mut notes = self.index().notes()?;
-        notes.retain(|note| note.kind != crate::note::AI_ACTION);
+        let mut notes = self.with_index(|index| index.notes())?;
+        notes.retain(|note| !crate::note::is_run(&note.kind));
         Ok(notes)
+    }
+
+    /// The notes `filter` asks for, found in the index: `list` narrowed
+    /// without every note being read. Templates are not among them.
+    pub fn notes_like(&self, filter: &NoteFilter) -> Result<Vec<NoteMeta>> {
+        self.with_index(|index| index.notes_like(filter))
     }
 
     /// The notes at `paths` that exist, in the order asked: what the app
@@ -29,7 +36,7 @@ impl Kasten {
         let mut out = Vec::with_capacity(paths.len());
         for path in paths {
             if let Some(meta) = index.note(path)?
-                && meta.kind != crate::note::AI_ACTION
+                && !crate::note::is_run(&meta.kind)
             {
                 out.push(meta);
             }
@@ -44,46 +51,41 @@ impl Kasten {
         Ok(note)
     }
 
+    /// The notes that fit `query`, the best first, for agents and commands:
+    /// forgiving as the search box is (engine/finding.rs).
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut hits = self.index().search(query, limit)?;
-        // With the LaTeX plugin on, the words of documents' .tex files are found too,
-        // after the notes. A document that cannot be read only goes unfound.
-        if hits.len() < limit && self.config().plugin_enabled("latex") {
-            let more = self
-                .latex_hits(query, limit - hits.len())
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        // The words a smart page's index.html shows lead to the page, after the rest.
-        if hits.len() < limit {
-            let seen: std::collections::HashSet<String> =
-                hits.iter().map(|hit| hit.path.clone()).collect();
-            let more = self
-                .smart_hits(query, limit - hits.len(), &seen)
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        Ok(hits)
+        let (found, _) = self.find(&crate::index::Asked {
+            query,
+            limit,
+            recent: &[],
+            typing: false,
+        })?;
+        Ok(crate::index::hits(found))
     }
 
     /// Notes whose links go to the note at `path`.
     pub fn backlinks(&self, path: &str) -> Result<Vec<Backlink>> {
-        self.index().backlinks(path)
+        self.with_index(|index| index.backlinks(path))
     }
 
     /// Notes naming `title` without linking it.
     pub fn mentions(&self, title: &str, path: &str) -> Result<Vec<Backlink>> {
-        self.index().mentions(title, path)
+        self.with_index(|index| index.mentions(title, path))
     }
 
     /// Notes that link each day from `from` to `to`, outside to-dos: the
     /// calendar's mentions.
     pub fn day_mentions(&self, from: &str, to: &str) -> Result<Vec<DayMention>> {
-        self.index().day_mentions(from, to)
+        self.with_index(|index| index.day_mentions(from, to))
     }
 
     pub fn tasks(&self) -> Result<Vec<TaskRow>> {
-        self.index().tasks()
+        self.with_index(|index| index.tasks())
+    }
+
+    /// The to-dos `filter` asks for, each with the id of its note.
+    pub fn tasks_like(&self, filter: &TaskFilter) -> Result<Vec<(Option<String>, TaskRow)>> {
+        self.with_index(|index| index.tasks_like(filter))
     }
 
     /// The path of the note titled `title`, if any.
@@ -104,7 +106,14 @@ impl Kasten {
     /// Commits, newest first; with a path, those that changed that note.
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         match self.history.get() {
-            Some(history) => history.log(path, limit),
+            Some(history) => {
+                if path.is_some_and(crate::veil::scope::hidden) {
+                    return Ok(Vec::new());
+                }
+                let mut commits = history.log(path, limit)?;
+                self.sift_commits(&mut commits);
+                Ok(commits)
+            }
             None => Ok(Vec::new()),
         }
     }
@@ -115,6 +124,9 @@ impl Kasten {
     /// still made by the agent). None when there is no history, or the path
     /// was never there.
     pub fn first_commit(&self, path: &str) -> Result<Option<CommitInfo>> {
+        if crate::veil::scope::hidden(path) {
+            return Ok(None);
+        }
         let Some(history) = self.history.get() else {
             return Ok(None);
         };
@@ -135,10 +147,18 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit.
+    /// A file's text at a commit; a deck's or a page's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
-            Some(history) => history.file_at(rev, path),
+            Some(_) if crate::veil::scope::hidden(path) => Ok(None),
+            Some(history) => {
+                let then = history.path_then(rev, path)?;
+                // What it was while it stood where an AI may not look stays there.
+                if crate::veil::scope::hidden(&then) {
+                    return Ok(None);
+                }
+                history.file_at(rev, &then)
+            }
             None => Ok(None),
         }
     }
@@ -158,6 +178,6 @@ impl Kasten {
 
     /// Rebuilds the index from the files.
     pub fn reindex(&self) -> Result<usize> {
-        self.index().rebuild(&self.vault)
+        self.with_index(|index| index.rebuild(&self.vault))
     }
 }

@@ -1,9 +1,13 @@
 // What a double click on the slide does, by what is under the pointer.
 
+import { isAnimation } from "../../animation/use.ts";
 import { cropMode } from "../aids/crop-mode.ts";
+import { sheetOf } from "../chart-sheet/state.ts";
+import { playInPlace } from "../animation/play/start.ts";
 import { croppable } from "../commands/crop.ts";
 import { isCompositeType } from "../composite-kinds.ts";
 import { requestFieldFocus } from "../field-focus.ts";
+import { choosePicture } from "../gallery/choose.ts";
 import type { EditorSession } from "../session/session.ts";
 import { editCellAt } from "../table/pointer.ts";
 import type { EditorUi } from "../ui-state.ts";
@@ -18,7 +22,7 @@ interface Where {
 
 /**
  * A double click on an element with words in it opens its text for editing; on a table, the cell under the pointer; on a group, the group
- * and what is under the pointer; on a composite, its format options, with the caret in the field for what it is made of (the code, the formula ...).
+ * and what is under the pointer; on a chart, its numbers beside it; on another composite, its format options, with the caret in the field for what it is made of (the code, the formula ...).
  */
 export function doubleClickAt(session: EditorSession, ui: EditorUi, zoom: number, p: Where): void {
   if (session.state.tool !== "select") return;
@@ -34,10 +38,18 @@ export function doubleClickAt(session: EditorSession, ui: EditorUi, zoom: number
     session.enterGroup(id, child ?? undefined);
     return;
   }
-  // A double click on a picture crops it.
+  if (choosePicture(session, ui, id)) return;
+  // A double click on an animation plays it where it stands; on any other picture it crops.
+  if (isAnimation(element) && session.host.animations) return void playInPlace(session, element);
   if (element?.type === "image") {
     session.select([id]);
     cropMode.set(croppable(session.state));
+    return;
+  }
+  // The numbers of a chart open beside it.
+  if (element?.type === "chart" && !element.locked) {
+    session.select([id]);
+    sheetOf(session).open(id);
     return;
   }
   if (element && !element.locked && isCompositeType(element.type)) {

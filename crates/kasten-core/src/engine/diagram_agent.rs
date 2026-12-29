@@ -10,6 +10,7 @@
 use serde_json::{Value, json};
 
 use super::Kasten;
+use super::agent_removed::percent;
 use super::review::Preview;
 use crate::agent::{AgentOp, Session, Target};
 use crate::diagrams::{self, DiagramSaved, removed_cells, title_of};
@@ -20,8 +21,14 @@ use crate::note::content_hash;
 use crate::policy::OpClass;
 use crate::time::Instant;
 
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
+/// The share of a diagram's elements that a change from `old` to `new` takes out.
+fn cells_share(old: &str, new: &str) -> f64 {
+    let (gone, total) = removed_cells(old, new);
+    if total == 0 {
+        0.0
+    } else {
+        gone as f64 / total as f64
+    }
 }
 
 fn some(xml: &str) -> Option<&str> {
@@ -71,23 +78,33 @@ impl Kasten {
             AgentOp::EditDiagram { .. } => soft(self.diagram_edit_review_reason(session, op, now)?),
             AgentOp::UpdateDiagram { path, xml, .. } if !self.trusted(&session.id, now) => {
                 let current = diagrams::read_diagram(&self.vault, path)?;
-                let (gone, total) = removed_cells(&current.xml, xml);
-                let limit = self.config().guardrails.max_removed_fraction;
-                let removed = if total == 0 {
-                    0.0
-                } else {
-                    gone as f64 / total as f64
-                };
-                soft((removed > limit).then(|| {
-                    format!(
-                        "Takes {gone} of the diagram's {total} elements out ({}; the limit is {})",
-                        percent(removed),
-                        percent(limit)
-                    )
-                }))
+                soft(self.takes_too_many_cells(session, path, (&current.xml, xml), now)?)
             }
             _ => OpClass::Ordinary,
         })
+    }
+
+    /// Why making the second of `texts` of a diagram that holds the first must
+    /// wait: it takes more of the elements out than an agent may, by itself or
+    /// with what was taken out lately.
+    pub(super) fn takes_too_many_cells(
+        &self,
+        session: &Session,
+        path: &str,
+        texts: (&str, &str),
+        now: Instant,
+    ) -> Result<Option<String>> {
+        let alone = cells_share(texts.0, texts.1);
+        let over = self.removes_too_much(session, path, texts, alone, cells_share, now)?;
+        let (gone, total) = removed_cells(texts.0, texts.1);
+        Ok(over.map(|over| {
+            let (share, limit) = (percent(over.share), percent(over.limit));
+            if over.together {
+                format!("With what was taken out in the last 10 minutes, this takes {share} of the diagram's elements out (the limit is {limit})")
+            } else {
+                format!("Takes {gone} of the diagram's {total} elements out ({share}; the limit is {limit})")
+            }
+        }))
     }
 
     /// What a reviewer sees of a diagram op: the diagram, its source before

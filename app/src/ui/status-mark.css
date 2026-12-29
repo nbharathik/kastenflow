@@ -1,0 +1,144 @@
+/* The status marks (StatusMark.tsx). The colour is the mark's own; the tick
+   takes the page's, so it reads on the green in both themes. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-status {
+    display: block;
+    flex-shrink: 0;
+    color: var(--color-faint);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: color var(--motion-base) var(--ease-standard);
+  }
+  .ui-status[data-status="doing"] {
+    color: var(--color-warning);
+  }
+  .ui-status[data-status="done"] {
+    color: var(--color-success);
+  }
+  .ui-status > * {
+    opacity: 0;
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      stroke-dashoffset var(--motion-base) var(--ease-standard);
+  }
+  .ui-status-half,
+  .ui-status-full {
+    fill: currentColor;
+    stroke: none;
+  }
+  .ui-status-dots {
+    stroke-dasharray: 0.1 2.9;
+    stroke-width: 2;
+  }
+  .ui-status-tick {
+    stroke: var(--color-canvas);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .ui-status-cross {
+    stroke-width: 1.6;
+  }
+  .ui-status:not([data-status="someday"]) .ui-status-ring,
+  .ui-status[data-status="someday"] .ui-status-dots,
+  .ui-status[data-status="doing"] .ui-status-half,
+  .ui-status[data-status="done"] .ui-status-full,
+  .ui-status[data-status="done"] .ui-status-tick,
+  .ui-status[data-status="dropped"] .ui-status-cross {
+    opacity: 1;
+  }
+  .ui-status[data-status="done"] .ui-status-tick {
+    stroke-dashoffset: 0;
+  }
+
+  /* As a button it is easier to hit than the mark is large. */
+  .ui-status-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  /* The press shows at once, before the mark has drawn itself anew. */
+  .ui-status-button:active > .ui-status:not([data-status="done"], [data-status="doing"]) {
+    color: var(--color-ink);
+    transition-duration: 0s;
+  }
+  .ui-status-button::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+  .ui-status-button:hover .ui-status:not([data-status="done"], [data-status="doing"]) {
+    color: var(--color-ink);
+  }
+
+  /* A to-do's tick box in a list of things to do: a box to tick for the
+     keyboard and for screen readers, and the same mark as above to look at.
+     (In a page's own text it is a box.) */
+  input.ui-tick {
+    position: relative;
+    display: grid;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    margin: 0;
+    appearance: none;
+    place-items: center;
+    border: 1.6px solid var(--color-faint);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    transition:
+      border-color var(--motion-base) var(--ease-standard),
+      background-color var(--motion-base) var(--ease-standard);
+  }
+  input.ui-tick::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+  }
+  input.ui-tick::after {
+    content: "";
+    width: 7px;
+    height: 4px;
+    border: solid var(--color-canvas);
+    border-width: 0 0 1.6px 1.6px;
+    opacity: 0;
+    rotate: -45deg;
+    translate: 0 -1px;
+  }
+  input.ui-tick:is(:hover, :active):not(:checked) {
+    border-color: var(--color-ink);
+  }
+  input.ui-tick:active:not(:checked) {
+    transition-duration: 0s;
+  }
+  input.ui-tick:checked {
+    border-color: var(--color-success);
+    background: var(--color-success);
+  }
+  input.ui-tick:checked::after {
+    opacity: 1;
+  }
+
+  @media (forced-colors: active) {
+    input.ui-tick {
+      appearance: auto;
+    }
+    input.ui-tick::after {
+      display: none;
+    }
+    .ui-status {
+      color: CanvasText;
+    }
+    .ui-status[data-status="done"] .ui-status-tick {
+      stroke: Canvas;
+    }
+  }
+}

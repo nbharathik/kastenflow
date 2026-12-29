@@ -2,9 +2,11 @@
 //! start one. Each maps to one kasten-core op.
 
 use kasten_core::{
-    AppliedSetup, Instant, NoteFile, ProjectState, ProjectSummary, SavedSetup, SetupGone,
-    SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillsSetup,
+    AppliedSetup, Instant, NoteFile, ProjectContents, ProjectState, ProjectSummary, SavedSetup,
+    SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillChoice, SkillsSetup,
+    StandingInput, StandingSaved, skills::SkillInput,
 };
+use serde::Deserialize;
 use tauri::State;
 
 use super::notes::{HUMAN, OpenVault};
@@ -20,6 +22,18 @@ pub fn set_project_state(
     state.run(|k| k.set_project_state(&HUMAN, &path, &change, Instant::now()))
 }
 
+/// Writes how a project stands, in one sentence, on its page and sets its
+/// health to match, in one commit. `today` is the person's day.
+#[tauri::command(async)]
+pub fn project_standing(
+    state: State<'_, OpenVault>,
+    path: String,
+    standing: StandingInput,
+    today: String,
+) -> Result<StandingSaved, String> {
+    state.run(|k| k.project_standing(&HUMAN, &path, &standing, &today, Instant::now()))
+}
+
 /// Every project with its counts and state. `today` is the person's day.
 #[tauri::command(async)]
 pub fn project_summaries(
@@ -27,6 +41,16 @@ pub fn project_summaries(
     today: String,
 ) -> Result<Vec<ProjectSummary>, String> {
     state.run(|k| k.project_summaries(&today))
+}
+
+/// What goes to the trash with the project whose page is at `path`, counted:
+/// the window says it before anything moves.
+#[tauri::command(async)]
+pub fn project_contents(
+    state: State<'_, OpenVault>,
+    path: String,
+) -> Result<ProjectContents, String> {
+    state.run(|k| k.project_contents(&path))
 }
 
 /// The setups on offer: the built-in ones, then the ones saved from projects.
@@ -87,6 +111,46 @@ pub fn preview_setup(
 #[tauri::command(async)]
 pub fn setup_skills(state: State<'_, OpenVault>) -> Result<SkillsSetup, String> {
     state.run(|k| k.setup_skills(&HUMAN, Instant::now()))
+}
+
+/// A new skill, as the window's form sends it.
+#[derive(Deserialize)]
+pub struct NewSkill {
+    title: String,
+    kind: String,
+    #[serde(default, rename = "for")]
+    for_: Vec<String>,
+    #[serde(default)]
+    when: Option<String>,
+    body: String,
+    #[serde(default)]
+    status: Option<String>,
+}
+
+/// Adds a skill as a new page. The Skills project and its database are made
+/// first when they are missing; a title another skill has is refused.
+#[tauri::command(async)]
+pub fn add_skill(state: State<'_, OpenVault>, input: NewSkill) -> Result<NoteFile, String> {
+    let skill = SkillInput {
+        title: input.title,
+        kind: Some(input.kind),
+        for_: Some(input.for_),
+        body: input.body,
+        status: input.status,
+        example: None,
+        when: input.when,
+    };
+    state.run(|k| k.add_skill(&HUMAN, &skill, Instant::now()))
+}
+
+/// Uses a page as a skill from now on, where it is, in one commit.
+#[tauri::command(async)]
+pub fn use_as_skill(
+    state: State<'_, OpenVault>,
+    path: String,
+    choice: SkillChoice,
+) -> Result<NoteFile, String> {
+    state.run(|k| k.use_as_skill(&HUMAN, &path, &choice, Instant::now()))
 }
 
 /// Adds a setup's files in one commit that undo takes back.

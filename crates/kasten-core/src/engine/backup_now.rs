@@ -3,13 +3,14 @@
 //! rewritten, as it is now. Nothing here forces a push or rewrites history.
 
 use super::Kasten;
+use super::push::words;
 use crate::backup::recovered::LOST;
-use crate::backup::{BackUpNow, BackupNotice, CarryOn, NotBackedUp};
+use crate::backup::{BackUpNow, BackupNotice, CarryOn, NOT_CONFIRMED, NotBackedUp};
 use crate::error::{Error, Result};
 use crate::history::{BEHIND, redacted};
 
 fn reason_for(err: &Error) -> NotBackedUp {
-    let text = err.to_string();
+    let text = words(err);
     if text.contains(BEHIND) {
         NotBackedUp::Behind
     } else if text.contains(LOST) {
@@ -28,9 +29,7 @@ impl Kasten {
         let Some(history) = self.history.get() else {
             return not(NotBackedUp::NoHistory);
         };
-        // A failure here shows up again below if it matters.
-        let _ = self.commit_edits();
-        let _ = self.commit_external();
+        let committed = self.commit_edits().and_then(|_| self.commit_external());
         if self.config().git.remote.is_none() {
             return not(NotBackedUp::NoBackup);
         }
@@ -38,12 +37,27 @@ impl Kasten {
             return not(NotBackedUp::NotConfirmed);
         };
         let lost = self.state().backup.lost_for(&url);
-        let sent = self.unpushed_for(history, &url);
+        let mut sent = self.unpushed_for(history, &url);
+        // Nothing new here is no word on what the backup still holds.
         if sent == 0 && !lost {
-            return BackUpNow::NothingToDo;
+            if let Err(err) = self.check_still_there(history, &url, now) {
+                return not(reason_for(&err));
+            }
+            sent = self.unpushed_for(history, &url);
+        }
+        // What history holds goes even when the newest changes could not be
+        // taken in, but the answer is never that all is well then.
+        let unsaid = committed.err().map(|err| NotBackedUp::Failed {
+            message: format!(
+                "The newest changes could not go into history, so they are not in the backup: {}",
+                words(&err)
+            ),
+        });
+        if sent == 0 && !lost {
+            return unsaid.map_or(BackUpNow::NothingToDo, not);
         }
         match self.push(now) {
-            Ok(()) => BackUpNow::Done { sent },
+            Ok(()) => unsaid.map_or(BackUpNow::Done { sent }, not),
             Err(err) => not(reason_for(&err)),
         }
     }
@@ -68,9 +82,7 @@ impl Kasten {
     pub fn carry_on_with_backup(&self) -> Result<CarryOn> {
         let history = self.history_or_err()?;
         let Some(url) = self.confirmed_remote() else {
-            return Err(Error::Invalid(
-                "The backup is not confirmed on this computer yet".into(),
-            ));
+            return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         if !self.state().backup.lost_for(&url) {
             return Err(Error::Invalid(

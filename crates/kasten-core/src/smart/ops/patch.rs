@@ -8,7 +8,9 @@ use serde_json::Value;
 use crate::smart::{SmartManifest, parse_manifest};
 
 /// The keys of the manifest this version knows.
-const KNOWN: [&str; 6] = ["version", "title", "kit", "queries", "views", "size"];
+const KNOWN: [&str; 7] = [
+    "version", "title", "kit", "queries", "views", "size", "settings",
+];
 
 /// One top-level key of the file: the comment and blank lines in front of it,
 /// then its own line and every line below it that belongs to it.
@@ -93,6 +95,12 @@ fn block_of(key: &str, value: &Value, eol: &str) -> Option<String> {
     } else {
         text.replace('\n', eol)
     })
+}
+
+/// The text of a manifest that says `new`: `existing` with only the changed
+/// keys touched, or written afresh when that cannot be done.
+pub(crate) fn manifest_text_after(existing: &str, new: &SmartManifest) -> Option<String> {
+    patched(existing, new).or_else(|| crate::smart::files::manifest_text(new).ok())
 }
 
 /// `existing` changed to say `new`, touching only the lines of the keys that

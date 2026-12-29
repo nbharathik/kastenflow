@@ -21,12 +21,14 @@ use crate::structure::check_nesting;
 use crate::time::Instant;
 
 /// The properties of a project page that `set_project_state` keeps.
-const STATE_KEYS: [&str; 5] = [
+const STATE_KEYS: [&str; 7] = [
     "status",
     "health",
     "next_action",
     "last_review",
     "review_after",
+    "paused_until",
+    "paused_for",
 ];
 
 fn tag_name(tag: &str) -> &str {
@@ -84,7 +86,13 @@ impl Kasten {
                 Ok(())
             }
             AgentOp::SetProjectState { path, state } => self.check_project_state(path, state),
+            AgentOp::ProjectStanding {
+                path,
+                standing,
+                day,
+            } => self.check_standing(path, standing, day),
             AgentOp::SetTagViews { tag, views } => self.tag_views_refusals(tag_name(tag), views),
+            AgentOp::RenameTag { tag, to } => self.tag_rename_refusals(tag, to),
             AgentOp::UpdateProps { path, props } => state_keys_refused(path, props),
             _ => Ok(()),
         }
@@ -141,14 +149,27 @@ impl Kasten {
             return Err(Error::Invalid(format!("Not a tag name: “{name}”")));
         }
         check_views(name, views)?;
-        if !self
-            .tag_schemas()?
+        let schemas = self.tag_schemas()?;
+        let Some(schema) = schemas
             .iter()
-            .any(|schema| schema.name.eq_ignore_ascii_case(name))
-        {
+            .find(|schema| schema.name.eq_ignore_ascii_case(name))
+        else {
             return Err(Error::Invalid(format!(
                 "There is no schema for the tag “{name}” yet. update_tag_schema makes one, and it waits for review"
             )));
+        };
+        // A board or calendar of a property that is not there would show
+        // another one, or nothing.
+        let known: Vec<&str> = schema.properties.iter().map(|p| p.key.as_str()).collect();
+        // A view that stays as it is may name one that is gone.
+        for view in views.iter().filter(|view| !schema.views.contains(view)) {
+            if let Some((setting, key)) = crate::tags::follow::unknown_name(view, &known) {
+                return Err(Error::Invalid(format!(
+                    "“{}” has “{key}” as its {setting}, which #{name} has no property for. It has: {}",
+                    view["name"].as_str().unwrap_or("A view"),
+                    known.join(", ")
+                )));
+            }
         }
         Ok(())
     }
@@ -184,6 +205,11 @@ impl Kasten {
                     OpClass::Ordinary
                 })
             }
+            // It writes in every note of the tag, however few they are.
+            AgentOp::RenameTag { .. } => Ok(OpClass::Always(
+                "A new name for a tag changes every note that has it, so it always waits for review"
+                    .to_owned(),
+            )),
             AgentOp::SetTagViews { tag, views } if !self.trusted(&session.id, now) => {
                 let name = tag_name(tag);
                 let kept: Vec<String> = views
@@ -270,6 +296,13 @@ impl Kasten {
                 let files = setup.as_deref().map_or(0, |id| file_count(&self.vault, id));
                 (vec![], 1 + files)
             }
+            AgentOp::RenameTag { tag, .. } => {
+                let name = tag_name(tag);
+                let has =
+                    |n: &crate::note::NoteMeta| n.tags.iter().any(|t| t.eq_ignore_ascii_case(name));
+                let notes = self.list()?.into_iter().filter(has);
+                (notes.map(|n| n.path).collect(), 0)
+            }
             other => match other.path() {
                 Some(path) => (vec![path.to_owned()], 0),
                 None => (vec![], 0),
@@ -306,9 +339,18 @@ impl Kasten {
             AgentOp::SetProjectState { path, state } => {
                 note_ref(&self.set_project_state(actor, path, state, now)?)
             }
+            AgentOp::ProjectStanding {
+                path,
+                standing,
+                day,
+            } => note_ref(&self.project_standing(actor, path, standing, day, now)?.note),
             AgentOp::SetTagViews { tag, views } => {
                 let schema = self.set_tag_views(actor, tag, views, now)?;
                 json!({ "path": schema.path, "views": schema.views })
+            }
+            AgentOp::RenameTag { tag, to } => {
+                let done = self.rename_tag(actor, tag, to, now)?;
+                serde_json::to_value(done).map_err(|e| Error::Invalid(e.to_string()))?
             }
             other => {
                 return Err(Error::Invalid(format!(
@@ -369,12 +411,18 @@ impl Kasten {
                     said("next action", &state.next_action),
                     said("reviewed", &state.reviewed),
                     said("review after", &state.review_after),
+                    said("until", &state.paused_until),
+                    said("reason:", &state.paused_for),
                 ]
                 .into_iter()
                 .flatten()
                 .collect();
                 format!("Set “{title}”: {}", parts.join(", "))
             }
+            AgentOp::ProjectStanding { standing, .. } => format!(
+                "Say how “{title}” stands: {}: {}",
+                standing.state, standing.text
+            ),
             AgentOp::SetTagViews { tag, views } => {
                 let names: Vec<&str> = views
                     .iter()
@@ -386,7 +434,51 @@ impl Kasten {
                     names.join(", ")
                 )
             }
+            AgentOp::RenameTag { tag, to } => self.tag_rename_words(tag, to),
             _ => String::new(),
         }
+    }
+
+    /// What a reviewer reads of a tag's new name: how much it touches.
+    fn tag_rename_words(&self, tag: &str, to: &str) -> String {
+        let (from, to) = (tag_name(tag), tag_name(to));
+        let plan = match self.plan_tag_rename(from, to) {
+            Ok(plan) => plan,
+            Err(why) => return format!("Rename #{from} to #{to}. It cannot be done now: {why}"),
+        };
+        let (from, to) = (&plan.from, &plan.to);
+        let mut words = if plan.merging {
+            format!("Merge #{from} into #{to}, which is there already")
+        } else {
+            format!("Rename #{from} to #{to}")
+        };
+        let count = |n: usize, one: &str, many: &str| match n {
+            0 => None,
+            1 => Some(format!("1 {one}")),
+            n => Some(format!("{n} {many}")),
+        };
+        let parts: Vec<String> = [
+            count(plan.notes, "note", "notes"),
+            count(plan.templates, "template", "templates"),
+            count(plan.pages, "page that links to it", "pages that link to it"),
+            count(plan.boards.len(), "board", "boards"),
+            count(plan.collections.len(), "collection", "collections"),
+            count(plan.projects.len(), "project", "projects"),
+            count(plan.smart_pages.len(), "smart page", "smart pages"),
+            count(plan.automations.len(), "automation", "automations"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !parts.is_empty() {
+            words.push_str(&format!(". It changes {}", parts.join(", ")));
+        }
+        if !plan.differs.is_empty() {
+            words.push_str(&format!(
+                ". Both have {} with different types: those of #{to} hold",
+                plan.differs.join(", ")
+            ));
+        }
+        words
     }
 }

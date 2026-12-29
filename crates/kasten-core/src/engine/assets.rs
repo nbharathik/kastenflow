@@ -118,6 +118,15 @@ pub(super) fn asset_name(name: &str) -> Result<(String, String)> {
             "a page keeps pictures, documents, sound, video, data and archives, not files that run or open as web pages",
         ));
     }
+    // An animation keeps the whole of its ending, by which it is known.
+    if ext == "svg"
+        && let Some(stem) = stem
+            .to_ascii_lowercase()
+            .strip_suffix(".animation")
+            .and_then(|short| stem.get(..short.len()))
+    {
+        return Ok((slugify(stem), "animation.svg".to_owned()));
+    }
     Ok((slugify(stem), ext))
 }
 

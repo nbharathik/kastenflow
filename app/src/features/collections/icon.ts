@@ -8,7 +8,7 @@ import { ICONS, type IconName } from "../../ui/icons";
 /** The icon string `IconOrEmoji` draws for a collection. */
 export function collectionIcon(icon: string | null | undefined): string {
   const text = icon?.trim() ?? "";
-  if (text === "") return lineIcon("search");
+  if (text === "") return lineIcon("bookmark");
   if (lineIconName(text) !== null) return text;
   return Object.hasOwn(ICONS, text) ? lineIcon(text as IconName) : text;
 }

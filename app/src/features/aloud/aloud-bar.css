@@ -1,0 +1,38 @@
+/* The bar while something is read aloud, at the foot of the window. */
+.kasten-aloud-bar {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  translate: -50% 0;
+  animation: kasten-fade var(--motion-fast) var(--ease-standard);
+}
+.kasten-aloud-count {
+  min-width: 72px;
+  padding: 0 8px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.kasten-aloud-rate {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+@media print {
+  .kasten-aloud-bar {
+    display: none;
+  }
+}

@@ -42,6 +42,6 @@ export function webPreviewHost(): WebPreviewHost {
       await session.start();
       return session;
     },
-    turnOn: () => openSettingsAt("Browser", "tab"),
+    turnOn: () => openSettingsAt({ group: "browser", row: "browser.enabled" }),
   };
 }

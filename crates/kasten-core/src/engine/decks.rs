@@ -56,6 +56,9 @@ pub struct DeckInfo {
     pub slides: usize,
     pub modified: u64,
     pub size: u64,
+    /// It is the deck that holds the slides kept for use again; left out for any other.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
     /// Why the deck cannot be read, when it cannot. It is still listed, to
     /// be looked at or trashed.
     pub problem: Option<String>,
@@ -95,6 +98,7 @@ impl Kasten {
                 path: file.path,
                 title: facts.title.clone(),
                 slides: facts.slides,
+                kept: facts.kept,
                 problem: facts.problem.clone(),
             });
         }
@@ -286,10 +290,11 @@ impl Kasten {
             |vault| {
                 let (path, moves) = crate::trash::restore_deck(vault, trashed)?;
                 // The deck and each file of the scripts folder that came back with it, at both ends.
-                let paths: Vec<String> = moves
+                let mut paths: Vec<String> = moves
                     .into_iter()
                     .flat_map(|(from, to)| [from, to])
                     .collect();
+                paths.extend(self.hidden_goes_along(trashed, &path)?);
                 Ok(Change {
                     message: format!("restore: {}", deck::title_at(vault, &path)),
                     paths,

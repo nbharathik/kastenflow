@@ -29,6 +29,8 @@ let jobs = 0;
 interface HostState {
   /** The diagram open in the modal editor. */
   modal: string | null;
+  /** The diagram a new title is asked for. */
+  renaming: { path: string; title: string } | null;
   /** Diagrams waiting to be drawn as PNGs by the editor, first first. */
   pngs: PngJob[];
   /** Asks the editor, off screen, for a PNG of the diagram at `path`, `scale` times its size. Rejects with why it could not. */
@@ -58,6 +60,7 @@ interface HostState {
 
 export const useDiagramHost = create<HostState>((set, get) => ({
   modal: null,
+  renaming: null,
   pngs: [],
   renderPng: (path, scale) =>
     new Promise<Uint8Array>((resolve, reject) => {
@@ -91,6 +94,9 @@ export const useDiagramHost = create<HostState>((set, get) => ({
   setEditing: (path, on) => set((s) => ({ editing: on ? [...new Set([...s.editing, path])] : s.editing.filter((p) => p !== path) })),
   done: (path) => set((s) => ({ queue: s.queue.filter((p) => p !== path), seen: [...s.seen, path].slice(-500) })),
 }));
+
+/** Asks for a new title of the diagram at `path` (RenameDialog.tsx). */
+export const askDiagramTitle = (path: string, title: string): void => useDiagramHost.setState({ renaming: { path, title } });
 
 /** Forgets that `path` was drawn again, so a later change to it is. */
 export function drawAgainLater(path: string): void {

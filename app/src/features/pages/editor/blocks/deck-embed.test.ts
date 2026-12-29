@@ -93,6 +93,20 @@ describe("deck embeds", () => {
     expect(unmount).toHaveBeenCalled();
   });
 
+  it("begin at the slide the link names, and write another into the link as one change, without drawing the deck anew", async () => {
+    const { links } = provider();
+    const note = await open("![[projects/trip/talks/pitch.deck#s-two|The plan]]\n", links);
+    await settle();
+    const slide = vi.mocked(links.mountDeck!).mock.calls[0]![2]!;
+    expect(slide.id).toBe("s-two");
+    expect(slide.choose("s-three")).toBe(true);
+    expect(note.save()).toBe("![[projects/trip/talks/pitch.deck#s-three|The plan]]\n");
+    expect(slide.choose(null)).toBe(true);
+    expect(note.save()).toBe("![[projects/trip/talks/pitch.deck|The plan]]\n");
+    await settle();
+    expect(links.mountDeck).toHaveBeenCalledTimes(1);
+  });
+
   it("open from the header, and pressing the slide or its buttons opens nothing", async () => {
     const { links } = provider();
     await open("![[projects/trip/talks/pitch.deck]]\n", links);

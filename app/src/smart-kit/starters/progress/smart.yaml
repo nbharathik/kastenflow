@@ -1,0 +1,12 @@
+version: 1
+title: Goal progress
+kit: "1"
+queries:
+  goals:
+    tag: goal
+size:
+  height: 340
+settings:
+  - { key: title, label: Title, type: text, default: Goal progress }
+  - { key: tag, label: Notes tagged, type: tag, default: goal }
+  - { key: color, label: Colour, type: color, default: green }

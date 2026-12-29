@@ -1,41 +1,72 @@
 // Math as it reads. Inline math is drawn with KaTeX; a click, or
 // Enter on it, opens a small field under it with the TeX, drawn live as it
 // changes. A block shows its drawing, and its TeX while the caret is in it.
+// KaTeX loads with the first formula; until it is here a formula's room is
+// kept, and once it is, a formula is drawn at once.
 
 import "./math.css";
 
+import { onMathCommands } from "@kasten-slides/animation/maths";
 import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { $prose, $view } from "@milkdown/kit/utils";
-import katex from "katex";
 
+import { later } from "../../../../lib/later";
+import { openMathsDialog } from "../../../maths/dialog";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
-import { KATEX } from "./katex-limits";
+import { EDIT_FORMULA } from "./inline-picked";
+import { mathRoom } from "./math-room";
 import { mathBlockSchema, mathInlineSchema } from "./math";
 
-export { KATEX };
+export { KATEX } from "./katex-limits";
+
+const katex = later(() => import("./katex-draw"));
+
+/** The formulas that wait for KaTeX, each with what it says now. */
+const waiting = new Map<HTMLElement, { tex: string; displayMode: boolean }>();
+
+function drawWaiting(): void {
+  const all = [...waiting];
+  waiting.clear();
+  // The window can close, or a test end, while KaTeX is on its way.
+  if (typeof document === "undefined") return;
+  for (const [host, { tex, displayMode }] of all) draw(host, tex, displayMode);
+}
+
+/** Without KaTeX a formula stands as it is written. The next one drawn tries again. */
+function showWaiting(): void {
+  for (const [host, { tex }] of waiting) host.textContent = tex;
+  waiting.clear();
+}
 
 /** Draws `tex` into `host`; says so, gently, when the TeX does not parse. */
 function draw(host: HTMLElement, tex: string, displayMode: boolean): void {
+  waiting.delete(host);
   host.classList.toggle("is-empty", !tex.trim());
   if (!tex.trim()) {
     host.textContent = displayMode ? "An empty equation" : "New equation";
     return;
   }
-  try {
-    katex.render(tex, host, { ...KATEX, displayMode, throwOnError: true });
-    host.classList.remove("is-error");
-  } catch {
-    katex.render(tex, host, { ...KATEX, displayMode, throwOnError: false });
-    host.classList.add("is-error");
+  const code = katex.now();
+  if (code) {
+    host.classList.toggle("is-error", !code.drawTex(host, tex, displayMode));
+    return;
   }
+  const room = mathRoom(tex, displayMode);
+  const place = el("span", "kasten-math-room");
+  place.style.width = `${room.width.toFixed(2)}em`;
+  place.style.height = `${room.height.toFixed(2)}em`;
+  host.replaceChildren(place);
+  if (waiting.size === 0) void katex.fetch().then(drawWaiting, showWaiting);
+  waiting.set(host, { tex, displayMode });
 }
 
 class MathInlineView implements NodeView {
   readonly dom: HTMLElement;
   private editor: HTMLElement | null = null;
+  private readonly unwatch: () => void;
 
   constructor(
     private node: Node,
@@ -45,10 +76,12 @@ class MathInlineView implements NodeView {
     this.dom = el("span", "kasten-math", { contentEditable: "false" });
     this.dom.title = "Edit the equation";
     draw(this.dom, String(node.attrs.value), false);
+    this.unwatch = onMathCommands(() => draw(this.dom, String(this.node.attrs.value), false));
     this.dom.addEventListener("mousedown", (event) => {
       event.preventDefault();
       this.open();
     });
+    this.dom.addEventListener(EDIT_FORMULA, () => this.open());
     // Just made from the slash menu: straight into typing it.
     if (!String(node.attrs.value)) queueMicrotask(() => this.open());
   }
@@ -77,6 +110,8 @@ class MathInlineView implements NodeView {
   }
 
   destroy(): void {
+    this.unwatch();
+    waiting.delete(this.dom);
     this.close(false);
   }
 
@@ -87,7 +122,14 @@ class MathInlineView implements NodeView {
     const field = el("input", "kasten-math-field", { type: "text", value: String(this.node.attrs.value), spellcheck: false, placeholder: "E = mc^2" });
     field.setAttribute("aria-label", "Equation in TeX");
     const hint = el("span", "kasten-math-hint", { textContent: "Enter" });
-    editor.append(field, hint);
+    const own = el("button", "kasten-math-own", { type: "button", textContent: "My commands…", title: "Maths commands of your own, for every page and slide" });
+    // The field keeps the caret until the commands are open.
+    own.addEventListener("mousedown", (event) => event.preventDefault());
+    own.addEventListener("click", () => {
+      this.close(true);
+      openMathsDialog();
+    });
+    editor.append(field, own, hint);
     document.body.append(editor);
     this.editor = editor;
     this.dom.classList.add("is-open");
@@ -148,6 +190,7 @@ class MathBlockView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly preview: HTMLElement;
+  private readonly unwatch: () => void;
 
   constructor(
     private node: Node,
@@ -161,6 +204,7 @@ class MathBlockView implements NodeView {
     this.preview = el("div", "kasten-math-preview", { contentEditable: "false" });
     this.dom.append(source, this.preview);
     draw(this.preview, node.textContent, true);
+    this.unwatch = onMathCommands(() => draw(this.preview, this.node.textContent, true));
     // A click on the drawing edits the TeX, with the caret at its end.
     this.preview.addEventListener("mousedown", (event) => {
       event.preventDefault();
@@ -177,6 +221,11 @@ class MathBlockView implements NodeView {
     if (node.textContent !== this.node.textContent) draw(this.preview, node.textContent, true);
     this.node = node;
     return true;
+  }
+
+  destroy(): void {
+    this.unwatch();
+    waiting.delete(this.preview);
   }
 
   ignoreMutation(mutation: { target: globalThis.Node }): boolean {

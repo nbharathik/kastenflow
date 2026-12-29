@@ -135,7 +135,7 @@ impl KeyStore for NoKeychain {
         Err("The system keychain is not available".into())
     }
     fn delete(&self, _: &str) -> Result<(), String> {
-        Ok(())
+        Err("The system keychain is not available".into())
     }
 }
 
@@ -165,4 +165,19 @@ fn the_token_is_in_no_message_and_no_body() {
     for seen in mock.seen() {
         assert!(!seen.path.contains("secret-but-wrong") && !seen.body.contains("secret-but-wrong"));
     }
+}
+
+#[test]
+fn signing_out_works_without_a_keychain_and_empties_one_there_is() {
+    use crate::git_host::forget_kept;
+    forget_kept(&NoKeychain, true).unwrap();
+    // One that cannot be reached now may hold a token still.
+    assert!(forget_kept(&NoKeychain, false).is_err());
+
+    let mock = github();
+    let ep = Endpoints::at(&mock.base());
+    let keys = MemoryKeys::default();
+    run(sign_in(&client(), &ep, &keys, "good", None)).unwrap();
+    forget_kept(&keys, false).unwrap();
+    assert_eq!(kept(&keys), None);
 }

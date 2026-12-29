@@ -62,7 +62,7 @@
       box-shadow var(--motion-fast);
 
     &:focus {
-      border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+      border-color: var(--color-accent);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
     }
 
@@ -84,19 +84,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-
-  & select {
-    min-width: 0;
-    max-width: 236px;
-    height: 30px;
-    padding: 0 8px;
-    overflow: hidden;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-canvas);
-    font-size: var(--text-13);
-    text-overflow: ellipsis;
-  }
 }
 
 /* How many: a segmented control. */
@@ -190,8 +177,8 @@
   }
 }
 
-/* The bar's tool while a brainstorm is under way: a pulsing dot. */
-.kasten-tool[data-busy] {
+/* "More" of a board inside a page while a brainstorm is under way: a pulsing dot. */
+.kasten-actions[data-busy] [aria-haspopup] {
   position: relative;
   color: var(--color-accent);
 
@@ -216,7 +203,7 @@
 }
 
 :root[data-motion="off"] {
-  .kasten-tool[data-busy]::after {
+  .kasten-actions[data-busy] [aria-haspopup]::after {
     animation-duration: 3s;
   }
 }

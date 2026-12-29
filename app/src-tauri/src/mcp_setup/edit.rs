@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-pub use super::codex::{codex_found, codex_merge};
+pub use super::codex::{codex_found, codex_merge, codex_without};
 
 /// How KastenFlow is started as an MCP server: this program, `--mcp`, and the vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,19 +75,25 @@ pub fn json_found(text: Option<&str>, section: &str, launch: &Launch) -> Found {
     }
 }
 
-/// The file with the `kasten` entry under `section` set to `entry`; the other keys, and their order, as they were.
-pub fn json_merge(text: Option<&str>, section: &str, entry: Value) -> Result<String, String> {
-    let mut map = object(text)?;
-    let servers = map
-        .entry(section.to_owned())
-        .or_insert_with(|| Value::Object(Map::new()));
-    let Value::Object(servers) = servers else {
-        return Err(format!(
+/// Why a file is left alone, as its app would say it.
+fn left_alone(text: Option<&str>, section: &str) -> Result<(), String> {
+    match object(text)?.get(section) {
+        Some(servers) if !servers.is_object() => Err(format!(
             "has a \"{section}\" that is not a list of servers, so KastenFlow left it as it is."
-        ));
-    };
-    servers.insert("kasten".to_owned(), entry);
-    let mut out = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| e.to_string())?;
-    out.push('\n');
-    Ok(out)
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The file with the `kasten` entry under `section` set to `entry`, and every other byte as it was.
+pub fn json_merge(text: Option<&str>, section: &str, entry: &Value) -> Result<String, String> {
+    left_alone(text, section)?;
+    let text = text.unwrap_or("");
+    Ok(kasten_mcp::json_with(text, section, Some(entry))?.unwrap_or_else(|| text.to_owned()))
+}
+
+/// The file without the `kasten` entry under `section`, and every other byte as it was.
+pub fn json_without(text: &str, section: &str) -> Result<String, String> {
+    left_alone(Some(text), section)?;
+    Ok(kasten_mcp::json_with(text, section, None)?.unwrap_or_else(|| text.to_owned()))
 }

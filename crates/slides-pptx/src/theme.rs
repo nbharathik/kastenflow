@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn the_colour_scheme_maps_text_and_background_to_dark_and_light_and_links_to_accent_one() {
-        let theme = slides_core::themes::light();
+        let theme = slides_core::themes::earlier_light();
         let out = text(&theme);
         assert!(
             out.contains(concat!(
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn the_dark_theme_keeps_its_own_direction() {
         let out = text(&slides_core::themes::dark());
-        assert!(out.contains(r#"<a:dk1><a:srgbClr val="F1F3F4"/></a:dk1><a:lt1><a:srgbClr val="0F1115"/></a:lt1>"#), "{out}");
+        assert!(out.contains(r#"<a:dk1><a:srgbClr val="ECEEF1"/></a:dk1><a:lt1><a:srgbClr val="14171C"/></a:lt1>"#), "{out}");
     }
 
     #[test]

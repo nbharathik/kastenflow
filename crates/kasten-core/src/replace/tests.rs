@@ -316,3 +316,54 @@ fn checks_the_search_and_replacement_text() {
     assert!(spec(&"é".repeat(200)).check().is_ok());
     assert!(check_with(&"é".repeat(1000)).is_ok());
 }
+
+/// A replace and what it makes of a body; the browser preview is held to
+/// the same cases.
+#[derive(serde::Deserialize)]
+struct Case {
+    body: String,
+    find: String,
+    with: String,
+    #[serde(default)]
+    word: bool,
+    /// None when the replace is refused.
+    text: Option<String>,
+}
+
+#[test]
+fn a_replace_keeps_the_marks_of_a_page() {
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("../../../../fixtures/text/replace.json")).unwrap();
+    for case in cases {
+        let spec = FindSpec {
+            whole_word: case.word,
+            ..spec(&case.find)
+        };
+        let text = replace_in_body(&case.body, &spec, &case.with).ok();
+        assert_eq!(text.map(|(text, _)| text), case.text, "{:?}", case.body);
+    }
+}
+
+#[test]
+fn marks_are_not_found() {
+    let body = "\
+# One
+- [ ] a **b** ==d== _f_ 5 * 3
+| a | \\| |
+a\\*b &nbsp; c\\
+\ttab  x  
+";
+    for (find, times) in [
+        ("#", 0),
+        ("**", 0),
+        ("*", 2),
+        ("==", 0),
+        ("[ ]", 0),
+        ("|", 1),
+        ("\\", 0),
+        ("nbsp", 0),
+        ("  ", 1),
+    ] {
+        assert_eq!(count(body, &spec(find)), times, "{find:?}");
+    }
+}

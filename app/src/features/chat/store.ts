@@ -8,11 +8,14 @@
 
 import { create } from "zustand";
 
+import { registerLastWrite } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import type { AdoptFailure, Binding, DeletedArchived, ThreadSummary } from "./agent-types";
 import { forgetCapabilities } from "./capabilities";
 import { autoApplyIfSmall } from "./changes/auto";
 import { connectChat, type ChatClient } from "./client";
+import { giveBack } from "./message-drafts";
+import { onOtherVault } from "./other-vault";
 import { chatModelFor, keepModel, keepSettings } from "./prefs";
 import { outcomeOf, touched } from "./store-events";
 import { fieldActions } from "./store-fields";
@@ -22,8 +25,9 @@ import { learnFromTrial, trials } from "./store-learn";
 import { persistence, setActive } from "./store-persist";
 import { selectionActions } from "./store-selection";
 import { sendActions } from "./store-send";
-import { FrameQueue } from "./stream";
-import { applyEvent, endTurn, newThread, type Chip, type SentAttachment, type Thread } from "./thread";
+import { FrameQueue, TEXT_PACE } from "./stream";
+import { isEmptyThread, newThread, type Chip, type SentAttachment, type Thread } from "./thread";
+import { applyEvent, endTurn } from "./thread-turn";
 import { latestFirst } from "./thread-versions";
 import type { ChangesInfo, ChatEvent, ChatProvider, GenerationSettings, ProviderDraft } from "./types";
 import { useUnread, workingCount } from "./unread";
@@ -53,6 +57,8 @@ export interface ChatState {
   adoptFailures: Record<string, AdoptFailure>;
   /** The saved chat the person tried to open and could not: the view says so instead of showing a thread. */
   failedOpen: string | null;
+  /** Chats whose latest words could not be saved, by id, and why. Each is tried again on its own; saved, it is no longer here. */
+  notKept: Record<string, string>;
 
   /** The backend, connected on first use. */
   ensure(): ChatClient;
@@ -99,7 +105,7 @@ export interface ChatState {
   adopt(id: string): Promise<boolean>;
   /** Whether the message went. While the model works it is queued for its next
    * step; not without a provider, text, or while Stop is waited for. */
-  send(id: string, text: string, attachments?: SentAttachment[]): Promise<boolean>;
+  send(id: string, text: string, attachments?: SentAttachment[], from?: readonly string[]): Promise<boolean>;
   /** Sends what was written while offline, now that the connection is back. With `only`, that thread's, even when it was kept from an earlier run. */
   flushOffline(only?: string): Promise<void>;
   /** Removes what was written offline from a thread. */
@@ -141,7 +147,7 @@ export interface ChatState {
   undone(id: string, undone?: boolean): void;
   /** Whether the thread's writes are made at once ("Apply directly") or wait as staged changes. */
   setDirect(id: string, direct: boolean): void;
-  /** How the thread's writes reach the vault: ask first (the default), apply directly, or auto. */
+  /** How the thread's writes reach the vault: ask first (the default), apply directly, auto, or not at all (look only). */
   setWrites(id: string, choice: WriteChoice): void;
   /** What the thread has staged, as the backend last said; none when nothing waits. */
   setChanges(id: string, changes: ChangesInfo | undefined): void;
@@ -156,6 +162,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 const STOP_GRACE_MS = 8000;
 
 let unlisten: (() => void) | null = null;
+let forgetLastWrite: (() => void) | null = null;
 /** Provider reads cross: the newest one's answer wins. */
 let reads = 0;
 let queue: FrameQueue<ChatEvent> | null = null;
@@ -185,9 +192,16 @@ export const useChat = create<ChatState>()((set, get, api) => {
       }
       return threads === s.threads ? s : { threads };
     });
-  queue = new FrameQueue(fold);
+  queue = new FrameQueue(fold, TEXT_PACE);
 
   const toFront = (id: string) => set((s) => (s.order[0] === id ? s : { order: [id, ...s.order.filter((o) => o !== id)] }));
+
+  /** Ends a turn with `end`. What still waited for its next step when it was stopped was not sent: the words go back to the message box. */
+  const ending = (id: string, end: () => void) => {
+    const waited = get().threads[id]?.queued;
+    end();
+    if (waited?.length && !get().threads[id]?.queued) giveBack(id, waited.join("\n\n"));
+  };
 
   const kept = persistence(api, fold);
   setActive(kept);
@@ -222,6 +236,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
     savedLoaded: false,
     adoptFailures: {},
     failedOpen: null,
+    notKept: {},
 
     ensure() {
       const { client } = get();
@@ -236,12 +251,20 @@ export const useChat = create<ChatState>()((set, get, api) => {
       forgetCapabilities();
       trials.clear();
       unlisten = client ? client.onEvent((event) => get().receive(event)) : null;
-      set({ client, providers: null, providersError: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null });
+      set({ client, providers: null, providersError: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null, notKept: {} });
       kept.watch(client);
+      // The app is about to close or restart (on another vault, or a new version): the last words of every chat are written first.
+      forgetLastWrite?.();
+      forgetLastWrite = client
+        ? registerLastWrite(() => {
+            queue?.flush();
+            return kept.flush();
+          })
+        : null;
     },
 
     forgetThreads() {
-      set({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null });
+      set({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null, notKept: {} });
     },
 
     async loadProviders() {
@@ -314,7 +337,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
       const answer = lastId(thread);
       const end = () => {
         queue?.flush();
-        update(id, (t) => (t.stopping && lastId(t) === answer ? endTurn(t, "stopped") : t));
+        ending(id, () => update(id, (t) => (t.stopping && lastId(t) === answer ? endTurn(t, "stopped") : t)));
       };
       try {
         await get().ensure().stop(id);
@@ -334,7 +357,9 @@ export const useChat = create<ChatState>()((set, get, api) => {
       }
       // A chat with something in it goes to Archived, where it can be found and brought back;
       // nothing is deleted. One that is answering is refused, and stays.
-      const written = thread.messages.length > 0 || Boolean(get().saved[id]);
+      const written = !isEmptyThread(thread) || Boolean(get().saved[id]);
+      // What changed a moment ago (its name) is saved before it leaves the window.
+      await kept.flush(id);
       if (written && !(await get().archive(id))) return false;
       kept.gone(id);
       useUnread.getState().forget(id);
@@ -387,7 +412,8 @@ export const useChat = create<ChatState>()((set, get, api) => {
       // Text that came first goes in first.
       queue?.flush();
       const was = get().threads[event.chat]?.streaming;
-      fold([event]);
+      if (event.kind === "done" && event.stopped) ending(event.chat, () => fold([event]));
+      else fold([event]);
       // A staged change wrote nothing: there is nothing for lists and open pages to take in yet.
       if (event.kind === "toolResult" && event.result?.ok && !event.result.staged && event.result.paths.length) touched(event.result.paths);
       const outcome = outcomeOf(event);
@@ -409,3 +435,5 @@ export const useChat = create<ChatState>()((set, get, api) => {
     },
   };
 });
+
+onOtherVault(() => useChat.getState().forgetThreads());

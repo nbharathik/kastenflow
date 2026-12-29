@@ -64,9 +64,13 @@ describe("Settings → LaTeX", () => {
     const wait = screen.getByRole("spinbutton", { name: "Wait after typing, in milliseconds" }) as HTMLInputElement;
     expect(auto.checked).toBe(true);
     expect(wait.value).toBe("500");
+    // Kept once the box is left, so that a number can be typed digit by digit.
     fireEvent.change(wait, { target: { value: "50" } });
+    expect(useLatexPrefs.getState().delayMs).toBe(500);
+    fireEvent.blur(wait);
     expect(useLatexPrefs.getState().delayMs).toBe(300);
     fireEvent.change(wait, { target: { value: "1500" } });
+    fireEvent.blur(wait);
     expect(useLatexPrefs.getState().delayMs).toBe(1500);
     fireEvent.click(auto);
     expect(useLatexPrefs.getState().autoBuild).toBe(false);

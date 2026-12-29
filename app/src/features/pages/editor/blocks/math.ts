@@ -5,6 +5,7 @@
 
 import { InputRule, textblockTypeInputRule } from "@milkdown/kit/prose/inputrules";
 import { keymap } from "@milkdown/kit/prose/keymap";
+import { Fragment } from "@milkdown/kit/prose/model";
 import { TextSelection, type Command } from "@milkdown/kit/prose/state";
 import { $inputRule, $nodeSchema, $prose } from "@milkdown/kit/utils";
 
@@ -54,6 +55,11 @@ export const mathBlockSchema = $nodeSchema("math_block", () => ({
       tag: "div[data-math-block]",
       preserveWhitespace: "full",
       getAttrs: (dom) => ({ meta: (dom as HTMLElement).dataset.meta ?? "" }),
+      // The TeX itself: its `<pre>` would be read as a block of code.
+      getContent: (dom, schema) => {
+        const tex = (dom.textContent ?? "").replace(/\n$/, "");
+        return tex ? Fragment.from(schema.text(tex)) : Fragment.empty;
+      },
     },
   ],
   toDOM: (node) => ["div", { "data-math-block": "", "data-meta": node.attrs.meta, class: "kasten-math-block" }, ["pre", 0]],
@@ -76,7 +82,7 @@ export const mathBlockSchema = $nodeSchema("math_block", () => ({
 /** `$…$` just closed with a dollar: the span becomes math, under Pandoc's rule. */
 export const mathInlineInputRule = $inputRule(
   (ctx) =>
-    new InputRule(/(^|[^\\$])\$([^\s$](?:[^$]*[^\s$])?)\$$/, (state, match, start, end) => {
+    new InputRule(/(^|[^\\$])\$([^\s$\ufffc](?:[^$\ufffc]*[^\s$\ufffc])?)\$$/, (state, match, start, end) => {
       const [, before = "", tex = ""] = match;
       const from = start + before.length;
       const $from = state.doc.resolve(from);

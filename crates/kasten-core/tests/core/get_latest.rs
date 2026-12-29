@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{NOW, dev_vault};
+use kasten_core::backup::SyncAnswer;
 use kasten_core::history::{self, Actor, History};
 use kasten_core::{Instant, Kasten, Kind, LatestOutcome, NewNote};
 
@@ -28,10 +29,10 @@ impl Drop for Beside {
 
 /// Two computers with one vault: `a`, the original, and `b`, restored from
 /// the backup remote both push to.
-struct Two {
-    a: Kasten,
-    b: Kasten,
-    b_root: PathBuf,
+pub(crate) struct Two {
+    pub(crate) a: Kasten,
+    pub(crate) b: Kasten,
+    pub(crate) b_root: PathBuf,
     _t: common::TempVault,
     _beside: Beside,
 }
@@ -44,7 +45,7 @@ fn confirm(k: &Kasten, url: &str) {
     k.confirm_remote(Some(url));
 }
 
-fn two_computers() -> Two {
+pub(crate) fn two_computers() -> Two {
     let t = dev_vault();
     let a = Kasten::open(t.vault.root()).unwrap();
     a.start_history().unwrap();
@@ -69,7 +70,7 @@ fn two_computers() -> Two {
     }
 }
 
-fn page(title: &str) -> NewNote {
+pub(crate) fn page(title: &str) -> NewNote {
     NewNote {
         kind: Kind::Page,
         title: title.into(),
@@ -81,7 +82,7 @@ fn page(title: &str) -> NewNote {
     }
 }
 
-fn at(minutes: u64) -> Instant {
+pub(crate) fn at(minutes: u64) -> Instant {
     Instant {
         millis: NOW.millis + minutes * 60_000,
     }
@@ -229,6 +230,37 @@ fn an_edit_wins_over_a_delete() {
     assert!(text(two.a.root(), NOTE).contains("Still needed."));
 }
 
+/// The same page is there on both, whichever of the two joins the changes.
+#[test]
+fn a_page_trashed_on_one_and_edited_on_the_other_is_in_sight_on_both() {
+    for the_one_who_joins_edited in [true, false] {
+        let two = two_computers();
+        let (first, second) = (&two.a, &two.b);
+        let (editor, trasher) = match the_one_who_joins_edited {
+            true => (second, first),
+            false => (first, second),
+        };
+        edit(
+            editor,
+            NOTE,
+            "Triage them daily.",
+            "Triage them daily. Still needed.",
+        );
+        trasher.trash(&Actor::Human, NOTE, NOW).unwrap();
+        first.push(NOW.millis).unwrap();
+
+        second.get_latest(at(1)).unwrap();
+        second.push(at(1).millis).unwrap();
+        first.get_latest(at(2)).unwrap();
+
+        for k in [first, second] {
+            assert!(text(k.root(), NOTE).contains("Still needed."));
+            assert!(k.list_trash().unwrap().is_empty());
+        }
+        assert_eq!(head(first), head(second));
+    }
+}
+
 #[test]
 fn settings_that_clash_are_set_aside() {
     let two = two_computers();
@@ -354,6 +386,68 @@ fn a_stopped_get_latest_is_finished_safely_on_the_next_open() {
             .unwrap()
             .is_empty()
     );
+}
+
+/// Finishing one that was stopped is no "already up to date": what it brought
+/// is news to the person who asks again.
+#[test]
+fn asking_again_after_a_stop_says_what_came_in() {
+    let two = two_computers();
+    let made = two
+        .b
+        .create(&Actor::Human, &page("Written on the laptop"), NOW)
+        .unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.stop_get_latest_before_the_branch_moves();
+    assert!(two.a.get_latest(at(1)).is_err());
+
+    let latest = two.a.get_latest(at(2)).unwrap();
+    assert_eq!(latest.outcome, LatestOutcome::FastForward);
+    assert!(latest.changed.contains(&made.meta.path), "{latest:?}");
+    assert_eq!(latest.head, Some(head(&two.b)));
+    assert_eq!(
+        two.a.get_latest(at(3)).unwrap().outcome,
+        LatestOutcome::UpToDate
+    );
+}
+
+#[test]
+fn a_sync_after_a_stop_says_what_came_in() {
+    let two = two_computers();
+    two.b
+        .create(&Actor::Human, &page("Written on the laptop"), NOW)
+        .unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.stop_get_latest_before_the_branch_moves();
+    assert!(two.a.sync(at(1), false, true).is_err());
+    let answer = two.a.sync(at(2), false, true).unwrap();
+    assert!(
+        matches!(&answer, SyncAnswer::Synced(done) if done.brought == 1 && done.files == 1),
+        "{answer:?}"
+    );
+}
+
+/// One computer made a file, the other a folder of that name: both are there
+/// after the join, whichever computer makes it.
+#[test]
+fn a_file_and_a_folder_of_one_name_both_stay() {
+    for file_here in [true, false] {
+        let two = two_computers();
+        let (a, b) = (&two.a, &two.b);
+        let (file, folder) = if file_here { (a, b) } else { (b, a) };
+        fs::write(file.root().join("library/Recipes"), "soup\n").unwrap();
+        fs::create_dir(folder.root().join("library/Recipes")).unwrap();
+        fs::write(folder.root().join("library/Recipes/Bread.md"), "flour\n").unwrap();
+        a.commit_external().unwrap();
+        b.commit_external().unwrap();
+        b.push(NOW.millis).unwrap();
+
+        let latest = a.get_latest(at(1)).unwrap();
+        assert_eq!(latest.outcome, LatestOutcome::Merged);
+        let read = |rel: &str| fs::read_to_string(a.root().join(rel)).unwrap_or_default();
+        assert_eq!(read("library/Recipes/Bread.md"), "flour\n", "{latest:?}");
+        assert_eq!(read("library/Recipes 2"), "soup\n", "{latest:?}");
+    }
 }
 
 #[test]

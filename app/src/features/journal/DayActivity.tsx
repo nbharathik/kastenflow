@@ -16,14 +16,16 @@ const NO_TASKS: readonly TaskRow[] = [];
 
 /** Below a journal day, folded into one toggle:
  * what is under way, what is due, and the notes made or edited that day.
- * The toggle's title counts them, so a glance says whether to open it. */
-export function DayActivity({ day }: { day: string }) {
-  const notes = useWorkspace((s) => s.notes);
+ * The toggle's title counts them, so a glance says whether to open it. Below a
+ * day of a project's journal (`project`, its folder) it is what is in the project. */
+export function DayActivity({ day, project = null }: { day: string; project?: string | null }) {
+  const all = useWorkspace((s) => s.notes);
+  const notes = useMemo(() => (project === null ? all : all.filter((n) => n.project === project)), [all, project]);
   const client = useWorkspace((s) => s.client);
   const schemas = useSchemas(client) ?? NO_SCHEMAS;
   const [tasks, setTasks] = useState<readonly TaskRow[]>(NO_TASKS);
-  // Events of the subscribed calendars on this day (none in the browser preview).
-  const happening = useExternalEvents(day, day, true);
+  // Events of the subscribed calendars on this day (none in the browser preview): of the person's own day, and of no project.
+  const happening = useExternalEvents(day, day, project === null);
   const events = useMemo(() => partsByDay(happening, day, day).get(day) ?? [], [happening, day]);
 
   useEffect(() => {
@@ -37,11 +39,11 @@ export function DayActivity({ day }: { day: string }) {
     return {
       ongoing: rangesBetween(dateRanges(notes, schemas), day, day),
       due: dateItems(notes, schemas).filter((item) => item.day === day),
-      tasks: tasks.filter((t) => t.due === day && !t.done),
+      tasks: tasks.filter((t) => t.due === day && !t.done && (project === null || t.path.startsWith(`projects/${project}/`))),
       made: activity?.created ?? [],
       edited: activity?.edited ?? [],
     };
-  }, [notes, schemas, tasks, day]);
+  }, [notes, schemas, tasks, day, project]);
 
   const parts = [
     [events.length, events.length === 1 ? "event" : "events"],

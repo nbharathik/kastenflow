@@ -6,7 +6,6 @@ use std::time::Duration;
 use super::block_on;
 use super::http::{client, header, provider, serve};
 use crate::chat::drafts::{list_models, models_url, parse_models};
-use crate::chat::errors::reach_hint;
 use crate::chat::http::Kind;
 
 #[test]
@@ -105,11 +104,9 @@ fn says_what_to_check_when_listing_fails() {
         Some("bad"),
     ))
     .unwrap_err();
-    assert!(
-        err.contains("401")
-            && err.contains("invalid x-api-key")
-            && err.contains("Check the API key"),
-        "{err}"
+    assert_eq!(
+        err,
+        "The key for Test provider was not accepted. Check it in Settings, or paste a new one."
     );
     server.join().unwrap();
 
@@ -123,25 +120,8 @@ fn says_what_to_check_when_listing_fails() {
         None,
     ))
     .unwrap_err();
-    assert!(err.contains("Is Ollama or LM Studio running?"), "{err}");
-}
-
-#[test]
-fn hints_at_what_to_check_for_each_kind_of_failure() {
-    let local = "http://localhost:1234/v1/models";
-    let far = "https://llm.example/v1/models";
     assert!(
-        reach_hint(
-            local,
-            "tcp connect error: Connection refused (os error 111)"
-        )
-        .contains("Is Ollama or LM Studio running?")
+        err.contains("is not running on this computer. Start it"),
+        "{err}"
     );
-    assert!(
-        reach_hint(far, "tcp connect error: Connection refused").contains("Check the base URL")
-    );
-    assert!(reach_hint(far, "invalid peer certificate: UnknownIssuer").contains("certificate"));
-    assert!(reach_hint(far, "operation timed out").contains("took too long"));
-    assert!(reach_hint(far, "dns error: failed to lookup address information").contains("online"));
-    assert_eq!(reach_hint(far, "something else"), "");
 }

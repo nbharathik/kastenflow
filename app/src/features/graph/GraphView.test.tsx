@@ -20,7 +20,7 @@ const SEED = {
 
 let vault: MemoryVault;
 const state = () => useWorkspace.getState();
-const status = () => screen.getByText(/things? ·/).textContent ?? "";
+const status = () => screen.getByText(/things?, /).textContent ?? "";
 /** Waits for the graph to arrive: the count starts at none. */
 const loaded = () => waitFor(() => expect(status()).toMatch(/^[1-9]\d* things?/));
 
@@ -38,7 +38,7 @@ describe("the Graph view", () => {
     render(<GraphView />);
     await loaded();
     // Alpha, Beta, Lonely, Trip, Plan, the board, and one ghost.
-    expect(status()).toMatch(/^6 things · 5 links · 1 missing/);
+    expect(status()).toMatch(/^6 things, 5 links, 1 missing/);
     expect(screen.getByRole("application", { name: /Graph of your pages/ })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Kinds" }).textContent).toContain("Missing pages");
   });
@@ -46,13 +46,15 @@ describe("the Graph view", () => {
   it("finds a node by its title and brings it forward with a card to open it", async () => {
     render(<GraphView />);
     await loaded();
-    const box = screen.getByRole("combobox", { name: "Find a node in the graph" });
+    const box = screen.getByRole("combobox", { name: "Find in the graph" });
     fireEvent.change(box, { target: { value: "bet" } });
     const options = await screen.findAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["BetaPages"]);
+    expect(options.map((o) => o.textContent)).toEqual(["BetaPage"]);
     fireEvent.keyDown(box, { key: "Enter" });
-    const card = await screen.findByRole("complementary", { name: "Selected node" });
+    const card = await screen.findByRole("complementary", { name: "Selected" });
     expect(card.textContent).toContain("Beta");
+    // The graph has the keys now: Enter opens what was found.
+    expect(document.activeElement).toBe(screen.getByRole("application"));
     // Alpha links it and it links Alpha: one neighbour, not two.
     expect(card.textContent).toContain("1 link");
     // Opens to the right when Settings leave links in the same tab.
@@ -60,16 +62,16 @@ describe("the Graph view", () => {
     await waitFor(() => expect(state().place.path).toBe("library/beta.md"));
     expect(state().layout.panes).toHaveLength(2);
     fireEvent.click(within(card).getByRole("button", { name: "Clear the selection" }));
-    expect(screen.queryByRole("complementary", { name: "Selected node" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Selected" })).toBeNull();
   });
 
   it("makes the page a missing link names, in the project of the pages that link it, and opens it", async () => {
     render(<GraphView />);
     await waitFor(() => expect(status()).toContain("missing"));
-    const box = screen.getByRole("combobox", { name: "Find a node in the graph" });
+    const box = screen.getByRole("combobox", { name: "Find in the graph" });
     fireEvent.change(box, { target: { value: "not made" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    const card = await screen.findByRole("complementary", { name: "Selected node" });
+    const card = await screen.findByRole("complementary", { name: "Selected" });
     fireEvent.click(within(card).getByRole("button", { name: "Make the page" }));
     await waitFor(() => expect(state().notes.some((n) => n.title === "Not made yet")).toBe(true));
     const made = state().notes.find((n) => n.title === "Not made yet")!;
@@ -82,7 +84,7 @@ describe("the Graph view", () => {
   it("hides pages with no links, missing pages and kinds from the filters, which are kept", async () => {
     render(<GraphView />);
     await waitFor(() => expect(status()).toContain("6 things"));
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Pages with no links" }));
     // Lonely and the project's page have no links.
     await waitFor(() => expect(status()).toMatch(/^4 things/));
@@ -98,7 +100,7 @@ describe("the Graph view", () => {
   it("shows only the pages tagged with a chosen tag", async () => {
     render(<GraphView />);
     await loaded();
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByRole("button", { name: /^Add a tag/ }));
     fireEvent.click(await screen.findByRole("option", { name: /#paper/ }));
     await waitFor(() => expect(status()).toMatch(/^1 thing/));
@@ -113,15 +115,16 @@ describe("the Graph view", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Trip" }));
     // Trip's project page, its page and board, and Alpha, which Plan links.
     await waitFor(() => expect(status()).toMatch(/^4 things/));
-    fireEvent.click(screen.getByRole("button", { name: "Around a page" }));
-    expect(screen.getByRole("group", { name: "Links away" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "A page" }));
+    expect(screen.getByRole("button", { name: "How far around it: 1 link away" })).toBeTruthy();
   });
 
   it("opens around the page it is asked about, with how far in the choice kept", async () => {
     render(<GraphView path="library/alpha.md" />);
     // One link from Alpha: Alpha, Beta and Plan, and the page Alpha names that is not made.
-    await waitFor(() => expect(status()).toMatch(/^3 things · 4 links · 1 missing/));
-    fireEvent.click(screen.getByRole("button", { name: "3 links" }));
+    await waitFor(() => expect(status()).toMatch(/^3 things, 4 links, 1 missing/));
+    fireEvent.click(screen.getByRole("button", { name: /^How far/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "3 links away" }));
     expect(JSON.parse(localStorage.getItem("kasten.graph")!).depth).toBe(3);
   });
 

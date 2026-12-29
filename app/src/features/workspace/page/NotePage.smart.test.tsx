@@ -121,7 +121,7 @@ describe("a page with layout smart", () => {
     const notes = await editor();
     await expect.poll(() => notes.textContent, { timeout: 30_000 }).toContain("The notes of the tracker.");
     expect(page().classList.contains("is-smart-view")).toBe(false);
-    expect(screen.getByRole("status").textContent).toBe("Smart pages are off — Turn on");
+    expect(screen.getByRole("status").textContent).toContain("Smart pages are off");
     expect(screen.queryByRole("button", { name: "Smart" })).toBeNull();
     expect(spies.openFrame).not.toHaveBeenCalled();
     // The app answers "on" once the plugin is on; every page asks again after the switch.

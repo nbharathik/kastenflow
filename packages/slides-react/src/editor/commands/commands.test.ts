@@ -102,7 +102,7 @@ describe("commands", () => {
     await runCommand("slide.skip", c);
     expect(skip.checked?.(c.session.state, c.ui.state)).toBe(true);
     await runCommand("view.notes", c);
-    expect(c.ui.state.notesOpen).toBe(false);
+    expect(c.ui.state.notesOpen).toBe(true);
     await runCommand("view.zoom-in", c);
     expect(c.ui.state.zoom).toBe(1.25);
     await runCommand("view.zoom-fit", c);

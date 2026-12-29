@@ -35,6 +35,13 @@ describe("what puts a project's state back", () => {
     expect(previousState({ status: "done" }, { status: "Paused" })).toEqual({ status: "Done" });
   });
 
+  it("puts a pause back with its day and its reason", () => {
+    const paused = { status: "Paused", paused_until: "2026-11-20", paused_for: "under review" };
+    expect(previousState(paused, { status: "Active" })).toEqual({ status: "Paused", pausedUntil: "2026-11-20", pausedFor: "under review" });
+    expect(previousState({ status: "Paused" }, { pausedUntil: "2026-11-20" })).toEqual({ pausedUntil: null });
+    expect(previousState({}, { status: "Paused", pausedUntil: "2026-11-20" })).toEqual({ status: null });
+  });
+
   it("does the same for the health", () => {
     expect(previousState({}, { health: "At risk" })).toEqual({ health: null });
     expect(previousState({ health: "blocked" }, { health: null })).toEqual({ health: "Blocked" });
@@ -59,7 +66,7 @@ describe("changing a project's state", () => {
     expect(toasts()[0]!.action?.label).toBe("Undo");
   });
 
-  it("takes it back with Undo, without offering Undo of the Undo", async () => {
+  it("takes it back with Undo, which offers to do it again", async () => {
     const { setProjectState } = setup();
     await changeProjectState(projectNote("trip", "Trip"), { status: "Paused" });
     toasts()[0]!.action!.run();
@@ -67,7 +74,7 @@ describe("changing a project's state", () => {
     expect(setProjectState).toHaveBeenLastCalledWith("projects/trip/_project.md", { status: null });
     await vi.waitFor(() => expect(useWorkspace.getState().notes[0]!.props.status).toBeUndefined());
     expect(toasts().at(-1)!.text).toBe("“Trip” is Active again");
-    expect(toasts().at(-1)!.action).toBeUndefined();
+    expect(toasts().at(-1)!.action?.label).toBe("Redo");
   });
 
   it("words the health, and clearing it", async () => {

@@ -18,22 +18,20 @@ import { noteAt } from "../features/workspace/tree";
 import { Icon } from "../ui/Icon";
 import { type RunningRow, runningRows, useRunningChats } from "./running-chats";
 
-/** The open tab showing this document, if any. */
+/** The open tab with this document, if any: one that is in view before one behind another, the pane in use first. */
 function tabOfPath(path: string): { paneId: string; tabId: string } | undefined {
-  for (const pane of useWorkspace.getState().layout.panes) {
-    const tab = pane.tabs.find((t) => t.place.path === path);
-    if (tab) return { paneId: pane.id, tabId: tab.id };
-  }
-  return undefined;
+  const { panes, focus } = useWorkspace.getState().layout;
+  const open = panes.flatMap((pane) => pane.tabs.filter((tab) => tab.place.path === path).map((tab) => ({ paneId: pane.id, tabId: tab.id, shown: tab.id === pane.active })));
+  return open.find((tab) => tab.shown && tab.paneId === focus) ?? open.find((tab) => tab.shown) ?? open[0];
 }
 
 /** Opens the chat's document (its tab comes forward, or it opens in a tab) and the chat itself. */
 export function openRunning(row: RunningRow): void {
   const ws = useWorkspace.getState();
   if (row.bound) {
-    // A deck shows its chat in its assistant, in the dock.
-    if (row.bound.kind === "deck") wantAssistant(row.bound.path);
     const open = tabOfPath(row.bound.path);
+    // A deck shows its chat in its assistant, in the dock.
+    if (row.bound.kind === "deck") wantAssistant(row.bound.path, open?.paneId);
     if (open) ws.selectTab(open.paneId, open.tabId);
     else ws.openPath(row.bound.path, "tab");
   }
@@ -51,7 +49,7 @@ function Row({ row }: { row: RunningRow }) {
   const word = STATUS_WORDS[row.status];
   return (
     <li>
-      <button type="button" className="kasten-running-row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => openRunning(row)}>
+      <button type="button" className="kasten-running-row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => openRunning(row)}>
         <span className={`size-2 shrink-0 rounded-full ${row.status === "working" ? "bg-accent motion-safe:animate-pulse" : "bg-warning"}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-13 font-medium">{doc ?? row.title}</span>

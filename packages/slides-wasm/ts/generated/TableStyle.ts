@@ -19,4 +19,12 @@ firstColumn?: boolean,
 /**
  * The last row is set apart, as a total row is.
  */
-lastRow?: boolean, };
+lastRow?: boolean, 
+/**
+ * The one column, counted from 0, whose words are set in the accent: the figures the slide is about.
+ */
+highlightColumn?: number | null, 
+/**
+ * The one row, counted from 0 with the header, that is set in the accent.
+ */
+highlightRow?: number | null, };

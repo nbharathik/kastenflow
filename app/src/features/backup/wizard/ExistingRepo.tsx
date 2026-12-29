@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { relativeTime } from "../../../lib/dates";
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import type { RepoRow } from "../../../lib/vault/backup-types";
 import { call, sentence } from "./api";
 
@@ -86,7 +87,7 @@ export function ExistingRepo({ onChoose, onCreateNew, busy }: { onChoose: (repo:
       {load.state === "ready" && load.hasMore && (
         <div className="kasten-wiz-row">
           <Button disabled={more} onClick={() => void showMore()}>
-            {more ? "Loading…" : "Show more"}
+            <Words room="Show more">{more ? "Loading…" : "Show more"}</Words>
           </Button>
         </div>
       )}

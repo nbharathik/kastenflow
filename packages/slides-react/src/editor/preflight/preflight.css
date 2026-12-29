@@ -36,7 +36,7 @@
 
 .ks-pf-issue {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: start;
   gap: 4px 10px;
   padding: 6px 8px;
@@ -65,13 +65,6 @@
   font-size: 12px;
 }
 
-.ks-pf-rule {
-  align-self: center;
-  color: var(--ks-ink-2);
-  font-family: var(--ks-mono, monospace);
-  font-size: 11px;
-}
-
 .ks-pf-go {
   align-self: center;
 }
@@ -83,4 +76,18 @@
 
 .ks-pf-what-it-is {
   color: var(--ks-ink);
+}
+
+/* A long list scrolls between the title and the buttons, which stay in view: the dialog opens on a button at its end, and the list
+   itself from its beginning. */
+.ks-dialog:has(.ks-pf) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ks-dialog:has(.ks-pf) > .ks-dialog-body {
+  min-height: 0;
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow: auto;
 }

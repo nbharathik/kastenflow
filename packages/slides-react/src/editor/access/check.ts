@@ -38,9 +38,11 @@ const hasWords = (element: Element): boolean => (bodyOf(element)?.paragraphs ?? 
 
 /** Whether a slide has a title: a filled title slot, or a title it keeps without drawing. */
 export function hasTitle(slide: Slide): boolean {
-  if (slide.access?.title?.trim()) return true;
-  return slide.elements.some((e) => e.placeholder === "title" && hasWords(e));
+  return Boolean(slide.access?.title?.trim()) || drawsTitle(slide);
 }
+
+/** Whether the slide shows a title of its own. */
+export const drawsTitle = (slide: Slide): boolean => slide.elements.some((e) => e.placeholder === "title" && hasWords(e));
 
 function walk(list: readonly Element[], visit: (element: Element) => void): void {
   for (const element of list) {

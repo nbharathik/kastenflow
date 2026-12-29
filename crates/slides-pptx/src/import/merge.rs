@@ -12,7 +12,7 @@ use slides_core::{Deck, Element, Section, Slide};
 
 use super::adapt::{Frame, adapt_slide};
 use crate::markers;
-use elements::{Cx, merge_lists, re_anchor};
+use elements::{Cx, is_drawn, merge_lists, re_anchor};
 
 /// A merge, and what it did that a person may want to know.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,41 +50,16 @@ fn title_of(slide: &Slide) -> String {
         .unwrap_or_default()
 }
 
-/// `[words](address)` as `words (address)`, which is how an export writes a link into notes.
-fn links_as_words(line: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some(open) = rest.find('[') {
-        let after = &rest[open + 1..];
-        let Some(close) = after.find("](") else { break };
-        let Some(end) = after[close + 2..].find(')') else {
-            break;
-        };
-        let (words, address) = (&after[..close], &after[close + 2..close + 2 + end]);
-        out.push_str(&rest[..open]);
-        out.push_str(words);
-        if !address.is_empty() && address != words {
-            out.push_str(&format!(" ({address})"));
-        }
-        rest = &after[close + 2 + end + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
 /// Notes as words only, to tell a change of words from a change of markup the file cannot hold.
 fn plain_lines(notes: &str) -> Vec<String> {
-    notes
-        .lines()
+    crate::notes::plain(notes)
+        .iter()
         .map(|l| {
-            let l = links_as_words(l.trim())
-                .trim_start_matches(['#', '-', '*', '•', ' '])
-                .to_owned();
-            l.chars()
-                .filter(|c| !matches!(c, '*' | '_' | '`'))
-                .collect::<String>()
+            let l = l
                 .trim()
-                .to_owned()
+                .trim_start_matches(['#', '-', '*', '•', '–', '▪', ' ']);
+            let words = l.chars().filter(|c| !matches!(c, '*' | '_' | '`'));
+            words.collect::<String>().trim().to_owned()
         })
         .filter(|l| !l.is_empty())
         .collect()
@@ -125,8 +100,27 @@ fn match_slides(existing: &Deck, incoming: &[Slide]) -> Vec<Option<usize>> {
     found
 }
 
+/// What the deck itself draws on a slide and a file has as boxes of each slide: the footer, the date and the name of the section.
+fn drawn_by_deck(deck: &Deck, slide: &Slide) -> Vec<Element> {
+    let mut drawn = slides_core::section_elements(deck, slide);
+    drawn.extend(slides_core::footer_elements(deck, slide));
+    drawn
+}
+
 /// A slide of the file that is a slide of the deck: the file's content, the deck's identity.
-fn merge_slide(old: &Slide, expanded: &Slide, mut new: Slide, ids: &mut IdGen) -> Slide {
+fn merge_slide(
+    old: &Slide,
+    expanded: &Slide,
+    mut new: Slide,
+    drawn: &[Element],
+    ids: &mut IdGen,
+) -> Slide {
+    // The deck goes on drawing these, so a box of the slide would show them twice. They come last in a file.
+    for own in drawn {
+        if let Some(at) = new.elements.iter().rposition(|e| is_drawn(own, e)) {
+            new.elements.remove(at);
+        }
+    }
     let mut cx = Cx {
         ids,
         taken: HashSet::new(),
@@ -209,6 +203,7 @@ pub fn merge_with_report(existing: &Deck, incoming: Deck) -> Merged {
                     &existing.slides[*j],
                     &expanded.slides[*j],
                     adapted,
+                    &drawn_by_deck(existing, &existing.slides[*j]),
                     &mut ids,
                 );
                 now_called.insert(was, merged.id.clone());

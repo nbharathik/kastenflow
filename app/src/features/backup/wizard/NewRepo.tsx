@@ -59,7 +59,7 @@ export function NewRepo({ onUseExisting }: { onUseExisting: (repo: RepoRow) => v
         if (clean && check !== "taken") void createBackup(clean);
       }}
     >
-      <p className="kasten-wiz-note">KastenFlow makes a private repository in your account, described as “KastenFlow vault backup” and tagged kastenflow-vault.</p>
+      <p className="kasten-wiz-note">KastenFlow makes a private repository in your account: a place on GitHub that only you can open. Your notes go there.</p>
       <label className="kasten-wiz-label">
         Repository name
         <input
@@ -75,7 +75,7 @@ export function NewRepo({ onUseExisting }: { onUseExisting: (repo: RepoRow) => v
       </label>
       <p role="status" className="kasten-wiz-note" data-state={isTaken ? "taken" : check}>
         {isTaken
-          ? "That name is taken — use the existing repo?"
+          ? "That name is taken. Use the repository that has it?"
           : check === "checking"
             ? "Checking the name…"
             : check === "free"

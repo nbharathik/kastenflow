@@ -9,19 +9,16 @@
 
 use serde_json::{Value, json};
 
+use super::agent_removed::percent;
 use super::review::Preview;
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, Session, Target};
 use crate::diagrams::steps::{self, Edited};
-use crate::diagrams::{self, DiagramFile, moved_cells, removed_cells, title_of};
+use crate::diagrams::{self, DiagramFile, moved_cells, title_of};
 use crate::diff::unified;
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::time::Instant;
-
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
 
 /// Moving a few boxes is not a loss however few there are: a review is for
 /// a layout that rearranges a drawing.
@@ -110,15 +107,11 @@ impl Kasten {
         if self.trusted(&session.id, now) {
             return Ok(None);
         }
-        let limit = self.config().guardrails.max_removed_fraction;
-        let (gone, total) = removed_cells(&current.xml, &edited.xml);
-        if total > 0 && gone as f64 / total as f64 > limit {
-            return Ok(Some(format!(
-                "Takes {gone} of the diagram's {total} elements out ({}; the limit is {})",
-                percent(gone as f64 / total as f64),
-                percent(limit)
-            )));
+        let texts = (current.xml.as_str(), edited.xml.as_str());
+        if let Some(why) = self.takes_too_many_cells(session, p.path, texts, now)? {
+            return Ok(Some(why));
         }
+        let limit = self.config().guardrails.max_removed_fraction;
         let (moved, boxes) = moved_cells(&current.xml, &edited.xml)?;
         if moved >= FEW_MOVED && boxes > 0 && moved as f64 / boxes as f64 > limit {
             return Ok(Some(format!(

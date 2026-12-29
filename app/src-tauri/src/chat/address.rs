@@ -35,7 +35,7 @@ fn endpoint(provider: &Provider) -> Result<(Kind, Url), String> {
     };
     let parsed = Url::parse(&url).map_err(|e| {
         format!(
-            "“{}” has a base URL that is not a web address: {e}",
+            "The address of “{}” is not a web address ({e}). Change it in Settings",
             provider.name
         )
     })?;
@@ -47,7 +47,7 @@ fn endpoint(provider: &Provider) -> Result<(Kind, Url), String> {
         || parsed.fragment().is_some()
     {
         return Err(format!(
-            "“{}” has a base URL with a user name, password or query in it; keep a key in Settings instead",
+            "The address of “{}” has a user name, a password or a query in it. Take it out, and keep the key in Settings instead",
             provider.name
         ));
     }

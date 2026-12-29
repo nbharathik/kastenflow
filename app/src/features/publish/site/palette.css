@@ -1,0 +1,87 @@
+/* The colours, fonts and measures of published pages. A page on the web has
+   neither the app's tokens nor its themes, so both themes stand here and
+   follow the reader's system. style.css writes no colour of its own. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --panel: #f7f6f4;
+  --ink: #2b2a28;
+  --muted: #64615c;
+  --line: #e7e5e1;
+  --line-strong: #cfccc6;
+  --link: #0067c4;
+  --link-line: #a9cdf0;
+
+  --gray: #6b6a67;
+  --brown: #8a5a44;
+  --orange: #ad5008;
+  --yellow: #876000;
+  --green: #2c7551;
+  --blue: #1c6a93;
+  --purple: #7f4da5;
+  --pink: #ad3774;
+  --red: #bd3a35;
+  --gray-back: #ebe9e6;
+  --brown-back: #f1e2db;
+  --orange-back: #fbe3cd;
+  --yellow-back: #f9ebb8;
+  --green-back: #d9eedd;
+  --blue-back: #d5ebfb;
+  --purple-back: #ebe0fa;
+  --pink-back: #fae0eb;
+  --red-back: #fde0dd;
+  --blue-soft: #f0f6fa;
+  --gray-soft: #f6f5f3;
+  --purple-soft: #f6f2fa;
+  --green-soft: #f0f6f1;
+  --yellow-soft: #fcf7e6;
+  --orange-soft: #fcf3ea;
+  --red-soft: #fdf2f1;
+
+  --text: "Inter Variable", Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --column: 42.5rem;
+  --focus-ring: 2px solid var(--link);
+  --focus-offset: 2px;
+}
+
+/* On paper a page is always light, whatever the screen shows. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --paper: #191919;
+    --panel: #232322;
+    --ink: #e4e2de;
+    --muted: #a3a29f;
+    --line: #333231;
+    --line-strong: #4b4a48;
+    --link: #7ab6f7;
+    --link-line: #33567c;
+
+    --gray: #a8a7a3;
+    --brown: #cda18c;
+    --orange: #e09a62;
+    --yellow: #d9ad5f;
+    --green: #6cbd90;
+    --blue: #86b3e8;
+    --purple: #c096e6;
+    --pink: #e587b8;
+    --red: #f27d78;
+    --gray-back: #40403d;
+    --brown-back: #4d3b34;
+    --orange-back: #573c21;
+    --yellow-back: #4f451a;
+    --green-back: #2c4732;
+    --blue-back: #264358;
+    --purple-back: #463955;
+    --pink-back: #543543;
+    --red-back: #573532;
+    --blue-soft: #1e2830;
+    --gray-soft: #242423;
+    --purple-soft: #28232e;
+    --green-soft: #1f2a22;
+    --yellow-soft: #2c281a;
+    --orange-soft: #2e251c;
+    --red-soft: #302120;
+  }
+}

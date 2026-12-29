@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 
 import { COVERS } from "./covers";
 import { Popup } from "./Popup";
+import { Words } from "../../../ui/Words";
 
 interface CoverPickerProps {
+  /** The button that opens it, and closes it again. */
+  anchor?: RefObject<HTMLElement | null>;
   onPick: (cover: string) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -12,7 +15,7 @@ interface CoverPickerProps {
 }
 
 /** Notion's cover gallery: colours and gradients, or a picture of your own. */
-export function CoverPicker({ onPick, onRemove, onClose, onUpload }: CoverPickerProps) {
+export function CoverPicker({ anchor, onPick, onRemove, onClose, onUpload }: CoverPickerProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const upload = async (file: File | undefined) => {
@@ -27,14 +30,14 @@ export function CoverPicker({ onPick, onRemove, onClose, onUpload }: CoverPicker
     }
   };
   return (
-    <Popup label="Page cover" className="kasten-cover-picker" onClose={onClose}>
+    <Popup label="Page cover" className="kasten-cover-picker" anchor={anchor} onClose={onClose}>
       <div className="kasten-popup-bar">
         <span className="kasten-popup-heading">Colour and gradient</span>
         {onUpload && (
           <>
             <input ref={input} type="file" accept="image/*" hidden aria-label="Picture for the cover" onChange={(e) => void upload(e.target.files?.[0])} />
             <button type="button" className="kasten-popup-button" disabled={busy} onClick={() => input.current?.click()}>
-              {busy ? "Uploading…" : "Upload a picture"}
+              <Words room="Upload a picture">{busy ? "Uploading…" : "Upload a picture"}</Words>
             </button>
           </>
         )}

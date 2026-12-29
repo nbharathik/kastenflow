@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VerifyReport } from "../../lib/vault/types";
+import { useHealth } from "../health/health-store";
 import { MemoryVault } from "./preview/memory-vault";
 import { useWorkspace } from "./store";
 import { checkDue, weeklyCheck } from "./weekly-check";
@@ -39,6 +40,11 @@ describe("the weekly vault check", () => {
     expect(toast.text).toBe("The weekly vault check found 2 things to look at");
     expect(toast.action?.label).toBe("Show");
     expect(vault.verify).toHaveBeenCalledTimes(2);
+    // Vault health, where Show leads, has the list already.
+    expect(useHealth.getState().report?.problems).toHaveLength(2);
+    // They are this vault's, not the next one's.
+    await useWorkspace.getState().connect({ client: new DiskVault({}) });
+    expect(useHealth.getState().report).toBeNull();
   });
 
   it("leaves the browser preview alone", async () => {

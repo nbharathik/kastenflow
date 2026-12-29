@@ -206,6 +206,7 @@ function fakeEditor(state: Partial<FormatState> = {}): TextHandle & { calls: str
     stepSize: note("stepSize"),
     setFont: note("font"),
     setAlign: note("align"),
+    paragraphStyle: () => "body",
     toggleList: note("list"),
     indent: note("indent"),
     setLineSpacing: note("spacing"),

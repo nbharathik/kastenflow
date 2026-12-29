@@ -84,10 +84,16 @@ pub fn export(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolRes
     let (_, deck) = agent.read(store, &name)?;
     match format {
         "pptx" => {
-            let (bytes, warnings) = store.make_pptx(&deck)?;
+            let hidden = args.get("hidden").and_then(Value::as_bool).unwrap_or(false);
+            let (bytes, warnings) = store.make_pptx(&deck, hidden)?;
+            let slides = deck
+                .slides
+                .iter()
+                .filter(|s| hidden || !(s.hidden || s.backup))
+                .count();
             let written = store.write_export(&name, "pptx", &bytes)?;
             Ok(ToolOutput::json(
-                json!({ "format": "pptx", "path": written.path, "bytes": written.bytes, "slides": deck.slides.len(), "warnings": warnings }),
+                json!({ "format": "pptx", "path": written.path, "bytes": written.bytes, "slides": slides, "warnings": warnings }),
             ))
         }
         "markdown" | "md" => {

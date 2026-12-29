@@ -40,6 +40,7 @@ describe("what a link says when the pointer rests on it", () => {
     expect(linkHint("slide:s-1")).toBe("Go to that slide");
     expect(linkHint("javascript:x")).toBe("");
     expect(nameOfPath("a/b/c.md")).toBe("c");
+    expect(nameOfPath("a/b/c.markdown")).toBe("c");
   });
 });
 

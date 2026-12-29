@@ -1,6 +1,7 @@
 // The preset shapes a deck can name (`shape: "roundRect"`), drawn as SVG paths.
 
 import {
+  blockArc,
   can,
   diamond,
   ellipse,
@@ -33,6 +34,7 @@ const PRESETS: Readonly<Record<string, Preset>> = {
   rect,
   roundRect,
   ellipse,
+  blockArc,
   triangle,
   rtTriangle,
   diamond,

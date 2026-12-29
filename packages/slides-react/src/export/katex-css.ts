@@ -94,7 +94,7 @@ export type FontReader = (url: string) => Promise<string | null>;
 
 const read = new Map<string, Promise<string | null>>();
 
-/** Reads a font from where the page got it. Kept, so a deck of many formulas asks for each file once. */
+/** Reads a font from where the page got it. Kept, so a deck of many formulas asks for each file once; one that could not be read is asked for again the next time. */
 export const readFont: FontReader = (url) => {
   let known = read.get(url);
   if (!known) {
@@ -110,7 +110,11 @@ export const readFont: FontReader = (url) => {
             reader.readAsDataURL(blob);
           }),
       )
-      .catch(() => null);
+      .catch(() => null)
+      .then((data) => {
+        if (data === null) read.delete(url);
+        return data;
+      });
     read.set(url, known);
   }
   return known;

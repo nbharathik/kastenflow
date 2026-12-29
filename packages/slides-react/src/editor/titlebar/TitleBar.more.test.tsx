@@ -1,4 +1,4 @@
-// In a narrow bar the assistant and full screen buttons fold into one More menu instead of being clipped.
+// In a narrow bar the assistant and the exports fold into one More menu instead of being clipped.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,19 +24,19 @@ async function narrow(width: number) {
 }
 
 describe("the title bar at a narrow width", () => {
-  it("keeps the assistant and full screen buttons while there is room", async () => {
+  it("keeps the assistant and the exports while there is room", async () => {
     await narrow(900);
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
     expect(button("Assistant")).toBeTruthy();
-    expect(button("Full screen")).toBeTruthy();
+    expect(button("Export")).toBeTruthy();
   });
 
   it("folds them into a More menu below 560 px, and nothing else goes missing", async () => {
     await narrow(480);
     expect(screen.queryByRole("button", { name: "Assistant" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Full screen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
     expect(button("More").getAttribute("aria-haspopup")).toBe("menu");
-    expect(button("Slideshow")).toBeTruthy();
+    expect(button("Present")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Deck title" })).toBeTruthy();
   });
 

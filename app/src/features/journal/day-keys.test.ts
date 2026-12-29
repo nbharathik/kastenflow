@@ -10,7 +10,7 @@ import { COMMANDS } from "../workspace/overlays/commands";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { journalPath } from "./feed";
+import { journalPath } from "./day-path";
 
 const run = (id: string) => COMMANDS.find((c) => c.id === id)!.run();
 

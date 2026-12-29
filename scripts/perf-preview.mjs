@@ -37,7 +37,7 @@ await page.addInitScript(() => {
 const out = {};
 await page.goto(`${base}/?big=${notes}`);
 const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-await sidebar.getByRole("button", { name: "Project 0", exact: true }).waitFor({ timeout: 120000 });
+await sidebar.getByRole("treeitem", { name: "Project 0", exact: true }).waitFor({ timeout: 120000 });
 out.sidebarMs = Math.round(await page.evaluate(() => performance.now()));
 out.marks = await page.evaluate(() => Object.fromEntries(performance.getEntriesByType("mark").map((m) => [m.name, Math.round(m.startTime)])));
 await page.waitForTimeout(3000);
@@ -64,10 +64,10 @@ await page.keyboard.press("Escape");
 
 const open = (name) =>
   page.evaluate(async (name) => {
-    const button = [...document.querySelectorAll('nav[aria-label="Sidebar"] button')].find((b) => b.textContent.trim().endsWith(name));
-    if (!button) return null;
+    const row = document.querySelector(`nav[aria-label="Sidebar"] [role="treeitem"][aria-label="${name}"]`);
+    if (!row) return null;
     const t = performance.now();
-    button.click();
+    row.click();
     for (;;) {
       await new Promise((r) => requestAnimationFrame(r));
       const title = document.querySelector('textarea[aria-label="Page title"]');

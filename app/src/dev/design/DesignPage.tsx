@@ -4,14 +4,19 @@
 
 import "./design.css";
 
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import { Tooltips } from "../../ui/Tooltips";
 import { FieldsSection, IconsSection } from "./IconsSection";
 import { KitSection } from "./KitSection";
+import { BarsSection } from "./BarsSection";
+import { ListSection } from "./ListSection";
 import { MenusSection } from "./MenusSection";
+import { SideSection } from "./SideSection";
 import { TokensSection } from "./TokensSection";
 import { accentsIn, customProperties, liveStyleText } from "./read-tokens";
+
+const WidgetsSection = lazy(() => import("./WidgetsSection").then((m) => ({ default: m.WidgetsSection })));
 
 type Theme = "light" | "dark";
 
@@ -40,6 +45,7 @@ export function DesignPage() {
     <div className="design-page">
       <header className="design-bar">
         <h1>KastenFlow design system</h1>
+        <a href="?design=animations">Animations</a>
         <label>
           Theme
           <select className="ui-field" style={{ width: "auto" }} value={theme} onChange={(e) => pickTheme(e.target.value as Theme)}>
@@ -62,10 +68,16 @@ export function DesignPage() {
       </header>
       <main className="design-main">
         <TokensSection names={names} css={css} />
+        <ListSection />
+        <BarsSection />
         <KitSection />
+        <SideSection />
         <MenusSection />
         <IconsSection />
         <FieldsSection />
+        <Suspense fallback={null}>
+          <WidgetsSection />
+        </Suspense>
       </main>
       <Tooltips />
     </div>

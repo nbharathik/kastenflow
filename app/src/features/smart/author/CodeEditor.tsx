@@ -1,8 +1,9 @@
 // One CodeMirror view for the open file of a smart page: HTML, CSS or
 // JavaScript by the file's ending. Each file keeps its own state (so undo stays
-// with the file) while the editor is shown; the owner hears changes through
-// `onChange`, and is told when Ctrl/Cmd+S asks to save at once. The text can
-// be replaced from outside (the disk's file was chosen) by bumping `revision`.
+// with the file) until the editor is closed, also while its tab is hidden; the
+// owner hears changes through `onChange`, and is told when Ctrl/Cmd+S asks to
+// save at once. The text can be replaced from outside (the disk's file was
+// chosen) by bumping `revision`.
 
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
@@ -14,6 +15,7 @@ import { Compartment, EditorState, type Extension, Prec } from "@codemirror/stat
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { useEffect, useRef } from "react";
 
+import { useKept } from "../../../lib/use-kept";
 import { codemirrorTheme } from "../../../ui/codemirror-theme";
 import { codeHighlight } from "./highlight";
 
@@ -49,25 +51,27 @@ export function CodeEditor({ path, initial, revision, onChange, onSave }: Props)
   const initialRef = useRef(initial);
   initialRef.current = initial;
 
+  useKept(
+    () => (view.current = new EditorView({ parent: host.current ?? undefined })),
+    (made) => {
+      made.destroy();
+      view.current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
-    const created = new EditorView({ parent: host.current ?? undefined });
-    view.current = created;
-    const reflect = () => created.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    const reflect = () => view.current?.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    // It may have been switched while the tab was hidden.
+    reflect();
     const watch = new MutationObserver(reflect);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const cache = states.current;
-    return () => {
-      watch.disconnect();
-      created.destroy();
-      view.current = null;
-      cache.clear();
-      current.current = null;
-    };
+    return () => watch.disconnect();
   }, []);
 
   useEffect(() => {
     const v = view.current;
-    if (!v) return;
+    if (!v || (current.current === path && states.current.get(path)?.revision === revision)) return;
     if (current.current !== null) states.current.set(current.current, { state: v.state, revision: states.current.get(current.current)?.revision ?? 0 });
     current.current = path;
     const known = states.current.get(path);

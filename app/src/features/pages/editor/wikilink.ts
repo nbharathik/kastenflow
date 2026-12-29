@@ -111,9 +111,12 @@ export function cleanWikiValue(raw: string): string | null {
   return value.trim() ? value : null;
 }
 
-function wikiLinkHandler(node: WikiLinkNode): string {
+function wikiLinkHandler(node: WikiLinkNode, _parent: unknown, state: { stack: string[] }): string {
   // Whatever is in the node, it cannot end the link early or break the line. (A target of spaces, as a template leaves, stays as it is.)
-  return `${node.embed ? "!" : ""}[[${fitWikiValue(node.value)}]]`;
+  const value = fitWikiValue(node.value);
+  // A bare `|` would end the cell of a table.
+  const written = state.stack.includes("tableCell") ? value.replace(/(?<!\\)\|/g, "\\|") : value;
+  return `${node.embed ? "!" : ""}[[${written}]]`;
 }
 wikiLinkHandler.peek = (node: WikiLinkNode) => (node.embed ? "!" : "[");
 

@@ -84,13 +84,21 @@ describe("where a popover is drawn", () => {
   });
 
   it("is placed again when its content grows after it opened (rows that arrive late)", () => {
-    render(<Menu items={items} anchor={{ left: 20, top: 10, right: 60, bottom: 38 }} onClose={() => {}} label="Late" />);
+    render(<Menu items={items} anchor={{ left: 20, top: 320, right: 60, bottom: 348 }} onClose={() => {}} label="Late" />);
     const box = boxOf("Late");
-    expect(box.style.top).toBe("42px");
+    expect(box.style.top).toBe("352px");
     expect(box.getAttribute("data-placement")).toBeNull();
-    sizes.h = 580;
+    sizes.h = 300;
     act(() => watchers.forEach((watch) => watch()));
     expect(box.getAttribute("data-placement")).toBe("top");
+  });
+
+  it("keeps off the bar it opened from when it is higher than the window, and scrolls there", () => {
+    sizes.h = 900;
+    render(<Menu items={items} anchor={near} onClose={() => {}} label="High" />);
+    const box = boxOf("High");
+    expect(box.style.top).toBe("42px");
+    expect(box.style.getPropertyValue("--ks-pop-most")).toBe(`${600 - 4 - 42}px`);
   });
 
   it("wears the colours, theme and density of the place it was opened from", () => {

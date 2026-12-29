@@ -1,4 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import type { EditorSession } from "../session/session.ts";
+import { TypingRest } from "../typing-rest.ts";
 
 /** How long after the last key what was typed is written to the deck. */
 export const WRITE_DELAY = 500;
@@ -14,7 +17,8 @@ export interface Draft {
 
 /**
  * Words typed into a field are the field's own until they are written: after
- * a pause in typing, when the focus leaves, and when the field goes away.
+ * a pause in typing, now and then while somebody types on, when the focus
+ * leaves, and when the field goes away.
  *
  * Until the first key the field shows what the deck holds, so a change made
  * elsewhere appears in it. After typing it keeps showing what was typed until
@@ -26,11 +30,14 @@ export interface Draft {
  * `stored` is what the deck holds now, as the field would show it; `read`
  * answers the same from the deck at the moment it is asked, which tells the
  * deck showing our own words back apart from a change made by someone else.
+ * `session` is asked to have the words written before it saves (the app
+ * closing, an update, "Keep mine"), inside the pause too.
  */
-export function useDraft(stored: string, write: (text: string) => void, read: () => string): Draft {
+export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, stored: string, write: (text: string) => void, read: () => string): Draft {
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const [rest] = useState(() => new TypingRest());
   const echo = useRef(false);
   const seen = useRef(stored);
   const latest = useRef({ write, read });
@@ -41,6 +48,7 @@ export function useDraft(stored: string, write: (text: string) => void, read: ()
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    rest.over();
     const text = pending.current;
     if (text === null) return;
     pending.current = null;
@@ -48,10 +56,11 @@ export function useDraft(stored: string, write: (text: string) => void, read: ()
     latest.current.write(text);
     // When the deck now says something else, it will show that back to the field: not a change from elsewhere.
     echo.current = latest.current.read() !== before;
-  }, []);
+  }, [rest]);
 
   // The field going away, such as the outline giving way to the slide, still writes.
   useLayoutEffect(() => flush, [flush]);
+  useEffect(() => session.registerOpenWriter(flush), [session, flush]);
 
   useLayoutEffect(() => {
     if (seen.current === stored) return;
@@ -66,7 +75,7 @@ export function useDraft(stored: string, write: (text: string) => void, read: ()
       pending.current = text;
       setDraft(text);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, WRITE_DELAY);
+      timer.current = window.setTimeout(flush, rest.wait(WRITE_DELAY));
     },
     onBlur() {
       flush();

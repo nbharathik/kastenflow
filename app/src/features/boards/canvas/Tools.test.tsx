@@ -57,13 +57,14 @@ describe("board tools", () => {
     const bar = screen.getByRole("toolbar", { name: "Tools" });
     await act(async () => fireEvent.keyDown(board, { key: "d" }));
     expect(board.className).toContain("is-tool-draw");
-    expect(within(bar).getByRole("button", { name: "Pen" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(bar).getByRole("button", { name: "More tools" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("group", { name: "Pen" })).toBeTruthy();
     await act(async () => fireEvent.keyDown(board, { key: "Escape" }));
     expect(board.className).toContain("is-tool-select");
     // The pen's own options hold the eraser, and the key X reaches it too.
     expect(within(bar).queryByRole("button", { name: "Eraser" })).toBeNull();
-    fireEvent.click(within(bar).getByRole("button", { name: "Pen" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "More tools" }));
+    fireEvent.click(within(bar).getByRole("menuitem", { name: /^Pen/ }));
     fireEvent.click(within(screen.getByRole("group", { name: "Pen" })).getByRole("button", { name: "Eraser" }));
     expect(board.className).toContain("is-tool-erase");
     await act(async () => fireEvent.keyDown(board, { key: "Escape" }));
@@ -74,23 +75,63 @@ describe("board tools", () => {
     expect(within(bar).getByRole("button", { name: "Shapes" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("keeps the strip to select, hand, sticky, shapes, pen, connector, section and +", async () => {
+  it("keeps the strip to the few tools most boards are made with, each with its name, and the rest under More", async () => {
     await open();
     const bar = screen.getByRole("toolbar", { name: "Tools" });
-    expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Select", "Hand", "Sticky", "Shapes", "Pen", "Connector", "Section", "Add"]);
+    expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Select", "Card", "Sticky", "Shapes", "Connector", "Section", "More tools"]);
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent)).toEqual(["Select", "Card", "Sticky", "Shape", "Connect", "Section", "More"]);
+    fireEvent.click(within(bar).getByRole("button", { name: "More tools" }));
+    fireEvent.click(within(bar).getByRole("menuitem", { name: /^Hand/ }));
+    expect(screen.getByLabelText(/^Whiteboard:/).className).toContain("is-tool-hand");
   });
 
-  it("joins two things with the connector tool and then goes back to selecting", async () => {
-    const { board, view } = await open();
+  it("joins two things with the connector tool, by a drag or by two clicks, and then selects again", async () => {
+    const { board, pane, screenOf } = await open();
+    const edges = async () => (await vault.board(MAIN)).edges.map((e) => [e.from, e.fromSide, e.to, e.toSide]);
+    const at = (x: number, y: number) => ({ button: 0, pointerId: 1, ...screenOf(x, y) });
     await act(async () => fireEvent.keyDown(board, { key: "l" }));
-    expect(board.className).toContain("is-tool-connect");
     expect(within(screen.getByRole("toolbar", { name: "Tools" })).getByRole("button", { name: "Connector" }).getAttribute("aria-pressed")).toBe("true");
-    // Nothing moves or opens while it is the tool.
-    const sticky = view.container.querySelector<HTMLElement>('.react-flow__node[data-id="s1"]')!;
-    fireEvent.click(sticky);
-    expect(useWorkspace.getState().stack).toEqual([]);
-    await act(async () => fireEvent.keyDown(board, { key: "Escape" }));
+    // From the middle of the sticky, no dot needed.
+    act(() => void fireEvent.pointerDown(pane, at(130, 60)));
+    act(() => void fireEvent.pointerMove(pane, at(450, 20)));
+    expect(board.querySelector(".kasten-joining .is-target")).toBeTruthy();
+    await act(async () => void fireEvent.pointerUp(pane, at(450, 20)));
+    await waitFor(async () => expect(await edges()).toEqual([["s1", "right", "d1", "left"]]));
     expect(board.className).toContain("is-tool-select");
+    expect(board.querySelector(".kasten-joining")).toBeNull();
+
+    await act(async () => fireEvent.keyDown(board, { key: "z", ctrlKey: true }));
+    await waitFor(async () => expect(await edges()).toEqual([]));
+    await act(async () => fireEvent.keyDown(board, { key: "l" }));
+    for (const [x, y] of [[450, 20], [130, 60]] as const) {
+      await act(async () => void fireEvent.pointerDown(pane, at(x, y)));
+      await act(async () => void fireEvent.pointerUp(pane, at(x, y)));
+    }
+    await waitFor(async () => expect(await edges()).toEqual([["d1", "left", "s1", "right"]]));
+    expect(useWorkspace.getState().stack).toEqual([]);
+  });
+
+  it("makes a joined sticky where a connection is let go of on empty board, undone as one", async () => {
+    const { board, pane, screenOf } = await open();
+    const at = (x: number, y: number) => ({ button: 0, pointerId: 1, ...screenOf(x, y) });
+    await act(async () => fireEvent.keyDown(board, { key: "l" }));
+    act(() => void fireEvent.pointerDown(pane, at(130, 60)));
+    act(() => void fireEvent.pointerMove(pane, at(130, 500)));
+    await act(async () => void fireEvent.pointerUp(pane, at(130, 500)));
+    await waitFor(async () => expect((await vault.board(MAIN)).edges).toHaveLength(1));
+    const { edges } = await vault.board(MAIN);
+    const made = (await nodes()).find((n) => n.id === edges[0]!.to)!;
+    expect([made.x + made.width / 2, made.y + made.height / 2].map(Math.round)).toEqual([130, 500]);
+    await act(async () => fireEvent.keyDown(board, { key: "z", ctrlKey: true }));
+    await waitFor(async () => expect(await nodes()).toHaveLength(2));
+    // Escape gives a started one up.
+    await act(async () => fireEvent.keyDown(board, { key: "l" }));
+    act(() => void fireEvent.pointerDown(pane, at(130, 60)));
+    act(() => void fireEvent.pointerUp(pane, at(130, 60)));
+    expect(board.querySelector(".kasten-joining")).toBeTruthy();
+    await act(async () => fireEvent.keyDown(board, { key: "Escape" }));
+    expect(board.querySelector(".kasten-joining")).toBeNull();
+    expect((await vault.board(MAIN)).edges).toHaveLength(0);
   });
 
   it("clears the selection when a drawing tool is picked", async () => {

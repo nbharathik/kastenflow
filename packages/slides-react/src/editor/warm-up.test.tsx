@@ -1,8 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const warmUp = vi.hoisted(() => vi.fn());
-vi.mock("@kasten-slides/wasm", () => ({ warmUp }));
+/** One step of the engine's work; it answers whether there is more. */
+const warmUp = vi.hoisted(() => vi.fn(() => false));
+vi.mock("@kasten-slides/wasm", () => ({ warmUpStep: warmUp }));
 
 type Idle = { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
 const idle = globalThis as unknown as Idle;
@@ -15,6 +16,7 @@ async function fresh() {
 
 beforeEach(() => {
   warmUp.mockReset();
+  warmUp.mockReturnValue(false);
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -34,6 +36,25 @@ describe("getting the engine ready", () => {
     expect(request).toHaveBeenCalledWith(expect.any(Function), { timeout: 3000 });
     callbacks[0]?.();
     expect(warmUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("does one step in each idle moment until nothing is left, and can be taken back in the middle", async () => {
+    const callbacks: (() => void)[] = [];
+    const cancel = vi.fn();
+    idle.requestIdleCallback = (run: () => void) => callbacks.push(run);
+    idle.cancelIdleCallback = cancel;
+    warmUp.mockReturnValueOnce(true).mockReturnValueOnce(true);
+    const { warmUpWhenIdle } = await fresh();
+    const stop = warmUpWhenIdle();
+    callbacks[0]?.();
+    expect(warmUp).toHaveBeenCalledTimes(1);
+    expect(callbacks, "the next step has asked for a moment of its own").toHaveLength(2);
+    stop();
+    expect(cancel).toHaveBeenCalledWith(2);
+    callbacks[1]?.();
+    callbacks[2]?.();
+    expect(warmUp).toHaveBeenCalledTimes(3);
+    expect(callbacks).toHaveLength(3);
   });
 
   it("is done once for the page, however often it is asked", async () => {

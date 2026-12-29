@@ -17,7 +17,7 @@ export async function openSample(context, base, query = "?deck=demo") {
 }
 
 /** What a page logs that is not the point of a check: the still of an embed that cannot load, and the like. */
-export const noise = (line) => /favicon|59999|sandbox|ERR_CONNECTION_REFUSED|Failed to load resource/.test(line);
+export const noise = (line) => /favicon|59999|sandbox|ERR_CONNECTION_REFUSED|Failed to load resource|Allow attribute will take precedence/.test(line);
 
 /**
  * Builds the talk on the sample deck (four slides: title, bullets, diagram, columns).

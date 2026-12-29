@@ -47,9 +47,10 @@ Private application paths reject symbolic links and Windows reparse points.
 These checks do not isolate the vault from programs running as the same user.
 
 Backup networking uses machine Git configuration, not configuration supplied
-by the vault. Included Git configuration is refused; put required helper
-settings directly in your machine configuration. Saved tokens remain scoped
-to their server and SSH agent authentication remains available.
+by the vault. A machine configuration that includes another file is not used at
+all: saved tokens and SSH keys go on working, and Git's credential helper is not
+asked. To use a helper, put its settings directly in your machine configuration.
+Saved tokens remain scoped to their server.
 
 ## AI and network access
 
@@ -76,6 +77,11 @@ Public-page fetching connects directly so a proxy cannot bypass destination
 address checks. Networks requiring a proxy may therefore be unable to clip
 public pages. Explicitly requested intranet pages and model connections may
 use system proxies.
+
+Pages do not load pictures from the web. The person asks for each one ("Show
+once", "Keep in my notes") or for all on a page, and the app fetches it without
+cookies or a referrer, checks its type by its bytes, and refuses addresses on this
+computer or the local network, also through redirects.
 
 ## Slides and external content
 

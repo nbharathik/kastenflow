@@ -1,24 +1,34 @@
-// The top of the Projects hub: its title, "Set up Skills" and "New project", then the search,
-// the status chips, Archived, the sort and the gallery or list switch.
+// The line at the top of the page of all projects: the filter to type in,
+// what is shown, and how it is arranged. Each narrowing says how many it
+// leaves, by the same rule as the list itself.
 
-import { forwardRef, useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 
+import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { Kbd } from "../../../ui/Kbd";
-import { Segmented } from "../../../ui/Segmented";
-import { Dropdown } from "../../library/Dropdown";
-import { setUpSkills } from "../skills/setup-skills";
-import { SORTS, STATUS_FILTERS, type Focus, type HubLayout, type SortId, type StatusFilter } from "./hub-model";
+import { SearchField } from "../../../ui/SearchField";
+import { SORTS, STALE_DAYS, STATUS_FILTERS, type Focus, type StatusFilter } from "./hub-model";
+import { COLUMNS, type HubPrefs, type WayPrefs } from "./hub-prefs";
 
-const FOCUS_NAMES: Record<Focus, string> = { overdue: "Overdue to-dos", review: "Reviews due", stale: "Stale" };
+const FOCUSES: readonly { id: Focus; label: string }[] = [
+  { id: "need", label: "Needs a look" },
+  { id: "overdue", label: "Overdue to-dos" },
+  { id: "review", label: "Review due" },
+  { id: "stale", label: `Quiet for ${STALE_DAYS} days` },
+];
+const GROUPS = [
+  { id: "status", label: "Status" },
+  { id: "tag", label: "Tag" },
+  { id: "none", label: "No groups" },
+] as const;
 
 interface Props {
-  /** The projects in the view (archived ones apart), for the heading. */
-  total: number;
-  status: StatusFilter;
-  onStatus(status: StatusFilter): void;
+  prefs: HubPrefs;
+  onPrefs(patch: Partial<HubPrefs>): void;
+  onWay(patch: Partial<WayPrefs>): void;
   counts: Record<StatusFilter, number>;
+  focusCounts: Record<Focus, number>;
   archived: boolean;
   archivedCount: number;
   onArchived(on: boolean): void;
@@ -26,91 +36,72 @@ interface Props {
   onFocus(focus: Focus | null): void;
   text: string;
   onText(text: string): void;
-  sort: SortId;
-  onSort(sort: SortId): void;
-  layout: HubLayout;
-  onLayout(layout: HubLayout): void;
-  onNew(): void;
-  /** Arrow Down in the search field goes to the first card. */
+  field: RefObject<HTMLInputElement | null>;
+  /** Arrow Down in the filter goes to the projects. */
   onDown(): void;
+  /** Goes through the active projects one by one; null when there is none. */
+  onThrough: (() => void) | null;
 }
 
-export const HubBar = forwardRef<HTMLInputElement, Props>(function HubBar(props, field) {
-  const { total, status, onStatus, counts, archived, archivedCount, onArchived, focus, onFocus, text, onText, sort, onSort, layout, onLayout, onNew, onDown } = props;
-  const [settingUp, setSettingUp] = useState(false);
+export function HubBar(props: Props) {
+  const { prefs, onPrefs, onWay, counts, focusCounts, archived, archivedCount, onArchived, focus, onFocus, text, onText, field, onDown, onThrough } = props;
+  const mine = prefs.ways[prefs.way];
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      event.stopPropagation();
       onDown();
-    } else if (event.key === "Escape" && text) {
-      // The first Escape empties the field; the next one leaves it.
+    } else if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+      // The first Escape empties the field; the next one gives the keys back to the list.
       event.preventDefault();
       event.stopPropagation();
-      onText("");
+      if (text) onText("");
+      else onDown();
     }
   };
+  const show = (status: StatusFilter, next: Focus | null, away: boolean) => () => {
+    onPrefs({ status });
+    onFocus(next);
+    onArchived(away);
+  };
+  const what = archived ? "Archived" : focus ? FOCUSES.find((f) => f.id === focus)!.label : prefs.status === "all" ? "All projects" : STATUS_FILTERS.find((f) => f.id === prefs.status)!.label;
+  const plain = !archived && focus === null;
+  const filters: MenuEntry[] = [
+    ...STATUS_FILTERS.map((f) => ({ label: f.id === "all" ? "All projects" : f.label, hint: String(counts[f.id]), checked: plain && prefs.status === f.id, onSelect: show(f.id, null, false) })),
+    "divider",
+    // What counts nothing is not there, unless it is what is shown now.
+    ...FOCUSES.filter((f) => focusCounts[f.id] > 0 || focus === f.id).map((f) => ({ label: f.label, hint: String(focusCounts[f.id]), checked: !archived && focus === f.id, onSelect: show("all", f.id, false) })),
+    "divider",
+    { label: "Archived", hint: String(archivedCount), checked: archived, onSelect: show("all", null, true) },
+  ];
+  const view: MenuEntry[] = [
+    ...(prefs.way === "board" ? [] : [{ heading: "Group by" }, ...GROUPS.map((g) => ({ label: g.label, id: `group ${g.id}`, checked: mine.group === g.id, onSelect: () => onWay({ group: g.id }) }))]),
+    { heading: "Sort by" },
+    ...SORTS.map((s) => ({ label: s.label, id: `sort ${s.id}`, checked: mine.sort === s.id, onSelect: () => onWay({ sort: s.id }) })),
+    ...(prefs.way === "list"
+      ? [
+          { heading: "Columns" },
+          ...COLUMNS.map((c) => {
+            const on = prefs.columns.includes(c.id);
+            return { label: c.label, id: `column ${c.id}`, checked: on, onSelect: () => onPrefs({ columns: on ? prefs.columns.filter((id) => id !== c.id) : COLUMNS.map((x) => x.id).filter((id) => id === c.id || prefs.columns.includes(id)) }) };
+          }),
+        ]
+      : []),
+  ];
   return (
-    <>
-      <header className="kasten-hub-bar">
-        <h1>Projects</h1>
-        <span className="kasten-hub-total">{archived ? `${total} archived` : total === 1 ? "1 project" : `${total} projects`}</span>
-        <span className="flex-1" />
-        <Button
-          disabled={settingUp}
-          title="Make the Skills project: pages your AI reads before it writes"
-          onClick={() => {
-            setSettingUp(true);
-            void setUpSkills().finally(() => setSettingUp(false));
-          }}
-        >
-          {settingUp ? "Setting up…" : "Set up Skills"}
-        </Button>
-        <Button tone="primary" icon="plus" onClick={onNew}>
-          New project
-        </Button>
-      </header>
-      <div className="kasten-hub-tools">
-        <div role="group" aria-label="Status" className="kasten-hub-chipset">
-          {STATUS_FILTERS.map((f) => (
-            <button key={f.id} type="button" className="kasten-hub-filter" aria-pressed={status === f.id} onClick={() => onStatus(f.id)}>
-              {f.label} <span className="kasten-hub-filter-count">{counts[f.id]}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="kasten-hub-filter" aria-pressed={archived} title="Show the archived projects" onClick={() => onArchived(!archived)}>
-          <Icon name="archive" className="size-3.5" />
-          Archived <span className="kasten-hub-filter-count">{archivedCount}</span>
-        </button>
-        {focus && (
-          <button type="button" className="kasten-hub-focus" aria-label={`Stop showing only: ${FOCUS_NAMES[focus]}`} onClick={() => onFocus(null)}>
-            {FOCUS_NAMES[focus]}
-            <Icon name="close" className="size-3" />
-          </button>
-        )}
-        <span className="flex-1" />
-        <label className="kasten-hub-find">
-          <Icon name="search" className="size-[15px] shrink-0 text-faint" />
-          <input ref={field} type="text" value={text} placeholder="Search projects" aria-label="Search projects" aria-keyshortcuts="/" spellCheck={false} autoComplete="off" onChange={(event) => onText(event.target.value)} onKeyDown={keys} />
-          {text ? (
-            <button type="button" className="kasten-hub-find-clear" aria-label="Clear the search" onClick={() => onText("")}>
-              <Icon name="close" className="size-3.5" />
-            </button>
-          ) : (
-            <Kbd keys="/" />
-          )}
-        </label>
-        <Dropdown label="Sort" value={sort} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} onChange={(value) => onSort(value as SortId)} />
-        <Segmented
-          label="Layout"
-          value={layout}
-          choices={[
-            { value: "gallery", label: "Gallery", icon: "gallery" },
-            { value: "list", label: "List", icon: "list" },
-          ]}
-          onChange={onLayout}
-          iconsOnly
-        />
-      </div>
-    </>
+    <div className="ui-tools">
+      <SearchField value={text} onChange={onText} placeholder="Find a project" main field={field} input={{ spellCheck: false, autoComplete: "off", onKeyDown: keys }} />
+      <Menu label={`Show: ${what}`} align="left" items={filters} buttonClass="kasten-hub-pick">
+        {what}
+        <Icon name="chevron-down" className="size-3 text-faint" />
+      </Menu>
+      <span className="ui-tools-end">
+        {onThrough && <Button onClick={onThrough}>Go through them</Button>}
+        <Menu label="Customize" items={view} buttonClass="kasten-hub-pick">
+          Customize
+          <Icon name="chevron-down" className="size-3 text-faint" />
+        </Menu>
+      </span>
+    </div>
   );
-});
+}

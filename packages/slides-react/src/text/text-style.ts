@@ -11,7 +11,7 @@ import type { Align, Paragraph, Run, Script, TextStyle, Theme } from "@kasten-sl
 
 import { colorOf, fontStack, hexOf } from "../theme/index.ts";
 import { type Css, ptToPx, px } from "./css.ts";
-import { type Geometry, layoutParagraphs } from "./lists.ts";
+import { type Geometry, layoutParagraphs, levelOf } from "./lists.ts";
 import { DEFAULT_LINE_SPACING, SCRIPT_SIZE, scriptTop } from "./metrics.ts";
 
 export { cssText } from "./css.ts";
@@ -25,10 +25,23 @@ const FALLBACK_STYLE: TextStyle = { size: 18, color: "text1", font: "body" };
 export const EMPTY_RUN: Run = { t: "" };
 
 /** The theme text style a paragraph is set in: its own `style`, else the box's `baseStyle`, else `body`. */
-export function textStyleOf(theme: Theme, baseStyle: string, paragraph?: Pick<Paragraph, "style"> | null): TextStyle {
+export function textStyleOf(theme: Theme, baseStyle: string, paragraph?: Pick<Paragraph, "style" | "level"> | null): TextStyle {
   const own = paragraph?.style ? theme.textStyles[paragraph.style] : undefined;
-  return own ?? theme.textStyles[baseStyle] ?? theme.textStyles.body ?? FALLBACK_STYLE;
+  const style = own ?? theme.textStyles[baseStyle] ?? theme.textStyles.body ?? FALLBACK_STYLE;
+  const size = sizeAt(style, paragraph ? levelOf(paragraph) : 0);
+  return size === style.size ? style : { ...style, size };
 }
+
+/** The size of words at a list level: a style may set the levels below the first smaller. */
+function sizeAt(style: TextStyle, level: number): number {
+  const levels = style.levels ?? [];
+  if (level === 0 || levels.length === 0) return style.size;
+  const size = levels[Math.min(level, levels.length) - 1];
+  return isSize(size) ? size : style.size;
+}
+
+/** The weight bold words of a style are drawn in: its own (600 is semibold), else 700. */
+const weightOf = (style: TextStyle): number => (isSize(style.weight) ? Math.min(900, Math.max(100, style.weight)) : 700);
 
 /** The effective look of a stretch of text. Size is in points; colour is a token or hex and font a role or family, as stored. */
 export interface ResolvedStyle {
@@ -36,6 +49,8 @@ export interface ResolvedStyle {
   color: string;
   font: string;
   bold: boolean;
+  /** How heavy: 400 for words that are not bold. */
+  weight: number;
   italic: boolean;
   underline: boolean;
   strike: boolean;
@@ -65,6 +80,8 @@ export function resolveStyle(theme: Theme, baseStyle: string, paragraph: Paragra
     color: run.color && hexOf(theme, run.color) ? run.color : style.color,
     font: font ? font : run.code ? "code" : style.font,
     bold: Boolean(run.b) || Boolean(style.bold),
+    // Words made bold stand out in a semibold heading too.
+    weight: run.b ? 700 : style.bold ? weightOf(style) : 400,
     italic: Boolean(run.i) || Boolean(style.italic) || Boolean(run.math),
     underline: Boolean(run.u),
     strike: Boolean(run.s),
@@ -78,7 +95,7 @@ export function resolveStyle(theme: Theme, baseStyle: string, paragraph: Paragra
 }
 
 /** How a paragraph is aligned: its own `align`, else its text style's, else left. */
-export function resolveAlign(theme: Theme, baseStyle: string, paragraph: Pick<Paragraph, "align" | "style">): Align {
+export function resolveAlign(theme: Theme, baseStyle: string, paragraph: Pick<Paragraph, "align" | "style" | "level">): Align {
   return paragraph.align ?? textStyleOf(theme, baseStyle, paragraph).align ?? "left";
 }
 
@@ -94,7 +111,7 @@ export function runCss(theme: Theme, baseStyle: string, paragraph: Paragraph, ru
   const css: Css = {
     fontFamily: fontStack(theme, look.font),
     fontSize: px(ptToPx(look.size)),
-    fontWeight: look.bold ? 700 : 400,
+    fontWeight: look.weight,
     fontStyle: look.italic ? "italic" : "normal",
     color: colorOf(theme, look.link ? "accent1" : look.color),
   };
@@ -146,6 +163,15 @@ export function strutSize(theme: Theme, baseStyle: string, paragraph: Paragraph)
   return Math.min(...sized.map((run) => run.size as number));
 }
 
+/** The size of a paragraph's marker as a share of its words': its own, else its text style's for a bullet (a number is as large as the words). */
+const bulletScale = (style: TextStyle, paragraph: Paragraph): number => (isSize(paragraph.bulletSize) ? paragraph.bulletSize : paragraph.list === "bullet" && isSize(style.bulletSize) ? style.bulletSize : 1);
+
+/** Up to this share of the words a bullet is written to PowerPoint as a small glyph set larger, which stands higher on the line. */
+const SMALL_BULLET = 0.8;
+
+/** How far the middle of a bullet is above the line the words stand on, in ems of the marker: where PowerPoint draws the same bullet. */
+const RISE = { full: "0.281em", small: "0.547em" } as const;
+
 /**
  * The look of a list marker: the first run's size, colour, font, weight and
  * slant, as PowerPoint draws bullets, so a paragraph set in 32 pt has a
@@ -154,13 +180,15 @@ export function strutSize(theme: Theme, baseStyle: string, paragraph: Paragraph)
 export function markerCss(theme: Theme, baseStyle: string, paragraph: Paragraph): Css {
   const first = paragraph.runs.find((run) => run.t !== "") ?? paragraph.runs[0] ?? EMPTY_RUN;
   const look = resolveStyle(theme, baseStyle, paragraph, { ...first, code: false, math: false });
-  const scale = isSize(paragraph.bulletSize) ? paragraph.bulletSize : 1;
-  const own = paragraph.bulletColor && hexOf(theme, paragraph.bulletColor) ? paragraph.bulletColor : look.color;
+  const style = textStyleOf(theme, baseStyle, paragraph);
+  const scale = bulletScale(style, paragraph);
+  const own = [paragraph.bulletColor, style.bulletColor].find((color) => color && hexOf(theme, color)) ?? look.color;
   return {
     "--ks-marker-size": px(ptToPx(look.size * scale)),
+    "--ks-marker-rise": scale <= SMALL_BULLET ? RISE.small : RISE.full,
     "--ks-marker-family": fontStack(theme, look.font),
     "--ks-marker-color": colorOf(theme, own),
-    "--ks-marker-weight": String(look.bold ? 700 : 400),
+    "--ks-marker-weight": String(look.weight),
     "--ks-marker-style": look.italic ? "italic" : "normal",
   };
 }
@@ -169,7 +197,7 @@ export function markerCss(theme: Theme, baseStyle: string, paragraph: Paragraph)
 export function markerPoints(theme: Theme, baseStyle: string, paragraph: Paragraph): number {
   const first = paragraph.runs.find((run) => run.t !== "") ?? paragraph.runs[0] ?? EMPTY_RUN;
   const size = resolveStyle(theme, baseStyle, paragraph, { ...first, code: false, math: false }).size;
-  return size * (isSize(paragraph.bulletSize) ? paragraph.bulletSize : 1);
+  return size * bulletScale(textStyleOf(theme, baseStyle, paragraph), paragraph);
 }
 
 /** The geometry of each paragraph of a text: where its marker hangs and where its words start. */
@@ -199,11 +227,13 @@ export function paragraphBlockCss(theme: Theme, baseStyle: string, paragraph: Pa
   const look = resolveStyle(theme, baseStyle, paragraph, EMPTY_RUN);
   const css: Css = {
     fontFamily: fontStack(theme, look.font),
-    fontWeight: look.bold ? 700 : 400,
+    fontWeight: look.weight,
     fontStyle: look.italic ? "italic" : "normal",
     color: colorOf(theme, look.color),
     textAlign: resolveAlign(theme, baseStyle, paragraph),
     lineHeight: paragraph.lineSpacing ?? style.lineSpacing ?? DEFAULT_LINE_SPACING,
+    ...(style.tracking ? { letterSpacing: `${style.tracking}em` } : {}),
+    ...(style.tabular ? { fontVariantNumeric: "tabular-nums" } : {}),
     marginTop: px(ptToPx(paragraph.spaceBefore ?? style.spaceBefore ?? 0)),
     marginBottom: px(ptToPx(paragraph.spaceAfter ?? style.spaceAfter ?? 0)),
     ...geometryCss(paragraph, ctx?.geometry ?? textGeometry(theme, baseStyle, [paragraph])[0] ?? { margin: 0, indent: 0 }),

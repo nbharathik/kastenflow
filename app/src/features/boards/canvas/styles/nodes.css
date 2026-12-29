@@ -196,12 +196,20 @@
 }
 
 .kasten-card-bar button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
   border-radius: var(--radius-lg);
   color: var(--color-muted);
+}
+
+/* At least 24 px to press, without a larger look. */
+.kasten-card-bar button::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
 }
 
 .kasten-card-bar button:hover {
@@ -311,12 +319,20 @@
 }
 
 .kasten-stale-mark button {
+  position: relative;
   display: grid;
   width: 18px;
   height: 18px;
   place-items: center;
   border-radius: 50%;
   color: inherit;
+}
+
+/* At least 24 px to press, without a larger look. */
+.kasten-stale-mark button::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
 }
 
 .kasten-stale-mark button:hover {
@@ -326,6 +342,32 @@
 
 .kasten-board.is-far .kasten-stale-mark {
   display: none;
+}
+
+/* Words that are not in the file yet: said on the thing itself, which has them. */
+.kasten-unsaved-mark {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: -11px;
+  padding: 1px 8px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-2xl);
+  background: var(--color-canvas);
+  color: var(--color-danger);
+  font-size: var(--text-11);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.kasten-unsaved-mark:hover {
+  background: var(--color-hover);
+}
+
+.kasten-section-chip .kasten-unsaved-mark,
+.kasten-edge-label .kasten-unsaved-mark {
+  position: static;
+  margin-left: 6px;
 }
 
 .kasten-sticky-text {

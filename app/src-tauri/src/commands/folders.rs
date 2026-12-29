@@ -56,12 +56,13 @@ pub fn kind_of(dir: &Path) -> &'static str {
         "kasten"
     } else if dir.join(".obsidian").is_dir() {
         "obsidian"
+    } else if kasten_core::is_logseq(dir) {
+        "logseq"
     } else if fs::read_dir(dir).is_ok_and(|entries| {
-        entries.flatten().take(1_000).any(|e| {
-            e.path()
-                .extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("md"))
-        })
+        entries
+            .flatten()
+            .take(1_000)
+            .any(|e| kasten_core::note_name::is_note(&e.file_name().to_string_lossy()))
     }) {
         "notes"
     } else {
@@ -88,25 +89,30 @@ pub fn list(dir: &Path) -> Result<Vec<Folder>, String> {
     Ok(out)
 }
 
-/// The files in `dir` ending in `.ext`, hidden ones aside, newest first.
+/// The files in `dir` ending in `.ext` (or in one of several, as in
+/// `zip,json`), hidden ones aside, newest first.
 pub fn list_files(dir: &Path, ext: &str) -> Result<Vec<FileEntry>, String> {
     let entries = fs::read_dir(dir).map_err(|e| format!("Can't read {}: {e}", dir.display()))?;
-    let wanted = format!(".{}", ext.trim_start_matches('.').to_lowercase());
+    let wanted: Vec<String> = ext
+        .split(',')
+        .map(|ext| format!(".{}", ext.trim().trim_start_matches('.').to_lowercase()))
+        .collect();
     let mut out: Vec<FileEntry> = entries
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let meta = entry.metadata().ok().filter(|m| m.is_file())?;
-            (!name.starts_with('.') && name.to_lowercase().ends_with(&wanted)).then(|| FileEntry {
-                path: entry.path().display().to_string(),
-                bytes: meta.len(),
-                modified: meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64),
-                name,
-            })
+            (!name.starts_with('.') && wanted.iter().any(|ext| name.to_lowercase().ends_with(ext)))
+                .then(|| FileEntry {
+                    path: entry.path().display().to_string(),
+                    bytes: meta.len(),
+                    modified: meta
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_millis() as u64),
+                    name,
+                })
         })
         .collect();
     out.sort_by(|a, b| {
@@ -188,6 +194,7 @@ mod tests {
         for (folder, marker) in [
             ("Work vault", Some(".kasten/config.yaml")),
             ("obsidian", Some(".obsidian/app.json")),
+            ("graph", Some("logseq/config.edn")),
             ("Notes", Some("idea.md")),
             ("photos", Some("a.png")),
             ("empty", None),
@@ -210,6 +217,7 @@ mod tests {
             found,
             [
                 ("empty".to_owned(), "folder"),
+                ("graph".to_owned(), "logseq"),
                 ("Notes".to_owned(), "notes"),
                 ("obsidian".to_owned(), "obsidian"),
                 ("photos".to_owned(), "folder"),

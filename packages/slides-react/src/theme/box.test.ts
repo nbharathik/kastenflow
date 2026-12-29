@@ -4,13 +4,13 @@
 import type { Element, Theme } from "@kasten-slides/wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { newDeck } from "../test/engine.ts";
+import { earlierDeck } from "../test/engine.ts";
 import { boxOf, layoutOf, placeholderOf } from "./box.ts";
 
 let light: Theme;
 
 beforeAll(async () => {
-  light = (await newDeck("Light deck", "Light")).deck.theme;
+  light = (await earlierDeck("Light deck", "Light")).deck.theme;
 });
 
 const text = (fields: Partial<Element>): Element => ({ type: "text", id: "e-1", text: { paragraphs: [] }, ...fields }) as Element;

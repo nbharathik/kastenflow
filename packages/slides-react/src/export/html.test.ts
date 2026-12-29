@@ -1,8 +1,11 @@
 import type { Deck, Element, Slide } from "@kasten-slides/wasm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import { EMBEDS_LIVE, YOUTUBE_FROM_DISK, exportHtml } from "./html.ts";
+
+beforeAll(loadEngine);
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const image = (id: string, src: string): Element => ({ type: "image", id, x: 0, y: 0, w: 100, h: 100, src }) as unknown as Element;
@@ -35,6 +38,14 @@ describe("the deck as a web page", () => {
     const { file } = await made(deck);
     expect(file.name).toBe("A talk <part> 1.html".replace("<part>", "<part>").replaceAll(/[<>]/g, " ").replaceAll(/\s+/g, " ").replace(" .html", ".html"));
     expect(file.type).toBe("text/html");
+  });
+
+  it("says nothing of what an empty slot asks for", async () => {
+    const hint = "What changed since last week";
+    const slots = [{ type: "text", id: "h1", placeholder: "title", hint, text: { paragraphs: [{ runs: [{ t: "" }] }] } }, { ...image("h2", ""), hint }] as unknown as Element[];
+    const { html } = await made(deckOf(slide("s1", slots, { layout: "title-only" }), slide("s2", [words("t1", "Hello")])));
+    expect(html).toContain("Hello");
+    expect(html).not.toContain(hint);
   });
 
   it("takes the name it is given", async () => {

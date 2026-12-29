@@ -1,0 +1,200 @@
+/* The page as it was, over the page as it is (LookingLayer.tsx). */
+@layer theme, base, crepe, components, utilities;
+
+/* Out of sight but still laid out, so that the page comes back scrolled as it was. */
+.kasten-page[data-looking] {
+  position: relative;
+
+  & > .kasten-page-main {
+    visibility: hidden;
+  }
+}
+
+@layer components {
+  .history-layer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    flex-direction: column;
+    background: var(--notion-bg);
+    animation: kasten-fade var(--motion-base) var(--ease-standard);
+    container: history-layer / inline-size;
+  }
+
+  .history-bar {
+    display: flex;
+    height: var(--bar-pane);
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+    color: var(--color-ink);
+    font-family: var(--notion-font);
+    font-size: var(--text-13);
+    white-space: nowrap;
+  }
+  .history-bar-when {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--space-3);
+    overflow: hidden;
+  }
+  .history-bar-when strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .history-bar-who {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-muted);
+  }
+  .history-bar-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .history-bar-end {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .history-switch {
+    display: inline-flex;
+    height: 24px;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+  }
+  .history-switch:hover {
+    background: var(--color-hover);
+  }
+  .history-switch-knob {
+    position: relative;
+    width: 26px;
+    height: 16px;
+    border: 1px solid var(--color-muted);
+    border-radius: var(--radius-lg);
+  }
+  .history-switch-knob::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-muted);
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .history-switch[aria-checked="true"] .history-switch-knob {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+  .history-switch[aria-checked="true"] .history-switch-knob::after {
+    background: var(--color-on-accent);
+    transform: translateX(10px);
+  }
+  @media (forced-colors: active) {
+    .history-switch-knob::after {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+    .history-switch[aria-checked="true"] .history-switch-knob::after {
+      background: Highlight;
+    }
+  }
+
+  /* While a name is typed the bar gives it the room. */
+  .history-bar:has(.history-name-form) .history-bar-who {
+    display: none;
+  }
+  .history-name-form {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .history-name {
+    width: 190px;
+    height: 24px;
+  }
+
+  /* In a narrow page the bar says less, and keeps what it does. */
+  @container history-layer (max-width: 820px) {
+    .history-bar-name {
+      display: none;
+    }
+  }
+  @container history-layer (max-width: 700px) {
+    .history-bar-who {
+      display: none;
+    }
+  }
+  @container history-layer (max-width: 600px) {
+    .history-bar {
+      height: auto;
+      min-height: var(--bar-pane);
+      flex-wrap: wrap;
+      padding-block: var(--space-1);
+    }
+    .history-bar-when {
+      flex: 1 0 auto;
+    }
+  }
+
+  .history-page {
+    position: relative;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .history-page > .kasten-page-column {
+    position: relative;
+    padding-bottom: 96px;
+  }
+  .history-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    margin: 48px 0 6px;
+    font-size: var(--page-title);
+  }
+  .history-title h1 {
+    min-width: 0;
+    font-size: inherit;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .history-told {
+    margin: 0 0 var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+
+  /* In the margin beside the part it is about: nothing moves when it shows. */
+  .history-part {
+    position: absolute;
+    top: 0;
+    right: calc((var(--page-gutter) - 52px) / 2);
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .history-part[data-shown],
+  .history-part:focus-within {
+    opacity: 1;
+  }
+}

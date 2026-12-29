@@ -9,8 +9,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
+use super::Kasten;
 use super::backup_file::{DAY, IDLE};
-use super::{Kasten, QUIET_MS};
+
+/// How often the clock looks after the history while an agent works.
+const GUARD_LOOK_MS: u64 = 5_000;
 
 /// The change counter the workers sleep on, and how often they woke.
 #[derive(Debug, Default)]
@@ -61,15 +64,14 @@ impl Kasten {
 
     /// Milliseconds until `commit_tick` has something to commit: typing or an
     /// outside change waits for its quiet spell. Some(0) when that is over,
-    /// None when nothing is pending.
+    /// None when nothing is pending. While an agent works in the vault's
+    /// terminal it is never long: a history that is deleted says nothing.
     pub fn commit_wait(&self, now: u64) -> Option<u64> {
         let state = self.state();
-        let edits = state
-            .last_edit
-            .filter(|_| !state.edits.is_empty())
-            .map(|t| t.saturating_add(QUIET_MS));
-        let outside = state.outside.map(|t| t.saturating_add(QUIET_MS));
-        [edits, outside]
+        let edits = state.edits_due_at();
+        let outside = state.outside_due_at();
+        let look = (!state.guards.is_empty()).then(|| now.saturating_add(GUARD_LOOK_MS));
+        [edits, outside, look]
             .into_iter()
             .flatten()
             .min()

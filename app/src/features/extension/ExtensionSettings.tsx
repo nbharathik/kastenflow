@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
-import { Block, Group, Note, Row, Switch } from "../workspace/views/settings/parts";
+import { useDraft } from "../workspace/views/settings/drafts";
+import { Block, Group, Note, resetOf, Row, Switch } from "../workspace/views/settings/parts";
 import { extensionBackend } from "./backend";
 import { FolderRow } from "./FolderRow";
 import { PairingRow } from "./PairingRow";
@@ -14,7 +15,7 @@ import { DEFAULT_PORT } from "./types";
 /** Whether `text` is a port Settings accepts: a whole number from 1024 up. */
 export const validPort = (text: string): boolean => /^\d{4,5}$/.test(text.trim()) && Number(text) >= 1024 && Number(text) <= 65535;
 
-/** Settings → Browser extension: the switch (off until turned on), the port,
+/** Settings → Browser → Browser extension: the switch (off until turned on), the port,
  * pairing, the extensions paired, and how to put the extension in Chrome or Edge. */
 export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
   const status = useExtension((s) => s.status);
@@ -32,6 +33,9 @@ export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
   }, [port]);
 
   const change = useExtension.getState().change;
+  const canChange = available && validPort(draft) && Number(draft) !== port;
+  const setPort = () => void change((b) => b.setPort(Number(draft)));
+  useDraft(draft.trim() !== String(port));
   const trouble = problem ?? status?.problem ?? null;
 
   return (
@@ -45,7 +49,7 @@ export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
       )}
       {trouble && <Note tone="danger">{trouble}</Note>}
       {status?.enabled && <Note>{status.running ? `Open on 127.0.0.1:${status.port}, this computer only.` : "Shut: KastenFlow could not open its port. Pick another one below."}</Note>}
-      <Row id="extension.port">
+      <Row id="extension.port" {...resetOf(port, DEFAULT_PORT, (usual) => change((b) => b.setPort(usual)))}>
         <input
           type="text"
           inputMode="numeric"
@@ -54,8 +58,9 @@ export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
           value={draft}
           disabled={!available}
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => event.key === "Enter" && canChange && setPort()}
         />
-        <Button size="sm" disabled={!available || !validPort(draft) || Number(draft) === port} onClick={() => void change((b) => b.setPort(Number(draft)))}>
+        <Button size="sm" disabled={!canChange} onClick={setPort}>
           Change
         </Button>
       </Row>

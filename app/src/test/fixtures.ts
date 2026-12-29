@@ -18,12 +18,13 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Every Markdown note in fixtures/roundtrip and fixtures/dev-vault. Fixtures
+/** Every Markdown note in fixtures/roundtrip, fixtures/dev-vault and the example, and the Welcome page of a new vault. Fixtures
  * are valid UTF-8 and Node keeps a leading BOM, so string equality is byte
  * equality on disk. */
 export function markdownFixtures(): Fixture[] {
-  return ["roundtrip", "dev-vault"]
+  return ["roundtrip", "dev-vault", "preview-vault"]
     .flatMap((dir) => walk(join(FIXTURES_DIR, dir)))
+    .concat(resolve(FIXTURES_DIR, "../crates/kasten-core/defaults/welcome.md"))
     .filter((path) => path.endsWith(".md"))
     .sort()
     .map((path) => ({ name: relative(FIXTURES_DIR, path).split("\\").join("/"), text: readFileSync(path, "utf8") }));

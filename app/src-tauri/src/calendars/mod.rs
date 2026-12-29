@@ -25,7 +25,7 @@ mod jobs_tests;
 #[cfg(test)]
 mod service_tests;
 #[cfg(test)]
-mod test_server;
+pub(crate) mod test_server;
 
 pub use commands::start;
 pub use service::Calendars;

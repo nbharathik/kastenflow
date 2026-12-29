@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- <metadata> in a comment -->
+<svg height="540" width="960" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation">
+<title>By hand</title>
+<metadata id="m">
+<kasten:animation version="1">
+<kasten:settings>
+{&quot;title&quot;: &quot;By hand&quot;, &#34;width&#x22;: 960}
+</kasten:settings>
+<kasten:code><![CDATA[
+x();
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<g id="ours"><rect width="10" height="10"/></g>
+</svg>
+<!-- the end -->

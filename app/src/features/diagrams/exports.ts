@@ -3,6 +3,7 @@
 // clipboard.
 
 import type { VaultClient } from "../../lib/vault/types";
+import { flushPath } from "../workspace/page/open-page";
 import { stemOfPath } from "./names";
 import { bytesOfDataUri, exportPng } from "./protocol";
 import type { DrawioSession } from "./session";
@@ -14,8 +15,8 @@ export async function pngOf(session: DrawioSession): Promise<Uint8Array | null> 
 }
 
 /** Hands the picture to the person as `<name>.svg`: after what is waiting is written, so it is the picture of what they see. */
-export async function downloadSvg(client: VaultClient, path: string, session: DrawioSession | null): Promise<string> {
-  await session?.flush();
+export async function downloadSvg(client: VaultClient, path: string): Promise<string> {
+  await flushPath(path);
   const svg = await client.diagramPreview(path);
   if (!svg) throw new Error("This diagram has no picture yet; open it in the editor first");
   return client.saveDownload(`${stemOfPath(path)}.svg`, new TextEncoder().encode(svg), "image/svg+xml");

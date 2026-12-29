@@ -20,6 +20,7 @@ export function Details({
   known,
   onChange,
   onAdd,
+  onTrash,
 }: {
   session: EditorSession;
   image: HostImage;
@@ -28,6 +29,8 @@ export function Details({
   known: boolean;
   onChange(image: HostImage): void;
   onAdd(): void;
+  /** Moves it to the host's trash; left out when it is used, or the host has none. */
+  onTrash?: (() => void) | undefined;
 }): JSX.Element {
   const host = session.host;
   const editable = Boolean(host.setImageMeta);
@@ -47,7 +50,7 @@ export function Details({
       const changed = await host.setImageMeta?.(image.path, edit);
       if (changed) onChange(changed);
     } catch (error) {
-      host.notify?.(error instanceof Error ? error.message : String(error));
+      host.notify?.(error instanceof Error ? error.message : String(error), "failed");
       setCaption(image.caption ?? "");
       setTags((image.tags ?? []).join(", "));
       setKey(image.citationKey ?? "");
@@ -79,7 +82,10 @@ export function Details({
           Used in <span className="ks-gal-count">{uses.count}</span>
         </h3>
         {uses.count === 0 ? (
-          <p>{known ? "Not used anywhere." : "Checking where it is used…"}</p>
+          <div className="ks-gal-unused">
+            <p>{known ? "Not used anywhere." : "Checking where it is used…"}</p>
+            {onTrash ? <TextButton onClick={onTrash}>Move to Trash</TextButton> : null}
+          </div>
         ) : (
           <ul>
             {uses.slides.length > 0 ? (
@@ -116,6 +122,13 @@ export function Details({
               <li key={board.path}>
                 <Icon name="layout-dashboard" size={14} />
                 <Place path={board.path} title={board.title} open={open} />
+              </li>
+            ))}
+            {uses.animations.map((animation) => (
+              <li key={animation.path}>
+                <Icon name="image" size={14} />
+                <span>{animation.title}</span>
+                <span className="ks-gal-where">animation</span>
               </li>
             ))}
           </ul>

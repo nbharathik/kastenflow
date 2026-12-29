@@ -6,10 +6,16 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use super::agent_counts::Did;
+use super::board_notes::Turned;
+use super::underway::TURNS_NOTES;
 use super::{Change, Kasten};
-use crate::board::{self, Added, BoardChange, BoardView, Canvas, FileItem, Layout};
+use crate::board::{
+    self, Added, BoardChange, BoardMoved, BoardView, Canvas, FileItem, Layout, Taken,
+};
 use crate::error::{Error, Result};
 use crate::history::Actor;
+use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// A board in lists.
@@ -27,13 +33,19 @@ pub struct BoardInfo {
     pub source: Option<String>,
 }
 
-/// What a batch of board changes made, and the board after it.
+/// What a batch of board changes made and took off, and the board after it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoardApplied {
     /// The id of what each change that makes something made or reused, in
     /// order.
     pub made: Vec<String>,
+    /// What is off the board now, for undo.
+    #[serde(skip_serializing_if = "Taken::is_empty")]
+    pub taken: Taken,
+    /// What became something else, and the notes made of it, for undo.
+    #[serde(skip_serializing_if = "Turned::is_empty")]
+    pub turned: Turned,
     pub board: BoardView,
 }
 
@@ -47,8 +59,19 @@ pub(super) fn project_of(path: &str) -> Option<String> {
     .flatten()
 }
 
+/// The files a rename or a move touched: the board where it was and where it
+/// is, and what was rewritten after it.
+fn moved_paths(moved: &BoardMoved) -> Vec<String> {
+    let mut paths = vec![moved.path.clone()];
+    paths.extend(moved.moves.iter().map(|(from, _)| from.clone()));
+    paths.extend(moved.relinked.iter().cloned());
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
 impl Kasten {
-    /// Every board, by title.
+    /// Every board, by title. Templates are not among them (`board_templates`).
     pub fn boards(&self) -> Result<Vec<BoardInfo>> {
         let mut out = self.board_infos(|_| true)?;
         out.sort_by_key(|b| b.title.to_lowercase());
@@ -63,7 +86,7 @@ impl Kasten {
         Ok(self
             .board_facts()?
             .into_iter()
-            .filter(|(_, facts)| wanted(facts))
+            .filter(|(file, facts)| !board::is_template(&file.path) && wanted(facts))
             .map(|(file, facts)| BoardInfo {
                 title: facts.title.clone(),
                 project: project_of(&file.path),
@@ -104,9 +127,11 @@ impl Kasten {
                         let name = path.rsplit('/').next().unwrap_or(&path);
                         name.trim_end_matches(".canvas").to_owned()
                     });
+                let mut paths = vec![trashed.to_owned(), path.clone()];
+                paths.extend(self.hidden_goes_along(trashed, &path)?);
                 Ok(Change {
                     message: format!("restore: {title}"),
-                    paths: vec![trashed.to_owned(), path.clone()],
+                    paths,
                     value: path,
                 })
             },
@@ -156,7 +181,7 @@ impl Kasten {
         let titles = self.titles()?;
         Ok(move |file: &str| match titles.get(file) {
             Some(title) => Some(title.clone()),
-            None if file.ends_with(".md") => None,
+            None if crate::note_name::is_note(file) => None,
             None => board::file_title(&self.vault, file),
         })
     }
@@ -188,14 +213,49 @@ impl Kasten {
             }
         }
         let title_of = self.card_titles()?;
-        self.apply(actor, "board_apply", true, now.millis, |vault| {
+        // A batch that makes notes is a commit, and so an undo, of its own.
+        let later = !Self::turns_notes(changes);
+        let op = if later { "board_apply" } else { TURNS_NOTES };
+        self.apply(actor, op, later, now.millis, |vault| {
             let mut canvas = board::read_board(vault, path)?;
+            let mut done = Rollback::default();
+            let (changes, turned, mut paths) =
+                match self.turn_notes(vault, path, &canvas, changes, now, &mut done) {
+                    Ok(turned) => turned,
+                    Err(err) => {
+                        done.put_back();
+                        return Err(err);
+                    }
+                };
+            let changes = &changes[..];
+            let before = (board::removed_by(changes) > 0).then(|| canvas.clone());
             // Nodes may be named by their words; an agent's batch keeps off
-            // what is locked.
-            let by_agent = matches!(actor, Actor::Agent { .. });
-            let made = canvas.apply_with(changes, now, &title_of, by_agent)?;
-            board::write_board(vault, path, &canvas)?;
-            let board = BoardView::with_titles(path, &canvas, title_of);
+            // what is locked, also one that a person accepted: a node may have
+            // been locked since it was sent.
+            let written = canvas
+                .apply_with(changes, now, &title_of, actor.is_agent())
+                .and_then(|made| board::write_board(vault, path, &canvas).map(|()| made));
+            let made = match written {
+                Ok(made) => made,
+                Err(err) => {
+                    done.put_back();
+                    return Err(err);
+                }
+            };
+            // Before the commit: an agent that ends its program right after it
+            // is counted all the same.
+            let gone = Did::TookOffCards(board::removed_by(changes));
+            self.count(actor, &gone, now.millis);
+            // A note made just now is not in the index's titles yet.
+            let board = BoardView::with_titles(path, &canvas, |file: &str| {
+                title_of(file).or_else(|| {
+                    turned.notes.iter().find(|n| n.path == file)?;
+                    vault.read(file).ok().map(|note| note.meta.title)
+                })
+            });
+            let taken = before
+                .map(|before| Taken::between(&before, &canvas))
+                .unwrap_or_default();
             let n = changes.len();
             Ok(Change {
                 message: format!(
@@ -203,8 +263,16 @@ impl Kasten {
                     if n == 1 { "" } else { "s" },
                     board.title
                 ),
-                paths: vec![path.to_owned()],
-                value: BoardApplied { made, board },
+                paths: {
+                    paths.push(path.to_owned());
+                    paths
+                },
+                value: BoardApplied {
+                    made,
+                    taken,
+                    turned,
+                    board,
+                },
             })
         })
     }
@@ -224,6 +292,112 @@ impl Kasten {
                 value: path,
             })
         })
+    }
+
+    /// The templates a new board can start from: the app's and the person's.
+    pub fn board_templates(&self) -> Result<Vec<board::BoardTemplate>> {
+        board::templates(&self.vault)
+    }
+
+    /// `create_board`, starting from the template `template`.
+    pub fn create_board_from(
+        &self,
+        actor: &Actor,
+        title: &str,
+        project: Option<&str>,
+        template: &str,
+        now: Instant,
+    ) -> Result<String> {
+        self.apply(actor, "create_board", false, now.millis, |vault| {
+            let path = board::create_board_from(vault, title, project, template)?;
+            Ok(Change {
+                message: format!("board: create {}", title.trim()),
+                paths: vec![path.clone()],
+                value: path,
+            })
+        })
+    }
+
+    /// Keeps a board as a template in `templates/boards/`; returns its path.
+    /// Only a person makes one: the folder is read-only for agents.
+    pub fn save_board_template(
+        &self,
+        actor: &Actor,
+        path: &str,
+        title: &str,
+        now: Instant,
+    ) -> Result<String> {
+        if actor.is_agent() {
+            return Err(Error::Invalid(
+                "A template is saved by a person only: templates are read-only for agents".into(),
+            ));
+        }
+        self.apply(actor, "create_template", false, now.millis, |vault| {
+            let path = board::save_template(vault, path, title)?;
+            Ok(Change {
+                message: format!("template: create {}", title.trim()),
+                paths: vec![path.clone()],
+                value: path,
+            })
+        })
+    }
+
+    /// Gives a board a new title: its file takes the name, and every link,
+    /// embed and card that named it follows.
+    pub fn rename_board(
+        &self,
+        actor: &Actor,
+        path: &str,
+        title: &str,
+        now: Instant,
+    ) -> Result<BoardMoved> {
+        let was = self.board_name(path);
+        self.apply(actor, "rename_board", false, now.millis, |vault| {
+            let moved = board::rename_board(vault, path, title)?;
+            Ok(Change {
+                message: format!("rename: {was} → {}", title.trim()),
+                paths: moved_paths(&moved),
+                value: moved,
+            })
+        })
+    }
+
+    /// Moves a board into `project` or, with None, the library; what names it
+    /// keeps going to it.
+    pub fn move_board(
+        &self,
+        actor: &Actor,
+        path: &str,
+        project: Option<&str>,
+        now: Instant,
+    ) -> Result<BoardMoved> {
+        let title = self.board_name(path);
+        self.apply(actor, "move_board", false, now.millis, |vault| {
+            let moved = board::move_board(vault, path, project)?;
+            Ok(Change {
+                message: format!("move: {title} to {}", project.unwrap_or("library")),
+                paths: moved_paths(&moved),
+                value: moved,
+            })
+        })
+    }
+
+    /// Copies a board beside itself, all that is on it; returns the copy's path.
+    pub fn duplicate_board(&self, actor: &Actor, path: &str, now: Instant) -> Result<String> {
+        let title = self.board_name(path);
+        self.apply(actor, "duplicate_board", false, now.millis, |vault| {
+            let copy = board::duplicate_board(vault, path)?;
+            Ok(Change {
+                message: format!("duplicate: {title}"),
+                paths: vec![copy.clone()],
+                value: copy,
+            })
+        })
+    }
+
+    /// What people call the board at `path`, for a commit's words.
+    pub(super) fn board_name(&self, path: &str) -> String {
+        board::file_title(&self.vault, path).unwrap_or_else(|| path.to_owned())
     }
 
     /// Reads a board, changes it and writes it back, as one commit.

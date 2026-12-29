@@ -5,20 +5,27 @@
 use super::Kasten;
 use crate::error::{Error, Result};
 use crate::index::{ProjectJournalPage, ProjectJournalRef};
-use crate::journal_path::{journal_path_in, project_folder_in};
+use crate::journal_path::journal_path_in;
+use crate::project_names::project_folder_in;
 use crate::slug::slugify;
 
 /// The most days a page of a project's journal holds.
 pub const MOST_JOURNAL_DAYS: usize = 200;
 
 impl Kasten {
+    /// The folder of the project `name` means; one that is not there is
+    /// refused with the names that come close.
+    pub fn project_folder(&self, name: &str) -> Result<String> {
+        project_folder_in(&self.vault, name)
+    }
+
     /// The title of the project `project` means, for a reviewer's sentence;
     /// the name as written when the vault has no such project.
     pub(super) fn project_title(&self, project: Option<&str>) -> String {
         let Some(name) = project else {
             return String::new();
         };
-        let folder = slugify(name.trim());
+        let folder = project_folder_in(&self.vault, name).unwrap_or_else(|_| slugify(name));
         self.vault
             .read(&format!("projects/{folder}/_project.md"))
             .map_or_else(|_| name.trim().to_owned(), |page| page.meta.title)

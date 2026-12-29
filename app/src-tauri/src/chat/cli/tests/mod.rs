@@ -4,6 +4,8 @@
 //! No test starts Claude Code or OpenCode.
 
 mod build;
+#[cfg(unix)]
+mod detect;
 mod drive;
 mod late_answers;
 mod parse;

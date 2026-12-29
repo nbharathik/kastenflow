@@ -202,7 +202,7 @@ describe("on the empty slide", () => {
     act(() => session.select([]));
     open("canvas");
     expect(names()).toEqual(["Paste", "Paste in place", "Select all", "Change layout…", "Change background…", "Save slide as layout…", "Reset slide to layout", "Speaker notes", "Snap to guides"]);
-    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("true");
+    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("false");
     expect(row(/^Snap to guides/).getAttribute("aria-checked")).toBe("true");
 
     fireEvent.click(row(/^Select all/));
@@ -215,9 +215,9 @@ describe("on the empty slide", () => {
     expect(ui.state.dialog).toBe("background");
     open("canvas");
     fireEvent.click(row(/^Speaker notes/));
-    expect(ui.state.notesOpen).toBe(false);
+    expect(ui.state.notesOpen).toBe(true);
     open("canvas");
-    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("false");
+    expect(row(/^Speaker notes/).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(row(/^Snap to guides/));
     expect(ui.state.snap).toBe(false);
   });
@@ -227,7 +227,8 @@ describe("on a slide in the filmstrip", () => {
   it("adds, duplicates and deletes slides", async () => {
     const { session, open } = await setup();
     open("slide");
-    expect(names()).toEqual(["Cut", "Copy", "Paste", "New slide", "Duplicate slide", "Delete slide", "Archive slide", "Archive a copy", "Select all slides", "Skip slide", "Backup slide", "Move slide", "Change layout…", "Change background…", "Save slide as layout…", "Reset slide to layout", "Add section here", "Rename section", "Remove section"]);
+    expect(names()).toEqual(["Cut", "Copy", "Paste", "New slide", "Duplicate slide", "Delete slide", "Archive slide", "Archive a copy", "Select all slides", "Skip slide", "Backup slide",
+      "Tag slide…", "Move slide", "Change layout…", "Change background…", "Save slide as layout…", "Reset slide to layout", "Add section here", "Rename section", "Remove section"]);
     fireEvent.click(row(/^New slide/));
     expect(session.deck.slides).toHaveLength(2);
     open("slide");

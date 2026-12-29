@@ -43,10 +43,13 @@ export function planMotion(previous: ReadonlyMap<string, number>, next: Readonly
  */
 export function useRowMotion(list: RefObject<HTMLElement | null>, scroller: RefObject<HTMLElement | null>, layout: FilmLayout, landing?: MutableRefObject<Drop | null>): void {
   const before = useRef<Map<string, number> | null>(null);
+  const size = useRef(layout.rowHeight);
   useLayoutEffect(() => {
     const now = topsOf(layout);
-    const previous = before.current;
+    // Taller or lower rows (the strip was made wider, or has less room) would lie over each other on their way: they take their places at once.
+    const previous = size.current === layout.rowHeight ? before.current : null;
     before.current = now;
+    size.current = layout.rowHeight;
     const root = list.current;
     // The first drawing, and a deck that had no rows to come from, set nothing moving.
     if (!previous || previous.size === 0 || !root || !motionOn()) return;

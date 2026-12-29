@@ -6,6 +6,7 @@
 
 import { dayFrom, shortDay } from "../../../../lib/dates";
 import { parseWhen, type When, type WhenOptions } from "../../../../lib/natural-date";
+import { nearWordStart } from "../../../workspace/overlays/match";
 import type { MenuItem } from "../ui/popover";
 
 /** What a date pick writes: the day's link target, and the text after the
@@ -32,6 +33,8 @@ function choiceOf(when: When, now: Date, label?: string): DateChoice {
  * (set from its title) is a day. */
 export interface DateOptions extends WhenOptions {
   timeless?: boolean;
+  /** Also takes a day's name with one letter wrong ("tomorow"). */
+  near?: boolean;
 }
 
 /** The dates to offer for `query` (what was typed after `@`): what it reads
@@ -53,7 +56,8 @@ export function dateChoices(query: string, options: DateOptions = {}): DateChoic
   // Today may also be a Wednesday: the first name that fits a day is the one shown.
   const rows: DateChoice[] = [];
   for (const c of named) {
-    if ((c.label.toLowerCase().startsWith(q) || c.when.day.startsWith(q)) && !rows.some((r) => r.key === c.key)) rows.push(c);
+    const name = c.label.toLowerCase();
+    if ((name.startsWith(q) || c.when.day.startsWith(q) || (options.near && nearWordStart(name, q))) && !rows.some((r) => r.key === c.key)) rows.push(c);
   }
   const parsed = q ? parseWhen(q, { ...options, now }) : null;
   const typed = parsed && options.timeless ? { ...parsed, time: null } : parsed;

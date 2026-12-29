@@ -4,7 +4,7 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
-import { addColumn, addRow, isInTable, selectedRect, TableMap, type TableRect } from "@milkdown/kit/prose/tables";
+import { addColumn, addRow, CellSelection, isInTable, selectedRect, TableMap, type TableRect } from "@milkdown/kit/prose/tables";
 
 import type { Align } from "./cells";
 
@@ -65,9 +65,10 @@ export function columnAlignment(state: EditorState): Align {
   return at ? alignmentOf(at.node.firstChild?.maybeChild(at.col)) : null;
 }
 
-/** Puts the caret at the start of cell (`row`, `col`). */
-function caretIn(tr: Transaction, tablePos: number, row: number, col: number): void {
-  tr.setSelection(TextSelection.near(tr.doc.resolve(cellPos(tr.doc, tablePos, row, col) + 2)));
+/** Puts the caret after the words in cell (`row`, `col`). */
+export function caretIn(tr: Transaction, tablePos: number, row: number, col: number): Transaction {
+  const pos = cellPos(tr.doc, tablePos, row, col);
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(pos + tr.doc.nodeAt(pos)!.nodeSize - 2), -1));
 }
 
 /** A row below (or above) the caret's, the caret in its first cell; it aligns as the columns do. */
@@ -110,7 +111,7 @@ export function insertColumn(where: "right" | "left") {
 /** Tab in the last cell of a table adds a row and goes into it, as a spreadsheet does. */
 export const tabPastEnd = (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
   const at = tableAround(state);
-  if (!at || !(state.selection instanceof TextSelection)) return false;
+  if (!at || !(state.selection instanceof TextSelection || state.selection instanceof CellSelection)) return false;
   if (at.rect.bottom !== at.rect.map.height || at.rect.right !== at.rect.map.width) return false;
   const first = insertRow("below");
   if (!dispatch) return true;

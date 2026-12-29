@@ -4,7 +4,7 @@
 // page; the keys are in keys.ts. A bar of calculated dates cannot be moved.
 // Memoised: it redraws only when its note, its place or its drag changes.
 
-import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 import { briefRange, dayLabel } from "../../../calendar/layout";
 import { useParentTitle } from "../../sub-items";
@@ -19,6 +19,8 @@ export interface BarProps {
   scale: Scale;
   /** Its row in the lane, and the row height. */
   top: number;
+  /** Its option's colour, or null for the plain one. */
+  tone: string | null;
   /** Today, for dates in words. */
   today: string;
   /** The one bar a Tab reaches. */
@@ -42,7 +44,7 @@ export function describe(item: Item, today: string): string {
 }
 
 export const Bar = memo(
-  function Bar({ item, from, scale, top, today, active, preview, hint, onPress, onOpen, onKey, onFocusBar }: BarProps) {
+  function Bar({ item, from, scale, top, tone, today, active, preview, hint, onPress, onOpen, onKey, onFocusBar }: BarProps) {
     const dates = item.dates!;
     const shown = preview ? carry(dates, preview.grip, preview.delta) : dates;
     const box = boxOf(shown.start, shown.end, from, scale);
@@ -55,6 +57,7 @@ export const Bar = memo(
         role="button"
         tabIndex={active ? 0 : -1}
         data-bar={item.id}
+        data-opens={item.id}
         data-kind={point ? "point" : "bar"}
         data-start={shown.start}
         data-end={shown.end ?? undefined}
@@ -65,7 +68,7 @@ export const Bar = memo(
         aria-describedby={hint}
         title={text}
         className="kasten-tl-bar"
-        style={{ left: box.left, width: box.width, top }}
+        style={{ left: box.left, width: box.width, top, ...(tone ? { "--tl-tone": tone } : {}) } as CSSProperties}
         onPointerDown={(event) => {
           if (item.locked) return;
           const grip = (event.target as HTMLElement).closest<HTMLElement>("[data-grip]")?.dataset.grip;
@@ -90,6 +93,7 @@ export const Bar = memo(
     a.from === b.from &&
     a.scale === b.scale &&
     a.top === b.top &&
+    a.tone === b.tone &&
     a.today === b.today &&
     a.active === b.active &&
     a.preview?.delta === b.preview?.delta &&

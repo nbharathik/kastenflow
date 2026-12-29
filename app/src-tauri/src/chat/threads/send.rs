@@ -10,14 +10,16 @@ use std::sync::Arc;
 use kasten_core::Kasten;
 use kasten_core::agent::Session;
 
-use super::launch::{Launch, Mode, Sending, launch, queued_event};
+use super::launch::{Launch, Mode, Sending, hidden_event, launch, queued_event};
 use super::{AdoptReason, Chats, Queued, day};
+use crate::chat::animation;
 use crate::chat::attach::{MAX_PICTURE_BYTES, MAX_PICTURES, Resolved};
-use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities};
+use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities, Route};
 use crate::chat::context::{self, TextAttachment};
 use crate::chat::event::Events;
 use crate::chat::model::{Image, Message, Model};
-use crate::chat::{ChatRequest, ChatTurn};
+use crate::chat::toolbox::MOST_TOOLS;
+use crate::chat::{ChatRequest, ChatTurn, veil};
 
 /// The most attachments one message carries.
 pub const MAX_ATTACHMENTS: usize = 10;
@@ -31,6 +33,10 @@ pub type Work = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
 pub struct Profile {
     /// Tokens.
     pub window: usize,
+    /// Whether that is what the person's own server gives the model.
+    pub window_exact: bool,
+    /// The most tools the service takes in one request, if it has a limit.
+    pub most_tools: Option<usize>,
     pub vision: bool,
     /// Whether `vision` is known (false for a local server's model).
     pub vision_known: bool,
@@ -44,6 +50,8 @@ impl Default for Profile {
     fn default() -> Profile {
         Profile {
             window: DEFAULT_WINDOW as usize,
+            window_exact: false,
+            most_tools: None,
             vision: true,
             vision_known: true,
             model: String::new(),
@@ -56,6 +64,11 @@ impl Profile {
     pub fn of(caps: &ModelCapabilities) -> Profile {
         Profile {
             window: caps.context_window as usize,
+            window_exact: caps.window_known && caps.context_range.is_some(),
+            most_tools: match caps.route {
+                Route::AnthropicMessages => None,
+                _ => Some(MOST_TOOLS),
+            },
             vision: caps.vision,
             vision_known: caps.vision_known,
             model: caps.model.clone(),
@@ -64,7 +77,8 @@ impl Profile {
 }
 
 /// The person's words with their chips and attached text before them, and
-/// their pictures with them. Reads the vault: not for an async thread.
+/// their pictures with them. How an animation is written goes along when the
+/// words ask for one. Reads the vault: not for an async thread.
 pub(super) fn compose(
     kasten: &Kasten,
     session: &Session,
@@ -79,14 +93,45 @@ pub(super) fn compose(
         &attached.texts,
         &request.text,
     );
-    if attached.images.is_empty() {
+    let mut text = animation::with_help(text, &request.text);
+    let veil = kasten.veil();
+    let (hidden, images): (Vec<Image>, Vec<Image>) = attached
+        .images
+        .iter()
+        .cloned()
+        .partition(|image| veil.names_hidden(&image.name));
+    if !hidden.is_empty() {
+        text.push_str(&format!("\n\n(A picture was attached. {})", veil::NOT_SENT));
+    }
+    if images.is_empty() {
         Message::User(text)
     } else {
-        Message::UserImages {
-            text,
-            images: attached.images.clone(),
-        }
+        Message::UserImages { text, images }
     }
+}
+
+/// Whether anything of `request` may go: not when its words quote a page that
+/// is hidden from AI, nor when all it brings is hidden. Reads the vault.
+pub(super) fn may_go(kasten: &Kasten, request: &ChatRequest) -> Result<(), String> {
+    let now = kasten.veil();
+    veil::refused(&now, &request.from)?;
+    let only_chips = request.text.trim().is_empty()
+        && request.attachments.is_empty()
+        && !request.context.is_empty();
+    if only_chips && request.context.iter().all(|c| veil::hides_chip(&now, c)) {
+        return Err("What you attached is hidden from AI, so there is nothing to send".to_owned());
+    }
+    Ok(())
+}
+
+/// What of `request` is hidden from AI and so does not go, by name.
+pub(super) fn left_out(kasten: &Kasten, request: &ChatRequest) -> Vec<veil::Withheld> {
+    let files: Vec<&str> = request
+        .attachments
+        .iter()
+        .map(|a| a.name.as_str())
+        .collect();
+    veil::withheld(kasten, &request.context, &files)
 }
 
 /// Whether the model may be sent these pictures, or the sentence that says why not.
@@ -172,6 +217,7 @@ pub fn send_with<M: Model + 'static>(
     if !kasten.has_history() {
         return Err("This vault keeps no history, so the chat's changes could not be undone. Turn on history in Settings first.".to_owned());
     }
+    may_go(&kasten, &request)?;
     let attached = match chats.files() {
         Some(files) => files.resolve(&request.attachments),
         None => Resolved {
@@ -206,11 +252,17 @@ pub fn send_with<M: Model + 'static>(
             text: request.text.clone(),
             message,
         };
+        let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
+        chats.refer_to(&chat, &ids);
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
-                let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
-                chats.refer_to(&chat, &ids);
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
+                hidden_event(
+                    events.as_ref(),
+                    &chat,
+                    &waiting.turn,
+                    &left_out(&kasten, &request),
+                );
                 let answer = ChatTurn {
                     chat,
                     session: waiting.session,

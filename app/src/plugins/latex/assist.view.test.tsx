@@ -79,18 +79,22 @@ describe("outline, problems and sync in an open document", () => {
     fake.disk[INTRO] = "first\nsecond\nthird\n";
     const view = await open();
     await withPdf(view, [{ file: "sections/intro.tex", line: 3, severity: "error", message: "Missing $ inserted." }]);
-    fireEvent.click(await screen.findByRole("button", { name: /Missing \$ inserted/ }));
+    // The row says it in plain words and keeps TeX's own words as its title.
+    const problem = await screen.findByRole("button", { name: /Maths outside/ });
+    expect(problem.querySelector("[title]")?.getAttribute("title")).toMatch(/Missing \$ inserted/);
+    fireEvent.click(problem);
     await waitFor(() => expect(cm(view.container).state.doc.toString()).toBe("first\nsecond\nthird\n"));
     await waitFor(() => expect(caretLine(view.container)).toBe(3));
     // The marks follow the file that is open.
     await waitFor(() => expect(view.container.querySelectorAll(".cm-lintRange-error").length).toBeGreaterThan(0));
   });
 
-  it("the Sync to PDF button and Ctrl+click both ask the app for the caret's line", async () => {
+  it("the row's menu and Ctrl+click both ask the app for the caret's line", async () => {
     const view = await open();
     await withPdf(view);
     cm(view.container).dispatch({ selection: { anchor: cm(view.container).state.doc.line(4).from } });
-    fireEvent.click(screen.getByRole("button", { name: "Sync to PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Show this line in the PDF/ }));
     await waitFor(() => expect(fake.backend.syncForward).toHaveBeenLastCalledWith(FOLDER, MAIN, 4));
     vi.spyOn(cm(view.container), "posAtCoords").mockReturnValue(cm(view.container).state.doc.line(6).from + 2);
     fireEvent.mouseDown(cm(view.container).contentDOM, { button: 0, ctrlKey: true });

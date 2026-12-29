@@ -1,27 +1,7 @@
 // Cell values as the table shows and sends them. The core checks every
 // value against the tag's schema; these only shape what is typed and read.
 
-import { dayOf } from "../../../panel/properties/values";
-
-// Formatters made once: a table draws hundreds of dates.
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
-/** "2 Oct 2026", with the time when the value has one; odd text as written. */
-export function readableDate(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "";
-  const raw = String(value).trim();
-  const day = dayOf(raw);
-  if (!day) return raw;
-  const [y, m, d] = day.split("-").map(Number);
-  const date = new Date(y!, m! - 1, d!);
-  if (Number.isNaN(date.getTime())) return raw;
-  const text = DAY.format(date);
-  const time = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(raw);
-  if (!time) return text;
-  const at = new Date(y!, m! - 1, d!, Number(time[1]), Number(time[2]));
-  return `${text}, ${TIME.format(at)}`;
-}
+export { readableDate } from "../../../../lib/dates";
 
 /** A link as its host and path: "github.com/me/repo". */
 export function urlLabel(url: string): string {
@@ -31,11 +11,23 @@ export function urlLabel(url: string): string {
   return match ? match[1]! : trimmed;
 }
 
-/** Typed text as a number, null when empty, else as typed: the core names the problem. */
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
+const THOUSANDS = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
+
+/** A number as people write one: "1,250.75" too. */
+export function numberOf(text: string): number | null {
+  const t = text.replace(/\s/g, "");
+  const plain = THOUSANDS.test(t) ? t.replaceAll(",", "") : t;
+  if (!NUMBER.test(plain)) return null;
+  const n = Number(plain);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Typed text as a number, null when empty, else as typed. */
 export function numberFrom(text: string): unknown {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  return Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed;
+  return numberOf(trimmed) ?? trimmed;
 }
 
 /** `record[key]` when the record itself has it: never an object's own

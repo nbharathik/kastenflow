@@ -1,0 +1,138 @@
+/* Going through the active projects, one at a time. */
+
+.ui-modal.kasten-through {
+  width: min(100%, 560px);
+}
+.kasten-through-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+}
+.kasten-through-top progress {
+  height: 3px;
+  flex: 1;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-well);
+}
+.kasten-through-top progress::-webkit-progress-bar {
+  background: var(--color-well);
+}
+.kasten-through-top progress::-webkit-progress-value {
+  background: var(--color-ink);
+}
+.kasten-through-top progress::-moz-progress-bar {
+  background: var(--color-ink);
+}
+
+.kasten-through-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+.kasten-through-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-through-since {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-through-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: var(--text-13);
+  list-style: none;
+}
+.kasten-through-questions > li {
+  display: grid;
+  min-height: 34px;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+}
+.kasten-through-questions > li > button {
+  color: var(--color-muted);
+  text-align: left;
+}
+.kasten-through-questions > li > button:hover,
+.kasten-through-questions > li[data-now] > button {
+  color: var(--color-ink);
+}
+.kasten-through-questions > li[data-now] > button {
+  font-weight: 600;
+}
+.kasten-through-was {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-through-was .kasten-standing-words {
+  display: inline;
+}
+.kasten-through-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kasten-through .kasten-add-step {
+  width: 100%;
+}
+.kasten-through-steps {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.kasten-through-steps > li {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+}
+.kasten-through-steps > li > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-through-steps time {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-through-steps time[data-late] {
+  color: var(--color-danger);
+}
+.kasten-through-end {
+  margin: 0;
+  padding: 0;
+  color: var(--color-ink);
+  line-height: 1.8;
+  list-style: none;
+}
+
+@media (max-width: 520px) {
+  .kasten-through-questions > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

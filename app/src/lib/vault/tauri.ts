@@ -2,18 +2,29 @@
 // kasten-core op (app/src-tauri/src/commands/notes.rs).
 
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
+import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile, TrashedAssets } from "./asset-types";
+import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
+import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
-import type { ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
+import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
+import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriHidden } from "./hidden-tauri";
+import { tauriDesk } from "./desk-types";
+import { tauriRescue } from "./rescue-tauri";
+import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriMoves } from "./moves-tauri";
+import { tauriPlans } from "./plans-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
 import { tauriRevisions } from "./revisions-tauri";
@@ -27,25 +38,34 @@ import type {
   DayMention,
   BackupStatus,
   Emptied,
+  ImportProgress,
   ImportSummary,
   Imported,
   BoardAdded,
   BoardApplied,
   BoardChange,
   BoardInfo,
+  BoardMoved,
+  BoardTemplate,
   BoardView,
   ChangedFile,
   CommitInfo,
   DeckFile,
   DeckInfo,
   DeckSaved,
+  DeckMoved,
   DecksSaved,
+  SlidesFound,
   Digest,
   Highlight,
   Hit,
+  ThingHit,
   LibraryLayout,
   BrandKitFile,
   BrandKitSaved,
+  DeckVoice,
+  MathMacros,
+  MathMacrosSaved,
   LibraryLayoutFile,
   LibraryLayoutSaved,
   NewNote,
@@ -54,23 +74,32 @@ import type {
   NoteMeta,
   Placed,
   NoteStats,
+  ProjectContents,
   Proposal,
   RelatedNote,
   Renamed,
   Replaced,
   Revision,
   Saved,
+  TaskSet,
   SessionInfo,
+  SettledPart,
   SourceHighlights,
   SourceInfo,
+  SourceNotes,
+  SourceRenamed,
+  FetchedSource,
   TagSchema,
   TaskRow,
+  TasksChanged,
   Trashed,
   Undone,
   VaultClient,
   VaultConfig,
   VaultEvents,
+  ProjectBack,
   VaultRestore,
+  SavedAiAction,
   VaultGraph,
   VaultStatus,
   VerifyReport,
@@ -79,11 +108,11 @@ import type {
 /** The runtime's events (app/src-tauri/src/runtime.rs). */
 function watchVault(events: VaultEvents): () => void {
   const stops: Promise<UnlistenFn>[] = [
-    listen<string[]>("vault-changed", (e) => events.changed(e.payload)),
-    listen("vault-committed", () => events.committed()),
-    listen<string>("vault-error", (e) => events.error(e.payload)),
-    listen<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
-    listen("vault-rescanned", () => events.rescanned?.()),
+    listenHere<string[]>("vault-changed", (e) => events.changed(e.payload)),
+    listenHere("vault-committed", () => events.committed()),
+    listenHere<string>("vault-error", (e) => events.error(e.payload)),
+    listenHere<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
+    listenHere("vault-rescanned", () => events.rescanned?.()),
   ];
   return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
 }
@@ -102,6 +131,8 @@ export function tauriVault(label: string): VaultClient {
     addTour: () => invoke<string>("add_tour"),
     read: (path) => invoke<NoteFile>("read_note", { path }),
     create: ({ tags, props, body, ...note }: NewNote) => invoke<NoteFile>("create_note", { new: note, body: body ?? null, tags: tags ?? [], props: props ?? {} }),
+    setTask: (path, line, done, baseHash) => invoke<TaskSet>("set_note_task", { path, line, done, baseHash }),
+    changeTasks: (todos, pages) => invoke<TasksChanged>("change_tasks", { todos, pages }),
     saveBody: (path, body, baseHash) => invoke<Saved>("save_note_body", { path, body, baseHash }),
     setMeta: (path, key, value, baseHash) => invoke<NoteFile>("set_note_meta", { path, key, value, baseHash: baseHash ?? null }),
     rename: (path, title, baseHash) => invoke<Renamed>("rename_note", { path, title, baseHash: baseHash ?? null }),
@@ -112,9 +143,11 @@ export function tauriVault(label: string): VaultClient {
     convert: (path, kind) => invoke<Placed>("convert_note", { path, kind }),
     duplicate: (path) => invoke<NoteFile>("duplicate_note", { path }),
     trash: (path) => invoke<string>("trash_note", { path }),
+    projectContents: (path) => invoke<ProjectContents>("project_contents", { path }),
     journal: (date, project) => invoke<NoteFile>("journal_day", project ? { date, project } : { date }),
     applyTemplate: (path, template, date) => invoke<NoteFile>("apply_template", { path, template, date }),
     search: (query, limit) => invoke<Hit[]>("search_notes", { query, limit }),
+    searchThings: (query, limit) => invoke<ThingHit[]>("search_things", { query, limit }),
     backlinks: (path) => invoke<Backlink[]>("note_backlinks", { path }),
     listTrash: () => invoke<Trashed[]>("list_trash"),
     readTrashed: (trashed) => invoke<string>("read_trashed", { trashed }),
@@ -127,10 +160,14 @@ export function tauriVault(label: string): VaultClient {
     dayMentions: (from, to) => invoke<DayMention[]>("day_mentions", { from, to }),
     related: (path, limit) => invoke<RelatedNote[]>("related_notes", { path, limit }),
     tasks: () => invoke<TaskRow[]>("list_tasks"),
+    noteTasks: (path) => invoke<{ note: NoteFile; tasks: TaskRow[] }>("note_tasks", { path }),
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
-    nameVersion: (path, label) => invoke<string>("name_version", { path, label }),
+    nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
+    namedVersions: (path) => invoke<CommitInfo[]>("named_versions", { path }),
+    projectBack: (project, until) => invoke<ProjectBack>("project_back", { project, until }),
+    restoreProjectTo: (project, until) => invoke<VaultRestore>("restore_project_to", { project, until }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -152,6 +189,8 @@ export function tauriVault(label: string): VaultClient {
     readAsset: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_asset", { path })),
     addAsset: (name, bytes, meta) => invoke<AddedAsset>("add_asset", bytes, { headers: { "x-name": encodeURIComponent(name), ...(meta ? { "x-meta": encodeURIComponent(JSON.stringify(meta)) } : {}) } }),
     assets: () => invoke<AssetInfo[]>("list_assets"),
+    assetTables: () => invoke<TableFile[]>("asset_tables"),
+    assetTable: (path) => invoke<string>("asset_table", { path }),
     asset: (path) => invoke<AssetInfo>("asset_info", { path }),
     setAssetMeta: (path, edit) => invoke<AssetInfo>("set_asset_meta", { path, edit }),
     // An empty answer means the picture has no thumbnail (a vector picture): the caller shows the original.
@@ -161,6 +200,8 @@ export function tauriVault(label: string): VaultClient {
     },
     assetUsage: (path) => invoke<AssetUsage>("asset_usage", { path }),
     assetsUsage: () => invoke<Record<string, AssetUsage>>("assets_usage"),
+    trashAssets: (paths) => invoke<TrashedAssets>("trash_assets", { paths }),
+    restoreAssets: (trashed) => invoke<string[]>("restore_assets", { trashed }),
     importSource: (name, bytes) => invoke<string>("import_source", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
     readSource: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_source", { path })),
     sources: () => invoke<SourceInfo[]>("list_sources"),
@@ -169,13 +210,28 @@ export function tauriVault(label: string): VaultClient {
     addHighlight: (source, highlight) => invoke<Highlight>("add_highlight", { source, highlight }),
     editHighlight: (source, id, edit) => invoke<Highlight>("edit_highlight", { source, id, edit }),
     removeHighlight: (source, id) => invoke<void>("remove_highlight", { source, id }),
+    addHighlights: (source, highlights, linked) => invoke<Highlight[]>("add_highlights", { source, highlights, linked }),
+    putBackHighlights: (source, highlights) => invoke<void>("put_back_highlights", { source, highlights }),
+    rereadHighlights: (source, texts) => invoke<Highlight[]>("reread_highlights", { source, texts }),
+    renameSource: (source, title) => invoke<SourceRenamed>("rename_source", { source, title }),
+    trashSource: (source) => invoke<string>("trash_source", { source }),
+    restoreSource: (trashed) => invoke<string>("restore_source", { trashed }),
+    sourceNotes: (source, chapters, date) => invoke<SourceNotes>("source_notes", { source, chapters, date }),
+    fetchSource: (url, title) => invoke<FetchedSource>("fetch_source", { url, title: title ?? null }),
     highlightCard: (source, id, date) => invoke<NoteFile>("highlight_card", { source, id, date }),
     updateProps: (path, props) => invoke<NoteFile>("update_props", { path, props }),
     setTags: (path, add, remove) => invoke<NoteFile>("set_tags", { path, add, remove }),
     replaceSection: (path, heading, markdown) => invoke<NoteFile>("replace_section", { path, heading, markdown }),
+    nameBlock: (path, base, line) => invoke<{ name: string; note: NoteFile }>("name_block", { path, base, line }),
     append: (path, markdown, heading) => invoke<NoteFile>("append_note", { path, markdown, heading: heading ?? null }),
     boards: () => invoke<BoardInfo[]>("list_boards"),
     board: (path) => invoke<BoardView>("read_board", { path }),
+    renameBoard: (path, title) => invoke<BoardMoved>("rename_board", { path, title }),
+    moveBoard: (path, project) => invoke<BoardMoved>("move_board", { path, project }),
+    duplicateBoard: (path) => invoke<string>("duplicate_board", { path }),
+    boardTemplates: () => invoke<BoardTemplate[]>("board_templates"),
+    createBoardFrom: (title, project, template) => invoke<string>("create_board_from", { title, project, template }),
+    saveBoardTemplate: (path, title) => invoke<string>("save_board_template", { path, title }),
     createBoard: (title, project) => invoke<string>("create_board", { title, project }),
     addToBoard: (board, notes, layout, positions) => invoke<BoardAdded>("add_to_board", { board, notes, layout, positions }),
     addSticky: (board, text, at) => invoke<string>("add_sticky", { board, text, at }),
@@ -185,8 +241,10 @@ export function tauriVault(label: string): VaultClient {
     boardsWith: (path) => invoke<BoardInfo[]>("boards_with", { path }),
     decks: () => invoke<DeckInfo[]>("list_decks"),
     deck: (path) => invoke<DeckFile>("read_deck", { path }),
+    searchSlides: (ask) => invoke<SlidesFound>("search_slides", { ask }),
     references: () => invoke<string>("references"),
     createDeck: (title, project, text, copyScriptsFrom) => invoke<string>("create_deck", { title, project, text, copyScriptsFrom: copyScriptsFrom ?? null }),
+    moveDeck: (path, project) => invoke<DeckMoved>("move_deck", { path, project }),
     saveDeck: (path, text, baseHash) => invoke<DeckSaved>("save_deck", { path, text, baseHash }),
     saveDecks: (request) => invoke<DecksSaved>("save_decks", { request }),
     deckTemplates: () => invoke<DeckInfo[]>("list_deck_templates"),
@@ -197,40 +255,61 @@ export function tauriVault(label: string): VaultClient {
     removeLibraryLayout: (path) => invoke<string>("remove_library_layout", { path }),
     brandKit: (project) => invoke<BrandKitFile | null>("read_brand_kit", { project }),
     saveBrandKit: (project, text) => invoke<BrandKitSaved>("save_brand_kit", { project, text }),
+    voice: (deck) => invoke<DeckVoice>("voice", { deck }),
+    voiceSound: async (deck, slide) => new Uint8Array(await invoke<ArrayBuffer>("voice_sound", { deck, slide })),
+    saveVoice: (said, sound) => invoke<DeckVoice>("save_voice", sound, { headers: { "x-voice": encodeURIComponent(JSON.stringify(said)) } }),
+    removeVoice: (deck, slide) => invoke<DeckVoice>("remove_voice", { deck, slide }),
+    saveAiAction: (title, instruction, fields) => invoke<SavedAiAction>("save_ai_action", { title, instruction, fields }),
+    mathMacros: () => invoke<MathMacros>("math_macros"),
+    saveMathMacros: (baseHash, text) => invoke<MathMacrosSaved>("save_math_macros", { baseHash, text }),
     proposals: () => invoke<Proposal[]>("list_proposals"),
     acceptProposal: (id) => invoke<unknown>("accept_proposal", { id }),
     acceptProposalHunks: (id, body) => invoke<unknown>("accept_proposal_hunks", { id, body }),
+    settleProposalPart: (id, part) => invoke<SettledPart>("settle_proposal_part", { id, part }),
     rejectProposal: (id) => invoke<void>("reject_proposal", { id }),
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
-    undoSession: (session) => invoke<Undone>("undo_session", { session }),
+    happened: (ask) => invoke<Happened>("happened", { since: ask.since, to: ask.to ?? null, project: ask.project ?? null }),
+    undoSession: (session, chat) => invoke<Undone>("undo_session", chat ? { session, chat } : { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
-    undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
+    cancelImport: () => invoke("cancel_import"),
+    onImportProgress: (heard) => {
+      const stop = listenHere<ImportProgress>("import-progress", (e) => heard(e.payload));
+      return () => void stop.then((fn) => fn(), () => {});
+    },
+    undoCommit: (commit, watched = false) => invoke<Undone>("undo_commit", { commit, watched }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
+    findWithin: (scope, spec, maxNotes) => invoke<NoteMatches[]>("find_within", { scope, spec, maxNotes: maxNotes ?? null }),
+    replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
-    // This call always keeps the page (a page saved before makes a snapshot); `clipPage` asks first.
-    clipUrl: async (url) => {
-      const outcome = await invoke<ClipOutcome>("clip_url", { url, again: true });
-      if (outcome.kind === "saved") return outcome.note;
-      throw new Error("That page is already saved");
-    },
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
+    trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
     agentMarked: (paths) => invoke<string[]>("agent_marked", { paths }),
     ...tauriDiagrams,
+    ...tauriAnimations,
     ...tauriProjects,
     ...tauriCollections,
     ...tauriAnnotations,
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...laterAutomations,
+    ...tauriRescue,
+    ...tauriDesk,
+    ...tauriSearch,
     ...tauriAgentModes,
+    ...tauriHidden,
+    ...tauriAgentsNow,
     ...tauriBatch,
+    ...tauriPlans,
+    ...tauriTagChanges,
     ...tauriJournals,
+    ...tauriMoves,
     ...tauriRevisions,
     watch: watchVault,
   };

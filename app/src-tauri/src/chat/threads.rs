@@ -14,6 +14,7 @@ mod persist;
 mod queue;
 mod saved;
 mod send;
+mod stopped;
 mod wait;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -30,8 +31,9 @@ use super::budget::ChatBudgets;
 use super::capabilities::GenerationSettings;
 use super::event::Log;
 use super::limit::{ChatLimits, Gate};
-use super::model::{Message, ToolOutput};
+use super::model::{Message, ToolOutput, Used};
 use super::plan::PlanItem;
+use super::prompt::Blocks;
 use super::store::{Status, Store};
 use super::{CLIENT, WriteMode};
 
@@ -41,7 +43,7 @@ pub use cli::{Setup as CliSetup, send_cli};
 #[cfg(test)]
 pub use persist::Gap;
 pub use persist::Loaded;
-pub use queue::{Queued, Settled};
+pub use queue::{Kept, Queued, Settled};
 pub use saved::{ChatUsage, StateOf};
 #[cfg(test)]
 pub use send::send;
@@ -78,11 +80,15 @@ struct Thread {
     archived: bool,
     /// What the thread is about, if it is tied to a page, deck or diagram.
     bound: Option<Binding>,
+    /// Tokens its requests took, as the providers reported them.
+    used: Used,
 }
 
 struct Running {
     turn: String,
     cancel: Arc<AtomicBool>,
+    /// How many times Stop was pressed on it.
+    stops: u32,
 }
 
 #[derive(Default)]
@@ -155,11 +161,17 @@ fn new_thread(now: Instant, day: &str, system: String) -> Thread {
         queue: VecDeque::new(),
         archived: false,
         bound: None,
+        used: Used::default(),
     }
 }
 
-/// Gives every tool call that has no result one that says it did not run, so
-/// a thread the app closed on, or that was damaged, can be sent again.
+/// What the model is told of the call the app closed on: it may have been done.
+const CUT_OFF: &str = "No result: the app closed while this call was running, so it may have been done already. Look at what it was to change before calling it again.";
+/// And of the calls after it: they run one at a time, so these had not begun.
+const NOT_BEGUN: &str = "Not run: the app closed before this call ran.";
+
+/// Gives every tool call that has no result one that says so, so a thread the
+/// app closed on, or that was damaged, can be sent again.
 pub fn repair(messages: &mut Vec<Message>) {
     let mut at = 0;
     while at < messages.len() {
@@ -172,9 +184,10 @@ pub fn repair(messages: &mut Vec<Message>) {
                 wanted
                     .iter()
                     .filter(|id| !have.iter().any(|r| &r.id == *id))
-                    .map(|id| ToolOutput {
+                    .enumerate()
+                    .map(|(n, id)| ToolOutput {
                         id: id.clone(),
-                        content: "Not run: the app closed before this call ran.".to_owned(),
+                        content: if n == 0 { CUT_OFF } else { NOT_BEGUN }.to_owned(),
                         is_error: true,
                         images: Vec::new(),
                     })
@@ -233,19 +246,21 @@ impl Chats {
         system: impl FnOnce() -> String,
     ) -> Result<Begun, String> {
         let mut system = Some(system);
-        self.begin_on(chat, now, "", |_| {
+        self.begin_on(chat, now, "", None, |_| {
             system.take().map(|f| f()).unwrap_or_default()
         })
     }
 
     /// `begin`, on the day `today`: a thread whose prompt names another day
     /// gets the prompt written again, so a chat kept for days is not told it is
-    /// still the day it began. An empty `today` leaves the prompt as it is.
+    /// still the day it began. So does one that says other than `blocks` of
+    /// live blocks. An empty `today` leaves the prompt as it is.
     pub fn begin_on(
         &self,
         chat: &str,
         now: Instant,
         today: &str,
+        blocks: Option<Blocks>,
         mut system_for: impl FnMut(&str) -> String,
     ) -> Result<Begun, String> {
         let mut inner = self.lock();
@@ -256,7 +271,8 @@ impl Chats {
             .threads
             .entry(chat.to_owned())
             .or_insert_with(|| new_thread(now, today, system_for(today)));
-        if !today.is_empty() && thread.day != today {
+        let other = blocks.is_some() && Blocks::told_in(&thread.system) != blocks;
+        if !today.is_empty() && (thread.day != today || other) {
             thread.system = system_for(today);
             thread.day = today.to_owned();
         }
@@ -274,6 +290,7 @@ impl Chats {
         let running = Running {
             turn: begun.turn.clone(),
             cancel: Arc::clone(&begun.cancel),
+            stops: 0,
         };
         inner.running.insert(chat.to_owned(), running);
         Ok(begun)
@@ -281,9 +298,10 @@ impl Chats {
 
     /// Stops the running turn, if there is one.
     pub fn stop(&self, chat: &str) -> bool {
-        match self.lock().running.get(chat) {
+        match self.lock().running.get_mut(chat) {
             Some(running) => {
                 running.cancel.store(true, Ordering::SeqCst);
+                running.stops = running.stops.saturating_add(1);
                 true
             }
             None => false,
@@ -366,7 +384,7 @@ fn is_question(message: &Message) -> bool {
     super::compact::asked_by_person(message)
 }
 
-/// The person's day as YYYY-MM-DD, when given well; else today in UTC.
+/// The person's day as YYYY-MM-DD, when given well; else today here.
 pub fn day(given: Option<&str>) -> String {
     let wanted = given.unwrap_or_default().trim();
     let shaped = wanted.len() == 10
@@ -377,6 +395,6 @@ pub fn day(given: Option<&str>) -> String {
     if shaped {
         wanted.to_owned()
     } else {
-        Instant::now().rfc3339()[..10].to_owned()
+        kasten_core::today()
     }
 }

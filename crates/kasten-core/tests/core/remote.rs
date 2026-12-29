@@ -104,6 +104,29 @@ fn a_remote_is_pushed_to_only_once_confirmed_on_this_computer() {
     let _ = fs::remove_dir_all(&other);
 }
 
+/// The app looks at who can see a backup before it lets anything go there. The
+/// person confirmed it already, so nobody is asked to do that again meanwhile.
+#[test]
+fn a_remote_on_hold_gets_nothing_and_does_not_wait_for_the_person() {
+    let (t, k) = with_history();
+    let remote = t.vault.root().with_extension("held.git");
+    git2::Repository::init_bare(&remote).unwrap();
+    let url = remote.to_string_lossy().into_owned();
+    set_remote(&k, &url).unwrap();
+    k.hold_remote(Some(&url));
+    assert_ne!(k.backup_status(NOW.millis).state, BackupState::Unconfirmed);
+    assert_eq!(k.push_wait(NOW.millis), None);
+    assert!(k.push_if_due(NOW.millis).is_none());
+    assert!(!k.push_on_close_due(NOW.millis));
+    assert!(k.push(NOW.millis).is_err(), "pushed when asked directly");
+    let bare = git2::Repository::open_bare(&remote).unwrap();
+    assert!(bare.references().unwrap().next().is_none());
+
+    k.confirm_remote(Some(&url));
+    assert!(matches!(k.push_if_due(NOW.millis), Some(Ok(()))));
+    let _ = fs::remove_dir_all(&remote);
+}
+
 #[test]
 fn a_push_says_which_commit_it_sent() {
     let (t, _k) = with_history();

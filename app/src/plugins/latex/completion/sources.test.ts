@@ -39,7 +39,7 @@ function index(over: Partial<AssistDeps> = {}, files: DocFile[] = []): AssistInd
 
 let unbind: (() => void) | null = null;
 function bind(i: AssistIndex): void {
-  unbind = bindAssist({ index: i, folder: FOLDER, main: "main.tex", currentFile: () => `${FOLDER}/main.tex`, syncToPdf: vi.fn() });
+  unbind = bindAssist({ index: i, folder: FOLDER, main: "main.tex", currentFile: () => `${FOLDER}/main.tex`, cited: () => {}, syncToPdf: vi.fn() });
 }
 afterEach(() => {
   unbind?.();

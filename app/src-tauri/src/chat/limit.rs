@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
 use super::archive::{DEFAULT_LIST_SIZE, LIST_SIZE};
-use super::store::disk;
+use crate::own_files;
 
 /// The file in the app's config folder.
 pub const FILE: &str = "chat-limits.json";
@@ -70,18 +70,13 @@ impl ChatLimits {
 
     /// The limits kept in `dir`; the defaults when there are none or the file does not read.
     pub fn load(dir: &Path) -> ChatLimits {
-        std::fs::read_to_string(dir.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str::<ChatLimits>(&text).ok())
-            .map(ChatLimits::clamped)
-            .unwrap_or_default()
+        own_files::load::<ChatLimits>(&dir.join(FILE)).clamped()
     }
 
     /// Keeps these limits in `dir`, after checking them.
     pub fn save(self, dir: &Path) -> Result<ChatLimits, String> {
         let limits = self.checked()?;
-        let text = serde_json::to_string_pretty(&limits).map_err(|e| e.to_string())?;
-        disk::write_atomic(&dir.join(FILE), text.as_bytes())
+        own_files::replace(&dir.join(FILE), &limits)
             .map_err(|e| format!("The limits could not be kept: {e}"))?;
         Ok(limits)
     }

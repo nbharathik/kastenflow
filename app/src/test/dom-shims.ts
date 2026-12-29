@@ -1,5 +1,23 @@
+// What every test starts with: how long it waits, and what jsdom lacks.
+
+import { configure } from "@testing-library/dom";
+
+// A test that waits for something to show gives a slow or busy computer more than the usual second to draw it.
+// Nothing waits longer than it must: what is already there is found at once.
+configure({ asyncUtilTimeout: 10_000 });
+
 // jsdom lacks layout APIs that editor UI plugins (menus, tooltips, drag
 // handles) call on creation. Parsing and serializing never depend on them.
+
+import { expect } from "vitest";
+
+// What is only read out to a screen reader (lib/say.ts) is not what a test
+// means by a text on the screen: a notice shows its words and says them.
+// Only for the files that draw something; the others start without React.
+if (expect.getState().testPath?.endsWith(".tsx") !== false) {
+  const { configure } = await import("@testing-library/react");
+  configure({ defaultIgnore: "script, style, [data-say] *" });
+}
 
 const rect = { x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON: () => ({}) };
 

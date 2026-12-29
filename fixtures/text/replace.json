@@ -1,0 +1,183 @@
+[
+ {
+  "body": "# One - two\n- item - more\n  - [ ] deep - task\n> [!tip]- Tip - x\n\n| a - b | c |\n| --- | :-: |\n| 1 | \\| - |\n\n---\nUnder\n-----\n",
+  "find": "-",
+  "with": "+",
+  "text": "# One + two\n- item + more\n  - [ ] deep + task\n> [!tip]- Tip + x\n\n| a + b | c |\n| --- | :-: |\n| 1 | \\| + |\n\n---\nUnder\n-----\n"
+ },
+ {
+  "body": "| a | b \\| c |\n",
+  "find": "|",
+  "with": "/",
+  "text": "| a | b / c |\n"
+ },
+ {
+  "body": "a **b** *c* ~~d~~ ==e== 5 * 3 and 2*3\n",
+  "find": "*",
+  "with": "x",
+  "text": "a **b** *c* ~~d~~ ==e== 5 x 3 and 2x3\n"
+ },
+ {
+  "body": "- a  b  \n  - c\t\n",
+  "find": "  ",
+  "with": " ",
+  "text": "- a b  \n  - c\t\n"
+ },
+ {
+  "body": "an _old_ and old_ word\n",
+  "find": "old",
+  "with": "new",
+  "text": "an _new_ and old_ word\n",
+  "word": true
+ },
+ {
+  "body": "Café cafe café ÄRGER\r\nlast cafe",
+  "find": "cafe",
+  "with": "tea",
+  "text": "Café tea café ÄRGER\r\nlast tea"
+ },
+ {
+  "body": "So $\\alpha_1$ costs $5 or \\$6.\n\n$$\n\\alpha\n$$\n",
+  "find": "\\alpha",
+  "with": "\\beta_n",
+  "text": "So $\\beta_n_1$ costs $5 or \\$6.\n\n$$\n\\beta_n\n$$\n"
+ },
+ {
+  "body": "So $x$ costs $5 or \\$6.\n",
+  "find": "$",
+  "with": "€",
+  "text": "So $x$ costs €5 or €6.\n"
+ },
+ {
+  "body": "| `x` | $x$ | x |\n`x`\n",
+  "find": "x",
+  "with": "a|b",
+  "text": "| `a\\|b` | $a\\|b$ | a\\|b |\n`a|b`\n"
+ },
+ {
+  "body": "~~foo~~\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "$foo$\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "$$foo$$\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "**foo**\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "***foo***\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "`foo`\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "==foo==\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "**_foo_**\nrest\n",
+  "find": "foo",
+  "with": "",
+  "text": "\nrest\n"
+ },
+ {
+  "body": "**aaa** b",
+  "find": "a",
+  "with": "",
+  "text": " b"
+ },
+ {
+  "body": "TODO - fix\n- TODO # 3\n",
+  "find": "TODO",
+  "with": "",
+  "text": " \\- fix\n-  \\# 3\n"
+ },
+ {
+  "body": "One. Two",
+  "find": "One",
+  "with": "1",
+  "text": "1\\. Two"
+ },
+ {
+  "body": "foo bar",
+  "find": "foo",
+  "with": "#tag",
+  "text": "#tag bar"
+ },
+ {
+  "body": "\\* foo",
+  "find": "* foo",
+  "with": "- x",
+  "text": "\\- x"
+ },
+ {
+  "body": "a \\*b",
+  "find": "*b",
+  "with": "c",
+  "text": "a c"
+ },
+ {
+  "body": "C:\\foo",
+  "find": "foo",
+  "with": "*",
+  "text": "C:\\\\\\*"
+ },
+ {
+  "body": "a\\*b &nbsp; &amp; amp c\\\nd",
+  "find": "amp",
+  "with": "x",
+  "text": "a\\*b &nbsp; &amp; x c\\\nd"
+ },
+ {
+  "body": "[@smith2020; see @smith, p. 3] smith[^smith] [[smith]] [smith](https://smith.example)\n\n[^smith]: smith\n",
+  "find": "smith",
+  "with": "Smyth",
+  "text": "[@smith2020; see @smith, p. 3] Smyth[^smith] [[smith]] [Smyth](https://smith.example)\n\n[^smith]: Smyth\n"
+ },
+ {
+  "body": "see x\n",
+  "find": "x",
+  "with": "https://a.org/~me/b_*c*_?q=$1 ~",
+  "text": "see https://a.org/~me/b_*c*_?q=$1 \\~\n"
+ },
+ {
+  "body": "$x$",
+  "find": "x",
+  "with": "a$b",
+  "text": null
+ },
+ {
+  "body": "$$\nx\n$$",
+  "find": "x",
+  "with": "$$",
+  "text": null
+ },
+ {
+  "body": "`x`",
+  "find": "x",
+  "with": "`",
+  "text": null
+ }
+]

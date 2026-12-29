@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageHeader } from "./PageHeader";
@@ -20,6 +20,41 @@ describe("PageHeader", () => {
   it("shows an emoji as it is", () => {
     header("🌱");
     expect(screen.getByRole("button", { name: "Change icon" }).textContent).toBe("🌱");
+  });
+});
+
+it("names the page in a level-one heading", () => {
+  render(<PageHeader meta={{ title: "Packing", icon: "", cover: "" }} onChange={() => {}} onEnterBody={() => {}} />);
+  const heading = screen.getByRole("heading", { level: 1, name: "Packing" });
+  expect(heading.contains(screen.getByRole("textbox", { name: "Page title" }))).toBe(true);
+});
+
+describe("a new page's title", () => {
+  it("takes the focus as the page opens, not each time its tab is shown again", () => {
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PageHeader meta={{ title: "", icon: "", cover: "" }} onChange={() => {}} onEnterBody={() => {}} autoFocusTitle />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const title = screen.getByRole("textbox", { name: "Page title" });
+    expect(document.activeElement).toBe(title);
+    title.blur();
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("the words above the title", () => {
+  const props = { meta: { title: "Plans", icon: "", cover: "" }, onChange: () => {}, onEnterBody: () => {}, onAddProperty: () => {}, onAddTag: () => {} };
+  const row = () => document.querySelector(".kasten-page-controls")!;
+
+  it("say what an empty page can have, and go with its first word while their room stays", () => {
+    const view = render(<PageHeader {...props} fresh />);
+    expect([...row().querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Add icon", "Add cover", "Add property", "Add tag"]);
+    view.rerender(<PageHeader {...props} />);
+    expect(row().querySelectorAll("button")).toHaveLength(0);
   });
 });
 
@@ -51,6 +86,58 @@ function Titled({ onDate, date }: { onDate?: (day: string | null) => void; date?
   const [title, setTitle] = useState("");
   return <PageHeader meta={{ title, icon: "", cover: "" }} onChange={(_key, value) => setTitle(value ?? "")} onEnterBody={() => {}} onDate={onDate} date={date} weekStart={() => 1} />;
 }
+/** A header with an icon and a cover of its own, as the page keeps them. */
+function Dressed({ fresh = false, asked = null }: { fresh?: boolean; asked?: "icon" | "cover" | null }) {
+  const [meta, setMeta] = useState({ title: "Plan", icon: "", cover: "" });
+  return <PageHeader meta={meta} onChange={(key, value) => setMeta((was) => ({ ...was, [key]: value ?? "" }))} onEnterBody={() => {}} fresh={fresh} asked={asked} />;
+}
+
+describe("the icon and the cover", () => {
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  it("are there at once, with the others to choose from; the picture itself changes the cover", () => {
+    render(<Dressed fresh />);
+    for (const part of ["icon", "cover"]) {
+      fireEvent.click(button(`Add ${part}`));
+      const picker = screen.getByRole("dialog", { name: `Page ${part}` });
+      expect(picker.contains(document.activeElement)).toBe(true);
+      expect(button(`Change ${part}`).getAttribute("aria-expanded")).toBe("true");
+      // Escape goes back to what opens it, and that closes it again too.
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(document.activeElement).toBe(button(`Change ${part}`));
+      fireEvent.click(button(`Change ${part}`));
+      fireEvent.click(button(`Change ${part}`));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
+  });
+
+  it("leave the keyboard at the top of the page when they are taken away", () => {
+    const remove = (part: string) => {
+      fireEvent.keyDown(document.body, { key: "Enter" });
+      fireEvent.click(button(`Change ${part}`));
+      fireEvent.click(within(screen.getByRole("dialog", { name: `Page ${part}` })).getByRole("button", { name: "Remove" }));
+    };
+    const view = render(<Dressed fresh />);
+    fireEvent.click(button("Add icon"));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    remove("icon");
+    expect(document.activeElement).toBe(button("Add icon"));
+    fireEvent.click(button("Add cover"));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // Something is written: nothing over the title offers one any more.
+    view.rerender(<Dressed />);
+    remove("cover");
+    expect(screen.queryByRole("button", { name: "Add cover" })).toBeNull();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("come from the page's menu too", () => {
+    render(<Dressed asked="icon" />);
+    expect(button("Change icon")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Page icon" })).toBeTruthy();
+  });
+});
+
 const field = () => screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
 const keys = () => [...document.querySelectorAll<HTMLElement>(".kasten-menu-item")].map((row) => row.dataset.key);

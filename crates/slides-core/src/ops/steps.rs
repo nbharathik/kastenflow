@@ -69,7 +69,7 @@ fn fold_into(element: &mut Element, to: u32) {
 impl Op for SetSlideSteps {
     type Output = ();
     const NAME: &'static str = "set_slide_steps";
-    const ABOUT: &'static str = "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps a code block's lines in focus need.";
+    const ABOUT: &'static str = "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps that a code block's lines in focus or an animation's own steps need.";
 
     fn scope(&self, _: &Deck) -> Scope {
         Scope::slide(&self.slide)
@@ -92,8 +92,13 @@ impl Op for SetSlideSteps {
             asked.map(|(kind, id, need)| (kind, id, need.min(MOST_STEPS)))
             && self.steps < need
         {
+            let (what, which) = if kind == "image" {
+                ("the steps of its animation", "`animation.steps`")
+            } else {
+                ("its lines in focus", "its `focus`")
+            };
             return Err(Error::refused(format!(
-                "the {kind} `{id}` has {need} steps of its own (its lines in focus), so the slide needs at least {need}; take entries out of its `focus` first, or ask for {need} or more"
+                "the {kind} `{id}` has {need} steps of its own ({what}), so the slide needs at least {need}; take entries out of {which} first, or ask for {need} or more"
             )));
         }
         slide.steps = self.steps;

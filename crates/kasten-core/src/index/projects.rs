@@ -2,13 +2,14 @@
 //! notes, task notes, to-dos, newest note and newest update, each taken for
 //! all projects at once in one grouped query (never one query per project).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
 use super::Index;
 use crate::error::Result;
+use crate::standing::{self, Standing};
 
 /// A project's page as the index holds it.
 #[derive(Debug, Clone)]
@@ -20,6 +21,8 @@ pub struct ProjectRow {
     pub title: String,
     pub icon: Option<String>,
     pub props: Value,
+    /// The newest line under "Updates".
+    pub standing: Option<Standing>,
 }
 
 /// How many of something are open, done, and open with a day before today.
@@ -103,12 +106,24 @@ impl Index {
         )?)
     }
 
-    /// Paths of notes whose file name looks like a conflict copy, by path.
-    pub fn conflict_candidates(&self) -> Result<Vec<String>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT path FROM notes WHERE path LIKE '%(conflict %' ORDER BY path",
-        )?;
+    /// The path of every note the index holds.
+    pub fn paths(&self) -> Result<HashSet<String>> {
+        let mut stmt = self.conn.prepare_cached("SELECT path FROM notes")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Paths of notes whose file name may be a second copy's (copies.rs says
+    /// whether it is); `computer` is this computer's name.
+    pub fn copy_candidates(&self, computer: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT path FROM notes WHERE path LIKE '%conflict%' OR path LIKE '%konflikt%'
+                OR path LIKE '%conflit%' OR path LIKE '%(from other computer %'
+                OR path LIKE '%-DESKTOP-%' OR path LIKE '%-LAPTOP-%' OR path LIKE '%-WIN-%'
+                OR (?1 != '' AND instr(lower(path), '-' || lower(?1)) > 0)
+             ORDER BY path",
+        )?;
+        let rows = stmt.query_map([computer], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
@@ -151,14 +166,21 @@ impl Index {
         };
 
         let mut stmt = self.conn.prepare_cached(&format!(
-            "SELECT n.path, n.project, n.id, n.title, n.icon, n.props FROM notes n
+            "SELECT n.path, n.project, n.id, n.title, n.icon, n.props, n.num FROM notes n
              WHERE n.kind = 'project' AND n.project IS NOT NULL
                AND n.path = 'projects/' || n.project || '/_project.md'{one}
              ORDER BY n.title_key, n.path"
         ))?;
         let mut rows = stmt.query(rusqlite::params_from_iter(&args))?;
+        // The page's text is in the index already, for search.
+        let mut body = self
+            .conn
+            .prepare_cached("SELECT body FROM fts WHERE rowid = ?1")?;
         while let Some(r) = rows.next()? {
             let props: String = r.get(5)?;
+            let text: Option<String> = body
+                .query_row([r.get::<_, i64>(6)?], |r| r.get(0))
+                .optional()?;
             out.pages.push(ProjectRow {
                 path: r.get(0)?,
                 folder: r.get(1)?,
@@ -166,6 +188,7 @@ impl Index {
                 title: r.get(3)?,
                 icon: r.get(4)?,
                 props: serde_json::from_str(&props).unwrap_or(Value::Null),
+                standing: text.as_deref().and_then(standing::newest),
             });
         }
 
@@ -258,13 +281,13 @@ impl Index {
             let due = props
                 .get("due")
                 .and_then(Value::as_str)
-                .and_then(|d| d.get(..10));
+                .and_then(crate::days::day_of);
             let counts = out.tasks.entry(r.get(0)?).or_default();
             if done {
                 counts.done += 1;
             } else {
                 counts.open += 1;
-                if due.is_some_and(|d| d < today) {
+                if due.is_some_and(|d| d.as_str() < today) {
                     counts.overdue += 1;
                 }
             }
@@ -286,7 +309,7 @@ impl Index {
                 .get("date")
                 .and_then(Value::as_str)
                 .map(str::to_owned)
-                .or_else(|| created.and_then(|c| c.get(..10).map(str::to_owned)));
+                .or_else(|| created.as_deref().and_then(crate::days::day_of));
             let project: String = r.get(0)?;
             let path: String = r.get(1)?;
             let rank = (date.clone().unwrap_or_default(), r.get::<_, i64>(5)? as u64);

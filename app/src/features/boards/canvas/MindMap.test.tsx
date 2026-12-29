@@ -1,8 +1,8 @@
-// Mind-map mode on a whiteboard, against the browser preview's vault: Tab
-// grows a child, Tab while writing grows the next, Shift+Enter a sibling,
+// Mind-map mode on a whiteboard, against the browser preview's vault:
+// Ctrl+Shift+Enter, and Tab while writing, grow a child, Shift+Enter or Ctrl+Enter a sibling,
 // and the Mind map layout lays out what is connected.
 
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -59,12 +59,12 @@ const onDisk = () => vault.board(MAP);
 const byText = async (text: string) => (await onDisk()).nodes.find((n) => n.kind === "text" && n.text === text);
 
 describe("mind-map mode", () => {
-  it("grows children with Tab, the next one while writing, and a sibling with Shift+Enter", async () => {
+  it("grows children with Ctrl+Shift+Enter, the next one with Tab while writing, and a sibling with Shift+Enter", async () => {
     const { board, node } = await open();
     // Far hangs off the root and has nothing on its right yet.
     fireEvent.click(node("far")!, { shiftKey: true });
     await waitFor(() => expect(node("far")!.classList.contains("selected")).toBe(true));
-    fireEvent.keyDown(board, { key: "Tab" });
+    fireEvent.keyDown(board, { key: "Enter", ctrlKey: true, shiftKey: true });
     let field = (await within(board).findByRole("textbox", { name: "Sticky text" })) as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "Child" } });
     // Tab while writing keeps the text and grows the next level.
@@ -99,8 +99,8 @@ describe("mind-map mode", () => {
   it("lays out what is connected as a mind map from the Layout menu", async () => {
     const { board } = await open();
     fireEvent.click(within(board).getByRole("button", { name: "More" }));
-    fireEvent.click(within(board).getByRole("menuitem", { name: /^Layout/ }));
-    fireEvent.click(within(board).getByRole("menuitem", { name: "Mind map" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Layout/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mind map" }));
     await waitFor(async () => expect((await onDisk()).nodes.find((n) => n.id === "near")!.x).toBe(320 + ACROSS));
     const nodes = (await onDisk()).nodes;
     const at = (id: string) => nodes.find((n) => n.id === id)!;

@@ -39,7 +39,7 @@ const SHOTS = [
   { name: "review", place: { view: "review" } },
   { name: "import", place: { view: "import" } },
   { name: "trash", place: { view: "trash" } },
-  { name: "settings", place: { view: "settings" } },
+  { name: "settings", place: { view: "home" }, then: (page) => page.keyboard.press("Control+,").then(() => page.getByRole("dialog", { name: "Settings" }).waitFor()) },
   { name: "palette", place: { view: "home" }, then: (page) => page.keyboard.press("Control+k").then(() => page.getByRole("dialog", { name: "Search and commands" }).waitFor()) },
 ];
 
@@ -89,6 +89,8 @@ for (const shot of SHOTS.filter((s) => !wanted || wanted.has(s.name))) {
         if (sessionStorage.getItem("shot")) return;
         sessionStorage.setItem("shot", "1");
         localStorage.clear();
+        // A new installation, not one an earlier version left its tabs in.
+        localStorage.setItem("kasten.prefs.version", "99");
         localStorage.setItem("kasten.layout", JSON.stringify(saved));
         localStorage.setItem("kasten.theme", theme);
         localStorage.setItem("kasten.recent", JSON.stringify(recent));

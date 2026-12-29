@@ -1,0 +1,242 @@
+/* A table in a page: thin warm borders and a tinted header row. A wide one
+   scrolls sideways in its own box instead of squeezing its columns, and never
+   pushes the page. What is laid over it (view.ts, handles.ts, drag.ts) takes
+   no room, so nothing moves when it appears. */
+.kasten-page-editor .milkdown .milkdown-table-block {
+  position: relative;
+  /* The room under it is where the "+" bar shows. */
+  margin: 8px 0 16px;
+
+  & .kasten-page-table-scroll {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    --fade-left: 0px;
+    --fade-right: 0px;
+
+    &.has-more-left {
+      --fade-left: 28px;
+    }
+
+    &.has-more-right {
+      --fade-right: 28px;
+    }
+
+    &.has-more-left,
+    &.has-more-right {
+      mask-image: linear-gradient(to right, transparent, black var(--fade-left), black calc(100% - var(--fade-right)), transparent);
+    }
+  }
+
+  & table {
+    table-layout: auto;
+    width: auto;
+    min-width: 100%;
+    border-collapse: collapse;
+    /* 14px at 15px text, and numbers that stand under each other. */
+    font-size: 0.9333em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & th,
+  & td {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 48px;
+    border: 1px solid var(--notion-line-soft);
+    padding: var(--cell-y, 7px) 9px;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  & th {
+    background: var(--notion-code-bg);
+    font-weight: 500;
+    color: var(--notion-text-2);
+  }
+
+  /* Cells selected together: one area, with one tint and one outline. */
+  & .kasten-page-table-picked,
+  & .kasten-page-table-veil,
+  & .kasten-page-table-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  & .kasten-page-table-picked {
+    z-index: 1;
+    border: 1.5px solid var(--notion-accent);
+    border-radius: 3px;
+    background: var(--notion-block-selection);
+  }
+
+  & .selectedCell ::selection {
+    background: transparent;
+  }
+
+  /* A row or a column being moved is dimmed where it was. */
+  &.is-moving .kasten-page-table-picked {
+    display: none;
+  }
+
+  & .kasten-page-table-veil {
+    z-index: 1;
+    background: color-mix(in srgb, var(--notion-bg) 65%, transparent);
+  }
+
+  & .kasten-page-table-line {
+    z-index: 2;
+    border-radius: var(--radius-xs);
+    background: var(--notion-accent);
+
+    &[data-show="false"] {
+      opacity: 0;
+    }
+  }
+
+  /* The handles: a small grey bar on the border, in a larger place to press
+     that ends where a cell's words begin. */
+  & .kasten-page-table-grip,
+  & .kasten-page-table-add {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    z-index: 3;
+    border-radius: var(--radius);
+    transition: opacity var(--motion-base) var(--ease-standard);
+
+    &[data-show="false"]:not(:focus-visible) {
+      opacity: 0;
+    }
+
+    /* Come at once, leave softly. */
+    &[data-show="true"] {
+      transition-duration: var(--motion-fast);
+    }
+  }
+
+  & .kasten-page-table-grip {
+    cursor: grab;
+    touch-action: none;
+
+    &::before {
+      content: "";
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--notion-text) 54%, var(--notion-bg));
+      box-shadow: 0 0 0 2px var(--notion-bg);
+    }
+
+    &[data-show="false"] {
+      pointer-events: none;
+    }
+
+    &:hover::before {
+      background: var(--notion-text-2);
+    }
+
+    &[aria-expanded="true"]::before,
+    &.is-held::before {
+      background: var(--notion-accent);
+    }
+
+    &.is-row {
+      top: 0;
+      left: -7px;
+      width: 14px;
+      height: 28px;
+
+      &::before {
+        width: 4px;
+        height: 18px;
+      }
+    }
+
+    &.is-column {
+      top: -7px;
+      left: 0;
+      width: 36px;
+      height: 14px;
+
+      &::before {
+        width: 22px;
+        height: 4px;
+      }
+    }
+  }
+
+  /* "+" at the bottom and at the right edge: a thin grey bar beside the table.
+     The button begins at the table's edge, so the pointer never leaves it on
+     the way there. */
+  & .kasten-page-table-add {
+    color: var(--notion-text-3);
+    cursor: pointer;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      background: var(--notion-hover);
+    }
+
+    &:hover {
+      color: var(--notion-text);
+    }
+
+    &:hover::before {
+      background: var(--notion-press);
+    }
+
+    &.is-row {
+      top: 100%;
+      left: 0;
+      width: 100%;
+      height: 15px;
+
+      &::before {
+        top: 3px;
+      }
+
+      & svg {
+        translate: 0 1.5px;
+      }
+    }
+
+    &.is-column {
+      top: 0;
+      left: 100%;
+      width: 15px;
+      height: 100%;
+
+      &::before {
+        left: 3px;
+      }
+
+      & svg {
+        translate: 1.5px 0;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .kasten-page-editor .milkdown .milkdown-table-block {
+    & .kasten-page-table-grip::before,
+    & .kasten-page-table-line {
+      background: Highlight;
+    }
+
+    & .kasten-page-table-picked {
+      border-color: Highlight;
+    }
+  }
+}
+
+@media print {
+  .kasten-page-editor .milkdown .milkdown-table-block :is(.kasten-page-table-grip, .kasten-page-table-add, .kasten-page-table-picked) {
+    display: none;
+  }
+}

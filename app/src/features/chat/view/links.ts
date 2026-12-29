@@ -7,6 +7,7 @@ import { createContext, useContext } from "react";
 
 import { showSession } from "../../review/session-request";
 import { useWorkspace, type OpenHow, type Place } from "../../workspace/store";
+import type { NewChat } from "../start-over";
 
 export type Variant = "full" | "dock";
 
@@ -20,6 +21,8 @@ export interface ChatLinks {
   go(place: Place): void;
   /** History, open on one agent session. */
   showSession(session: string): void;
+  /** Another chat in the place that shows this one, where that is not the list's own way (a page's panel, a deck's assistant). */
+  newChat?: NewChat;
 }
 
 /**

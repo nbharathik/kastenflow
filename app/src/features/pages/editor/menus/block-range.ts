@@ -11,6 +11,7 @@ import type { Mappable } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { isTitle } from "../blocks/titles";
 import { blockNear, blockUnit, outerUnit, type BlockAt } from "./units";
 
 /** Whether two positions between blocks bound a range of siblings. */
@@ -172,7 +173,7 @@ export function extendedBlocks(state: EditorState, dir: -1 | 1): Selection | nul
   const fixed = single ? (dir > 0 ? start : end) : forward ? start : end;
   const moving = single ? (dir > 0 ? end : start) : forward ? end : start;
   const next = moving + dir;
-  if (next < 0 || next > parent.childCount) {
+  if (next < 0 || next > parent.childCount || (dir < 0 && isTitle(parent.child(next)))) {
     // Past the edge: the unit around these blocks.
     const outer = depth === 0 ? null : outerUnit(doc, { pos: picked.from, node: parent.child(start) });
     return outer && NodeSelection.isSelectable(outer.node) ? NodeSelection.create(doc, outer.pos) : null;
@@ -207,6 +208,17 @@ export function shiftClickBlocks(view: EditorView, event: { clientX: number; cli
   return true;
 }
 
+/** A press on words of picked blocks begins anew there. The words are still selected for the browser, though not shown so,
+ * and a drag from them would carry all of them away instead of selecting. A picture is dragged as ever. */
+function letGoOfBlocks(view: EditorView, event: { clientX: number; clientY: number }): void {
+  const { selection, doc } = view.state;
+  if (!(selection instanceof BlockRangeSelection) && !(selection instanceof NodeSelection && selection.node.isBlock && !selection.node.isAtom)) return;
+  const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!hit || hit.pos < selection.from || hit.pos > selection.to) return;
+  const $hit = doc.resolve(hit.pos);
+  if ($hit.parent.inlineContent) view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, hit.pos)));
+}
+
 const key = new PluginKey<DecorationSet>("KASTEN_BLOCK_RANGE");
 
 /** Tints the blocks of a block range (a lone selected block is tinted by ProseMirror itself). */
@@ -221,7 +233,11 @@ export const blockRangePlugin = $prose(
           if (!(selection instanceof BlockRangeSelection)) return previous === DecorationSet.empty ? previous : DecorationSet.empty;
           return DecorationSet.create(
             state.doc,
-            selection.blocks().map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { class: "kasten-range-picked" })),
+            // The first and the last carry the corners of the one area they make (styles/picked.css).
+            selection.blocks().map(({ pos, node }, i, all) => {
+              const ends = `${i === 0 ? " is-first-picked" : ""}${i === all.length - 1 ? " is-last-picked" : ""}`;
+              return Decoration.node(pos, pos + node.nodeSize, { class: `kasten-range-picked${ends}` });
+            }),
           );
         },
       },
@@ -229,9 +245,13 @@ export const blockRangePlugin = $prose(
         decorations: (state) => key.getState(state),
         handleDOMEvents: {
           mousedown(view, event) {
-            if (event.button !== 0 || !event.shiftKey || !shiftClickBlocks(view, event)) return false;
-            event.preventDefault();
-            return true;
+            if (event.button !== 0) return false;
+            if (event.shiftKey && shiftClickBlocks(view, event)) {
+              event.preventDefault();
+              return true;
+            }
+            if (!event.shiftKey) letGoOfBlocks(view, event);
+            return false;
           },
         },
       },

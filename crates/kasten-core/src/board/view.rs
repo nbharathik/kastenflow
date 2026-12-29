@@ -119,7 +119,7 @@ pub fn view(vault: &Vault, path: &str) -> Result<BoardView> {
 }
 
 /// A board's title: `x-kasten.title`, else its file name without `.canvas`.
-fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
+pub(super) fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
     canvas
         .and_then(Canvas::title)
@@ -130,10 +130,10 @@ fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
 /// What the file a card shows is called: a note's title, a nested board's or
 /// a deck's title, or another file's name. None when the file is not in the vault.
 pub fn file_title(vault: &Vault, file: &str) -> Option<String> {
-    if file.ends_with(".md") {
+    if crate::note_name::is_note(file) {
         return vault.read(file).ok().map(|note| note.meta.title);
     }
-    if !plain(file) || !vault.root().join(file).is_file() {
+    if !plain(file) || vault.named_file(file).is_none() {
         return None;
     }
     if file.ends_with(".canvas") {

@@ -38,6 +38,7 @@ model! {
     }
 
     /// One row of a chart's table: a name and a number for each category.
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct ChartSeries {
         pub name: String,
@@ -89,6 +90,7 @@ model! {
     }
 
     /// An axis: its title, and how the numbers on it (and on the marks) are written.
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct ChartAxis {
         /// Words set under the horizontal axis, or at the top of the vertical one.
@@ -106,6 +108,7 @@ model! {
         pub extra: Extra,
     }
 
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct ChartEncoding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -121,6 +124,7 @@ model! {
     }
 
     /// What a chart says beyond its numbers, in the shape of a Vega-Lite spec.
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct ChartSpec {
         /// How the marks are drawn when `kind` is not enough (area, point, arc ...).
@@ -131,6 +135,10 @@ model! {
         pub inner_radius: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub encoding: Option<ChartEncoding>,
+        /// What to look at, counted from 0: the series or, in a chart of one series, the column or slice.
+        /// It takes the accent and the others turn grey, in a theme that draws its parts calm.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub highlight: Option<usize>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]

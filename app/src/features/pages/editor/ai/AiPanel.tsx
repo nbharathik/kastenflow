@@ -22,17 +22,20 @@ import { modelFor } from "../../../chat/prefs";
 import { runInChat } from "../../../chat/run-action";
 import { useChat } from "../../../chat/store";
 import type { ActionRun, AiAction, ExplainScope, WriteAction } from "../../../chat/types";
-import { aiRange, closingAi, type AiOpen, type AiRange } from "./ai";
+import { aiRange, closingAi, LEAVE, type AiOpen, type AiRange } from "./ai";
 import { ActionRow, iconOf } from "./ActionRow";
-import { continueInChat, copyAnswer, pageChip, pageFacts } from "./explain";
+import { continueInChat, copyAnswer, pageChip, pageFacts, pageFrom } from "./explain";
 import { cleanAnswer, pageText, placeAnswer, wholePage, type Placing } from "./place";
 import { useAnswer } from "./useAnswer";
+import { useInView } from "./useInView";
 
 interface Props {
   view: EditorView;
   open: AiOpen;
   /** The page's title, sent with it. */
   title: string;
+  /** Where the page is kept; left out, it is the one in front. */
+  path?: string;
   /** Markdown to the editor's content, and back. */
   parse(markdown: string): Node | null;
   serialize(doc: Node): string;
@@ -52,7 +55,7 @@ const SCOPES: { scope: ExplainScope; label: string }[] = [
 
 const noLinks = () => {};
 
-export function AiPanel({ view, open, title, parse, serialize, onClose }: Props) {
+export function AiPanel({ view, open, title, path, parse, serialize, onClose }: Props) {
   const providers = useChat((s) => s.providers);
   const [kind, setKind] = useState<Kind>(open.slug && open.slug !== "explain" ? "action" : open.slug === "explain" ? "explain" : open.action);
   const [action, setAction] = useState<AiAction | null>(null);
@@ -62,6 +65,8 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const answer = useAnswer(open.action === "ask" && !open.slug ? "asking" : "writing");
   const { phase, text, note, error } = answer;
   const input = useRef<HTMLInputElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useInView(card);
   const [chosen] = useState(() => {
     const range = aiRange(view.state);
     return Boolean(range && range.to > range.from);
@@ -73,13 +78,14 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const runFor = (picked: AiAction, id: string, pick: { provider: string; model: string }, range: AiRange, extra: string): ActionRun => {
     const wants = new Set([...picked.needs, ...picked.optional]);
     const around = pageText(view.state.doc, "ask", range, serialize);
-    const facts = pageFacts();
+    const facts = pageFacts(path);
     return {
       id,
       action: picked.slug,
       provider: pick.provider,
       model: pick.model,
       title,
+      from: pageFrom(path),
       ...(extra ? { instruction: extra } : {}),
       ...(wants.has("selection") ? { selection: around.selection } : {}),
       ...(wants.has("nearby") ? { before: around.before, after: around.after } : {}),
@@ -95,7 +101,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const proposeInChat = (picked: AiAction) => {
     const range = aiRange(view.state);
     const passage = range ? pageText(view.state.doc, "ask", range, serialize).selection : "";
-    const chip = pageChip();
+    const chip = pageChip(path);
     onClose();
     void runInChat(picked.slug, chip ? [chip] : [], passage);
   };
@@ -114,7 +120,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
       }
       const page = pageText(view.state.doc, how.kind, range, serialize, how.scope);
       const explaining = how.kind === "explain";
-      return client().write({ id, provider: pick.provider, model: pick.model, action: how.kind, instruction: how.asking ?? "", title, ...page, ...(explaining ? { scope: how.scope ?? "nearby" } : {}) }, onText);
+      return client().write({ id, provider: pick.provider, model: pick.model, action: how.kind, instruction: how.asking ?? "", title, from: pageFrom(path), ...page, ...(explaining ? { scope: how.scope ?? "nearby" } : {}) }, onText);
     });
   };
 
@@ -141,6 +147,13 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
     // Once per opening: the panel is keyed by it.
   }, []);
 
+  // The button that was pressed (the toolbar's, a suggestion, Stop) goes away, and the keyboard with it:
+  // the panel takes it then, so Escape and Ctrl+Enter go on working.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body || at.closest('[role="toolbar"]')) card.current?.focus({ preventScroll: true });
+  }, [kind, phase]);
+
   const accept = (how: Placing) => {
     const range = aiRange(view.state);
     const doc = parse(cleanAnswer(text));
@@ -154,6 +167,11 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
     onClose();
     view.focus();
   };
+  // Escape in the page's own text (ai.ts).
+  useEffect(() => {
+    open.host.addEventListener(LEAVE, discard);
+    return () => open.host.removeEventListener(LEAVE, discard);
+  });
   const ask = (what: string) => {
     const wanted = what.trim();
     if (wanted) void begin({ kind: "ask", asking: wanted });
@@ -190,15 +208,16 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const carryOver = () => {
     const range = aiRange(view.state);
     const passage = range ? pageText(view.state.doc, "ask", range, serialize).selection : "";
-    continueInChat({ title, passage, answer: cleanAnswer(text) });
+    // Closed first: closing gives the page the cursor, and it belongs in the chat's box.
     discard();
+    continueInChat({ title, passage, answer: cleanAnswer(text) });
   };
 
   const answered = phase === "done" || phase === "failed";
   const preview = client().kind === "preview";
   const heading = kind === "action" ? (action?.title ?? "AI action") : TITLES[kind];
   return (
-    <div className="kasten-ai" role="dialog" aria-label={heading} onKeyDown={onKey}>
+    <div ref={card} tabIndex={-1} className="kasten-ai outline-none" role="dialog" aria-label={heading} onKeyDown={onKey}>
       <div className="kasten-ai-head">
         <Icon name={kind === "action" && action ? iconOf(action) : kind === "explain" ? "bulb" : "sparkle"} className="kasten-ai-mark" />
         {kind === "ask" ? (
@@ -245,7 +264,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
               </button>
             ))}
           </div>
-          <ActionRow have={{ selection: chosen, project: Boolean(pageFacts().project) }} onPick={pick} />
+          <ActionRow have={{ selection: chosen, project: Boolean(pageFacts(path).project) }} onPick={pick} />
         </>
       )}
       {kind === "explain" && phase !== "setup" && (
@@ -270,7 +289,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
       )}
       {phase === "setup" && (
         <div className="kasten-ai-quick items-center">
-          <span className="text-13 text-muted">Add an AI provider in Settings to write with AI.</span>
+          <span className="text-13 text-muted">Set up an AI in Settings to write with AI.</span>
           <Button size="sm" onClick={() => openProviders()}>
             Set up AI
           </Button>

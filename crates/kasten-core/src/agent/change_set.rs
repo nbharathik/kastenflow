@@ -32,6 +32,9 @@ pub enum FileKind {
     Diagram,
     /// A whiteboard: any change since makes the set stale.
     Board,
+    /// An animation in `assets/`: anything written in it since makes the set stale, a picture
+    /// drawn of it does not.
+    Animation,
 }
 
 /// A file of the vault the set changes.

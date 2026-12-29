@@ -137,3 +137,24 @@ describe("the service the editor makes for a session", () => {
     made.dispose();
   });
 });
+
+describe("a hint about the slides around it", () => {
+  it("goes when another slide is changed, not only its own", async () => {
+    const k = await open({}, 3);
+    const points = (slide: string) =>
+      k.session.core.apply("add_elements", {
+        slide,
+        elements: [
+          { type: "text", id: "", x: 64, y: 40, w: 800, h: 60, placeholder: "title", text: { paragraphs: [{ runs: [{ t: `Title ${slide}` }] }] } },
+          { type: "text", id: "", x: 64, y: 140, w: 800, h: 300, text: { paragraphs: ["one", "two"].map((t) => ({ list: "bullet" as const, runs: [{ t }] })) } },
+        ],
+      });
+    for (const slide of k.slides.slice(1)) points(slide);
+    k.clock.settle();
+    const last = k.slides[3]!;
+    expect(rules(k, last)).toContain("same-layout");
+    k.session.core.apply("delete_slides", { ids: [k.slides[1]!] });
+    k.clock.settle();
+    expect(rules(k, last)).not.toContain("same-layout");
+  });
+});

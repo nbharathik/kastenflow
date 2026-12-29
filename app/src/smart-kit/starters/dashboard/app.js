@@ -1,67 +1,50 @@
-// Dashboard: numbers, a chart and a table from the notes with one tag.
-// Change TAG to follow another tag. Each note can have the properties
-// "status" (for example todo, doing, done) and "due" (a date).
+// Dashboard: numbers, a chart and a table from the notes with one tag. The tag and
+// the property that is counted are settings (smart.yaml), so nothing here needs to
+// change to follow other notes. A note can also have "due" (a date).
 (function () {
   "use strict";
-  const TAG = "tracked";
+  const { prop } = kit.ui;
   const DONE = ["done", "complete", "completed", "finished"];
-
-  const prop = (n, key) => {
-    const p = (n && n.props) || {};
-    return p[key] !== undefined ? p[key] : n ? n[key] : undefined;
-  };
-  const statusOf = (n) => String(prop(n, "status") || "No status");
   const dueOf = (n) => kit.dates.dateInfo(prop(n, "due")).iso;
 
   const stats = kit.components.stat("#stats", { label: "Summary", data: [] });
   const chart = kit.components.donut("#chart", { label: "Notes by status", data: [] });
-  const table = kit.components.table("#table", {
-    label: "Notes",
-    columns: [{ key: "title", label: "Note" }, "status", { key: "due", label: "Due" }],
-    onRowClick: (row) => kasten.open(row.id).catch(() => {}),
-    data: [],
-  });
+  const table = kit.components.table("#table", { label: "Notes", limit: 25, onRowClick: (row) => kit.ui.open(row.id), data: [] });
 
-  const content = document.getElementById("content");
-  const empty = document.getElementById("empty");
-  function show(text) {
-    empty.textContent = text || "";
-    empty.hidden = !text;
-    content.hidden = !!text;
-    empty.setAttribute("role", "status");
-  }
-
-  function render(notes) {
-    if (!notes.length) return show("Nothing here yet. Tag a note #" + TAG + " and give it a status to see it here.");
-    show("");
+  function draw(notes, page) {
+    const group = page.settings.group || "status";
+    const name = group.charAt(0).toUpperCase() + group.slice(1);
+    const valueOf = (n) => String(prop(n, group, "No " + group));
+    const isDone = (n) => DONE.includes(String(prop(n, "status", "")).toLowerCase());
     const counts = {};
     notes.forEach((n) => {
-      const s = statusOf(n);
-      counts[s] = (counts[s] || 0) + 1;
+      const v = valueOf(n);
+      counts[v] = (counts[v] || 0) + 1;
     });
-    const done = notes.filter((n) => DONE.includes(statusOf(n).toLowerCase())).length;
+    const done = notes.filter(isDone).length;
     const soon = notes.filter((n) => {
-      const d = dueOf(n);
-      const days = d === null ? null : kit.dates.daysUntil(d);
-      return days !== null && days >= 0 && days <= 7 && !DONE.includes(statusOf(n).toLowerCase());
+      const days = kit.dates.daysUntil(dueOf(n));
+      return days !== null && days >= 0 && days <= 7 && !isDone(n);
     }).length;
+    document.getElementById("h-status").textContent = "By " + group;
     stats.update([
       { label: "Notes", value: notes.length },
       { label: "Done", value: done, hint: kit.format.percent(done / notes.length) },
       { label: "Due this week", value: soon },
     ]);
+    chart.setOptions({ label: "Notes by " + group });
     chart.update(Object.keys(counts).map((k) => ({ label: k, value: counts[k] })));
-    table.update(
-      notes.map((n) => ({ id: n.id, title: n.title, status: statusOf(n), due: kit.dates.formatDate(dueOf(n)) })),
-    );
+    table.setOptions({ columns: [{ key: "title", label: "Note" }, { key: "group", label: name }, { key: "due", label: "Due", format: (iso) => kit.dates.formatDate(iso) }] });
+    table.update(notes.map((n) => ({ id: n.id, title: n.title, group: valueOf(n), due: dueOf(n) })));
   }
 
-  kasten.watch(
-    { tag: TAG },
-    (notes) => render(Array.isArray(notes) ? notes : []),
-    (err) => {
-      show("Could not read your notes: " + (err && err.message ? err.message : "unknown problem") + ". Reopen the page to try again.");
-      empty.setAttribute("role", "alert");
+  kit.ui.notes({
+    tag: "tracked",
+    empty: {
+      title: "Nothing to count yet",
+      text: (tag) => "Tag a note #" + tag + " and give it a status, or make the first one here.",
+      add: { label: "Name of the note", example: "My first note", button: "Add note", props: { status: "to do" } },
     },
-  );
+    draw,
+  });
 })();

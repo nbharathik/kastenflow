@@ -3,7 +3,7 @@
 //! a Mac or Windows computer keeps only one of `Plan.md` and `plan.md`.
 //! Very long paths trip Windows apps that still stop at 260 characters.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Paths longer than this, from the vault's folder, are reported: with the
 /// vault's own folder in front they near Windows' old limit.
@@ -47,6 +47,33 @@ pub(super) fn case_twins(paths: &[String]) -> Vec<(String, String)> {
             Some(earlier) => twins.push((path.clone(), (*earlier).clone())),
             None => {
                 first.insert(path.to_lowercase(), path);
+            }
+        }
+    }
+    twins
+}
+
+/// Folders that differ from another only in case: the first file in each such
+/// folder, the folder, and the one it is like. Inside two of them no folder is
+/// named again.
+pub(super) fn folder_twins(paths: &[String]) -> Vec<(String, String, String)> {
+    let mut first: HashMap<String, &str> = HashMap::new();
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut twins = Vec::new();
+    for path in paths {
+        for (at, _) in path.match_indices('/') {
+            let folder = &path[..at];
+            if !seen.insert(folder) {
+                continue;
+            }
+            // Folders in one parent only: those above were looked at before.
+            let parent = folder.rfind('/').map_or(0, |at| at + 1);
+            let key = format!("{}{}", &folder[..parent], folder[parent..].to_lowercase());
+            match first.get(&key) {
+                Some(twin) => twins.push((path.clone(), folder.to_owned(), (*twin).to_owned())),
+                None => {
+                    first.insert(key, folder);
+                }
             }
         }
     }

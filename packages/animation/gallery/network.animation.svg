@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A message through a network</title>
+<desc>A message goes from a phone to a server over routers. One of them breaks down, and the next message takes another way.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A message through a network",
+  "description": "A message goes from a phone to a server over routers. One of them breaks down, and the next message takes another way.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "The message hops from router to router",
+      "at": 0,
+      "seconds": 4.95
+    },
+    {
+      "name": "Router B breaks down",
+      "at": 4.95,
+      "seconds": 1.4
+    },
+    {
+      "name": "The next message goes round it",
+      "at": 6.35,
+      "seconds": 4.95
+    }
+  ],
+  "still": {
+    "of": "bd53744871e94dc4",
+    "step": 2,
+    "time": 4.95
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("How a message finds its way");
+const node = (name, x, y, color = "accent") => circle({ r: 32, x, y, color, label: name });
+const phone = icon("phone", { x: 110, y: 270, size: 56 }), server = icon("server", { x: 850, y: 270, size: 56 });
+text("Phone", { at: below(phone, 14), size: 18, color: "muted" });
+text("Server", { at: below(server, 14), size: 18, color: "muted" });
+const [A, B, C, D] = [node("A", 290, 270), node("B", 480, 150), node("C", 480, 390), node("D", 670, 270)];
+const wires = [[phone, A], [A, B], [A, C], [B, D], [C, D], [D, server]].map(([p, q]) => line(p, q, { color: "line", thickness: 3, gap: 4 }));
+wires.forEach((w) => w.toBack());
+const send = (...way) => {
+  const letter = icon("mail", { at: phone, size: 34, color: "accent2" });
+  play(fadeIn(letter, 0.2));
+  way.slice(1).forEach((to, i) => {
+    play(moveAlong(letter, [way[i], to]), { seconds: 0.7 });
+    if (to !== server) play(indicate(to), { seconds: 0.35 });
+  });
+  play(fadeOut(letter, 0.2), indicate(server));
+};
+
+step("The message hops from router to router");
+send(phone, A, B, D, server);
+
+step("Router B breaks down");
+play(B.to({ color: "bad", opacity: 0.45 }), wires[1].to({ opacity: 0.25 }), wires[3].to({ opacity: 0.25 }));
+play(fadeIn(text("out of order", { at: above(B, 12), size: 18, color: "bad" })));
+
+step("The next message goes round it");
+send(phone, A, C, D, server);
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<path d="M706 270L818 270" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M510.44 370.78L639.56 289.22" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g opacity="0.25"><path d="M510.44 169.22L639.56 250.78" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></g><path d="M320.44 289.22L449.56 370.78" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g opacity="0.25"><path d="M320.44 250.78L449.56 169.22" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></g><path d="M142 270L254 270" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="477.1" x="-238.55" y="12.07">How a message finds its way</tspan></text></g><g transform="translate(110 270)"><g transform="translate(-28 -28) scale(2.3333)"><path d="M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 19h2" fill="none" stroke="#31302e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></g></g><g transform="translate(850 270)"><g transform="translate(-28 -28) scale(2.3333)"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01" fill="none" stroke="#31302e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></g></g><g transform="translate(110 323.88)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="54.36" x="-27.18" y="6.39">Phone</tspan></text></g><g transform="translate(850 323.88)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="56.56" x="-28.28" y="6.39">Server</tspan></text></g><g transform="translate(290 270)"><path d="M-32 0A32 32 0 1 1 32 0A32 32 0 1 1 -32 0Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.37" x="-7.18" y="7.1">A</tspan></text></g><g opacity="0.45" transform="translate(480 150)"><path d="M-32 0A32 32 0 1 1 32 0A32 32 0 1 1 -32 0Z" fill="#c4403b" fill-opacity="0.16" stroke="#c4403b" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.16" x="-6.58" y="7.1">B</tspan></text></g><g transform="translate(480 390)"><path d="M-32 0A32 32 0 1 1 32 0A32 32 0 1 1 -32 0Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.7" x="-7.35" y="7.1">C</tspan></text></g><g transform="translate(670 270)"><path d="M-32 0A32 32 0 1 1 32 0A32 32 0 1 1 -32 0Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.44" x="-7.22" y="7.1">D</tspan></text></g><g transform="translate(480 94.12)"><text fill="#c4403b" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="100.89" x="-50.45" y="6.39">out of order</tspan></text></g>
+</svg>

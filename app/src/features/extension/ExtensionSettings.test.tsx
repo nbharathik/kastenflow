@@ -124,7 +124,7 @@ describe("Settings → Browser extension", () => {
     const code = await screen.findByLabelText("Pairing code");
     expect(code.textContent).toBe("ABCD-2345");
     expect(screen.getByText(/2:00 left · 5 tries/)).toBeTruthy();
-    expect(screen.getByText(/press Pair and type this code/)).toBeTruthy();
+    expect(screen.getByText(/Open the extension and type this code/)).toBeTruthy();
     await press("Cancel");
     expect(me.calls).toEqual(["pair", "cancel"]);
     expect(screen.queryByLabelText("Pairing code")).toBeNull();

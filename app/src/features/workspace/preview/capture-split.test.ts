@@ -28,6 +28,19 @@ describe("a capture keeps each line once", () => {
     }
   });
 
+  it("names a to-do by its words and keeps it whole", () => {
+    for (const [markdown, name] of [
+      ["- [ ] Call Ana @2026-12-25 14:00 #work", "Call Ana"],
+      ["- [x] Ring [[Ana]] [[2026-12-25]] about #12", "Ring Ana about #12"],
+      ["- [ ] @2026-12-25, bring wine #home", "bring wine"],
+      ["- [ ] Water the plants every monday @2026-12-28", "Water the plants every monday"],
+      ["- [ ] Run `make #fast` #work", "Run make #fast"],
+      ["- [ ] @2026-12-25 #work", "@2026-12-25 #work"],
+    ] as const) {
+      expect(splitCapture(markdown), markdown).toEqual({ title: name, body: `${markdown}\n` });
+    }
+  });
+
   it("splits a long first line after its first sentence", () => {
     expect(splitCapture("Photos pile up because nobody sorts them. A weekly ten-minute review might fix that, if it is easy to start.")).toEqual({
       title: "Photos pile up because nobody sorts them",

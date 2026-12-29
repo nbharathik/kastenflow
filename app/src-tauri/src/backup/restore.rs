@@ -16,8 +16,7 @@ use crate::git_host::github;
 use crate::secrets;
 
 fn target(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
-    let folder = crate::commands::vaults::expand(path, app.path().home_dir().ok());
-    std::path::absolute(&folder).map_err(|e| e.to_string())
+    crate::commands::vaults::folder_at(path, app.path().home_dir().ok())
 }
 
 /// Clones the backup at `remote` into the empty folder `into`, and names that
@@ -31,6 +30,7 @@ fn clone_into(
     history::clone_backup(remote, token, into)
         .map_err(|e| history::redact(&e.to_string(), token))?;
     let kasten = Kasten::open(into).map_err(|e| e.to_string())?;
+    kasten.hold_restored_agents().map_err(|e| e.to_string())?;
     let mut config = kasten.config();
     if config.git.remote.as_deref() != Some(remote) {
         config.git.remote = Some(remote.to_owned());
@@ -40,11 +40,15 @@ fn clone_into(
 }
 
 /// Makes the restored vault in `chosen` the one that opens, and confirms
-/// `remote` as its backup on this computer.
+/// `remote` as its backup on this computer. The backup is looked up by the
+/// folder as the core names it, which is another one when a link leads to
+/// `chosen`, and always on Windows.
 fn choose_restored(settings: &mut AppSettings, chosen: &str, remote: Option<&str>) {
     settings.choose(chosen);
     if let Some(url) = remote {
-        settings.confirm_remote(chosen, Some(url));
+        let root = std::fs::canonicalize(chosen)
+            .map_or_else(|_| chosen.to_owned(), |root| root.display().to_string());
+        settings.confirm_remote(&root, Some(url));
     }
 }
 
@@ -134,6 +138,9 @@ pub async fn restore_from_file(app: AppHandle, file: String, path: String) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         crate::crash::caught(|| {
             history::restore_from_bundle(&bundle, &into).map_err(|e| e.to_string())?;
+            Kasten::open(&into)
+                .and_then(|k| k.hold_restored_agents())
+                .map_err(|e| e.to_string())?;
             Ok(())
         })
     })
@@ -225,12 +232,13 @@ mod tests {
         let mut settings = AppSettings::default();
         let chosen = into.display().to_string();
         choose_restored(&mut settings, &chosen, Some(&url));
-        assert_eq!(settings.confirmed_remote(&chosen), Some(url.as_str()));
+        let folder = restored.root().display().to_string();
+        assert_eq!(settings.confirmed_remote(&folder), Some(url.as_str()));
         assert_eq!(settings.vault.as_deref(), Some(chosen.as_str()));
         // A restore with no address to confirm leaves the vault unconfirmed.
         let mut other = AppSettings::default();
         choose_restored(&mut other, &chosen, None);
-        assert_eq!(other.confirmed_remote(&chosen), None);
+        assert_eq!(other.confirmed_remote(&folder), None);
     }
 
     #[test]

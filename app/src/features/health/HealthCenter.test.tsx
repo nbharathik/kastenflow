@@ -11,6 +11,7 @@ import { useDiagramEditor } from "../diagrams/editor";
 import { useDiagrams } from "../diagrams/store";
 import { previewHealth } from "../workspace/preview/memory-health";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { useSettingsJump } from "../workspace/views/settings/jump";
 import { HealthCenter } from "./HealthCenter";
@@ -54,6 +55,9 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
+/** A copy whose page is gone: there is nothing to compare it with. */
+const ALONE = { path: COPY, original: null, by: "KastenFlow" };
+
 const section = (name: string) => screen.getByRole("region", { name });
 
 describe("the health page", () => {
@@ -61,15 +65,15 @@ describe("the health page", () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 2 }));
     render(<HealthCenter />);
     await screen.findByRole("region", { name: "Saving and indexing" });
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Saving and indexing", "History and backup", "External changes", "Proposed changes", "References and files", "Linked pictures", "Search by meaning", "Drawing and the browser"]);
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Saving and indexing", "Sync", "External changes", "Proposed changes", "References and files", "Linked pictures", "Search by meaning", "Drawing and the browser"]);
     expect(within(section("Saving and indexing")).getByText("All changes are saved.")).toBeTruthy();
     expect(section("Proposed changes").textContent).toContain("2 changes");
     expect(section("Proposed changes").getAttribute("data-level")).toBe("info");
-    expect(section("History and backup").textContent).toContain("Backed up 1 hour ago");
+    expect(section("Sync").textContent).toContain("Synced 1 hour ago");
   });
 
   it("changes nothing by being looked at: only reads are made, and no note is written", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], proposals: 1, index: { notes: 4, unindexed: 2, schema: 1 } }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE], proposals: 1, index: { notes: 4, unindexed: 2, schema: 1 } }));
     const before = await paths();
     const writes = watchWrites();
     render(<HealthCenter />);
@@ -82,12 +86,12 @@ describe("the health page", () => {
   });
 
   it("previews trashing a conflict copy, does it only on 'Do it', and leaves the page", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Preview the fix: ${COPY}` }));
     const preview = screen.getByRole("group", { name: "What the fix would do" });
     expect(preview.textContent).toContain(`Move “${COPY}” to the trash.`);
-    expect(preview.textContent).toContain("library/Plan.md");
+    expect(preview.textContent).toContain("not at its old place");
     expect(await paths()).toContain(COPY);
     await act(async () => fireEvent.click(within(preview).getByRole("button", { name: "Do it" })));
     await waitFor(async () => expect(await paths()).not.toContain(COPY));
@@ -96,19 +100,29 @@ describe("the health page", () => {
   });
 
   it("cancels a preview without doing anything", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Preview the fix: ${COPY}` }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("group", { name: "What the fix would do" })).toBeNull();
     expect(await paths()).toContain(COPY);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: `Preview the fix: ${COPY}` }));
   });
 
   it("opens an issue's file in a tab", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Open: ${COPY}` }));
     expect(useWorkspace.getState().layout.panes.flatMap((p) => p.tabs.map((t) => t.place.path))).toContain(COPY);
+  });
+
+  it("offers to compare a copy with the page it was made from", async () => {
+    const copy = { ...ALONE, original: "library/Plan.md" };
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [copy] }));
+    render(<HealthCenter />);
+    fireEvent.click(await screen.findByRole("button", { name: `Compare and keep one: ${COPY}` }));
+    expect(useRescue.getState().asking).toEqual({ kind: "copy", copy });
+    useRescue.setState({ asking: null });
   });
 
   it("runs the check only when asked, then lists the problems and offers to make the page a link leads to", async () => {
@@ -126,13 +140,26 @@ describe("the health page", () => {
     expect(screen.getByRole("group", { name: "What the fix would do" }).textContent).toContain("empty page called “Hotels”");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Do it" })));
     await waitFor(async () => expect((await vault.list()).find((n) => n.title === "Hotels")?.path.startsWith("projects/trip/")).toBe(true));
+    // The link leads somewhere now: the same fix again would make a second page.
+    await waitFor(() => expect(section("References and files").textContent).toContain("All 4 notes look fine"));
+  });
+
+  it("hands the focus to the next problem when one is put right", async () => {
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report());
+    const gone = (title: string, path: string) => ({ kind: "unresolved-link", path, detail: `[[${title}]] points to no note` });
+    vi.spyOn(vault, "verify").mockResolvedValue({ notes: 4, boards: 0, decks: 0, gitObjects: 0, problems: [gone("Hotels", "projects/trip/pages/plan.md"), gone("Trains", "library/Plan.md")] });
+    render(<HealthCenter />);
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Check now" })));
+    fireEvent.click(screen.getByRole("button", { name: /^Preview the fix: \[\[Hotels\]\]/ }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Do it" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Preview the fix: \[\[Trains\]\]/ })));
   });
 
   it("goes to Review from the proposals and to the settings that fix a backup", async () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 1, backup: { state: "failing", lastPush: 1, failures: 2, lastError: "no route" } }));
     render(<HealthCenter />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup and history settings" }));
-    expect(useSettingsJump.getState().target).toEqual({ group: "history" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Sync settings" }));
+    expect(useSettingsJump.getState().target).toEqual({ group: "backup" });
     fireEvent.click(screen.getByRole("button", { name: "Open Review: Review the proposed changes" }));
     expect(useWorkspace.getState().place.view).toBe("review");
   });

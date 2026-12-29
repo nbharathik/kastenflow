@@ -10,6 +10,7 @@ use std::fs;
 
 use common::{NOW, TempVault, dev_vault};
 use kasten_core::agent::{AgentOp, Session};
+use kasten_core::history::Actor;
 use kasten_core::{Kasten, Outcome};
 use serde_json::{Map, Value};
 
@@ -207,5 +208,62 @@ fn agents_cannot_write_them_and_a_template_proposal_never_makes_one() {
     k.accept_proposal(&proposal, "me", NOW).unwrap();
     assert!(t.vault.root().join("templates/ai-sneaky.md").exists());
     assert!(!t.vault.root().join("templates/ai/sneaky.md").exists());
+    assert_eq!(k.ai_actions().unwrap().len(), 1);
+}
+
+#[test]
+fn a_question_is_kept_as_an_action_in_one_change_that_can_be_taken_back() {
+    let (t, k) = with_action();
+    let shipped = ["explain".to_owned()];
+    let save = |title: &str, words: &str, fields: &[&str]| {
+        let fields: Vec<String> = fields.iter().map(|f| (*f).to_owned()).collect();
+        k.save_ai_action(&Actor::Human, (title, words, &fields), &shipped, NOW)
+    };
+    let quiz = save(
+        "Quiz: \"me\"",
+        " Ask me five questions about {{Topic}}. ",
+        &["Topic", "Topic"],
+    )
+    .unwrap();
+    assert_eq!(quiz.path, "templates/ai/quiz-me.md");
+    let file = t.vault.root().join(&quiz.path);
+    let text = fs::read_to_string(&file).unwrap();
+    assert_eq!(
+        text,
+        "---\ntype: ai-action\ntitle: \"Quiz: \\\"me\\\"\"\nicon: sparkle\noptional: [selection, page]\nwrites: insert\nwhere: [editor, chat]\nfields: [\"Topic\"]\nversion: 1\n---\nAsk me five questions about {{Topic}}.\n"
+    );
+    k.undo_commit(quiz.commit.as_deref().unwrap(), NOW).unwrap();
+    assert!(!file.exists());
+
+    // A name that is taken, by a file or by the app's own, is numbered; nothing is written over.
+    let second = save("Outline", "Outline it my way.", &[]).unwrap();
+    assert_eq!(
+        (second.path.as_str(), second.title.as_str()),
+        ("templates/ai/outline-2.md", "Outline 2")
+    );
+    assert_eq!(
+        save("Explain", "Explain it my way.", &[]).unwrap().path,
+        "templates/ai/explain-2.md"
+    );
+    assert_eq!(k.read("templates/ai/outline.md").unwrap().text, OUTLINE);
+}
+
+#[test]
+fn an_action_that_would_not_read_or_is_not_the_persons_is_not_kept() {
+    let (_t, k) = with_action();
+    let save = |actor: &Actor, title: &str, words: &str, fields: &[String]| {
+        k.save_ai_action(actor, (title, words, fields), &[], NOW)
+    };
+    let me = Actor::Human;
+    assert!(save(&me, " ", "Do it.", &[]).is_err());
+    assert!(save(&me, "Two\nlines", "Do it.", &[]).is_err());
+    assert!(save(&me, "Empty", "  ", &[]).is_err());
+    assert!(save(&me, "Nowhere", "Do it.", &["Topic".to_owned()]).is_err());
+    assert!(save(&me, "Long", &"word ".repeat(5_000), &[]).is_err());
+    let agent = Actor::Agent {
+        client: "helper".to_owned(),
+        session: "s1".to_owned(),
+    };
+    assert!(save(&agent, "Mine", "Do it.", &[]).is_err());
     assert_eq!(k.ai_actions().unwrap().len(), 1);
 }

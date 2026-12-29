@@ -2,13 +2,15 @@
 // its smart view, its notes and the history of its code, the "Allow to run"
 // card, and the page's option to show pictures from the web.
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_REVISION, useRevision } from "../workspace/revision";
 import { SmartPage } from "./SmartPage";
 import { FakeBackend } from "./test-support/fake-frame";
 import { FakeObserver } from "./test-support/observer";
 import type { SmartSide } from "./use-smart-side";
+import { QUIET_MS } from "./vault-changes";
 import { PICTURES_WARNING } from "./words";
 
 const PAGE = "library/conference-tracker.md";
@@ -106,8 +108,9 @@ describe("its smart view", () => {
     const { container } = mount(backend);
     expect(await screen.findByText("Not known who made this")).toBeTruthy();
     const note = container.querySelector(".kasten-smart-allow-note")!.textContent!;
-    // Allowing covers the code from now on, also what an agent adds later; and why the maker is unknown.
-    expect(note).toContain("also what an agent adds to it later");
+    // Allowing covers the code as it is, and an agent's change asks again; and why the maker is unknown.
+    expect(note).toContain("its code as it is now");
+    expect(note).toContain("you are asked again");
     expect(note).toContain("History is off");
     expect(container.querySelector("iframe")).toBeNull();
     // A page an agent made says who, and does not mention History.
@@ -146,6 +149,50 @@ describe("its smart view", () => {
     expect(note).toContain("written outside KastenFlow");
     expect(note).not.toContain("History is off");
     expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("asks again when the code is not what was allowed, and leads to what changed", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: "claude-code", needsAllow: true, allowed: false, changed: true };
+    const { onSide, container } = mount(backend);
+    expect(await screen.findByText("Its code changed since you allowed it")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See what changed" }));
+    expect(onSide).toHaveBeenCalledWith("history");
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("allows the code the question was about, settings and all, and nothing newer", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: "claude-code", needsAllow: true, allowed: false, code: "code-only", stamp: "code-and-settings" };
+    mount(backend);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow to run" }));
+    await waitFor(() => expect(backend.stamps).toEqual(["code-and-settings"]));
+  });
+
+  it("does not start a page that did not finish last time until a person says so", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: null, needsAllow: false, allowed: true, unfinished: true };
+    const { container } = mount(backend);
+    expect(await screen.findByText("It did not finish starting last time")).toBeTruthy();
+    expect(backend.made).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await frameOf(container);
+    expect(backend.ranAgain).toEqual([PAGE]);
+  });
+
+  it("loads again by itself when its code changed, and not when only the vault did", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: null, needsAllow: false, allowed: true, code: "one" };
+    const { container } = mount(backend);
+    await frameOf(container);
+    const change = (all: number) => act(() => useRevision.setState({ revision: { ...NO_REVISION, all } }));
+    change(1);
+    await new Promise((resolve) => setTimeout(resolve, QUIET_MS + 50));
+    expect(backend.made).toHaveLength(1);
+    backend.trustOf = { ...backend.trustOf, code: "two" };
+    change(2);
+    await waitFor(() => expect(backend.made).toHaveLength(2));
+    useRevision.setState({ revision: NO_REVISION });
   });
 
   it("says when there is no view yet, offers the notes, and lists what is wrong", async () => {
@@ -192,6 +239,16 @@ describe("pictures from the web", () => {
     await waitFor(() => expect(backend.webImagesSet).toEqual([true, false]));
   });
 
+  it("gives the leave for pictures to the code on screen and to no other", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { ...backend.trustOf, code: "a", stamp: "the-code-shown" };
+    const { container } = mount(backend);
+    await frameOf(container);
+    fireEvent.click(screen.getByRole("button", { name: /Page options/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow pictures from the web" }));
+    await waitFor(() => expect(backend.webImagesStamps).toEqual(["the-code-shown"]));
+  });
+
   it("says why when the choice could not be kept", async () => {
     const backend = new FakeBackend();
     backend.setWebImages = async () => {
@@ -210,7 +267,7 @@ describe("its history", () => {
   it("shows the versions of the page's code in place of the view, and no frame runs", async () => {
     const backend = new FakeBackend();
     backend.versions = [
-      { id: "c2", summary: "edit: Conference tracker (app.js)", message: "edit: Conference tracker (app.js)", author: "Bharathi", time: Date.now() - 60_000, agent: false, session: null, op: null, approvedBy: null, mode: null, undoes: null, merge: false },
+      { id: "c2", summary: "edit: Conference tracker (app.js)", message: "edit: Conference tracker (app.js)", author: "Maya", time: Date.now() - 60_000, agent: false, session: null, op: null, approvedBy: null, mode: null, undoes: null, merge: false },
     ];
     const { container } = mount(backend, "history");
     expect(await screen.findByRole("list", { name: "Versions of this page’s code" })).toBeTruthy();

@@ -18,6 +18,8 @@ const COMMANDS: &[&str] = &[
     "smart_set_web_images",
     "smart_frame_open",
     "smart_frame_close",
+    "smart_frame_loaded",
+    "smart_run_again",
     "smart_trust",
     "smart_allow_run",
     "smart_run_enabled",
@@ -26,10 +28,11 @@ const COMMANDS: &[&str] = &[
     "smart_set_project_setting",
     "smart_history",
     "smart_restore_version",
+    "smart_set_setting",
 ];
 
 /// Every command the window uses to make and edit smart pages by hand
-/// (`smart/author.rs`). A page's frame, the capture window and the presenter
+/// (`smart/author.rs`, `smart/listing.rs`). A page's frame, the capture window and the presenter
 /// are refused all of them, like every other command.
 const AUTHOR_COMMANDS: &[&str] = &[
     "smart_starters",
@@ -41,6 +44,7 @@ const AUTHOR_COMMANDS: &[&str] = &[
     "smart_file_write",
     "smart_file_delete",
     "smart_kit_files",
+    "smart_pages",
 ];
 
 fn url(text: &str) -> Url {
@@ -140,6 +144,7 @@ fn a_window_of_a_smart_pages_name_calls_nothing() {
         "chat_send",
         "set_agent_policy",
         "trust_session",
+        "untrust_session",
         "accept_proposal",
     ];
     for command in COMMANDS.iter().chain(AUTHOR_COMMANDS).chain(others.iter()) {
@@ -154,7 +159,13 @@ fn a_window_of_a_smart_pages_name_calls_nothing() {
             assert!(!may_call(window, command), "{window} {command}");
         }
         assert!(!may_call("capture", command), "capture {command}");
-        assert!(!may_call("presenter", command), "presenter {command}");
+        // The presenter's window ends the closed frame of an animation it began: that takes the frame's
+        // own secret and gives nothing back. It gets no other command of these.
+        assert_eq!(
+            may_call("presenter", command),
+            *command == "smart_frame_close",
+            "presenter {command}"
+        );
     }
     for command in COMMANDS.iter().chain(AUTHOR_COMMANDS) {
         assert!(may_call("main", command), "{command}");
@@ -166,7 +177,10 @@ fn every_command_for_smart_pages_is_registered_for_the_window() {
     let handlers = include_str!("../../handlers.rs");
     for command in COMMANDS {
         assert!(
-            handlers.contains(&format!("smart::commands::{command}")),
+            // The commands for a page's frame and its settings are in files of their own.
+            ["commands", "frames", "page_settings"]
+                .iter()
+                .any(|file| handlers.contains(&format!("smart::{file}::{command},"))),
             "{command} is not in the handlers"
         );
     }

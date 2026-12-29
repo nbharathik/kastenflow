@@ -12,7 +12,7 @@ use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, ensure_id};
 use crate::rollback::Rollback;
-use crate::tags::{TagSchema, check_props, load_schemas, schema_yaml};
+use crate::tags::{TagSchema, check_props, schema_yaml};
 use crate::time::Instant;
 
 fn eol_of(text: &str) -> &'static str {
@@ -63,7 +63,7 @@ pub(crate) fn props_text(text: &str, checked: &Map<String, Value>, now: Instant)
     let parts = split(text);
     let eol = eol_of(text);
     let prefix = crate::props::set_props(parts.prefix, checked, eol)?;
-    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     Ok(join(&prefix, parts.body, eol))
 }
@@ -97,7 +97,7 @@ pub(crate) fn tags_text(
     let eol = eol_of(text);
     let list = (!tags.is_empty()).then(|| yaml_list(&tags));
     let prefix = set_key_raw(parts.prefix, "tags", list.as_deref(), eol);
-    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     Ok(Some(join(&prefix, parts.body, eol)))
 }
@@ -112,7 +112,7 @@ impl Kasten {
         markdown: &str,
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "replace_section", false, now.millis, |vault| {
+        let note = self.apply(actor, "replace_section", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let body =
                 crate::sections::replace_section(split(&current.text).body, heading, markdown)?;
@@ -128,12 +128,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
-    }
-
-    /// Every tag schema in `tags/`.
-    pub fn tag_schemas(&self) -> Result<Vec<TagSchema>> {
-        load_schemas(&self.vault)
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Sets properties (null removes one), checked against the schemas of
@@ -168,7 +164,7 @@ impl Kasten {
             }
             Ok(path)
         };
-        self.apply(actor, "update_props", false, now.millis, |vault| {
+        let note = self.apply(actor, "update_props", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let mut checked = check_props(&schemas, &current.meta.tags, props)?;
             let mut paths = vec![path.to_owned()];
@@ -230,7 +226,8 @@ impl Kasten {
                 done.put_back();
             }
             finished
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Adds and removes tags.
@@ -242,7 +239,7 @@ impl Kasten {
         remove: &[String],
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "tags", false, now.millis, |vault| {
+        let note = self.apply(actor, "tags", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let Some(text) = tags_text(&current.text, add, remove, now)? else {
                 return Ok(Change {
@@ -258,7 +255,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Adds Markdown to a journal day of the vault or of `project` (made

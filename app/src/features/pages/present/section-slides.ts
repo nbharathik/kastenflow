@@ -4,6 +4,7 @@
 // at all, a divider slide). Pictures are counted, not carried over. Pure: the
 // Markdown of each section goes in, slide texts come out.
 
+import { daysInWords } from "../../../lib/dates";
 import type { SectionText } from "../editor/sections/registry";
 
 export interface SlideText {
@@ -24,13 +25,15 @@ const PICTURE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/;
 const EMBED = /^\s*!\[\[[^\]]*\]\]\s*$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const COLUMN_MARKER = /^\s*<!--\s*\/?columns?(?:\s+\d+(?:\/\d+)*)?\s*-->\s*$/i;
+/** The comments around a view of pages: a slide has its links as a list. */
+const VIEW_MARKER = /^\s*<!--\s*(?:\/view|view\s+(?:list|table|gallery|kanban|board)(?:\s+\{.*\})?)\s*-->\s*$/i;
 /** The longest a slide's one line made of prose is, in characters. */
 const LINE = 200;
 /** How deep a list goes on a slide. */
 const DEPTH = 3;
 
-/** `[[Page|words]]` as the words, `[[Page]]` as the page's name: a slide shows what the page reads. */
-const plainLinks = (text: string) => text.replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_all, target: string, alias?: string) => alias || target);
+/** `[[Page|words]]` as the words, `[[Page]]` as the page's name, `@2027-01-09` as the day: a slide shows what the page reads. */
+const plainLinks = (text: string) => daysInWords(text).replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_all, target: string, alias?: string) => alias || target);
 
 function firstSentence(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -70,7 +73,7 @@ export function slideOf(section: SectionText): SlideText {
       continue;
     }
     // The comments that make columns are layout, not words; the columns read in order.
-    if (line.trim() === "" || COLUMN_MARKER.test(line)) {
+    if (line.trim() === "" || COLUMN_MARKER.test(line) || VIEW_MARKER.test(line)) {
       flush();
       continue;
     }

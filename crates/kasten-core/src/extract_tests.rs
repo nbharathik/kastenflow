@@ -56,6 +56,13 @@ fn finds_headings_and_tasks_with_dates() {
 }
 
 #[test]
+fn an_empty_to_do_is_no_task() {
+    let e = extract("- [ ]\n- [ ] \n- [ ] <br />\n- [x]\n- [ ] `code`\n- [ ] one\n");
+    let lines: Vec<usize> = e.tasks.iter().map(|t| t.line).collect();
+    assert_eq!(lines, [4, 5]);
+}
+
+#[test]
 fn writes_a_readable_excerpt_and_counts_words() {
     let e = extract(BODY);
     assert!(
@@ -88,6 +95,10 @@ fn reads_markdown_lines_as_text() {
         "Read the Photo organiser roadmap"
     );
     assert_eq!(readable("> [!note] Title"), "Title");
+    assert_eq!(
+        readable("See ![A chart](../assets/a.png) here!"),
+        "See A chart here!"
+    );
     // A line may start with any character, one byte long or four.
     assert_eq!(
         readable("> 💡 Everything important"),

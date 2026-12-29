@@ -48,7 +48,7 @@ describe("inserting a highlight in a page", () => {
   it("adds the quotation to the one page that is open, with the citation, the page and the way back", async () => {
     const source = await setup();
     useWorkspace.getState().openRight({ view: "page", path: "library/a.md" });
-    render(<InsertHighlight source={source} highlight={highlight} onDone={vi.fn()} />);
+    render(<InsertHighlight quote={{ kind: "pdf", source, highlight }} onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Insert in page" }));
     await waitFor(async () => expect(await text("library/a.md")).toContain("> The Transformer relies entirely on attention."));
     const page = await text("library/a.md");
@@ -64,12 +64,12 @@ describe("inserting a highlight in a page", () => {
     useWorkspace.getState().openRight({ view: "page", path: "library/a.md" });
     useWorkspace.getState().openRight({ view: "page", path: "library/b.md" });
     const done = vi.fn();
-    render(<InsertHighlight source={source} highlight={highlight} onDone={done} />);
+    render(<InsertHighlight quote={{ kind: "pdf", source, highlight }} onDone={done} />);
     fireEvent.click(screen.getByRole("button", { name: "Insert in page" }));
-    const choices = within(await screen.findByRole("group", { name: "Insert in which page?" }));
-    expect(choices.getAllByRole("button").map((b) => b.textContent).sort()).toEqual(["Alpha", "Beta"]);
+    const choices = within(await screen.findByRole("menu", { name: "Insert in which page?" }));
+    expect(choices.getAllByRole("menuitem").map((b) => b.textContent).sort()).toEqual(["Alpha", "Beta"]);
     expect(await text("library/a.md")).not.toContain("Transformer");
-    fireEvent.click(choices.getByRole("button", { name: "Beta" }));
+    fireEvent.click(choices.getByRole("menuitem", { name: "Beta" }));
     await waitFor(async () => expect(await text("library/b.md")).toContain("> The Transformer relies entirely on attention."));
     expect(await text("library/a.md")).not.toContain("Transformer");
     await waitFor(() => expect(done).toHaveBeenCalled());
@@ -77,7 +77,7 @@ describe("inserting a highlight in a page", () => {
 
   it("makes a page for notes on the paper beside the PDF when no page is open", async () => {
     const source = await setup();
-    render(<InsertHighlight source={source} highlight={highlight} onDone={vi.fn()} />);
+    render(<InsertHighlight quote={{ kind: "pdf", source, highlight }} onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Insert in page" }));
     await waitFor(async () => expect((await vault.list()).some((n) => n.title === "Notes on Vaswani et al., 2017")).toBe(true));
     const made = (await vault.list()).find((n) => n.title === "Notes on Vaswani et al., 2017")!;
@@ -88,11 +88,27 @@ describe("inserting a highlight in a page", () => {
   it("names a PDF that no reference goes with by its title and links back to it alone", async () => {
     const source = await setup("");
     useWorkspace.getState().openRight({ view: "page", path: "library/a.md" });
-    render(<InsertHighlight source={source} highlight={highlight} onDone={vi.fn()} />);
+    render(<InsertHighlight quote={{ kind: "pdf", source, highlight }} onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Insert in page" }));
     await waitFor(async () => expect(await text("library/a.md")).toContain("> The Transformer relies entirely on attention."));
     const page = await text("library/a.md");
     expect(page).not.toContain("[@");
     expect(page).toContain(`> [attention, p. 3](kasten:pdf/sources/attention.pdf?page=3&highlight=${highlight.id})`);
+  });
+
+  it("quotes a page kept from the web with its address and a link back, in another page and never in itself", async () => {
+    await setup();
+    const note = "library/web.md";
+    vault = new MemoryVault({ "library/a.md": "---\nid: 01A\ntitle: Alpha\n---\nAlpha body.\n", [note]: "---\nid: 01W\ntitle: An article\nurl: https://example.com/a\n---\nJot it down.\n" });
+    const mark = await vault.addTextHighlight(note, { anchor: { quote: "Jot it down" }, color: "pink", comment: "worth it" });
+    useWorkspace.setState({ client: vault, notes: await vault.list(), layout: initialLayout({ view: "page", path: note }) });
+    useWorkspace.getState().openRight({ view: "page", path: "library/a.md" });
+    render(<InsertHighlight quote={{ kind: "page", note, highlight: mark }} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Insert in page" }));
+    await waitFor(async () => expect(await text("library/a.md")).toContain("> Jot it down"));
+    const page = await text("library/a.md");
+    expect(page).toContain(`> [An article](kasten:note/01W#highlight=${mark.id}) · <https://example.com/a>`);
+    expect(page).toContain("Comment: worth it");
+    expect(await text(note)).not.toContain("> Jot it down");
   });
 });

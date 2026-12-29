@@ -6,6 +6,8 @@
   border-radius: var(--radius-xs);
   background: var(--color-highlight-yellow);
   color: inherit;
+  /* A click opens it. */
+  cursor: pointer;
 
   &.is-green {
     background: var(--color-highlight-green);

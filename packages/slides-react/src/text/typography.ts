@@ -1,6 +1,6 @@
 // What the editor corrects as words are typed, as Google Slides does: `--` is an
 // en dash, a third `-` an em dash, `...` an ellipsis, `(c)` a copyright sign,
-// `->` an arrow, quotes are curly, `:smile:` an emoji, and an address followed
+// `->` an arrow, `**words**` bold, quotes are curly, `:smile:` an emoji, and an address followed
 // by a space is a link. Each correction is its own step of local undo, so one
 // undo gives back what was typed. Inline code is left as typed.
 
@@ -10,7 +10,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 
 import { addressBeforeCaret } from "./autolink.ts";
 import { EMOJI } from "./emoji.ts";
-import { listRule } from "./input-rules.ts";
+import { listRule, markRule, styleRule } from "./input-rules.ts";
 import type { TextPrefs } from "./prefs.ts";
 import { caretMarks } from "./selection-info.ts";
 
@@ -93,9 +93,11 @@ export function typed(
   text: string,
   prefs: TextPrefs,
   dispatch: (tr: Transaction) => void,
+  /** The names of the theme's text styles. */
+  styles: readonly string[] = [],
 ): boolean {
   if (prefs.autoLists) {
-    const tr = listRule(state, from, to, text);
+    const tr = listRule(state, from, to, text) ?? styleRule(state, from, to, text, styles);
     if (tr) {
       dispatch(tr);
       return true;
@@ -110,7 +112,7 @@ export function typed(
     }
   }
   if (!prefs.autocorrect && !prefs.smartQuotes) return false;
-  const tr = typographyRule(state, from, to, text, prefs);
+  const tr = (prefs.autocorrect ? markRule(state, from, to, text) : null) ?? typographyRule(state, from, to, text, prefs);
   if (!tr) return false;
   dispatch(tr);
   return true;

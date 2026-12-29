@@ -13,7 +13,7 @@ use common::{NOW, dev_vault};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::config_keys::{AgentMode, AgentsConfig};
 use kasten_core::history::Actor;
-use kasten_core::latex::MAX_SOURCE_BYTES;
+use kasten_core::latex::{MAX_SOURCE_BYTES, Template};
 use kasten_core::{Error, Kasten, Outcome};
 use serde_json::Value;
 
@@ -129,6 +129,49 @@ fn balanced_mode_holds_a_rewrite_that_takes_out_too_much() {
     assert_eq!(waiting.len(), 1);
     assert!(waiting[0].diff.contains("main.tex"), "{}", waiting[0].diff);
     assert_eq!(waiting[0].target.as_ref().unwrap().path, MAIN);
+}
+
+#[test]
+fn a_fresh_template_is_filled_without_asking_and_a_paper_somebody_wrote_in_is_not() {
+    let draft = |words: &str| {
+        format!(
+            "\\documentclass{{article}}\n\\begin{{document}}\n\\section{{Words}}\n{words}\n\\end{{document}}\n"
+        )
+    };
+    for template in Template::ALL {
+        let (t, k, s) = open();
+        let new = |title: &str| {
+            k.create_latex_doc_from(&Actor::Human, title, template, None, None, NOW)
+                .unwrap()
+                .main_path
+        };
+        // A person made it, and has not written in it.
+        let fresh = new("Fish & Chips");
+        done(
+            k.agent_run(&s, &rewrite(&t, &fresh, &draft("First.")), NOW)
+                .unwrap(),
+        );
+        assert_eq!(text_of(&t, &fresh), draft("First."));
+        // What was the template a moment ago does not count later either.
+        let next = draft("First.").replace("\\section{Words}\n", "");
+        done(k.agent_run(&s, &rewrite(&t, &fresh, &next), NOW).unwrap());
+
+        // One sentence of theirs, saved or typed a moment ago, and it waits.
+        let theirs = new("Theirs");
+        let words = "My first thought.\n\\end{document}";
+        let written = text_of(&t, &theirs).replace("\\end{document}", words);
+        fs::write(t.vault.root().join(&theirs), &written).unwrap();
+        pending(
+            k.agent_run(&s, &rewrite(&t, &theirs, &draft("Mine.")), NOW)
+                .unwrap(),
+        );
+        k.commit_external().unwrap();
+        pending(
+            k.agent_run(&s, &rewrite(&t, &theirs, &draft("Mine.")), NOW)
+                .unwrap(),
+        );
+        assert_eq!(text_of(&t, &theirs), written);
+    }
 }
 
 #[test]

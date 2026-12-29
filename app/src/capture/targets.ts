@@ -7,6 +7,9 @@ export type Target = { kind: "inbox" } | { kind: "journal" } | { kind: "project"
 export const INBOX: Target = { kind: "inbox" };
 export const JOURNAL: Target = { kind: "journal" };
 
+/** Where a thought goes: the project it names, else where it was aimed. */
+export const aimOf = (target: Target, thought: { project: { slug: string; title: string } | null } | null): Target => (thought?.project ? { kind: "project", ...thought.project } : target);
+
 /** How many recent places are kept. */
 export const MAX_RECENT = 8;
 /** How many pages a typed word offers beyond the places listed. */
@@ -102,7 +105,8 @@ export function orderedTargets({ projects, recent, pages }: Places): Target[] {
   const known = new Set(pages.map((p) => p.path));
   const slugs = new Set(projects.map((p) => p.slug));
   const kept = recent.filter((t) => (t.kind === "project" ? slugs.has(t.slug) : t.kind === "page" ? known.size === 0 || known.has(t.path) : true));
-  const named = kept.map((t) => (t.kind === "project" ? { ...t, title: projects.find((p) => p.slug === t.slug)?.title ?? t.title } : t));
+  const once = kept.filter((t, i) => kept.findIndex((k) => sameTarget(k, t)) === i);
+  const named = once.map((t) => (t.kind === "project" ? { ...t, title: projects.find((p) => p.slug === t.slug)?.title ?? t.title } : t));
   return [...named, ...targetsWith(projects).filter((t) => !named.some((n) => sameTarget(n, t)))];
 }
 

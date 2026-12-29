@@ -26,14 +26,14 @@ history. Type, and let the shortcuts do the formatting.
 ## Dump now, organise later
 
 - **Inbox** holds quick notes. Paste a web address into it to keep that
-  page's article. **Triage** takes notes one at a time: T tag, B board,
+  page's article. **Sort** takes notes one at a time: T tag, B board,
   M move, P page, D done, and S sends a note where its similar notes are.
 - **Projects** gather pages, cards and boards. Hover a page in the sidebar for
   **+** (sub-page) and **•••** (rename, move to a project, favourite, trash).
 - The right panel (**Ctrl+.**) shows a page's properties, outline, links,
   similar notes and history.
-- **Card Library** lists every note, with filters and bulk tag, move and
-  board. **Tag Database** turns a tag into a table, kanban or calendar.
+- **All notes** lists every note, with filters and bulk tag, move and
+  board. **Tags** turns a tag into a table, kanban or calendar.
 - On an empty page, type `/` and pick **Template…**: trips, meetings,
   papers, recipes, budgets and more. Your own go in `templates/`.
 
@@ -47,8 +47,9 @@ history. Type, and let the shortcuts do the formatting.
 
 ## Bring what you have
 
-- **Import** (the sidebar's bottom bar) brings in an Obsidian vault, a Notion
-  export or a Heptabase backup, as one step you can undo.
+- **Import** (in **All views**, at the foot of the sidebar) brings in notes from
+  Obsidian, Notion, Heptabase, Logseq, Roam, Evernote, Bear and Apple Notes, as
+  one step you can undo.
 - **Ctrl+O** imports a PDF. Highlight it in five colours and make any
   highlight a card that links back to the spot.
 

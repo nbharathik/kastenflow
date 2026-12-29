@@ -185,3 +185,49 @@ fn a_deck_is_exported_as_powerpoint_into_assets_and_read_back_in_as_a_new_deck()
     let outside = call(&k, &s, "import_pptx", json!({"path": "../secret.pptx"})).unwrap_err();
     assert!(outside.contains("not a path inside the vault"), "{outside}");
 }
+
+#[test]
+fn a_deck_asked_for_by_its_title_is_named_by_its_file_in_the_answer() {
+    let (_v, k, s) = open();
+    let (path, _) = deck_of_eight(&k, &s);
+    let title = k
+        .decks()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.path == path)
+        .unwrap()
+        .title;
+    assert_ne!(format!("{title}.deck"), path);
+    let told = call(&k, &s, "get_deck", json!({ "deck": title })).unwrap();
+    assert_eq!(told["deck"], json!(path), "{told}");
+    let written = call(
+        &k,
+        &s,
+        "set_title",
+        json!({ "deck": title, "title": "New name" }),
+    )
+    .unwrap();
+    assert_eq!(written["result"]["deck"], json!(path), "{written}");
+}
+
+#[test]
+fn a_slide_is_found_by_its_words_and_its_project_by_its_name() {
+    let (_v, k, s) = open();
+    let args = json!({ "outline": "# Kites\n\n## Zeppelins aloft\n\n- Wind", "project": "photo-organiser" });
+    let made = call(&k, &s, "create_deck", args).unwrap();
+    let find = |project: &str| {
+        let args = json!({ "query": "zeppelins", "type": "slide", "project": project });
+        call(&k, &s, "search", args).unwrap()
+    };
+    for project in ["photo-organiser", "Photo organiser"] {
+        let found = find(project);
+        let hit = &found.as_array().unwrap()[0];
+        assert_eq!(hit["path"], made["result"]["deck"], "{found}");
+        assert_eq!(hit["title"], "Zeppelins aloft");
+        // What was found is what the slide tools take.
+        let slide = json!({ "deck": hit["path"], "slide": hit["slide"] });
+        call(&k, &s, "get_slide", slide).unwrap();
+    }
+    let dated = json!({ "query": "zeppelins", "type": "slide", "after": "2026-01-01" });
+    assert!(call(&k, &s, "search", dated).is_err());
+}

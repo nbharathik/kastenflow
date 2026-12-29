@@ -21,6 +21,7 @@ const OWN: &[&str] = &[
     "ppt/theme/",
     "ppt/notesSlides/",
     "ppt/notesMasters/",
+    "ppt/tags/",
     "docProps/",
     "_rels/",
     "[Content_Types].xml",

@@ -59,6 +59,7 @@ export class PreviewController {
   private frame: number | null = null;
   private loading = 0;
   private relayoutWaits = false;
+  private gone = false;
   private readonly onScroll = () => {
     if (this.frame !== null) return;
     this.frame = requestAnimationFrame(() => {
@@ -95,6 +96,8 @@ export class PreviewController {
 
   /** Shows a newly built PDF. Answers whether it was swapped in; false leaves the old one (and tells the owner why unless a newer PDF took over). */
   async load(bytes: Uint8Array): Promise<boolean> {
+    // Read for a preview that was closed meanwhile.
+    if (this.gone) return false;
     this.loading++;
     try {
       return await this.loadNow(bytes);
@@ -209,6 +212,7 @@ export class PreviewController {
   }
 
   dispose(): void {
+    this.gone = true;
     this.token++;
     this.scroller.removeEventListener("scroll", this.onScroll);
     if (this.frame !== null) cancelAnimationFrame(this.frame);

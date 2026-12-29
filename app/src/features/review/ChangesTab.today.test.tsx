@@ -50,7 +50,7 @@ describe("the Today by agents filter", () => {
     const quiet = [commit("mine-today", Date.now()), commit("agent-old", new Date(2020, 0, 1).getTime(), agent)];
     render(<ChangesTab commits={quiet} full={false} onOlder={() => {}} preset={{ who: "today", at: 1 }} />);
     expect(screen.getByText("No agent changes today")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear the filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.queryByText("No agent changes today")).toBeNull();
   });
 });

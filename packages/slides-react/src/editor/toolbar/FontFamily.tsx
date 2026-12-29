@@ -103,7 +103,7 @@ function FontList({ ctx, current, fonts, onDone }: FontListProps): JSX.Element {
           onKeyDown={onKeyDown}
         />
       </div>
-      <div ref={list} id="ks-font-options" className="ks-fonts-list" role="listbox" aria-label="Fonts">
+      <div ref={list} id="ks-font-options" className="ks-font-options" role="listbox" aria-label="Fonts">
         {groups.map((group) => (
           <div key={group.title || "custom"} role="group" aria-label={group.title || "Typed name"}>
             {group.title ? <div className="ks-fonts-title">{group.title}</div> : null}

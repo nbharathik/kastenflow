@@ -29,7 +29,7 @@ pub(super) fn plain(rel: &str) -> bool {
 }
 
 /// The file for a board's vault path, which must be plain and end in `.canvas`.
-fn board_file(vault: &Vault, rel: &str) -> Result<PathBuf> {
+pub(super) fn board_file(vault: &Vault, rel: &str) -> Result<PathBuf> {
     vault.file_of(rel, &[".canvas"])
 }
 
@@ -61,6 +61,17 @@ pub fn create_board(vault: &Vault, title: &str, project: Option<&str>) -> Result
     Ok(path)
 }
 
+/// A board's title, trimmed: some text a link can name.
+pub(crate) fn checked_title(title: &str) -> Result<&str> {
+    let title = title.trim();
+    if title.is_empty() || title.contains(['[', ']', '|', '\n', '\r']) {
+        return Err(Error::Invalid(
+            "A title needs some text and no [ ] or | characters".to_owned(),
+        ));
+    }
+    Ok(title)
+}
+
 /// Where `create_board` would put the board and what it would hold, with
 /// nothing written; `taken` are paths a staged change means to use. The pure
 /// step of `create_board`, which a staged change shares.
@@ -70,12 +81,7 @@ pub fn plan_board(
     project: Option<&str>,
     taken: &HashSet<String>,
 ) -> Result<(String, String)> {
-    let title = title.trim();
-    if title.is_empty() || title.contains(['[', ']', '|', '\n', '\r']) {
-        return Err(Error::Invalid(
-            "A title needs some text and no [ ] or | characters".to_owned(),
-        ));
-    }
+    let title = checked_title(title)?;
     let path = free_path(
         vault,
         &kind_folder(vault, project, "boards")?,

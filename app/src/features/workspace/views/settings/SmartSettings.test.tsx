@@ -11,7 +11,7 @@ import { useWorkspace } from "../../store";
 import { entryById, searchSettings } from "./index";
 import { GroupPage } from "./SettingsPage";
 
-const group = (open: (id: string) => void = () => {}) => render(<GroupPage group="pages" flash={null} open={open} onSwitchVault={() => {}} />);
+const group = (open: (id: string) => void = () => {}) => render(<GroupPage group="pages" flash={null} open={open} />);
 
 beforeEach(async () => {
   localStorage.clear();

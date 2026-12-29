@@ -93,10 +93,12 @@ describe("the Decks card of Home", () => {
     expect(state().place).toEqual({ view: "slides" });
   });
 
-  it("shows nothing while there are no decks", () => {
-    useDecks.setState({ list: [] });
+  it("says what belongs there while there are no decks, once they are read", () => {
+    useDecks.setState({ list: [], loaded: false });
     render(<ThumbCard id="decks" />);
     expect(screen.queryByRole("region", { name: "Decks" })).toBeNull();
+    act(() => useDecks.setState({ loaded: true }));
+    expect(screen.getByRole("region", { name: "Decks" }).textContent).toContain("No decks yet.");
   });
 
   it("loads when Home asks for it", async () => {
@@ -113,20 +115,20 @@ describe("the Decks card of Home", () => {
     );
     fireEvent.contextMenu(screen.getAllByRole("button", { name: /^Pitch/ })[0]!);
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toEqual(["Open", "Open in new tab", "Open to the right", "Open in side stack", "Copy link"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Open to the right/ }));
+    expect(labels).toEqual(["Open", "Open beside", "Open in", "Show on Home", "Copy link"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open beside" }));
     expect(state().layout.panes).toHaveLength(2);
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/pitch.deck" });
   });
 });
 
 describe("a deck among Home's recent things", () => {
-  it("shows a deck opened lately, and opens it", () => {
+  it("shows a deck opened lately, and opens it", async () => {
     useWorkspace.setState({ recent: ["projects/demo/talks/review.deck"] });
     render(<HomeSectionView id="recent" />);
-    const row = screen.getByRole("button", { name: /^Review/ });
+    const row = within(await screen.findByRole("grid", { name: "Recent items" })).getByRole("row", { name: /Review/ });
     expect(row.textContent).toContain("Deck");
-    fireEvent.click(row);
+    fireEvent.click(within(row).getByText("Review"));
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/review.deck" });
   });
 

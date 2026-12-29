@@ -1,6 +1,6 @@
 import { type CSSProperties, type JSX, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { editorOf, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
+import { editorOf, focusIsLost, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { IconButton, TextButton } from "../ui/Button.tsx";
@@ -103,7 +103,7 @@ export function FindDialog({ session, ui }: { session: EditorSession; ui: Editor
     session.goTo(match.slide);
     if (match.notes) {
       session.select([]);
-      if (!ui.state.notesOpen) ui.toggleNotes();
+      ui.showNotes();
     } else if (match.element) {
       session.select([match.element]);
     }
@@ -160,6 +160,11 @@ export function FindDialog({ session, ui }: { session: EditorSession; ui: Editor
   };
 
   const none = find === "" || matches.length === 0;
+  // A button that has just replaced the last match is switched off, and a button switched off drops the focus on the page, where Escape
+  // and Ctrl+Z are not heard: the search box takes it.
+  useEffect(() => {
+    if (none && (focusIsLost() || document.activeElement?.matches(":disabled"))) field.current?.focus();
+  }, [none]);
   return (
     <div ref={card} className="ks-dialog ks-find" role="dialog" aria-label="Find and replace" style={place} onKeyDown={onKeyDown}>
       <div className="ks-find-head">

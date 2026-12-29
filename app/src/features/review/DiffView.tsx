@@ -164,7 +164,7 @@ function UnifiedRow({ line, partner }: { line: DiffLine; partner: DiffLine | nul
 }
 
 /** A line with its changed words marked. */
-function Marked({ text, start, end }: { text: string; start?: number; end?: number }) {
+export function Marked({ text, start, end }: { text: string; start?: number; end?: number }) {
   if (start === undefined || end === undefined || end <= start) return <>{text}</>;
   return (
     <>

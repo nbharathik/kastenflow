@@ -1,0 +1,127 @@
+/* A view's pages as a list (Row, RowGroup and RowList give the rows their
+   look) and what lists and galleries share. Tokens only. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-pages {
+    max-width: 1200px;
+    padding-top: var(--space-2);
+  }
+
+  .kasten-values {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px var(--space-4);
+  }
+
+  .kasten-group-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-line-strong);
+    forced-color-adjust: none;
+  }
+
+  /* The last line: "New", or the field it turns into; and pages on their way. As high as a row, so nothing shifts. */
+  .kasten-newline {
+    display: flex;
+    height: var(--row-list);
+    align-items: center;
+    /* Kept clear of the foot of the view while typing. */
+    scroll-margin: var(--row-group) 0 calc(2 * var(--row-list));
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-newline.is-waiting {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .kasten-newline-cell,
+  .kasten-newline-button {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+  }
+  /* Under the rows' icons, past the room of their checkboxes. */
+  .kasten-newline-cell {
+    padding: 0 var(--space-4) 0 calc(var(--space-4) + 24px);
+  }
+  .kasten-newline-cell > svg {
+    flex-shrink: 0;
+  }
+  .kasten-newline-button {
+    border-radius: var(--radius-md);
+    text-align: left;
+    transition: color var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-newline-button:hover {
+    color: var(--color-ink);
+  }
+  .kasten-newline-field {
+    min-width: 0;
+    height: 24px;
+    flex: 1;
+    background: transparent;
+    color: var(--color-ink);
+    font-weight: 500;
+    outline: none;
+  }
+  .kasten-newline-field::placeholder {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+
+  .kasten-waiting-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-waiting-refused {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-danger);
+    font-size: var(--text-12);
+  }
+  .kasten-waiting-again {
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+  }
+  .kasten-waiting-again:hover {
+    background: var(--color-hover);
+  }
+
+  /* Where a dragged page lands: a line between rows, or the whole group. */
+  .kasten-pages [data-drop="before"]::after,
+  .kasten-pages [data-drop="after"]::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-accent);
+    pointer-events: none;
+  }
+  .kasten-pages [data-drop="before"]::after {
+    top: -1px;
+  }
+  .kasten-pages [data-drop="after"]::after {
+    bottom: -1px;
+  }
+  .kasten-pages .ui-group[data-drop="into"] {
+    border-radius: var(--radius-md);
+    background: var(--color-soft);
+  }
+}

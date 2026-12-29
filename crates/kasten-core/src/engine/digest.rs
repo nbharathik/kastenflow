@@ -6,7 +6,7 @@
 //! kept in a cache file under the newest commit's id; the proposals still
 //! waiting are read fresh each time, since deciding one makes no commit.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -78,10 +78,10 @@ struct Cached {
 /// Whether a changed path is a thing the person would call a note: Kasten's
 /// own folders are not, nor are the picture files in `assets/` (their pages
 /// are), nor the code files inside a smart page's folder one by one.
-fn is_a_note(path: &str) -> bool {
+pub(super) fn is_a_note(path: &str) -> bool {
     !path.starts_with(".kasten/")
         && !path.starts_with(".trash/")
-        && !(path.starts_with("assets/") && !path.ends_with(".md"))
+        && !(path.starts_with("assets/") && !crate::note_name::is_note(path))
         && !crate::companions::in_folder(path)
 }
 
@@ -92,7 +92,7 @@ struct Acc {
 }
 
 fn group(history: &History, log: &[CommitInfo], since: u64) -> Vec<DigestSession> {
-    let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+    let undone = CommitInfo::taken_back(log);
     let mut by: BTreeMap<&str, Acc> = BTreeMap::new();
     for commit in log.iter().filter(|c| c.agent && !c.merge) {
         let Some(id) = commit.session.as_deref() else {
@@ -166,9 +166,6 @@ fn read_cache(root: &Path) -> Option<Cached> {
 
 fn write_cache(root: &Path, cached: &Cached) -> Result<()> {
     let path = root.join(CACHE);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string(cached).unwrap_or_else(|_| "{}".to_owned());
     write_atomic(&path, text.as_bytes())?;
     Ok(())
@@ -187,33 +184,20 @@ impl Kasten {
             waiting: 0,
             from_cache: false,
         };
-        let Some(history) = self.history.get() else {
+        if self.history.get().is_none() {
             return Ok(digest);
-        };
-        let root = self.vault.root();
-        let head = history.head();
-        let cached = head
-            .as_ref()
-            .and_then(|head| read_cache(root).filter(|c| c.head == *head && c.since == since));
-        if let Some(cached) = cached {
-            digest.sessions = cached.sessions;
-            digest.from_cache = true;
-        } else {
-            let log = history.log(None, LOOK_BACK)?;
-            digest.sessions = group(history, &log, since);
-            if let Some(head) = head {
-                let _ = write_cache(
-                    root,
-                    &Cached {
-                        head,
-                        since,
-                        sessions: digest.sessions.clone(),
-                    },
-                );
+        }
+        (digest.sessions, digest.from_cache) = self.digest_sessions(since)?;
+        // The cache holds every path; an AI is told of those it may see.
+        if let Some(veil) = crate::veil::scope::veil().filter(|veil| !veil.is_empty()) {
+            for session in &mut digest.sessions {
+                let named = session.notes.len();
+                session.notes.retain(|path| !veil.hides(path));
+                session.notes_touched -= named - session.notes.len();
             }
         }
         let mut waiting: HashMap<String, usize> = HashMap::new();
-        for proposal in self.proposals().unwrap_or_default() {
+        for proposal in self.as_person(|| self.proposals()).unwrap_or_default() {
             *waiting.entry(proposal.session).or_default() += 1;
         }
         for session in &mut digest.sessions {
@@ -226,5 +210,32 @@ impl Kasten {
         digest.changes = digest.sessions.iter().map(|s| s.changes).sum();
         digest.waiting = digest.sessions.iter().map(|s| s.proposals_waiting).sum();
         Ok(digest)
+    }
+
+    /// The sessions of the window, without what still waits, and whether they
+    /// came from the cache. The one reading of history that the digest and the
+    /// list of agents share: with the same `since` the second costs a file read.
+    pub(super) fn digest_sessions(&self, since: u64) -> Result<(Vec<DigestSession>, bool)> {
+        let Some(history) = self.history.get() else {
+            return Ok((Vec::new(), false));
+        };
+        let root = self.vault.root();
+        let head = history.head();
+        let cached = head
+            .as_ref()
+            .and_then(|head| read_cache(root).filter(|c| c.head == *head && c.since == since));
+        if let Some(cached) = cached {
+            return Ok((cached.sessions, true));
+        }
+        let sessions = group(history, &history.log(None, LOOK_BACK)?, since);
+        if let Some(head) = head {
+            let kept = Cached {
+                head,
+                since,
+                sessions: sessions.clone(),
+            };
+            let _ = write_cache(root, &kept);
+        }
+        Ok((sessions, false))
     }
 }

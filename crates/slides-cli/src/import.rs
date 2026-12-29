@@ -11,7 +11,7 @@ use slides_pptx::import::{ImportOptions, import};
 mod previews;
 
 use crate::args::Args;
-use crate::commands::Failure;
+use crate::commands::{Failure, count};
 use crate::deckfile;
 
 /// The file to read and the deck to write.
@@ -91,6 +91,8 @@ pub fn run(args: &Args) -> Result<(), Failure> {
         &ImportOptions {
             seed: deckfile::seed(),
             name: title,
+            // The editor reads them so too: a chart can be drawn and changed, an object kept as it was cannot.
+            native_charts: true,
             ..ImportOptions::default()
         },
     )
@@ -140,17 +142,17 @@ pub fn run(args: &Args) -> Result<(), Failure> {
         );
     }
     println!(
-        "Wrote {} ({} slides{}, {} pictures, {} kept as they were, {} warnings)",
+        "Wrote {} ({}{}, {}, {} kept as they were, {})",
         out.display(),
-        report.slides,
+        count(report.slides, "slide"),
         if report.hidden > 0 {
             format!(", {} hidden", report.hidden)
         } else {
             String::new()
         },
-        report.pictures,
+        count(report.pictures, "picture"),
         report.raw.len(),
-        report.warnings.len()
+        count(report.warnings.len(), "warning")
     );
     Ok(())
 }

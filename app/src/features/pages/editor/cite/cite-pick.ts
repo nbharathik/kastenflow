@@ -13,7 +13,7 @@ import { matchWorks } from "../../../sources/reader/clip/bib";
 import { closesWith } from "../ui/close-with-editor";
 import type { Rect } from "../ui/dom";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
-import { allWorks, ensureBook, onBook } from "./book";
+import { allWorks, ensureBook, onBook, type CiteWork } from "./book";
 import { groupAt, scanDoc, type DocGroup } from "./doc-groups";
 
 const MOST = 8;
@@ -49,6 +49,24 @@ export function putCitation(view: EditorView, from: number, to: number, key: str
   view.focus();
 }
 
+let read: { from: readonly CiteWork[]; works: ReturnType<typeof workOf>[] } = { from: [], works: [] };
+
+/** The papers `words` finds, as rows of a menu. The bibliography is worked out once, not with every letter. */
+export function paperItems(words: string, onPick: (key: string) => void, most = MOST): MenuItem[] {
+  const all = allWorks();
+  if (read.from !== all) read = { from: all, works: all.map((w) => workOf(w.entry)) };
+  return matchWorks(read.works, words)
+    .slice(0, most)
+    .map((work, i) => ({
+      key: `cite:${i}:${work.key}`,
+      label: work.title || work.key,
+      icon: "icon:book",
+      hint: [shortAuthors(work), work.year].filter(Boolean).join(" "),
+      description: work.key,
+      onPick: () => onPick(work.key),
+    }));
+}
+
 /** Opens the citation menu over the selection (or the caret). */
 export function startCitePick(view: EditorView): Popover {
   const { from, to } = view.state.selection;
@@ -65,18 +83,7 @@ export function startCitePick(view: EditorView): Popover {
 
   const sections = (): MenuSection[] => {
     const { words, locator } = splitQuery(query);
-    const found = matchWorks(
-      allWorks().map((w) => workOf(w.entry)),
-      words,
-    ).slice(0, MOST);
-    const items: MenuItem[] = found.map((work, i) => ({
-      key: `cite:${i}:${work.key}`,
-      label: work.title || work.key,
-      icon: "icon:book",
-      hint: [shortAuthors(work), work.year].filter(Boolean).join(" "),
-      description: work.key,
-      onPick: () => putCitation(view, from, to, work.key, locator),
-    }));
+    const items = paperItems(words, (key) => putCitation(view, from, to, key, locator));
     const add: MenuItem = { key: "add", label: "Add a paper…", icon: "icon:plus", onPick: () => openAddPaper({ then: (key) => putCitation(view, from, to, key, locator) }) };
     const title = words ? `Cite: ${words}${locator ? `, ${locator}` : ""}` : "Cite a paper";
     return [{ title, items }, { items: [add] }];

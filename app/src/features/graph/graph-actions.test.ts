@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { GraphNode } from "../../lib/vault/types";
+import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
+import { undoLast } from "../workspace/undo";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
-import { ghostTitle, howToOpen, makeLinkedPage, makePage, openNode, plainOpens, projectForGhost } from "./graph-actions";
+import { ghostTitle, howToOpen, linkNodes, makeLinkedPage, makePage, openNode, plainOpens, projectForGhost } from "./graph-actions";
 
 const SEED = {
   "library/a.md": "---\ntitle: Alpha\n---\nSee [[Not written yet]].\n",
@@ -17,6 +19,8 @@ const SEED = {
 const state = () => useWorkspace.getState();
 const keys = (over: Partial<Record<"ctrlKey" | "metaKey" | "shiftKey" | "altKey", boolean>> = {}) => ({ ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, button: 0, ...over });
 const node = (over: Partial<GraphNode>): GraphNode => ({ id: "x", path: "x", title: "x", kind: "page", project: null, links: 0, ...over });
+
+const bodyOf = async (path: string) => splitFrontmatter((await state().client!.read(path)).text).body;
 
 beforeEach(async () => {
   localStorage.clear();
@@ -109,6 +113,44 @@ describe("making pages from the graph", () => {
       expect(await makeLinkedPage(source, null)).toBeNull();
       expect(state().notes).toHaveLength(before);
     }
-    expect(state().toasts.at(-1)?.text).toContain("Only a page can link");
+    expect(state().toasts.at(-1)?.text).toContain("Only a page can hold a link");
+  });
+
+  it("takes the link and the page back with one Undo", async () => {
+    const before = await bodyOf("library/a.md");
+    const made = await makeLinkedPage(node({ path: "library/a.md", title: "Alpha" }), null);
+    await undoLast();
+    expect(await bodyOf("library/a.md")).toBe(before);
+    expect(state().notes.some((n) => n.path === made!.meta.path)).toBe(false);
+  });
+});
+
+describe("dragging one node onto another", () => {
+  const alpha = node({ path: "library/a.md", title: "Alpha" });
+  const plan = node({ path: "projects/trip/pages/plan.md", title: "Plan" });
+
+  it("adds one link at the end of the page, and Undo takes it out again", async () => {
+    const before = await bodyOf("library/a.md");
+    expect(await linkNodes(alpha, plan, false)).toBe(true);
+    expect(await bodyOf("library/a.md")).toBe(`${before}\n[[Plan]]\n`);
+    expect(state().toasts.at(-1)?.text).toBe("Linked “Plan” at the end of “Alpha”");
+    await undoLast();
+    expect(await bodyOf("library/a.md")).toBe(before);
+  });
+
+  it("writes nothing when the link is there, or when one end is no page", async () => {
+    const before = await bodyOf("library/a.md");
+    const board = node({ kind: "board", path: "projects/trip/boards/map.canvas", title: "map" });
+    expect(await linkNodes(alpha, plan, true)).toBe(false);
+    expect(await linkNodes(alpha, board, false)).toBe(false);
+    expect(await linkNodes(board, alpha, false)).toBe(false);
+    expect(await bodyOf("library/a.md")).toBe(before);
+  });
+
+  it("opens the journal on a day a link names, and makes no page of it", async () => {
+    const count = state().notes.length;
+    await openNode(node({ kind: "ghost", path: null, id: "ghost:2026-10-02", title: "2026-10-02" }), "here");
+    expect(state().place).toEqual({ view: "journal", path: "journal/2026/2026-10-02.md" });
+    expect(state().notes).toHaveLength(count);
   });
 });

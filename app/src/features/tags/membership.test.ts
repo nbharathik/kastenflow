@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoteMeta, TagSchema, TagView } from "../../lib/vault/types";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { addPagesToTag, hiddenBy, undoAdded, type Destination } from "./membership";
+import { remember, undoLast, type UndoAction } from "../workspace/undo";
+import { addPagesToTag, hiddenBy, type Destination } from "./membership";
 
 const SEED = {
   "library/a.md": "---\nid: 01A\ntitle: Alpha\ntags: [idea]\nprops:\n  status: Open\n---\nA body.\n",
@@ -42,10 +43,10 @@ describe("adding pages to a tag", () => {
     expect((await vault.read("library/a.md")).text).toBe(before.text.replace("tags: [idea]", "tags: [idea, reading]"));
     expect(useWorkspace.getState().notes.find((n) => n.path === "library/b.md")?.tags).toEqual(["reading"]);
     expect(toast).toHaveBeenCalledTimes(1);
-    const [text, action] = toast.mock.calls[0] as [string, { label: string; run(): void }];
+    const [text, action] = toast.mock.calls[0] as [string, { label: string; run(say?: unknown): void }];
     expect(text).toBe("Added 2 pages to #reading");
     expect(action.label).toBe("Undo");
-    action.run();
+    action.run(toast);
     await vi.waitFor(async () => expect(await tagsOf("library/b.md")).toEqual([]));
     expect(await tagsOf("library/a.md")).toEqual(["idea"]);
   });
@@ -84,9 +85,9 @@ describe("adding pages to a tag", () => {
     // Alpha has status Open and shows; Beta has none and is hidden.
     expect(toast).toHaveBeenCalledTimes(2);
     expect(toast.mock.calls[1]![0]).toBe("1 added page is hidden by this view’s filters");
-    const action = toast.mock.calls[1]![1] as { label: string; run(): void };
+    const action = toast.mock.calls[1]![1] as { label: string; run(say?: unknown): void };
     expect(action.label).toBe("Reveal");
-    action.run();
+    action.run(toast);
     expect(reveal).toHaveBeenCalledWith(["library/b.md"]);
     // Revealing changed no property.
     expect((await vault.read("library/b.md")).meta.props).toEqual({});
@@ -102,26 +103,38 @@ describe("adding pages to a tag", () => {
     expect(hiddenBy(notes, dest(all), notes)).toEqual([]);
   });
 
+  /** Presses Undo in the notice that offers it. */
+  const pressUndo = () => {
+    const offered = toast.mock.calls.map((call) => call[1] as (UndoAction & { label: string }) | undefined);
+    remember("Added", offered.find((action) => action?.label === "Undo")!);
+    void undoLast();
+  };
+
   it("takes the tag off again by the pages when no commit is there to undo", async () => {
     const added = (await addPagesToTag(["library/b.md"], dest()))!;
     expect(added.commit).toBeNull();
-    await undoAdded(vault, added);
+    pressUndo();
+    await vi.waitFor(() => expect(toast.mock.lastCall?.[0]).toBe("Took “Beta” out of #reading"));
     expect(await tagsOf("library/b.md")).toEqual([]);
     expect(useWorkspace.getState().notes.find((n) => n.path === "library/b.md")?.tags).toEqual([]);
   });
 
   it("says so when a page changed since and the commit cannot be undone", async () => {
-    const undoCommit = vi.fn(async () => ({ reverted: [], conflict: { path: "library/a.md", detail: "Edited since" } }) as never);
-    useWorkspace.setState({ refresh: vi.fn(async () => {}) });
-    await undoAdded({ undoCommit } as never, { tag: "reading", changed: [], already: [], commit: "abc123" });
-    expect(toast).toHaveBeenCalledWith("Not undone: library/a.md changed since (edited since)");
+    vi.spyOn(vault, "addTagToMany").mockResolvedValue({ tag: "reading", changed: [(await vault.read("library/b.md")).meta], already: [], commit: "abc123" });
+    vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: [], conflict: { commit: "x", summary: "edit", path: "library/a.md", detail: "Edited since" } });
+    await addPagesToTag(["library/b.md"], dest());
+    pressUndo();
+    await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith("Not undone: library/a.md changed since (edited since).", "failed"));
   });
 
   it("undoes by the commit when there is one", async () => {
-    const undoCommit = vi.fn(async () => ({ reverted: [], conflict: null }) as never);
+    vi.spyOn(vault, "addTagToMany").mockResolvedValue({ tag: "reading", changed: [(await vault.read("library/b.md")).meta], already: [], commit: "abc123" });
+    const undoCommit = vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: ["abc123"], conflict: null });
     const refresh = vi.fn(async () => {});
     useWorkspace.setState({ refresh });
-    await undoAdded({ undoCommit } as never, { tag: "reading", changed: [], already: [], commit: "abc123" });
+    await addPagesToTag(["library/b.md"], dest());
+    pressUndo();
+    await vi.waitFor(() => expect(toast.mock.lastCall?.[0]).toBe("Took “Beta” out of #reading"));
     expect(undoCommit).toHaveBeenCalledWith("abc123");
     expect(refresh).toHaveBeenCalled();
   });

@@ -33,6 +33,8 @@ export interface InkLink {
 
 export class InkStore {
   private readonly bySlide = new Map<string, Stroke[]>();
+  /** The ink that went with its slide, for the question after the show whether to keep it. What the person cleared is not in it. */
+  private readonly gone = new Map<string, Stroke[]>();
   private readonly listeners = new Set<() => void>();
   private current: InkSnapshot = { tool: null, color: "red", keep: false, slide: null, strokes: [], live: null, laser: false, remoteLaser: null, ownLaser: null };
   private drawing: Stroke | null = null;
@@ -58,11 +60,38 @@ export class InkStore {
     for (const listener of [...this.listeners]) listener();
   }
 
+  /** All the ink there is, as what the other window is told: for one that comes later, or was loaded again, to have it too. */
+  known(): InkEvent[] {
+    const strokes = [...this.bySlide].flatMap(([slide, list]) => list.map((stroke): InkEvent => ({ op: "add", slide, stroke })));
+    return [{ op: "keep", keep: this.current.keep }, ...strokes];
+  }
+
+  /** Everything that was drawn in the talk and not cleared, by slide. */
+  drawn(): Map<string, Stroke[]> {
+    const all = new Map(this.gone);
+    for (const [slide, strokes] of this.bySlide) all.set(slide, [...(all.get(slide) ?? []), ...strokes].slice(-MOST_STROKES));
+    return new Map([...all].filter(([, strokes]) => strokes.length > 0));
+  }
+
+  /** Another talk begins: the ink of the one before is none of its. */
+  forget(): void {
+    this.drawing = null;
+    this.bySlide.clear();
+    this.gone.clear();
+    this.change({ slide: null, live: null, remoteLaser: null, ownLaser: null });
+  }
+
   /** The slide on the screen changed. The ink goes with it, unless it is being kept. */
   setSlide(slide: string | null): void {
     if (slide === this.current.slide) return;
     this.drawing = null;
-    if (!this.current.keep) this.bySlide.clear();
+    // The first slide of a window: ink for it may have come before the slide did.
+    const early = this.current.slide === null && slide !== null ? this.bySlide.get(slide) : undefined;
+    if (!this.current.keep) {
+      for (const [id, strokes] of this.drawn()) this.gone.set(id, strokes);
+      this.bySlide.clear();
+    }
+    if (slide !== null && early) this.bySlide.set(slide, early);
     this.change({ slide, live: null, remoteLaser: null, ownLaser: null });
   }
 
@@ -104,11 +133,12 @@ export class InkStore {
     this.change({ live: this.drawing });
   }
 
-  extend(x: number, y: number): void {
+  /** The pen went on to a place, or over several since the last frame (`x, y, x, y, ...`): one change, however many there are. */
+  extend(...places: number[]): void {
     const stroke = this.drawing;
     const slide = this.current.slide;
     if (!stroke || !slide || stroke.points.length >= MOST_POINTS) return;
-    const grown = { ...stroke, points: [...stroke.points, x, y] };
+    const grown = { ...stroke, points: [...stroke.points, ...places].slice(0, MOST_POINTS) };
     this.drawing = grown;
     this.change({ live: grown });
     const at = this.now();
@@ -144,6 +174,7 @@ export class InkStore {
     const slide = this.current.slide;
     this.drawing = null;
     if (!slide) return;
+    this.gone.delete(slide);
     if ((this.bySlide.get(slide) ?? []).length === 0 && !this.current.live) return;
     this.bySlide.delete(slide);
     this.change({ live: null });
@@ -174,8 +205,8 @@ export class InkStore {
   /** What the other window did. */
   receive(event: InkEvent): void {
     if (event.op === "keep") return this.setKeep(event.keep, true);
-    // Ink for a slide this window is not on is dropped, unless ink is being kept (then it waits for its slide).
-    if (event.slide !== this.current.slide && !this.current.keep) return;
+    // Ink for a slide this window is not on is dropped, unless ink is being kept or the window has no slide yet (then it waits for its slide).
+    if (event.slide !== this.current.slide && this.current.slide !== null && !this.current.keep) return;
     if (event.op === "live") {
       if (event.slide === this.current.slide && !this.drawing) this.change({ live: event.stroke });
     } else if (event.op === "add") {
@@ -185,6 +216,7 @@ export class InkStore {
       this.bySlide.set(event.slide, (this.bySlide.get(event.slide) ?? []).slice(0, -1));
       this.change({});
     } else {
+      this.gone.delete(event.slide);
       this.bySlide.delete(event.slide);
       this.change({ ...(event.slide === this.current.slide ? { live: null } : {}) });
     }

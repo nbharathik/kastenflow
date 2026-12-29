@@ -7,6 +7,7 @@ import { useBoard, useBoardState } from "../context";
 import { slides } from "../model/slides";
 import { step, stopPresenting } from "../state/present";
 import { ToolIcon } from "./icons";
+import { Said } from "../../../../ui/Said";
 
 export function PresentBar() {
   const board = useBoard();
@@ -20,12 +21,12 @@ export function PresentBar() {
       <button type="button" className="kasten-tool" aria-label="Previous slide" title="Previous (←)" disabled={at === 0} onClick={() => step(board, -1)}>
         <ToolIcon name="chevron-left" />
       </button>
-      <span className="kasten-present-where" aria-live="polite">
+      <Said about="slide" className="kasten-present-where">
         {slide.label && <span className="kasten-present-label">{slide.label}</span>}
         <span>
           {at + 1} / {deck.length}
         </span>
-      </span>
+      </Said>
       <button type="button" className="kasten-tool" aria-label="Next slide" title="Next (→ or Space)" disabled={at >= deck.length - 1} onClick={() => step(board, 1)}>
         <ToolIcon name="chevron" />
       </button>

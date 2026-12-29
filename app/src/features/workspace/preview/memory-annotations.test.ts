@@ -41,6 +41,22 @@ describe("comments in the preview", () => {
     expect(text.split("\n").filter((line) => line.includes('"id"'))).toHaveLength(1);
   });
 
+  it("are answered, corrected by their author only, and settled and moved with their answers", async () => {
+    const v = vault();
+    const page = "library/trip-plan.md";
+    const asked = await v.addComment(page, { anchor, text: "Chek" });
+    const answer = await v.replyComment(page, asked.id, " Done ");
+    expect(answer).toMatchObject({ replyTo: asked.id, text: "Done", anchor });
+    expect((await v.replyComment(page, answer.id, "Thanks")).replyTo).toBe(asked.id);
+    expect(await v.editComment(page, asked.id, "Check")).toMatchObject({ text: "Check", edited: expect.any(String) });
+    expect((await v.resolveComment(page, answer.id, true)).id).toBe(asked.id);
+    await v.reanchorComment(page, asked.id, { section: "Results", nth: 2 });
+    expect((await v.comments(page)).map((c) => c.anchor.section)).toEqual(["Results", "Results", "Results"]);
+    sidecars(v)["library/trip-plan.comments.json"] = '{"comments": [{"id": "c-x", "text": "hand", "author": "agent:x"}]}';
+    await expect(v.editComment(page, "c-x", "mine")).rejects.toThrow(/Only who wrote/);
+    await expect(v.replyComment(page, "c-nope", "x")).rejects.toThrow(/No comment/);
+  });
+
   it("keeps keys it does not know and refuses what the core refuses", async () => {
     const v = vault();
     sidecars(v)["library/trip-plan.comments.json"] = '{"format": "kasten-comments", "zzz": 1, "comments": [{"id": "c-x", "anchor": {"section": "A", "nth": 1, "future": true}, "text": "hand", "extra": "kept"}]}';
@@ -154,5 +170,38 @@ describe("highlights on a captured page in the preview", () => {
     const moved = await v.move("library/card.md", "photo");
     expect(Object.keys(sidecars(v)).sort()).toEqual(["projects/photo/cards/card.comments.json", "projects/photo/cards/card.highlights.json"]);
     expect(await v.textHighlights(moved.meta.path)).toHaveLength(1);
+  });
+});
+
+describe("highlights of all pages in the preview", () => {
+  const PAGE = "library/card.md";
+  const words = { anchor: { quote: "jot something down" }, color: "pink", comment: "Mine" };
+
+  it("are listed by page, and one gets a card that is made once", async () => {
+    const v = vault();
+    expect(await v.allTextHighlights()).toEqual([]);
+    const h = await v.addTextHighlight(PAGE, words);
+    expect(await v.allTextHighlights()).toMatchObject([{ path: PAGE, id: "01CARD", title: "Card", url: "https://example.com/a", problem: null, highlights: [{ id: h.id }] }]);
+    const card = await v.textHighlightCard(PAGE, h.id, "2026-10-12");
+    expect(card.meta).toMatchObject({ kind: "highlight", title: "jot something down" });
+    expect(card.text).toContain(`\nsource: {file: ${PAGE}, highlight: ${h.id}, note: 01CARD}\n`);
+    expect(card.text.endsWith("---\n> jot something down\n\nMine\n\nFrom [[Card]]\n")).toBe(true);
+    expect((await v.textHighlightCard(PAGE, h.id, "2026-10-12")).meta.path).toBe(card.meta.path);
+    expect((await v.textHighlights(PAGE))[0]).toMatchObject({ cardId: card.meta.id, card: card.meta.path });
+    await v.trash(PAGE);
+    expect(await v.allTextHighlights()).toEqual([]);
+  });
+
+  it("come back as they were when one is put back", async () => {
+    const v = vault();
+    const h = await v.addTextHighlight(PAGE, words);
+    await v.textHighlightCard(PAGE, h.id, "2026-10-12");
+    const before = { ...sidecars(v) };
+    const [shown] = await v.textHighlights(PAGE);
+    await v.removeTextHighlight(PAGE, h.id);
+    await v.putBackTextHighlight(PAGE, shown!);
+    expect(sidecars(v)).toEqual(before);
+    await v.putBackTextHighlight(PAGE, { ...shown!, comment: "Not this" });
+    expect(sidecars(v)).toEqual(before);
   });
 });

@@ -28,7 +28,7 @@ export function boardLinks(client: VaultClient, page: () => NoteMeta | undefined
         await useBoards.getState().load();
         return path;
       } catch (err) {
-        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
         return null;
       }
     },

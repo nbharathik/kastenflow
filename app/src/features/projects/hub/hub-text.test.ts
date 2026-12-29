@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { activityText, agoShort, contentsText } from "./hub-text";
-import { DAY, HOUR, NOW, summary } from "./test-support";
+import { DAY, HOUR, summary } from "./test-support";
+
+// Three in the afternoon on this computer's clock: days are counted on the calendar here.
+const NOW = new Date(2026, 8, 24, 15).getTime();
 
 const date = (ms: number, year = false) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) }).format(new Date(ms));
 
@@ -39,6 +42,7 @@ describe("what a project holds", () => {
   it("counts pages, whiteboards and decks, in words, leaving out what is none", () => {
     expect(contentsText(summary("a", { notes: 12, boards: 2, decks: 1 }))).toBe("12 pages · 2 boards · 1 deck");
     expect(contentsText(summary("b", { notes: 1, boards: 0, decks: 3 }))).toBe("1 page · 3 decks");
+    expect(contentsText(summary("d", { diagrams: 1 }))).toBe("1 diagram");
     expect(contentsText(summary("c"))).toBe("Nothing in it yet");
   });
 });

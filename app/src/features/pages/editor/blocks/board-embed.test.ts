@@ -83,6 +83,12 @@ describe("whiteboard embeds", () => {
     cover.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     expect(embed.dataset.active).toBe("true");
     expect(cover.hidden).toBe(true);
+    // The board's own menu is drawn over the window: a press in it is still on the board.
+    const menu = document.body.appendChild(Object.assign(document.createElement("div"), { innerHTML: "<button>Focus mode</button>" }));
+    menu.setAttribute("role", "menu");
+    menu.firstElementChild!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    menu.remove();
+    expect(embed.dataset.active).toBe("true");
     // A press elsewhere gives the page back its scrolling.
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(embed.dataset.active).toBeUndefined();

@@ -13,8 +13,10 @@ pub mod notice;
 pub mod recovered;
 pub mod skip;
 pub mod status;
+pub mod sync;
 pub mod verify;
 
+pub(crate) use answer::NOT_CONFIRMED;
 pub use answer::{BackUpNow, CarryOn, NotBackedUp};
 pub use auto_pull::{AutoPull, Held};
 pub use config::{BackupConfig, DEFAULT_FETCH_MINUTES, GetLatest};
@@ -22,4 +24,5 @@ pub use link::{LinkChoice, LinkResult};
 pub use notice::{BackupNotice, FAILING_FOR_MS, REFUSED_TIMES};
 pub use skip::{LargeFile, SKIP_LIMIT, SKIP_PATH, SkippedFile, WARN_LIMIT};
 pub use status::BackupExtras;
+pub use sync::{Captured, SyncAnswer, Synced};
 pub use verify::{CHECK_EVERY_MS, RemoteCheck};

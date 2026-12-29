@@ -13,12 +13,16 @@ import { wrapsOfRun } from "./marks.ts";
 import { paragraphCss, textGeometry } from "./text-style.ts";
 import "./text.css";
 
-/** What the fields of a text stand for: the slide's number, how many slides there are, and the step label. */
+/** What the fields of a text stand for: the slide's number, how many slides there are, the step label, and the names of the deck and of the section the slide is in. */
 export interface TextFields {
   slideNumber?: number;
   slideCount?: number;
   stepLabel?: string;
+  deckTitle?: string;
+  sectionTitle?: string;
 }
+
+const FIELDS: ReadonlySet<string> = new Set<keyof TextFields>(["slideNumber", "slideCount", "stepLabel", "deckTitle", "sectionTitle"]);
 
 export interface TextBlockProps {
   theme: Theme;
@@ -32,7 +36,7 @@ export interface TextBlockProps {
   insets?: Insets;
   /** Where the text sits in the box. Default "top"; the text's own `valign` wins. */
   valign?: VAlign;
-  /** Values for runs that stand for a field (`slideNumber`, `slideCount`, `stepLabel`). */
+  /** Values for runs that stand for a field, by its name. */
   fields?: TextFields;
   /** The step being shown: paragraphs that appear at a later step are hidden but keep their place. */
   step?: number;
@@ -48,7 +52,7 @@ export interface TextBlockProps {
 /** What a run shows: a field's value when it stands for one that is given, else its own text. */
 function shownText(run: Run, fields: TextFields | undefined): string {
   if (!run.field || !fields) return run.t;
-  const value = run.field === "slideNumber" ? fields.slideNumber : run.field === "slideCount" ? fields.slideCount : run.field === "stepLabel" ? fields.stepLabel : undefined;
+  const value = FIELDS.has(run.field) ? fields[run.field as keyof TextFields] : undefined;
   return value === undefined ? run.t : String(value);
 }
 
@@ -90,7 +94,7 @@ function ParagraphView({ theme, baseStyle, paragraph, marker, geometry, fields, 
   return (
     <div className="ks-p" style={paragraphCss(theme, baseStyle, paragraph, { step, geometry })}>
       {marker !== null ? (
-        <span className="ks-marker" aria-hidden="true">
+        <span className="ks-marker" data-marker={marker} aria-hidden="true">
           {marker}
         </span>
       ) : null}

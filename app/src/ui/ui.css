@@ -71,7 +71,7 @@
     padding: 0 10px;
     border-radius: var(--radius);
     background: var(--color-canvas);
-    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    box-shadow: var(--shadow-field);
     color: var(--color-ink);
     font-size: var(--text-13);
     font-weight: 500;
@@ -83,11 +83,19 @@
       box-shadow var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
   }
-  .ui-btn:hover {
-    background: color-mix(in srgb, var(--color-canvas), var(--color-ink) 5%);
+  /* A name that is cut at its end keeps the feet of its letters. */
+  .ui-btn > .truncate {
+    line-height: 20px;
   }
-  .ui-btn:active {
+  .ui-btn:hover {
+    background-color: color-mix(in srgb, var(--color-canvas), var(--color-ink) 5%);
+  }
+  /* A press shows in the same frame; only the way back takes its time. */
+  .ui-btn:active,
+  .ui-btn.is-quiet:active {
+    background-color: color-mix(in srgb, var(--color-canvas), var(--color-ink) 9%);
     translate: 0 0.5px;
+    transition-duration: 0s;
   }
   .ui-btn:disabled {
     opacity: 0.5;
@@ -103,6 +111,9 @@
   .ui-btn.is-primary:hover {
     background: color-mix(in srgb, var(--color-accent), #000 10%);
   }
+  .ui-btn.is-primary:active {
+    background: color-mix(in srgb, var(--color-accent), #000 16%);
+  }
   .ui-btn.is-quiet {
     background: transparent;
     box-shadow: none;
@@ -111,6 +122,17 @@
   .ui-btn.is-quiet:hover {
     background: var(--color-hover);
     color: var(--color-ink);
+  }
+  .ui-btn.ui-dropdown {
+    max-width: 13rem;
+    padding: 0 8px 0 10px;
+    font-weight: 400;
+  }
+  /* A choice that is not the usual one. */
+  .ui-btn.is-set {
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-canvas));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+    color: var(--color-accent);
   }
   .ui-btn.is-danger {
     color: var(--color-danger);
@@ -129,12 +151,15 @@
   .ui-icon-btn {
     position: relative;
     display: inline-grid;
-    width: 28px;
-    height: 28px;
+    width: var(--control);
+    height: var(--control);
     flex-shrink: 0;
     place-items: center;
     border-radius: var(--radius-md);
     color: var(--color-muted);
+  }
+  /* What is pointed at, pressed or on looks so at once; only what is left fades. */
+  .ui-icon-btn:not(:hover, :active, [aria-pressed="true"], [aria-expanded="true"]) {
     transition:
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
@@ -145,17 +170,21 @@
     background: var(--color-hover);
     color: var(--color-ink);
   }
+  .ui-icon-btn:not(.is-primary):active {
+    background: var(--color-selected);
+    transition-duration: 0s;
+  }
   .ui-icon-btn:disabled {
     opacity: 0.4;
     pointer-events: none;
   }
   .ui-icon-btn.is-sm {
-    width: 24px;
-    height: 24px;
+    width: var(--control-sm);
+    height: var(--control-sm);
   }
 
-  /* A small mark on an icon button: a dot that pulses while something works,
-     or the count of things that need a look. Drawn over the icon's corner. */
+  /* A small mark on an icon button: a dot for something to look at, one that pulses while something
+     works, or the count of things that need a look. Drawn over the icon's corner. */
   .ui-icon-badge {
     position: absolute;
     top: 1px;
@@ -169,6 +198,12 @@
     color: var(--color-on-accent);
     font: 600 var(--text-11)/1 var(--font-sans);
     pointer-events: none;
+  }
+  .ui-icon-badge[data-kind="dot"] {
+    top: 3px;
+    right: 3px;
+    min-width: 7px;
+    height: 7px;
   }
   .ui-icon-badge[data-kind="working"] {
     animation: ui-badge-pulse 1s ease-in-out infinite;
@@ -187,7 +222,7 @@
     box-shadow: 0 0 0 2px var(--color-canvas);
   }
 
-  /* Keycaps, Raycast style: a hairline edge and a slightly deeper bottom. */
+  /* Keycaps: a hairline and small letters, quieter than the words beside them. */
   .ui-kbd {
     display: inline-flex;
     min-width: 18px;
@@ -195,16 +230,18 @@
     align-items: center;
     justify-content: center;
     padding: 0 4px;
+    border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-sm);
     background: var(--color-canvas);
-    box-shadow:
-      inset 0 0 0 1px var(--color-line-strong),
-      inset 0 -1px 0 var(--color-line-strong);
-    color: var(--color-muted);
+    color: var(--color-faint);
     font: 500 var(--text-11)/1 var(--font-sans);
     white-space: nowrap;
   }
-
+  .ui-btn.is-primary .ui-kbd {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-on-accent) 20%, transparent);
+    color: var(--color-on-accent);
+  }
 
   /* A text field, as tall as the large button beside it. */
   .ui-field {
@@ -213,7 +250,7 @@
     padding: 0 10px;
     border-radius: var(--radius);
     background: var(--color-canvas);
-    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    box-shadow: var(--shadow-field);
     color: var(--color-ink);
     font-size: var(--text-13);
     outline: none;
@@ -227,6 +264,29 @@
       0 0 0 3px var(--color-soft);
   }
 
+  /* A choice whose list the system opens: closed it looks as the app's own (Dropdown.tsx), a field in a form and a button in a bar. One grey for the arrow, seen on light and dark alike. */
+  select:is(.ui-field, .ui-btn) {
+    min-width: 0;
+    padding-right: 26px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23817e79' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  select:is(.ui-field, .ui-btn):disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  @media (forced-colors: active) {
+    select:is(.ui-field, .ui-btn) {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+
   /* A row of choices, one pressed: views, modes. */
   .ui-seg {
     display: inline-flex;
@@ -238,7 +298,7 @@
   }
   .ui-seg > button {
     display: inline-flex;
-    height: 24px;
+    height: var(--control-sm);
     align-items: center;
     gap: 6px;
     padding: 0 9px;
@@ -250,16 +310,16 @@
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
   }
-  .ui-seg > button:hover {
+  .ui-seg > button:is(:hover, :active) {
     color: var(--color-ink);
   }
   /* As tall as the fields and selects beside it. */
   .ui-seg.is-lg > button {
-    height: 28px;
+    height: var(--control);
     padding: 0 10px;
   }
   .ui-seg > button:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+    outline: var(--focus-ring);
     outline-offset: 1px;
   }
   .ui-seg > button[aria-pressed="true"],
@@ -319,10 +379,16 @@
     font-size: var(--text-12);
     line-height: 1.4;
     pointer-events: none;
-    animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      scale var(--motion-fast) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+      scale: var(--motion-pop-from);
+    }
   }
   .kasten-tip[data-state="closing"] {
-    animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+    opacity: 0;
   }
   .kasten-tip kbd {
     padding: 0 4px;
@@ -343,8 +409,18 @@
     align-items: flex-start;
     justify-content: center;
     padding: 6vh 24px 24px;
+  }
+  /* What dims the window is a layer of its own, so that a panel that was seen already does not fade in with it (a peek moved to the centre). */
+  .ui-overlay::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
     background: var(--color-scrim);
-    animation: kasten-fade var(--motion-base) var(--ease-standard);
+    transition: opacity var(--motion-base) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+    }
   }
   /* Taken away: a copy fades out (lib/presence.ts), the panel with it. */
   .ui-overlay[data-state="closing"] {
@@ -354,10 +430,38 @@
   .ui-overlay.is-high {
     padding-top: 12vh;
   }
+  /* Any dialog. The small one below comes after it, so that its width and padding hold. */
+  .ui-modal {
+    display: flex;
+    /* Lower than the top of the room by `--modal-drop`, and never past its end. */
+    margin-top: var(--modal-drop, 0px);
+    max-height: calc(100% - var(--modal-drop, 0px));
+    width: min(100%, 960px);
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-2xl);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-modal);
+    outline: none;
+  }
+  /* The way in of every panel in an overlay: a transition, so that closing one turns it round from where it is seen. */
+  .ui-overlay > .ui-modal,
+  .ui-overlay > .kasten-palette,
+  .ui-overlay > .kasten-shortcuts,
+  .ui-overlay > .kasten-gallery,
+  .ui-overlay > .kasten-whatsnew {
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      translate var(--motion-base) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--motion-rise);
+    }
+  }
   /* A small dialog: a question or a short form. */
   .ui-dialog {
+    --modal-drop: 10vh;
     width: min(100%, 440px);
-    margin-top: 10vh;
     padding: 20px 22px 16px;
     gap: 10px;
   }
@@ -378,17 +482,9 @@
     gap: 8px;
     margin-top: 6px;
   }
-  .ui-modal {
-    display: flex;
-    max-height: 100%;
-    width: min(100%, 960px);
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: var(--radius-2xl);
-    background: var(--color-canvas);
-    box-shadow: var(--shadow-modal);
-    outline: none;
-    animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  /* In a low window a small dialog scrolls, so its buttons are never cut off. */
+  .ui-modal.ui-dialog {
+    overflow-y: auto;
   }
 }
 
@@ -413,7 +509,6 @@
   z-index: 20;
   width: 9px;
   cursor: col-resize;
-  outline: none;
   touch-action: none;
 
   &.is-right {
@@ -441,10 +536,15 @@
     transition-delay: 120ms;
   }
 
+  /* At once: it says where the keyboard is, and that the edge is held. */
   &:focus-visible::after,
   &.is-dragging::after {
     background: var(--color-accent);
-    transition-delay: 0ms;
+    transition: none;
+  }
+
+  &:focus-visible {
+    outline: none;
   }
 }
 

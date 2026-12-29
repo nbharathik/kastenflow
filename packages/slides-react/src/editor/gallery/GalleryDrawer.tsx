@@ -1,6 +1,7 @@
 import { type ClipboardEvent, type DragEvent, type JSX, type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { pickFiles } from "../files.ts";
+import { editorOf, focusHome } from "../focus/home.ts";
 import type { HostImage } from "../host.ts";
 import { FALLBACK_HEIGHT, useScrollWindow } from "../filmstrip/useScrollWindow.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -9,10 +10,11 @@ import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { Details } from "./Details.tsx";
+import { isPictureSlot } from "./choose.ts";
 import { hasFileDrag, hasImageDrag, pictureFiles } from "./drag.ts";
 import { keepFiles } from "./files.ts";
-import { FILTERS, type FilterId, narrow, usedIn, usesInDeck } from "./model.ts";
-import { insertInFreeArea } from "./place.ts";
+import { FILTERS, type FilterId, isUnused, narrow, usedIn, usesInDeck } from "./model.ts";
+import { insertImage } from "./place.ts";
 import { Tile } from "./Tile.tsx";
 import { useImages } from "./useImages.ts";
 import "./gallery.css";
@@ -34,8 +36,10 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
   const [filter, setFilter] = useState<FilterId>("all");
   const [picked, setPicked] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [trashing, setTrashing] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const viewport = useScrollWindow(scroller, ROW_HEIGHT);
   const uid = useId();
 
@@ -60,19 +64,31 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
   // Focus goes to the search box when the drawer opens, so typing narrows the list at once.
   useEffect(() => search.current?.focus({ preventScroll: true }), []);
 
+  /** Closes the drawer; the slide has the keys again. */
+  const close = () => {
+    ui.toggleGallery(false);
+    focusHome(editorOf(search.current));
+  };
+
+  /** Puts the picture on the slide. A drawer that was opened for one slot has done its work with that. */
   const add = (image: HostImage) => {
-    void insertInFreeArea(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error)));
+    const slot = ui.state.gallerySlot;
+    if (slot !== null && isPictureSlot(session, slot)) session.select([slot]);
+    if (slot !== null) close();
+    void insertImage(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error), "failed"));
   };
 
   /** Keeps files with the host and shows the first one that is new. */
   const keep = async (files: File[], source: "pasted" | "file") => {
     const done = await keepFiles(host, files, source);
-    if (done.refused.length > 0) host.notify?.(done.refused[0] ?? "");
+    if (done.refused.length > 0) host.notify?.(done.refused[0] ?? "", "failed");
     refresh();
     if (done.paths[0]) {
       setQuery("");
       setFilter("all");
       setPicked(done.paths[0]);
+      // Opened for a slot, a picture that is added is the one for the slot.
+      if (isPictureSlot(session, ui.state.gallerySlot)) add({ path: done.paths[0], name: files[0]?.name ?? "" });
     }
   };
 
@@ -102,7 +118,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
     if (event.key === "Escape") {
       event.preventDefault();
       if (query !== "" && event.target === search.current) setQuery("");
-      else ui.toggleGallery(false);
+      else close();
       return;
     }
     const undoing = (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key) && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement);
@@ -131,11 +147,24 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
     void keep(files, "file");
   };
 
+  /** Moves images nothing uses to the host's trash; the host says so, and what stayed. */
+  const trash = (paths: string[]) => {
+    setTrashing(true);
+    (host.trashImages?.(paths) ?? Promise.resolve())
+      .catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error), "failed"))
+      .finally(() => {
+        setTrashing(false);
+        refresh();
+      });
+  };
+
   const choose = async () => {
     const files = pictureFiles(await pickFiles("image/*", true));
     if (files.length > 0) await keep(files, "file");
   };
 
+  // Unused is a claim about every page, board and deck: nothing is offered to the trash before the host has looked.
+  const canTrash = Boolean(host.trashImages && host.imageUsage && usage !== null && !trashing);
   const narrowed = query.trim() !== "" || filter !== "all";
   return (
     <aside
@@ -154,7 +183,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
           Images <span className="ks-gal-count">{images.length}</span>
         </h2>
         <IconButton icon="plus" label="Add images" onClick={() => void choose()} />
-        <IconButton icon="x" label="Close images" keys="Esc" onClick={() => ui.toggleGallery(false)} />
+        <IconButton icon="x" label="Close images" keys="Esc" onClick={close} />
       </header>
       <div className="ks-gal-search">
         <Icon name="search" size={14} />
@@ -166,6 +195,13 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
           placeholder="Name, tag, caption or paper"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // The arrow down goes from the search to the pictures it found.
+            if (event.key !== "ArrowDown" || shown.length === 0) return;
+            event.preventDefault();
+            go(at < 0 ? 0 : at);
+            list.current?.focus();
+          }}
         />
       </div>
       <div className="ks-gal-filters" role="radiogroup" aria-label="Show">
@@ -176,6 +212,11 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         ))}
       </div>
 
+      {filter === "unused" && canTrash && shown.length > 1 ? (
+        <div className="ks-gal-all">
+          <TextButton onClick={() => trash(shown.map((image) => image.path))}>Move all {shown.length} to Trash</TextButton>
+        </div>
+      ) : null}
       <div className="ks-gal-scroll" ref={scroller}>
         {loading ? <p className="ks-gal-note">Loading images…</p> : null}
         {failed ? (
@@ -212,6 +253,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         ) : null}
         {shown.length > 0 ? (
           <div
+            ref={list}
             className="ks-gal-list"
             role="listbox"
             aria-label="Images"
@@ -230,7 +272,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         </p>
       </div>
 
-      {current ? <Details session={session} image={current} uses={usedIn(current, { deck: deckUses, usage, deckPath: host.deckPath })} known={usageKnown} onChange={replace} onAdd={() => add(current)} /> : null}
+      {current ? <Details session={session} image={current} uses={usedIn(current, { deck: deckUses, usage, deckPath: host.deckPath })} known={usageKnown} onChange={replace} onAdd={() => add(current)} onTrash={canTrash && isUnused(current, { usage, deck: deckUses }) ? () => trash([current.path]) : undefined} /> : null}
     </aside>
   );
 }

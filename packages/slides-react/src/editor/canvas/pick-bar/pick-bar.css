@@ -1,0 +1,81 @@
+/* The small bar at what is picked: one white card over the page, clear of the thing and its handles (see place.ts). */
+.ks-pickbar-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.ks-selbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 34px;
+  padding: 0 3px;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-canvas);
+  box-shadow: var(--ks-shadow-pop);
+  pointer-events: auto;
+  cursor: default;
+  animation: ks-appear var(--ks-fast) var(--ks-ease);
+}
+.ks-selbar[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+:root[data-motion="off"] .ks-selbar {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-selbar {
+    animation: none;
+  }
+}
+.ks-selbar .ks-icon-btn {
+  min-width: 28px;
+  height: 28px;
+  color: var(--ks-muted);
+}
+.ks-selbar .ks-icon-btn:is(:hover, :focus-visible, .is-on):not(:disabled),
+.ks-selbar .ks-icon-btn .ks-btn-text {
+  color: var(--ks-ink);
+}
+.ks-selbar .ks-icon-btn.has-text {
+  font-size: 13px;
+}
+.ks-selbar .ks-divider {
+  height: 16px;
+  margin: 0 3px;
+}
+
+/* The size box and the colour buttons as the toolbar has them, also where the format options show them. */
+:is(.ks-selbar, .ks-sp-type) .ks-tb-size .ks-input {
+  height: 26px;
+  padding: 0 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ks-selbar .ks-tb-size .ks-input {
+  border-color: transparent;
+  background: transparent;
+}
+.ks-selbar .ks-tb-size .ks-input:is(:hover, :focus) {
+  border-color: var(--ks-line-strong);
+}
+:is(.ks-selbar, .ks-sp-type) .ks-tb-size .ks-icon-btn {
+  min-width: 24px;
+  padding: 0 4px;
+}
+:is(.ks-selbar, .ks-sp-type) .ks-tb-size .ks-icon-btn.ks-tb-size-list {
+  min-width: 16px;
+  margin-left: -2px;
+  padding: 0 2px;
+}
+:is(.ks-selbar, .ks-sp-type) .ks-icon-btn.ks-tb-color {
+  position: relative;
+}
+:is(.ks-selbar, .ks-sp-type) .ks-tb-color > .ks-icon:first-child {
+  transform: translateY(-2px);
+}

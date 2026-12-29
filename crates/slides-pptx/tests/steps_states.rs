@@ -64,7 +64,7 @@ fn a_walkthrough_page_outlines_the_element_in_turn_and_dims_the_others() {
         );
         // Two dimmed cards, each with the words and the paragraph mark in the mixed colour.
         assert_eq!(
-            xml.matches(r#"<a:srgbClr val="C7C8C8"/>"#).count(),
+            xml.matches(r#"<a:srgbClr val="C6C7C9"/>"#).count(),
             4,
             "step {step}"
         );
@@ -191,7 +191,7 @@ fn the_lines_of_code_out_of_focus_dim_toward_the_panel_they_are_on_and_not_the_p
         &slide.id,
         json!([{
             "type": "code", "x": 60, "y": 100, "w": 500, "h": 200, "language": "text",
-            "code": "alpha\nbeta", "focus": ["1", "2"]
+            "theme": "dark", "code": "alpha\nbeta", "focus": ["1", "2"]
         }]),
     );
     let deck = b.deck();

@@ -37,3 +37,8 @@
 .ks-cell-layer .ks-cell-header * {
   font-weight: 700 !important;
 }
+
+/* A number stands at the right of its column, as it does once the cell is left. */
+.ks-cell-layer .ks-cell-figure .ks-p {
+  text-align: right !important;
+}

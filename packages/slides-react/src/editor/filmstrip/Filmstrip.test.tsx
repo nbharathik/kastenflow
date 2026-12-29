@@ -10,7 +10,7 @@ afterEach(cleanup);
 describe("the list", () => {
   it("has a row for each slide, numbered, with the shown one marked", async () => {
     await setup({ slides: 4 });
-    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Slide 1", "Slide 2", "Slide 3", "Slide 4"]);
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Slide 1: Talk", "Slide 2: Slide 2", "Slide 3: Slide 3", "Slide 4: Slide 4"]);
     expect(rows().map((row) => row.querySelector(".ks-fs-num")?.textContent)).toEqual(["1", "2", "3", "4"]);
     expect(shownOf()).toBe(0);
     expect(pickedOf()).toEqual([0]);
@@ -34,10 +34,10 @@ describe("the list", () => {
     expect(thumbs).toHaveLength(2);
     const slide = thumbs[0] as HTMLElement;
     expect(slide.getAttribute("data-mode")).toBe("thumbnail");
-    expect(slide.style.transform).toMatch(/^scale\(0\.1666/);
+    expect(slide.style.transform).toMatch(/^scale\(0\.1333/);
     expect(slide.style.transformOrigin).toMatch(/^0(px)? 0(px)?$/);
-    expect((slide.parentElement as HTMLElement).style.width).toBe("160px");
-    expect((slide.parentElement as HTMLElement).style.height).toBe("90px");
+    expect((slide.parentElement as HTMLElement).style.width).toBe("128px");
+    expect((slide.parentElement as HTMLElement).style.height).toBe("72px");
   });
 });
 
@@ -241,7 +241,7 @@ describe("flags", () => {
     await setup({ slides: 3, hidden: [1] });
     expect(rows()[1]!.classList.contains("is-skipped")).toBe(true);
     expect(rows()[1]!.querySelector('[title="Skipped when presenting"]')).not.toBeNull();
-    expect(rows()[1]!.getAttribute("aria-label")).toBe("Slide 2, skipped when presenting");
+    expect(rows()[1]!.getAttribute("aria-label")).toBe("Slide 2: Slide 2, skipped when presenting");
     expect(rows()[0]!.classList.contains("is-skipped")).toBe(false);
     expect(rows()[0]!.querySelector('[title="Skipped when presenting"]')).toBeNull();
   });
@@ -252,10 +252,10 @@ describe("flags", () => {
     expect(backup.classList.contains("is-backup")).toBe(true);
     expect(backup.querySelector(".ks-fs-stack")).not.toBeNull();
     expect(backup.textContent).toContain("Backup");
-    expect(backup.getAttribute("aria-label")).toBe("Slide 3, backup");
+    expect(backup.getAttribute("aria-label")).toBe("Slide 3: Slide 3, backup");
     expect(rows()[1]!.querySelector(".ks-fs-stack")).toBeNull();
     expect(rows()[1]!.textContent).not.toContain("Backup");
     // Smaller, so that it fits with the offset edge.
-    expect((backup.querySelector(".ks-thumb") as HTMLElement).style.width).toBe("146px");
+    expect((backup.querySelector(".ks-thumb") as HTMLElement).style.width).toBe("114px");
   });
 });

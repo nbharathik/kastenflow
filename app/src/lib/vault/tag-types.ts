@@ -45,7 +45,12 @@ export interface TagSchema {
   path: string;
 }
 
-export type TagViewKind = "table" | "kanban" | "list" | "calendar" | "gallery" | "timeline";
+export type TagViewKind = "table" | "kanban" | "list" | "calendar" | "gallery" | "timeline" | "chart";
+
+/** How a chart draws its numbers. */
+export type ChartKind = "column" | "bar" | "line" | "area" | "pie" | "ring" | "number";
+export type ChartMeasure = "count" | "sum" | "average" | "min" | "max";
+export type ChartInterval = "day" | "week" | "month" | "quarter" | "year";
 
 /** How a view narrows its notes: `is`, `is_not`, `contains`, `empty`,
  * `not_empty`, `before` or `after` (dates), `gt`, `gte`, `lt` or `lte`
@@ -71,8 +76,11 @@ export interface TagView {
   scale?: "week" | "month" | "quarter";
   sort?: { key: string; dir: "asc" | "desc" }[];
   filter?: ViewFilter[];
-  /** Table: the properties shown, in order. */
+  /** The properties shown, in order (views/shown.ts says what a view without this shows). */
   columns?: string[];
+  /** Gallery: what a card has above its title (the cover when absent), and how large cards are (medium when absent). */
+  card_preview?: "text" | "none" | "cover";
+  card_size?: "small" | "medium" | "large";
   /** Table: show a note's sub-items (notes whose `parent` is it) under it. Off when absent. */
   sub_items?: boolean;
   /** The ids of the notes in the order a person put them by dragging (kept with `set_view_order`); read only while the view has no sort. Ids no row has are ignored and rows it lacks follow at the end. */
@@ -85,6 +93,17 @@ export interface TagView {
   wrap?: boolean;
   density?: "compact" | "comfortable";
   freeze_title?: boolean;
+  /** Chart: how it draws (columns when absent), what each group is measured by (the count when absent) and of which number property, and how much time one mark of a date holds (a month when absent). It groups by `group_by`. */
+  chart?: ChartKind;
+  measure?: ChartMeasure;
+  value?: string;
+  interval?: ChartInterval;
+  /** Chart: a second property, told apart by colour. */
+  color_by?: string;
+  /** Chart: leave out groups without a page, put the largest first, show the numbers under it. */
+  hide_empty?: boolean;
+  largest_first?: boolean;
+  numbers?: boolean;
   /** With several filters: keep a note that passes all of them (the default) or any one. */
   filter_mode?: "all" | "any";
   /** Keys other tools wrote stay as they were. */

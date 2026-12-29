@@ -69,7 +69,7 @@ export function BackupCard() {
   const [away, setAway] = useState(() => cardPutAway());
   if (!off || away) return null;
   return (
-    <section aria-label="Keep your notes safe" className="mb-4 flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3">
+    <section aria-label="Keep your notes safe" className="kasten-backup-card flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="text-14 font-medium">Keep your notes safe</p>
         <p className="text-13 text-muted">Your notes are on this computer only. A private backup on GitHub takes a few clicks.</p>

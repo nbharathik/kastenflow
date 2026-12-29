@@ -4,6 +4,9 @@
 
 use std::fs;
 
+use serde_json::json;
+
+use super::super::repeats::{Repeats, Seen};
 use super::{Door, Reply};
 
 const ROADMAP: &str = "projects/photo-organiser/pages/photo-organiser-roadmap.md";
@@ -119,6 +122,56 @@ fn again_on_a_new_page_is_just_a_capture_and_a_quote_is_never_held_back() {
     );
     assert_eq!(quoted.status, 200, "{}", quoted.body);
     assert_eq!(quoted.json()["path"], ROADMAP);
+}
+
+#[test]
+fn a_clip_that_is_sent_again_with_its_id_is_kept_once() {
+    let door = Door::new();
+    let token = door.pair();
+    let quote = format!(
+        r#"{{"url":"https://example.com/a","text":"Quote me once.","target":{{"kind":"page","path":"{ROADMAP}"}}}}"#
+    );
+    let send = |id: &str, body: &str| {
+        door.authed("POST", "/v1/capture", &token)
+            .header("X-Kasten-Clip", id)
+            .json(body)
+            .send()
+    };
+    // The answer to the first was never heard, so the browser sends the clip again.
+    let first = send("0f3b6a52-1111", &quote);
+    let commits = door.commits();
+    let again = send("0f3b6a52-1111", &quote);
+    assert_eq!((first.status, again.status), (200, 200), "{}", again.body);
+    assert_eq!(first.json(), again.json());
+    assert_eq!(door.commits(), commits);
+    let page = door.kasten.read(ROADMAP).unwrap().text;
+    assert_eq!(page.matches("Quote me once.").count(), 1);
+
+    // One that was refused is tried anew, and another clip with the same words is its own.
+    let refused = send("0f3b6a52-2222", r#"{"url":"file:///etc/passwd"}"#);
+    assert_eq!(refused.status, 422);
+    assert_eq!(send("0f3b6a52-2222", &quote).status, 200);
+    let page = door.kasten.read(ROADMAP).unwrap().text;
+    assert_eq!(page.matches("Quote me once.").count(), 2);
+    // What is no id is not taken for one.
+    assert_eq!(send("a b", &quote).status, 200);
+    assert_eq!(send("a b", &quote).status, 200);
+    let page = door.kasten.read(ROADMAP).unwrap().text;
+    assert_eq!(page.matches("Quote me once.").count(), 4);
+}
+
+#[test]
+fn a_clip_that_is_being_kept_is_not_kept_a_second_time_meanwhile() {
+    let mut repeats = Repeats::default();
+    assert_eq!(repeats.begin("a"), Seen::New);
+    assert_eq!(repeats.begin("a"), Seen::Now);
+    repeats.end("a", Some(json!({ "ok": true })));
+    assert_eq!(repeats.begin("a"), Seen::Kept(json!({ "ok": true })));
+    // Only so many are remembered.
+    for i in 0..100 {
+        assert_eq!(repeats.begin(&format!("b{i}")), Seen::New);
+    }
+    assert_eq!(repeats.begin("a"), Seen::New);
 }
 
 #[test]

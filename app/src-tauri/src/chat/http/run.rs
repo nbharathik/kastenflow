@@ -6,13 +6,15 @@ use std::time::{Duration, Instant};
 
 use super::HttpModel;
 use crate::chat::diagnostics::{RequestOutcome, Stage, route_of};
-use crate::chat::errors::FailKind;
+use crate::chat::errors::{FailKind, Told};
 use crate::chat::model::{Failure, Reply, Stop};
 use crate::chat::retry::Again;
 
 /// A try that failed.
 pub(super) struct Trial {
     pub(super) message: String,
+    /// The technical text behind the message.
+    pub(super) detail: Option<String>,
     pub(super) kind: FailKind,
     /// Whether asking again can help, and how.
     pub(super) again: Again,
@@ -29,6 +31,7 @@ impl Trial {
     pub(super) fn new(message: impl Into<String>, kind: FailKind, stage: Stage) -> Trial {
         Trial {
             message: message.into(),
+            detail: None,
             kind,
             again: Again::never(),
             stage,
@@ -36,6 +39,11 @@ impl Trial {
             reason: String::new(),
             partial: None,
         }
+    }
+
+    /// The same, with the technical text behind its words.
+    pub(super) fn told(told: Told, stage: Stage) -> Trial {
+        Trial::new(told.message, told.kind, stage).detailed(told.detail)
     }
 
     pub(super) fn again(mut self, again: Again) -> Trial {
@@ -48,6 +56,11 @@ impl Trial {
         self
     }
 
+    pub(super) fn detailed(mut self, detail: Option<String>) -> Trial {
+        self.detail = detail;
+        self
+    }
+
     pub(super) fn answered(mut self, status: u16) -> Trial {
         self.status = Some(status);
         self
@@ -55,13 +68,18 @@ impl Trial {
 
     /// The failure the turn gets when no try is left.
     pub(super) fn into_failure(self, attempts: u32) -> Failure {
-        let message = if attempts > 1 {
-            format!("{} Tried {attempts} times.", self.message.trim_end())
-        } else {
-            self.message
+        let told = Told::new(
+            self.kind,
+            self.message,
+            self.detail.as_deref().unwrap_or_default(),
+        );
+        let told = match attempts {
+            0 | 1 => told,
+            _ => told.and(&format!("Tried {attempts} times")),
         };
         Failure {
-            message,
+            message: told.message,
+            detail: told.detail,
             partial: self.partial.map(|partial| *partial),
             kind: self.kind,
         }

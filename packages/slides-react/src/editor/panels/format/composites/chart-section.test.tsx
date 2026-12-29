@@ -28,7 +28,7 @@ const paste = (target: HTMLElement, text: string) => fireEvent.paste(target, { c
 describe("Chart", () => {
   it("shows the type, the title, the legend and the table of numbers", async () => {
     await mount({ elements: [chart()] });
-    expect((chartPart().getByRole("combobox", { name: "Chart type" }) as HTMLSelectElement).value).toBe("bar");
+    expect((chartPart().getByRole("combobox", { name: "Chart type" }) as HTMLSelectElement).value).toBe("column");
     expect((chartPart().getByLabelText("Chart title") as HTMLInputElement).value).toBe("Sales");
     // Two series: the legend is on unless the chart says otherwise.
     expect((chartPart().getByRole("checkbox", { name: "Legend" }) as HTMLInputElement).checked).toBe(true);
@@ -49,6 +49,47 @@ describe("Chart", () => {
     edit(() => kit.session.undo());
     expect(the(kit).kind).toBe("bar");
     expect(kit.session.state.undoLabel).toBe(before);
+  });
+
+  it("offers every type the slide can draw, and goes back to plain bars with nothing left over", async () => {
+    const kit = await mount({ elements: [chart()] });
+    const pick = (value: string) => fireEvent.change(chartPart().getByRole("combobox", { name: "Chart type" }), { target: { value } });
+    expect([...(chartPart().getByRole("combobox", { name: "Chart type" }) as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
+      "Bars", "Stacked bars", "Line", "Area", "Stacked area", "Pie", "Doughnut", "Points", "Bars and a line",
+    ]);
+    pick("stackedColumn");
+    expect(the(kit)).toMatchObject({ kind: "bar", spec: { mark: "bar", encoding: { y: { stack: true } } } });
+    pick("doughnut");
+    expect(the(kit)).toMatchObject({ kind: "pie", spec: { mark: "arc", innerRadius: 0.5 } });
+    pick("combo");
+    expect(the(kit).series.map((s) => s.mark)).toEqual(["bar", "line"]);
+    fireEvent.change(chartPart().getByRole("combobox", { name: "Series 1 is drawn as" }), { target: { value: "line" } });
+    expect(the(kit).series[0]?.mark).toBe("line");
+    pick("column");
+    expect(the(kit).kind).toBe("bar");
+    expect(the(kit).spec ?? null).toBeNull();
+    expect(the(kit).series.map((s) => s.mark ?? null)).toEqual([null, null]);
+    expect(the(kit).series[0]?.values).toEqual([12, 19, 8]);
+  });
+
+  it("names the axes and says how numbers are written, and a pie has no axes", async () => {
+    const kit = await mount({ elements: [chart()] });
+    enter(chartPart().getByLabelText("Bottom axis title"), "Quarter");
+    enter(chartPart().getByLabelText("Side axis title"), "Sales");
+    fireEvent.change(chartPart().getByRole("combobox", { name: "How numbers are written" }), { target: { value: "$#,##0" } });
+    expect(the(kit).spec?.encoding).toMatchObject({ x: { title: "Quarter" }, y: { title: "Sales", format: "$#,##0" } });
+    enter(chartPart().getByLabelText("Bottom axis title"), " ");
+    expect(the(kit).spec?.encoding?.x?.title).toBeUndefined();
+    fireEvent.change(chartPart().getByRole("combobox", { name: "Chart type" }), { target: { value: "pie" } });
+    expect(chartPart().queryByLabelText("Side axis title")).toBeNull();
+  });
+
+  it("gives points a place along the bottom that can be changed", async () => {
+    const kit = await mount({ elements: [chart()] });
+    fireEvent.change(chartPart().getByRole("combobox", { name: "Chart type" }), { target: { value: "scatter" } });
+    enter(chartPart().getByLabelText("Place of point 2"), "4.5");
+    expect(JSON.stringify(the(kit))).toContain("4.5");
+    expect(the(kit).series[0]?.values).toEqual([12, 19, 8]);
   });
 
   it("sets and clears the title", async () => {

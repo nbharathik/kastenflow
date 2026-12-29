@@ -1,16 +1,20 @@
 // A wait shows nothing at first, then a skeleton (a whole view) or a spinner
 // with its words (a part); screen readers hear the words at once.
 
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Wait, WAIT_MS } from "./Wait";
+import { LEAST_MS } from "./useDelayed";
+import { Loading, LONG_MS, Wait, WAIT_MS } from "./Wait";
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("Wait", () => {
-  it("draws nothing for the first second, but announces the words", () => {
+  it("draws nothing at first, but announces the words", () => {
     const { container } = render(<Wait label="Opening the board" view />);
     expect(screen.getByRole("status").textContent).toBe("Opening the board…");
     expect(container.querySelector(".ui-bones")).toBeNull();
@@ -39,8 +43,54 @@ describe("Wait", () => {
     expect(container.querySelector(".ui-wait-note")?.textContent).toBe("Reading the history…");
   });
 
+  it("offers Cancel once it takes long, where it can be left", () => {
+    const onCancel = vi.fn();
+    render(<Wait label="Looking" onCancel={onCancel} />);
+    act(() => void vi.advanceTimersByTime(LONG_MS - 1));
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("offers no Cancel where there is nothing to go back to", () => {
+    render(<Wait label="Looking" />);
+    act(() => void vi.advanceTimersByTime(LONG_MS * 2));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("can be told not to wait", () => {
     const { container } = render(<Wait label="x" delay={0} />);
     expect(container.querySelector(".ui-spinner")).not.toBeNull();
+  });
+});
+
+describe("Loading", () => {
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const at = (when: boolean) => (
+    <Loading when={when} label="Opening the list" shape="list">
+      Here
+    </Loading>
+  );
+
+  it("never shows a placeholder for a quick read", () => {
+    const { container, rerender } = render(at(true));
+    wait(WAIT_MS - 1);
+    rerender(at(false));
+    expect(container.textContent).toBe("Here");
+    wait(1000);
+    expect(container.querySelector(".ui-shape")).toBeNull();
+  });
+
+  it("keeps a placeholder that has come for a moment", () => {
+    const { container, rerender } = render(at(true));
+    wait(WAIT_MS);
+    expect(container.querySelector(".ui-shape")).not.toBeNull();
+    wait(10);
+    rerender(at(false));
+    wait(LEAST_MS - 20);
+    expect(container.querySelector(".ui-shape")).not.toBeNull();
+    wait(20);
+    expect(container.textContent).toBe("Here");
   });
 });

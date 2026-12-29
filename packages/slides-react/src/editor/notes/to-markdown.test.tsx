@@ -49,6 +49,10 @@ describe("reading the notes box back into Markdown", () => {
     expect(toMarkdown(box("<p>say<b> this </b>now</p>"))).toBe("say **this** now");
   });
 
+  it("keeps the lines of a code block, which the browser breaks with a line break", () => {
+    expect(toMarkdown(box("<pre><code>let a = 1;<br>let b = 2;<br><br></code></pre><p>After</p>"))).toBe("```\nlet a = 1;\nlet b = 2;\n\n```\n\nAfter");
+  });
+
   it("gives nothing for an empty box, or one the browser left a break in", () => {
     expect(toMarkdown(box(""))).toBe("");
     expect(toMarkdown(box("<br>"))).toBe("");

@@ -2,6 +2,7 @@
 //! (`claude`, `opencode`) turn each line into these, and the turn (`drive`)
 //! turns these into the chat's events.
 
+use crate::chat::model::Used;
 use serde_json::Value;
 
 use crate::chat::errors::FailKind;
@@ -11,8 +12,14 @@ use crate::chat::errors::FailKind;
 pub enum Problem {
     /// The CLI is not signed in, or its login was refused.
     SignIn,
-    /// A usage limit or too many requests.
+    /// The plan's allowance or the credit is used up.
+    Credit,
+    /// Too many requests at once.
     Limit,
+    /// The service behind it is busy.
+    Busy,
+    /// The conversation no longer fits the model.
+    TooLong,
     Other,
 }
 
@@ -20,8 +27,33 @@ impl Problem {
     pub fn kind(self) -> FailKind {
         match self {
             Problem::SignIn => FailKind::Permission,
+            Problem::Credit => FailKind::Credit,
             Problem::Limit => FailKind::RateLimited,
+            Problem::Busy => FailKind::Connection,
+            Problem::TooLong => FailKind::TooLong,
             Problem::Other => FailKind::Other,
+        }
+    }
+
+    /// Plain words for it, of the program called `label`.
+    pub fn plain(self, label: &str) -> String {
+        match self {
+            Problem::SignIn => format!("{label} is not signed in, or its sign-in was refused."),
+            Problem::Credit => format!(
+                "The usage limit or credit of your {label} account is used up. Wait until it comes back, or choose another model."
+            ),
+            Problem::Limit => {
+                format!("{label} is making too many requests right now. Try again in a moment.")
+            }
+            Problem::Busy => {
+                format!("The service behind {label} is busy. Try again in a moment.")
+            }
+            Problem::TooLong => {
+                "This chat is longer than the model can read. Start a new chat.".to_owned()
+            }
+            Problem::Other => {
+                format!("{label} stopped with an error. Send the message again to go on.")
+            }
         }
     }
 }
@@ -41,8 +73,11 @@ pub fn classify(category: Option<&str>, text: &str) -> Problem {
     {
         return Problem::SignIn;
     }
-    if ["rate_limit", "billing_error", "overloaded"].contains(&category.as_str()) {
-        return Problem::Limit;
+    if category == "billing_error" {
+        return Problem::Credit;
+    }
+    if category == "overloaded" {
+        return Problem::Busy;
     }
     const SIGN_IN: [&str; 9] = [
         "/login",
@@ -55,22 +90,61 @@ pub fn classify(category: Option<&str>, text: &str) -> Problem {
         "credentials not found",
         "sign in",
     ];
-    const LIMIT: [&str; 7] = [
-        "rate limit",
+    const TOO_LONG: [&str; 5] = [
+        "prompt is too long",
+        "input is too long",
+        "context window",
+        "context length",
+        "context_length_exceeded",
+    ];
+    const LIMIT: [&str; 4] = ["rate limit", "rate_limit", "too many requests", "slow down"];
+    // Claude Code names a used-up plan by the same category as too many requests.
+    const CREDIT: [&str; 9] = [
         "usage limit",
+        "usage_limit",
         "limit reached",
         "limit will reset",
+        "hit your limit",
         "quota",
         "credit balance",
-        "overloaded",
+        "insufficient credits",
+        "out of extra usage",
     ];
-    if SIGN_IN.iter().any(|w| words.contains(w)) {
+    let has = |list: &[&str]| list.iter().any(|w| words.contains(w));
+    if has(&SIGN_IN) {
         Problem::SignIn
-    } else if LIMIT.iter().any(|w| words.contains(w)) {
+    } else if has(&TOO_LONG) {
+        Problem::TooLong
+    } else if has(&CREDIT) && !words.contains("rate limit") {
+        Problem::Credit
+    } else if category == "rate_limit" || has(&LIMIT) {
         Problem::Limit
+    } else if words.contains("overloaded") {
+        Problem::Busy
     } else {
         Problem::Other
     }
+}
+
+/// Whether the CLI's own words can be shown as they are: one short sentence,
+/// with no code, status or address in it.
+pub fn readable(text: &str) -> bool {
+    let low = text.to_ascii_lowercase();
+    text.chars().count() <= 160
+        && text.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit())
+        && !text.contains(['\n', '{', '}', '<', '|', '_', '`'])
+        && ![
+            "http",
+            "error:",
+            "api error",
+            "exit code",
+            "::",
+            "exception",
+            ".js",
+            ".rs",
+        ]
+        .iter()
+        .any(|w| low.contains(w))
 }
 
 /// The CLI asks whether it may use a tool.
@@ -118,6 +192,8 @@ pub enum Item {
         text: String,
         code: Option<String>,
     },
+    /// Tokens the CLI says it took.
+    Used(Used),
     Finished(Finish),
 }
 

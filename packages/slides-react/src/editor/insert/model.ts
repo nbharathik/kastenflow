@@ -50,6 +50,7 @@ export const INSERT_ENTRIES: readonly InsertEntry[] = [
   { command: "insert.gallery", group: "media", description: "A picture you already have in the vault", keywords: ["picture", "photo", "images", "drawer"] },
   { command: "insert.diagram", group: "media", description: "A diagram you drew, as a picture you can edit again", keywords: ["flowchart", "drawio", "architecture"], hostOnly: true },
   { command: "insert.code-picture", group: "media", description: "A chart or drawing made by a small program, kept in the picture so you can edit and run it again", keywords: ["chart", "graph", "svg", "generate", "script", "javascript", "timeline", "funnel", "matrix", "org chart", "icons"], hostOnly: true },
+  { command: "insert.animation", group: "media", description: "A picture that moves and that you can touch while presenting", keywords: ["animate", "moving", "motion", "interactive", "simulation", "manim", "demo", "slider", "steps", "gif"], hostOnly: true },
   { command: "insert.audio", group: "media", description: "A sound that plays while presenting, by itself or on a click", keywords: ["music", "sound", "mp3", "narration", "voice"] },
   { command: "insert.video", group: "media", description: "A video file or a link to one", keywords: ["movie", "clip", "mp4"] },
   { command: "insert.icon", group: "media", description: "A small line icon, found by name, in the colour and size you pick", keywords: ["symbol", "glyph", "pictogram", "lucide", "svg", "arrow", "check"] },
@@ -61,6 +62,8 @@ export const INSERT_ENTRIES: readonly InsertEntry[] = [
   { command: "insert.token-probs", group: "data", description: "The next-word odds of a language model, as bars", keywords: ["tokens", "next word", "logits", "llm", "bars", "chart"] },
 
   { command: "insert.page", group: "pages", description: "A page of the vault: embedded, as text, a section, or a link", keywords: ["note", "vault", "embed", "section", "kasten", "kastenflow"], hostOnly: true },
+  { command: "insert.reuse-slide", group: "pages", description: "Slides found by their words in your other decks", keywords: ["reuse", "copy", "import", "deck", "find", "presentation"], hostOnly: true },
+  { command: "insert.kept-slide", group: "pages", description: "A slide you kept for use again, from any deck", keywords: ["reuse", "saved", "library", "favourite", "copy", "deck"], hostOnly: true },
   { command: "insert.embed", group: "pages", description: "A live web page, scaled to fit its box", keywords: ["web page", "website", "iframe", "url", "live", "browser"], alsoIn: ["media"] },
   { command: "text.link", group: "pages", description: "Make the selected words or boxes open a page, slide or address", keywords: ["hyperlink", "url", "address", "anchor"] },
   { command: "insert.qr", group: "pages", description: "A code a phone can scan, from the slide's link or any words", keywords: ["barcode", "scan", "link", "url", "phone"] },

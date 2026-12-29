@@ -41,6 +41,16 @@ describe("editing a title", () => {
     expect(session.deck).toBe(settled);
   });
 
+  it("is in the deck as it is saved, inside the pause too", async () => {
+    const { session, slot } = await setup({ slides: 3 });
+    typeInto(title(2), "Typed as the app closes");
+    typeInto(body(3), "- and a line");
+    await act(() => session.flush());
+    expect(words(slot(1, "title"))).toEqual(["Typed as the app closes"]);
+    expect(words(slot(2, "body"))).toEqual(["and a line"]);
+    expect(title(2).value).toBe("Typed as the app closes");
+  });
+
   it("goes through set_text, and nothing else, with the words as Markdown", async () => {
     const { session, ids } = await setup({ slides: 3 });
     const apply = vi.spyOn(session.core, "apply");

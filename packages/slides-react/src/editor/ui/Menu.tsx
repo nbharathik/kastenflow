@@ -33,6 +33,8 @@ interface MenuProps {
   /** Leave the focus where it is: the menu is used with the mouse over a text editor. */
   keepFocus?: boolean;
   label?: string;
+  /** Start on the first row that can be chosen: a sub-menu that the keyboard opened. */
+  onFirst?: boolean;
   /** Closes the whole chain of menus, after an item ran. */
   onDone?(): void;
 }
@@ -40,14 +42,16 @@ interface MenuProps {
 const isItem = (item: MenuItem): item is Extract<MenuItem, { id: string }> => item.kind === undefined || item.kind === "item";
 
 /** A list of commands, with sub-menus, check marks and the keys shown. Arrow keys move, Enter runs. */
-export function Menu({ items, anchor, onClose, side, keepFocus, label, onDone }: MenuProps) {
+export function Menu({ items, anchor, onClose, side, keepFocus, label, onFirst, onDone }: MenuProps) {
   const list = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<{ id: string; anchor: Anchor } | null>(null);
+  const [open, setOpen] = useState<{ id: string; anchor: Anchor; byKey?: boolean } | null>(null);
   const finish = onDone ?? onClose;
 
   useEffect(() => {
-    if (!keepFocus) list.current?.focus({ preventScroll: true });
-  }, [keepFocus]);
+    if (keepFocus) return;
+    const row = onFirst ? list.current?.querySelector<HTMLElement>(":scope > button:not(:disabled)") : null;
+    (row ?? list.current)?.focus({ preventScroll: true });
+  }, [keepFocus, onFirst]);
 
   const buttons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>(":scope > button:not(:disabled)") ?? [])];
 
@@ -99,7 +103,7 @@ export function Menu({ items, anchor, onClose, side, keepFocus, label, onDone }:
                 disabled={item.disabled}
                 onMouseEnter={(event) => setOpen(sub && !item.disabled ? { id: item.id, anchor: anchorOf(event.currentTarget) } : null)}
                 onClick={(event) => {
-                  if (sub) setOpen({ id: item.id, anchor: anchorOf(event.currentTarget) });
+                  if (sub) setOpen({ id: item.id, anchor: anchorOf(event.currentTarget), byKey: event.detail === 0 });
                   else {
                     finish();
                     item.run?.();
@@ -116,7 +120,7 @@ export function Menu({ items, anchor, onClose, side, keepFocus, label, onDone }:
                 {sub ? <Icon name="chevron-right" size={14} /> : null}
               </button>
               {/* Beside its row, not inside it: a button cannot hold a menu. */}
-              {open?.id === item.id && sub ? <Menu items={sub} anchor={open.anchor} side onClose={() => setOpen(null)} onDone={finish} keepFocus={keepFocus} label={item.label} /> : null}
+              {open?.id === item.id && sub ? <Menu items={sub} anchor={open.anchor} side onFirst={open.byKey} onClose={() => setOpen(null)} onDone={finish} keepFocus={keepFocus} label={item.label} /> : null}
             </Fragment>
           );
         })}

@@ -40,6 +40,67 @@
   content: attr(data-marker);
 }
 
+/*
+ * A bullet is drawn, not written: the glyph of a font is a different size on every computer, and the
+ * words after it would start in a different place. Its box hangs in the marker's room with its foot on
+ * the line the words stand on (`overflow: hidden` puts a box's baseline at its foot), and the shape is
+ * measured in ems of the marker, as large and as high as PowerPoint draws the same bullet.
+ */
+.ks-text .ks-marker[data-marker="●"],
+.ks-text .ks-marker[data-marker="○"],
+.ks-text .ks-marker[data-marker="■"],
+.ks-text .ks-marker[data-marker="–"],
+.ks-text .ks-marker[data-marker="➢"],
+.ks-text .ks-marker[data-marker="✓"],
+.ks-text .ks-p[data-marker="●"]::before,
+.ks-text .ks-p[data-marker="○"]::before,
+.ks-text .ks-p[data-marker="■"]::before,
+.ks-text .ks-p[data-marker="–"]::before,
+.ks-text .ks-p[data-marker="➢"]::before,
+.ks-text .ks-p[data-marker="✓"]::before {
+  width: max(var(--ks-indent), 0.62em);
+  height: 0.9em;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  letter-spacing: 0;
+  background: linear-gradient(var(--ks-marker-color), var(--ks-marker-color)) no-repeat;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ks-text .ks-marker[data-marker="●"],
+.ks-text .ks-p[data-marker="●"]::before {
+  clip-path: circle(0.225em at 0.305em calc(100% - var(--ks-marker-rise)));
+}
+
+.ks-text .ks-marker[data-marker="○"],
+.ks-text .ks-p[data-marker="○"]::before {
+  background: radial-gradient(circle at 0.305em calc(100% - var(--ks-marker-rise)), transparent 0.165em, var(--ks-marker-color) calc(0.165em + 0.5px), var(--ks-marker-color) 0.215em, transparent calc(0.215em + 0.5px));
+}
+
+.ks-text .ks-marker[data-marker="■"],
+.ks-text .ks-p[data-marker="■"]::before {
+  background-size: 0.42em 0.42em;
+  background-position: 0.09em calc(100% - var(--ks-marker-rise) + 0.21em);
+}
+
+.ks-text .ks-marker[data-marker="–"],
+.ks-text .ks-p[data-marker="–"]::before {
+  background-size: 0.5em 0.07em;
+  background-position: 0.05em calc(100% - 0.29em);
+}
+
+.ks-text .ks-marker[data-marker="➢"],
+.ks-text .ks-p[data-marker="➢"]::before {
+  clip-path: polygon(0.06em calc(100% - 0.62em), 0.74em calc(100% - 0.31em), 0.06em 100%, 0.24em calc(100% - 0.31em));
+}
+
+.ks-text .ks-marker[data-marker="✓"],
+.ks-text .ks-p[data-marker="✓"]::before {
+  clip-path: polygon(0.06em calc(100% - 0.28em), 0.14em calc(100% - 0.35em), 0.27em calc(100% - 0.2em), 0.6em calc(100% - 0.64em), 0.68em calc(100% - 0.58em), 0.28em calc(100% - 0.05em));
+}
+
 /* A link is followed by whoever presents the slide; while editing it is text. */
 .ks-text a[data-href] {
   cursor: pointer;

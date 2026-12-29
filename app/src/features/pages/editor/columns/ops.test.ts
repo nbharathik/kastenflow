@@ -75,13 +75,25 @@ describe("moving a block across columns", () => {
     expect(note.save()).toBe(text);
   });
 
-  it("does nothing at the last or first column, or outside columns", () => {
+  it("puts the second block of a column into an empty one, and leaves the columns after it alone", () => {
+    const column = "\n\n<!-- column -->\n\n";
+    const text = `<!-- columns -->\n\none\n\ntwo${column.trimEnd()}${column}three\n\n<!-- /columns -->\n\nBelow.\n`;
+    const note = openNote(h.crepe, text);
+    caretAt(h.view(), "two");
+    expect(altArrow("ArrowRight")).toBe(true);
+    expect(note.save()).toBe(`<!-- columns -->\n\none${column}two${column}three\n\n<!-- /columns -->\n\nBelow.\n`);
+  });
+
+  it("gives a block its own column past the last or first one, and does nothing for the page's first block", () => {
     openNote(h.crepe, fixture("01-two-columns.md"));
     caretAt(h.view(), "Left column text");
-    expect(altArrow("ArrowLeft")).toBe(false);
+    expect(altArrow("ArrowLeft")).toBe(true);
     caretAt(h.view(), "Right column text");
-    expect(altArrow("ArrowRight")).toBe(false);
+    expect(altArrow("ArrowRight")).toBe(true);
+    expect(columnsBlocks(h.view().state.doc)[0]!.node.childCount).toBe(4);
     caretAt(h.view(), "After the columns");
+    expect(altArrow("ArrowLeft")).toBe(false);
+    caretAt(h.view(), "Plan");
     expect(altArrow("ArrowRight")).toBe(false);
   });
 
@@ -156,6 +168,20 @@ describe("the ratio", () => {
 });
 
 describe("the gutter and the block handle", () => {
+  it("a gutter follows the pointer to the end, and one step writes the widths", async () => {
+    const note = openNote(h.crepe, fixture("01-two-columns.md"));
+    const gutter = h.view().dom.querySelector<HTMLElement>(".kasten-columns-gutter")!;
+    const send = (type: string, clientX: number) => gutter.dispatchEvent(new PointerEvent(type, { clientX, button: 0, pointerId: 1, bubbles: true, cancelable: true }));
+    send("pointerdown", 400);
+    send("pointermove", 390);
+    // The editor hears of what changed in the page before the next move.
+    await new Promise((done) => setTimeout(done, 30));
+    expect(gutter.isConnected).toBe(true);
+    send("pointermove", 100);
+    send("pointerup", 100);
+    expect(note.save()).toContain("<!-- columns 10/90 -->");
+  });
+
   it("arrow keys on a focused gutter move it by 5%, Home gives equal widths again", () => {
     const text = fixture("01-two-columns.md");
     const note = openNote(h.crepe, text);

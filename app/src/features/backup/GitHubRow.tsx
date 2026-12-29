@@ -2,74 +2,43 @@
 // private repository for this vault and backs up into it. Signing out
 // forgets the token here and offers GitHub's page for taking access back.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { openUrl } from "../../lib/api";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
-import { githubAccount, githubCreateBackup, githubSignInCancel, githubSignInStart, githubSignOut, onSignIn, type GitHubAccount, type SignInCode, type SignInEnd } from "./api";
-import { BUTTON, FIELD, message, type RowComponent } from "./parts";
+import { runBackUpNow } from "./back-up-now";
+import { githubCreateBackup, githubSignOut } from "./api";
+import { BUTTON, FIELD, message, NO_KEYCHAIN, type RowComponent } from "./parts";
 import { SignInDialog } from "./SignInDialog";
+import { useGitHubAccount } from "./use-github-account";
 
 import "./backup.css";
+import { Words } from "../../ui/Words";
 
-/** What an ended sign-in says, when it did not sign in. */
-export function signInProblem(end: SignInEnd): string | null {
-  switch (end.state) {
-    case "signed":
-      return null;
-    case "expired":
-      return "The code ran out before it was typed. Sign in again";
-    case "denied":
-      return "GitHub sign-in was cancelled";
-    case "disabled":
-      return "This copy of KastenFlow can't sign in by code. Paste a token instead";
-    case "failed":
-      return end.message;
-  }
-}
+export { signInProblem } from "./use-github-account";
 
-export function GitHubRow({ Row }: { Row: RowComponent }) {
+/** `below`: the sync card above already offers the sign-in, so only an account that is signed in has a row. */
+export function GitHubRow({ Row, below = false }: { Row: RowComponent; below?: boolean }) {
   const remote = useVaultStatus((s) => s.status?.remote ?? null);
-  const [account, setAccount] = useState<GitHubAccount | null>(null);
-  const [code, setCode] = useState<SignInCode | null>(null);
-  const [name, setName] = useState("");
+  const { account, code, start, cancel, reload } = useGitHubAccount();
+  const [typed, setName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { toast } = useWorkspace.getState();
+  const name = typed ?? account?.suggested ?? "";
 
-  const load = () =>
-    githubAccount().then((found) => {
-      setAccount(found);
-      setName((was) => was || (found.suggested ?? ""));
-    }, () => {});
-  useEffect(() => {
-    void load();
-    return onSignIn((end) => {
-      setCode(null);
-      const problem = signInProblem(end);
-      toast(problem ?? `Signed in to GitHub as ${end.state === "signed" ? end.login : ""}`);
-      void load();
-    });
-    // Once, on showing.
-  }, []);
-
-  if (!account || (!account.signedIn && !account.canSignIn)) return null;
+  if (!account || (!account.signedIn && (below || !account.canSignIn))) return null;
   const onGitHub = remote?.startsWith("https://github.com/") ?? false;
 
-  const start = async () => {
-    try {
-      setCode(await githubSignInStart());
-    } catch (err) {
-      toast(message(err));
-    }
-  };
   const create = async () => {
     setBusy(true);
     try {
       const repo = await githubCreateBackup(name.trim());
-      toast(`Backed up to ${repo.fullName} on GitHub`, { label: "Open", run: () => void openUrl(repo.htmlUrl) });
+      // The repository is made and this vault's now, so what is left is to back up, not to make another.
+      if (repo.problem) toast(`Made ${repo.fullName} on GitHub, but the first backup did not go through: ${repo.problem}`, { failed: true, again: () => void runBackUpNow() });
+      else toast(`Backed up to ${repo.fullName} on GitHub`, { label: "Open", run: () => void openUrl(repo.htmlUrl) });
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
       void useVaultStatus.getState().refresh();
@@ -79,9 +48,9 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
     try {
       const revoke = await githubSignOut();
       toast("Signed out of GitHub on this computer", revoke ? { label: "Revoke access", run: () => void openUrl(revoke) } : undefined);
-      void load();
+      void reload();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
 
@@ -94,7 +63,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
           </button>
         </Row>
       ) : onGitHub ? (
-        <Row label="GitHub" detail={`Signed in as ${account.login ?? "you"}`} help={`This vault backs up to ${remote?.replace("https://github.com/", "").replace(/\.git$/, "")}.`}>
+        <Row label="GitHub" detail={`Signed in as ${account.login ?? "you"}${account.sessionOnly ? `. ${NO_KEYCHAIN}` : ""}`} help={`This vault backs up to ${remote?.replace("https://github.com/", "").replace(/\.git$/, "")}.`}>
           <button type="button" className={BUTTON} onClick={() => void signOut()}>
             Sign out
           </button>
@@ -110,7 +79,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
           >
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Repository name" className={`${FIELD} w-[160px]`} />
             <button type="submit" className={BUTTON} disabled={busy || !name.trim()}>
-              {busy ? "Making…" : "Create"}
+              <Words room="Making…">{busy ? "Making…" : "Create"}</Words>
             </button>
             <button type="button" className={BUTTON} disabled={busy} onClick={() => void signOut()}>
               Sign out
@@ -118,15 +87,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
           </form>
         </Row>
       )}
-      {code && (
-        <SignInDialog
-          code={code}
-          onCancel={() => {
-            setCode(null);
-            void githubSignInCancel();
-          }}
-        />
-      )}
+      {code && <SignInDialog code={code} onCancel={cancel} />}
     </>
   );
 }

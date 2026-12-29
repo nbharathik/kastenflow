@@ -16,6 +16,7 @@ use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 
+use super::budget::Budget;
 use super::civil::Local;
 use super::recur;
 use super::rule::Rule;
@@ -42,10 +43,10 @@ pub struct CustomZone {
 impl CustomZone {
     /// The offset from universal time, in seconds, at a wall-clock moment: the
     /// one the most recent change before it set.
-    pub fn offset_at(&self, local: Local) -> Option<i32> {
+    pub fn offset_at(&self, local: Local, budget: &Budget) -> Option<i32> {
         let mut best: Option<(Local, i32)> = None;
         for part in &self.observances {
-            if let Some(onset) = part.latest_onset(local)
+            if let Some(onset) = part.latest_onset(local, budget)
                 && best.is_none_or(|(at, _)| onset > at)
             {
                 best = Some((onset, part.offset_to));
@@ -64,8 +65,8 @@ impl CustomZone {
 
 impl Observance {
     /// The last time this part came into force at or before `local`.
-    fn latest_onset(&self, local: Local) -> Option<Local> {
-        if self.start > local {
+    fn latest_onset(&self, local: Local, budget: &Budget) -> Option<Local> {
+        if !budget.spend(1 + self.rdates.len()) || self.start > local {
             return None;
         }
         let mut latest = self.start;
@@ -83,7 +84,7 @@ impl Observance {
                 ..rule.clone()
             };
             let rule = &rule;
-            recur::each(rule, self.start, Some(local), |at| {
+            recur::each(rule, self.start, Some(local), budget, |at| {
                 if at > local {
                     return false;
                 }
@@ -126,6 +127,8 @@ pub struct Zones {
     feed: HashMap<String, Arc<CustomZone>>,
     viewer: TimeZone,
     found: RefCell<HashMap<String, Rc<Found>>>,
+    /// Shared by every series and every zone's rules of the feed.
+    pub budget: Budget,
 }
 
 /// Whether `name` can be a zone's name in the database: letters, digits and
@@ -202,6 +205,7 @@ impl Zones {
             feed,
             viewer,
             found: RefCell::new(HashMap::new()),
+            budget: Budget::new(),
         }
     }
 
@@ -247,7 +251,7 @@ impl Zones {
                     guessed: false,
                 }),
                 Found::Feed(custom) => {
-                    let offset = custom.offset_at(when.at)?;
+                    let offset = custom.offset_at(when.at, &self.budget)?;
                     Some(Moment {
                         epoch: when.at.as_seconds() - i64::from(offset),
                         guessed: true,

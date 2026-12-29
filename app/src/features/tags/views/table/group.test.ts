@@ -62,7 +62,7 @@ describe("groupId", () => {
 
 describe("groupLabel", () => {
   it("names groups, months and the empty one", () => {
-    expect(groupLabel(spec("status"), null)).toBe("No value");
+    expect(groupLabel(spec("status"), null)).toBe("No status");
     expect(groupLabel(spec("urgent"), "true")).toBe("Checked");
     expect(groupLabel(spec("urgent"), "false")).toBe("Not checked");
     expect(groupLabel(spec("due"), "2026-03")).toMatch(/2026/);
@@ -87,7 +87,7 @@ describe("partition", () => {
   it("keeps each group's rows in the order given", () => {
     const items = [note("1", { status: "Done" }), note("2", {}), note("3", { status: "Todo" }), note("4", { status: "Done" })];
     const groups = partition(items, items.map((n) => groupId(n, spec("status"))), spec("status"));
-    expect(groups.map((g) => [g.label, g.items.map((n) => n.id)])).toEqual([["Todo", ["3"]], ["Done", ["1", "4"]], ["No value", ["2"]]]);
+    expect(groups.map((g) => [g.label, g.items.map((n) => n.id)])).toEqual([["Todo", ["3"]], ["Done", ["1", "4"]], ["No status", ["2"]]]);
   });
 
   it("has no groups for no rows", () => {

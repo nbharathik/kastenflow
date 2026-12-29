@@ -4,6 +4,9 @@
 
 import { agentCommands } from "./agent.ts";
 import { aiCommands } from "./ai.ts";
+import { insertAnimationCommands } from "./animation-insert.ts";
+import { panelAnimationCommands } from "./animation-panel.ts";
+import { animateThisCommands } from "./animation-this.ts";
 import { arrangeCommands } from "./arrange.ts";
 import { chromeCommands } from "./chrome.ts";
 import { codePictureCommands } from "./code-picture.ts";
@@ -19,6 +22,7 @@ import { formatCommands } from "./format.ts";
 import { importingCommands } from "./importing.ts";
 import { insertCommands } from "./insert.ts";
 import { comboOf, showCombo } from "./keys.ts";
+import { keepingCommands } from "./keeping.ts";
 import { layoutCommands } from "./layouts.ts";
 import { mediaExtrasCommands } from "./media-extras.ts";
 import { lintCommands } from "./lint.ts";
@@ -27,12 +31,14 @@ import { paintCommands } from "./paint.ts";
 import { presentCommands } from "./present.ts";
 import { regionCommands } from "./region-commands.ts";
 import { reviewCommands } from "./review.ts";
+import { seeAsCommands } from "../see-as/commands.ts";
 import { slideCommands } from "./slides.ts";
 import { stepsCommands } from "./steps.ts";
 import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
 import { styleCommands } from "./text-style.ts";
 import type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
+import { toolCommands } from "../tools/commands.ts";
 import { viewCommands } from "./view.ts";
 
 export type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
@@ -60,20 +66,26 @@ const ALL: Command[] = [
   ...compositesCommands,
   ...diagramCommands,
   ...codePictureCommands,
+  ...insertAnimationCommands,
+  ...panelAnimationCommands,
+  ...animateThisCommands,
   ...cropCommands,
   ...pageCommands,
   ...stepsCommands,
   ...presentCommands,
   ...importingCommands,
   ...layoutCommands,
+  ...keepingCommands,
   ...aidsCommands,
   ...lintCommands,
+  ...seeAsCommands,
   ...agentCommands,
   ...reviewCommands,
   ...extraCommands,
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
+  ...toolCommands,
 ];
 
 export const COMMANDS: Commands = new Map(ALL.map((command) => [command.id, command]));
@@ -134,7 +146,7 @@ export function dispatchKey(event: KeyboardEvent, context: CommandContext, area:
     const scope: KeyScope = command.scope ?? "global";
     if (area === "field") return command.inFields === true && notTyping;
     if (area === "text") return scope === "global" && notTyping;
-    return scope === "global" || scope === area || (area === "stage" && scope === "canvas");
+    return scope === "global" || scope === area || (area === "stage" && scope === "canvas") || (scope === "slides" && (area === "stage" || area === "filmstrip"));
   });
   const command = usable.find((candidate) => isEnabled(candidate, context));
   if (!command) return false;

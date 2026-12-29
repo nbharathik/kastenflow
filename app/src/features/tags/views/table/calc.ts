@@ -3,9 +3,10 @@
 // one group's). Formula columns count as numbers or dates by what they hold.
 // Pure, unit tested.
 
-import { isoDay } from "../../../../lib/dates";
+import { dayOf, readableDate } from "../../../../lib/dates";
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import { valueOf } from "../../model";
+import { numberOf } from "../../values";
 import type { Column } from "./columns";
 
 export type CalcFn =
@@ -72,52 +73,45 @@ export function defaultCalc(kind: string): CalcFn {
   return kind === "number" || kind === "formula" ? "sum" : kind === "checkbox" ? "percent_checked" : "count";
 }
 
-/** Whether the view shows the calculations row: it has a `calcs` setting, even an empty one. */
-export const showsCalcs = (view: TagView): boolean => typeof view.calcs === "object" && view.calcs !== null && !Array.isArray(view.calcs);
+export const isCalc = (value: unknown): value is CalcFn => typeof value === "string" && Object.hasOwn(CALC_LABELS, value);
 
-/** The view with the calculations row shown or hidden (hiding forgets the calculations). */
+const savedCalcs = (view: TagView): Record<string, unknown> => (typeof view.calcs === "object" && view.calcs !== null && !Array.isArray(view.calcs) ? view.calcs : {});
+
+/** Whether the view shows the calculations row: only when at least one column is calculated. */
+export const showsCalcs = (view: TagView): boolean => Object.values(savedCalcs(view)).some(isCalc);
+
+/** The view with the calculations row shown or hidden. A row shown starts with a
+ * count under the title, where the others are chosen; hiding forgets them. */
 export function withCalcRow(view: TagView, show: boolean): TagView {
   const next = { ...view };
-  if (show) next.calcs = showsCalcs(view) ? view.calcs : {};
+  if (show) next.calcs = showsCalcs(view) ? view.calcs : { title: "count" };
   else delete next.calcs;
   return next;
 }
 
-export const isCalc =(value: unknown): value is CalcFn => typeof value === "string" && Object.hasOwn(CALC_LABELS, value);
-
 /** The calculation saved for a column, if it still suits the column. */
 export function calcOf(view: TagView, column: Pick<Column, "key" | "kind" | "type">): CalcFn | null {
-  const saved = view.calcs;
-  if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return null;
-  const fn = (saved as Record<string, unknown>)[column.key];
+  const fn = savedCalcs(view)[column.key];
   return isCalc(fn) && calcsFor(kindOf(column)).includes(fn) ? fn : null;
 }
 
 /** The view with a column's calculation set (null clears it); other keys stay. */
 export function withCalc(view: TagView, key: string, fn: CalcFn | null): TagView {
   const saved: Record<string, string> = {};
-  if (showsCalcs(view)) for (const [k, v] of Object.entries(view.calcs!)) if (typeof v === "string") saved[k] = v;
+  for (const [k, v] of Object.entries(savedCalcs(view))) if (typeof v === "string") saved[k] = v;
   if (fn) saved[key] = fn;
   else delete saved[key];
-  // Clearing the last one leaves the (empty) row shown.
-  return { ...view, calcs: saved };
+  // Clearing the last one takes the row away.
+  const next = { ...view, calcs: saved };
+  if (Object.keys(saved).length === 0) delete (next as TagView).calcs;
+  return next;
 }
 
 const isEmpty = (value: unknown, kind: string): boolean =>
   value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0) || (kind === "checkbox" && !(value === true || value === "true"));
 
-const numberOf = (value: unknown): number | null => {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value === "string" && value.trim() !== "") {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-};
-
-/** The day a value names, or "". */
-const dayOf = (value: unknown): string =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 ? isoDay(new Date(value)) : typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
+/** The day a value names; a formula that gives nought gives no day. */
+const dayIn = (value: unknown): string => (value === 0 ? "" : dayOf(value) ?? "");
 
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const DAY_MS = 86_400_000;
@@ -156,14 +150,14 @@ export function calculate(fn: CalcFn, notes: readonly NoteMeta[], key: string, k
     }
     case "earliest":
     case "latest": {
-      const found = values.map(dayOf).filter(Boolean).sort();
+      const found = values.map(dayIn).filter(Boolean).sort();
       if (found.length === 0) return NONE;
       const day = fn === "earliest" ? found[0]! : found[found.length - 1]!;
-      return { text: day, value: day };
+      return { text: readableDate(day), value: day };
     }
     default: {
       if (fn === "range" && kind === "date") {
-        const found = values.map(dayOf).filter(Boolean).sort();
+        const found = values.map(dayIn).filter(Boolean).sort();
         if (found.length === 0) return NONE;
         const span = days(found[0]!, found[found.length - 1]!);
         return { text: `${span} ${span === 1 ? "day" : "days"}`, value: span };

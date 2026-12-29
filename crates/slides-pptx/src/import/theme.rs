@@ -194,11 +194,16 @@ fn definition(
     styles: &mut StyleBook,
     used: &mut HashSet<String>,
 ) -> PlaceholderDef {
+    // A slot that asks for what a built-in layout asks for is the slot of that name.
+    let known = slides_core::themes::slot_prompted(&ph.prompt);
     let base = match ph.class {
         PhClass::Title => "title",
         PhClass::Subtitle => "subtitle",
         PhClass::Picture => "image",
-        _ => role_from_prompt(&ph.prompt).unwrap_or("body"),
+        _ => known
+            .as_deref()
+            .or_else(|| role_from_prompt(&ph.prompt))
+            .unwrap_or("body"),
     };
     let role = unique(base, used);
     let level = chain_for(ph.class, Some(ph), master, default_text, None).level(0);
@@ -285,7 +290,8 @@ pub fn build(
     let mut names: Vec<String> = Vec::new();
     for info in layouts.iter_mut() {
         let owner = masters.get(info.master).unwrap_or(master);
-        let mut name = slug(&info.label);
+        let mut name =
+            slides_core::themes::layout_called(&info.label).unwrap_or_else(|| slug(&info.label));
         if name.is_empty() {
             name = info
                 .kind
@@ -359,6 +365,7 @@ pub fn build(
             extra: Extra::new(),
         },
         new_slide_layout: None,
+        parts: None,
         extra: slides_core::Extra::new(),
     };
     Built {

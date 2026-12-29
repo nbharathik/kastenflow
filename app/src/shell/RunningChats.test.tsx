@@ -7,11 +7,11 @@ import { useChat } from "../features/chat/store";
 import { resetChat, scriptedChat } from "../features/chat/test-kit";
 import { newThread, type Thread } from "../features/chat/thread";
 import { useUnread } from "../features/chat/unread";
-import { deckUi, resetDeckUi } from "../features/slides/deck-ui";
+import { addLiveDeck, deckUi, resetDeckUi } from "../features/slides/deck-ui";
 import { useDecks } from "../features/slides/store";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
-import { initialLayout, openTab } from "../features/workspace/tabs";
+import { initialLayout, openTab, split } from "../features/workspace/tabs";
 import { useShell } from "../lib/store";
 import { GlobalActions } from "./GlobalActions";
 import { runningRows, useRunningChats } from "./running-chats";
@@ -113,6 +113,22 @@ describe("a click on a chat", () => {
     fireEvent.click(within(await popover()).getByRole("button", { name: /Q3 Talk/ }));
     expect(openPath).not.toHaveBeenCalled();
     expect(useWorkspace.getState().place.path).toBe("decks/talk.deck");
+  });
+
+  it("goes to the pane in use when the deck is open in two", async () => {
+    const deck = { view: "slides", path: "decks/talk.deck" } as const;
+    useWorkspace.setState(derive(split(initialLayout(deck), deck)));
+    const { panes, focus } = useWorkspace.getState().layout;
+    const asked: string[] = [];
+    const forget = panes.map((pane) => addLiveDeck("decks/talk.deck", pane.id, { openDock: () => void asked.push(pane.id) }));
+    put({ id: "w", streaming: true, bound: { kind: "deck", path: "decks/talk.deck" } });
+    render(<GlobalActions />);
+    act(() => useUnread.getState().setWorking(1));
+    fireEvent.click(button()!);
+    fireEvent.click(within(await popover()).getByRole("button", { name: /Q3 Talk/ }));
+    expect(asked).toEqual([focus]);
+    expect(useWorkspace.getState().layout.focus).toBe(focus);
+    forget.forEach((each) => each());
   });
 
   it("opens a page and shows its chat in the dock", async () => {

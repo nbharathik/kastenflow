@@ -1,4 +1,4 @@
-// The node being written in stays in view: a mind map grown with Tab soon
+// The node being written in, just added, or gone to with the keys, stays in view: a mind map grown with Tab soon
 // reaches past the edge of the screen, a card made at the pointer near an
 // edge would open half outside it, and a board draws only what is in view.
 // The board pans just enough, keeping the zoom.
@@ -23,7 +23,7 @@ function shift(start: number, end: number, size: number): number {
 
 export function useKeepInView(board: BoardController, wrapper: RefObject<HTMLDivElement | null>): void {
   const flow = useReactFlow();
-  const editing = useBoardState((s) => s.editing ?? s.focusCard?.id ?? null);
+  const editing = useBoardState((s) => s.editing ?? s.focusCard?.id ?? s.link?.to ?? s.reveal ?? (s.byKeys ? s.cursor : null));
   useEffect(() => {
     const node = editing ? board.node(editing) : undefined;
     const box = wrapper.current?.getBoundingClientRect();

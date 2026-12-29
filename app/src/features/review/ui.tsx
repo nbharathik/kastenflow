@@ -54,15 +54,6 @@ export function Callout({ tone, icon, role, children }: { tone: keyof typeof CAL
   );
 }
 
-/** A key hint beside a button's label; buttons name their key with `aria-keyshortcuts`. */
-export function Kbd({ children, onAccent = false }: { children: ReactNode; onAccent?: boolean }) {
-  return (
-    <kbd aria-hidden="true" className={`rounded px-1 font-sans text-11 leading-4 ${onAccent ? "bg-on-accent/20 text-on-accent" : "bg-line/80 text-muted"}`}>
-      {children}
-    </kbd>
-  );
-}
-
 interface ConfirmProps {
   title: string;
   detail?: ReactNode;
@@ -71,7 +62,7 @@ interface ConfirmProps {
   onCancel(): void;
 }
 
-/** A yes-or-no question in place. Escape says no. */
+/** A yes-or-no question in place. Cancel has the focus, as in every dialog, and Escape says no. */
 export function ConfirmBar({ title, detail, confirm, onConfirm, onCancel }: ConfirmProps) {
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
@@ -83,10 +74,10 @@ export function ConfirmBar({ title, detail, confirm, onConfirm, onCancel }: Conf
       <p className="text-13 font-medium">{title}</p>
       {detail && <div className="mt-1 text-13 leading-snug text-muted">{detail}</div>}
       <div className="mt-3 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={BUTTON}>
+        <button type="button" autoFocus onClick={onCancel} className={BUTTON}>
           Cancel
         </button>
-        <button type="button" autoFocus onClick={onConfirm} className={PRIMARY}>
+        <button type="button" onClick={onConfirm} className={PRIMARY}>
           {confirm}
         </button>
       </div>

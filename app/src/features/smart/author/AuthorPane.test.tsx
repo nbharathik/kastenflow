@@ -3,7 +3,9 @@
 // the page's errors under the editor.
 
 import { EditorView } from "@codemirror/view";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { undo } from "@codemirror/commands";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBackend } from "../test-support/fake-frame";
@@ -47,6 +49,21 @@ async function ready(container: HTMLElement) {
   });
 }
 
+describe("the code of a page that waits", () => {
+  it("runs nothing beside the code until it is allowed there", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: "claude-code", needsAllow: true, allowed: false, stamp: "read" };
+    const { container } = mount(new FakeAuthor(), backend);
+    const allow = await screen.findByRole("button", { name: "Allow to run" });
+    FakeObserver.show(true);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(backend.made).toEqual([]);
+    fireEvent.click(allow);
+    await ready(container);
+    expect(backend.stamps).toEqual(["read"]);
+  });
+});
+
 describe("the files and the editor", () => {
   it("lists the files, opens index.html in the editor and shows the page beside it", async () => {
     const { container } = mount();
@@ -65,6 +82,25 @@ describe("the files and the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "app.js" }));
     await waitFor(() => expect(editorOf(container).state.doc.toString()).toBe("var a = 1;"));
     expect(container.querySelector(".kasten-author-name")?.textContent).toBe("app.js");
+  });
+
+  it("keeps the undo of the open file while its tab is hidden, and saves what was typed as it goes", async () => {
+    const author = new FakeAuthor();
+    const backend = new FakeBackend();
+    const tab = (shown: boolean) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <AuthorPane pagePath={PAGE} pageId="01SMART" title="Tracker" backend={backend} author={author} />
+      </Activity>
+    );
+    const { container, rerender } = render(tab(true));
+    await ready(container);
+    act(() => type(container, "<h1>Typed</h1>"));
+    await act(async () => rerender(tab(false)));
+    expect(author.disk.get("index.html")?.text).toBe("<h1>Typed</h1>");
+    await act(async () => rerender(tab(true)));
+    expect(editorOf(container).state.doc.toString()).toBe("<h1>Typed</h1>");
+    act(() => void undo(editorOf(container)));
+    expect(editorOf(container).state.doc.toString()).toBe("<h1>Hi</h1>");
   });
 
   it("makes a new file from the name typed right in the list", async () => {
@@ -171,9 +207,9 @@ describe("saving and the page beside it", () => {
   it("takes a file to the trash without asking, keeping index.html and smart.yaml out of reach", async () => {
     const { container, author } = mount();
     await ready(container);
-    expect(screen.queryByRole("button", { name: "Move to trash" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move to Trash" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "app.js" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Move to trash" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Trash" }));
     await waitFor(() => expect(author.removed).toEqual(["app.js"]));
   });
 });

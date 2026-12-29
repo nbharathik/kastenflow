@@ -11,10 +11,12 @@ import { writeProps } from "../calendar/write";
 import { useStudios } from "../studio/studios";
 import { titleOf } from "./names";
 import { usePrefs } from "./prefs";
-import { arrangeProjects, partitionArchived, reorder } from "./project-order";
+import { arrangeProjects, isArchived, partitionArchived, reorder } from "./project-order";
 import { useWorkspace } from "./store";
 import { nestNote } from "./placing";
-import { projects, treeOf } from "./tree";
+import { placeMany } from "./put-beside";
+import { noteAt, projects, topmost, treeOf } from "./tree";
+import { still, type Say } from "./undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -64,34 +66,45 @@ export function droppedOn(notes: readonly NoteMeta[], paths: readonly string[], 
 }
 
 /** Moves the notes dropped on a project, or on Pages with null, there;
- * with `unnest` false, sub-pages already there stay in their page. */
+ * with `unnest` false, sub-pages already there stay in their page. Several
+ * are one change, with one Undo. */
 export async function moveInto(paths: readonly string[], project: string | null, unnest = true): Promise<void> {
   const ws = useWorkspace.getState();
-  for (const dropped of droppedOn(ws.notes, paths, project)) {
-    if (!dropped.unnest) await ws.move(dropped.note.path, project);
-    else if (unnest) await nestNote(dropped.note.path, null);
-  }
+  // A sub-page dragged along with its page stays in it.
+  const dragged = topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path);
+  const going = droppedOn(ws.notes, dragged, project).filter((d) => unnest || !d.unnest);
+  const [first] = going;
+  if (!first) return;
+  if (going.length === 1) return void (first.unnest ? await nestNote(first.note.path, null) : await ws.move(first.note.path, project));
+  const page = project === null ? undefined : treeOf(ws.notes).projectNote.get(project);
+  await placeMany(
+    going.map(({ note, unnest }) => (unnest ? { kind: "set_parent", path: note.path, parent: null } : { kind: "move", path: note.path, project })),
+    `to ${project === null ? "Pages" : page ? titleOf(page) : project}`,
+  );
 }
 
 /**
  * Archives a project, or brings it back: `archived: true` in its page's
  * properties, or the property removed. A page open on it writes its typing
- * first and takes the change in. The toast offers Undo, which says what it
- * did without offering another. False when the core refused (toasted).
+ * first and takes the change in. The toast offers Undo. False when the core refused (toasted).
  */
-export async function setArchived(note: NoteMeta, archived: boolean, undo = true): Promise<boolean> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
+export async function setArchived(note: NoteMeta, archived: boolean, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { client, noteChanged } = useWorkspace.getState();
   if (!client) return false;
   let saved;
   try {
     saved = await writeProps(client, note.path, { archived: archived ? true : null });
   } catch (err) {
-    toast(message(err));
+    say(message(err), "failed");
     return false;
   }
   noteChanged(saved.meta);
   const title = titleOf(saved.meta);
   const meta = saved.meta;
-  toast(archived ? `Archived “${title}”` : `“${title}” is back in Projects`, undo ? { label: "Undo", run: () => void setArchived(meta, !archived, false) } : undefined);
+  say(archived ? `Archived “${title}”` : `“${title}” is back in Projects`, {
+    label: "Undo",
+    run: (say) => setArchived(meta, !archived, say),
+    fits: () => still(meta, isArchived),
+  });
   return true;
 }

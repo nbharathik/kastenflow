@@ -10,13 +10,15 @@ import type { ReactNode } from "react";
 import { IconButton } from "../../../../ui/Button";
 import { Icon, type IconName } from "../../../../ui/Icon";
 import { Segmented as Kit } from "../../../../ui/Segmented";
+import { useHandsFocusOn } from "./focus";
 import { HelpTip } from "./HelpTip";
 import { groupById, rowDomId, sectionId, type SettingEntry } from "./index";
+import { useReset } from "./reset";
 import { pieces } from "./search";
 import { cardDrawn, drawn, entryOf, useSettingsView } from "./view";
 
 /** A text under a row's name longer than this goes behind the ? instead. */
-const SHORT = 64;
+const SHORT = 88;
 
 /** `text`, with the words the search found marked. */
 export function Marked({ text }: { text: string }) {
@@ -37,18 +39,21 @@ export function Marked({ text }: { text: string }) {
   );
 }
 
-/** One card of a group's page. `sub` gives it a small heading (a page with several cards).
- * `found` draws it in search results although none of its entries matched: the card has
- * something of its own to show (shortcut commands found by name). */
-export function Group({ title, sub = false, help, found = false, children }: { title: string; sub?: boolean; help?: ReactNode; found?: boolean; children: ReactNode }) {
+/** One card of a group's page. It has a small heading, unless it is the group's only one and named for it (`sub` gives it one).
+ * `heading` is what it says when that is not the name the index knows it by. `found` draws it in search results although none of its entries matched: the card has
+ * something of its own to show (shortcut commands found by name).
+ * `action` stands at the end of the heading, but not in search results, which show a part of the card. */
+export function Group({ title, heading = title, sub = false, help, action, found = false, children }: { title: string; heading?: string; sub?: boolean; help?: ReactNode; action?: ReactNode; found?: boolean; children: ReactNode }) {
   const view = useSettingsView();
   if (!found && !cardDrawn(view, title)) return null;
+  const headed = sub || (view.group !== null && groupById(view.group).title !== title);
   return (
-    <section id={sectionId(title)} aria-label={title} className="kasten-set-group">
-      {sub && (
+    <section id={sectionId(title)} aria-label={heading} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
+      {headed && (
         <div className="kasten-set-sub">
-          <h3>{title}</h3>
-          {help && <HelpTip label={title}>{help}</HelpTip>}
+          <h3>{heading}</h3>
+          {help && <HelpTip label={heading}>{help}</HelpTip>}
+          {action && view.matching === null && <div className="kasten-set-sub-action">{action}</div>}
         </div>
       )}
       <div className="kasten-set-card">{children}</div>
@@ -56,10 +61,33 @@ export function Group({ title, sub = false, help, found = false, children }: { t
   );
 }
 
-/** The usual value of a setting, for the dot and the way back. */
-export function resetOf<T extends string | number | boolean>(value: T, usual: T, set: (value: T) => void): { modified: boolean; onReset: () => void } {
+/** The usual value of a setting, for the dot and the way back. A `set` that stores it elsewhere returns when that is done. */
+export function resetOf<T extends string | number | boolean>(value: T, usual: T, set: (value: T) => unknown): { modified: boolean; onReset: () => unknown } {
   return { modified: value !== usual, onReset: () => set(usual) };
 }
+
+/** A row's name. In what a search found it is the way to the row in its group. */
+function Name({ id, text }: { id?: string; text: string }) {
+  const view = useSettingsView();
+  const name = <Marked text={text} />;
+  if (!id || view.matching === null) return <span className="kasten-set-name">{name}</span>;
+  return (
+    <button type="button" className="kasten-set-name is-link" title={`Show it in ${groupById(view.group ?? entryOf(id)!.group).title}`} onClick={() => view.open(id)}>
+      {name}
+    </button>
+  );
+}
+
+const ChangedDot = () => <span role="img" aria-label="Changed from the usual" title="Changed from the usual" className="kasten-set-dot" />;
+
+function ResetButton({ name, onReset }: { name: string; onReset(): unknown }) {
+  const button = useHandsFocusOn();
+  return <IconButton ref={button} icon="undo" label={`Reset ${name}`} title="Back to the usual" size="sm" className="kasten-set-reset" onClick={() => void onReset()} />;
+}
+
+/** The way back beside a name while the setting differs, or the room for it: a change moves nothing. */
+const WayBack = ({ name, modified, onReset }: { name: string; modified: boolean; onReset: (() => unknown) | undefined }) =>
+  onReset ? modified ? <ResetButton name={name} onReset={onReset} /> : <span className="kasten-set-reset" aria-hidden="true" /> : null;
 
 interface RowProps {
   /** The setting's entry in the index: its label and explanation come from there. */
@@ -72,7 +100,7 @@ interface RowProps {
   icon?: IconName;
   /** The setting differs from the usual: shows the dot, and the way back if `onReset` is given. */
   modified?: boolean;
-  onReset?: () => void;
+  onReset?: () => unknown;
   /** The control goes under the name, over the whole width. */
   stacked?: boolean;
   children?: ReactNode;
@@ -80,16 +108,19 @@ interface RowProps {
 
 export function Row({ id, label, detail, help, icon, modified = false, onReset, stacked = false, children }: RowProps) {
   const view = useSettingsView();
-  if (!drawn(view, id)) return null;
   const entry = entryOf(id);
-  if (entry?.jump && view.matching !== null) return <Hit entry={entry} />;
   const name = label ?? entry?.label ?? "";
+  useReset(id, name, modified, onReset);
+  if (!drawn(view, id)) return null;
+  if (entry?.jump && view.matching !== null) return <Hit entry={entry} />;
   const long = typeof detail === "string" && detail.length > SHORT ? detail : null;
-  const note = long ? null : detail;
   // What the caller says in context beats the index's general explanation.
   const explanation = help ?? long ?? entry?.help;
+  // One short line stands under the name; more than that is behind the ?.
+  const brief = typeof explanation === "string" && explanation.length <= SHORT ? explanation : null;
+  const note = long ? null : (detail ?? brief);
   const searching = view.matching !== null;
-  const why = searching && typeof explanation === "string" ? explanation : null;
+  const why = searching && typeof explanation === "string" && note !== explanation ? explanation : null;
   // Words found only among the entry's other names: say which, so the row's showing is no mystery.
   const shown = `${name} ${typeof explanation === "string" ? explanation : ""} ${entry ? groupById(entry.group).title : ""} ${entry?.card ?? ""}`.toLowerCase();
   const also = searching && entry?.words ? view.words.filter((w) => !shown.includes(w) && entry.words!.toLowerCase().includes(w)) : [];
@@ -97,13 +128,11 @@ export function Row({ id, label, detail, help, icon, modified = false, onReset, 
     <div id={id ? rowDomId(id) : undefined} data-setting={id} className={`kasten-set-row${stacked ? " is-stacked" : ""}${id && view.flash === id ? " is-flash" : ""}`}>
       <div className="kasten-set-text">
         <div className="kasten-set-label">
-          {modified && <span role="img" aria-label="Changed from the usual" title="Changed from the usual" className="kasten-set-dot" />}
+          {modified && <ChangedDot />}
           {icon && <Icon name={icon} className="kasten-set-icon" />}
-          <span className="kasten-set-name">
-            <Marked text={name} />
-          </span>
-          {explanation && <HelpTip label={name}>{explanation}</HelpTip>}
-          {modified && onReset && <IconButton icon="undo" label={`Reset ${name}`} title="Back to the usual" size="sm" onClick={onReset} />}
+          <Name id={id} text={name} />
+          {explanation && note !== explanation && <HelpTip label={name}>{explanation}</HelpTip>}
+          <WayBack name={name} modified={modified} onReset={onReset} />
         </div>
         {why && (
           <div className="kasten-set-why">
@@ -120,7 +149,7 @@ export function Row({ id, label, detail, help, icon, modified = false, onReset, 
             ))}
           </div>
         )}
-        {note && <div className="kasten-set-detail">{note}</div>}
+        {note && <div className="kasten-set-detail">{typeof note === "string" ? <Marked text={note} /> : note}</div>}
       </div>
       {children && <div className="kasten-set-control">{children}</div>}
     </div>
@@ -128,22 +157,29 @@ export function Row({ id, label, detail, help, icon, modified = false, onReset, 
 }
 
 /** A complex piece of a group (a list, a form) that is not one row. `titled`
- * gives it its entry's label as a heading, with the explanation behind a ?.
+ * gives it its entry's label as a heading, with what it does under it or behind a ?.
  * While a search is on it shows only if found; a jump entry shows as a line
  * that opens it. */
-export function Block({ id, titled = false, children }: { id: string; titled?: boolean; children: ReactNode }) {
+export function Block({ id, titled = false, modified = false, onReset, children }: { id: string; titled?: boolean; modified?: boolean; onReset?: () => unknown; children: ReactNode }) {
   const view = useSettingsView();
+  useReset(id, entryOf(id)?.label ?? "", modified, onReset);
   if (!drawn(view, id)) return null;
   const entry = entryOf(id);
   if (view.matching !== null && entry?.jump) return <Hit entry={entry} />;
+  const long = (entry?.help?.length ?? 0) > SHORT;
   return (
     <div id={rowDomId(id)} data-setting={id} className={`kasten-set-block${view.flash === id ? " is-flash" : ""}`}>
       {titled && entry && (
-        <div className="kasten-set-label kasten-set-form-title">
-          <span className="kasten-set-name">
-            <Marked text={entry.label} />
-          </span>
-          {entry.help && <HelpTip label={entry.label}>{entry.help}</HelpTip>}
+        <div className="kasten-set-form-title">
+          <div className="kasten-set-label">
+            {modified && <ChangedDot />}
+            <span className="kasten-set-name">
+              <Marked text={entry.label} />
+            </span>
+            {long && <HelpTip label={entry.label}>{entry.help}</HelpTip>}
+            <WayBack name={entry.label} modified={modified} onReset={onReset} />
+          </div>
+          {entry.help && !long && <div className="kasten-set-detail">{entry.help}</div>}
         </div>
       )}
       {children}
@@ -189,14 +225,14 @@ export function Note({ children, tone }: { children: ReactNode; tone?: "danger" 
 }
 
 /** A checkbox drawn as a switch. `usual` is the value it starts with, for the dot. */
-export function Switch({ id, label, help, detail, icon, checked, onChange, usual }: { id?: string; label?: string; help?: ReactNode; detail?: string; icon?: IconName; checked: boolean; onChange: (value: boolean) => void; usual?: boolean }) {
+export function Switch({ id, label, help, detail, icon, checked, onChange, usual }: { id?: string; label?: string; help?: ReactNode; detail?: string; icon?: IconName; checked: boolean; onChange: (value: boolean) => unknown; usual?: boolean }) {
   const name = label ?? entryOf(id)?.label ?? "";
   return (
     <Row id={id} label={label} help={help} detail={detail} icon={icon} {...(usual === undefined ? {} : resetOf(checked, usual, onChange))}>
       <label className="relative inline-flex cursor-pointer items-center">
         <input type="checkbox" role="switch" aria-label={name} checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
         {/* The knob takes the accent's own text colour when on, so it shows on a light accent too. */}
-        <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40" />
+        <span className="h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
         <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-knob shadow transition-transform peer-checked:translate-x-4 peer-checked:bg-on-accent" />
       </label>
     </Row>

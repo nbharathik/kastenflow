@@ -1,0 +1,30 @@
+name: Field notes
+format: 1
+# my own remark
+plugins: {diagrams: true, latex: true, smart: true}
+journal_template: journal
+agents:
+  mode: balanced
+  projects:
+    camera: {mode: review}
+backup:
+  get_latest: ask
+  fetch_interval: 30
+  keep_files: 9
+my_key: [kept, as, written]
+git:
+  remote: null
+  push_delay_seconds: 120
+  push_interval_minutes: 60
+guardrails:
+  max_removed_fraction: 0.4
+  max_notes_per_session_10min: 25
+  max_trash_per_session: 7
+  max_board_nodes_removed: 10
+  max_slides_removed: 3
+  max_write_bytes: 204800
+  max_asset_bytes: 10485760
+  max_assets_per_session_10min: 30
+  max_asset_bytes_per_session_10min: 52428800
+ai:
+  providers: []

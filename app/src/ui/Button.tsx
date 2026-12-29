@@ -29,7 +29,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 /** A mark on an icon button's corner: a dot that pulses while something works, or a count of things that need a look. */
-export type IconBadge = { kind: "working" } | { kind: "count"; count: number };
+export type IconBadge = { kind: "dot" } | { kind: "working" } | { kind: "count"; count: number };
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: IconName;

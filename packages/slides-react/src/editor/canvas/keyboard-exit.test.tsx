@@ -33,7 +33,9 @@ const press = (target: Element, key: string, init: KeyboardEventInit = {}) => fi
 
 describe("F6 and Shift+F6 from the slide", () => {
   it("F6 moves the focus to the notes and Shift+F6 to the current slide of the filmstrip", async () => {
-    const { stage, list, notes } = await open();
+    const { stage, list, notes, ui } = await open();
+    act(() => void (ui.state.notesOpen || ui.toggleNotes()));
+    act(() => stage.focus());
     press(stage, "F6");
     expect(document.activeElement).toBe(notes());
     act(() => stage.focus());
@@ -44,7 +46,9 @@ describe("F6 and Shift+F6 from the slide", () => {
 
   it("works on from the notes field, where a person would otherwise be stuck, and wraps round the ends", async () => {
     const { stage, list, notes, ui } = await open();
-    ui.openPanel(null);
+    act(() => void (ui.state.notesOpen || ui.toggleNotes()));
+    act(() => ui.openPanel(null));
+    act(() => stage.focus());
     press(stage, "F6");
     expect(document.activeElement).toBe(notes());
     // No side panel is shown: the next region after the notes is the toolbar.
@@ -54,6 +58,22 @@ describe("F6 and Shift+F6 from the slide", () => {
     expect(document.activeElement).toBe(list());
     press(list()!, "F6", { shiftKey: true });
     expect(document.activeElement?.closest(".ks-toolbar")).not.toBeNull();
+  });
+
+  it("stops at the line the notes are folded to, and at the panel or the assistant at the right", async () => {
+    const { stage, ui, container } = await open();
+    act(() => void (ui.state.notesOpen && ui.toggleNotes()));
+    act(() => ui.openPanel("comments"));
+    act(() => stage.focus());
+    press(stage, "F6");
+    expect(document.activeElement).toBe(container.querySelector(".ks-notes-line"));
+    press(document.activeElement!, "F6");
+    expect(document.activeElement).toBe(container.querySelector(".ks-sp-name"));
+    act(() => ui.openDock("ai"));
+    act(() => stage.focus());
+    press(stage, "F6");
+    press(document.activeElement!, "F6");
+    expect(document.activeElement?.closest(".ks-dock")).not.toBeNull();
   });
 
   it("does not fire while a text box is being written in", async () => {

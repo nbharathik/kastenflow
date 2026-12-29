@@ -36,6 +36,9 @@ async function open(props: { routeOrphanKeys?: () => boolean; autoFocus?: boolea
 const key = (target: Element, init: KeyboardEventInit) => fireEvent.keyDown(target, init);
 const dropFocus = () => (document.activeElement as HTMLElement | null)?.blur();
 
+// The notes are open here: several of these are about the words in them.
+beforeEach(() => localStorage.setItem("ks-notes-open", "1"));
+
 describe("a key that falls on the page", () => {
   it("does nothing when the host has not said this editor is in use (the bug: Delete after opening a deck)", async () => {
     const { session, a, has } = await open();

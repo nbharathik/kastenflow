@@ -242,3 +242,30 @@ fn a_card_moved_out_of_the_inbox_can_go_back() {
     assert_eq!(alone.note.meta.parent, None);
     assert!(t.vault.exists(&parent.meta.path));
 }
+
+#[test]
+fn a_moved_page_still_shows_its_pictures() {
+    let t = dev_vault();
+    let picture = "assets/2026/view.png";
+    let file = t.vault.root().join(picture);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, b"png").unwrap();
+    let note = create_note(&t.vault, &page("With a picture", None), NOW).unwrap();
+    let body = "![View](../assets/2026/view.png)\r\n\r\n[web](https://a.b/c.png)\r\n";
+    let path = t.vault.path_of(&note.meta.path).unwrap();
+    let header = note
+        .text
+        .replacen("title:", "cover: ../assets/2026/view.png\ntitle:", 1);
+    fs::write(&path, format!("{header}{body}")).unwrap();
+    let written = fs::read_to_string(&path).unwrap();
+
+    let moved = move_note(&t.vault, &note.meta.path, Some("photo-organiser")).unwrap();
+    assert_eq!(
+        moved.text,
+        written.replace("../assets/", "../../../assets/"),
+        "only the links change"
+    );
+    // Back again: byte for byte as it was.
+    let back = move_note(&t.vault, &moved.meta.path, None).unwrap();
+    assert_eq!(back.text, written);
+}

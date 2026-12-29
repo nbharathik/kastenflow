@@ -3,6 +3,7 @@
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { exampleOpen } from "./example";
 import type { KitInfo } from "./vault/types";
 
 export interface VaultPath {
@@ -15,6 +16,8 @@ export interface AppInfo {
   coreVersion: string;
   appVersion: string;
   vault: VaultPath | null;
+  /** With no vault: why it is not known which one was open, when the app's own settings did not read. */
+  problem?: string | null;
   /** This program, which serves MCP when started with `--mcp`. */
   exe?: string | null;
   /** Where this build's releases are listed. */
@@ -23,14 +26,21 @@ export interface AppInfo {
   canInstall?: boolean;
 }
 
-/** True inside the Tauri webview, false in a plain browser or test runner. */
-export function inTauri(): boolean {
+/** True in the desktop app's window, whichever vault it shows: for what belongs to the window itself (its title, its size, its closing). */
+export function inWindow(): boolean {
   return isTauri();
+}
+
+/** True in the desktop app with its own vaults behind it, false in a plain
+ * browser or test runner, and in the example, which is kept in memory: the
+ * app has no folder open then, so nothing may ask it about one. */
+export function inTauri(): boolean {
+  return isTauri() && !exampleOpen();
 }
 
 /** Opens a web or mail address in the system's browser or mail app. */
 export async function openUrl(url: string): Promise<void> {
-  if (!inTauri()) {
+  if (!inWindow()) {
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }
@@ -43,6 +53,16 @@ export async function webTitle(url: string): Promise<string | null> {
   if (!inTauri()) return null;
   return invoke<string>("web_title", { url }).catch(() => null);
 }
+
+/** The bytes of the picture at `url`, fetched once by the desktop app, which
+ * keeps nothing; rejects with a sentence. The browser asks no site: it answers
+ * a drawing of its own, so that the look can be seen. */
+export async function webPicture(url: string): Promise<Uint8Array> {
+  if (!inTauri()) return new TextEncoder().encode(SAMPLE_PICTURE);
+  return new Uint8Array(await invoke<ArrayBuffer>("web_picture", { url }));
+}
+const SAMPLE_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#dfe7ea"/><circle cx="500" cy="96" r="38" fill="#f4d58d"/><path d="M0 360V270L170 130 300 250 410 170 640 330V360Z" fill="#7d9aa5"/></svg>';
 
 /** What the update check found. */
 export interface UpdateInfo {
@@ -129,6 +149,11 @@ export async function mcpSetupConnect(id: string): Promise<string> {
   return invoke<string>("mcp_setup_connect", { id });
 }
 
+/** Takes KastenFlow out of one app's settings again; says what was done. */
+export async function mcpSetupDisconnect(id: string): Promise<string> {
+  return invoke<string>("mcp_setup_disconnect", { id });
+}
+
 /** Shows a vault file in the system's file manager, or with no path the
  * vault's folder. Nothing in the browser preview, which has no folder. */
 export async function revealInFolder(path?: string): Promise<void> {
@@ -136,21 +161,29 @@ export async function revealInFolder(path?: string): Promise<void> {
   await invoke<void>("reveal_in_folder", { path: path ?? null });
 }
 
-/** Copies files dropped on the window into the app's cache, outside the
- * vault, for Import to look at; returns that folder. */
-export async function stageDrop(name: string, files: { rel: string; data: number[] }[]): Promise<string> {
-  return invoke<string>("stage_drop", { name, files });
+/** Makes a folder in the app's cache, outside the vault, for files dropped on
+ * the window, for Import to look at; returns it. */
+export async function startDrop(name: string): Promise<string> {
+  return invoke<string>("start_drop", { name });
 }
 
-/** Resolves once the app has opened the vault; rejects with why it could
- * not. Opening can take seconds when the index is rebuilt. */
-export async function vaultReady(): Promise<void> {
-  await invoke<void>("vault_ready");
+/** Adds the next piece of a dropped file to the folder `startDrop` made. */
+export async function dropPiece(folder: string, rel: string, first: boolean, bytes: Uint8Array): Promise<void> {
+  await invoke<void>("drop_piece", bytes, { headers: { "x-folder": encodeURIComponent(folder), "x-rel": encodeURIComponent(rel), ...(first ? { "x-first": "1" } : {}) } });
+}
+
+/** Resolves once the app has opened the vault, with the vault's name on this
+ * computer; rejects with why it could not. Opening can take seconds when the
+ * index is rebuilt. */
+export async function vaultReady(): Promise<string | null> {
+  return (await invoke<string | null>("vault_ready")) ?? null;
 }
 
 export interface VaultChoices {
-  /** The vault open now, if any. */
+  /** The vault the app is set to open, if any. */
   current: string | null;
+  /** Whether that one is open now. */
+  open: boolean;
   /** Vaults opened lately, newest first. */
   recent: string[];
   /** Where a new vault would go. */
@@ -184,7 +217,7 @@ export async function folderSynced(path: string): Promise<string | null> {
 }
 
 /** What a folder in the folder browser is, from its markers. */
-export type FolderKind = "kasten" | "obsidian" | "notes" | "folder";
+export type FolderKind = "kasten" | "obsidian" | "logseq" | "notes" | "folder";
 
 export interface FolderListing {
   path: string;
@@ -207,6 +240,7 @@ export interface FolderSurvey {
   /** A Kasten vault: its name and format, and whether this Kasten reads it. */
   kasten: { name: string; format: number; readable: boolean } | null;
   obsidian: boolean;
+  logseq: boolean;
   notes: number;
   /** More notes than were counted. */
   more: boolean;

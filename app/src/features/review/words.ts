@@ -2,12 +2,13 @@
 // wrote for it, and a steady colour for each agent client.
 
 import type { AgentOp, Proposal } from "../../lib/vault/types";
+import { count } from "../../lib/count";
+import { planFacts } from "../organise/proposal";
 
 const quote = (value: unknown) => `“${String(value ?? "")}”`;
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-/** "1 change", "3 changes". */
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export { count };
 
 /** "a", "a and b", "a, b and c". */
 function joinAnd(items: string[]): string {
@@ -23,6 +24,9 @@ function tagWords(add: string[], remove: string[]): string {
   return "Change tags";
 }
 
+/** Markdown that is one widget and nothing else. */
+const isWidgetText = (text: unknown) => /^\s*(`{3,}|~{3,})\s*widget\b[\s\S]*\1\s*$/.test(String(text ?? ""));
+
 /** "replace_section" as "Replace section". */
 const sentence = (name: string) => {
   const words = name.replace(/_/g, " ").trim();
@@ -35,7 +39,7 @@ const sentence = (name: string) => {
 export function opWords(op: AgentOp): string {
   switch (op.kind) {
     case "capture":
-      return "Capture a new card";
+      return "Add a quick note";
     case "create_note": {
       const made = `Create ${op.type === "card" ? "card" : "page"} ${quote(op.title)}`;
       return op.template ? `${made} from the template ${quote(op.template)}` : made;
@@ -45,6 +49,7 @@ export function opWords(op: AgentOp): string {
     case "update_template":
       return `${op.base || op.kind === "update_template" ? "Change" : "Create"} the template ${quote(op.name)}`;
     case "append":
+      if (isWidgetText(op.markdown)) return "Add a widget at the end";
       return op.heading ? `Add to section ${quote(op.heading)}` : "Add to the end";
     case "replace_section":
       return `Replace section ${quote(op.heading)}`;
@@ -75,6 +80,12 @@ export function opWords(op: AgentOp): string {
       return sentence(String(op.summary ?? "")) || "Change the diagram";
     case "edit_deck":
       return sentence(String(op.summary ?? "")) || "Change the deck";
+    case "make_animation": {
+      const title = quote((op.settings as { title?: unknown } | undefined)?.title);
+      return op.place ? `Make the animation ${title} and place it` : `Make the animation ${title}`;
+    }
+    case "edit_animation":
+      return op.code ? "Change the program of the animation" : "Change the animation";
     case "create_deck":
       return `Create the deck ${quote(op.title)}`;
     case "edit":
@@ -96,6 +107,10 @@ export function opWords(op: AgentOp): string {
       return `Make a section ${quote(op.label)}`;
     case "batch":
       return `Make ${count(Array.isArray(op.ops) ? op.ops.length : 0, "change")} together, or none`;
+    case "organise_project": {
+      const { project, changes } = planFacts(op);
+      return `A plan for the project ${quote(project)}: ${count(changes, "change")}`;
+    }
     case "set_parent":
       return op.parent ? "Put inside another page" : "Take out of its page";
     case "reorder_children":
@@ -106,17 +121,34 @@ export function opWords(op: AgentOp): string {
       return `Save the project as the setup ${quote(op.title)}`;
     case "set_project_state": {
       const state = (op.state as Record<string, unknown> | undefined) ?? {};
-      const names: Record<string, string> = { status: "status", health: "health", nextAction: "next action", next_action: "next action", reviewed: "review day", lastReview: "review day", reviewAfter: "next review", review_after: "next review" };
+      const names: Record<string, string> = { status: "status", health: "health", nextAction: "next action", next_action: "next action", reviewed: "review day", lastReview: "review day", reviewAfter: "next review", review_after: "next review", pausedUntil: "day to come back", pausedFor: "reason for the pause" };
       const keys = Object.keys(state).map((k) => names[k] ?? k);
       return keys.length ? `Set the project's ${joinAnd([...new Set(keys)])}` : "Change the project's state";
     }
+    case "project_standing": {
+      const said = (op.standing as Record<string, unknown> | undefined) ?? {};
+      return `Say how the project stands: ${String(said.state ?? "")}`;
+    }
     case "set_tag_views":
       return `Change the views of #${String(op.tag ?? "").replace(/^#/, "")}`;
+    case "rename_tag":
+      return `Rename #${String(op.tag ?? "").replace(/^#/, "")} to #${String(op.to ?? "").replace(/^#/, "")} everywhere`;
     case "set_view_order":
       return strings(op.ids).length ? `Put the rows of #${String(op.tag ?? "").replace(/^#/, "")} in order` : `Take the hand-made row order off #${String(op.tag ?? "").replace(/^#/, "")}`;
     case "edit_page": {
-      const n = Array.isArray(op.steps) ? op.steps.length : 0;
+      const steps = (Array.isArray(op.steps) ? op.steps : []) as Record<string, unknown>[];
+      const n = steps.length;
+      if (n && steps.every((s) => s?.op === "widget")) return "Change a widget on the page";
+      if (n === 1 && isWidgetText(steps[0]?.markdown)) return steps[0]?.op === "replace" ? "Write a widget again" : "Add a widget to the page";
       return n ? `Edit the page in ${count(n, "step")}` : "Edit the page";
+    }
+    case "merge_notes":
+      return `Merge ${count(strings(op.from).length, "note")} into this one`;
+    case "split_page": {
+      const n = Array.isArray(op.blocks) ? op.blocks.length : 0;
+      if (n) return op.into ? `Move ${count(n, "block")} to the end of another page` : `Move ${count(n, "block")} to a new page ${quote(op.title)}`;
+      const headings = strings(op.headings);
+      return headings.length ? `Split off ${joinAnd(headings.map(quote))} as sub-pages` : "Split into sub-pages at its headings";
     }
     case "duplicate_note":
       return "Make a copy";
@@ -131,7 +163,7 @@ export function opWords(op: AgentOp): string {
     case "set_task":
       return op.done === false ? "Untick a to-do" : "Tick a to-do";
     case "add_comment":
-      return `Comment: ${quote(op.text)}`;
+      return `${op.reply_to ? "Answer a comment" : "Comment"}: ${quote(op.text)}`;
     case "resolve_comment":
       return op.resolved === false ? "Open a comment again" : "Resolve a comment";
     case "create_collection":
@@ -142,6 +174,12 @@ export function opWords(op: AgentOp): string {
       return `Add the reference ${String(op.key ?? "")} to the bibliography`;
     case "board_changes":
       return String(op.summary ?? "").trim() ? sentence(String(op.summary)) : "Change the board";
+    case "rename_board":
+      return `Rename the whiteboard to ${quote(op.title)}`;
+    case "move_board":
+      return op.project ? `Move the whiteboard to project ${quote(op.project)}` : "Move the whiteboard to the library";
+    case "duplicate_board":
+      return "Make a copy of the whiteboard";
     case "rename_diagram":
       return `Rename the diagram to ${quote(op.title)}`;
     case "move_diagram":

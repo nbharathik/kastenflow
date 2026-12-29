@@ -266,13 +266,17 @@ impl Store for FolderStore {
         fs::read(real).map_err(|e| StoreError::Io(e.to_string()))
     }
 
-    fn make_pptx(&mut self, deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    fn make_pptx(&mut self, deck: &Deck, hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         // A citation is written as the editor draws it, from the `.bib` files in the folder.
         let refs = crate::refs::in_folder(self.root());
         let made = export_with(
             deck,
             &Pictures(&self.folder),
-            &Options::default(),
+            &Options {
+                today: Some(crate::deckfile::today()),
+                include_hidden: hidden,
+                ..Options::default()
+            },
             refs.as_ref(),
         )
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -323,6 +327,8 @@ impl Store for FolderStore {
         let options = ImportOptions {
             seed: self.entropy(),
             title: title.map(str::to_owned).or(stem),
+            // As the editor reads them: a chart can be drawn and changed, an object kept as it was cannot.
+            native_charts: true,
             ..ImportOptions::default()
         };
         let made = import(&bytes, &options).map_err(|e| {

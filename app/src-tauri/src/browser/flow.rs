@@ -3,9 +3,10 @@
 //! confirm. What is held between those steps is held here, in Rust: the
 //! window can only say where it goes, never what it holds.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use kasten_core::clip::{Existing, Target, WebCapture};
+use kasten_core::clip::{Existing, Target, WebCapture, shown_title};
 use kasten_core::{NoteFile, NoteMeta};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Url, Webview, Wry};
@@ -15,6 +16,7 @@ use tokio::time::timeout;
 use super::capture::{Answer, Kind, Refused, SENTINEL_HOST, new_nonce};
 use super::{Browser, held, live, policy, script};
 use crate::chat::commands::ChatState;
+use crate::clip::{Page, address, keep_pictures_later, page_at};
 use crate::commands::notes::{HUMAN, OpenVault};
 
 /// How long the script's own result is waited for before the title is tried.
@@ -50,6 +52,31 @@ async fn ask(browser: &Browser, view: &Webview<Wry>, kind: Kind) -> Result<Answe
     held(&browser.sessions).cancel(&label);
     held(&browser.waiters).remove(&label);
     result
+}
+
+/// The address of the page tab `id` shows: the one Kasten saw it arrive at,
+/// never one the page reports or one that is still on its way.
+fn address_of(browser: &Browser, view: &Webview<Wry>, id: &str) -> Result<Url, String> {
+    browser
+        .at(id, view.url().ok())
+        .filter(|url| policy::may_visit(url) && url.as_str() != "about:blank")
+        .ok_or_else(|| "Open a web page first".to_owned())
+}
+
+/// Asks the page at `url`. Another site's page may have come while the script
+/// ran, and have answered in its place: that is not taken for this one's.
+async fn ask_at(
+    browser: &Browser,
+    view: &Webview<Wry>,
+    id: &str,
+    url: &Url,
+    kind: Kind,
+) -> Result<Answer, String> {
+    let answer = ask(browser, view, kind).await?;
+    if address_of(browser, view, id)?.origin() != url.origin() {
+        return Err("The page changed while it was read. Try again".to_owned());
+    }
+    Ok(answer)
 }
 
 async fn ask_each_way(
@@ -99,12 +126,14 @@ fn nonblank(text: String) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
-/// The page fetched from its address, as the web clipper reads it.
-async fn fetched(chat: &ChatState, url: &Url) -> Result<WebCapture, String> {
-    let address = crate::clip::address(url.as_str())?;
-    let (landed, bytes) = crate::clip::page_bytes(chat, &address).await?;
-    let html = String::from_utf8_lossy(&bytes).into_owned();
-    Ok(WebCapture {
+/// The page fetched from its address, as the web clipper reads it; None when
+/// the address is a PDF's.
+async fn fetched(chat: &ChatState, url: &Url) -> Result<Option<WebCapture>, String> {
+    let (landed, html) = match page_at(chat, &address(url.as_str())?).await? {
+        Page::Text { landed, html } => (landed, html),
+        Page::Pdf => return Ok(None),
+    };
+    Ok(Some(WebCapture {
         title: kasten_core::clip::title_of(&landed, &html),
         url: landed,
         html: Some(html),
@@ -112,15 +141,18 @@ async fn fetched(chat: &ChatState, url: &Url) -> Result<WebCapture, String> {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
-    })
+        note: None,
+    }))
 }
 
 /// What the person is shown before anything is kept.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Previewed {
-    /// Hand this back to confirm or discard.
+    /// Hand this back to confirm or discard; empty for a PDF, which is not held
+    /// here but kept by `fetch_source`.
     pub token: String,
+    /// `selection`, `page` or `pdf`.
     pub kind: &'static str,
     pub url: String,
     pub title: String,
@@ -130,6 +162,22 @@ pub struct Previewed {
     /// The notes already kept from this page, the first saved first; empty
     /// for a page not saved before.
     pub existing: Vec<Existing>,
+}
+
+/// The answer for a tab that shows a PDF: there is no page to preview, and the
+/// window offers to keep the PDF itself.
+fn a_pdf(url: &Url) -> Previewed {
+    let site = kasten_core::clip::site_of(url.as_str());
+    Previewed {
+        token: String::new(),
+        kind: "pdf",
+        url: url.to_string(),
+        title: site.clone(),
+        site,
+        excerpt: String::new(),
+        bytes: 0,
+        existing: Vec::new(),
+    }
 }
 
 /// What a person is told when a card would be a second copy of a page.
@@ -160,14 +208,10 @@ pub async fn browser_capture(
     kind: String,
 ) -> Result<Previewed, String> {
     let view = live(&app, &browser, &id)?;
-    // The address Kasten saw the tab go to, never the one the page reports.
-    let url = view.url().map_err(|e| e.to_string())?;
-    if !policy::may_visit(&url) || url.as_str() == "about:blank" {
-        return Err("Open a web page first".to_owned());
-    }
+    let url = address_of(&browser, &view, &id)?;
     let (capture, what) = match kind.as_str() {
         "selection" => {
-            let answer = ask(&browser, &view, Kind::Selection).await?;
+            let answer = ask_at(&browser, &view, &id, &url, Kind::Selection).await?;
             let (html, text) = (nonblank(answer.html), nonblank(answer.text));
             if html.is_none() && text.is_none() {
                 return Err("Select some text on the page first".to_owned());
@@ -180,14 +224,16 @@ pub async fn browser_capture(
                 via: "browser".to_owned(),
                 tags: Vec::new(),
                 snapshot_of: None,
+                note: None,
             };
             (capture, "selection")
         }
         "page" => {
             let capture = match fetched(&chat, &url).await {
-                Ok(capture) => capture,
+                Ok(Some(capture)) => capture,
+                Ok(None) => return Ok(a_pdf(&url)),
                 Err(why) => {
-                    let answer = ask(&browser, &view, Kind::Page)
+                    let answer = ask_at(&browser, &view, &id, &url, Kind::Page)
                         .await
                         .map_err(|e| format!("{why}. Reading the page as shown failed too: {e}"))?;
                     WebCapture {
@@ -198,6 +244,7 @@ pub async fn browser_capture(
                         via: "browser".to_owned(),
                         tags: Vec::new(),
                         snapshot_of: None,
+                        note: None,
                     }
                 }
             };
@@ -205,7 +252,15 @@ pub async fn browser_capture(
         }
         _ => return Err("Capture the page or the selection".to_owned()),
     };
-    let preview = capture.preview().map_err(|e| e.to_string())?;
+    // A big page takes a moment to read: not on a thread that others wait for.
+    let (capture, preview) = tauri::async_runtime::spawn_blocking(move || {
+        crate::crash::caught(|| {
+            let preview = capture.preview().map_err(|e| e.to_string())?;
+            Ok((capture, preview))
+        })
+    })
+    .await
+    .map_err(crate::crash::joined)??;
     // Is this page already saved? Looked up in the index; with no vault open
     // there is nothing saved to find.
     let address = capture.url.clone();
@@ -272,6 +327,10 @@ pub struct Saved {
     pub title: String,
     /// Where it went, in words.
     pub place: String,
+    /// It was added to a page as a quote, not made a card of its own.
+    pub quoted: bool,
+    /// The commit it is, to undo a quote with.
+    pub commit: Option<String>,
 }
 
 /// Keeps the capture held under `token`, once, as a card or a quote. A title
@@ -281,6 +340,7 @@ pub struct Saved {
 /// first card (a quote added to a page is never held back).
 #[tauri::command]
 pub async fn browser_capture_confirm(
+    app: AppHandle,
     browser: State<'_, Browser>,
     vault: State<'_, OpenVault>,
     token: String,
@@ -298,35 +358,43 @@ pub async fn browser_capture_confirm(
     let kasten = vault.require()?;
     let target = Target::from(&place);
     let mut keep = capture.clone();
+    let keeper = Arc::clone(&kasten);
     let again = again.unwrap_or(false);
-    let written: Result<NoteFile, String> = tauri::async_runtime::spawn_blocking(move || {
-        crate::crash::caught(|| {
-            if !matches!(target, Target::Page { .. }) {
-                let found = kasten.captured(&keep.url).map_err(|e| e.to_string())?;
-                if let Some(first) = found.first() {
-                    if !again {
-                        return Err(already_saved(&found));
+    let written: Result<(NoteFile, Option<String>, Vec<String>), String> =
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::crash::caught(|| {
+                if !matches!(target, Target::Page { .. }) {
+                    let found = keeper.captured(&keep.url).map_err(|e| e.to_string())?;
+                    if let Some(first) = found.first() {
+                        if !again {
+                            return Err(already_saved(&found));
+                        }
+                        keep.snapshot_of = Some(first.path.clone());
                     }
-                    keep.snapshot_of = Some(first.path.clone());
                 }
-            }
-            kasten
-                .capture_web(&HUMAN, &keep, &target, kasten_core::Instant::now())
-                .map_err(|e| e.to_string())
+                keeper
+                    .capture_web_committing(&HUMAN, &keep, &target, kasten_core::Instant::now())
+                    .map(|(note, commit)| (note, commit, keep.pictures()))
+                    .map_err(|e| e.to_string())
+            })
         })
-    })
-    .await
-    .map_err(crate::crash::joined)?;
+        .await
+        .map_err(crate::crash::joined)?;
     match written {
-        Ok(note) => Ok(Saved {
-            place: match &place {
-                Where::Inbox => "Inbox".to_owned(),
-                Where::Project { project } => project.clone(),
-                Where::Page { .. } => note.meta.title.clone(),
-            },
-            path: note.meta.path,
-            title: note.meta.title,
-        }),
+        Ok((note, commit, pictures)) => {
+            keep_pictures_later(&app, kasten, &note.meta.path, &capture.url, pictures);
+            Ok(Saved {
+                place: match &place {
+                    Where::Inbox => "Inbox".to_owned(),
+                    Where::Project { project } => project.clone(),
+                    Where::Page { .. } => note.meta.title.clone(),
+                },
+                path: note.meta.path,
+                title: note.meta.title,
+                quoted: matches!(place, Where::Page { .. }),
+                commit,
+            })
+        }
         Err(why) => {
             held(&browser.previews).put(token, capture, Instant::now());
             Err(why)
@@ -362,14 +430,11 @@ pub async fn browser_page_meta(
     id: String,
 ) -> Result<PageMeta, String> {
     let view = live(&app, &browser, &id)?;
-    let url = view.url().map_err(|e| e.to_string())?;
-    if !policy::may_visit(&url) || url.as_str() == "about:blank" {
-        return Err("Open a web page first".to_owned());
-    }
-    let answer = ask(&browser, &view, Kind::Meta).await?;
+    let url = address_of(&browser, &view, &id)?;
+    let answer = ask_at(&browser, &view, &id, &url, Kind::Meta).await?;
     Ok(PageMeta {
         url: url.to_string(),
-        title: answer.title,
+        title: shown_title(&answer.title),
         meta: answer.html,
     })
 }

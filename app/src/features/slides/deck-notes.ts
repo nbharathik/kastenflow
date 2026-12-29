@@ -29,6 +29,12 @@ function remember(deckPath: string, id: string): void {
   }
 }
 
+/** The deck went to another place in the vault: its notes stay its own. */
+export function moveDeckNotes(from: string, to: string): void {
+  const id = remembered()[from];
+  if (id) remember(to, id);
+}
+
 export const notesTitle = (deckTitle: string) => `${deckTitle.trim() || "Untitled presentation"} notes`;
 
 /** The notes page of a deck, if it has one. */
@@ -44,7 +50,7 @@ export function findDeckNotes(deckPath: string, deckTitle: string, notes: readon
 }
 
 /** The project a deck is in (`projects/<name>/…`), or none. */
-function projectOf(deckPath: string): string | null {
+export function projectOf(deckPath: string): string | null {
   const match = /^projects\/([^/]+)\//.exec(deckPath.replaceAll("\\", "/"));
   return match?.[1] ?? null;
 }

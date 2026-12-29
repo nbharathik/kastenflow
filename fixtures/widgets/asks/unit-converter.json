@@ -1,0 +1,18 @@
+{
+  "ask": "A converter from kilometres to miles, yards or metres",
+  "good": "```widget\nbox: Convert a distance\n- field: Kilometres\n  value: 42.195\n- choice: To\n  option: Miles = 0.621371\n  option: Yards = 1093.61\n  option: Metres = 1000\n  value: Miles\n- sum: Distance\n  formula: kilometres * to\n  decimals: 2\n- text: {kilometres} km is {distance}.\n  size: small\n```",
+  "sloppy": "Of course. You can type any distance:\n\n```kasten\n- number_input: Kilometres\n    id: km\n    value: 42.195\n- dropdown: To\n    options:\n      - label: Miles\n        value: 0.621371\n      - label: Yards\n        value: 1093.61\n      - label: Metres\n        value: 1000\n- result: Distance\n    expression: km ** 1 * to\n    decimals: \"2\"\n- paragraph: “{{km}} km is {{distance}}.”\n```",
+  "broken": "```yaml\nbox: Convert a distance\nparts:\n  - field: Kilometres\n    value: 42.195\n  - choice: To\n    option: Miles = 0.6",
+  "expect": {
+    "kinds": [
+      "box",
+      "field",
+      "choice",
+      "sum",
+      "text"
+    ],
+    "sums": {
+      "distance": 26.218749345
+    }
+  }
+}

@@ -106,14 +106,15 @@ describe("the tags column", () => {
 describe("the options of a column", () => {
   const editor = () => screen.getByRole("dialog", { name: "Options of status" });
 
-  it("renames, reorders and removes options in the schema, leaving notes alone", async () => {
+  it("renames an option in the notes that have it, reorders, and removes one leaving notes alone", async () => {
     const { vault, grid } = await open();
     fireEvent.click(within(columnMenu("status")).getByRole("menuitem", { name: "Options" }));
-    expect(editor().textContent).toContain("notes keep the values they have");
+    expect(editor().textContent).toContain("A new name follows into every note that has the option");
     const name = within(editor()).getByRole("textbox", { name: "Name of option Doing" });
     fireEvent.change(name, { target: { value: "Active" } });
     await act(async () => fireEvent.blur(name));
     await expect.poll(() => optionsOf(vault, "status")).toEqual(["Todo", "Active", "Done"]);
+    await expect.poll(async () => (await propsOf(vault, "library/intro.md")).status).toBe("Active");
 
     await act(async () => fireEvent.click(within(editor()).getByRole("button", { name: "Move Done up" })));
     await expect.poll(() => optionsOf(vault, "status")).toEqual(["Todo", "Done", "Active"]);
@@ -146,11 +147,10 @@ describe("the options of a column", () => {
 describe("a new property from the header", () => {
   it("adds a property of a name and type to the schema and shows it", async () => {
     const { vault, grid } = await open("{name: All, type: table, columns: [status]}");
-    fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Show a property" })).getByRole("menuitem", { name: "New property…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a property" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add a property" })).getByRole("menuitem", { name: "Select" }));
     const form = screen.getByRole("dialog", { name: "New property" });
     fireEvent.change(within(form).getByRole("textbox", { name: "Property name" }), { target: { value: "owner" } });
-    fireEvent.change(within(form).getByRole("combobox", { name: "Property type" }), { target: { value: "select" } });
     await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Add property" })));
     await expect.poll(async () => (await vault.tagSchemas()).find((s) => s.name === "task")!.properties.map((p) => `${p.key}:${p.type}`)).toContain("owner:select");
     await expect.poll(() => headers(grid)).toEqual(["Title", "status", "owner"]);
@@ -158,8 +158,8 @@ describe("a new property from the header", () => {
 
   it("refuses a name the tag already has", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Show a property" })).getByRole("menuitem", { name: "New property…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a property" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add a property" })).getByRole("menuitem", { name: "Select" }));
     const form = screen.getByRole("dialog", { name: "New property" });
     fireEvent.change(within(form).getByRole("textbox", { name: "Property name" }), { target: { value: "Status" } });
     expect(within(form).getByRole("button", { name: "Add property" }).hasAttribute("disabled")).toBe(true);

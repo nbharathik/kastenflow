@@ -20,12 +20,12 @@ export async function importCaptionsFile(session: EditorSession): Promise<string
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!isWebVtt(new TextDecoder().decode(bytes.subarray(0, 64)))) {
-      session.host.notify?.(`“${file.name}” is not a WebVTT captions file: it should start with WEBVTT.`);
+      session.host.notify?.(`“${file.name}” is not a WebVTT captions file: it should start with WEBVTT.`, "failed");
       return null;
     }
     return await session.host.addImage(file.name, bytes, { source: "file" });
   } catch (error) {
-    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`);
+    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`, "failed");
     return null;
   }
 }

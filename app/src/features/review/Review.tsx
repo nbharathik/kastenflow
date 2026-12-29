@@ -1,18 +1,24 @@
 import "./review.css";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FlipList } from "../../lib/FlipList";
+import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
 import type { Proposal } from "../../lib/vault/types";
+import { showAgent } from "../agents/show";
+import { waitWords } from "../agents/policy";
+import { useAgentMode } from "../agents/store";
+import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
-import { useDecisions, useDiffMode, type CardState, type Verb } from "./decide";
+import { useDecisions, useDiffMode, withoutPlans, type CardState, type Verb } from "./decide";
 import { bySession, oldestFirst, type SessionGroup } from "./group";
 import { ProposalCard } from "./ProposalCard";
 import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
-import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
+import { stopTrusting, TrustedMark, useStillTrusted, useTrustedSessions } from "./trust";
+import { ErrorLine } from "../../ui/States";
+import { BUTTON, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
-import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
@@ -47,6 +53,21 @@ export function Review() {
     [order, gone],
   );
 
+  // J and K lead to the first card while no card has the focus, as after opening this view with the mouse.
+  // A and R wait for that: they decide only on a card that is seen to be picked.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if ((key !== "j" && key !== "k") || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event) || modalOpen()) return;
+      const first = cards.current.get(order.find((id) => !gone.has(id)) ?? "");
+      if (!first || !inFocusedPane(first)) return;
+      event.preventDefault();
+      first.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [order, gone]);
+
   const onDecide = useCallback(
     (p: Proposal, verb: Verb) => {
       const card = cards.current.get(p.id);
@@ -64,37 +85,33 @@ export function Review() {
     [decide, order, gone],
   );
 
+  const { trusted, reload: readTrust } = useTrustedSessions();
   const waiting = proposals.length;
   const openPath = useWorkspace.getState().openPath;
 
   return (
-    <ViewFrame width="page" className="pb-24">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-28 font-bold tracking-tight">
-          <Icon name="review" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Review
-          {waiting > 0 && <span className="ml-2.5 align-middle text-16 font-medium text-muted">{count(waiting, "proposal")}</span>}
-        </h1>
-        {shown.length > 0 && (
+    <ViewFrame
+      title="Review"
+      count={waiting || undefined}
+      className="pb-24"
+      middle={
+        shown.length > 0 ? (
           <Segmented
-            label="Diff layout"
+            label="How changes are shown"
             value={mode}
             onChange={setMode}
             choices={[
+              { value: "page", label: "As a page" },
               { value: "split", label: "Side by side" },
               { value: "unified", label: "Unified" },
             ]}
           />
-        )}
-      </div>
-      <p className="mt-1 max-w-[680px] text-14 text-muted">
-        Agent changes that met a guardrail wait here for you. Accept runs one as a normal commit; Reject archives it. The decision remains in the review history.
-      </p>
+        ) : undefined
+      }
+    >
       {error && (
         <div className="mt-4">
-          <Callout tone="bad" icon="alert" role="alert">
-            Could not read the review queue: {error}
-          </Callout>
+          <ErrorLine message={`Could not read the review queue: ${error}`} safe="Your notes are unchanged." onRetry={() => void useReview.getState().refresh()} />
         </div>
       )}
 
@@ -103,11 +120,11 @@ export function Review() {
 
       {groups.map((group) => (
         <section key={group.session} aria-label={`Proposals from ${group.client}`} className="mt-8">
-          <SessionHeader group={group} live={group.proposals.filter((p) => !gone.has(p.id) && !states[p.id]?.busy)} onAll={decideAll} />
-          <FlipList className="mt-3" order={group.proposals.map((p) => p.id).join(",")}>
+          <SessionHeader group={group} trustedUntil={trusted[group.session]} onTrust={readTrust} live={group.proposals.filter((p) => !gone.has(p.id) && !states[p.id]?.busy)} onAll={decideAll} />
+          <FlipList className="mt-3" order={group.proposals.map((p) => `${p.id}${gone.has(p.id) ? "-" : ""}`).join(",")}>
             {group.proposals.map((p) => (
               <div key={p.id} className="kr-leave" data-leaving={gone.has(p.id)} data-flip={p.id}>
-                <div className={`min-h-0 pb-4 ${gone.has(p.id) ? "overflow-hidden" : ""}`}>
+                <div className="pb-4">
                   <ProposalCard
                     ref={(el: HTMLElement | null) => {
                       if (el) cards.current.set(p.id, el);
@@ -131,11 +148,22 @@ export function Review() {
   );
 }
 
-/** A session's name, its count, and deciding all its proposals at once. */
-function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Proposal[]; onAll(group: SessionGroup, verb: Verb): Promise<void> }) {
+interface HeaderProps {
+  group: SessionGroup;
+  live: Proposal[];
+  trustedUntil: number | undefined;
+  /** Reads the trust again after it was stopped. */
+  onTrust(): Promise<void>;
+  onAll(group: SessionGroup, verb: Verb): Promise<void>;
+}
+
+/** A session's name, its count, whether it is trusted, and deciding all its proposals at once. */
+function SessionHeader({ group, live, trustedUntil, onTrust, onAll }: HeaderProps) {
+  const until = useStillTrusted(trustedUntil);
   const [asking, setAsking] = useState<Verb | null>(null);
   const [running, setRunning] = useState(false);
   const n = live.length;
+  const plain = withoutPlans(live).length;
   const run = async (verb: Verb) => {
     setAsking(null);
     setRunning(true);
@@ -149,24 +177,37 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
         <span className="text-13 text-muted" title={`Session ${group.session}`}>
           session …{group.session.slice(-6)} · {count(group.proposals.length, "proposal")}
         </span>
-        {n > 1 && (
-          <span className="ml-auto flex gap-1">
-            <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
-              Accept all
-            </button>
-            <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("reject")}>
-              Reject all
-            </button>
-          </span>
+        <TrustedMark until={until} />
+        {until && (
+          <button type="button" className={QUIET} onClick={() => void stopTrusting({ id: group.session, client: group.client }).then(onTrust)}>
+            Stop trusting
+          </button>
         )}
+        <span className="ml-auto flex gap-1">
+          <button type="button" className={QUIET} title={`Everything this ${group.client} session did`} onClick={() => showAgent(group.session)}>
+            Open in Agents
+          </button>
+          {n > 1 && (
+            <>
+              {plain > 1 && (
+                <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
+                  Accept all
+                </button>
+              )}
+              <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("reject")}>
+                Reject all
+              </button>
+            </>
+          )}
+        </span>
       </div>
-      {asking && n > 1 && (
+      {asking && (asking === "accept" ? plain : n) > 1 && (
         <div className="mt-2">
           <ConfirmBar
-            title={`${asking === "accept" ? "Accept" : "Reject"} all ${count(n, "proposal")} from ${group.client}?`}
+            title={`${asking === "accept" ? "Accept" : "Reject"} all ${count(asking === "accept" ? plain : n, "proposal")} from ${group.client}?`}
             detail={
               asking === "accept"
-                ? "Each runs as its own commit, oldest first. Any that cannot apply stay here with the reason."
+                ? `Each runs as its own commit, oldest first. Any that cannot apply stay here with the reason.${plain < n ? " A plan stays here too, for you to look at." : ""}`
                 : "They move to the proposals archive. Your notes do not change."
             }
             confirm={asking === "accept" ? "Accept all" : "Reject all"}
@@ -180,13 +221,21 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
 }
 
 function NothingToReview() {
+  // What waits here depends on how much agents may do, in the vault and in a project with a rule of its own.
+  const view = useAgentMode((s) => s.view);
+  const notes = useWorkspace((s) => s.notes);
+  const said = useMemo(() => {
+    const titles = new Map(notes.filter((n) => n.kind === "project").map((n) => [n.project, titleOf(n)]));
+    return waitWords(view, (folder) => titles.get(folder) ?? null);
+  }, [view, notes]);
   const go = useWorkspace((s) => s.go);
   return (
     <Empty icon="review" title="Nothing to review">
-      <p>
-        An agent's change waits here when it rewrites a whole note, removes much of one, trashes a board or changes a tag schema, or when its session
-        changes more notes than the limits allow. Everything else agents do is in History, where a whole session can be undone.
-      </p>
+      {said.map((words, i) => (
+        <p key={words} className={i > 0 ? "mt-2" : ""}>
+          {words}
+        </p>
+      ))}
       <button type="button" className={`${BUTTON} mt-4`} onClick={() => go({ view: "history" })}>
         Open History
       </button>

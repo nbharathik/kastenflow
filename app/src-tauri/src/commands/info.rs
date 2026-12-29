@@ -11,6 +11,9 @@ pub struct AppInfo {
     pub core_version: &'static str,
     pub app_version: &'static str,
     pub vault: Option<VaultPath>,
+    /// With no vault: why KastenFlow does not know which one was open, when
+    /// it could not read its own settings.
+    pub problem: Option<String>,
     /// This program, which serves MCP when started with `--mcp`.
     pub exe: Option<String>,
     /// Where this build's releases are listed, to say what is new in it.
@@ -21,10 +24,15 @@ pub struct AppInfo {
 
 /// The info with the vault chosen in the app's settings in `dir`.
 pub fn app_info_for(dir: Option<&std::path::Path>, can_install: bool) -> AppInfo {
+    let vault = vault_path::chosen(dir);
+    let notices = crate::own_files::notices().join(". ");
     AppInfo {
         core_version: kasten_core::VERSION,
         app_version: env!("CARGO_PKG_VERSION"),
-        vault: vault_path::chosen(dir),
+        problem: (vault.is_none() && !notices.is_empty()).then(|| {
+            format!("{notices}. Open your vault again below: your notes are where they were.")
+        }),
+        vault,
         exe: std::env::current_exe()
             .ok()
             .map(|p| p.display().to_string()),

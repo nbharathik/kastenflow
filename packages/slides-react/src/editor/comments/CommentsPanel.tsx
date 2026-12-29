@@ -2,7 +2,6 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import { labelOf } from "../panels/steps/model.ts";
-import { Empty } from "../panels/Placeholders.tsx";
 import type { CommentPlace } from "../session/review.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
@@ -81,7 +80,7 @@ export function CommentsPanel({ session }: { session: EditorSession; ui?: Editor
             Comment
           </TextButton>
           {pinning === null ? (
-            <TextButton disabled={words.trim() === ""} onClick={() => startPinning(session, words.trim())} title="Then press the spot on the slide where it belongs">
+            <TextButton disabled={words.trim() === ""} onClick={() => startPinning(session, words.trim(), () => setWords(""))} title="Then press the spot on the slide where it belongs">
               Pin to a spot…
             </TextButton>
           ) : (
@@ -92,9 +91,7 @@ export function CommentsPanel({ session }: { session: EditorSession; ui?: Editor
           <p className="ks-cm-hint" role="status">
             Press the spot on the slide where the comment belongs. Escape cancels.
           </p>
-        ) : (
-          <p className="ks-cm-hint">Comments are kept in the deck. They are not shown when presenting or exporting.</p>
-        )}
+        ) : null}
       </section>
       <div className="ks-cm-filters" role="group" aria-label="Which comments">
         <button type="button" className="ks-btn ks-cm-choice" aria-pressed={!everywhere} onClick={() => setEverywhere(false)}>
@@ -107,14 +104,14 @@ export function CommentsPanel({ session }: { session: EditorSession; ui?: Editor
           <input type="checkbox" checked={show === "all"} onChange={(event) => setShow(event.target.checked ? "all" : "open")} /> Show resolved
         </label>
       </div>
-      <p className="ks-cm-count" role="status">
-        {open === 0 ? "No open comments." : `${plural(open, "open comment")} in the deck.`}
-      </p>
+      {all.length > 0 ? (
+        <p className="ks-cm-count" role="status">
+          {open === 0 ? "No open comments." : `${plural(open, "open comment")} in the deck.`}
+        </p>
+      ) : null}
       {groups.length === 0 ? (
         all.length === 0 ? (
-          <Empty icon="message-square" title="No comments yet">
-            Leave a note on this slide, on something you select, or at a spot on it.
-          </Empty>
+          <p className="ks-cm-none">No comments yet</p>
         ) : (
           <p className="ks-cm-none">{everywhere ? "Nothing to show here." : "No comments on this slide."}</p>
         )

@@ -5,7 +5,6 @@
 
 import { Fragment, useMemo, type ReactNode } from "react";
 
-import { Icon } from "../../ui/Icon";
 import { useFlag } from "../workspace/flags";
 import { MoreToggle } from "./DashCard";
 
@@ -37,9 +36,8 @@ export function MiniList<T extends { path: string; modified: number }>({ items, 
 /** A quiet link in a card's head that goes to the whole view. */
 export function SeeAll({ label, run }: { label: string; run: () => void }) {
   return (
-    <button type="button" className="kasten-dash-action" onClick={run}>
-      {label}
-      <Icon name="arrow-up-right" className="size-3.5" />
+    <button type="button" className="kasten-dash-action" title={label} onClick={run}>
+      <span className="truncate">{label}</span>
     </button>
   );
 }

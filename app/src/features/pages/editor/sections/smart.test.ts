@@ -75,7 +75,7 @@ describe("the sections layout", () => {
     expect(dom().querySelectorAll(".kasten-sec-foot")).toHaveLength(5);
     // A section's first block starts its card and its last ends it; the blocks between are the inside of the card, by their place.
     expect(classes(".is-sec-start")).toEqual(["Welcome", "Problem", "Plan", "Budget", "Thanks"]);
-    expect(classes(".is-sec-end")).toEqual(["Intro line.", "slow noisy", "Book the guesthouse.", "Money words.", "Questions?"]);
+    expect(classes(".is-sec-end")).toEqual(["Intro line.", "slownoisy", "Book the guesthouse.", "Money words.", "Questions?"]);
     // A section of one block starts and ends with it.
     editor.open("Only one.\n\n---\n\nTwo.\n\nThree.\n");
     expect(classes(".is-sec-start.is-sec-end")).toEqual(["Only one."]);
@@ -127,6 +127,9 @@ describe("the sections layout", () => {
     editor.type("Big ");
     expect(titles()[2]).toBe("Big Plan");
     expect(editor.save()).toContain("## Big Plan");
+    // The page as it was on disk again: the bar shows that title, not the typed one.
+    editor.open(FIVE);
+    expect(titles()[2]).toBe("Plan");
   });
 
   it("draws the cards again when a section is added, taken away or turned into another block", () => {
@@ -154,7 +157,7 @@ describe("the sections layout", () => {
     expect(heads()[1]!.classList.contains("is-folded")).toBe(true);
     expect(fold().getAttribute("aria-label")).toBe("Unfold section");
     expect(fold().getAttribute("aria-expanded")).toBe("false");
-    expect(classes(".kasten-section-hidden")).toEqual(["Problem", "slow noisy"]);
+    expect(classes(".kasten-section-hidden")).toEqual(["Problem", "slownoisy"]);
     // The card is its bar alone; the layout says so in its own bar, not in a row.
     expect(rows()).toBe(1);
     fold().click();
@@ -293,7 +296,7 @@ describe("presenting a page", () => {
     expect(rows()).toBe(1);
     startPresenting(editor.view);
     showSlide(editor.view, 1);
-    expect(shown()).toEqual(["Problem", "slow noisy"]);
+    expect(shown()).toEqual(["Problem", "slownoisy"]);
     expect(dom().querySelectorAll(".kasten-section-hidden")).toHaveLength(0);
     expect(rows()).toBe(0);
     stopPresenting(editor.view);

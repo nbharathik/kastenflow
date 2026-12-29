@@ -116,7 +116,7 @@
       const pts = s.values.map((v, i) => [fix(n.centre(i, ax.plot)), ax.y(v)]);
       const d = pts.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join(" ");
       return [
-        pts.length > 1 ? h(`path.kit-line.kit-stroke.${cls}`, { d, pathLength: 1000 }) : null,
+        pts.length > 1 ? h(`path.kit-line.kit-stroke.${cls}`, { d }) : null,
         pts.map((p, i) => h(`circle.kit-dot.${cls}`, { cx: p[0], cy: p[1], r: 3 }, h("title", {}, (n.series.length > 1 ? s.name + ", " : "") + n.labels[i] + ": " + F.number(s.values[i], { digits: Number.isInteger(s.values[i]) ? 0 : 1 })))),
       ];
     });
@@ -139,7 +139,7 @@
     const body = [h("circle.kit-donut-track", { cx: 21, cy: 21, r: 15.9155 }), segs, h("text.kit-center-label", { x: 21, y: 22.5, "text-anchor": "middle" }, F.compact(total)), o.centerLabel ? h("text.kit-center-sub", { x: 21, y: 27, "text-anchor": "middle" }, o.centerLabel) : null];
     const svg = h("svg.kit-svg", { viewBox: "0 0 42 42", role: "img", "aria-label": o.label || kindName.donut, style: { maxWidth: (o.size || 180) + "px" } }, h("title", {}, o.label || kindName.donut), h("desc", {}, summary("donut", n)), body);
     const legend = o.legend === false ? null : kit.legendView(items.map((d) => ({ label: String(d.label), value: F.percent(d.value / total) })), { label: "Slices" });
-    return h("div.kit-chart", {}, svg, legend);
+    return h("div.kit-chart.kit-chart-round", {}, svg, legend);
   }
 
   function sparklineView(values, opts) {
@@ -155,7 +155,7 @@
     const d = pts.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join(" ");
     const last = pts[pts.length - 1];
     const name = (o.label || "Trend") + ": from " + F.number(vals[0], { digits: Number.isInteger(vals[0]) ? 0 : 1 }) + " to " + F.number(vals[vals.length - 1], { digits: Number.isInteger(vals[vals.length - 1]) ? 0 : 1 }) + ", low " + F.number(min) + ", high " + F.number(max);
-    return h("svg.kit-svg.kit-spark", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": name }, h("title", {}, name), vals.length > 1 ? h("path.kit-line.kit-stroke.kit-s1", { d, pathLength: 1000 }) : null, h("circle.kit-dot.kit-s1", { cx: last[0], cy: last[1], r: 2.5 }));
+    return h("svg.kit-svg.kit-spark", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": name }, h("title", {}, name), vals.length > 1 ? h("path.kit-line.kit-stroke.kit-s1", { d }) : null, h("circle.kit-dot.kit-s1", { cx: last[0], cy: last[1], r: 2.5 }));
   }
 
   kit.charts = { normalize, niceScale, barView, lineView, donutView, sparklineView };

@@ -59,6 +59,20 @@ export function diagramChanged(path: string): void {
   void useDiagrams.getState().load();
 }
 
+type MoveListener = (from: string, to: string) => void;
+const moveListeners = new Set<MoveListener>();
+
+/** Hears of each diagram that was renamed or moved here, before anything is taken to its new path. Returns how to stop. */
+export function onDiagramMoved(listener: MoveListener): () => void {
+  moveListeners.add(listener);
+  return () => void moveListeners.delete(listener);
+}
+
+/** Says that the diagram at `from` is now at `to`: an editor open on it goes on with it there. */
+export function diagramMoved(from: string, to: string): void {
+  for (const listener of [...moveListeners]) listener(from, to);
+}
+
 /** Called with every batch of changed vault paths (an agent, another app, a sync, the app's own saves): the diagrams among
  * them are read again, and a source that changed may need its picture drawn again. */
 export function diagramFilesChanged(paths: string[]): void {

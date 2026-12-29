@@ -6,10 +6,12 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
+import { useKept } from "../../lib/use-kept";
 import { Button, IconButton } from "../../ui/Button";
 import type { LatexBackend } from "./backend";
 import { sentence } from "./backend";
 import { EngineCard } from "./EngineCard";
+import { plainWords } from "./plain-words";
 import { PreviewController, type Zoom } from "./preview/controller";
 import { pdfDeps } from "./preview/pdf-deps";
 import type { Session, Snapshot } from "./session";
@@ -32,7 +34,7 @@ interface Props {
 /** The first error of a failed build, in a sentence. */
 function firstProblem(snap: Snapshot): string {
   const error = snap.build.diagnostics.find((d) => d.severity === "error");
-  if (error) return error.line ? `${error.message} (line ${error.line})` : error.message;
+  if (error) return error.line ? `${plainWords(error)} (line ${error.line})` : plainWords(error);
   return snap.build.error?.message ?? "The last build did not work.";
 }
 
@@ -47,49 +49,62 @@ export const PreviewPane = forwardRef<PreviewHandle, Props>(function PreviewPane
 
   useImperativeHandle(ref, () => ({ showHit: async (hit) => controller.current?.showHit(hit), controller: () => controller.current }), []);
 
+  // The PDF stays open while the tab is hidden, at its zoom and its place.
+  useKept(
+    () => {
+      const made = new PreviewController(scroller.current!, pdfDeps, {
+        problem: setProblem,
+        scaled: (next) => {
+          setScale(next);
+          setShown(made.shown);
+          setZoomState(made.currentZoom);
+        },
+      });
+      controller.current = made;
+      // The PDF the last build left (from an earlier visit) is there at once.
+      void backend
+        .readPdf(folder)
+        .then((bytes) => made.load(bytes))
+        // No earlier PDF (never built, or cleaned): the pane waits for the first build.
+        .catch(() => {});
+      return made;
+    },
+    (made) => {
+      made.dispose();
+      if (controller.current === made) controller.current = null;
+    },
+    [backend, folder],
+  );
+
   useEffect(() => {
     const el = scroller.current;
-    if (!el) return;
-    const made = new PreviewController(el, pdfDeps, {
-      problem: setProblem,
-      scaled: (next) => {
-        setScale(next);
-        setShown(made.shown);
-        setZoomState(made.currentZoom);
-      },
-    });
-    controller.current = made;
-    // The PDF the last build left (from an earlier visit) is there at once.
-    void backend
-      .readPdf(folder)
-      .then((bytes) => made.load(bytes))
-      // No earlier PDF (never built, or cleaned): the pane waits for the first build.
-      .catch(() => {});
+    if (!el || typeof ResizeObserver === "undefined") return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const watch =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => {
-            if (made.currentZoom !== "fit") return;
-            if (timer) clearTimeout(timer);
-            timer = setTimeout(() => void made.relayout(), 150);
-          });
-    watch?.observe(el);
+    const watch = new ResizeObserver(() => {
+      if (controller.current?.currentZoom !== "fit") return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void controller.current?.relayout(), 150);
+    });
+    watch.observe(el);
     return () => {
       if (timer) clearTimeout(timer);
-      watch?.disconnect();
-      made.dispose();
-      controller.current = null;
+      watch.disconnect();
     };
-  }, [backend, folder]);
+  }, []);
 
   const pdfSeq = snap.build.pdfSeq;
+  /** The build whose PDF is on screen: showing the tab again reads only a newer one. */
+  const read = useRef(0);
   useEffect(() => {
-    if (pdfSeq === 0) return;
+    if (pdfSeq === 0 || pdfSeq === read.current) return;
     let stale = false;
     backend
       .readPdf(folder)
-      .then((bytes) => (stale ? false : controller.current?.load(bytes)))
+      .then((bytes) => {
+        if (stale) return;
+        read.current = pdfSeq;
+        void controller.current?.load(bytes);
+      })
       .catch((err: unknown) => {
         if (!stale) setProblem(`The new PDF could not be read: ${sentence(err)}`);
       });

@@ -61,7 +61,7 @@ describe("the gutter and marks in an editor", () => {
     useDiagnostics.setState({ byDoc: {} });
     index = new AssistIndex({ folder: FOLDER, files: () => [], read: () => Promise.resolve(""), vaultCites: () => Promise.resolve([]) });
     current = `${FOLDER}/main.tex`;
-    unbind = bindAssist({ index, folder: FOLDER, main: "main.tex", currentFile: () => current, syncToPdf: () => {} });
+    unbind = bindAssist({ index, folder: FOLDER, main: "main.tex", currentFile: () => current, cited: () => {}, syncToPdf: () => {} });
   });
   afterEach(() => {
     unbind();
@@ -110,6 +110,22 @@ describe("the gutter and marks in an editor", () => {
     useDiagnostics.getState().set(FOLDER, [d({ file: null, line: 1 }), d({ file: "sections/intro.tex", line: 2, severity: "warning" })]);
     await Promise.resolve();
     expect(shown(v)).toEqual(["warning@2"]);
+    v.destroy();
+  });
+
+  it("lets go of the marks a file was left with, when the problem was put right in another file", async () => {
+    const v = make("a\nb");
+    useDiagnostics.getState().set(FOLDER, [d({ line: 2 })]);
+    await Promise.resolve();
+    const left = v.state;
+    current = `${FOLDER}/sections/intro.tex`;
+    v.setState(EditorState.create({ doc: "x", extensions: [buildMarks] }));
+    await Promise.resolve();
+    useDiagnostics.getState().set(FOLDER, []);
+    current = `${FOLDER}/main.tex`;
+    v.setState(left);
+    await Promise.resolve();
+    expect(shown(v)).toEqual([]);
     v.destroy();
   });
 

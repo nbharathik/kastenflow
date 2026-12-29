@@ -1,7 +1,7 @@
 //! A slide part: the background, then the elements in stacking order.
 
 use slides_core::resolve::Rect;
-use slides_core::{Background, Slide};
+use slides_core::{Background, Deck, Element, Slide, shows_field};
 
 use crate::backing::Behind;
 use crate::cx::Cx;
@@ -54,9 +54,69 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.close();
 }
 
+/// The slide numbers the master and the slide's layout draw, for a slide that has to say its own.
+fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
+    if !deck.present.slide_numbers {
+        return Vec::new();
+    }
+    let layout = deck.theme.layout(&slide.layout);
+    let bare = layout.is_some_and(|layout| layout.hide_master);
+    let master = deck.theme.master.iter().filter(|_| !bare);
+    let own = layout.into_iter().flat_map(|layout| &layout.elements);
+    master
+        .chain(own)
+        .filter(|element| shows_field(element, crate::numbers::FIELD))
+        .cloned()
+        .collect()
+}
+
+/// The title a slide keeps without drawing it, as PowerPoint hides one: a title that is there for
+/// the outline and a screen reader, and is not shown.
+fn write_unseen_title(x: &mut Xml, cx: &mut Cx, slide: &Slide) {
+    let title = slide.access.as_ref().and_then(|a| a.title.as_deref());
+    let Some(title) = title.map(str::trim).filter(|t| !t.is_empty()) else {
+        return;
+    };
+    if slide
+        .elements
+        .iter()
+        .any(|e| e.base().placeholder.as_deref() == Some("title"))
+    {
+        return;
+    }
+    let id = cx.ids.fresh();
+    x.open("p:sp");
+    x.open("p:nvSpPr");
+    x.open("p:cNvPr")
+        .int("id", i64::from(id))
+        .attr("name", "Hidden title")
+        .attr("hidden", "1")
+        .close();
+    x.open("p:cNvSpPr");
+    x.open("a:spLocks").attr("noGrp", "1").close();
+    x.close();
+    x.open("p:nvPr");
+    x.open("p:ph").attr("type", "title").close();
+    x.close();
+    x.close();
+    x.open("p:spPr").close();
+    x.open("p:txBody");
+    x.open("a:bodyPr").close();
+    x.open("a:p");
+    x.open("a:r");
+    x.open("a:t");
+    x.text(title);
+    x.close();
+    x.close();
+    x.close();
+    x.close();
+    x.close();
+}
+
 /// The slide part. `hidden` skips it when the show is played.
 pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     cx.ids.assign(&slide.elements);
+    cx.shared_scales = slides_core::text_fit::shared_scales(cx.deck, slide);
     if cx.step.is_some() {
         // What the layout draws behind the slide is behind its words too.
         let deck = cx.deck;
@@ -77,12 +137,23 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     write_tree_header(&mut x);
     write_all(&mut x, cx, &slide.elements, &Env::default());
     // The footer and the date go along the bottom, over the slide's own elements.
-    let footer = slides_core::footer_elements(cx.deck, slide);
+    // So is the name of the section, which a master cannot fill in.
+    let mut footer = slides_core::section_elements(cx.deck, slide);
+    footer.extend(slides_core::footer_elements(cx.deck, slide));
+    if cx.shared.plain_numbers {
+        footer.extend(number_elements(cx.deck, slide));
+    }
     if !footer.is_empty() {
         cx.ids.assign(&footer);
+        cx.theme_drawn = true;
         write_all(&mut x, cx, &footer, &Env::default());
+        cx.theme_drawn = false;
     }
+    write_unseen_title(&mut x, cx, slide);
     x.close();
+    if let Some(tags) = &cx.tags {
+        crate::markers::write_link(&mut x, tags);
+    }
     x.close();
     x.open("p:clrMapOvr");
     x.open("a:masterClrMapping").close();
@@ -95,6 +166,8 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     }
     if cx.animate {
         crate::timing::write(&mut x, cx, slide);
+    } else if !cx.films.is_empty() {
+        crate::timing::write_films(&mut x, cx, slide);
     }
     x.close();
     x.finish()
@@ -315,5 +388,20 @@ mod tests {
             on_a_picture.contains(r#"<a:schemeClr val="tx1"><a:alpha val="25000"/>"#),
             "{on_a_picture}"
         );
+    }
+
+    #[test]
+    fn a_title_the_slide_does_not_draw_is_kept_hidden() {
+        let (mut deck, id) = deck_with(json!({}));
+        let slide = deck.slides.iter_mut().find(|s| s.id == id).expect("slide");
+        slide.elements.clear();
+        slide.access = Some(slides_core::model::SlideAccess {
+            title: Some("Only <said>".to_owned()),
+            reading_order: Vec::new(),
+            extra: slides_core::Extra::new(),
+        });
+        let (xml, _) = written(&deck, &id, &MapMedia::default(), false);
+        assert!(xml.contains(r#"name="Hidden title" hidden="1"/>"#), "{xml}");
+        assert!(xml.contains("<a:t>Only &lt;said&gt;</a:t>"), "{xml}");
     }
 }

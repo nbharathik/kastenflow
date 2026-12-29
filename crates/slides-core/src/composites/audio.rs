@@ -1,4 +1,4 @@
-//! Audio: a speaker on a rounded chip, with the name of the piece under it.
+//! Audio: a speaker on a rounded chip, with the name of the piece under it, or beside it on a low one.
 //!
 //! The sound plays in a show; everywhere else (the editor, a picture, PowerPoint) this chip is what
 //! shows. A file on the web links to itself from every part, so the slide opens it in PowerPoint; a
@@ -67,7 +67,14 @@ pub fn expand(cx: &Ctx, element: &AudioEl) -> Vec<Element> {
     let room = pad(rect, 12.0, 10.0);
     let line = points_to_units(READABLE * 4.0 / 3.0);
     let with_title = !title.is_empty() && rect.w >= 110.0 && room.h >= line * 3.0;
+    // A low and wide chip has its words beside the speaker.
+    let beside = !with_title && !title.is_empty() && rect.w >= 150.0 && room.h >= line;
     let area = Rect {
+        w: if beside {
+            room.h.min(room.w * 0.3)
+        } else {
+            room.w
+        },
         h: if with_title { room.h - line } else { room.h },
         ..room
     };
@@ -131,6 +138,19 @@ pub fn expand(cx: &Ctx, element: &AudioEl) -> Vec<Element> {
             text_of(
                 vec![label.align(crate::model::Align::Center)],
                 VAlign::Bottom,
+                insets(0.0, 0.0, 0.0, 0.0),
+            ),
+        );
+    } else if beside {
+        let x = area.x + area.w + 8.0;
+        let w = room.x + room.w - x;
+        let cols = (w / (MONO_EM * points_to_units(READABLE) * 1.01)).floor() as usize;
+        let name = cut(&title, cols.max(3));
+        parts.text(
+            Rect { x, w, ..room },
+            text_of(
+                vec![para(vec![run(&name, READABLE).color("text2")]).style("body")],
+                VAlign::Middle,
                 insets(0.0, 0.0, 0.0, 0.0),
             ),
         );

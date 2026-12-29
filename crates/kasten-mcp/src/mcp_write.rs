@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = write_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "A new card in the inbox from Markdown; its first line becomes the title."
+        description = "A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark."
     )]
     async fn capture(
         &self,
@@ -36,7 +36,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds Markdown to a note, at its end or under a heading. Never removes text."
+        description = "Adds Markdown to a note, at its end or under a heading. Never removes text. The answer gives the blocks that are new and warnings."
     )]
     async fn append(
         &self,
@@ -47,7 +47,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review."
+        description = "Replaces the text under one heading, up to the next heading of the same level. For a paragraph or a few blocks use edit_page. Large removals wait for review."
     )]
     async fn replace_section(
         &self,
@@ -111,7 +111,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds Markdown to a day's journal, today (UTC) by default, creating the day if needed. With `project`, that project's journal."
+        description = "Adds Markdown to a day's journal, today by default, creating the day if needed. With `project`, that project's journal."
     )]
     async fn journal_append(
         &self,
@@ -130,11 +130,15 @@ impl KastenServer {
         context: RequestContext<RoleServer>,
         Parameters(a): Parameters<BatchArgs>,
     ) -> CallToolResult {
-        self.agent(&context, move |k| tools::batch_op(k, a)).await
+        let session = self.session(&context);
+        self.drawing(&context, move |k, cancel| {
+            tools::batch(k, &session, tools::Writes::Direct, cancel, a)
+        })
+        .await
     }
 
     #[tool(
-        description = "Moves a note, and every sub-page inside it, to the trash, where the user can restore them. Never deletes."
+        description = "Moves a note, and every sub-page inside it, to the trash, where the user can restore them. Never deletes. A project's page takes the whole project with it (pages, boards, decks, diagrams, files): that always waits for the user's review (pending_review)."
     )]
     async fn trash_note(
         &self,
@@ -145,7 +149,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sends a full rewrite of a note's body to the user's review queue. Prefer replace_section or append."
+        description = "The last resort: a full rewrite of a note's body, which always waits for the user's review. For less than the whole note use edit_page, replace_section or append."
     )]
     async fn propose_edit(
         &self,

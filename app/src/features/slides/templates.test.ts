@@ -25,11 +25,19 @@ async function vaultWithTemplate(title = "Pitch with a stripe") {
   return { vault: vault as unknown as VaultClient, path };
 }
 
+/** How many example slides the engine gives the design. */
+function examplesOf(design: string): number {
+  const engine = DeckEngine.create("Count", design, 3, { examples: true });
+  const { length } = engine.deck.slides;
+  engine.dispose();
+  return length;
+}
+
 describe("a template in the vault", () => {
   it("is a deck file under templates/slides that the list of decks leaves out", async () => {
     const { vault, path } = await vaultWithTemplate();
     expect(path).toBe("templates/slides/pitch-with-a-stripe.deck");
-    expect((await vault.deckTemplates()).map((t) => [t.path, t.title, t.slides])).toEqual([[path, "Pitch with a stripe", 7]]);
+    expect((await vault.deckTemplates()).map((t) => [t.path, t.title, t.slides])).toEqual([[path, "Pitch with a stripe", examplesOf("Pitch")]]);
     expect(await vault.decks()).toEqual([]);
     const file = await readTemplate(vault, path);
     expect(file.deck.theme.layouts.some((layout) => layout.name === "side-stripe")).toBe(true);
@@ -41,7 +49,7 @@ describe("a template in the vault", () => {
     const withSlides = DeckEngine.open(await deckFromTemplate(vault, path, "Quarterly review", true));
     expect(withSlides.deck.title).toBe("Quarterly review");
     expect(withSlides.deck.size).toMatchObject({ w: 960, h: 720 });
-    expect(withSlides.deck.slides).toHaveLength(7);
+    expect(withSlides.deck.slides).toHaveLength(examplesOf("Pitch"));
     expect(withSlides.deck.theme.layouts.some((layout) => layout.name === "side-stripe")).toBe(true);
     expect(withSlides.canUndo).toBe(false);
     const plain = DeckEngine.open(await deckFromTemplate(vault, path, "Short", false));

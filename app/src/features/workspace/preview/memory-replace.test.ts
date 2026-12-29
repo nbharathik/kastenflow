@@ -3,9 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 
+import cases from "../../../../../fixtures/text/replace.json";
 import type { FindSpec, NoteMatches, ReplaceRequest } from "../../../lib/vault/types";
 import { MemoryVault } from "./memory-vault";
-import { checkSpec, checkWith, findInBody, replaceInBody, samplesOf, titleMatches } from "./replace-text";
+import { findInBody, samplesOf, titleMatches } from "./replace-text";
+import { checkSpec, checkWith, replaceInBody } from "./replace-write";
 
 const spec = (query: string, more: Partial<FindSpec> = {}): FindSpec => ({ query, matchCase: false, wholeWord: false, ...more });
 const count = (body: string, s: FindSpec) => findInBody(body, s).length;
@@ -119,6 +121,12 @@ describe("writing the replacement", () => {
     expect(() => replaceInBody("```\nfoo\n```\n", spec("foo"), "```")).toThrow(/fence/);
   });
 
+  it.each(cases as { body: string; find: string; with: string; word?: boolean; text: string | null }[])("keeps the marks of a page: $body", (c) => {
+    const run = () => replaced(c.body, spec(c.find, { wholeWord: c.word ?? false }), c.with);
+    if (c.text === null) expect(run).toThrow(/nothing was replaced/);
+    else expect(run()).toBe(c.text);
+  });
+
   it("keeps line endings and everything else", () => {
     const body = "Old one\r\nkeep  \r\n\r\nOld two  \r\n\tOld three\r\nlast Old";
     expect(replaced(body, spec("old"), "New")).toBe("New one\r\nkeep  \r\n\r\nNew two  \r\n\tNew three\r\nlast New");
@@ -226,6 +234,11 @@ describe("the preview vault's find and replace", () => {
     expect(listed.find((n) => n.path === "library/low.md")!.locked).toBe(true);
     await expect(locked.replaceUnder(request("TOP", spec("paris"), "Rome", listed))).rejects.toThrow(/locked/);
     expect((await locked.read("library/top.md")).text).toBe(TOP);
+
+    // What cannot be written says which page it is.
+    const code = new MemoryVault({ "library/code.md": "---\nid: CODE\ntitle: Code\n---\na `foo` b\n" });
+    const inCode = await code.findUnder("CODE", spec("foo"));
+    await expect(code.replaceUnder(request("CODE", spec("foo"), "x`y", inCode))).rejects.toThrow(/backtick.*“Code”/);
   });
 
   it("notices a page that changed since the preview", async () => {

@@ -1,44 +1,53 @@
 // The mouse's back and forward buttons move through the pane's places, as
 // in a browser, instead of the webview leaving the app (which closed the
-// page it showed). Back first closes a peek.
+// page it showed).
 
 import { useEffect } from "react";
 
-import { usePeek } from "../features/peek/store";
-import { useWorkspace } from "../features/workspace/store";
+import { isStepButton, MOUSE_BACK, stepBack, stepForward, stepsBlocked } from "../features/workspace/step";
 
-const BACK = 3;
-const FORWARD = 4;
+/** The two halves of one press come within this long of each other. */
+const HALVES_MS = 500;
 
-export function stepFromButton(button: number): void {
-  if (button === BACK) {
-    const peek = usePeek.getState();
-    if (peek.peek) peek.close();
-    else useWorkspace.getState().goBack();
-  } else if (button === FORWARD) {
-    useWorkspace.getState().goForward();
-  }
+/** Takes each press once. It may arrive twice, as the button's own event and as the webview going back in its history, in either
+ * order and with another press between the two: whichever half comes first is the step, and its other half is let go. */
+export function pressHalves(step: (button: number) => void, now = Date.now) {
+  let waiting: { half: "button" | "history"; at: number }[] = [];
+  return (half: "button" | "history", button = MOUSE_BACK): void => {
+    const at = now();
+    waiting = waiting.filter((w) => at - w.at < HALVES_MS);
+    const other = waiting.findIndex((w) => w.half !== half);
+    if (other >= 0) return void waiting.splice(other, 1);
+    // The webview has nowhere to go forward to, so only Back has another half.
+    if (button === MOUSE_BACK) waiting.push({ half, at });
+    step(button);
+  };
+}
+
+function stepFrom(button: number): void {
+  if (stepsBlocked()) return;
+  if (button === MOUSE_BACK) stepBack();
+  else stepForward();
 }
 
 export function useMouseNavigation(): void {
   useEffect(() => {
-    let handled = 0;
+    const press = pressHalves(stepFrom);
     const stop = (event: MouseEvent) => {
-      if (event.button === BACK || event.button === FORWARD) event.preventDefault();
+      if (isStepButton(event.button)) event.preventDefault();
     };
     const onUp = (event: MouseEvent) => {
-      if (event.button !== BACK && event.button !== FORWARD) return;
+      if (!isStepButton(event.button)) return;
       event.preventDefault();
-      handled = Date.now();
-      stepFromButton(event.button);
+      press("button", event.button);
     };
     // Some webviews turn the button into history navigation anyway: keep an
-    // entry to land on, and take the move as Back once.
+    // entry to land on, and take the move as Back.
     const guard = { kasten: "back-guard" };
     if (history.state?.kasten !== guard.kasten) history.pushState(guard, "");
     const onPop = () => {
       history.pushState(guard, "");
-      if (Date.now() - handled > 500) stepFromButton(BACK);
+      press("history");
     };
     window.addEventListener("mousedown", stop);
     window.addEventListener("auxclick", stop);

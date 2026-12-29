@@ -415,3 +415,33 @@ fn a_deck_from_a_newer_version_says_what_it_uses_and_to_update() {
     );
     assert!(!why.contains("unknown variant"), "{why}");
 }
+
+#[test]
+fn a_few_words_that_fill_a_slide_make_room_for_a_picture() {
+    let mut kit = Kit::new();
+    let list = "- Riders\n- Shops\n- Schools";
+    let name = kit.make(&format!(
+        "# T\n\n## One\n{list}\n\n## Two\n{list}\n\n## Three\n{list}\n\n## Four\nCount who comes."
+    ));
+    let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"></svg>";
+    kit.store
+        .assets
+        .insert("assets/p.svg".to_owned(), svg.to_vec());
+    for n in 2..=5 {
+        let out = kit.ok(
+            "place_image",
+            json!({ "deck": name, "slide": n, "src": "assets/p.svg", "auto": true }),
+        );
+        let place = &out["result"]["box"];
+        assert!(place["w"].as_f64().unwrap() > 280.0, "{n}: {place}");
+        let left = place["x"].as_f64().unwrap();
+        let deck = kit.deck(&name);
+        for e in &deck.slides[n - 1].elements {
+            if matches!(e, Element::Image(_)) || e.base().placeholder.as_deref() == Some("title") {
+                continue;
+            }
+            let (x, _, w, _) = e.base().rect().expect("a place of its own");
+            assert!(x + w <= left, "slide {n}: the words end at {}", x + w);
+        }
+    }
+}

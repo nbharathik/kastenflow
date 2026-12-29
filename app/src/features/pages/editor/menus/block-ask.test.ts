@@ -20,9 +20,9 @@ const offsets = (): { type: string; pos: number }[] => {
 describe("Ask AI in the block menu", () => {
   it("is offered only when the page can open a panel, and the other entries stay as they were", () => {
     editor.open("Hello\n");
-    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Colour", "Duplicate", "Delete"]);
+    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Turn into columns", "Colour", "Duplicate", "Delete"]);
     setBlockAsker(editor.view, () => {});
-    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Colour", "Ask AI", "Duplicate", "Delete"]);
+    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Turn into columns", "Colour", "Ask AI", "Duplicate", "Delete"]);
     setBlockAsker(editor.view, undefined);
     expect(items(0).map((i) => i.key)).not.toContain("ask-ai");
   });

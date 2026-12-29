@@ -4,14 +4,17 @@
 // picking the default clears its key. A value set by hand that Kasten does
 // not know stays in the file as it is, and the default shows. The same
 // header also holds where its links open (`opens`) and how it is drawn
-// (`layout`), which have no default to differ from.
+// (`layout`), which have no default to differ from, and for a talk the look
+// of its slides (`slides-theme`: a theme's name or a template deck's path),
+// and the language it is written in (`language: da`).
 
 import { create } from "zustand";
 
 import { readKeys } from "../../pages/page/page-meta";
 import { OPENS } from "../opens";
 import type { PageFont, PageWidth, TextSize } from "../prefs";
-import type { PageSession } from "./page-session";
+import { isLanguageCode } from "../../pages/page/language-code";
+import type { HeaderKey, PageSession } from "./page-session";
 
 export type LayoutKey = "font" | "width" | "text" | "opens" | "layout";
 
@@ -26,10 +29,16 @@ export const LAYOUT_VALUES = {
   width: ["normal", "wide", "full"],
   text: ["small", "normal", "large", "xl"],
   opens: OPENS,
-  layout: ["sections", "smart"],
+  layout: ["sections", "smart", "talk"],
 } as const satisfies Record<LayoutKey, readonly string[]>;
 
-export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] };
+/** The key of the look of a talk's slides; any one line of text is a value. */
+export const SLIDES_THEME = "slides-theme";
+
+/** The key of the language a page is written in; its code is the value. */
+export const LANGUAGE = "language";
+
+export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] } & { [SLIDES_THEME]?: string; [LANGUAGE]?: string };
 
 export const isLayoutKey = (key: string): key is LayoutKey => Object.hasOwn(LAYOUT_VALUES, key);
 
@@ -41,6 +50,8 @@ export function readLayout(prefix: string): PageLayout {
     const value = values[key];
     if (value !== undefined && allowed.includes(value)) layout[key] = value;
   }
+  if (values[SLIDES_THEME]) layout[SLIDES_THEME] = values[SLIDES_THEME];
+  if (values[LANGUAGE] && isLanguageCode(values[LANGUAGE])) layout[LANGUAGE] = values[LANGUAGE];
   return layout as PageLayout;
 }
 
@@ -87,8 +98,19 @@ const put = (session: PageSession, layout: PageLayout | null) =>
 /** Keeps the layout a page opened with, or forgets it with null. */
 export const keepLayout = put;
 
+/** Takes in the layout that the page's file says now, but for the keys that are being written here. */
+export function takeLayout(session: PageSession, layout: PageLayout): void {
+  const own: Record<string, string | undefined> = usePageLayouts.getState().of.get(session) ?? {};
+  const next: Record<string, string> = { ...layout };
+  for (const key of [...(Object.keys(LAYOUT_VALUES) as LayoutKey[]), LANGUAGE].filter((key) => session.holds(key as HeaderKey))) {
+    if (own[key] === undefined) delete next[key];
+    else next[key] = own[key];
+  }
+  put(session, next as PageLayout);
+}
+
 /** Sets or clears one key of a page's own layout, and writes it. */
-export function setLayout(session: PageSession, key: LayoutKey, value: string | null): void {
+export function setLayout(session: PageSession, key: LayoutKey | typeof SLIDES_THEME | typeof LANGUAGE, value: string | null): void {
   const own: Record<string, string> = { ...usePageLayouts.getState().of.get(session) };
   if (value === null) delete own[key];
   else own[key] = value;
@@ -96,3 +118,14 @@ export function setLayout(session: PageSession, key: LayoutKey, value: string | 
   session.editHeader(key, value);
   void session.flush();
 }
+
+/** How an open page was drawn (`sections`, `talk`) before it became a smart page: `layout` has one value, so making it smart takes the other out of the file. */
+const beforeSmart = new WeakMap<PageSession, string | null>();
+
+export function noteLayoutBeforeSmart(session: PageSession): void {
+  const was = usePageLayouts.getState().of.get(session)?.layout;
+  if (was !== "smart") beforeSmart.set(session, was ?? null);
+}
+
+/** What a smart page's `layout` goes back to; none when it was an ordinary page, or was not made smart here. */
+export const layoutBeforeSmart = (session: PageSession): string | null => beforeSmart.get(session) ?? null;

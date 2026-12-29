@@ -2,11 +2,12 @@
 // a slide, the slides to go to, the pictures the host holds, and every command that can be done now.
 
 import { type CommandContext, runCommand } from "../commands/index.ts";
-import { fitted, image, line, shape } from "../factory.ts";
+import { line, shape } from "../factory.ts";
+import { insertImage } from "../gallery/place.ts";
 import type { HostImage } from "../host.ts";
 import { freeBox, insertPlaced } from "../insert-composite.ts";
 import { groupLabel, insertItems } from "../insert/model.ts";
-import { newSlideLayouts } from "../new-slide.ts";
+import { addSlide, newSlideLayouts } from "../new-slide.ts";
 import { LINES, SHAPE_GROUPS, CLICK_SIZE } from "../shapes.ts";
 import type { IconName } from "../ui/icons.ts";
 import { commandItems, goToSlides } from "./palette-commands.ts";
@@ -101,7 +102,7 @@ const slides = ({ session }: CommandContext): PaletteItem[] =>
     label: `New slide: ${layout.label}`,
     icon: "layout-template",
     keywords: ["add", "layout"],
-    run: () => void session.slides.add({ layout: layout.name }),
+    run: (ctx) => void addSlide(ctx.session, ctx.ui, { layout: layout.name }),
   }));
 
 /** The pictures the host holds, each placed on the slide at a size that suits it. */
@@ -112,10 +113,7 @@ const pictures = (images: readonly HostImage[]): PaletteItem[] =>
     label: `Image: ${held.name}`,
     icon: "image",
     keywords: ["picture", "gallery"],
-    run: ({ session }) => {
-      const size = fitted({ w: held.width ?? 640, h: held.height ?? 400 }, session.deck.size);
-      insertPlaced(session, image(held.path, NONE, held.name.replace(/\.[^.]+$/, "")), size);
-    },
+    run: async ({ session }) => void (await insertImage(session, held)),
   }));
 
 /** The whole list of the palette for this editor, in the order of its sections. */

@@ -1,0 +1,59 @@
+/* The checkbox of a link that can be picked (plugin.ts): it stands in the
+   icon's place, so nothing moves and the block's handle keeps its own. */
+.kasten-page-editor .kasten-mention:is([data-pick], [role="checkbox"]) .kasten-mention-icon,
+.kasten-page-editor .ProseMirror-selectednode > .kasten-mention.is-block:not(.is-missing, .is-ambiguous) .kasten-mention-icon {
+  position: relative;
+  visibility: hidden;
+
+  &::before {
+    content: "";
+    visibility: visible;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--pick-line, var(--color-faint));
+    border-radius: var(--radius-sm);
+    background: var(--pick-fill, var(--color-canvas));
+    translate: -50% -50%;
+  }
+}
+
+.kasten-page-editor .kasten-mention[aria-checked="true"] {
+  --pick-line: var(--color-accent);
+  --pick-fill: var(--color-accent);
+  background: var(--notion-block-selection);
+
+  /* The tick: two sides of a small box, turned. */
+  & .kasten-mention-icon::after {
+    content: "";
+    visibility: visible;
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 50%;
+    box-sizing: border-box;
+    width: 5px;
+    height: 8px;
+    border: solid var(--color-on-accent);
+    border-width: 0 1.5px 1.5px 0;
+    translate: -50% -50%;
+    rotate: 45deg;
+  }
+}
+
+@media (forced-colors: active) {
+  .kasten-page-editor .kasten-mention[aria-checked="true"] {
+    --pick-line: Highlight;
+    --pick-fill: Highlight;
+
+    & .kasten-mention-icon {
+      forced-color-adjust: none;
+
+      &::after {
+        border-color: HighlightText;
+      }
+    }
+  }
+}

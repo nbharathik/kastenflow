@@ -32,14 +32,54 @@ pub fn style_of_scheme(scheme: &str) -> Option<ListStyle> {
     })
 }
 
-/// The glyph of a bullet style and the typeface it is drawn in; none for a numbered style.
-pub fn bullet(style: &ListStyle) -> Option<(&'static str, &'static str)> {
-    let glyph = list::glyph(style)?;
+/// How a bullet is written: its glyph, the typeface it is drawn in and its share of the words' size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bullet {
+    pub glyph: &'static str,
+    pub face: &'static str,
+    pub share: f64,
+}
+
+/// Up to this share of the words' size a round or square bullet is written with the small glyph of its
+/// kind: a large one set small sinks to the foot of the line, a small one stands at the middle of the letters.
+const SMALL: f64 = 0.8;
+/// How much wider a large disc, ring or square is than the small glyph of its kind.
+const LARGE_TO_SMALL: f64 = 0.45 / 0.27;
+
+/// The bullet of a style at `share` of the words' size; none for a numbered style.
+pub fn bullet(style: &ListStyle, share: f64) -> Option<Bullet> {
+    let small = match style {
+        ListStyle::Disc => Some("•"),
+        ListStyle::Circle => Some("◦"),
+        ListStyle::Square => Some("▪"),
+        _ => None,
+    };
+    if let Some(glyph) = small.filter(|_| share <= SMALL) {
+        // To the nearest twentieth, so the usual share comes out as the glyph's own size.
+        let share = (share * LARGE_TO_SMALL * 20.0).round() / 20.0;
+        return Some(Bullet {
+            glyph,
+            face: "Arial",
+            share,
+        });
+    }
     let face = match style {
         ListStyle::Arrow | ListStyle::Check => "Segoe UI Symbol",
         _ => "Arial",
     };
-    Some((glyph, face))
+    Some(Bullet {
+        glyph: list::glyph(style)?,
+        face,
+        share,
+    })
+}
+
+/// The share of the words' size a bullet read back from a file has here: a small glyph is a large one set small.
+pub fn share_of_glyph(glyph: &str, share: Option<f64>) -> Option<f64> {
+    if matches!(glyph, "•" | "◦" | "▪") {
+        return Some((share.unwrap_or(1.0) / LARGE_TO_SMALL * 20.0).round() / 20.0);
+    }
+    share
 }
 
 /// The bullet style a glyph stands for when it is read back from a file.
@@ -216,12 +256,12 @@ mod tests {
             ListStyle::Check,
             ListStyle::Dash,
         ] {
-            let (glyph, _) = bullet(&style).expect("a glyph");
+            let glyph = bullet(&style, 1.0).expect("a glyph").glyph;
             assert_eq!(style_of_glyph(glyph), Some(style));
         }
         assert_eq!(style_of_scheme("thaiAlphaPeriod"), None);
         assert_eq!(style_of_glyph("¤"), None);
-        assert_eq!(bullet(&ListStyle::Decimal), None);
+        assert_eq!(bullet(&ListStyle::Decimal, 1.0), None);
     }
 
     #[test]

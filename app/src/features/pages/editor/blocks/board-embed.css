@@ -19,13 +19,8 @@
     box-shadow: 0 0 0 3px var(--color-soft);
   }
 
-  /* The board's tools, zoom and way back appear when it is worked on. */
-  &:not([data-active]) :is(.kasten-tools, .kasten-bottombar, .kasten-zoombar) {
-    display: none;
-  }
-
-  /* The board's breadcrumb leads away from the page: an embed has none. */
-  & .kasten-crumbs {
+  /* The board's tools, zoom and "More" appear when it is worked on. */
+  &:not([data-active]) :is(.kasten-tools, .kasten-view, .kasten-actions) {
     display: none;
   }
 }

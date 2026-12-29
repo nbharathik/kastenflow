@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { whenIdle } from "../../../../lib/idle";
 import type { CellProps } from "./Cell";
 import { ROW_HEIGHT } from "./context";
 import { cellOf, openTable, propsOf, taskYaml, titles } from "./testing";
@@ -44,13 +45,16 @@ function scrollTo(grid: HTMLElement, top: number) {
   fireEvent.scroll(grid);
 }
 
+/** Until the rows around those in view are drawn too, which waits for the window to rest. */
+const rested = () => act(async () => new Promise<void>((done) => void whenIdle(done)));
+
 describe("a table of 2,000 notes", () => {
   it("draws only a window of rows, keeping the full height", async () => {
     const started = performance.now();
     const { grid } = await openTable(bigTag(2000));
     const opened = performance.now() - started;
-    const rows = within(grid).getAllByRole("row").length - 1;
-    expect(grid.getAttribute("aria-rowcount")).toBe("2001");
+    const rows = within(grid).getAllByRole("row").length - 2;
+    expect(grid.getAttribute("aria-rowcount")).toBe("2002");
     expect(rows).toBeGreaterThan(10);
     expect(rows).toBeLessThan(60);
     const body = grid.querySelector<HTMLElement>(".kasten-table-body")!;
@@ -61,6 +65,7 @@ describe("a table of 2,000 notes", () => {
 
   it("redraws only the edited row when a cell changes", async () => {
     const { vault, grid } = await openTable(bigTag(2000));
+    await rested();
     counter.cells = 0;
     const started = performance.now();
     fireEvent.click(cellOf(grid, "Task 1", "status"));
@@ -106,6 +111,7 @@ describe("a table of 2,000 notes", () => {
     await act(async () => {});
     expect(titles(grid)).toContain("Task 1000");
     expect(titles(grid)).not.toContain("Task 0");
+    await rested();
     counter.cells = 0;
     scrollTo(grid, ROW_HEIGHT * 1010);
     await act(async () => {});

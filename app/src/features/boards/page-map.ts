@@ -7,6 +7,7 @@
 // ordinary board to edit, and the page is left as it was.
 
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
+import { flushPath } from "../workspace/page/open-page";
 import type { BoardInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { applySync, mapKey, planSync, type Run } from "./map-sync";
 import { readOutline } from "./outline";
@@ -49,6 +50,7 @@ export async function mapsOf(client: Pick<VaultClient, "boards" | "boardsWith">,
 
 /** Makes the page's map as a new board; its path. */
 async function makeMap(client: Client, note: NoteMeta): Promise<string> {
+  await flushPath(note.path);
   const outline = await readPage(client, note);
   if (outline.tree.length === 0) throw new Error(`“${note.title}” has no headings or lists to map`);
   const path = await client.createBoard(mapTitle(note), note.project);

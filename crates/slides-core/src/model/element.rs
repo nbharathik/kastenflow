@@ -55,6 +55,9 @@ model! {
         /// What a person who cannot see the element is told.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub alt: Option<String>,
+        /// What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub hint: Option<String>,
         #[serde(default, skip_serializing_if = "is_false")]
         pub locked: bool,
         /// A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.
@@ -138,6 +141,10 @@ model! {
         pub base: Base,
         /// A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...
         pub shape: String,
+        /// The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a
+        /// `blockArc`. The preset's own when absent; a corner's radius is the style's.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub adjust: Vec<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub text: Option<Text>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
@@ -224,6 +231,7 @@ model! {
         pub extra: Extra,
     }
 
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct TableRow {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -320,6 +328,7 @@ impl Base {
             step_fx: BTreeMap::new(),
             name: None,
             alt: None,
+            hint: None,
             locked: false,
             link: None,
             morph_id: None,

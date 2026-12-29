@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePeek } from "../../features/peek/store";
@@ -18,9 +18,15 @@ const SEED = {
 
 const state = () => useWorkspace.getState();
 const paneTabs = (pane: number) => state().layout.panes[pane]!.tabs.map((t) => t.place.path ?? t.place.view);
-const names = () => screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
+const labelOf = (el: HTMLElement) => el.querySelector("span.flex-1")?.textContent ?? "";
+const names = (menu: HTMLElement = document.body) => within(menu).getAllByRole("menuitem").map(labelOf);
 /** The item with exactly this label (its hint is not part of it). */
-const item = (label: string) => screen.getAllByRole("menuitem").find((el) => el.querySelector("span.flex-1")?.textContent === label)!;
+const item = (label: string) => screen.getAllByRole("menuitem").find((el) => labelOf(el) === label)!;
+/** Presses a way to open, one step away or not. */
+const way = (label: string) => {
+  if (!item(label)) fireEvent.click(item("Open in"));
+  fireEvent.click(item(label));
+};
 
 function surface(target: string | { view: "slides"; path: string } = "library/a.md") {
   render(
@@ -53,32 +59,40 @@ describe("the Open menu", () => {
     expect(fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })).toBe(false);
     const menu = screen.getByRole("menu", { name: "Open" });
     expect(menu).toBeTruthy();
-    const labels = ["Open", "Open in new tab", "Open to the right", "Open in side peek", "Open in center peek", "Open in side stack", "Copy link"];
-    expect(names()).toHaveLength(labels.length);
-    labels.forEach((label, i) => expect(names()[i]!.startsWith(label)).toBe(true));
+    expect(names()).toEqual(["Open", "Open beside", "Open in", "Show on Home", "Copy link"]);
+    fireEvent.click(item("Open in"));
+    expect(names(screen.getByRole("menu", { name: "Open in" }))).toEqual(["Center peek", "To the right", "New tab", "Side stack"]);
   });
 
   it("opens to the right, in a new tab, in a peek and in the stack from its items", () => {
     const row = surface();
     const choose = (name: string) => {
       fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
-      fireEvent.click(item(name));
+      way(name);
       // Choosing an item closes the menu.
       expect(screen.queryByRole("menu")).toBeNull();
     };
-    choose("Open in new tab");
+    choose("New tab");
     expect(paneTabs(0)).toEqual(["home", "library/a.md"]);
-    choose("Open to the right");
+    choose("To the right");
     expect(state().layout.panes).toHaveLength(2);
     expect(paneTabs(1)).toEqual(["library/a.md"]);
-    choose("Open in side peek");
+    choose("Open beside");
     expect(usePeek.getState().peek).toEqual({ path: "library/a.md", mode: "side" });
-    choose("Open in center peek");
+    choose("Center peek");
     expect(usePeek.getState().peek).toEqual({ path: "library/a.md", mode: "center" });
-    choose("Open in side stack");
+    choose("Side stack");
     expect(state().stack).toEqual(["library/a.md"]);
     choose("Open");
     expect(state().place.path).toBe("library/a.md");
+  });
+
+  it("says on the element which file it opens, and nothing for a tag or a view", () => {
+    expect(openMenuHandlers("library/a.md")["data-opens"]).toBe("library/a.md");
+    expect(openMenuHandlers("talks/pitch.deck")["data-opens"]).toBe("talks/pitch.deck");
+    expect(openMenuHandlers({ view: "boards", path: "library/plan.canvas" })["data-opens"]).toBe("library/plan.canvas");
+    expect(openMenuHandlers("#paper")["data-opens"]).toBeUndefined();
+    expect(openMenuHandlers({ view: "slides" })["data-opens"]).toBeUndefined();
   });
 
   it("copies a link to the page", () => {
@@ -96,22 +110,25 @@ describe("the Open menu", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => void written.push(text) }, configurable: true });
     const row = surface("library/plan.canvas");
     fireEvent.contextMenu(row);
-    expect(screen.getByRole("menuitem", { name: /side peek/ })).toBeTruthy();
+    fireEvent.click(item("Open in"));
+    expect(item("Center peek")).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Copy link/ }));
     expect(written).toEqual(["[[library/plan.canvas]]"]);
     cleanup();
 
     const deck = surface("talks/pitch.deck");
     fireEvent.contextMenu(deck);
-    expect(screen.queryByRole("menuitem", { name: /peek/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: /to the right/ })).toBeTruthy();
+    fireEvent.click(item("Open in"));
+    expect(names(screen.getByRole("menu", { name: "Open in" }))).toEqual(["New tab", "Side stack"]);
+    // Beside is the pane to the right then.
+    fireEvent.click(item("Open beside"));
+    expect(state().layout.panes).toHaveLength(2);
   });
 
   it("offers no link and no peek for a place that is no page", () => {
     const row = surface({ view: "slides", path: "" });
     fireEvent.contextMenu(row);
-    expect(screen.queryByRole("menuitem", { name: /^Copy link/ })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: /peek/ })).toBeNull();
+    expect(names()).toEqual(["Open", "Open beside", "Open in new tab"]);
   });
 
   it("opens a tab on a middle click, without a menu", () => {
@@ -123,6 +140,8 @@ describe("the Open menu", () => {
 
   it("moves between items with the arrows and closes on Escape, keeping a dialog behind it open", async () => {
     const row = surface();
+    // The context-menu key opens it on its first item; a right-click leaves the focus on the menu itself.
+    fireEvent.keyDown(row, { key: "ContextMenu" });
     fireEvent.contextMenu(row);
     const items = screen.getAllByRole("menuitem");
     expect(document.activeElement).toBe(items[0]);
@@ -161,7 +180,7 @@ describe("the Open menu", () => {
       </>,
     );
     fireEvent.contextMenu(screen.getByTestId("x"));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Open to the right/ }));
+    way("To the right");
     expect(paneTabs(1)).toEqual(["library/b.md"]);
   });
 });

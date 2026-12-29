@@ -10,7 +10,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { DEFAULT_KEYS, lookupFor, resolveKeymap } from "../../shortcuts/keymap";
 import { copyLastAnswer } from "../copy";
-import { focusComposer } from "../keys";
+import { focusComposer } from "../focus";
 import { useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import { Conversation } from "./Conversation";
@@ -23,7 +23,7 @@ async function show() {
   await useWorkspace.getState().connect({ client: new MemoryVault({}) });
   await store().loadProviders();
   const id = store().start({ open: true });
-  render(<Conversation id={id} variant="dock" page={null} onClose={() => {}} />);
+  render(<Conversation id={id} variant="dock" page={null} />);
   return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement };
 }
 
@@ -56,11 +56,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("versions of an answer", () => {
-  it("keeps the replaced answer after Regenerate, and the switcher moves between them", async () => {
+  it("keeps the replaced answer after Try again, and the switcher moves between them", async () => {
     const { id, box } = await show();
     await ask(id, box, "One", 1, "First answer.");
     expect(screen.queryByRole("group", { name: "Versions of this answer" })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Regenerate" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     reply(id, 2, "Second answer.");
     const group = () => screen.getByRole("group", { name: "Versions of this answer" });
     expect(group().textContent).toContain("2 / 2");
@@ -73,18 +73,18 @@ describe("versions of an answer", () => {
     // The pressed end is reached: the focus moves to the other button of the new switcher.
     expect(document.activeElement).toBe(within(group()).getByRole("button", { name: "Next version" }));
     // An earlier version is for reading: it cannot be asked again.
-    expect(screen.queryByRole("button", { name: "Regenerate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit and resend" })).toBeNull();
 
     fireEvent.click(within(group()).getByRole("button", { name: "Next version" }));
     expect(screen.getByText("Second answer.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Regenerate" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("sends into the version the assistant remembers, not the one on screen", async () => {
     const { id, box } = await show();
     await ask(id, box, "One", 1, "First answer.");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Regenerate" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     reply(id, 2, "Second answer.");
     fireEvent.click(within(screen.getByRole("group", { name: "Versions of this answer" })).getByRole("button", { name: "Previous version" }));
     await send(box, "Next question");
@@ -120,7 +120,7 @@ describe("versions of an answer", () => {
   it("is kept with the thread when it is saved", async () => {
     const { id, box } = await show();
     await ask(id, box, "One", 1, "First answer.");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Regenerate" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     reply(id, 2, "Second answer.");
     await act(async () => void (await import("../store")).flushSaves());
     const saved = chat.uis.at(-1)!.ui as { forks?: { at: number; versions: unknown[] }[]; messages: { id: string }[] };
@@ -136,7 +136,8 @@ describe("copying", () => {
     await ask(id, box, "One", 1, "**Bold** and [[Hotel ideas]] with [a link](https://example.com).");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy" })));
     expect(clipboard.writeText).toHaveBeenLastCalledWith("Bold and Hotel ideas with a link.");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy as Markdown" })));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Copy as Markdown" })));
     expect(clipboard.writeText).toHaveBeenLastCalledWith("**Bold** and [[Hotel ideas]] with [a link](https://example.com).");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy question" })));
     expect(clipboard.writeText).toHaveBeenLastCalledWith("One");
@@ -160,7 +161,7 @@ describe("when asking again fails", () => {
     chat.rewind = async () => {
       throw new Error("backend gone");
     };
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Regenerate" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(toasts()).toContain("Could not take the answer back, so nothing was changed");
     expect(screen.getByText("First answer.")).toBeTruthy();
     expect(store().threads[id]!.forks).toBeUndefined();

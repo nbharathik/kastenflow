@@ -1,25 +1,39 @@
-// The typed way into slides-core in the browser. The generated glue in
-// ../pkg (built by scripts/build-wasm.mjs) is imported here and in references.ts, and nowhere else.
+// The typed way into slides-core in the browser.
 
-import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm } from "../pkg/slides_wasm.js";
+import type { InitInput, SlidesEngine } from "../pkg/slides_wasm.js";
 import { applyChanges } from "./changes.ts";
-import { SlidesError } from "./errors.ts";
+import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
-import type { Changes, Deck, Element, Measures, OpMap, OpName, Probe, Report, Theme } from "./generated/index.ts";
+import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, PartItems, Probe, Report, Slide, TalkChange, Theme } from "./generated/index.ts";
+import { glue, loadGlue } from "./glue.ts";
 import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
 let ready: Promise<void> | null = null;
+let loaded = false;
 
 /**
  * Loads the WebAssembly module once. In a browser, call it with no argument:
  * the bundler finds the .wasm file beside the glue code. Where there is no
  * fetch to it (tests, a worker with the bytes at hand), pass the bytes or a
- * compiled module.
+ * compiled module. A load that failed is not kept: the next call tries again.
  */
 export function loadSlides(source?: InitInput | Promise<InitInput>): Promise<void> {
-  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(() => undefined);
+  ready ??= loadGlue(source).then(
+    () => {
+      loaded = true;
+    },
+    (error: unknown) => {
+      ready = null;
+      throw error;
+    },
+  );
   return ready;
+}
+
+/** Whether the module is loaded, so that a page can draw a deck at once instead of waiting a turn for `loadSlides`. */
+export function slidesLoaded(): boolean {
+  return loaded;
 }
 
 /** What an operation does: what it returned, and what changed. */
@@ -36,25 +50,44 @@ export interface OpSpec {
   output: unknown;
 }
 
-export type Listener = (deck: Deck, changes: Changes) => void;
+/** `joined` says that the change is part of the last step of undo rather than one of its own (`applyIntoLast`). */
+export type Listener = (deck: Deck, changes: Changes, joined: boolean) => void;
+
+/** Another way to show what is on a slide, made of its own content: its name, a line on it, and the slide as it would be. */
+export interface SlideIdea {
+  look: Look;
+  label: string;
+  hint: string;
+  slide: Slide;
+}
 
 /** What a new deck is made of besides its title and theme. */
 export interface NewDeckOptions {
   /** The size of its slides in slide units (1/96 inch); 960 by 540 when left out. */
   size?: { w: number; h: number };
-  /** Start with the theme's example slides (a title, a section, a list, two columns, a picture beside words, a quote and a closing slide) instead of a title slide alone. */
+  /** Start with the example slides, a short talk that uses the theme's layouts, instead of a title slide alone. */
   examples?: boolean;
+  /** Start with the empty slides of a talk for this purpose (a name of `deckPurposes`) instead; `examples` is not read then. */
+  purpose?: string;
 }
 
 const randomSeed = (): number => Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
 
-function guard<T>(run: () => T): T {
-  try {
-    return run();
-  } catch (thrown) {
-    throw SlidesError.from(thrown);
+/** The deck just made, with the slides of a talk for `purpose` when there is one. */
+function startedFor(purpose: string | undefined, seed: number, raw: SlidesEngine): SlidesEngine {
+  if (purpose) {
+    try {
+      guard(() => raw.startFor(purpose, seed));
+    } catch (error) {
+      raw.free();
+      throw error;
+    }
   }
+  return raw;
 }
+
+/** The operations that put words on a slide, or make the box they are in. */
+const WRITES: ReadonlySet<OpName> = new Set<OpName>(["set_text", "set_rich_text", "add_elements", "set_layout"]);
 
 /**
  * A deck being edited. It keeps a plain copy of the deck up to date from the
@@ -64,6 +97,10 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
+  /** What was worked out about each part: a change makes a new object of the element it changes. */
+  private readonly parts = new WeakMap<Element, { theme: Theme; items: PartItems | null }>();
+  /** A slide on which writing makes steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
+  openSlide: string | null = null;
 
   private constructor(raw: SlidesEngine) {
     this.raw = raw;
@@ -72,22 +109,22 @@ export class DeckEngine {
 
   /** A new deck with a title slide, or with the theme's example slides and a page size of its own when `options` say so. Call `loadSlides` first. */
   static create(title: string, theme = "Light", seed = randomSeed(), options?: NewDeckOptions): DeckEngine {
-    if (!options) return new DeckEngine(guard(() => SlidesEngine.create(title, theme, seed)));
-    const given = { title, theme, width: options.size?.w, height: options.size?.h, examples: options.examples === true };
-    return new DeckEngine(guard(() => SlidesEngine.createWith(JSON.stringify(given), seed)));
+    if (!options) return new DeckEngine(guard(() => glue.SlidesEngine.create(title, theme, seed)));
+    const given = { title, theme, width: options.size?.w, height: options.size?.h, examples: options.examples === true && !options.purpose };
+    return new DeckEngine(startedFor(options.purpose, seed, guard(() => glue.SlidesEngine.createWith(JSON.stringify(given), seed))));
   }
 
   /** Opens the text of a `.deck` file. Call `loadSlides` first. */
   static open(text: string, seed = randomSeed()): DeckEngine {
-    return new DeckEngine(guard(() => SlidesEngine.open(text, seed)));
+    return new DeckEngine(guard(() => glue.SlidesEngine.open(text, seed)));
   }
 
   /**
    * A new deck from a template (the text of a `.deck` file whose look is the point): its theme and page size under a new id and
-   * `title`, with the template's slides when `examples`, or one title slide that says the title. Call `loadSlides` first.
+   * `title`, with the template's slides when `examples`, one title slide that says the title, or the empty slides of a talk for `purpose`. Call `loadSlides` first.
    */
-  static fromTemplate(template: string, title: string, examples = true, seed = randomSeed()): DeckEngine {
-    return new DeckEngine(guard(() => SlidesEngine.createFromTemplate(template, title, examples, seed)));
+  static fromTemplate(template: string, title: string, examples = true, seed = randomSeed(), purpose?: string): DeckEngine {
+    return new DeckEngine(startedFor(purpose, seed, guard(() => glue.SlidesEngine.createFromTemplate(template, title, examples && !purpose, seed))));
   }
 
   /**
@@ -108,6 +145,34 @@ export class DeckEngine {
     return this.current;
   }
 
+  /** The other looks the slide could have, best first, each with the slide as it would be. `rearrange_slide` gives it one. */
+  ideas(slide: string): SlideIdea[] {
+    return JSON.parse(guard(() => this.raw.ideas(slide))) as SlideIdea[];
+  }
+
+  /**
+   * The items of a ready-made part or a card grid, and where the next one would begin; null for anything else, and for a part whose items no
+   * longer stand evenly. Worked out once for an element as it is, in a theme, so a view may ask each time it draws.
+   */
+  partItems(slide: string, element: Element): PartItems | null {
+    if (element.type !== "group" && element.type !== "card-grid") return null;
+    const { theme } = this.current;
+    const known = this.parts.get(element);
+    if (known?.theme === theme) return known.items;
+    const items = JSON.parse(guard(() => this.raw.partItems(slide, element.id))) as PartItems | null;
+    this.parts.set(element, { theme, items });
+    return items;
+  }
+
+  /**
+   * What differs between the deck and the page its slides were made from, as the page reads now: slides older than their page, changed
+   * by hand since, sections with no slide yet and slides whose section is gone, each with the slide as the page would make it.
+   * `update_talk_slides` does what is picked. `page` is the page as the slides name it; the one the first of them names when left out.
+   */
+  talkChanges(markdown: string, title: string, sizes?: Readonly<Record<string, [number, number]>>, page?: string): TalkChange[] {
+    return JSON.parse(guard(() => this.raw.talkChanges(markdown, title, sizes ? JSON.stringify(sizes) : undefined, page))) as TalkChange[];
+  }
+
   /** The deck as a Markdown outline: a heading for each slide, its text, and its notes. */
   outline(): string {
     return guard(() => this.raw.outline());
@@ -124,13 +189,18 @@ export class DeckEngine {
     return () => this.listeners.delete(listener);
   }
 
-  private take(changes: Changes): void {
+  private take(changes: Changes, joined = false): void {
     this.current = applyChanges(this.current, changes);
-    for (const listener of this.listeners) listener(this.current, changes);
+    for (const listener of this.listeners) listener(this.current, changes, joined);
   }
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    // A step made of a batch holds the whole deck, so whatever comes next is covered by it. That copy takes time in a long deck, so only
+    // what writes words is done so, never a drag.
+    // Replacing words everywhere may write the first title too.
+    const writes = op === "replace_all" || (WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide);
+    if (this.openSlide !== null && writes) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;
@@ -142,8 +212,10 @@ export class DeckEngine {
    * it is a step of its own, as `apply` makes it.
    */
   applyIntoLast<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    const step = this.undoLabel;
     const applied = JSON.parse(guard(() => this.raw.applyIntoLast(op, JSON.stringify(input)))) as Applied<K>;
-    this.take(applied.changes);
+    // A step of its own has its own name, or is the first there is.
+    this.take(applied.changes, step !== undefined && step === this.undoLabel);
     return applied;
   }
 
@@ -155,6 +227,18 @@ export class DeckEngine {
       this.take(merged);
     }
     return applied;
+  }
+
+  /**
+   * The deck becomes what its file says now, after somebody else changed it: all of it, as one step of undo, with the steps before it kept.
+   * Throws a `SlidesError` and changes nothing if the text is not a deck.
+   */
+  takeIn(text: string): Changes {
+    const changes = JSON.parse(guard(() => this.raw.takeIn(text))) as Changes;
+    const { id } = JSON.parse(text) as Partial<Deck>;
+    if (id && id !== this.current.id) this.current = { ...this.current, id };
+    this.take(changes);
+    return changes;
   }
 
   undo(): Changes | null {
@@ -250,27 +334,27 @@ export class DeckEngine {
 
 /** Every operation, described. */
 export function operationSpecs(): OpSpec[] {
-  return JSON.parse(guard(() => specs())) as OpSpec[];
+  return JSON.parse(guard(() => glue.specs())) as OpSpec[];
 }
 
 /** The built-in themes' names. */
 export function builtInThemes(): string[] {
-  return JSON.parse(guard(() => themeNames())) as string[];
+  return JSON.parse(guard(() => glue.themeNames())) as string[];
 }
 
 /** The names of the layouts every built-in theme has; a layout that is not among them is one someone made. */
 export function builtInLayouts(): string[] {
-  return JSON.parse(guard(() => layoutNames())) as string[];
+  return JSON.parse(guard(() => glue.builtInLayouts())) as string[];
 }
 
 /** The page sizes offered by name (16:9, 16:10, 4:3, 1:1), in slide units: what `set_page_size` takes as a preset. */
 export function pageSizes(): { name: string; w: number; h: number }[] {
-  return JSON.parse(guard(() => sizes())) as { name: string; w: number; h: number }[];
+  return JSON.parse(guard(() => glue.pageSizes())) as { name: string; w: number; h: number }[];
 }
 
 /** The deck format version this build reads and writes. */
 export function supportedFormatVersion(): number {
-  return formatVersion();
+  return glue.formatVersion();
 }
 
 /**
@@ -281,7 +365,7 @@ export function supportedFormatVersion(): number {
  */
 export function readingOrder(boxes: readonly ({ x: number; y: number; w: number; h: number } | null)[]): number[] {
   const flat = boxes.map((box) => (box ? [box.x, box.y, box.w, box.h] : null));
-  return JSON.parse(guard(() => orderOf(JSON.stringify(flat)))) as number[];
+  return JSON.parse(guard(() => glue.readingOrder(JSON.stringify(flat)))) as number[];
 }
 
 /** What an expansion was made for, and what it came to. */
@@ -333,7 +417,7 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
     return same.group;
   }
   expanded += 1;
-  const text = guard(() => expandElement(JSON.stringify(theme), layout, JSON.stringify(element), numbering ? JSON.stringify(numbering) : undefined));
+  const text = guard(() => glue.expandElement(JSON.stringify(theme), layout, JSON.stringify(element), numbering ? JSON.stringify(numbering) : undefined));
   const group = text === undefined || text === null ? null : (JSON.parse(text) as Element);
   const made: Expansion = { theme, layout, group, version, order };
   expansions.set(element, made);
@@ -350,7 +434,12 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
  * it again costs next to nothing. The other languages still build theirs when a block first uses them.
  */
 export function warmUp(): void {
-  guard(() => warm());
+  guard(() => glue.warmUp());
+}
+
+/** A small part of `warmUp`, so that a page can do it in many idle moments instead of one long one. Answers whether there is more to do. */
+export function warmUpStep(): boolean {
+  return guard(() => glue.warmUpStep());
 }
 
 function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

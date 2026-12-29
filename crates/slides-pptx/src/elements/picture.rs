@@ -1,8 +1,8 @@
 //! Pictures: a `p:pic` whose box is the element's box and whose crop and mask
 //! are the element's. One that says it covers its box (the poster of a page or a
 //! video) is cut to the shape of the box, as it is on the slide, instead of being
-//! stretched to it. A picture that cannot be used is a grey box and a
-//! warning, never a failed export.
+//! stretched to it. A picture that cannot be used is a box that says what
+//! belongs there and a warning, never a failed export.
 
 use slides_core::{Adjust, Base, Crop, ImageEl, Mask, RawEl};
 
@@ -13,7 +13,9 @@ use super::Site;
 use super::common::{name_of, write_c_nv_pr, write_xfrm};
 use super::shape::corner;
 use crate::cx::Cx;
+use crate::film::{self, Living};
 use crate::media::Picture;
+use crate::photo;
 use crate::rels;
 use crate::style::{combined, write_effects, write_line};
 use crate::units::thousandths;
@@ -22,30 +24,9 @@ use crate::xml::Xml;
 /// The corner radius of a rounded mask when the style names none.
 const DEFAULT_MASK_RADIUS: f64 = 12.0;
 
-/// The most of a picture a crop may cut, so a crop that cuts everything still shows a sliver.
-const MOST_CUT: f64 = 0.99;
-
 /// The four cuts of a crop, as fractions of the whole picture that keep something showing.
 fn cuts(crop: &Crop) -> [f64; 4] {
-    let cut = |v: f64| {
-        if v.is_finite() {
-            v.clamp(0.0, MOST_CUT)
-        } else {
-            0.0
-        }
-    };
-    let [left, top, right, bottom] = [
-        cut(crop.left),
-        cut(crop.top),
-        cut(crop.right),
-        cut(crop.bottom),
-    ];
-    [
-        left,
-        top,
-        right.min(MOST_CUT - left),
-        bottom.min(MOST_CUT - top),
-    ]
+    photo::cuts(crop.left, crop.top, crop.right, crop.bottom)
 }
 
 /// What the picture shows of itself once cropped, as a width and a height in pixels.
@@ -99,7 +80,8 @@ fn write_touched_up(
     opacity: f64,
     touched: Option<&Adjust>,
 ) {
-    let embed = cx.rels.add(rels::IMAGE, &picture.raster.target());
+    let target = cx.target_of(&picture.raster);
+    let embed = cx.rels.add(rels::IMAGE, &target);
     x.open(tag);
     x.open("a:blip").attr("r:embed", &embed);
     if let Some(alpha) = combined(None, opacity) {
@@ -111,7 +93,8 @@ fn write_touched_up(
         adjust::write_effects(x, adjust);
     }
     if let Some(svg) = &picture.svg {
-        let id = cx.rels.add(rels::IMAGE, &svg.target());
+        let target = cx.target_of(svg);
+        let id = cx.rels.add(rels::IMAGE, &target);
         x.open("a:extLst");
         x.open("a:ext")
             .attr("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}");
@@ -146,9 +129,10 @@ fn write_pic(
     base: &Base,
     site: &Site,
     picture: &Picture,
-    crop: Option<&Crop>,
+    fit: Fit,
     mask: Option<&Mask>,
 ) {
+    let crop = fit.crop;
     let Site {
         id,
         frame,
@@ -166,7 +150,11 @@ fn write_pic(
 
     x.open("p:pic");
     x.open("p:nvPicPr");
-    write_c_nv_pr(x, cx, *id, &name, base);
+    if fit.living.is_some_and(Living::is_film) {
+        film::write_c_nv_pr(x, *id, &name, base.alt.as_deref());
+    } else {
+        write_c_nv_pr(x, cx, *id, &name, base);
+    }
     x.open("p:cNvPicPr");
     x.open("a:picLocks")
         .flag("noGrp", ph.is_some())
@@ -176,6 +164,9 @@ fn write_pic(
     x.open("p:nvPr");
     if let Some(ph) = ph {
         ph.write(x);
+    }
+    if let Some(living) = fit.living {
+        living.write(x);
     }
     x.close();
     x.close();
@@ -224,8 +215,60 @@ fn write_pic(
     x.close();
 }
 
-/// A grey box where a picture could not go.
-fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
+/// What a thing is called where it cannot be shown: its description, its name, or `else_`.
+fn said(base: &Base, else_: &str) -> String {
+    [base.alt.as_deref(), base.name.as_deref()]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|words| !words.is_empty())
+        .unwrap_or(else_)
+        .to_owned()
+}
+
+/// What a picture is called by its path: the name of the file, without its folders.
+fn file_of(path: &str) -> &str {
+    if math::is_formula(path) {
+        return "Formula";
+    }
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// What an object an import kept is, in a word for a person.
+fn kind_of(original: Option<&str>) -> &'static str {
+    match original.unwrap_or_default().trim_start_matches("pptx:") {
+        "chart" => "Chart",
+        "smartart" => "Diagram",
+        "table" => "Table",
+        "media" => "Film or sound",
+        "picture" => "Picture",
+        _ => "Object from another program",
+    }
+}
+
+/// The words of a box that stands in for something, in its middle.
+fn write_words(x: &mut Xml, cx: &mut Cx, words: &str) {
+    x.open("p:txBody");
+    x.open("a:bodyPr")
+        .attr("wrap", "square")
+        .attr("anchor", "ctr");
+    x.open("a:normAutofit").close();
+    x.close();
+    x.open("a:lstStyle").close();
+    x.open("a:p");
+    x.leaf("a:pPr", &[("algn", "ctr")]);
+    x.open("a:r");
+    x.open("a:rPr").attr("lang", "en-US").int("sz", 1200);
+    cx.color("text1").solid_fill(x, None);
+    x.close();
+    x.text_element("a:t", words);
+    x.close();
+    x.close();
+    x.close();
+}
+
+/// A box that says what belongs where a picture could not go.
+fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site, words: &str) {
     let Site {
         id, frame, opacity, ..
     } = site;
@@ -247,6 +290,7 @@ fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
     x.open("a:noFill").close();
     x.close();
     x.close();
+    write_words(x, cx, words);
     x.close();
 }
 
@@ -276,6 +320,8 @@ fn write_empty_slot(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
 struct Fit<'a> {
     crop: Option<&'a Crop>,
     covers: bool,
+    /// What it still has of the animation it was made from.
+    living: Option<&'a Living>,
 }
 
 fn place(
@@ -292,6 +338,22 @@ fn place(
             if let Some(caution) = &picture.caution {
                 cx.warn(caution.clone());
             }
+            // A film is cropped as its picture is, so there the crop stays one.
+            let cropped = fit
+                .crop
+                .filter(|_| cx.shared.cut_cropped && !fit.living.is_some_and(Living::is_film))
+                .map(cuts)
+                .filter(|cuts| cuts.iter().any(|cut| *cut > 0.0));
+            if let Some(cuts) = cropped {
+                if let Some(rest) = cx.cut_picture(path, cuts) {
+                    let fit = Fit { crop: None, ..fit };
+                    write_pic(x, cx, base, site, &rest, fit, mask);
+                    return;
+                }
+                cx.warn(format!(
+                    "the part of `{path}` that was cropped away is still in the file: the picture moves or cannot be read"
+                ));
+            }
             // The size of a picture is only known here, so the cuts that make it fill its box are worked out now.
             let [left, top, right, bottom] = cover(&picture, site.frame.rect.w, site.frame.rect.h);
             let made = Crop {
@@ -302,7 +364,7 @@ fn place(
                 extra: slides_core::Extra::new(),
             };
             let crop = fit.crop.or_else(|| fit.covers.then_some(&made));
-            write_pic(x, cx, base, site, &picture, crop, mask);
+            write_pic(x, cx, base, site, &picture, Fit { crop, ..fit }, mask);
         }
         Err(reason) => {
             // The picture of a formula comes from the host; without it, the formula's source is the next best thing.
@@ -315,8 +377,10 @@ fn place(
                     math::write_source(x, cx, base, site, latex);
                 }
                 _ => {
-                    cx.warn(format!("{reason}; a grey box is in its place"));
-                    write_stand_in(x, cx, base, site);
+                    cx.warn(format!(
+                        "{reason}; a grey box with its name is in its place"
+                    ));
+                    write_stand_in(x, cx, base, site, &said(base, file_of(path)));
                 }
             }
         }
@@ -335,21 +399,28 @@ pub fn write_image(x: &mut Xml, cx: &mut Cx, el: &ImageEl, site: &Site) {
         }
         return;
     }
+    let path = el.src.trim();
+    // A picture that cannot be shown has no film to play in its place.
+    let living = cx
+        .picture(path)
+        .is_ok()
+        .then(|| film::prepare(cx, el, site.id));
     place(
         x,
         cx,
         &el.base,
         site,
-        el.src.trim(),
+        path,
         Fit {
             crop: el.crop.as_ref(),
             covers: el.covers(),
+            living: living.as_ref(),
         },
         el.mask.as_ref(),
     );
 }
 
-/// What an import could not understand: its preview picture, or nothing.
+/// What an import could not understand: its preview picture, or a box that says what it was.
 pub fn write_raw(x: &mut Xml, cx: &mut Cx, el: &RawEl, site: &Site) {
     match el
         .preview
@@ -366,10 +437,15 @@ pub fn write_raw(x: &mut Xml, cx: &mut Cx, el: &RawEl, site: &Site) {
             Fit::default(),
             None,
         ),
-        None => cx.warn(format!(
-            "content the import kept as `{}` has no picture to show, so it was left out",
-            el.original.as_deref().unwrap_or("raw")
-        )),
+        None => {
+            let kind = kind_of(el.original.as_deref());
+            cx.warn(format!(
+                "content the import kept as `{}` has no picture to show, so a box with its name is in its place",
+                el.original.as_deref().unwrap_or("raw")
+            ));
+            let site = Site { ph: None, ..*site };
+            write_stand_in(x, cx, &el.base, &site, &said(&el.base, kind));
+        }
     }
 }
 

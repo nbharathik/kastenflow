@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Sorting by swapping</title>
+<desc>Seven bars are put in order of height. Neighbours are compared, and swapped when the left one is taller, until all of them stand in order.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Sorting by swapping",
+  "description": "Seven bars are put in order of height. Neighbours are compared, and swapped when the left one is taller, until all of them stand in order.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Seven numbers",
+      "at": 0,
+      "seconds": 1.18
+    },
+    {
+      "name": "The largest goes to the end",
+      "at": 1.18,
+      "seconds": 4.1
+    },
+    {
+      "name": "Then the next: round 2",
+      "at": 5.28,
+      "seconds": 3.05
+    },
+    {
+      "name": "Then the next: round 3",
+      "at": 8.33,
+      "seconds": 2.35
+    },
+    {
+      "name": "Then the next: round 4",
+      "at": 10.68,
+      "seconds": 1.65
+    },
+    {
+      "name": "Then the next: round 5",
+      "at": 12.33,
+      "seconds": 1.3
+    },
+    {
+      "name": "Then the next: round 6",
+      "at": 13.63,
+      "seconds": 1
+    }
+  ],
+  "still": {
+    "of": "275a1db80c332f56",
+    "step": 6,
+    "time": 1
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Bubble sort: compare neighbours, swap if needed");
+const numbers = [5, 2, 7, 3, 6, 1, 4];
+const width = 70, gap = 20, base = 440;
+const placeOf = (i) => 480 + (i - (numbers.length - 1) / 2) * (width + gap);
+let row = numbers.map((n, i) => rect({ w: width, h: n * 42, x: placeOf(i), bottom: base, color: "accent", label: n }));
+
+step("Seven numbers");
+play(stagger(row.map(growUp), 0.08));
+
+for (let end = row.length - 1; end > 0; end--) {
+  step(end === row.length - 1 ? "The largest goes to the end" : `Then the next: round ${row.length - end}`, { next: end < row.length - 2 ? "auto" : undefined });
+  let swapped = false;
+  for (let i = 0; i < end; i++) {
+    const [a, b] = [row[i], row[i + 1]];
+    play(a.to({ color: "accent2" }), b.to({ color: "accent2" }), { seconds: 0.2 });
+    if (numbers[i] > numbers[i + 1]) {
+      play(a.to({ x: placeOf(i + 1) }), b.to({ x: placeOf(i) }), { seconds: 0.35 });
+      [row[i], row[i + 1]] = [b, a];
+      [numbers[i], numbers[i + 1]] = [numbers[i + 1], numbers[i]];
+      swapped = true;
+    }
+    play(row[i].to({ color: "accent" }), row[i + 1].to({ color: "accent" }), { seconds: 0.15 });
+  }
+  play(row[end].to({ color: "good" }), { seconds: 0.25 });
+  if (!swapped) break;
+}
+play(...row.map((bar) => bar.to({ color: "good" })), { seconds: 0.4 });
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="822.78" x="-411.39" y="12.07">Bubble sort: compare neighbours, swap if needed</tspan></text></g><g transform="translate(570 335)"><path d="M-27 -105H27A8 8 0 0 1 35 -97V97A8 8 0 0 1 27 105H-27A8 8 0 0 1 -35 97V-97A8 8 0 0 1 -27 -105Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="12.15" x="-6.07" y="7.1">5</tspan></text></g><g transform="translate(300 398)"><path d="M-27 -42H27A8 8 0 0 1 35 -34V34A8 8 0 0 1 27 42H-27A8 8 0 0 1 -35 34V-34A8 8 0 0 1 -27 -42Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="12.39" x="-6.2" y="7.1">2</tspan></text></g><g transform="translate(750 293)"><path d="M-27 -147H27A8 8 0 0 1 35 -139V139A8 8 0 0 1 27 147H-27A8 8 0 0 1 -35 139V-139A8 8 0 0 1 -27 -147Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="11.47" x="-5.74" y="7.1">7</tspan></text></g><g transform="translate(390 377)"><path d="M-27 -63H27A8 8 0 0 1 35 -55V55A8 8 0 0 1 27 63H-27A8 8 0 0 1 -35 55V-55A8 8 0 0 1 -27 -63Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="12.63" x="-6.31" y="7.1">3</tspan></text></g><g transform="translate(660 314)"><path d="M-27 -126H27A8 8 0 0 1 35 -118V118A8 8 0 0 1 27 126H-27A8 8 0 0 1 -35 118V-118A8 8 0 0 1 -27 -126Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="12.7" x="-6.35" y="7.1">6</tspan></text></g><g transform="translate(210 419)"><path d="M-27 -21H27A8 8 0 0 1 35 -13V13A8 8 0 0 1 27 21H-27A8 8 0 0 1 -35 13V-13A8 8 0 0 1 -27 -21Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="8.38" x="-4.19" y="7.1">1</tspan></text></g><g transform="translate(480 356)"><path d="M-27 -84H27A8 8 0 0 1 35 -76V76A8 8 0 0 1 27 84H-27A8 8 0 0 1 -35 76V-76A8 8 0 0 1 -27 -84Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.22" x="-6.61" y="7.1">4</tspan></text></g>
+</svg>

@@ -5,13 +5,12 @@ use serde_json::{Map, Value};
 
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::frontmatter::{join, set_key_raw, split, still_readable, yaml_list};
 use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, NewNote};
 use crate::rollback::Rollback;
-use crate::slug::slugify;
 use crate::tags::TagSchema;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -45,7 +44,7 @@ pub(crate) fn new_props(
     let from_template = match &new.template {
         Some(name) => {
             vault
-                .read(&format!("templates/{}.md", slugify(name)))?
+                .read(&crate::ops::template_file(vault, name))?
                 .meta
                 .tags
         }
@@ -96,7 +95,12 @@ pub(crate) fn finished_text(
 /// `ops::create_note`, noting in `done` how to take the note back: a new
 /// note is removed, and a journal day that was already there (it is written
 /// into, not made) gets its own bytes back.
-fn make_noted(vault: &Vault, new: &NewNote, now: Instant, done: &mut Rollback) -> Result<NoteFile> {
+pub(super) fn make_noted(
+    vault: &Vault,
+    new: &NewNote,
+    now: Instant,
+    done: &mut Rollback,
+) -> Result<NoteFile> {
     let there = match ops::plan_note(vault, new, now, &std::collections::HashSet::new(), None) {
         Ok(ops::NotePlan::Existing(path)) => vault.path_of(&path).ok().zip(vault.read(&path).ok()),
         _ => None,
@@ -115,7 +119,7 @@ fn make_noted(vault: &Vault, new: &NewNote, now: Instant, done: &mut Rollback) -
 
 impl Kasten {
     pub fn create(&self, actor: &Actor, new: &NewNote, now: Instant) -> Result<NoteFile> {
-        self.apply(actor, "create_note", false, now.millis, |vault| {
+        let note = self.apply(actor, "create_note", false, now.millis, |vault| {
             let mut done = Rollback::default();
             let finished = (|| -> Result<Change<NoteFile>> {
                 let note = make_noted(vault, new, now, &mut done)?;
@@ -137,7 +141,8 @@ impl Kasten {
                 done.put_back();
             }
             finished
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Creates a note with a body and extra tags in one commit; `verb`
@@ -245,17 +250,11 @@ impl Kasten {
         project: Option<&str>,
         now: Instant,
     ) -> Result<NoteFile> {
-        if let Some(project) = project {
-            let folder = self.vault.root().join("projects").join(project);
-            if project.is_empty() || slugify(project) != project || !folder.is_dir() {
-                return Err(Error::Invalid(format!("No project called {project}")));
-            }
-        }
         let (title, body) = crate::capture::split(markdown);
         let new = NewNote {
             kind: crate::ops::Kind::Card,
             title: crate::sources::one_line(&title).replace(['[', ']', '|'], ""),
-            date: now.rfc3339()[..10].to_owned(),
+            date: now.day(),
             project: project.map(str::to_owned),
             parent: None,
             template: None,

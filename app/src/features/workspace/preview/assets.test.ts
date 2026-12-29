@@ -40,8 +40,14 @@ describe("preview assets", () => {
     const made: Blob[] = [];
     vi.stubGlobal("URL", Object.assign(Object.create(URL), { createObjectURL: (blob: Blob) => (made.push(blob), `blob:kept-${made.length}`) }));
     const vault = new MemoryVault({});
-    const path = await vault.saveAsset("Route.svg", bytes("<svg/>"));
+    const path = await vault.saveAsset("Route.png", PNG);
     expect(fileUrl(path)).toBe("blob:kept-1");
-    expect(made[0]!.type).toBe("image/svg+xml");
+    expect(made[0]!.type).toBe("image/png");
+  });
+
+  it("gives a drawing an address that belongs to no page, also after a change", async () => {
+    const vault = new MemoryVault({});
+    const path = await vault.saveAsset("Route.svg", bytes("<svg>Küste</svg>"));
+    expect(fileUrl(path)).toBe(`data:image/svg+xml;base64,${Buffer.from("<svg>Küste</svg>").toString("base64")}`);
   });
 });

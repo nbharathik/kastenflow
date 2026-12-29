@@ -2,7 +2,8 @@
 //! project, and around the day its weekday, ISO week, month and year, and
 //! the time. The app passes the person's own day and time as
 //! `2026-09-28T14:05`; with the day alone (the CLI, an agent), the time is
-//! the current one in UTC, and says so, since the core keeps no time zones.
+//! the current one on this computer's clock, or in UTC, and says so, when
+//! nobody told the core its zone.
 
 use crate::time::Instant;
 
@@ -113,7 +114,13 @@ pub(crate) fn fill(
     now: Instant,
 ) -> String {
     let (day, time) = day_and_time(stamp).unwrap_or((stamp, None));
-    let time = time.map_or_else(|| format!("{} UTC", &now.rfc3339()[11..16]), str::to_owned);
+    let time = time.map_or_else(
+        || {
+            now.clock()
+                .unwrap_or_else(|| format!("{} UTC", &now.rfc3339()[11..16]))
+        },
+        str::to_owned,
+    );
     let mut text = template
         .replace("{{date}}", day)
         .replace("{{project}}", project)

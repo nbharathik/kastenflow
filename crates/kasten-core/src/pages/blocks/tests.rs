@@ -1,4 +1,5 @@
 use super::*;
+use crate::pages::steps::BlockRef;
 
 fn summary(body: &str) -> Vec<(String, Kind, usize)> {
     Page::parse(body)
@@ -70,4 +71,31 @@ fn a_step_finds_a_block_only_while_its_hash_matches() {
             .to_string()
             .contains("no block")
     );
+}
+
+#[test]
+fn a_step_never_lands_on_another_block_with_the_same_words() {
+    let read =
+        Page::parse("## Monday\n\nTo be decided.\n\n## Tuesday\n\nTo be decided.\n\nOnce.\n");
+    let named = |n: usize| BlockRef {
+        block: read.blocks[n].id.clone(),
+        hash: read.blocks[n].hash.clone(),
+    };
+    let (monday, tuesday, once) = (named(1), named(3), named(4));
+    assert_ne!(monday.hash, tuesday.hash);
+    assert_eq!(read.find(&monday).unwrap().id, "b2");
+    // The person wrote under Monday: only Tuesday still has the words, and Monday's step is refused.
+    let now = Page::parse("## Monday\n\nDentist.\n\n## Tuesday\n\nTo be decided.\n\nOnce.\n");
+    let refused = now.find(&monday).unwrap_err().to_string();
+    assert!(refused.contains("Dentist."), "{refused}");
+    assert_eq!(now.find(&tuesday).unwrap().id, "b4");
+    // One more above: the id says Monday's block now, and it is not Tuesday's.
+    let now = Page::parse(
+        "## Sunday\n\nTo be decided.\n\n## Monday\n\nTo be decided.\n\n## Tuesday\n\nTo be decided.\n\nOnce.\n",
+    );
+    assert!(now.find(&tuesday).is_err());
+    assert_eq!(now.find(&once).unwrap().id, "b7");
+    // Words that stood once and stand twice now are not the ones that were read for certain.
+    let now = Page::parse("Once.\n\nx\n\ny\n\nz\n\nOnce.\n");
+    assert!(now.find(&once).is_err());
 }

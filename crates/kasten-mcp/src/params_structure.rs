@@ -48,10 +48,11 @@ pub struct SaveProjectSetupArgs {
     /// The setup's name, short, on one line.
     pub name: String,
     /// Its file name (letters, digits, dashes); made from the name if left
-    /// out; a taken one gets a number.
+    /// out.
     pub slug: Option<String>,
     /// The starting pages, each by title or vault path; left out: the pages
-    /// directly under the project's pages folder.
+    /// directly under the project's pages folder. A whiteboard, deck or
+    /// diagram is kept only when its vault path is here too.
     pub pages: Option<Vec<String>>,
 }
 
@@ -62,10 +63,11 @@ pub struct SetProjectStateArgs {
     /// The project: its title, its folder name under projects/, or the path of
     /// its page.
     pub project: String,
-    /// What to change, an object with any of: `status` (Active, Paused or
+    /// An object with any of: `status` (Active, Paused or
     /// Done), `health` (On track, At risk or Blocked), `nextAction` (a task
     /// note's id, title or path), `reviewed` and `reviewAfter` (days written
-    /// YYYY-MM-DD). A key left out stays as it is; null takes it away.
+    /// YYYY-MM-DD), `pausedUntil` (a day), `pausedFor` (why). Null takes a
+    /// key away. Or `standing` alone: `{state: On track, At risk or Stuck, text}`.
     pub change: Value,
 }
 
@@ -75,7 +77,7 @@ pub struct SetProjectStateArgs {
 pub struct SetViewOrderArgs {
     /// The tag, with or without the #. It must have a schema with that view.
     pub tag: String,
-    /// The view's name as `query_tag` lists it (`Table`, say).
+    /// The view's name as `query_tag` lists it.
     pub view: String,
     /// The rows first to last, each by id, title or vault path. Rows left out
     /// follow at the end; an empty list takes the order away. Used only while
@@ -86,12 +88,20 @@ pub struct SetViewOrderArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
-pub struct SetTagViewsArgs {
-    /// The tag, with or without the #. It must have a schema already.
+pub struct RenameTagArgs {
+    /// The tag as it is now, with or without the #.
     pub tag: String,
-    /// The views, in order, each `{"name": "Pipeline", "type": "kanban", …}`
-    /// with its type's settings (group_by, date, sort, …). They replace the
-    /// views it showed; one left out is taken off, which waits for review. An
-    /// unknown type is refused, naming the types there are.
+    /// The name it gets: letters, digits, dashes, underscores and slashes. A
+    /// tag there is already makes the two one.
+    pub to: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct SetTagViewsArgs {
+    pub tag: String,
+    /// In order, each `{"name": "Pipeline", "type": "kanban", …}` with its
+    /// type's settings. They replace the views it had.
     pub views: Vec<Value>,
 }

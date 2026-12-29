@@ -117,12 +117,7 @@ fn refuses_bad_titles_and_projects() {
         let why = invalid(board::create_board(&t.vault, "Map", Some(project)));
         assert_eq!(why, format!("No project called {project}"));
     }
-    for project in [
-        "Note-taking Study",
-        "../photo-organiser",
-        "",
-        "photo-organiser/boards",
-    ] {
+    for project in ["../photo-organiser", "", "photo-organiser/boards"] {
         invalid(board::create_board(&t.vault, "Map", Some(project)));
     }
     for title in ["", "   ", "a [b]", "a|b", "two\nlines"] {
@@ -130,6 +125,9 @@ fn refuses_bad_titles_and_projects() {
     }
     let boards = t.vault.files(".canvas").unwrap();
     assert_eq!(boards.len(), 1, "nothing written");
+    // A project's name finds its folder, as it does for a page.
+    let board = board::create_board(&t.vault, "Map", Some("Note-taking Study")).unwrap();
+    assert_eq!(board, "projects/note-taking-study/boards/map.canvas");
 }
 
 #[test]

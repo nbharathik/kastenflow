@@ -6,10 +6,11 @@
 import { memo, type CSSProperties, type DragEvent } from "react";
 
 import { dayFrom } from "../../lib/dates";
+import { showOpenMenu } from "../../shell/open-menu";
 import type { Swatch } from "../panel/properties/schemas";
 import { iconOf, titleOf } from "../workspace/names";
 import { toneStyle, useCalendarActions } from "./actions";
-import { noAutoScroll, onRangeKey, rangeTitle } from "./Chip";
+import { noAutoScroll, onRangeKey } from "./Chip";
 import type { Bar } from "./lanes";
 import { briefRange, chipTone, isDone, rangeLabel } from "./layout";
 import { rangeId, type DateRange } from "./ranges";
@@ -28,7 +29,7 @@ interface LayerProps {
 export function BarLayer({ bars, week, colors, dragging }: LayerProps) {
   if (!bars.length) return null;
   return (
-    <div className="kasten-cal-bars">
+    <div role="gridcell" aria-label="Over several days" className="kasten-cal-bars">
       {bars.map((bar) => {
         const id = rangeId(bar.range);
         return (
@@ -79,13 +80,19 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
   return (
     <div
       role="button"
-      tabIndex={0}
+      tabIndex={-1}
       draggable
       data-chip={rangeId(range)}
+      data-from={week[from]}
+      data-to={week[to]}
+      // One that goes on in another week has a part in each: those take their places at once.
+      data-flip={starts && ends ? rangeId(range) : undefined}
       aria-label={`${title}, ${rangeLabel(range.start, range.end, today)}`}
-      title={rangeTitle(range)}
+      title={title}
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}
       style={style}
+      data-opens={range.path}
+      onContextMenu={(event) => showOpenMenu(event, range.path)}
       onClick={(event) => actions.open(range.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(range.path, "tab")}
@@ -105,7 +112,6 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
           className="kasten-cal-bar-end"
           draggable
           aria-hidden="true"
-          title="Drag to change the last day"
           onClick={(event) => event.stopPropagation()}
           onDragStart={(event) => {
             // The handle's drag is its own, and shows the whole bar.

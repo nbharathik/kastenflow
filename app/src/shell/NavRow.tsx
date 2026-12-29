@@ -1,76 +1,47 @@
-// A view's row in the sidebar, and the menu on its right-click. A plain
-// click goes there; Ctrl, Shift, Alt and the middle button open it in a tab,
-// the stack or beside it, as they do everywhere.
+// Opening a view from the sidebar, whether it is the one open, and the menu on
+// its right-click.
 
 import { useState, type MouseEvent, type ReactNode } from "react";
 
+import { editorKeys } from "../features/shortcuts/editor-keys";
+import { journalOf } from "../features/journal/day-path";
 import { goToSlides } from "../features/slides/return-to-slides";
-import { howFrom, useWorkspace, type OpenHow } from "../features/workspace/store";
+import { useWorkspace, type OpenHow } from "../features/workspace/store";
+import { openSettingsAt } from "../features/workspace/views/settings/jump";
 import { Icon } from "../ui/Icon";
 import { placeOfNav, showsNav, type NavItem } from "./nav";
 import type { NavPins } from "./nav-pins";
-import { openItems } from "./open-menu";
+import { openEntries } from "./open-menu";
 import { PointMenu } from "./PointMenu";
 
-export const ROW = "group/row flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-13 transition-colors";
-export const ACTIVE_ROW = "bg-selected font-medium text-ink [&>svg]:text-ink";
-export const IDLE_ROW = "text-ink/85 hover:bg-hover [&>svg]:text-muted";
-
-/** Whether `id` is the view in the focused tab; a page in the journal folder is the journal. */
+/** Whether `id` is the view in the focused tab; a page in the journal folder is the journal, and a project's journal is the project. */
 export function useActive(id: string): boolean {
-  return useWorkspace((s) => {
-    if (id === "journal") return s.place.view === "journal" || (s.place.view === "page" && Boolean(s.place.path?.startsWith("journal/")));
-    return showsNav(s.place, id);
+  return useWorkspace(({ place }) => {
+    if (id === "journal") return place.view === "journal" ? journalOf(place.path) === null : place.view === "page" && Boolean(place.path?.startsWith("journal/"));
+    return showsNav(place, id);
   });
 }
 
 /** Opens a view the way asked. */
 export function openView(id: string, how: OpenHow = "here"): void {
-  // With a deck open in a tab, Slides brings that tab forward rather than replacing it with the list of decks.
+  // From inside a deck, the page of all decks takes a tab of its own.
   if (id === "slides") return goToSlides(how);
+  // Settings is a window over the app, so there is no tab or pane to open it in.
+  if (id === "settings") return openSettingsAt();
   useWorkspace.getState().go(placeOfNav(id), how);
 }
 
-interface RowProps {
-  item: NavItem;
-  /** A count shown at the end. */
-  badge?: number;
-  onMenu: (event: MouseEvent, item: NavItem) => void;
-  /** Extra controls at the row's end. */
-  trailing?: ReactNode;
-  /** The button is the row (no wrapper), as in the sidebar's top. */
-  className?: string;
-}
+type At = { x: number; y: number };
 
-/** The view's button: icon, label and count. */
-export function NavButton({ item, badge, onMenu, className = "" }: RowProps) {
-  const active = useActive(item.id);
-  return (
-    <button
-      type="button"
-      onClick={(event) => openView(item.id, howFrom(event))}
-      onAuxClick={(event) => {
-        if (event.button !== 1) return;
-        event.preventDefault();
-        openView(item.id, "tab");
-      }}
-      onContextMenu={(event) => onMenu(event, item)}
-      aria-current={active ? "page" : undefined}
-      data-nav-main=""
-      className={`${ROW} ${active ? ACTIVE_ROW : IDLE_ROW} ${className}`}
-    >
-      <Icon name={item.icon} className="size-[17px]" />
-      <span className="flex-1 truncate">{item.label}</span>
-      {badge ? <span className="min-w-5 rounded bg-well px-1.5 text-center text-11 font-medium leading-[18px] text-muted">{badge}</span> : null}
-    </button>
-  );
-}
+/** What stands first in the sidebar, always. */
+export const HOME = { id: "home", label: "Home", icon: "home" } as const;
+export type ViewItem = Pick<NavItem, "id" | "label" | "icon"> | typeof HOME;
 
-/** The menu a view's row shows on right-click: the Open menu's ways to open
- * it, then pin or unpin and moving it among the pinned. `menu` is to be
- * drawn once, anywhere in the component that uses the hook. */
-export function useNavMenu(pins: NavPins): { onMenu: RowProps["onMenu"]; menu: ReactNode } {
-  const [at, setAt] = useState<{ x: number; y: number; item: NavItem } | null>(null);
+/** The menu a view shows on right-click: the Open menu's ways to open it,
+ * then pin or unpin and moving it among the pinned; Home stays where it is and has the ways alone. `menu` is to be drawn
+ * once, anywhere in the component that uses the hook. */
+export function useNavMenu(pins: NavPins): { onMenu(event: MouseEvent, item: ViewItem): void; openMenu(at: At, item: ViewItem): void; menu: ReactNode } {
+  const [at, setAt] = useState<(At & { item: ViewItem }) | null>(null);
   const close = () => setAt(null);
   let menu: ReactNode = null;
   if (at) {
@@ -84,13 +55,12 @@ export function useNavMenu(pins: NavPins): { onMenu: RowProps["onMenu"]; menu: R
         label={`${at.item.label} options`}
         onClose={close}
         items={[
-          ...openItems(placeOfNav(id)),
-          "divider",
-          pinned
+          ...openEntries(placeOfNav(id)),
+          ...(id === "home" ? [] : ["divider" as const, pinned
             ? { label: "Unpin from the sidebar", icon: <Icon name="pin-off" className="size-4" />, onSelect: () => pins.unpin(id) }
-            : { label: "Pin to the sidebar", icon: <Icon name="pin" className="size-4" />, onSelect: () => pins.pin(id) },
-          ...(pinned && index > 0 ? [{ label: "Move up", icon: <Icon name="chevron-up" className="size-4" />, onSelect: () => pins.move(id, -1) }] : []),
-          ...(pinned && index < pins.pinned.length - 1 ? [{ label: "Move down", icon: <Icon name="chevron-down" className="size-4" />, onSelect: () => pins.move(id, 1) }] : []),
+            : { label: "Pin to the sidebar", icon: <Icon name="pin" className="size-4" />, onSelect: () => pins.pin(id) }]),
+          ...(pinned && index > 0 ? [{ label: "Move up", icon: <Icon name="chevron-up" className="size-4" />, hint: editorKeys("Alt+↑"), onSelect: () => pins.move(id, -1) }] : []),
+          ...(pinned && index < pins.pinned.length - 1 ? [{ label: "Move down", icon: <Icon name="chevron-down" className="size-4" />, hint: editorKeys("Alt+↓"), onSelect: () => pins.move(id, 1) }] : []),
         ]}
       />
     );
@@ -100,6 +70,7 @@ export function useNavMenu(pins: NavPins): { onMenu: RowProps["onMenu"]; menu: R
       event.preventDefault();
       setAt({ x: event.clientX, y: event.clientY, item });
     },
+    openMenu: (point, item) => setAt({ ...point, item }),
     menu,
   };
 }

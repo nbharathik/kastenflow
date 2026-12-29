@@ -48,22 +48,24 @@ describe("the window state a host keeps", () => {
     const first = new EditorSession((await import("@kasten-slides/wasm")).DeckEngine.open(text), new MemoryHost());
     const ui = new EditorUi();
     const second = first.deck.slides[1]!.id;
-    ui.openPanel("steps");
     ui.openDock("ai");
     ui.setView("outline");
     first.goTo(second);
     ui.remember({ filmstripWidth: 260, filmstripScroll: 48 });
     const snapshot = snapshotOf(first, ui);
-    expect(snapshot).toMatchObject({ panel: "steps", dock: "ai", view: "outline", slideId: second, filmstripWidth: 260, filmstripScroll: 48, filmstripOpen: true });
+    expect(snapshot).toMatchObject({ panel: null, dock: "ai", view: "outline", slideId: second, filmstripWidth: 260, filmstripScroll: 48, filmstripOpen: true });
 
     const again = new EditorSession((await import("@kasten-slides/wasm")).DeckEngine.open(text), new MemoryHost());
     const fresh = new EditorUi();
     applySnapshot(again, fresh, JSON.parse(JSON.stringify(snapshot)));
-    expect(fresh.state.panel).toBe("steps");
+    expect(fresh.state.panel).toBeNull();
     expect(fresh.state.dock).toBe("ai");
     expect(fresh.state.view).toBe("outline");
     expect(again.state.slideId).toBe(second);
     expect(fresh.memory).toEqual({ filmstripWidth: 260, filmstripScroll: 48 });
+    // Kept when the two could still stand side by side: one of them does.
+    applySnapshot(again, fresh, { panel: "steps", dock: "ai" });
+    expect(fresh.state).toMatchObject({ panel: null, dock: "ai" });
   });
 
   it("restores the picked slides and the selected elements, and skips what the deck no longer has", async () => {
@@ -152,7 +154,8 @@ describe("the window state a host keeps", () => {
     );
     await waitFor(() => expect(again).not.toBeNull());
     expect(again!.state.slideId).toBe(third);
-    expect(screen.getByRole("tabpanel")).toBeTruthy();
+    // The session is told of a moment before the editor is drawn on it.
+    expect(await screen.findByRole("tabpanel")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Assistant" }).getAttribute("aria-pressed")).toBe("true");
   });
 

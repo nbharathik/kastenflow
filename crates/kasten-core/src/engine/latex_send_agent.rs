@@ -75,7 +75,7 @@ fn too_big(len: usize) -> Error {
 impl Kasten {
     /// The Markdown of a page or of one of its sections, and the page's title.
     fn send_source(&self, page: &str, section: Option<&str>) -> Result<(Source, String)> {
-        if !page.trim().ends_with(".md") {
+        if !crate::note_name::is_note(page.trim()) {
             return Err(invalid(format!(
                 "“{}” is not a page: name a note by its path, such as projects/trip/plan.md",
                 page.trim()

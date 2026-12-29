@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use super::tests::slices;
 use super::*;
 use crate::composites::expand as expand_element;
 
@@ -18,7 +19,7 @@ fn chart(more: Value) -> ChartEl {
 }
 
 fn parts_of(el: ChartEl) -> Vec<Element> {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     expand_element(&theme, "blank", &Element::Chart(el)).unwrap_or_default()
 }
 
@@ -210,18 +211,17 @@ fn stacked_areas_are_solid_and_the_highest_is_drawn_first() {
 }
 
 #[test]
-fn a_doughnut_is_pieces_of_a_ring_a_slice_in_a_colour_with_the_categories_at_its_side() {
+fn a_doughnut_is_a_piece_of_a_ring_a_slice_with_the_categories_at_its_side() {
     let parts = parts_of(chart(json!({
         "kind": "pie", "categories": ["Rent", "Food", "Fun"],
         "series": [{ "name": "Budget", "values": [50, 30, 20] }],
         "spec": { "mark": "arc", "innerRadius": 0.5 }
     })));
-    assert!(shapes(&parts, "triangle").is_empty());
-    let pieces = shapes(&parts, "rect");
-    // 180, 108 and 72 degrees in pieces of 2 degrees.
-    let by = |c: &str| pieces.iter().filter(|p| fill_of(p) == c).count();
-    assert_eq!((by("accent1"), by("accent2"), by("accent3")), (90, 54, 36));
-    assert!(pieces.iter().all(|p| p.base().rotation.is_some()));
+    let found = slices(&parts);
+    let colours: Vec<&str> = found.iter().map(|(color, _)| *color).collect();
+    assert_eq!(colours, ["accent1", "accent2", "accent3"]);
+    // Half of the radius is left empty, so each piece is as thick as the other half: a quarter of the width.
+    assert!(found.iter().all(|(_, adjust)| adjust[2] == 25_000));
     let words = texts(&parts);
     assert!(
         words

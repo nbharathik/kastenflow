@@ -58,4 +58,10 @@ export const chromeCommands: Command[] = [
     icon: "sliders-horizontal",
     run: ({ ui }) => chromeOf(ui).toggleDensity(),
   },
+  {
+    id: "view.format-bar",
+    label: "Formatting in the toolbar",
+    icon: "type",
+    run: ({ ui }) => chromeOf(ui).setFormatBar(!chromeOf(ui).state.formatBar),
+  },
 ];

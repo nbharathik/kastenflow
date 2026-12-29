@@ -92,6 +92,60 @@ pub const DATE_ID: &str = "footer-date";
 /// The `field` of a run that stands for today's date; its `t` is the format (or a sample).
 pub const DATE_FIELD: &str = "date";
 
+/// The `field` of a run that stands for the name of the section its slide is in.
+pub const SECTION_FIELD: &str = "sectionTitle";
+/// The `field` of a run that stands for the name of the deck.
+pub const DECK_FIELD: &str = "deckTitle";
+
+/// Whether an element shows a field.
+pub fn shows_field(element: &super::Element, field: &str) -> bool {
+    match element {
+        super::Element::Text(t) => t
+            .text
+            .paragraphs
+            .iter()
+            .any(|p| p.runs.iter().any(|r| r.field.as_deref() == Some(field))),
+        _ => element.children().iter().any(|e| shows_field(e, field)),
+    }
+}
+
+/// Where the line of small words at the foot of a slide goes, and how it is set. A design with a line
+/// of its own (the style `running`) has the footer on it, from the edge its titles begin on.
+struct Line {
+    left: f64,
+    top: f64,
+    height: f64,
+    style: &'static str,
+    /// The theme writes the name of the talk at the left, so the date joins the footer in the middle.
+    named: bool,
+}
+
+impl Line {
+    fn of(deck: &super::Deck) -> Line {
+        let (w, h) = (deck.size.w, deck.size.h);
+        let theme = &deck.theme;
+        if theme.text_style("running").is_none() {
+            return Line {
+                left: w * 0.05,
+                top: h - h * 0.08,
+                height: h * 0.05,
+                style: "caption",
+                named: false,
+            };
+        }
+        let title = theme
+            .layout("title-only")
+            .and_then(|l| l.placeholder("title"));
+        Line {
+            left: title.map_or(w * 0.05, |t| t.x),
+            top: h * 501.0 / 540.0,
+            height: h * 24.0 / 540.0,
+            style: "running",
+            named: theme.master.iter().any(|e| shows_field(e, DECK_FIELD)),
+        }
+    }
+}
+
 /// The footer and the date of a slide as text boxes along its bottom edge, ready to be drawn or
 /// written: the date at the left, the footer in the middle. The slide number is the theme's, so it
 /// is not here. A date that is today's is a run whose `field` is `date` and whose `t` is the format.
@@ -103,17 +157,17 @@ pub fn footer_elements(deck: &super::Deck, slide: &super::Slide) -> Vec<super::E
         slide.footer.as_ref(),
         &slide.layout,
     );
-    let (w, h) = (deck.size.w, deck.size.h);
-    let (top, height) = (h - h * 0.08, h * 0.05);
+    let w = deck.size.w;
+    let line = Line::of(deck);
     let mut out = Vec::new();
-    let mut put = |id: &str, x: f64, width: f64, align: Align, run: Run| {
+    let mut put = |id: &str, x: f64, width: f64, align: Align, runs: Vec<Run>| {
         let paragraph = Paragraph {
-            runs: vec![run],
+            runs,
             align: Some(align),
-            style: Some("caption".to_owned()),
+            style: Some(line.style.to_owned()),
             ..Paragraph::plain("")
         };
-        let mut base = Base::new(id).place(x, top, width, height);
+        let mut base = Base::new(id).place(x, line.top, width, line.height);
         base.locked = true;
         out.push(Element::Text(TextEl {
             base,
@@ -123,28 +177,77 @@ pub fn footer_elements(deck: &super::Deck, slide: &super::Slide) -> Vec<super::E
             extra: Extra::new(),
         }));
     };
-    if let Some(date) = &shown.date {
-        let run = match &date.text {
-            Some(text) => Run::plain(text.clone()),
-            None => Run {
-                field: Some(DATE_FIELD.to_owned()),
-                ..Run::plain(
-                    date.format
-                        .clone()
-                        .unwrap_or_else(|| DEFAULT_DATE_FORMAT.to_owned()),
-                )
-            },
+    let date = shown.date.as_ref().map(|date| match &date.text {
+        Some(text) => Run::plain(text.clone()),
+        None => Run {
+            field: Some(DATE_FIELD.to_owned()),
+            ..Run::plain(
+                date.format
+                    .clone()
+                    .unwrap_or_else(|| DEFAULT_DATE_FORMAT.to_owned()),
+            )
+        },
+    });
+    let footer = shown.footer.map(Run::plain);
+    let middle = (w * 0.3, w * 0.4);
+    if line.named {
+        let runs: Vec<Run> = match (footer, date) {
+            (Some(footer), Some(date)) => vec![footer, Run::plain(", "), date],
+            (footer, date) => footer.into_iter().chain(date).collect(),
         };
-        put(DATE_ID, w * 0.05, w * 0.22, Align::Left, run);
+        if !runs.is_empty() {
+            put(FOOTER_ID, middle.0, middle.1, Align::Center, runs);
+        }
+        return out;
     }
-    if let Some(footer) = &shown.footer {
-        put(
-            FOOTER_ID,
-            w * 0.3,
-            w * 0.4,
-            Align::Center,
-            Run::plain(footer.clone()),
-        );
+    if let Some(date) = date {
+        put(DATE_ID, line.left, w * 0.22, Align::Left, vec![date]);
+    }
+    if let Some(footer) = footer {
+        put(FOOTER_ID, middle.0, middle.1, Align::Center, vec![footer]);
+    }
+    out
+}
+
+/// The name of the section a slide is in: the last section that starts at it or before it.
+pub fn section_of<'a>(deck: &'a super::Deck, slide: &str) -> Option<&'a str> {
+    let at = deck.index_of(slide)?;
+    deck.slides[..=at].iter().rev().find_map(|s| {
+        deck.sections
+            .iter()
+            .find(|section| section.starts_at == s.id)
+            .map(|section| section.title.as_str())
+    })
+}
+
+/// What the theme draws on every slide that says the name of the section, with that name in it: a
+/// file that knows no such field has it written on each slide. Nothing on a slide in no section, or
+/// whose layout leaves the theme's elements out.
+pub fn section_elements(deck: &super::Deck, slide: &super::Slide) -> Vec<super::Element> {
+    let hidden = deck
+        .theme
+        .layout(&slide.layout)
+        .is_some_and(|l| l.hide_master);
+    let Some(name) = section_of(deck, &slide.id).filter(|_| !hidden) else {
+        return Vec::new();
+    };
+    let mut out: Vec<super::Element> = deck
+        .theme
+        .master
+        .iter()
+        .filter(|e| shows_field(e, SECTION_FIELD))
+        .cloned()
+        .collect();
+    for element in &mut out {
+        element.base_mut().locked = true;
+        if let super::Element::Text(t) = element {
+            for run in t.text.paragraphs.iter_mut().flat_map(|p| &mut p.runs) {
+                if run.field.as_deref() == Some(SECTION_FIELD) {
+                    run.field = None;
+                    name.clone_into(&mut run.t);
+                }
+            }
+        }
     }
     out
 }

@@ -60,7 +60,7 @@ function rig(over: Partial<Settings> = {}, model: Model = modelOf(graph, SHOW_AL
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0, toJSON: () => ({}) });
   const { ctx, calls } = fakeContext();
   canvas.getContext = (() => ctx) as unknown as HTMLCanvasElement["getContext"];
-  const log = { select: vi.fn(), open: vi.fn(), openHere: vi.fn(), context: vi.fn(), createAt: vi.fn(), linkTo: vi.fn() };
+  const log = { select: vi.fn(), open: vi.fn(), openHere: vi.fn(), context: vi.fn(), createAt: vi.fn(), linkTo: vi.fn(), linkOnto: vi.fn() };
   const places = { current: PLACES as Float32Array | null };
   const control = new GraphController(canvas, log as unknown as Handlers, () => places.current);
   let settings: Settings = { colourBy: "kind", selected: -1, nameAll: true, editable: true, ...over };
@@ -188,7 +188,7 @@ describe("the graph canvas", () => {
     expect(r.log.select).toHaveBeenCalledWith(-1);
   });
 
-  it("makes a linked page when a node is dragged to empty space, and not when dropped on a node", () => {
+  it("makes a linked page when a node is dragged to empty space, and a link when dropped on another node", () => {
     const r = rig();
     const a = r.at(0);
     press(r, a.x, a.y);
@@ -205,6 +205,13 @@ describe("the graph canvas", () => {
     window.dispatchEvent(mouse("mousemove", b.x, b.y));
     release(b.x, b.y);
     expect(r.log.linkTo).toHaveBeenCalledTimes(1);
+    expect(r.log.linkOnto.mock.calls).toEqual([[0, 1]]);
+    // Taken out and put back where it began: nothing.
+    press(r, a.x, a.y);
+    window.dispatchEvent(mouse("mousemove", 360, 270));
+    release(a.x, a.y);
+    expect(r.log.linkTo).toHaveBeenCalledTimes(1);
+    expect(r.log.linkOnto).toHaveBeenCalledTimes(1);
   });
 
   it("drags no link out of a node in a graph that cannot be edited", () => {
@@ -215,6 +222,15 @@ describe("the graph canvas", () => {
     release(360, 270);
     expect(r.log.linkTo).not.toHaveBeenCalled();
     expect(r.log.open).not.toHaveBeenCalled();
+  });
+
+  it("frames a graph that is laid out already when it is made again", () => {
+    const r = rig();
+    const wanted = [r.at(0), r.at(1)];
+    const again = new GraphController(r.canvas, r.log as unknown as Handlers, () => r.places.current);
+    again.update(modelOf(graph, SHOW_ALL), { colourBy: "kind", selected: -1, nameAll: true, editable: true });
+    expect([again.screenOf(0), again.screenOf(1)]).toEqual(wanted);
+    again.destroy();
   });
 
   it("zooms about the pointer with the wheel", () => {
@@ -271,16 +287,30 @@ describe("the graph canvas's keys", () => {
     expect(r.log.select).toHaveBeenLastCalledWith(2);
   });
 
-  it("pans with an arrow when nothing lies that way, or nothing is selected", () => {
+  it("pans with an arrow when nothing lies that way, or with Shift", () => {
     const r = rig({ selected: 0 });
     const before = r.at(0);
     key(r, "ArrowUp");
     expect(r.log.select).not.toHaveBeenCalled();
     expect(r.at(0).y).toBeGreaterThan(before.y);
-    const none = rig();
-    const start = none.at(0);
-    key(none, "ArrowLeft");
-    expect(none.at(0).x).toBeGreaterThan(start.x);
+    const moved = rig({ selected: 0 });
+    const start = moved.at(0);
+    key(moved, "ArrowRight", { shiftKey: true });
+    expect(moved.log.select).not.toHaveBeenCalled();
+    expect(moved.at(0).x).toBeLessThan(start.x);
+  });
+
+  it("begins at the node nearest the middle when nothing is selected", () => {
+    const r = rig();
+    key(r, "ArrowLeft");
+    expect(r.log.select).toHaveBeenCalledTimes(1);
+    expect(r.log.select.mock.calls[0]![0]).toBeGreaterThanOrEqual(0);
+  });
+
+  it("leaves the arrows with Alt, and with Ctrl, to the window", () => {
+    const r = rig({ selected: 0 });
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) expect(key(r, "ArrowRight", held).defaultPrevented).toBe(false);
+    expect(r.log.select).not.toHaveBeenCalled();
   });
 
   it("opens the selected node with Enter, the keys saying where, and clears with Escape", () => {

@@ -20,11 +20,37 @@
   background: var(--ks-accent);
   opacity: 0.45;
 }
-/* Crop mode: the box of the picture with a handle on each edge. */
+/* Crop mode: the whole picture, dim where it is cut, and its frame with a handle on each edge. */
 .ks-crop {
+  position: absolute;
+  outline: none;
+}
+.ks-crop-whole {
+  position: absolute;
+  overflow: hidden;
+  background: var(--ks-panel);
+}
+.ks-crop-whole img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.35;
+}
+.ks-crop-frame {
   position: absolute;
   outline: 2px solid var(--ks-accent);
   outline-offset: -1px;
+  cursor: move;
+  touch-action: none;
+}
+.ks-crop-shown {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ks-crop-shown img {
+  position: absolute;
+  max-width: none;
 }
 .ks-crop-handle {
   position: absolute;
@@ -65,7 +91,9 @@
 .ks-grid {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(to right, var(--ks-line-strong) 1px, transparent 1px), linear-gradient(to bottom, var(--ks-line-strong) 1px, transparent 1px);
+  /* A middle grey that shows on a white slide and on a dark one: the slide does not follow the editor's own light or dark. */
+  --ks-grid-line: color-mix(in srgb, var(--ks-muted) 40%, transparent);
+  background-image: linear-gradient(to right, var(--ks-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--ks-grid-line) 1px, transparent 1px);
 }
 .ks-guideline {
   position: absolute;

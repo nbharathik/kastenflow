@@ -5,6 +5,7 @@ import { BROWSER_MANIFEST } from "./browser/manifest";
 import { DIAGRAMS_MANIFEST } from "./diagrams/manifest";
 import { LATEX_MANIFEST } from "./latex/manifest";
 import { SMART_MANIFEST } from "./smart/manifest";
+import { TERMINAL_MANIFEST } from "./terminal/manifest";
 import type { CatalogEntry } from "./types";
 
 export const CATALOG: readonly CatalogEntry[] = [
@@ -16,4 +17,6 @@ export const CATALOG: readonly CatalogEntry[] = [
   { manifest: SMART_MANIFEST, load: async () => ({}) },
   // The browser is this computer's choice (the app's settings, not the vault's); off until turned on.
   { manifest: BROWSER_MANIFEST, load: () => import("./browser").then((m) => m.browserContributions) },
+  // The terminal is this computer's choice too: it starts programs that are installed here.
+  { manifest: TERMINAL_MANIFEST, load: () => import("./terminal").then((m) => m.terminalContributions) },
 ];

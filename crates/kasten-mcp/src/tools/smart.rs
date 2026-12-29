@@ -1,11 +1,11 @@
-//! The smart page tools: smart_create, smart_read, smart_edit, smart_write_file,
-//! smart_delete_file and smart_render (smart_check is in `smart_check`). A
+//! The smart page tools: smart_create, smart_read, smart_edit, smart_write_file
+//! and smart_delete_file (`smart_check` and `smart_render` have files of their own). A
 //! smart page is a page with `layout: smart` and a folder of code beside it.
 //! Reads change nothing. Every change is an agent op, so the page's lock keeps
 //! an agent out, Review holds the change for the person, a file changed since
 //! it was read is never written over, and Undo takes a session's work back.
 //! The tools work whether or not the person has smart pages running in the
-//! app; only drawing needs the app.
+//! app.
 
 use kasten_core::agent::{AgentOp, Session, SmartNewFile};
 use kasten_core::frontmatter::{read_map, split};
@@ -83,9 +83,9 @@ pub(crate) fn smart_create(
         })
         .collect();
     let own_manifest = files.iter().any(|f| f.path == MANIFEST_FILE);
-    if own_manifest && (a.queries.is_some() || a.views.is_some()) {
+    if own_manifest && (a.queries.is_some() || a.views.is_some() || a.settings.is_some()) {
         return Err(invalid(
-            "Give the queries and views either as arguments or inside your own smart.yaml, not both",
+            "Give the queries, views and settings either as arguments or inside your own smart.yaml, not both",
         ));
     }
     if !own_manifest {
@@ -96,9 +96,12 @@ pub(crate) fn smart_create(
         if let Some(views) = &a.views {
             manifest["views"] = Value::Object(views.clone());
         }
+        if let Some(settings) = &a.settings {
+            manifest["settings"] = Value::Array(settings.clone());
+        }
         let manifest: SmartManifest = serde_json::from_value(manifest).map_err(|err| {
             invalid(format!(
-                "The queries or views are not in the shape smart.yaml takes: {err}"
+                "The queries, views or settings are not in the shape smart.yaml takes: {err}"
             ))
         })?;
         let problems = manifest.validate();
@@ -112,11 +115,14 @@ pub(crate) fn smart_create(
     }
     agent_in(k, s, writes, |l| {
         let parent = a.parent.as_deref().map(|p| l.resolve(p)).transpose()?;
+        let into = a.into.as_deref().map(|p| l.resolve(p)).transpose()?;
         Ok(AgentOp::SmartCreate {
             title: a.title,
             project: a.project,
             parent,
             files,
+            into,
+            after: a.after,
             reason: a.reason,
         })
     })
@@ -182,6 +188,10 @@ pub(crate) fn smart_read(k: &Kasten, a: SmartReadArgs) -> Result<Value> {
         "totalBytes": listing.total_bytes,
         "files": files,
         "manifest": as_json(&listing.manifest)?,
+        "settings": match &listing.manifest {
+            Some(manifest) => as_json(k.smart_settings(&page, manifest))?,
+            None => json!([]),
+        },
         "problems": listing.problems.iter().take(50).collect::<Vec<_>>(),
         "errors": errors,
         "data": match &listing.manifest {
@@ -352,34 +362,4 @@ pub(crate) fn request_smart_pages(
         project: a.project,
     };
     agent_in(k, s, writes, |_| Ok(op))
-}
-
-/// What `smart_render` says where it cannot draw.
-const CANNOT_DRAW: &str = "This program cannot draw a smart page. A page needs the KastenFlow window to run in, and the browser this program draws slides with only loads slides. Use smart_check for what is wrong with the files and smart_read for the errors the page reported while it was open in the app.";
-
-pub(crate) fn smart_render(k: &Kasten, a: SmartRenderArgs) -> Result<Value> {
-    let note = smart_page(k, &a.page)?;
-    if let Some(view) = a.view.as_deref().filter(|v| !v.trim().is_empty()) {
-        let manifest = k.smart_manifest(&note.meta.path)?;
-        let names: Vec<String> = manifest
-            .map(|m| m.views.keys().cloned().collect())
-            .unwrap_or_default();
-        if !names.iter().any(|n| n == view.trim()) {
-            return Err(invalid(format!(
-                "The page “{}” has no view called “{}”. {}",
-                note.meta.title,
-                view.trim(),
-                if names.is_empty() {
-                    "It has no named views.".to_owned()
-                } else {
-                    format!("Its views are: {}", names.join(", "))
-                }
-            )));
-        }
-    }
-    Ok(json!({
-        "page": note.meta.path,
-        "drawn": false,
-        "reason": CANNOT_DRAW,
-    }))
 }

@@ -16,6 +16,11 @@ describe("linking an unlinked mention", () => {
     expect(linkMention("Learn C++ today\n", "C++")).toBe("Learn [[C++]] today\n");
   });
 
+  it("finds a title inside a sentence of a script without spaces", () => {
+    expect(linkMention("明日は図書館に行く。", "図書館")).toBe("明日は[[図書館]]に行く。");
+    expect(linkMention("ฉันกินข้าว", "กิน")).toBe("ฉัน[[กิน]]ข้าว");
+  });
+
   it("leaves links, code, URLs, math and markup alone", () => {
     const title = "Kasten";
     expect(linkMention("[[Kasten]] and [[Other|Kasten]] and ![[Kasten]]; Kasten\n", title)).toBe("[[Kasten]] and [[Other|Kasten]] and ![[Kasten]]; [[Kasten]]\n");

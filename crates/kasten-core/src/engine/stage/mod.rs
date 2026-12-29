@@ -13,16 +13,19 @@ mod apply;
 mod apply_diagrams;
 mod merge;
 mod plan;
+mod plan_animations;
 mod plan_boards;
 mod plan_files;
 mod plan_notes;
 mod read;
 
+pub(crate) use apply::renamed;
+
 use std::path::PathBuf;
 
 use super::Kasten;
 use crate::agent::{
-    ChangeSet, FileKind, MAX_STAGED_BYTES, MAX_STAGED_FILES, NewFile, Session, StagedFile,
+    AgentOp, ChangeSet, FileKind, MAX_STAGED_BYTES, MAX_STAGED_FILES, NewFile, Session, StagedFile,
 };
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
@@ -69,7 +72,7 @@ impl Kasten {
     }
 
     /// Keeps the set in the cache, so staged pictures never lack their record.
-    pub(super) fn save_changes(&self, set: &ChangeSet) -> Result<()> {
+    pub(crate) fn save_changes(&self, set: &ChangeSet) -> Result<()> {
         let file = self.changes_dir(&set.id)?.join(SET_FILE);
         let text = serde_json::to_string(set).map_err(|e| Error::Invalid(e.to_string()))?;
         write_atomic(&file, text.as_bytes())?;
@@ -85,10 +88,42 @@ impl Kasten {
         })?;
         let set: ChangeSet =
             serde_json::from_str(&text).map_err(|e| Error::Invalid(e.to_string()))?;
-        if set.id != id {
+        // The pictures lie in the set's own folder, under plain names.
+        let elsewhere = |file: &str| file.contains(['/', '\\', ':', '\0']) || file.starts_with('.');
+        if set.id != id || set.assets.iter().any(|asset| elsewhere(&asset.file)) {
             return Err(Error::Invalid(format!("Not a change set: {id}")));
         }
         Ok(set)
+    }
+
+    /// The set kept under `id`, or an empty one with that id when nothing was
+    /// staged yet: how an automation's run and the agent it asks, which may be
+    /// another program, share one set.
+    pub fn open_changes(&self, id: &str, session: &Session, now: Instant) -> Result<ChangeSet> {
+        match self.load_changes(id) {
+            Err(Error::NotFound(_)) => Ok(ChangeSet::new(
+                id.to_owned(),
+                &session.id,
+                &session.client,
+                now.millis,
+            )),
+            other => other,
+        }
+    }
+
+    /// `stage` with nothing kept: the set in memory alone, and no proposal.
+    /// Gives why the op would wait for review, when it cannot be staged.
+    pub(crate) fn stage_in_memory(
+        &self,
+        set: &mut ChangeSet,
+        op: &AgentOp,
+        now: Instant,
+    ) -> Result<Option<String>> {
+        let _turn = self
+            .agent_turn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.plan_only(set, op, now)
     }
 
     /// Throws a set away: removes its folder in the cache. The vault is not
@@ -128,6 +163,13 @@ impl Kasten {
                 Ok(Version {
                     hash: content_hash(&diagram.xml),
                     text: diagram.xml,
+                })
+            }
+            FileKind::Animation => {
+                let text = super::animations::text_of(&self.vault, path)?;
+                Ok(Version {
+                    hash: content_hash(&text),
+                    text,
                 })
             }
             FileKind::Board => {

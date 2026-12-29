@@ -16,11 +16,11 @@
   color: var(--color-ink);
   font-size: var(--text-13);
   transform-origin: top left;
-  animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+  animation: kasten-pop-in var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-table-pop[data-state="closing"] {
-  animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+  animation: kasten-leave var(--motion-base) var(--ease-standard) forwards;
 }
 
 .kasten-table-pop-search {
@@ -235,6 +235,11 @@
   flex-direction: column;
   gap: 6px;
   min-height: 0;
+}
+
+/* As wide wherever it opens, so it can be put wholly inside a narrow window. */
+.kasten-table-options-edit {
+  width: min(320px, calc(100vw - 32px));
 }
 
 .kasten-table-option-rows {

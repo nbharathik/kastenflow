@@ -120,7 +120,7 @@ describe("looking at, applying and discarding", () => {
     expect(store().threads[id]!.changed).toBe(false);
     chat.recalculated = { dropped: [{ summary: "Replace “Method”", why: "No heading “Method” in this note" }] };
     const again = await recalcChanges(id);
-    expect(again).toEqual({ ok: true, value: chat.recalculated });
+    expect(again).toEqual({ ok: true, value: { ...chat.recalculated, view: chat.view } });
     expect(chat.recalcs).toEqual([id]);
   });
 

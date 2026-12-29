@@ -84,7 +84,7 @@ describe("a page whose file went away while it was open", () => {
     session.editBody("Typed after it went\n");
     await session.flush();
     expect(events.onState).toHaveBeenLastCalledWith("failed");
-    expect(session.pendingBody).toBe("Typed after it went\n");
+    expect(session.keeps).toBe("Typed after it went\n");
     expect(events.onUnsaved).toHaveBeenLastCalledWith("Typed after it went\n", expect.any(String));
   });
 });

@@ -97,6 +97,22 @@ describe("the list", () => {
     bare.view.unmount();
   });
 
+  it("moves an unused image to the host's trash, or all of them, and offers it for no other", async () => {
+    const asked: string[][] = [];
+    const trashImages = async (paths: string[]) => void asked.push(paths);
+    await mountGallery({ images: [wide, chart, photo], usage: { "assets/attention.png": { notes: [{ path: "n.md", title: "N" }], boards: [], decks: [] } }, setup: (host) => Object.assign(host, { trashImages }) });
+    fireEvent.click(option(ATTENTION));
+    expect(screen.queryByRole("button", { name: "Move to Trash" })).toBeNull();
+    fireEvent.click(option("chart.svg"));
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+    await settle();
+    expect(screen.queryByRole("button", { name: /^Move all/ })).toBeNull();
+    filter("Unused");
+    fireEvent.click(screen.getByRole("button", { name: "Move all 2 to Trash" }));
+    await settle();
+    expect(asked).toEqual([["assets/chart.svg"], ["assets/chart.svg", "assets/photo.jpg"]]);
+  });
+
   it("draws a window of a long list, not all of it", async () => {
     const many: HostImage[] = Array.from({ length: WINDOW_FROM + 300 }, (_, n) => ({ path: `assets/p${n}.png`, name: `p${n}.png`, width: 10, height: 10, added: NOW - n }));
     await mountGallery({ images: many });
@@ -214,6 +230,23 @@ describe("adding an image to the slide", () => {
     expect(kit.errors).toEqual([]);
   });
 
+  it("opened for a picture slot, fills that slot with what is picked and closes", async () => {
+    const kit = await mountGallery({ images: [{ path: "assets/a.png", name: "a.png", width: 640, height: 160 }], layout: "title-image" });
+    const slot = kit.session.slide.elements.find((e) => e.type === "image")!;
+    // A drawer that was open already would stay open.
+    act(() => {
+      kit.ui.toggleGallery(false);
+      kit.ui.openGalleryFor(slot.id);
+    });
+    fireEvent.doubleClick(option("a.png"));
+    await settle();
+    const pictures = kit.session.slide.elements.filter((e) => e.type === "image");
+    expect(pictures).toMatchObject([{ id: slot.id, src: "assets/a.png" }]);
+    // It is where the layout has the slot, as before.
+    expect([pictures[0]?.x, pictures[0]?.w]).toEqual([slot.x, slot.w]);
+    expect(kit.ui.state).toMatchObject({ galleryOpen: false, gallerySlot: null });
+  });
+
   it("Enter and the button do the same", async () => {
     const kit = await mountGallery({ images: [chart, photo] });
     const list = screen.getByRole("listbox", { name: "Images" });
@@ -227,6 +260,14 @@ describe("adding an image to the slide", () => {
 });
 
 describe("the keyboard", () => {
+  it("goes from the search to the pictures with the arrow down", async () => {
+    await mountGallery({ images: [wide, chart, photo] });
+    const search = screen.getByRole("searchbox", { name: "Search images" });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("listbox", { name: "Images" }));
+    expect(option(ATTENTION).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("walks the grid, keeps the picked image in aria-activedescendant, and Escape closes", async () => {
     const kit = await mountGallery({ images: [wide, chart, photo] });
     const list = screen.getByRole("listbox", { name: "Images" });

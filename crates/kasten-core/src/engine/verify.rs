@@ -2,6 +2,8 @@
 //! checks ids, links, boards, decks, git objects and the remote. It reports and
 //! never fixes.
 
+mod files;
+
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
@@ -13,12 +15,16 @@ use crate::extract::extract;
 use crate::frontmatter::{check_yaml, split};
 use crate::links::{Directory, Place, Resolution};
 use crate::note::{NoteMeta, meta_for};
+use files::{Files, names_a_file};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Problem {
     /// `unreadable`, `frontmatter`, `duplicate-id`, `unresolved-link`,
-    /// `board`, `board-node`, `deck`, `deck-image`, `diagram`, `diagram-picture`, `git`, `remote`,
+    /// `board`, `board-node`, `deck`, `deck-image`,
+    /// `note-image` (a picture a page shows that is gone), `diagram`, `diagram-picture`,
+    /// `animation` (one that cannot be read, or whose files are gone), `git`, `remote`,
+    /// `settings` (the settings file is not in force), `history` (the vault's history cannot be used),
     /// `synced` (the vault is in a folder a sync app copies), `name` (a name another computer
     /// can't hold), `case-twin` (two names that differ only in case), and the problems of the
     /// 1.2 sidecars and files: `comments-orphan` / `highlights-orphan` (a sidecar whose page is
@@ -50,7 +56,16 @@ fn problem(kind: &str, path: Option<&str>, detail: impl Into<String>) -> Problem
     }
 }
 
-fn is_day(s: &str) -> bool {
+/// What a parser said, without the lines of the file it quotes below.
+fn first_line(why: &str) -> String {
+    let line = why.lines().next().unwrap_or_default();
+    format!(
+        "Its properties cannot be read: {}",
+        line.strip_prefix("error: ").unwrap_or(line)
+    )
+}
+
+pub(crate) fn is_day(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 10
         && b[4] == b'-'
@@ -69,29 +84,60 @@ impl Kasten {
                 .problems
                 .push(problem("synced", None, crate::synced_warning(app)));
         }
+        // What keeps the vault from being used in full though it is open.
+        if let Some(why) = self.config_problem() {
+            let file = Some(crate::config::CONFIG_PATH);
+            report.problems.push(problem("settings", file, why));
+        }
+        if let Some(why) = self.history_notice().filter(|_| !self.has_history()) {
+            report.problems.push(problem("history", None, why));
+        }
         let mut titles = HashSet::new();
         let mut ids: HashMap<String, String> = HashMap::new();
         let mut metas: Vec<NoteMeta> = Vec::new();
         let mut links: Vec<(usize, String)> = Vec::new();
-        for file in self.vault.files(".md")? {
-            report.notes += 1;
-            let Ok(text) = fs::read_to_string(root.join(&file.path)) else {
-                report.problems.push(problem(
-                    "unreadable",
+        if let Some(history) = self.history.get() {
+            let left_out = self.in_no_backup(history);
+            report.problems.extend(left_out.iter().map(|file| {
+                problem(
+                    "left-out",
                     Some(&file.path),
-                    "Not readable as UTF-8 text",
-                ));
-                continue;
+                    format!("It is in no entry of history and no backup: {}", file.why),
+                )
+            }));
+        }
+        let notes = self.vault.files(".md")?;
+        report
+            .problems
+            .extend(self.vault.unread().iter().map(|folder| {
+                problem(
+                    "unreadable",
+                    Some(folder),
+                    "This folder could not be read, so what is in it is in no list and no search",
+                )
+            }));
+        for file in notes {
+            report.notes += 1;
+            let text = match super::unlisted::text_or_why(root, &file) {
+                Ok(text) => text,
+                Err(why) => {
+                    report.problems.push(problem(
+                        "unreadable",
+                        Some(&file.path),
+                        format!("It is in no list and no search: {why}"),
+                    ));
+                    continue;
+                }
             };
             let parts = split(&text);
             if let Err(why) = check_yaml(parts.prefix) {
                 report
                     .problems
-                    .push(problem("frontmatter", Some(&file.path), why));
+                    .push(problem("frontmatter", Some(&file.path), first_line(&why)));
             }
             let meta = meta_for(&file.path, &text, file.modified);
             titles.insert(meta.title.trim().to_lowercase());
-            let loose = meta.kind == "template" || meta.kind == crate::note::AI_ACTION;
+            let loose = crate::note::is_aside(&meta.kind);
             if let Some(id) = meta.id.clone().filter(|_| !loose) {
                 if let Some(first) = ids.get(&id) {
                     report.problems.push(problem(
@@ -123,6 +169,8 @@ impl Kasten {
             .into_iter()
             .map(|f| f.path.to_lowercase())
             .collect();
+        let every: Vec<String> = self.vault.files("")?.into_iter().map(|f| f.path).collect();
+        let files = Files::new(&every);
         for (at, target) in links {
             if is_day(&target) {
                 continue;
@@ -161,6 +209,12 @@ impl Kasten {
                 Resolution::Note(_) => {}
                 // A template's title still names something.
                 Resolution::Missing if titles.contains(&target.trim().to_lowercase()) => {}
+                Resolution::Missing if files.has(&target) => {}
+                Resolution::Missing if names_a_file(&target) => report.problems.push(problem(
+                    "unresolved-link",
+                    Some(&from.path),
+                    format!("[[{target}]] points to no file"),
+                )),
                 Resolution::Missing => report.problems.push(problem(
                     "unresolved-link",
                     Some(&from.path),
@@ -180,7 +234,7 @@ impl Kasten {
                 )),
             }
         }
-        let every: Vec<String> = self.vault.files("")?.into_iter().map(|f| f.path).collect();
+        report.problems.extend(self.missing_pictures(&files)?);
         for path in &every {
             if let Some(why) = super::verify_names::name_problem(path) {
                 report.problems.push(problem("name", Some(path), why));
@@ -191,6 +245,13 @@ impl Kasten {
                 "case-twin",
                 Some(&path),
                 format!("Differs from {twin} only in case: a Mac or Windows computer keeps just one of them"),
+            ));
+        }
+        for (path, folder, twin) in super::verify_names::folder_twins(&every) {
+            report.problems.push(problem(
+                "case-twin",
+                Some(&path),
+                format!("Its folder {folder} differs from {twin} only in case: a Mac or Windows computer makes one folder of them"),
             ));
         }
         for board in self.vault.files(".canvas")? {
@@ -214,7 +275,7 @@ impl Kasten {
                 .filter(|n| n.get("type").and_then(|t| t.as_str()) == Some("file"))
             {
                 let file = node.get("file").and_then(|f| f.as_str()).unwrap_or("");
-                if file.is_empty() || !root.join(file).exists() {
+                if self.vault.named_file(file).is_none() {
                     report.problems.push(problem(
                         "board-node",
                         Some(&board.path),
@@ -272,6 +333,9 @@ impl Kasten {
                     .push(problem("diagram-picture", Some(&picture), err.to_string()));
             }
         }
+        for (path, why) in self.animation_problems() {
+            report.problems.push(problem("animation", Some(&path), why));
+        }
         if let Some(history) = self.history.get() {
             let (count, broken) = history.check_objects()?;
             report.git_objects = count;
@@ -299,6 +363,7 @@ impl Kasten {
             self.comment_problems(),
             self.collection_problems(),
             self.kasten_link_problems(),
+            self.block_link_problems(),
             self.bibliography_problems(),
         ] {
             report.problems.extend(found?);

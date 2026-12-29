@@ -1,9 +1,10 @@
 // A new row's values: what the view's `is` filters imply, so the new note
 // shows up in the view it was made in. Pure, unit tested.
 
-import type { PropDef, TagSchema, ViewFilter } from "../../../../lib/vault/types";
-import { BUILT_IN } from "../../model";
-import { dayOf } from "../../../panel/properties/values";
+import { dayFrom, dayOf } from "../../../../lib/dates";
+import { daySpan, dayWordOf } from "../../../../lib/day-words";
+import type { PropDef, TagSchema, TagView, ViewFilter } from "../../../../lib/vault/types";
+import { BUILT_IN, spans } from "../../model";
 import { own } from "./format";
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
@@ -33,7 +34,15 @@ function valueFor(def: PropDef, filter: ViewFilter): unknown {
     case "number":
       return Number.isFinite(Number(raw)) ? Number(raw) : undefined;
     case "date":
-      return dayOf(raw) || undefined;
+    {
+      // "is today" makes a row for today; a longer span has no one day.
+      const word = dayWordOf(raw);
+      const span = word && daySpan(word, dayFrom(0));
+      return span ? (span.from !== null && span.from === span.to ? span.from : undefined) : (dayOf(raw) ?? undefined);
+    }
+    // Worked out from the others, so there is nothing to write.
+    case "formula":
+      return undefined;
     case "url":
       return raw.includes("://") || raw.startsWith("mailto:") ? raw : undefined;
     default:
@@ -65,4 +74,37 @@ export function prefill(filters: readonly ViewFilter[] | undefined, schema: TagS
     }
   }
   return out;
+}
+
+/** The values a new note takes from a view, so it shows up where it was made. With "match any" one filter is enough: the first that gives a value. */
+export function fillOf(view: Pick<TagView, "filter" | "filter_mode">, schema: TagSchema | null): Record<string, unknown> {
+  if (view.filter_mode !== "any") return prefill(view.filter, schema);
+  for (const filter of view.filter ?? []) {
+    const values = prefill([filter], schema);
+    if (Object.keys(values).length > 0) return values;
+  }
+  return {};
+}
+
+/** What puts a new page on a calendar or a timeline: today, in the date the view shows. Other views need no day. */
+export function dayFill(view: Pick<TagView, "type" | "date" | "start">, schema: TagSchema | null): Record<string, unknown> {
+  if (view.type !== "calendar" && view.type !== "timeline") return {};
+  const dates = (schema?.properties ?? []).filter((p) => p.type === "date");
+  const shown = view.type === "calendar" ? view.date : view.start;
+  const def = shown ? dates.find((p) => p.key === shown) : dates[0];
+  return def ? { [def.key]: dayFrom(0) } : {};
+}
+
+/** What a view that spans tags and projects gives a new note besides its properties: its tags, and whether it is a card. */
+export function placeOf(view: TagView): { tags: string[]; kind: "card" | "page" } {
+  const filters = spans(view) ? (view.filter ?? []) : [];
+  const wanted = (key: string) => filters.filter((f) => f.key === key && f.op === "is" && typeof f.value === "string" && f.value.trim() !== "").map((f) => (f.value as string).trim());
+  const tags = wanted("tags");
+  return { tags: view.filter_mode === "any" ? tags.slice(0, 1) : tags, kind: wanted("type")[0] === "card" ? "card" : "page" };
+}
+
+/** `fillOf` for a table that spans tags and projects: its project, type and tags are not properties. */
+export function rowFill(view: TagView): Record<string, unknown> {
+  const own = (view.filter ?? []).filter((f) => !["project", "type", "tags"].includes(f.key));
+  return fillOf({ ...view, filter: own }, null);
 }

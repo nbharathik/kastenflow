@@ -23,6 +23,11 @@ pub struct Style {
     /// Points.
     pub space_before: f64,
     pub space_after: f64,
+    /// Space between letters as a share of the type size.
+    pub tracking: f64,
+    /// The size of a bullet as a share of the words', and the colour of a list's markers, when the style names them.
+    pub bullet_size: Option<f64>,
+    pub bullet_color: Option<String>,
 }
 
 impl Default for Style {
@@ -37,14 +42,17 @@ impl Default for Style {
             line_spacing: DEFAULT_LINE_SPACING,
             space_before: 0.0,
             space_after: 0.0,
+            tracking: 0.0,
+            bullet_size: None,
+            bullet_color: None,
         }
     }
 }
 
 /// The look a theme text style gives.
-fn of(found: &slides_core::TextStyle) -> Style {
+fn of(found: &slides_core::TextStyle, level: usize) -> Style {
     Style {
-        size: found.size,
+        size: found.size_at(level),
         color: found.color.clone(),
         font: found.font.clone(),
         bold: found.bold,
@@ -53,23 +61,33 @@ fn of(found: &slides_core::TextStyle) -> Style {
         line_spacing: found.line_spacing.unwrap_or(DEFAULT_LINE_SPACING),
         space_before: found.space_before.unwrap_or(0.0),
         space_after: found.space_after.unwrap_or(0.0),
+        tracking: found.tracking.filter(|t| t.is_finite()).unwrap_or(0.0),
+        bullet_size: found.bullet_size.filter(|s| s.is_finite() && *s > 0.0),
+        bullet_color: found.bullet_color.clone(),
     }
 }
 
 /// The style a paragraph is set in, as the editor picks it: the one the
 /// paragraph names, else the box's, else `body`, and plain 18-point text when the
 /// theme has none of them.
-pub fn style_for(theme: &Theme, own: Option<&str>, base: &str) -> Style {
+pub fn style_for(theme: &Theme, own: Option<&str>, base: &str, level: usize) -> Style {
     own.and_then(|name| theme.text_style(name))
         .or_else(|| theme.text_style(base))
         .or_else(|| theme.text_style("body"))
-        .map(of)
+        .map(|found| of(found, level))
         .unwrap_or_default()
 }
 
-/// The style called `name`; the body style when the theme has no such one, and plain 18-point text when it has no body style either.
+/// The style called `name` at the first level, for the tests.
+#[cfg(test)]
 pub fn style(theme: &Theme, name: &str) -> Style {
-    style_for(theme, None, name)
+    style_for(theme, None, name, 0)
+}
+
+/// The style a paragraph is set in, at its own level of a list.
+pub fn style_of(theme: &Theme, para: &slides_core::Paragraph, base: &str) -> Style {
+    let level = slides_core::list::level(para);
+    style_for(theme, para.style.as_deref(), base, level)
 }
 
 #[cfg(test)]
@@ -78,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_style_carries_the_themes_numbers() {
-        let theme = slides_core::themes::light();
+        let theme = slides_core::themes::earlier_light();
         let body = style(&theme, "body");
         assert_eq!(
             (body.size, body.line_spacing, body.space_after),
@@ -102,11 +120,11 @@ mod tests {
     #[test]
     fn a_paragraph_that_names_no_known_style_keeps_the_style_of_its_box() {
         let theme = slides_core::themes::light();
-        let named = style_for(&theme, Some("caption"), "title");
+        let named = style_for(&theme, Some("caption"), "title", 0);
         assert_eq!(named, style(&theme, "caption"));
         for own in [None, Some("no-such-style")] {
-            assert_eq!(style_for(&theme, own, "title"), style(&theme, "title"));
-            assert_eq!(style_for(&theme, own, "no-such"), style(&theme, "body"));
+            assert_eq!(style_for(&theme, own, "title", 0), style(&theme, "title"));
+            assert_eq!(style_for(&theme, own, "no-such", 0), style(&theme, "body"));
         }
     }
 }

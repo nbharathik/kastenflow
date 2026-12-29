@@ -1,0 +1,18 @@
+{
+  "ask": "Split a restaurant bill with tip between friends",
+  "good": "```widget\nbox: Split the bill\n- field: Bill\n  value: 84\n  unit: €\n- choice: Tip\n  option: None = 0\n  option: 10% = 10\n  option: 15% = 15\n  value: 10%\n- slider: People\n  value: 4\n  min: 1\n  max: 12\n- sum: Each pays\n  formula: bill * (1 + tip / 100) / people\n  unit: €\n  decimals: 2\n```",
+  "sloppy": "Here you go.\n\n```widget\nbox: Split the bill\n  field: Bill\n    value: \"€84\"\n  select: Tip\n    options: None = 0, 10%, 15%\n    default: 10%\n  slider: People\n    value = 4\n    min = 1\n    max = 12\n  sum: Each pays\n    formula: = ${Bill} × (1 + {tip} ÷ 100) ÷ {people}\n    unit: \"€\"\n    decimals: 2\n```",
+  "broken": "Split the bill like this: add the tip to the bill, then divide by the number of people. For example: 84 plus 10% is 92.40, and with four people each pays 23.10.",
+  "expect": {
+    "kinds": [
+      "box",
+      "field",
+      "choice",
+      "slider",
+      "sum"
+    ],
+    "sums": {
+      "each_pays": 23.1
+    }
+  }
+}

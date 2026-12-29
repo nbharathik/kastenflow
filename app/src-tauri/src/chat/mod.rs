@@ -15,6 +15,7 @@
 
 pub mod actions;
 pub mod address;
+pub mod animation;
 pub mod anthropic;
 pub mod archive;
 pub mod attach;
@@ -37,9 +38,12 @@ pub mod harness;
 pub mod http;
 mod http_wait;
 pub mod limit;
+pub mod local;
 
 pub mod changes;
 pub mod model;
+pub(crate) mod odd_answer;
+mod offer;
 pub mod openai;
 pub mod parts;
 pub mod plan;
@@ -56,7 +60,10 @@ pub mod steady;
 pub mod store;
 pub mod summary;
 pub mod threads;
+pub mod toolbox;
+pub mod toolless;
 pub mod turn;
+pub(crate) mod veil;
 pub mod write;
 mod write_prompt;
 
@@ -85,7 +92,7 @@ pub struct ChatRequest {
     #[serde(default)]
     pub context: Vec<ContextChip>,
     /// The person's day, YYYY-MM-DD, for the prompt's "today" (an addition
-    /// to the contract); UTC's day when not given.
+    /// to the contract); today when not given.
     #[serde(default)]
     pub date: Option<String>,
     /// What the person set for the thread's model; checked against what the
@@ -106,6 +113,14 @@ pub struct ChatRequest {
     /// go with the message to a model that reads them.
     #[serde(default)]
     pub attachments: Vec<AttachmentRef>,
+    /// Whether the answer may hold live blocks: `automatic` (what a request
+    /// that says nothing gets), `fewer` or `off`.
+    #[serde(default)]
+    pub blocks: prompt::Blocks,
+    /// The pages and files `text` itself quotes, when the window put a passage
+    /// of them in it: nothing is sent when one is hidden from AI.
+    #[serde(default)]
+    pub from: Vec<String>,
 }
 
 /// How a chat's writes reach the vault.
@@ -117,6 +132,9 @@ pub enum WriteMode {
     Preview,
     /// Made at once, as an external agent's are.
     Direct,
+    /// None at all: the model is given no tool that writes, and a call of one
+    /// is refused.
+    Look,
 }
 
 /// What an attachment is to the model.

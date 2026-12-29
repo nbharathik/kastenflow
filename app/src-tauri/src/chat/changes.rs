@@ -5,6 +5,7 @@
 //! away. The window reads them with `chat_changes`.
 
 use kasten_core::agent::{ApplyOutcome, ChangeSet, Dropped, FileKind};
+use kasten_core::animation;
 use kasten_core::diff::unified;
 use kasten_core::{Instant, Kasten};
 use serde::Serialize;
@@ -20,7 +21,7 @@ use crate::commands::notes::OpenVault;
 #[serde(rename_all = "camelCase")]
 pub struct FileView {
     pub path: String,
-    /// What it is: `note`, `deck`, `diagram` or `board`.
+    /// What it is: `note`, `deck`, `diagram`, `board` or `animation`.
     pub kind: FileKind,
     pub title: String,
     /// The chat makes this file; it is not in the vault.
@@ -83,6 +84,9 @@ fn title_of(kasten: &Kasten, set: &ChangeSet, path: &str, kind: FileKind, text: 
         FileKind::Deck => kasten_core::deck::head_of(text).ok().and_then(|h| h.title),
         FileKind::Diagram => Some(kasten_core::diagrams::title_of(path)),
         FileKind::Board => None,
+        FileKind::Animation => animation::read(text)
+            .ok()
+            .map(|file| file.title().to_owned()),
     };
     named.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| {
         let name = path.rsplit('/').next().unwrap_or(path);
@@ -92,8 +96,44 @@ fn title_of(kasten: &Kasten, set: &ChangeSet, path: &str, kind: FileKind, text: 
     })
 }
 
-/// The program's drawings of a diagram's two versions; none for any other file.
+/// What there is to read in a file: all of it, but for an animation its settings and its program without the
+/// picture, which is shown as one.
+fn readable(kind: FileKind, text: &str) -> String {
+    let file = (kind == FileKind::Animation).then(|| animation::read(text).ok());
+    let Some(Some(file)) = file else {
+        return text.to_owned();
+    };
+    let mut settings = file.settings.clone();
+    settings.retain(|key, _| !["still", "steps"].contains(&key.as_str()));
+    let settings = serde_json::to_string_pretty(&settings).unwrap_or_default();
+    format!("{settings}\n\n{}\n", file.code.trim_end())
+}
+
+/// An animation the set makes, which it holds as a picture.
+fn new_animation(kasten: &Kasten, set: &ChangeSet, path: &str) -> Option<FileView> {
+    let doc = animation::is_path(path)
+        .then(|| kasten.animation_in(set, path).ok())
+        .flatten()?;
+    let after = readable(FileKind::Animation, &doc.text);
+    Some(FileView {
+        path: path.to_owned(),
+        kind: FileKind::Animation,
+        title: title_of(kasten, set, path, FileKind::Animation, &doc.text),
+        new: true,
+        before: None,
+        diff: unified(path, "", &after, 3),
+        after,
+        stale: false,
+        before_svg: None,
+        after_svg: Some(doc.text),
+    })
+}
+
+/// The drawings of a diagram's two versions, and the files of an animation, which are pictures; none for any other.
 fn drawn(kind: FileKind, before: Option<&str>, after: &str) -> (Option<String>, Option<String>) {
+    if kind == FileKind::Animation {
+        return (before.map(str::to_owned), Some(after.to_owned()));
+    }
     if kind != FileKind::Diagram {
         return (None, None);
     }
@@ -111,9 +151,14 @@ pub(crate) fn view_of(kasten: &Kasten, set: &ChangeSet) -> Result<ChangesView, S
         let (before_svg, after_svg) = drawn(file.kind, Some(&file.base), &file.text);
         files.push(FileView {
             title: title_of(kasten, set, path, file.kind, &file.text),
-            diff: unified(path, &file.base, &file.text, 3),
-            before: Some(file.base.clone()),
-            after: file.text.clone(),
+            diff: unified(
+                path,
+                &readable(file.kind, &file.base),
+                &readable(file.kind, &file.text),
+                3,
+            ),
+            before: Some(readable(file.kind, &file.base)),
+            after: readable(file.kind, &file.text),
             kind: file.kind,
             new: false,
             stale: stale.contains(path),
@@ -137,12 +182,15 @@ pub(crate) fn view_of(kasten: &Kasten, set: &ChangeSet) -> Result<ChangesView, S
             after_svg,
         });
     }
+    let new = |path: &str| new_animation(kasten, set, path);
+    files.extend(set.assets.iter().filter_map(|held| new(&held.provisional)));
     Ok(ChangesView {
         id: set.id.clone(),
         files,
         pictures: set
             .assets
             .iter()
+            .filter(|a| !animation::is_path(&a.provisional))
             .map(|a| PictureView {
                 path: a.provisional.clone(),
                 name: a.name.clone(),

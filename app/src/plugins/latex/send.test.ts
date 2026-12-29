@@ -73,7 +73,7 @@ describe("sending the open page", () => {
     setLatexBackend(fake.backend);
     useWorkspace.setState({ place: { view: "page", path: "projects/trip/plan.md" } });
     await sendPage();
-    expect(toast).toHaveBeenLastCalledWith("Could not send it to LaTeX: There is no text to send to LaTeX");
+    expect(toast).toHaveBeenLastCalledWith("Could not send it to LaTeX: There is no text to send to LaTeX", "failed");
     expect(go).not.toHaveBeenCalled();
   });
 

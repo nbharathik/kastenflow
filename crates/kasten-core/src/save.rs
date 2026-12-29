@@ -44,7 +44,7 @@ pub(crate) fn saved_text(current: &str, body: &str, now: Instant) -> Option<Stri
     // into a byte order mark alone, nor a note that opens with two rules.
     let fenced = !parts.prefix.trim_start_matches('\u{feff}').is_empty();
     let prefix = if fenced && yaml_ok(parts.prefix) {
-        set_key(parts.prefix, "updated", Some(&now.rfc3339()), eol)
+        set_key(parts.prefix, "updated", Some(&now.stamp()), eol)
     } else {
         parts.prefix.to_owned()
     };
@@ -101,7 +101,7 @@ pub(crate) fn fitting(stem: &str, label: usize) -> &str {
 fn conflict_copy(vault: &Vault, current: &NoteFile, body: &str, now: Instant) -> Result<String> {
     let rel = &current.meta.path;
     let label = format!("conflict {}", now.file_stamp());
-    let stem = fitting(rel.strip_suffix(".md").unwrap_or(rel), label.len());
+    let stem = fitting(crate::note_name::note_stem(rel).unwrap_or(rel), label.len());
     let mut path = format!("{stem} ({label}).md");
     let mut n = 2;
     while vault.exists(&path) {

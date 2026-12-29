@@ -4,6 +4,7 @@
 import type { NoteMeta } from "../../../lib/vault/types";
 import { isDay } from "../../../lib/dates";
 import { directoryOf, linkParts, linkSpans, type Place } from "../../workspace/links";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 export type LinkOut =
   /** A page the link finds; `shared` counts the pages it could mean. */
@@ -14,7 +15,7 @@ export type LinkOut =
   | { kind: "missing"; target: string };
 
 /** A link to a file of another kind: a board, a view, a picture. */
-const otherFile = (target: string) => /\.[a-z0-9]+$/i.test(target) && !/\.md$/i.test(target);
+const otherFile = (target: string) => /\.[a-z0-9]+$/i.test(target) && !isPagePath(target);
 
 /** The pages and days `body` links to, in the order first linked, and the
  * names that find nothing. */

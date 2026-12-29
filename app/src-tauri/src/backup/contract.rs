@@ -128,6 +128,8 @@ pub struct RepoCheck {
     /// Nothing has been pushed to it yet.
     pub empty: bool,
     pub content: RepoContent,
+    /// This sign-in may write to it, as far as GitHub says.
+    pub writable: bool,
 }
 
 /// Who a token or the GitHub command line signed in as.
@@ -230,6 +232,12 @@ impl BackupError {
 impl std::fmt::Display for BackupError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message())
+    }
+}
+
+impl From<String> for BackupError {
+    fn from(message: String) -> BackupError {
+        BackupError::other(message)
     }
 }
 

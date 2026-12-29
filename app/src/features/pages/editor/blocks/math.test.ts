@@ -82,6 +82,20 @@ describe("inline math", () => {
     expect(editor.doc.textContent).toBe("New A $x$ literal.");
   });
 
+  it("finds the formula after a price, and keeps the formatting between two", () => {
+    editor.open("Costs $5 today and $x$ here, $a*b*c$ too.\n");
+    expect(nodes("math_inline").map((n) => n.attrs.value)).toEqual(["x", "a*b*c"]);
+    expect(editor.caret("Costs").type("New ").save()).toBe("New Costs $5 today and $x$ here, $a*b*c$ too.\n");
+    editor.open("From $5 **now** to $10.\n");
+    expect(editor.doc.textContent).toBe("From $5 now to $10.");
+  });
+
+  it("escapes a dollar that would open a formula across formatting, and no other", () => {
+    const saved = editor.open("\\$a **b** c$ d\n").caret("d").type("e").save();
+    expect(saved).toBe("\\$a **b** c$ ed\n");
+    expect(editor.open(saved).doc.textContent).toBe("$a b c$ ed");
+  });
+
   it("turns $…$ into math as you type, but not a price", () => {
     editor.open("\n").type("Area is $a^2$");
     expect(nodes("math_inline").map((n) => n.attrs.value)).toEqual(["a^2"]);

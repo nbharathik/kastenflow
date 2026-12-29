@@ -5,36 +5,63 @@
 
 mod embed;
 mod filters;
+mod fold;
+mod gather;
 mod graph;
 mod journals;
+mod link_counts;
+mod look;
 mod marks;
+mod narrow;
+mod pairs;
 mod projects;
 mod query;
+mod rank;
 mod related;
 mod search;
+mod slides;
+mod snippet;
 mod store;
+mod things;
+mod usable;
+mod words;
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
-use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
-use crate::error::{Error, Result};
+use crate::error::Result;
+use crate::sqlite_file::{self, Trouble};
 
-pub use filters::{DateRange, Filters, parse_query};
+pub use filters::{DateRange, Filters, filters_in, parse_query};
 pub use graph::LinkRow;
 pub use journals::{ProjectJournalEntry, ProjectJournalPage, ProjectJournalRef};
 pub(crate) use marks::MarksRow;
+pub use narrow::{NoteFilter, TaskFilter};
 pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
+pub(crate) use search::{Asked, Match, hits, marks_in, notes};
+pub(crate) use slides::DeckWords;
+pub(crate) use things::{Thing, ThingsIn};
+pub(crate) use usable::InUse;
 
 pub struct Index {
     conn: Connection,
     /// Which projects' notes this connection changed since `take_touched`.
     touched: Touched,
+    /// Whether it is in its file or in memory (index/usable.rs).
+    kept: usable::Kept,
+    /// What the last use of it met, to be mended before the next one.
+    met: Trouble,
+    /// How many times all of it was replaced since it was opened.
+    renewed: u32,
+    /// The vault's words, for what is typed inside or beside them.
+    words: RefCell<words::Words>,
+    /// The state of the file in which the table of pairs was seen complete.
+    filled: Option<i64>,
 }
 
 /// The projects whose notes changed through one connection, for readers that
@@ -59,15 +86,9 @@ impl std::fmt::Debug for Index {
     }
 }
 
-impl From<rusqlite::Error> for Error {
-    fn from(err: rusqlite::Error) -> Self {
-        Error::Index(err.to_string())
-    }
-}
-
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "7";
+const SCHEMA_VERSION: &str = "11";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -92,8 +113,10 @@ CREATE TABLE notes (
   excerpt TEXT NOT NULL,
   words INTEGER NOT NULL,
   locked INTEGER NOT NULL,
+  hidden INTEGER,
   url_key TEXT,
-  children_order TEXT NOT NULL DEFAULT '[]'
+  children_order TEXT NOT NULL DEFAULT '[]',
+  opens TEXT
 );
 CREATE INDEX notes_title ON notes(title_key);
 CREATE INDEX notes_id ON notes(id);
@@ -113,7 +136,7 @@ INSERT INTO fts (fts, rank) VALUES ('rank', 'bm25(10.0, 1.0)');
 CREATE TABLE agent_marks (path TEXT PRIMARY KEY, head TEXT NOT NULL, blob TEXT NOT NULL, marks TEXT NOT NULL);
 ";
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 12] = [
     "meta",
     "notes",
     "tags",
@@ -121,54 +144,96 @@ const TABLES: [&str; 7] = [
     "tasks",
     "fts",
     "agent_marks",
+    "slide_decks",
+    "slides",
+    "slides_fts",
+    "pairs",
+    "pairs_read",
 ];
 
-impl Index {
-    /// Opens (or creates) the index file.
-    pub fn open(path: &Path) -> Result<Index> {
-        crate::local_paths::check(path)?;
-        for suffix in ["-wal", "-shm", "-journal"] {
-            let mut sidecar = path.as_os_str().to_owned();
-            sidecar.push(suffix);
-            crate::local_paths::check(Path::new(&sidecar))?;
-        }
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let conn = Connection::open_with_flags(
-            path,
-            rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
-        Index::setup(conn)
+/// The version of the tables in the file, or None when it has none.
+fn version_in(conn: &Connection) -> Result<Option<String>> {
+    let tables: i64 = conn.query_row(
+        "SELECT count(*) FROM sqlite_schema WHERE name = 'meta'",
+        [],
+        |r| r.get(0),
+    )?;
+    if tables == 0 {
+        return Ok(None);
     }
+    Ok(conn
+        .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
 
-    fn setup(conn: Connection) -> Result<Index> {
-        conn.busy_timeout(Duration::from_secs(10))?;
-        let version: Option<String> = conn
-            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
-                r.get(0)
-            })
-            .ok();
-        if version.as_deref() != Some(SCHEMA_VERSION) {
+/// Makes the tables, unless they are there as this version makes them.
+fn set_up(conn: &mut Connection) -> Result<()> {
+    let ours = |conn: &Connection| matches!(version_in(conn), Ok(Some(version)) if version == SCHEMA_VERSION);
+    if !ours(conn) {
+        // In one go, and only when they are still not there: programs that
+        // open a vault together must not take each other's tables apart.
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !ours(&tx) {
             for table in TABLES {
-                conn.execute_batch(&format!("DROP TABLE IF EXISTS {table};"))?;
+                tx.execute_batch(&format!("DROP TABLE IF EXISTS {table};"))?;
             }
-            conn.execute_batch(SCHEMA)?;
-            conn.execute(
+            tx.execute_batch(SCHEMA)?;
+            tx.execute(
                 "INSERT INTO meta (key, value) VALUES ('schema', ?1)",
                 [SCHEMA_VERSION],
             )?;
         }
-        // Added after schema 7 without a new version, so an index made by an
-        // earlier build gains it in place (a few milliseconds) instead of
-        // being rebuilt: it lets one project's notes be found without a scan.
-        conn.execute_batch("CREATE INDEX IF NOT EXISTS notes_project ON notes(project);")?;
-        Ok(Index {
+        tx.commit()?;
+    }
+    // Added after schema 7 without a new version, so an index made by an
+    // earlier build gains it in place (a few milliseconds) instead of
+    // being rebuilt: it lets one project's notes be found without a scan.
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS notes_project ON notes(project);")?;
+    // Words inside runs of letters, added the same way and filled quietly.
+    pairs::set_up(conn)?;
+    // The day a note was made on, for the person: added the same way.
+    let made = |conn: &Connection| -> rusqlite::Result<bool> {
+        conn.query_row(
+            "SELECT count(*) FROM pragma_table_info('notes') WHERE name = 'made'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|n| n > 0)
+    };
+    if !made(conn)? {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !made(&tx)? {
+            tx.execute_batch("ALTER TABLE notes ADD COLUMN made TEXT;")?;
+            tx.execute("DELETE FROM meta WHERE key = 'zone'", [])?;
+        }
+        tx.commit()?;
+    }
+    slides::set_up(conn)?;
+    things::set_up(conn)?;
+    store::settle_days(conn)
+}
+
+impl Index {
+    /// Opens (or creates) the index file.
+    pub fn open(path: &Path) -> Result<Index> {
+        let mut conn = sqlite_file::connect(path)?;
+        sqlite_file::settle(&conn)?;
+        set_up(&mut conn)?;
+        Ok(Index::over(conn))
+    }
+
+    fn over(conn: Connection) -> Index {
+        Index {
             conn,
             touched: Touched::default(),
-        })
+            kept: usable::Kept::File,
+            met: Trouble::None,
+            renewed: 0,
+            words: RefCell::default(),
+            filled: None,
+        }
     }
 
     /// The projects changed through this connection since the last call, and

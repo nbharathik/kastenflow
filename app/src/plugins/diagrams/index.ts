@@ -4,13 +4,13 @@
 // embeds work without it, so Trash, Review, Health, Chat, Boards, Slides and
 // the Graph read diagram data whether this plugin is on or not.
 
-import { lazy } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { newDiagram } from "../../features/diagrams/actions";
 import { titleOfPath } from "../../features/diagrams/names";
 import type { Choice } from "../../features/pages/editor/menus/catalog";
 import { useWorkspace } from "../../features/workspace/store";
-import { FavouriteDiagrams, ProjectDiagrams } from "../../shell/DiagramRows";
+import { DIAGRAM_ROWS } from "../../shell/sidebar/diagram-rows";
 import type { PluginContributions } from "../types";
 import { DIAGRAMS_VIEW } from "./manifest";
 import { DiagramsSection } from "./settings";
@@ -36,7 +36,7 @@ export const diagramsContributions: PluginContributions = {
       id: DIAGRAMS_VIEW,
       title: "Diagrams",
       icon: "diagram",
-      lazy: lazy(() => import("./view")),
+      lazy: lazyNow(() => import("./view").then((m) => m.default)),
       face: (place) => (place.path ? { icon: "diagram", title: titleOfPath(place.path) } : null),
     },
   ],
@@ -48,6 +48,6 @@ export const diagramsContributions: PluginContributions = {
   slash: [slash],
   newItems: [{ id: "diagram", label: "New diagram", icon: "diagram", words: "draw flowchart drawio", run: () => void newDiagram() }],
   sidebar: [{ id: DIAGRAMS_VIEW, label: "Diagrams", icon: "diagram", group: "think", after: "boards" }],
-  tree: { owns: (path) => path.endsWith(".drawio"), ProjectRows: ProjectDiagrams, FavouriteRows: FavouriteDiagrams },
+  tree: DIAGRAM_ROWS,
   settingsSection: { title: "Diagrams", render: DiagramsSection },
 };

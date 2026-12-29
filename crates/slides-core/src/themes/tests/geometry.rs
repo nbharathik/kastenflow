@@ -1,13 +1,13 @@
 //! Where placeholders sit: inside the slide, clear of each other and clear of
 //! what the master draws.
 
-use crate::model::PlaceholderDef;
+use crate::model::{PlaceholderDef, PlaceholderKind};
 use crate::themes::all;
 use crate::units::{SLIDE_HEIGHT, SLIDE_WIDTH};
 
-use super::{each_placeholder, spot};
+use super::{designs, each_placeholder, earlier, spot};
 
-/// The room every placeholder keeps from every edge of the slide.
+/// The room words keep from every edge of the slide. A picture may run to the edges.
 const MARGIN: f64 = 24.0;
 
 /// A box: x, y, width and height.
@@ -39,6 +39,17 @@ fn placeholders_lie_inside_the_slide_with_a_margin_on_every_side() {
             placeholder.w > 0.0 && placeholder.h > 0.0,
             "{at} has no area"
         );
+        if theme.is_calm() && placeholder.kind == PlaceholderKind::Image {
+            let (right, bottom) = (placeholder.x + placeholder.w, placeholder.y + placeholder.h);
+            assert!(
+                placeholder.x >= 0.0
+                    && placeholder.y >= 0.0
+                    && right <= SLIDE_WIDTH
+                    && bottom <= SLIDE_HEIGHT,
+                "{at} runs off the slide"
+            );
+            return;
+        }
         assert!(
             placeholder.x >= MARGIN && placeholder.y >= MARGIN,
             "{at} starts too near the top or left edge"
@@ -93,7 +104,7 @@ fn placeholders_keep_clear_of_the_master_elements_they_share_a_slide_with() {
 
 #[test]
 fn the_body_of_a_title_and_body_slide_fills_the_room_under_the_title() {
-    for theme in all() {
+    for theme in earlier() {
         let layout = theme.layout("title-body").expect("the layout exists");
         let (title, body) = (
             layout.placeholder("title").expect("a title"),
@@ -152,7 +163,7 @@ fn the_title_box_has_room_for_a_title_that_wraps_to_two_lines() {
 
 #[test]
 fn a_cover_is_centred_on_the_slide_with_its_subtitle_under_its_title() {
-    for theme in all() {
+    for theme in earlier() {
         for name in ["title", "section"] {
             let layout = theme.layout(name).expect("the layout exists");
             let (title, subtitle) = (
@@ -176,7 +187,7 @@ fn a_cover_is_centred_on_the_slide_with_its_subtitle_under_its_title() {
 
 #[test]
 fn a_big_number_and_a_quote_are_set_in_the_middle_of_the_room() {
-    for theme in all() {
+    for theme in earlier() {
         for (name, first, second) in [
             ("big-number", "number", "label"),
             ("quote", "quote", "caption"),
@@ -197,6 +208,63 @@ fn a_big_number_and_a_quote_are_set_in_the_middle_of_the_room() {
                 "{} / {name}: the block is centred on {middle}",
                 theme.name
             );
+        }
+    }
+}
+
+/// In a design every line of words and every picture under a title begins on one edge, and nothing
+/// comes nearer the bottom than the running words do.
+#[test]
+fn a_design_has_one_left_edge() {
+    const INSET: f64 = 9.6;
+    for theme in designs() {
+        let edge = |layout: &str, role: &str| {
+            let found = theme.layout(layout).and_then(|l| l.placeholder(role));
+            found
+                .unwrap_or_else(|| panic!("{} / {layout} / {role}", theme.name))
+                .x
+        };
+        let words = edge("title-body", "body");
+        for (layout, role) in [
+            ("two-columns", "body"),
+            ("comparison", "label"),
+            ("agenda", "body"),
+            ("references", "body"),
+            ("code", "code"),
+        ] {
+            assert!(
+                (edge(layout, role) - words).abs() < 0.01,
+                "{} / {layout}",
+                theme.name
+            );
+        }
+        for (layout, role) in [("table", "table"), ("chart", "chart")] {
+            let thing = edge(layout, role) - INSET;
+            assert!((thing - words).abs() < 0.01, "{} / {layout}", theme.name);
+        }
+        for layout in ["title", "section", "thanks", "quote", "big-number"] {
+            let role = match layout {
+                "quote" => "quote",
+                "big-number" => "number",
+                _ => "title",
+            };
+            assert!((edge(layout, role) - edge("title-body", "title")).abs() < 0.01);
+        }
+    }
+}
+
+#[test]
+fn the_words_of_a_design_stay_above_the_words_that_run_along_its_foot() {
+    for theme in designs() {
+        for layout in theme.layouts.iter().filter(|l| l.name != "image-full") {
+            for placeholder in &layout.placeholders {
+                let bottom = placeholder.y + placeholder.h;
+                assert!(
+                    bottom <= 486.0 || placeholder.kind == PlaceholderKind::Image,
+                    "{} ends at {bottom}",
+                    spot(&theme, layout, placeholder)
+                );
+            }
         }
     }
 }

@@ -1,0 +1,13 @@
+version: 1
+title: Calendar
+kit: "1"
+queries:
+  events:
+    tag: event
+size:
+  height: 620
+settings:
+  - { key: title, label: Title, type: text, default: Calendar }
+  - { key: tag, label: Notes tagged, type: tag, default: event }
+  - { key: start, label: Week starts on, type: choice, options: [Monday, Sunday], default: Monday }
+  - { key: color, label: Colour, type: color, default: accent }

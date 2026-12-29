@@ -270,3 +270,80 @@ describe("where selections come from", () => {
     expect(currentSelection()).toBeNull();
   });
 });
+
+describe("the block with the cursor", () => {
+  const settle = () =>
+    act(() => {
+      document.dispatchEvent(new Event("selectionchange"));
+      vi.advanceTimersByTime(SELECTION_DELAY_MS);
+    });
+  const caret = (id: string) => {
+    const el = document.getElementById(id)!;
+    window.getSelection()!.collapse(el.firstChild ?? el, 0);
+    settle();
+  };
+  const labels = (id: string) => selections(id).map((c) => c.label);
+
+  function open() {
+    vi.useFakeTimers();
+    useWorkspace.setState({ ...derive(initialLayout({ view: "page", path: "library/plan.md" })), notes: [{ path: "library/plan.md", title: "Plan" } as never] });
+    document.body.innerHTML = `<div class="kasten-pane is-focused"><div class="kasten-page-editor"><div class="ProseMirror"><h2>Dates</h2><p id="one">The launch is in May</p><p id="two">The party is in June</p><p id="empty"></p></div></div></div><p id="outside">Elsewhere</p>`;
+    const id = store().start();
+    renderHook(() => useSelectionContext(id));
+    return id;
+  }
+
+  it("is a chip that follows the cursor, and goes to the model as a passage of the page", () => {
+    const id = open();
+    caret("one");
+    expect(labels(id)).toEqual(["Block · “The launch is in May”"]);
+    expect(selections(id)[0]).toMatchObject({ kind: "selection", origin: "auto", selection: { source: { kind: "page", path: "library/plan.md" }, text: "The launch is in May", heading: "Dates", pinned: false } });
+    caret("two");
+    expect(labels(id)).toEqual(["Block · “The party is in June”"]);
+    // Leaving the page, or an empty line, leaves it as it is.
+    caret("outside");
+    caret("empty");
+    expect(labels(id)).toEqual(["Block · “The party is in June”"]);
+  });
+
+  it("keeps up with what is typed in the block", () => {
+    const id = open();
+    caret("one");
+    document.getElementById("one")!.textContent = "The launch is in July";
+    caret("one");
+    expect(labels(id)).toEqual(["Block · “The launch is in July”"]);
+  });
+
+  it("stays off once taken off, until the cursor goes to another block", () => {
+    const id = open();
+    caret("one");
+    store().removeChip(id, chipKey(selections(id)[0]!));
+    caret("one");
+    expect(labels(id)).toEqual([]);
+    caret("two");
+    expect(labels(id)).toHaveLength(1);
+  });
+
+  it("gives way to selected words, which a caret in the same block does not take away", () => {
+    const id = open();
+    caret("one");
+    window.getSelection()!.selectAllChildren(document.getElementById("two")!);
+    settle();
+    expect(labels(id)).toEqual(["Selection · “The party is in June” · Plan"]);
+    caret("two");
+    expect(labels(id)).toEqual(["Selection · “The party is in June” · Plan"]);
+  });
+
+  it("is not there when selected text is only added by hand, or the chat does not follow the page", () => {
+    usePanelPrefs.getState().set({ selectedText: "manual" });
+    const id = open();
+    caret("one");
+    expect(labels(id)).toEqual([]);
+    cleanup();
+    usePanelPrefs.getState().set({ selectedText: "auto" });
+    const other = open();
+    store().setFollow(other, false);
+    caret("one");
+    expect(labels(other)).toEqual([]);
+  });
+});

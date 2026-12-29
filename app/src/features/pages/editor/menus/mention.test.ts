@@ -16,7 +16,6 @@ const links: LinkProvider = {
   pages: () => pages,
   open: vi.fn(),
   create: vi.fn(),
-  preview: vi.fn(async (title: string) => ({ title, icon: "🗺️", text: "Phase one: parse geometry." })),
 };
 const editor = useTestEditor({ links });
 const menu = () => document.querySelector<HTMLElement>(".kasten-menu");
@@ -35,6 +34,24 @@ describe("[[ links", () => {
     expect(keys()).toEqual(["page:Photo organiser roadmap", "create"]);
     editor.press("Enter");
     expect(editor.save()).toBe("See [[Photo organiser roadmap]]\n");
+  });
+
+  it.each([
+    [" so far", "See [[Photo organiser roadmap]] so far\n"],
+    [", so far", "See [[Photo organiser roadmap]], so far\n"],
+    ["so far", "See [[Photo organiser roadmap]] so far\n"],
+  ])("go on with one space, whether it is typed or not: %j", (typed, saved) => {
+    editor.open("See\n").caret("See", true);
+    editor.type(" [[road");
+    editor.press("Enter");
+    editor.type(typed);
+    expect(editor.save()).toBe(saved);
+  });
+
+  it("find a page with one letter wrong", () => {
+    editor.open("x\n").caret("x", true);
+    editor.type(" [[orgniser");
+    expect(keys()).toEqual(["page:Photo organiser roadmap", "create"]);
   });
 
   it("create a page that does not exist yet", () => {
@@ -159,6 +176,12 @@ describe("@ dates and times", () => {
     expect(editor.save()).toBe("x [[2026-10-08]] 09:00 review\n");
   });
 
+  it("read a day with one letter wrong", () => {
+    editor.open("x\n").caret("x", true);
+    editor.type(" @tomorow");
+    expect(keys()).toEqual(["day:2026-10-08"]);
+  });
+
   it("read weekdays, and days without a time keep the plain link", () => {
     editor.open("x\n").caret("x", true);
     editor.type(" @fri");
@@ -185,14 +208,15 @@ describe("@ dates and times", () => {
 });
 
 describe("the mention view", () => {
-  it("shows a link alone on its line as a page block, with a hint of the page", async () => {
-    editor.open("[[Photo organiser roadmap]]\n\nSee [[Photo organiser roadmap]] inline.\n");
-    const [block, inline] = [...editor.view.dom.querySelectorAll<HTMLElement>(".kasten-mention")];
+  it("shows a link alone on its line as a page block: the icon and the title, and what a click does when there is no page yet", () => {
+    editor.open("[[Photo organiser roadmap]]\n\nSee [[Photo organiser roadmap]] inline.\n\n[[Packing list]]\n");
+    const [block, inline, missing] = [...editor.view.dom.querySelectorAll<HTMLElement>(".kasten-mention")];
     expect(block!.classList.contains("is-block")).toBe(true);
+    expect(block!.textContent).toBe("🗺️Photo organiser roadmap");
     expect(inline!.classList.contains("is-block")).toBe(false);
-    await expect.poll(() => block!.querySelector(".kasten-page-block-hint")?.textContent).toBe("Phase one: parse geometry.");
+    expect(missing!.textContent).toBe("Packing listNew page");
     // The file keeps the plain link.
-    expect(editor.save()).toBe("[[Photo organiser roadmap]]\n\nSee [[Photo organiser roadmap]] inline.\n");
+    expect(editor.save()).toBe("[[Photo organiser roadmap]]\n\nSee [[Photo organiser roadmap]] inline.\n\n[[Packing list]]\n");
   });
 
   it("shows the page's icon and title without brackets, and opens it", () => {
@@ -206,19 +230,5 @@ describe("the mention view", () => {
     expect(links.open).toHaveBeenCalledWith("Photo organiser roadmap", "here");
     mentions[1]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     expect(links.create).toHaveBeenCalledWith("Missing page", true);
-  });
-});
-
-describe("mention previews", () => {
-  it("show a page's first lines while hovering its link", async () => {
-    editor.open("See [[Photo organiser roadmap]] here.\n");
-    const mention = editor.view.dom.querySelector<HTMLElement>(".kasten-mention")!;
-    mention.dispatchEvent(new MouseEvent("mouseenter"));
-    await new Promise((resolve) => setTimeout(resolve, 520));
-    const card = document.querySelector(".kasten-peek");
-    expect(card?.textContent).toContain("Photo organiser roadmap");
-    expect(card?.textContent).toContain("Phase one: parse geometry.");
-    mention.dispatchEvent(new MouseEvent("mouseleave"));
-    expect(document.querySelector(".kasten-peek")).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// Settings → History and backup → Vault health: the health page as a card of
+// Settings → Privacy and safety → Vault health: the health page as a card of
 // the group. While Settings is searched it is a line that opens it.
 
 import { Block, Group } from "../workspace/views/settings/parts";

@@ -12,7 +12,12 @@ export type ShapeEl = {
 /**
  * A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...
  */
-shape: string, text?: Text | null, 
+shape: string, 
+/**
+ * The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a
+ * `blockArc`. The preset's own when absent; a corner's radius is the style's.
+ */
+adjust?: Array<number>, text?: Text | null, 
 /**
  * Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.
  */
@@ -44,7 +49,11 @@ name?: string | null,
 /**
  * What a person who cannot see the element is told.
  */
-alt?: string | null, locked?: boolean, 
+alt?: string | null, 
+/**
+ * What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.
+ */
+hint?: string | null, locked?: boolean, 
 /**
  * A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.
  */

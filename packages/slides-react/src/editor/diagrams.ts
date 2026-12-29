@@ -6,8 +6,10 @@
 import type { Element } from "@kasten-slides/wasm";
 
 import { image } from "./factory.ts";
-import { naturalSize, preferredBox, spotFor } from "./gallery/place.ts";
+import { preferredBox } from "./gallery/crop.ts";
+import { naturalSize } from "./gallery/place.ts";
 import type { DiagramPicture, HostImage } from "./host.ts";
+import { insertPlaced } from "./insert-composite.ts";
 import type { Patch } from "./session/elements.ts";
 import { findElement } from "./session/scope.ts";
 import type { EditorSession } from "./session/session.ts";
@@ -62,12 +64,11 @@ export function pictureName(element: Element, source: string): string {
 
 const heldAs = (picture: DiagramPicture): HostImage => ({ path: picture.path, name: picture.name, ...(picture.width && picture.height ? { width: picture.width, height: picture.height } : {}) });
 
-/** Puts the picture of a diagram on the shown slide in the largest free place, as a picture that can be edited. Resolves to its id. */
+/** Puts the picture of a diagram on the shown slide, in an empty slot or the free place, as a picture that can be edited. It is never cropped. Resolves to its id. */
 export async function insertDiagram(session: EditorSession, picture: DiagramPicture): Promise<string | undefined> {
   const preferred = preferredBox(await naturalSize(session, heldAs(picture)), session.deck.size);
-  const box = spotFor(session, { w: preferred.w, h: preferred.h });
-  const element: Element = Object.assign(image(picture.path, box, altOf(picture)), { [DIAGRAM_KEY]: picture.source }, picture.rev ? { [REVISION_KEY]: picture.rev } : {});
-  return session.elements.insert([element])[0];
+  const element: Element = Object.assign(image(picture.path, preferred, altOf(picture)), { [DIAGRAM_KEY]: picture.source }, picture.rev ? { [REVISION_KEY]: picture.rev } : {});
+  return insertPlaced(session, element, { w: preferred.w, h: preferred.h }, { slots: "block" });
 }
 
 /** Replaces the picture of the element `id` (on the slide `slideId`) with a new picture of its diagram, keeping its place and width. */
@@ -111,7 +112,7 @@ export async function chooseDiagram(session: EditorSession): Promise<void> {
     const picture = await host.pickDiagram();
     if (picture) await insertDiagram(session, picture);
   } catch (err) {
-    host.notify?.(message(err));
+    host.notify?.(message(err), "failed");
   }
 }
 
@@ -124,8 +125,8 @@ export async function editDiagram(session: EditorSession): Promise<void> {
   try {
     const picture = await host.editDiagram(picked.source);
     if (!picture) return;
-    if (!(await replaceDiagram(session, slideId, picked.id, picture))) host.notify?.("The slide changed while the diagram was open, so its picture was not replaced here.");
+    if (!(await replaceDiagram(session, slideId, picked.id, picture))) host.notify?.("The slide changed while the diagram was open, so its picture was not replaced here.", "failed");
   } catch (err) {
-    host.notify?.(message(err));
+    host.notify?.(message(err), "failed");
   }
 }

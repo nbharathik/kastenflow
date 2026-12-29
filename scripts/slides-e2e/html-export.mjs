@@ -18,7 +18,7 @@ export async function run({ browser, base, shots, check }) {
 
   const exported = await editor.evaluate(async () => {
     const t0 = performance.now();
-    const { file, warnings } = await window.__ks.session.exports.html();
+    const { file, warnings } = await window.__ks.session.exports.html({ notes: true });
     let binary = "";
     for (let i = 0; i < file.bytes.length; i += 1 << 15) binary += String.fromCharCode(...file.bytes.subarray(i, i + (1 << 15)));
     return { name: file.name, type: file.type, base64: btoa(binary), warnings: warnings.map((w) => w.message), ms: Math.round(performance.now() - t0) };
@@ -43,7 +43,7 @@ export async function run({ browser, base, shots, check }) {
   });
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.goto(`file://${path}`, { waitUntil: "load" });
-  await context.route("**/*", (route) => route.abort()); // from here on nothing leaves the machine
+  await context.setOffline(true); // from here on there is no network
   await page.waitForSelector(".reveal.ready", { timeout: 15000 });
   await page.waitForTimeout(600);
 
@@ -148,7 +148,7 @@ export async function run({ browser, base, shots, check }) {
     await page.waitForTimeout(100);
     check("L shows the laser", await page.evaluate(() => !document.querySelector(".ks-show-laser").hidden));
     await page.keyboard.press("l");
-    await page.keyboard.press("Shift+/");
+    await page.keyboard.press("Shift+Slash");
     await page.waitForTimeout(200);
     check("? lists the keys", (await page.locator(".ks-show-hints").count()) === 1);
     await page.keyboard.press("Escape");
@@ -156,7 +156,7 @@ export async function run({ browser, base, shots, check }) {
 
   await step("embeds", async () => {
     await jump(ids.embeds);
-    check("an embedded page is its still, not a frame, when there is no network", (await page.locator("iframe").count()) === 0);
+    check("an embedded page is its still, not a frame, when there is no network", await page.evaluate(() => [...document.querySelectorAll("iframe")].every((frame) => !frame.getAttribute("src") && getComputedStyle(frame).opacity === "0")));
     await page.screenshot({ path: join(shots, "html-embeds.png") });
   });
 

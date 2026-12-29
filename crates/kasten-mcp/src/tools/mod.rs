@@ -4,7 +4,9 @@
 //! implementation: the chat acts through the same core ops and guardrails
 //! as MCP.
 
+mod animation;
 mod batch;
+mod batch_animations;
 mod board;
 mod board_edit;
 mod diagram;
@@ -13,6 +15,9 @@ mod digest;
 mod extras;
 mod figure;
 mod finders;
+mod finding;
+mod happened;
+mod highlights;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -20,13 +25,19 @@ mod latex_files;
 mod latex_more;
 mod lookup;
 mod notes_more;
+mod offer;
+mod organise;
+mod outline;
 mod pages;
+mod part;
 mod read;
+mod reshape;
 mod skills;
 mod smart;
 mod smart_check;
 mod smart_data;
 mod smart_errors;
+mod smart_render;
 mod staged;
 mod status;
 mod structure;
@@ -34,19 +45,22 @@ mod studio;
 mod studio_help;
 mod studio_lint;
 mod templates;
+mod told;
+mod widget;
 mod write;
 
 use std::sync::atomic::AtomicBool;
 
 use kasten_core::agent::Session;
-use kasten_core::{Error, Instant, Kasten};
+use kasten_core::{Error, Kasten};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-pub(crate) use batch::batch_op;
+pub(crate) use animation::animation;
 #[cfg(test)]
 pub(crate) use batch::batchable_names;
+pub(crate) use batch_animations::batch;
 pub(crate) use board::*;
 pub(crate) use board_edit::board_edit;
 pub(crate) use diagram::*;
@@ -57,6 +71,11 @@ pub(crate) use diagram_ai::{
 pub(crate) use digest::activity_digest;
 pub(crate) use extras::*;
 pub(crate) use figure::{diagram_to_latex_figure, export_png, get_selection};
+pub use finding::unwrapped;
+pub(crate) use finding::{
+    arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
+};
+pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -65,20 +84,29 @@ pub(crate) use latex_files::{
 };
 pub(crate) use latex_more::{latex_add_asset, latex_cite, latex_send_page};
 pub use lookup::Writes;
-pub(crate) use lookup::{STAGED_NOTE, locked};
+pub(crate) use lookup::{STAGED_NOTE, Staged, locked};
 pub(crate) use notes_more::*;
+pub use offer::{active_skills, offered, only_reads, told_arguments};
+pub(crate) use organise::{organise_project, project_named};
+pub(crate) use outline::project_outline;
 pub(crate) use pages::{edit_page, read_page_blocks};
+pub(crate) use part::Wanted;
 pub(crate) use read::*;
+pub(crate) use reshape::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
-    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
-    smart_write_file,
+    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_write_file,
 };
 pub(crate) use smart_check::smart_check;
+#[cfg(feature = "render")]
+pub(crate) use smart_data::rows as query_rows;
+pub(crate) use smart_render::smart_render;
 pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;
 pub(crate) use templates::*;
+pub use told::knows_skills;
+pub(crate) use widget::{widget, widget_op};
 pub(crate) use write::*;
 
 use crate::server::KastenServer;
@@ -114,10 +142,8 @@ pub fn specs() -> Vec<ToolSpec> {
         .collect()
 }
 
-/// Today in UTC; the core has no time zone data, so agents pass their own day.
-pub(crate) fn today() -> String {
-    Instant::now().rfc3339()[..10].to_owned()
-}
+/// The day it is where the person's computer is.
+pub(crate) use kasten_core::today;
 
 pub(crate) fn as_json(value: impl Serialize) -> kasten_core::Result<Value> {
     serde_json::to_value(value).map_err(|e| Error::Invalid(e.to_string()))
@@ -190,7 +216,7 @@ impl Called {
             .collect()
     }
 
-    fn plain(value: Value) -> Called {
+    pub(crate) fn plain(value: Value) -> Called {
         Called {
             value,
             images: Vec::new(),
@@ -200,8 +226,40 @@ impl Called {
 
 /// `call_with`, keeping the pictures a tool drew: `render_slide`, `render_grid`
 /// and `render_diff` answer with one, which an MCP client gets as an image block
-/// and the app's chat shows and gives the model.
+/// and the app's chat shows and gives the model. Whoever calls is taken for an
+/// AI: what is hidden from it is neither found nor named (`door`).
 pub fn call_full(
+    kasten: &Kasten,
+    session: &Session,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    name: &str,
+    args: Value,
+) -> Result<Called, String> {
+    let told = |message| crate::door::told(kasten, message);
+    let args = crate::door::asked(kasten, name, args).map_err(told)?;
+    let called = kasten
+        .for_ai(|_| call_seeing(kasten, session, writes, cancel, name, args))
+        .map_err(told)?;
+    Ok(Called {
+        value: kasten.veil().clean(called.value),
+        images: called.images,
+    })
+}
+
+/// `call` for a smart page's or a Studio's own code, which the person runs in
+/// the app: no AI reads its answer, so nothing is hidden from it.
+pub fn call_for_page(
+    kasten: &Kasten,
+    session: &Session,
+    name: &str,
+    args: Value,
+) -> Result<Value, String> {
+    call_seeing(kasten, session, Writes::Direct, None, name, args).map(|called| called.value)
+}
+
+/// The tool itself, with whatever eyes the caller has.
+fn call_seeing(
     kasten: &Kasten,
     session: &Session,
     writes: Writes,
@@ -211,6 +269,18 @@ pub fn call_full(
 ) -> Result<Called, String> {
     let k = kasten;
     let s = session;
+    // An agent a person turned off gets nothing, whichever tool it asks.
+    k.agent_may_read(&s.client).map_err(|e| e.to_string())?;
+    if name == "use_tool" {
+        let (name, args) = asked_for(k, parse(args)?)?;
+        return call_full(k, s, writes, cancel, &name, Value::Object(args)).map_err(|why| {
+            if is_misread(&why) {
+                format!("{why}\n{}", arguments_words(&name))
+            } else {
+                why
+            }
+        });
+    }
     // A plugin's tools answer only while the plugin is on.
     if let Some(id) = crate::plugins::owner_of(name)
         && !crate::plugins::is_on(k, id)
@@ -276,8 +346,7 @@ pub fn call_full(
             agent_in(k, s, writes, |l| journal_append(l, a))
         }
         "batch" => {
-            let a = parse(args)?;
-            agent_in(k, s, writes, |l| batch_op(l, a))
+            return batch(k, s, writes, cancel, parse(args)?).map_err(|e| e.to_string());
         }
         "read_page_blocks" => read_page_blocks(k, parse(args)?),
         "edit_page" => {
@@ -307,6 +376,10 @@ pub fn call_full(
         "set_tag_views" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| set_tag_views(l, a))
+        }
+        "rename_tag" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_tag(l, a))
         }
         "set_view_order" => {
             let a = parse(args)?;
@@ -360,6 +433,18 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| board_edit(l, a))
         }
+        "rename_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_board(l, a))
+        }
+        "move_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| move_board(l, a))
+        }
+        "duplicate_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| duplicate_board(l, a))
+        }
         "rename_diagram" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| rename_diagram(l, a))
@@ -372,6 +457,18 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| duplicate_diagram(l, a))
         }
+        "merge_notes" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| merge_notes(l, a))
+        }
+        "split_page" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| split_page(l, a))
+        }
+        "find_duplicates" => find_duplicates(k, parse(args)?),
+        "project_outline" => project_outline(k, parse(args)?),
+        "organise_project" => organise_project(k, s, parse(args)?),
+        "find_tools" => find_tools(k, parse(args)?),
         "undo_session" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| undo_session(l, a, &s.id))
@@ -383,6 +480,7 @@ pub fn call_full(
         "list_comments" => list_comments(k, parse(args)?),
         "list_collections" => list_collections(k),
         "list_references" => list_references(k, parse(args)?),
+        "list_highlights" => list_highlights(k, parse(args)?),
         "list_sessions" => list_sessions(k, parse(args)?),
         "activity_digest" => activity_digest(k, parse(args)?),
         "trash_note" => {
@@ -465,11 +563,17 @@ pub fn call_full(
         "smart_write_file" => smart_write_file(k, s, writes, parse(args)?),
         "smart_delete_file" => smart_delete_file(k, s, writes, parse(args)?),
         "smart_check" => smart_check(k, parse(args)?),
-        "smart_render" => smart_render(k, parse(args)?),
+        "smart_render" => {
+            return smart_render(k, parse(args)?, cancel).map_err(|e| e.to_string());
+        }
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
+        "animation" => {
+            return animation(k, s, writes, cancel, parse(args)?).map_err(|e| e.to_string());
+        }
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),
+        "widget" => widget(k, s, writes, parse(args)?),
         "server_status" => status::server_status(k, Some(s)),
         // The deck tools: slides-core's, on the vault (see decks/).
         other if crate::decks::is_tool(other) => {
@@ -480,7 +584,7 @@ pub fn call_full(
                 }
             });
         }
-        other => return Err(format!("tool not found: {other}")),
+        other => return Err(no_such(other)),
     };
     result.map(Called::plain).map_err(|e| e.to_string())
 }

@@ -1,6 +1,7 @@
 //! What runs beside the commands while the app is open: the watcher, which
-//! indexes changes made outside Kasten and tells the window, and the clock,
-//! which commits quiet edits, pushes backups on schedule and writes the
+//! indexes changes made outside Kasten and tells the window (and rings for the
+//! mailbox agents ask through), the work done while the app rests (rest.rs),
+//! and the clock, which commits quiet edits, pushes backups on schedule and writes the
 //! daily backup file. The clock and the backup thread sleep until their next
 //! work is due or the engine reports a change (engine `wake_workers`), not on
 //! a five-second beat: a quiet vault wakes them only for a safety check
@@ -9,25 +10,26 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use kasten_core::bridge::Bell;
 use kasten_core::history::BackupState;
-use kasten_core::watch::{VaultWatcher, watch};
+use kasten_core::watch::{VaultWatcher, watch_with};
 use kasten_core::{Instant, Kasten};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::closing::MAIN;
 use crate::crash;
 
-/// Starts the watcher and the clock; the watcher stops when dropped.
-pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
+/// Starts the watcher and the clock; the watcher stops when dropped. `bell`
+/// is the mailbox's (`bridge`): there is one watcher for the vault.
+pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWatcher> {
     // Every change to the vault's files, whoever made it, moves a counter the
     // window's views watch. The core calls this once its write lock is free.
     let counted = app.clone();
     kasten.on_revision(move |revision| {
-        let _ = counted.emit_to(MAIN, "vault-revision", &revision);
+        crate::page_window::tell(&counted, "vault-revision", &revision);
     });
     let events = app.clone();
     let for_watch = Arc::clone(&kasten);
-    let watcher = watch(kasten.root(), move |changes| {
+    let watcher = watch_with(kasten.root(), Some(bell), move |changes| {
         let paths = changes.paths;
         // A slip while indexing one change must not stop the watcher.
         let indexed = crash::caught(|| {
@@ -46,24 +48,26 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
             Ok(()) => {
                 // To the main window only: the browser tab's webviews hear nothing.
                 if changes.rescan {
-                    let _ = events.emit_to(MAIN, "vault-rescanned", ());
+                    crate::page_window::tell(&events, "vault-rescanned", ());
                 }
-                let _ = events.emit_to(MAIN, "vault-changed", &paths);
+                crate::page_window::tell(&events, "vault-changed", &paths);
+                crate::automations::files_changed(&events, &paths, changes.rescan);
             }
             Err(problem) => {
-                let _ = events.emit_to(MAIN, "vault-error", problem);
+                crate::page_window::tell(&events, "vault-error", problem);
             }
         }
     })
     .inspect_err(|err| {
-        eprintln!("Changes made outside KastenFlow will show after a restart: {err}")
+        eprintln!("Changes made outside KastenFlow show within a few minutes: {err}")
     })
     .ok();
     // With the watcher running, every change made outside is counted, so the
     // lists of files a walk finds can be kept until a change is counted.
-    if watcher.is_some() {
-        kasten.memo_walks();
-    }
+    // Without one the clock looks now and then, and Health says so.
+    kasten.set_watching(watcher.is_some());
+
+    crate::rest::start(Arc::clone(&kasten), app.path().app_cache_dir().ok());
 
     let pushing = Arc::clone(&kasten);
     let clock = app.clone();
@@ -74,9 +78,33 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
             if let Err(problem) =
                 crash::caught(|| kasten.untrack_local_files().map_err(|err| err.to_string()))
             {
-                let _ = clock.emit_to(MAIN, "vault-error", problem);
+                crate::page_window::tell(&clock, "vault-error", problem);
+            }
+            // The first look only remembers what is there.
+            if !kasten.watching() {
+                let _ = crash::caught(|| Ok(kasten.look_outside(Instant::now().millis)));
+            }
+            // What changed while the app was closed, as an entry of its own.
+            let away = crash::caught(|| {
+                kasten
+                    .take_in_while_away(Instant::now())
+                    .map_err(|err| err.to_string())
+            });
+            match away {
+                Ok(Some(_)) => {
+                    crate::page_window::tell(
+                        &clock,
+                        "vault-committed",
+                        kasten_core::Tick::default(),
+                    );
+                }
+                Ok(None) => {}
+                Err(problem) => {
+                    crate::page_window::tell(&clock, "vault-error", problem);
+                }
             }
             let mut last = std::time::Instant::now();
+            let mut looked = last;
             loop {
                 pace(&mut last);
                 // Read before looking at what is pending, so a change made
@@ -90,13 +118,52 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                         .map_err(|err| err.to_string())
                 });
                 match ticked {
-                    Ok(tick) if tick.edits.is_some() || tick.external.is_some() || tick.pushed => {
-                        let _ = clock.emit_to(MAIN, "vault-committed", &tick);
+                    Ok(tick)
+                        if tick.edits.is_some()
+                            || tick.external.is_some()
+                            || tick.history_back
+                            || tick.pushed =>
+                    {
+                        crate::page_window::tell(&clock, "vault-committed", &tick);
+                        crate::terminal::vault_committed(&clock);
                     }
                     Ok(_) => {}
                     Err(problem) => {
-                        let _ = clock.emit_to(MAIN, "vault-error", problem);
+                        crate::page_window::tell(&clock, "vault-error", problem);
                     }
+                }
+                if !kasten.watching() && looked.elapsed() >= LOOK_OUTSIDE {
+                    looked = std::time::Instant::now();
+                    let found = crash::caught(|| {
+                        kasten
+                            .look_outside(Instant::now().millis)
+                            .map_err(|err| err.to_string())
+                    });
+                    if let Ok(true) = found {
+                        crate::page_window::tell(&clock, "vault-rescanned", ());
+                        crate::page_window::tell(&clock, "vault-changed", Vec::<String>::new());
+                    }
+                }
+                // The words of slides are read while nothing waits to be
+                // committed, a few decks at a time: a change ends it.
+                while kasten.work_mark() == mark
+                    && kasten.commit_wait(Instant::now().millis).is_none()
+                    && matches!(
+                        crash::caught(|| kasten
+                            .index_slides(SLIDES_STEP)
+                            .map_err(|err| err.to_string())),
+                        Ok(1..)
+                    )
+                {
+                    std::thread::sleep(SLIDES_STEP);
+                }
+                // Keeps history quick over the years. It ends by itself as
+                // soon as anybody writes, and goes on another time.
+                let packed = crash::caught(|| {
+                    Ok(kasten.pack_history_if_resting(Instant::now().millis, &|| false))
+                });
+                if let Ok(Some(Err(problem))) = packed {
+                    eprintln!("History was not packed this time: {problem}");
                 }
                 // Sleep until the quiet spell of what waits for a commit is
                 // over, or until the engine reports a change. With nothing
@@ -104,6 +171,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 let wait = kasten
                     .commit_wait(Instant::now().millis)
                     .map_or(SAFETY, |ms| Duration::from_millis(ms).min(SAFETY));
+                let wait = if kasten.watching() {
+                    wait
+                } else {
+                    wait.min(LOOK_OUTSIDE.saturating_sub(looked.elapsed()))
+                };
                 kasten.wait_for_work(mark, wait);
             }
         });
@@ -118,7 +190,8 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
     let started = std::thread::Builder::new()
         .name("kasten-backup".into())
         .spawn(move || {
-            let mut looks = crate::git_host::visibility::Looks::new();
+            let mut looks = crate::git_host::looks::Looks::new();
+            let mut public = crate::notify::Streak::default();
             let mut pushes = crate::notify::Streak::default();
             let mut files = crate::notify::Streak::default();
             let mut last = std::time::Instant::now();
@@ -128,7 +201,16 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 let mark = pushing.work_mark();
                 // Who can see the backup repository: at the start, then daily.
                 if looks.due(pushing.config().git.remote.as_deref()) {
-                    crate::git_host::visibility::tick(&backup, &pushing, &mut looks);
+                    let paused = crate::git_host::looks::tick(&backup, &pushing, &mut looks);
+                    if public.failing(paused) {
+                        crate::notify::tell(&backup, crate::notify::Notice::BackupPublic);
+                    }
+                    // Whether backups wait or go on is in the status the window shows.
+                    crate::page_window::tell(
+                        &backup,
+                        "vault-committed",
+                        kasten_core::Tick::default(),
+                    );
                 }
                 // The daily backup file, looked at once a minute at most.
                 if file_look.elapsed() >= FILE_LOOK
@@ -147,15 +229,15 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                                     crate::notify::Notice::BackupFileFailing,
                                 );
                             }
-                            let _ = backup.emit_to(
-                                MAIN,
+                            crate::page_window::tell(
+                                &backup,
                                 "vault-committed",
                                 kasten_core::Tick::default(),
                             );
                         }
                         Ok(None) => {}
                         Err(problem) => {
-                            let _ = backup.emit_to(MAIN, "vault-error", problem);
+                            crate::page_window::tell(&backup, "vault-error", problem);
                         }
                     }
                 }
@@ -178,12 +260,21 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                             pushed: true,
                             ..Default::default()
                         };
-                        let _ = backup.emit_to(MAIN, "vault-committed", &tick);
+                        crate::page_window::tell(&backup, "vault-committed", &tick);
                     }
-                    // A failed push is in the backup status the window reads.
-                    Ok(_) => {}
+                    Ok(Some(false)) => {
+                        // Somebody was quicker: the window, which knows what is
+                        // being typed, has their changes brought in first.
+                        if pushing.backup_status(Instant::now().millis).behind {
+                            let _ = backup.emit_to(crate::closing::MAIN, "sync-wanted", ());
+                        }
+                        // A failed push is in the backup status, which the window reads when told.
+                        let tick = kasten_core::Tick::default();
+                        crate::page_window::tell(&backup, "vault-committed", &tick);
+                    }
+                    Ok(None) => {}
                     Err(problem) => {
-                        let _ = backup.emit_to(MAIN, "vault-error", problem);
+                        crate::page_window::tell(&backup, "vault-error", problem);
                     }
                 }
                 // Sleep until the next look at the repository, push or daily
@@ -218,8 +309,16 @@ const PACE: Duration = Duration::from_secs(5);
 /// git command run by hand in the vault.
 const SAFETY: Duration = Duration::from_secs(10 * 60);
 
+/// How often the vault is looked through for changes made outside while
+/// nothing reports them.
+const LOOK_OUTSIDE: Duration = Duration::from_secs(5 * 60);
+
 /// How seldom the daily backup file is looked at.
 const FILE_LOOK: Duration = Duration::from_secs(60);
+
+/// How long the clock reads decks for the search of slides at a time, and
+/// rests after it, so a first look at hundreds of them is felt by nobody.
+const SLIDES_STEP: Duration = Duration::from_millis(30);
 
 /// Sleeps out what is left of `PACE` since `last` and starts the next round.
 fn pace(last: &mut std::time::Instant) {

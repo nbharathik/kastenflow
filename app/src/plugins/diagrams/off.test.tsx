@@ -2,7 +2,7 @@
 // files are still listed, and the one thing missing (the editor) is replaced by
 // a sentence and a button that turns it on.
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newDiagram } from "../../features/diagrams/actions";
@@ -14,7 +14,7 @@ import { GROUP_VIEWS } from "../../features/workspace/views/settings/groups";
 import { openKind } from "../../features/workspace/open-kind";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
-import { FavouritePluginRows, usePluginFavourites, ProjectPluginRows } from "../../shell/PluginRows";
+import { useTreeFiles } from "../../shell/sidebar/tree-files";
 import { ViewOutlet } from "../../shell/ViewOutlet";
 import { setPluginsBackend, type PluginsBackend } from "../api";
 import { CATALOG } from "../catalog";
@@ -131,7 +131,7 @@ describe("a diagram in a page with draw.io off", () => {
   it("shows its picture and nothing to edit it with", async () => {
     const path = await embed(true);
     const image = await screen.findByRole("img", { name: "Login flow" });
-    expect(image.getAttribute("src")).toMatch(/^blob:picture-/);
+    expect(image.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(screen.queryByRole("button", { name: "Edit Login flow" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open Login flow in a tab" })).toBeNull();
     fireEvent.doubleClick(image);
@@ -156,6 +156,8 @@ describe("a diagram in a page with draw.io off", () => {
   it("shows the new picture when the diagram changes", async () => {
     const path = await embed(true);
     const was = (await screen.findByRole("img", { name: "Login flow" })).getAttribute("src");
+    const read = await vault.diagram(path);
+    await vault.saveDiagram(path, read.xml, SVG.replace("<svg", '<svg data-new="1"'), read.hash);
     await act(async () => diagramChanged(path));
     await waitFor(() => expect(screen.getByRole("img", { name: "Login flow" }).getAttribute("src")).not.toBe(was));
   });
@@ -198,44 +200,25 @@ describe("the rest of the window with draw.io off", () => {
     turnOff();
     expect(settingsSections()).toEqual([]);
     expect(treeRows()).toEqual([]);
-    const Group = GROUP_VIEWS.diagrams;
-    render(<Group onSwitchVault={() => {}} />);
+    const Group = GROUP_VIEWS.plugins;
+    render(<Group />);
     expect(screen.getByText(/Diagrams are off/)).toBeTruthy();
     expect(screen.getByText(/pictures still show/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Turn on draw.io" })).toBeTruthy();
     expect(screen.queryByText(/Install/)).toBeNull();
   });
 
-  it("still lists the .drawio files under their project and among the favourites, each opening the row above", () => {
+  it("still lists the .drawio files in the sidebar, and each once when it is on", async () => {
     turnOff();
+    const { result } = renderHook(useTreeFiles);
+    const listed = () => result.current.filter((of) => of.kind === "diagrams").flatMap((of) => of.files.map((f) => f.path));
     act(() => useDiagrams.setState({ list: [flow], loaded: true }));
-    const stars = ["library/Flow.drawio", "notes/a.md"];
-    const kept: string[][] = [];
-    function Tree() {
-      const mine = usePluginFavourites(stars);
-      kept.push(mine);
-      return (
-        <ul>
-          <ProjectPluginRows project="p1" depth={0} />
-          <FavouritePluginRows paths={mine} />
-        </ul>
-      );
-    }
-    render(<Tree />);
-    expect(kept.at(-1)).toEqual(["library/Flow.drawio"]);
-    expect(screen.getAllByRole("button", { name: /^Flow/ })).toHaveLength(2);
-  });
-
-  it("lists each file once when it is on", async () => {
-    await usePlugins.getState().enable("diagrams", CATALOG);
-    usePlugins.setState({ on: { diagrams: true } });
-    act(() => useDiagrams.setState({ list: [flow], loaded: true }));
-    render(
-      <ul>
-        <ProjectPluginRows project="p1" depth={0} />
-      </ul>,
-    );
-    expect(screen.getAllByRole("button", { name: /^Flow/ })).toHaveLength(1);
+    expect(listed()).toEqual(["library/Flow.drawio"]);
+    await act(async () => {
+      await usePlugins.getState().enable("diagrams", CATALOG);
+      usePlugins.setState({ on: { diagrams: true } });
+    });
+    expect(listed()).toEqual(["library/Flow.drawio"]);
   });
 
   it("gives everything back when turned off and on again", async () => {

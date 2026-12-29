@@ -1,0 +1,39 @@
+/* The line that says results wait, in the Inbox and on Home. */
+.kasten-auto-waiting {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  line-height: 20px;
+
+  & > span {
+    min-width: 0;
+  }
+  & > svg {
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin-top: 3px;
+  }
+  & button {
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  & button:hover {
+    text-decoration: underline;
+  }
+}
+
+/* In the Inbox it is the foot of the list's column, in line with the rows. */
+.inbox-left > .kasten-auto-waiting {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-line);
+
+  & button {
+    margin-left: auto;
+  }
+}

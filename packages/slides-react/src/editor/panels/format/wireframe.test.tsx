@@ -49,8 +49,8 @@ describe("Wireframe", () => {
     expect(bars(title as Layout)[0]).toBeGreaterThan(cover.y + cover.h / 2);
     cleanup();
     const heading = (body as Layout).placeholders[0]!;
-    // A content title is centred in its box.
-    expect(bars(body as Layout)[0]).toBeCloseTo(heading.y + heading.h / 2, 0);
+    // A content title starts at the top of its box.
+    expect(bars(body as Layout)[0]).toBeLessThan(heading.y + heading.h / 2);
   });
 
   it("draws nothing but the page for a blank layout", async () => {

@@ -28,26 +28,30 @@ use crate::decks::store::failed;
 use crate::tools::locked;
 
 /// How long a person is waited for when the code is an agent's and the deck is not yet allowed.
-const PERMISSION_WAIT: Duration = Duration::from_secs(100);
+pub(super) const PERMISSION_WAIT: Duration = Duration::from_secs(100);
 /// Room for the mailbox and the window's own checks.
-const SLACK: Duration = Duration::from_secs(20);
+pub(super) const SLACK: Duration = Duration::from_secs(20);
 /// The most warnings and log lines told, and the longest of each.
 const MOST_LINES: usize = 20;
 const LINE_CHARS: usize = 300;
 
 pub(super) const APP_CLOSED: &str = "Running code is not available right now: KastenFlow runs it in its own window, so open KastenFlow on this vault and ask again.";
-const TIMED_OUT: &str = "The KastenFlow window did not run the code in time. Check that KastenFlow is open and showing, and that the person has not been left waiting to allow the code to run, then ask again.";
-const CANCELLED: &str = "This request was cancelled before the code was run.";
+pub(super) const TIMED_OUT: &str = "The KastenFlow window did not run the code in time. Check that KastenFlow is open and showing, and that the person has not been left waiting to allow the code to run, then ask again.";
+pub(super) const CANCELLED: &str = "This request was cancelled before the code was run.";
 
 /// One program at a time: the window runs them in turn.
-static ONE: Mutex<()> = Mutex::new(());
+pub(super) static ONE: Mutex<()> = Mutex::new(());
 
 fn unavailable(message: impl Into<String>) -> StoreError {
     StoreError::Unavailable(message.into())
 }
 
 /// A text file of `assets/` a chat has staged and not yet applied, when it has one at `path`.
-fn staged_text(stage: Option<&Mutex<ChangeSet>>, kasten: &Kasten, path: &str) -> Option<String> {
+pub(super) fn staged_text(
+    stage: Option<&Mutex<ChangeSet>>,
+    kasten: &Kasten,
+    path: &str,
+) -> Option<String> {
     let bytes = kasten.staged_asset_bytes(&locked(stage?), path).ok()??;
     String::from_utf8(bytes).ok()
 }

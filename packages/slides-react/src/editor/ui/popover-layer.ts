@@ -37,6 +37,8 @@ const TOKENS = [
   "--ks-base",
   "--ks-slow",
   "--ks-ease",
+  "--ks-rise",
+  "--ks-pop-from",
   "--ks-bar",
   "--ks-control",
 ] as const;

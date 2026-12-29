@@ -6,7 +6,7 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { titleOf } from "../names";
 import { useWorkspace } from "../store";
-import { flushOpenPage } from "./open-page";
+import { flushPath } from "./open-page";
 
 /** The page as Markdown for somewhere else: its title as a heading, then
  * its body, without the frontmatter Kasten keeps. */
@@ -23,12 +23,12 @@ export async function copyAsMarkdown(note: NoteMeta): Promise<void> {
   const { client, toast } = useWorkspace.getState();
   if (!client) return;
   try {
-    await flushOpenPage();
+    await flushPath(note.path);
     const file = await client.read(note.path);
     await navigator.clipboard.writeText(markdownToCopy(titleOf(note), file.text));
     toast("Copied the page as Markdown");
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
   }
 }
 
@@ -37,6 +37,6 @@ export async function showInFolder(path?: string): Promise<void> {
   try {
     await revealInFolder(path);
   } catch (err) {
-    useWorkspace.getState().toast(message(err));
+    useWorkspace.getState().toast(message(err), "failed");
   }
 }

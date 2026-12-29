@@ -110,7 +110,7 @@ fn signs_agent_commits_with_their_session() {
     assert_eq!(last.op.as_deref(), Some("capture"));
     assert!(
         last.message
-            .ends_with("\n\nKasten-Session: S1\nKasten-Op: capture\n"),
+            .ends_with("\n\nKasten-Agent: claude-code\nKasten-Session: S1\nKasten-Op: capture\n"),
         "{:?}",
         last.message
     );

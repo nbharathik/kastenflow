@@ -50,6 +50,11 @@ describe("a section as a slide", () => {
     expect(made.notes).toBe("");
   });
 
+  it("lists the links of a view of pages, without its comments", () => {
+    const made = slide("Plan", '<!-- view gallery {"name":"Reading"} -->\n\n- [[One]]\n- [[a/two.md|Two]]\n\n<!-- /view -->');
+    expect(made).toMatchObject({ body: "- One\n- Two", notes: "" });
+  });
+
   it("keeps code whole, in the notes, and lists in code are not on the slide", () => {
     const made = slide("Code", "- real item\n\n```ts\n- not an item\nlet x = 1;\n\nlet y = 2;\n```\n\nafter");
     expect(made.body).toBe("- real item");

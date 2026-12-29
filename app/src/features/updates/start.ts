@@ -7,10 +7,10 @@
 import { useEffect } from "react";
 
 import { appInfo, checkUpdate, inTauri, openUrl, type AppInfo, type UpdateInfo } from "../../lib/api";
-import { said } from "../../lib/said";
 import { startInterval } from "../../lib/use-interval";
 import { useWorkspace } from "../workspace/store";
 import { download, installAndRestart } from "./install";
+import { openNews, setNews } from "./news";
 import { dueAt, loadUpdates, newerThan, updatePrefs } from "./prefs";
 import { useUpdates } from "./store";
 
@@ -60,8 +60,8 @@ export function greetUpdate(info: AppInfo, open = openUrl): void {
   if (prefs.ran === now) return;
   updatePrefs({ ran: now });
   if (!prefs.ran || !newerThan(now, prefs.ran) || !info.releases) return;
-  const page = `${info.releases}/tag/v${now}`;
-  useWorkspace.getState().toast(`KastenFlow is now ${now}`, { label: "What’s new", run: () => void open(page).catch(said("Could not open the link")) });
+  setNews(now);
+  useWorkspace.getState().toast(`KastenFlow is now ${now}`, { label: "What’s new", run: () => openNews(info, open) });
 }
 
 /** The desktop app's updates, from a moment after it opens. */

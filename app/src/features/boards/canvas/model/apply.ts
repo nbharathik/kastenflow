@@ -10,6 +10,7 @@
 import type { BoardChange, BoardEdge, BoardNode, BoardView } from "../../../../lib/vault/types";
 import { CARD, STICKY, bounds, facingSides, rectOf, sectionAround } from "./geometry";
 import { edgeFromRaw, nodeFromRaw } from "./raw";
+import { putInOrder, stacked } from "./stacking";
 
 export type BoardDoc = BoardView;
 
@@ -34,7 +35,24 @@ export function madeByIndex(changes: readonly BoardChange[], made: readonly stri
  * they make; without it those changes are skipped. */
 export function applyChanges(doc: BoardDoc, changes: readonly BoardChange[], made?: readonly string[]): BoardDoc {
   const ids = madeByIndex(changes, made);
+  // Things moved together (a drag of 500, a tidied board) are put in place in one go.
+  if (changes.length > 1 && changes.every((change) => change.kind === "place")) return placeAll(doc, changes);
   return changes.reduce((current, change, i) => applyChange(current, change, ids[i]), doc);
+}
+
+type Place = Extract<BoardChange, { kind: "place" }>;
+
+function placed(node: BoardNode, change: Place): BoardNode {
+  const next = { ...node, x: round(change.x), y: round(change.y) };
+  if (change.width !== undefined) next.width = round(change.width);
+  if (change.height !== undefined) next.height = round(change.height);
+  return next;
+}
+
+function placeAll(doc: BoardDoc, changes: readonly Place[]): BoardDoc {
+  const of = new Map<string, Place[]>();
+  for (const change of changes) of.set(change.id, [...(of.get(change.id) ?? []), change]);
+  return withNodes(doc, doc.nodes.map((node) => (of.get(node.id) ?? []).reduce(placed, node)));
 }
 
 function withNodes(doc: BoardDoc, nodes: BoardNode[]): BoardDoc {
@@ -71,12 +89,7 @@ const round = Math.round;
 export function applyChange(doc: BoardDoc, change: BoardChange, made?: string): BoardDoc {
   switch (change.kind) {
     case "place":
-      return editNode(doc, change.id, (node) => {
-        const next = { ...node, x: round(change.x), y: round(change.y) };
-        if (change.width !== undefined) next.width = round(change.width);
-        if (change.height !== undefined) next.height = round(change.height);
-        return next;
-      });
+      return editNode(doc, change.id, (node) => placed(node, change));
     case "remove": {
       const gone = new Set(change.ids);
       if (!doc.nodes.some((n) => gone.has(n.id))) return doc;
@@ -192,10 +205,27 @@ export function applyChange(doc: BoardDoc, change: BoardChange, made?: string): 
       else delete next.source;
       return next;
     }
+    case "swap": {
+      const back = new Map(change.nodes.map((raw) => [String(raw.id), nodeFromRaw(raw)]));
+      const locked = (node: BoardNode, next: BoardNode) => (node.locked ? { ...next, locked: true } : next);
+      return withNodes(doc, doc.nodes.map((node) => (back.has(node.id) ? locked(node, back.get(node.id)!) : node)));
+    }
+    // The core makes the notes and names them: the cards show when it answers.
+    case "note":
+    case "unnote":
+      return doc;
+    case "stack":
+      return withNodes(doc, stacked(doc.nodes, change.ids, change.to, (n) => n.kind === "group"));
     case "restore": {
       const taken = new Set([...doc.nodes, ...doc.edges].map((item) => item.id));
       const fresh = change.nodes.map(nodeFromRaw).filter((n) => !taken.has(n.id));
-      const nodes = [...fresh.filter((n) => n.kind === "group").reverse(), ...doc.nodes, ...fresh.filter((n) => n.kind !== "group")];
+      const known = new Set(change.order);
+      const loose = fresh.filter((n) => !known.has(n.id));
+      const nodes = putInOrder(
+        [...loose.filter((n) => n.kind === "group"), ...doc.nodes, ...loose.filter((n) => n.kind !== "group")],
+        fresh.filter((n) => known.has(n.id)),
+        change.order ?? [],
+      );
       const all = new Set(nodes.map((n) => n.id));
       const edges = change.edges.map(edgeFromRaw).filter((e) => !taken.has(e.id) && all.has(e.from) && all.has(e.to));
       return { ...doc, nodes, edges: [...doc.edges, ...edges] };

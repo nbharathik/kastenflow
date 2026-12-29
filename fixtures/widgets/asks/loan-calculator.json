@@ -1,0 +1,18 @@
+{
+  "ask": "Make me a loan calculator with sliders for interest and years",
+  "good": "Here is a loan calculator you can play with.\n\n```widget\nbox: Loan calculator\n- field: Amount\n  value: 250000\n  unit: €\n- slider: Interest\n  value: 3.5\n  max: 12\n  step: 0.1\n  unit: %\n- slider: Years\n  value: 25\n  min: 1\n  max: 40\n- sum: Monthly payment\n  formula: payment(amount, interest / 100 / 12, years * 12)\n  unit: €\n  decimals: 2\n```",
+  "sloppy": "Sure! This widget works out your monthly payment:\n\n```json\n{\n  \"kind\": \"box\",\n  \"title\": \"Loan calculator\",\n  \"color\": \"blue\",\n  \"parts\": [\n    { \"type\": \"input\", \"id\": \"loanAmount\", \"label\": \"Amount\", \"value\": \"250,000\", \"currency\": \"EUR\" },\n    { \"type\": \"slider\", \"id\": \"rate\", \"label\": \"Interest\", \"min\": 0, \"max\": 12, \"step\": 0.1, \"value\": \"3.5%\" },\n    { \"type\": \"slider\", \"id\": \"years\", \"label\": \"Years\", \"min\": 1, \"max\": 40, \"defaultValue\": 25, },\n    { \"type\": \"metric\", \"label\": \"Monthly payment\", \"formula\": \"-PMT(rate / 100 / 12, years * 12, loanAmount)\", \"unit\": \"€\", \"precision\": 2 }\n  ]\n}\n```\n\nMove the sliders to see how the payment changes.",
+  "broken": "Here is a loan calculator.\n\n```widget\nbox: Loan calculator\n- field: Amount\n  value: 250000\n  unit: €\n- slider: Interest\n  value: 3.5\n  max: 12\n- sum: Monthly payment\n  formula: payment(amount, inter",
+  "expect": {
+    "kinds": [
+      "box",
+      "field",
+      "slider",
+      "slider",
+      "sum"
+    ],
+    "sums": {
+      "monthly_payment": 1251.5589256487292
+    }
+  }
+}

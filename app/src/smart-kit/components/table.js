@@ -53,7 +53,8 @@
       const rows = (Array.isArray(data) ? data : []).filter((r) => r && typeof r === "object");
       if (!rows.length) return kit.emptyView(opts.empty || "No rows yet.");
       const cols = columnsOf(rows, opts);
-      const shown = sortRows(rows, api.sort);
+      const sorted = sortRows(rows, api.sort);
+      const shown = opts.limit && !api._all ? sorted.slice(0, opts.limit) : sorted;
       const first = cols[0];
       return h(
         "div.kit-table-wrap",
@@ -79,6 +80,10 @@
             ),
           ),
         ),
+        kit.moreView(shown.length, rows.length, () => {
+          api._all = true;
+          api.redraw();
+        }),
       );
     },
     init(api, opts) {

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>This week</title>
+  <link rel="stylesheet" href="smart://kit/1/kit.css">
+  <link rel="stylesheet" href="smart://kit/1/kit-visual.css">
+  <style>
+    .bar { display: flex; align-items: center; gap: 0.25rem; margin-bottom: 0.25rem; font-size: var(--text-13); color: var(--color-muted); }
+    .bar span { flex: 1; }
+    .week { margin: 0; padding: 0; list-style: none; }
+    .week > li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.75rem; padding: 0.4rem 0; border-top: 1px solid var(--color-line); }
+    .name { font-size: var(--text-13); color: var(--color-muted); }
+    .week > li[data-today] .name { font-weight: 600; color: var(--kit-accent); }
+    .week > li[data-late] .name { color: var(--color-danger); }
+    .things { display: grid; align-content: start; gap: 0.125rem; min-height: 1.3rem; margin: 0; padding: 0; list-style: none; }
+    .things li { display: flex; gap: 0.5rem; align-items: baseline; min-width: 0; }
+    .things input { flex: none; width: 0.875rem; height: 0.875rem; margin: 0; transform: translateY(0.125rem); }
+    .dot { flex: none; width: 0.5rem; height: 0.5rem; margin: 0 0.1875rem; border-radius: 50%; background: var(--kit-accent); }
+    .things .kit-link { min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+    .things .kit-link:hover { color: var(--color-accent); }
+    .things li[data-done] .kit-link { color: var(--color-muted); text-decoration: line-through; }
+    .hint { margin: 0.5rem 0 0; font-size: var(--text-13); }
+    @media (min-width: 60rem) {
+      .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 0.75rem; }
+      .week > li { display: block; min-height: 10rem; }
+      .week > li[data-late] { grid-column: 1 / -1; min-height: 0; }
+      .name { margin-bottom: 0.375rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 data-setting="title">This week</h1>
+    <div id="empty" class="kit-state" role="status" hidden></div>
+    <div id="content" hidden></div>
+  </main>
+  <script src="smart://kit/1/kit.js"></script>
+  <script src="smart://kit/1/lib/dom.js"></script>
+  <script src="smart://kit/1/lib/dates.js"></script>
+  <script src="smart://kit/1/lib/keys.js"></script>
+  <script src="smart://kit/1/lib/ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

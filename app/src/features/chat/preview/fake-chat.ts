@@ -4,18 +4,23 @@
 // is made in the preview vault, in the thread's session, so its row links to
 // it and "Undo this chat's changes" takes it back. A brainstorm places
 // canned ideas the same way, in a session of its own. A message that has a slide
-// as context gets a scripted change to that slide (deck-reply.ts).
+// as context gets a scripted change to that slide (deck-reply.ts), and one that
+// asks to tidy the open page changes that page (page-reply.ts).
 
 import { isoDay } from "../../../lib/dates";
 import type { NewNote, NoteFile, VaultClient } from "../../../lib/vault/types";
 import type { ChatClient } from "../client";
-import { MAX_IDEAS, type Brainstormed, type ChatEvent, type ChatProvider, type ChatRequest, type Idea, type ToolResult } from "../types";
-import { BUILT_IN_ACTIONS, BUILT_IN_CATALOG } from "./actions";
+import { MAX_IDEAS, type Brainstormed, type ChatEvent, type ChatProvider, type ChatRequest, type FoundHere, type Idea, type ToolResult, type Used } from "../types";
+import { animationAsk, animationReply } from "./animation-reply";
+import { BUILT_IN_ACTIONS, previewCatalog } from "./actions";
 import { afterCard, cardBody, pieces, replyFor } from "./canned";
 import { type DeckVault, playDeck, slideAsk } from "./deck-reply";
 import { diagramAsk, playDiagram } from "./diagram-reply";
 import { previewAgent } from "./fake-agent";
+import { chipPaths, notSent } from "../hidden-chips";
 import { cannedIdeas, sectionLabel } from "./ideas";
+import { asksToRead, playReading } from "./reading";
+import { pageAsk, playPage } from "./page-reply";
 import { cannedAction, cannedWriting } from "./writing";
 
 type Agent = { session: string; client: string };
@@ -29,6 +34,13 @@ interface PreviewVault extends VaultClient {
 
 /** The provider the preview starts with. */
 export const PREVIEW_PROVIDER: ChatProvider = { name: "Preview", kind: "openai", baseUrl: "http://localhost/preview/v1", model: "canned-replies", hasKey: false, confirmed: true };
+
+/** What the preview "finds" on this computer while no AI is set up. */
+const PREVIEW_HERE: readonly FoundHere[] = [
+  { id: "ollama", label: "Ollama", use: "provider", baseUrl: "http://localhost:11434/v1", models: ["llama3.2", "qwen3"] },
+  { id: "claude-code", label: "Claude Code", use: "agent", provider: "Claude Code (CLI)" },
+];
+const PREVIEW_AGENT: ChatProvider = { name: "Claude Code (CLI)", kind: "cli", baseUrl: "", model: "", hasKey: true, confirmed: true };
 
 /** The client name the preview's chat sessions carry in history. */
 export const CHAT_CLIENT = "chat";
@@ -58,6 +70,12 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
   let providers: ChatProvider[] = [...(options.providers ?? [PREVIEW_PROVIDER])];
   const listeners = new Set<(event: ChatEvent) => void>();
   const sessions = new Map<string, string>();
+  /** The agent is known once this computer was looked at, as one installed since the start is. */
+  let looked = false;
+  const listed = () => [...providers, ...(looked ? [PREVIEW_AGENT] : [])].map((p) => ({ ...p }));
+  const known = (name: string) => listed().some((p) => p.name === name);
+  /** What each thread has used, summed as the app does. */
+  const spent = new Map<string, Used>();
   /** Editor writes under way, and whether each was stopped. */
   const writing = new Map<string, boolean>();
   /** Turns under way by thread; Stop sets `stop`. */
@@ -98,11 +116,24 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
   async function play(request: ChatRequest, turn: string, session: string): Promise<void> {
     const run = { turn, stop: false, queue: [] as string[] };
     running.set(request.chat, run);
-    const say = (event: Omit<ChatEvent, "chat" | "turn">) => emit({ chat: request.chat, turn, ...event });
+    let written = 0;
+    const say = (event: Omit<ChatEvent, "chat" | "turn">) => {
+      if (event.kind === "done") count();
+      emit({ chat: request.chat, turn, ...event });
+    };
+    /** About four letters to a token, and what was asked with its context. */
+    const count = () => {
+      const was = spent.get(request.chat) ?? { input: 0, output: 0, cached: 0, requests: 0 };
+      const asked = 2400 + Math.ceil(request.text.length / 4);
+      const used: Used = { input: was.input + asked + was.output, output: was.output + Math.ceil(written / 4), cached: was.cached + (was.requests ? 2000 : 0), requests: was.requests + 1 };
+      spent.set(request.chat, used);
+      say({ kind: "used", used });
+    };
     const stream = async (text: string) => {
       for (const piece of pieces(text)) {
         if (run.stop) return false;
         say({ kind: "text", text: piece });
+        written += piece.length;
         // A message sent meanwhile is taken up at the next step: here, the next piece.
         for (const waiting of run.queue.splice(0)) say({ kind: "queued", text: waiting, delivered: true });
         await wait(pace);
@@ -111,6 +142,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
     };
     try {
       await wait(pace);
+      request = await shown(request, say);
       const ask = slideAsk(request.context);
       if (ask) {
         const played = await playDeck({ vault: vault() as DeckVault | null, ask, text: request.text, agent: { session, client: CHAT_CLIENT }, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") });
@@ -121,6 +153,14 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
         const played = await playDiagram({ vault: vault(), request, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") }, drawing);
         return say(played ? { kind: "done" } : { kind: "done", stopped: true });
       }
+      const page = pageAsk(request);
+      if (page) {
+        const played = await playPage({ vault: vault(), path: page, agent: { session, client: CHAT_CLIENT }, say, stream, pause: () => wait(pace * 60), id: () => nextId("tool") });
+        return say(played ? { kind: "done" } : { kind: "done", stopped: true });
+      }
+      if (animationAsk(request)) return say((await stream(animationReply(request.text))) ? { kind: "done" } : { kind: "done", stopped: true });
+      const client = vault();
+      if (client && asksToRead(request.text)) await playReading(client, await hiddenNow(), say, () => nextId("tool"));
       for (const step of replyFor(request)) {
         if (typeof step === "string") {
           if (!(await stream(step))) return say({ kind: "done", stopped: true });
@@ -141,25 +181,43 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
     }
   }
 
+  const hiddenNow = async (): Promise<ReadonlySet<string>> => new Set((await vault()?.hiddenFromAi().catch(() => null))?.paths);
+
+  /** The request without what is hidden from AI, as the app does it; the chat says what stayed here. */
+  async function shown(request: ChatRequest, say: (event: Omit<ChatEvent, "chat" | "turn">) => void): Promise<ChatRequest> {
+    const hidden = await hiddenNow();
+    const stays = request.context.filter((chip) => notSent(chip, hidden));
+    if (stays.length === 0) return request;
+    const names = stays.map((chip) => `“${chip.label}”`).join(", ");
+    say({ kind: "notice", code: "hidden", text: `${names} ${stays.length === 1 ? "is hidden from AI, so it was" : "are hidden from AI, so they were"} not sent.`, withheld: stays.flatMap(chipPaths).filter((path) => hidden.has(path)) });
+    return { ...request, context: request.context.filter((chip) => !stays.includes(chip)) };
+  }
+
   return {
     kind: "preview",
     ...previewAgent(),
-    providers: async () => providers.map((p) => ({ ...p })),
+    providers: async () => listed(),
+    async foundHere() {
+      if (providers.length > 0) return [];
+      looked = true;
+      return PREVIEW_HERE.map((one) => ({ ...one }));
+    },
+    startLocal: () => wait(pace * 60),
     async saveProvider(draft, key) {
-      const known = providers.find((p) => p.name === draft.name);
+      const before = providers.find((p) => p.name === draft.name);
       // Keys are never kept here: the preview only notes whether one was given.
-      const hasKey = key === null ? Boolean(known?.hasKey) : key !== "";
+      const hasKey = key === null ? Boolean(before?.hasKey) : key !== "";
       const next = { ...draft, hasKey, confirmed: true };
-      providers = known ? providers.map((p) => (p === known ? next : p)) : [...providers, next];
-      return providers.map((p) => ({ ...p }));
+      providers = before ? providers.map((p) => (p === before ? next : p)) : [...providers, next];
+      return listed();
     },
     async removeProvider(name) {
       providers = providers.filter((p) => p.name !== name);
-      return providers.map((p) => ({ ...p }));
+      return listed();
     },
     async confirmProvider(name) {
       providers = providers.map((p) => (p.name === name ? { ...p, confirmed: true } : p));
-      return providers.map((p) => ({ ...p }));
+      return listed();
     },
     async testProvider(name, model) {
       const provider = providers.find((p) => p.name === name);
@@ -182,6 +240,10 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
       temperature: { min: 0, max: 2 },
       maxOutput: { min: 256, max: 32000 },
       effortRefused: false,
+      contextWindow: 32768,
+      windowKnown: false,
+      contextRange: { min: 2048, max: 1048576 },
+      tools: true,
     }),
     async testProviderDraft(draft) {
       return { ok: true, model: draft.model, millis: 42, reply: "OK", message: `${draft.name || "The provider"} answered in 0.0 s (the browser preview answers without a network)` };
@@ -190,7 +252,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
       if (!providers.some((p) => p.name === request.provider)) throw new Error(`No AI provider called “${request.provider}”`);
       return typed(request.id, cannedWriting(request), onText);
     },
-    aiActions: async () => BUILT_IN_CATALOG,
+    aiActions: () => previewCatalog(vault()),
     async runAction(run, onText) {
       if (!providers.some((p) => p.name === run.provider)) throw new Error(`No AI provider called “${run.provider}”`);
       const action = BUILT_IN_ACTIONS.find((a) => a.slug === run.action);
@@ -203,7 +265,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
       if (writing.has(id)) writing.set(id, true);
     },
     async send(request) {
-      if (!providers.some((p) => p.name === request.provider)) throw new Error(`No AI provider called “${request.provider}”`);
+      if (!known(request.provider)) throw new Error(`No AI provider called “${request.provider}”`);
       const going = running.get(request.chat);
       if (going) {
         // As the app does: it waits for the next step, and the person sees it waiting.

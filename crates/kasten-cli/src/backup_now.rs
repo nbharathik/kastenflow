@@ -94,6 +94,7 @@ pub fn backup_status(args: &Args) -> Outcome {
     let state = match status.state {
         BackupState::Off => "off: no backup is set up",
         BackupState::Ok => "ok",
+        BackupState::Stale if status.last_push.is_none() => "nothing has been sent yet",
         BackupState::Stale => "stale: the last backup is over a day old",
         BackupState::Failing => "failing",
         BackupState::Unconfirmed => "not confirmed on this computer",

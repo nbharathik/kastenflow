@@ -126,6 +126,22 @@ pub(super) fn draw(ask: &Ask, deck: &Deck, what: Draw) -> StoreResult<Drawn> {
     }
 }
 
+/// Every slide of a deck that was just made. Where a browser draws, its own limit on a call holds; the window is given
+/// less time than for a picture an agent asked for.
+pub(super) fn glance(ask: &Ask, deck: &Deck) -> StoreResult<Drawn> {
+    #[cfg(feature = "render")]
+    {
+        match host::draw(ask, deck, Draw::Grid) {
+            Err(why) if no_browser(&why) => window::glance(ask, deck),
+            other => other,
+        }
+    }
+    #[cfg(not(feature = "render"))]
+    {
+        window::glance(ask, deck)
+    }
+}
+
 /// A slide before and after, side by side: only the app's window puts pictures together.
 pub(super) fn compare(ask: &Ask, compare: &Compare) -> StoreResult<Drawn> {
     window::compare(ask, compare)

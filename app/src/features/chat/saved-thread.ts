@@ -2,18 +2,16 @@
 // messages, chips, name, settings, plan, how far it has taken in the backend's
 // events) is what `chat_save_ui` stores and `chat_load` gives back; the backend
 // has the conversation itself. This is the pure part: the copy, how it is read
-// back without trust, how a thread that was working or stopped short is
-// brought back, and when the copy is written.
+// back without trust, and how a thread that was working or stopped short is
+// brought back. How much of it fits is in saved-size.ts, when it is written in
+// persister.ts.
 
 import type { LoadedThread, Paused, PlanItem, RunStatus } from "./agent-types";
 import { readSettings } from "./settings";
-import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAttachment, type Thread } from "./thread";
-import { pauseDetail, planOf } from "./thread-events";
+import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAlong, type SentAttachment, type Thread } from "./thread";
+import { pauseDetail, planOf, usedOf } from "./thread-events";
 import { readForks, type Branch, type Fork } from "./thread-versions";
 import type { ChipKind, ContextChip, FailKind, SelectionPayload, SelectionSource } from "./types";
-
-/** The most a blob may be: `chat_save_ui` refuses more than 5 MB. */
-export const SAVE_LIMIT = 5 * 1024 * 1024 - 64 * 1024;
 
 const VERSION = 1;
 
@@ -28,6 +26,8 @@ export interface SavedThread {
   follow?: boolean;
   direct?: boolean;
   auto?: boolean;
+  look?: boolean;
+  used?: Thread["used"];
   allowImages?: boolean;
   settings?: Thread["settings"];
   context: Chip[];
@@ -62,7 +62,7 @@ export const OFFLINE_KEPT = 20;
 
 const cleanOffline = (one: OfflineMessage): OfflineMessage => (one.attachments ? { ...one, attachments: one.attachments.map(({ thumb: _thumb, ...rest }) => rest) } : one);
 
-const cleanBranch =(branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
+const cleanBranch = (branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
 const cleanFork = (fork: Fork): Fork => ({ ...fork, versions: fork.versions.map((v) => (v ? cleanBranch(v) : v)) });
 
 /** What of `thread` is kept: everything but what is only of this moment (it works, it is stopping, the step it is on). */
@@ -77,6 +77,8 @@ export function savedOf(thread: Thread): SavedThread {
     ...(thread.follow !== undefined ? { follow: thread.follow } : {}),
     ...(thread.direct !== undefined ? { direct: thread.direct } : {}),
     ...(thread.auto !== undefined ? { auto: thread.auto } : {}),
+    ...(thread.look !== undefined ? { look: thread.look } : {}),
+    ...(thread.used ? { used: thread.used } : {}),
     ...(thread.allowImages !== undefined ? { allowImages: thread.allowImages } : {}),
     ...(thread.settings ? { settings: thread.settings } : {}),
     context: thread.context,
@@ -92,32 +94,6 @@ export function savedOf(thread: Thread): SavedThread {
     ...(thread.forks?.length ? { forks: thread.forks.map(cleanFork) } : {}),
     ...(thread.seq !== undefined ? { seq: thread.seq } : {}),
   };
-}
-
-const withoutInputs = (messages: Message[]): Message[] =>
-  messages.map((m) => (m.role === "assistant" ? { ...m, parts: m.parts.map((p): Part => (p.kind === "tool" && p.call.input !== null ? { ...p, call: { ...p.call, input: null } } : p)) } : m));
-
-/** `savedOf(thread)`, held under the limit: the inputs of tool calls go first, then the oldest messages. */
-export function blobOf(thread: Thread): SavedThread {
-  let saved = savedOf(thread);
-  const size = (value: unknown) => JSON.stringify(value).length;
-  if (size(saved) <= SAVE_LIMIT) return saved;
-  // The older versions go first: the conversation on screen matters more.
-  if (saved.forks) {
-    const { forks: _forks, ...rest } = saved;
-    saved = rest;
-    if (size(saved) <= SAVE_LIMIT) return saved;
-  }
-  const messages = withoutInputs(saved.messages);
-  const lengths = messages.map(size);
-  let total = size({ ...saved, messages: [] }) + lengths.reduce((a, b) => a + b + 1, 0);
-  let from = 0;
-  // The oldest go in pairs (a question and its answer), and the newest pair is always kept.
-  while (total > SAVE_LIMIT && from + 2 < messages.length) {
-    total -= (lengths[from] ?? 0) + (lengths[from + 1] ?? 0) + 2;
-    from += 2;
-  }
-  return { ...saved, messages: messages.slice(from) };
 }
 
 // Reading a blob back: anything may be there, so every field is checked.
@@ -144,7 +120,7 @@ function readSelection(raw: unknown): SelectionPayload | undefined {
   };
 }
 const STATUSES: ReadonlySet<string> = new Set<AnswerStatus>(["streaming", "done", "stopped", "error", "paused"]);
-const FAILS: ReadonlySet<string> = new Set<FailKind>(["cancelled", "connection", "modelUnavailable", "permission", "rateLimited", "tooLong", "refused", "other"]);
+const FAILS: ReadonlySet<string> = new Set<FailKind>(["cancelled", "connection", "offline", "notRunning", "credit", "modelUnavailable", "permission", "rateLimited", "tooLong", "refused", "other"]);
 
 function readChips(raw: unknown): Chip[] {
   return list(raw).flatMap((item): Chip[] => {
@@ -181,11 +157,24 @@ function readParts(raw: unknown): Part[] {
       const call = object(part["call"]);
       if (typeof call["id"] !== "string" || typeof call["name"] !== "string") return [];
       const result = object(part["result"]);
-      const done = typeof result["id"] === "string" ? { id: result["id"], ok: result["ok"] === true, summary: text(result["summary"]) ?? "", paths: list(result["paths"]).filter((p): p is string => typeof p === "string"), ...(result["staged"] === true ? { staged: true } : {}) } : null;
+      const done = typeof result["id"] === "string" ? { id: result["id"], ok: result["ok"] === true, summary: text(result["summary"]) ?? "", paths: list(result["paths"]).filter((p): p is string => typeof p === "string"), ...(result["staged"] === true ? { staged: true } : {}), ...(Array.isArray(result["seen"]) ? { seen: strings(result["seen"]) } : {}) } : null;
       return [{ kind: "tool", call: { id: call["id"], name: call["name"], input: call["input"] ?? null }, result: done }];
     }
     return [];
   });
+}
+
+const strings = (raw: unknown): string[] => list(raw).filter((one): one is string => typeof one === "string");
+
+const readFrom = (raw: unknown): { from?: string[] } => {
+  const from = strings(raw);
+  return from.length ? { from } : {};
+};
+
+function readAlong(raw: unknown): SentAlong {
+  const { context, attachments, from } = object(raw);
+  const files = readAttachments(attachments);
+  return { context: readContext(context), ...(files.length ? { attachments: files } : {}), ...readFrom(from) };
 }
 
 function readMessage(raw: unknown): Message | null {
@@ -194,7 +183,7 @@ function readMessage(raw: unknown): Message | null {
   if (m["role"] === "user") {
     if (typeof m["text"] !== "string") return null;
     const attachments = readAttachments(m["attachments"]);
-    return { id, role: "user", text: m["text"], context: readContext(m["context"]), ...(attachments.length ? { attachments } : {}) };
+    return { id, role: "user", text: m["text"], context: readContext(m["context"]), ...(attachments.length ? { attachments } : {}), ...readFrom(m["from"]) };
   }
   if (m["role"] === "assistant") {
     const status = typeof m["status"] === "string" && STATUSES.has(m["status"]) ? (m["status"] as AnswerStatus) : "done";
@@ -210,7 +199,11 @@ function readMessage(raw: unknown): Message | null {
       error: text(m["error"]) ?? null,
       pinned: text(m["pinned"]) ?? null,
       ...(kind ? { errorKind: kind } : {}),
+      ...(text(m["errorDetail"]) ? { errorDetail: text(m["errorDetail"])! } : {}),
+      ...(m["byDefault"] === true ? { byDefault: true } : {}),
       ...(text(m["notice"]) ? { notice: text(m["notice"])! } : {}),
+      ...(strings(m["withheld"]).length ? { withheld: strings(m["withheld"]) } : {}),
+      ...(list(m["along"]).length ? { along: list(m["along"]).map(readAlong) } : {}),
       ...(typeof m["startedAt"] === "number" ? { startedAt: m["startedAt"] } : {}),
     };
     return answer;
@@ -240,7 +233,8 @@ export function restore(id: string, loaded: LoadedThread): Thread {
     messages.push({ id: newId("m"), role: "assistant", turn: null, provider: loaded.provider, model: loaded.model, parts: [], status: "streaming", error: null, pinned: null });
   }
   const settings = readSettings(saved["settings"]);
-  const changes = object(saved["changes"]);
+  // The backend knows what waits; the window's copy may be from before the last change was staged, or applied.
+  const changes = object(loaded.changes ?? saved["changes"]);
   const pause = readPause(saved["pause"]);
   const thread: Thread = {
     ...newThread(),
@@ -262,6 +256,9 @@ export function restore(id: string, loaded: LoadedThread): Thread {
   if (typeof saved["follow"] === "boolean") thread.follow = saved["follow"];
   if (typeof saved["direct"] === "boolean") thread.direct = saved["direct"];
   if (typeof saved["auto"] === "boolean") thread.auto = saved["auto"];
+  if (typeof saved["look"] === "boolean") thread.look = saved["look"];
+  const used = usedOf(saved["used"]);
+  if (used) thread.used = used;
   if (typeof saved["allowImages"] === "boolean") thread.allowImages = saved["allowImages"];
   if (Object.keys(settings).length) thread.settings = settings;
   if (typeof changes["id"] === "string" && typeof changes["count"] === "number" && changes["count"] > 0) {
@@ -273,10 +270,10 @@ export function restore(id: string, loaded: LoadedThread): Thread {
   if (waiting.length) thread.queued = waiting;
   // Held after a restart: shown with Send now / Remove, never sent by itself.
   const offline = list(saved["offline"]).flatMap((raw): OfflineMessage[] => {
-    const { text: words, attachments } = object(raw);
+    const { text: words, attachments, from } = object(raw);
     if (typeof words !== "string" || !words.trim()) return [];
     const kept = readAttachments(attachments);
-    return [{ text: words, ...(kept.length ? { attachments: kept } : {}) }];
+    return [{ text: words, ...(kept.length ? { attachments: kept } : {}), ...readFrom(from) }];
   });
   if (offline.length) {
     thread.offline = offline.slice(0, OFFLINE_KEPT);
@@ -307,82 +304,5 @@ export function reconcile(thread: Thread, status: RunStatus): Thread {
       return close({ ...last, status: "error", error: "The answer stopped with an error.", errorKind: "other" });
     default:
       return close({ ...last, status: "done" });
-  }
-}
-
-/** When a thread's copy is written. A change marks the thread; the copy is written once the changes pause for `delay`, but no later than `maxWait` after the first, and never two writes of one thread at once. */
-export class Persister {
-  private dirty = new Map<string, { first: number; last: number }>();
-  /** The writes under way, by thread. */
-  private busy = new Map<string, Promise<void>>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private dead = false;
-
-  constructor(
-    private write: (id: string) => Promise<void>,
-    private options: { delay: number; maxWait: number } = { delay: 1500, maxWait: 10_000 },
-  ) {}
-
-  mark(id: string): void {
-    if (this.dead) return;
-    const now = Date.now();
-    this.dirty.set(id, { first: this.dirty.get(id)?.first ?? now, last: now });
-    this.arm();
-  }
-
-  /** Writes what is marked now, one thread or all, and waits for the writes under way. */
-  async flush(id?: string): Promise<void> {
-    const ids = id === undefined ? [...new Set([...this.dirty.keys(), ...this.busy.keys()])] : [id];
-    await Promise.all(
-      ids.map(async (one) => {
-        // A write under way is waited for; what changed meanwhile is written after it.
-        for (let round = 0; round < 3; round++) {
-          await this.busy.get(one);
-          if (!this.dirty.has(one)) return;
-          await this.run(one);
-        }
-      }),
-    );
-  }
-
-  dispose(): void {
-    this.dead = true;
-    this.dirty.clear();
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-  }
-
-  private due = (entry: { first: number; last: number }) => Math.min(entry.last + this.options.delay, entry.first + this.options.maxWait);
-
-  private arm(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    // A thread being written is looked at again when its write ends.
-    const waiting = [...this.dirty].filter(([id]) => !this.busy.has(id)).map(([, entry]) => entry);
-    // Nothing waits, or the one that does is being written: its write ends with a look at it again.
-    if (this.dead || waiting.length === 0) return;
-    const next = Math.min(...waiting.map(this.due));
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      const now = Date.now();
-      for (const [id, entry] of [...this.dirty]) if (this.due(entry) <= now && !this.busy.has(id)) void this.run(id);
-      this.arm();
-    }, Math.max(0, next - Date.now()));
-  }
-
-  private run(id: string): Promise<void> {
-    if (this.dead || this.busy.has(id) || !this.dirty.delete(id)) return Promise.resolve();
-    const going = Promise.resolve()
-      .then(() => this.write(id))
-      .catch(() => {
-        // The next change writes it again.
-      })
-      .finally(() => {
-        this.busy.delete(id);
-        // What changed during the write goes next.
-        this.arm();
-      });
-    this.busy.set(id, going);
-    return going;
   }
 }

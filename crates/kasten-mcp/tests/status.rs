@@ -307,11 +307,12 @@ fn setup_prints_the_lines_for_this_program_and_the_vault_as_the_file_system_spel
 #[test]
 fn setup_for_something_it_does_not_know_is_refused_with_the_choices() {
     let v = vault();
-    let out = mcp(&["--vault", v.0.to_str().unwrap(), "--setup", "cursor"]);
+    let out = mcp(&["--vault", v.0.to_str().unwrap(), "--setup", "emacs"]);
     assert_eq!(out.status.code(), Some(2));
     let said = stderr(&out);
     assert!(
-        said.contains("claude-code, claude-desktop, codex or http") && stdout(&out).is_empty(),
+        said.contains("claude-code, claude-desktop, cursor, codex or http")
+            && stdout(&out).is_empty(),
         "{said}"
     );
     let none = mcp(&["--vault", v.0.to_str().unwrap(), "--setup"]);

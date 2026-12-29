@@ -45,6 +45,12 @@ fn a_label_wins_over_the_file_name_and_a_small_chip_has_no_words() {
     );
     let small = parts_of(audio("assets/a.mp3", None, 80.0, 80.0));
     assert_eq!(small.len(), 5, "no room for the name");
+    let low = parts_of(audio("assets/a.mp3", Some("Opening"), 276.0, 80.0));
+    let words = low[5].base().rect().expect("a box");
+    assert!(
+        words.0 > low[4].base().rect().expect("a box").0,
+        "beside the speaker"
+    );
 }
 
 #[test]

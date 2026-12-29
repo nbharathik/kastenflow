@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushOpenPage } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
 import { setPluginsBackend, type PluginsBackend } from "../api";
 import { usePlugins } from "../registry";
@@ -32,8 +33,14 @@ vi.mock("./preview/pdf-deps", () => ({
 const toast = vi.fn();
 let fake: ReturnType<typeof fakeBackend>;
 
-/** The toolbar's own buttons (the empty preview offers a Build button of its own too). */
-const toolbar = () => within(screen.getByRole("toolbar", { name: "LaTeX document" }));
+/** The document's own row (the empty preview offers a Build button of its own too). */
+const bar = () => within(document.querySelector<HTMLElement>(".ui-frame-head")!);
+/** Opens its "…" and gives the row called so. */
+const inMore = (name: RegExp) => {
+  if (!screen.queryByRole("menu")) fireEvent.click(bar().getByRole("button", { name: "More" }));
+  return screen.getByRole("menuitem", { name });
+};
+const off = (row: HTMLElement) => row.getAttribute("aria-disabled") === "true";
 
 function open(file = MAIN) {
   return render(<Workspace backend={fake.backend} doc={DOC} file={file} />);
@@ -61,14 +68,13 @@ afterEach(() => {
 });
 
 describe("an open LaTeX document", () => {
-  it("shows the toolbar, the files, the source and the status line", async () => {
+  it("shows its row, the files, the source and the status line", async () => {
     const view = open();
     await screen.findByRole("navigation", { name: "Files in this document" });
-    expect(screen.getByRole("toolbar", { name: "LaTeX document" })).toBeTruthy();
-    for (const name of ["Build", "Export PDF", "Sync to PDF", "Hide the files"]) expect(toolbar().getByRole("button", { name })).toBeTruthy();
+    expect(bar().getByRole("heading", { name: "paper" })).toBeTruthy();
+    expect(bar().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Files", "Insert a citation", "Ask AI at the cursor", "Build", "More"]);
     // The empty preview says what to do next.
     expect(screen.getByText("Nothing to show yet.")).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Auto-build" })).toBeTruthy();
     // Only text files open; the rest are listed.
     expect(within(screen.getByRole("navigation")).getByRole("button", { name: "main.tex" })).toBeTruthy();
     expect(within(screen.getByRole("navigation")).getByRole("button", { name: "intro.tex" })).toBeTruthy();
@@ -77,19 +83,49 @@ describe("an open LaTeX document", () => {
     expect(screen.getByRole("status").textContent).toContain("Not built yet");
     expect(screen.getByRole("status").textContent).toContain("Saved");
     // Nothing to export or sync before a build.
-    expect((screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Sync to PDF" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(off(inMore(/^Export PDF/))).toBe(true);
+    expect(off(inMore(/^Show this line in the PDF/))).toBe(true);
+  });
+
+  it("is saved with everything else that is open, and named when it cannot be", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% typed as the app closes\n" } }));
+    expect(await act(async () => flushOpenPage())).toEqual([]);
+    expect(fake.disk[MAIN]).toContain("% typed as the app closes");
+
+    fake.backend.saveSource.mockRejectedValueOnce("The disk is full");
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% and more\n" } }));
+    expect(await act(async () => flushOpenPage())).toEqual([{ path: MAIN, title: "main.tex" }]);
+    // Asked again, with room on the disk: it is written.
+    expect(await act(async () => flushOpenPage())).toEqual([]);
+    expect(fake.disk[MAIN]).toContain("% and more");
+  });
+
+  it("says so when its last words could not be saved as it was closed, and tries again", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    fake.backend.saveSource.mockRejectedValueOnce("The disk is full");
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% last words\n" } }));
+    view.unmount();
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("“main.tex” could not be saved", { failed: true, again: expect.any(Function) }));
+    await act(async () => (toast.mock.calls.at(-1)![1] as { again(): void }).again());
+    await waitFor(() => expect(fake.disk[MAIN]).toContain("% last words"));
   });
 
   it("Build asks for a build with the unsaved text, shows progress, then the PDF and the time", async () => {
-    // Saving never finishes here, so the text is still unsaved when the build is asked for, however slow the machine is.
-    fake.backend.saveSource.mockImplementation(() => new Promise(() => {}));
+    // Saving does not finish before this test does, so the text is still unsaved when the build is asked for, however slow the machine is.
+    let finish = () => {};
+    fake.backend.saveSource.mockImplementation((path, _base, text) => new Promise((done) => (finish = () => done({ status: "written", file: { path, text, hash: "saved" } }))));
     const view = open();
     await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
     act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% hi\n" } }));
-    fireEvent.click(toolbar().getByRole("button", { name: "Build" }));
+    fireEvent.click(bar().getByRole("button", { name: "Build" }));
     await waitFor(() => expect(fake.backend.build).toHaveBeenCalledTimes(1));
     expect(fake.backend.build.mock.calls[0]![0].buffers[0]!.text.startsWith("% hi\n")).toBe(true);
+    // It can be stopped where it is shown, for as long as it runs.
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(fake.backend.cancel).toHaveBeenCalledTimes(1);
     // Feedback at once, before the app answers.
     expect(screen.getByRole("status").textContent).toContain("Building");
     act(() => fake.send(event({ state: "running", note: "Downloading TeX packages…" })));
@@ -99,7 +135,9 @@ describe("an open LaTeX document", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Built in 1.2 s"));
     await waitFor(() => expect(view.container.querySelectorAll(".latex-page")).toHaveLength(2));
     expect(fake.backend.readPdf).toHaveBeenCalled();
-    expect((screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(off(inMore(/^Export PDF/))).toBe(false);
+    finish();
   });
 
   it("Ctrl+Enter builds and Ctrl+S saves and builds", async () => {
@@ -137,30 +175,46 @@ describe("an open LaTeX document", () => {
     expect(view.container.querySelectorAll(".latex-page")).toHaveLength(2);
   });
 
-  it("Export PDF keeps the built PDF and says where; Sync to PDF jumps to the line", async () => {
+  it("Hand in shows what is missing, goes to its line, and saves a zip without the comments", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    fireEvent.click(inMore(/^Hand in…/));
+    fireEvent.click(await screen.findByRole("button", { name: /“nobody” is cited but is not in the references/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(inMore(/^Hand in…/));
+    await screen.findByText("1 thing to look at first");
+    fireEvent.click(screen.getByRole("button", { name: "Save the zip" }));
+    await waitFor(() => expect(fake.backend.packSave).toHaveBeenCalledWith(FOLDER, true));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Saved /home/me/Downloads/paper.zip"));
+  });
+
+  it("keeps the built PDF and says where, and shows the line in it", async () => {
     const view = open();
     await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
     act(() => fake.send(event({ state: "done", pdf: true })));
     await waitFor(() => expect(view.container.querySelectorAll(".latex-page")).toHaveLength(2));
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    fireEvent.click(inMore(/^Export PDF/));
     await waitFor(() => expect(fake.backend.exportPdf).toHaveBeenCalledWith(FOLDER));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Kept main.pdf in the document's folder."));
-    fireEvent.click(screen.getByRole("button", { name: "Sync to PDF" }));
+    fireEvent.click(inMore(/^Show this line in the PDF/));
     await waitFor(() => expect(fake.backend.syncForward).toHaveBeenCalledWith(FOLDER, MAIN, 1));
     await waitFor(() => expect(view.container.querySelector(".latex-sync-flash")).not.toBeNull());
   });
 
-  it("the auto-build switch is the setting, and the other files open in the same editor", async () => {
+  it("building while typing is the setting, and the other files open in the same editor", async () => {
     const view = open();
     await screen.findByRole("navigation");
-    const auto = screen.getByRole("switch", { name: "Auto-build" }) as HTMLInputElement;
-    expect(auto.checked).toBe(false);
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    const auto = screen.getByRole("menuitemcheckbox", { name: /^Build while I type/ });
+    expect(auto.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(auto);
     expect(useLatexPrefs.getState().autoBuild).toBe(true);
     fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "intro.tex" }));
     await waitFor(() => expect(cm(view.container).state.doc.toString()).toBe("Intro.\n"));
     expect(fake.backend.source).toHaveBeenCalledWith(INTRO);
-    fireEvent.click(screen.getByRole("button", { name: "Hide the files" }));
+    const files = bar().getByRole("button", { name: "Files" });
+    expect(files.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(files);
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(useLatexPrefs.getState().treeOpen).toBe(false);
   });
@@ -233,6 +287,27 @@ describe("an open LaTeX document", () => {
     await waitFor(() => expect(fake.backend.build).toHaveBeenCalledTimes(1));
   });
 
+  it("asks before a document builds with LuaLaTeX, and builds once it is allowed", async () => {
+    fake.state.engines = { engines: [], chosen: null, error: { kind: "no-engine", message: "This document asks for LuaLaTeX.", next: "allow-lua" } };
+    open();
+    const card = await screen.findByRole("group", { name: "LuaLaTeX needs your permission" });
+    expect(within(card).getByRole("button", { name: "Use pdfLaTeX instead" })).toBeTruthy();
+    expect(fake.backend.build).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByRole("button", { name: "Allow LuaLaTeX" }));
+    await waitFor(() => expect(fake.backend.setEngine).toHaveBeenCalledWith(FOLDER, "latexmk-lua"));
+    await waitFor(() => expect(fake.backend.build).toHaveBeenCalledTimes(1));
+  });
+
+  it("asks the same for Tectonic, and offers pdfLaTeX only where it is", async () => {
+    fake.state.engines = { engines: [], chosen: null, error: { kind: "no-engine", message: "This document builds with Tectonic.", next: "allow-tectonic-only" } };
+    open();
+    const card = await screen.findByRole("group", { name: "Tectonic needs your permission" });
+    expect(within(card).queryByRole("button", { name: "Use pdfLaTeX instead" })).toBeNull();
+    expect(fake.backend.build).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByRole("button", { name: "Allow Tectonic" }));
+    await waitFor(() => expect(fake.backend.setEngine).toHaveBeenCalledWith(FOLDER, "tectonic"));
+  });
+
   it("a document that cannot be opened says why", async () => {
     fake.backend.files.mockRejectedValueOnce("That folder is not a LaTeX document");
     open();
@@ -246,10 +321,21 @@ describe("the LaTeX view", () => {
     const go = vi.fn();
     useWorkspace.setState({ go });
     render(<LatexView place={{ view: "plugin:latex" }} />);
-    expect(await screen.findByText("paper")).toBeTruthy();
+    const row = await screen.findByRole("row", { name: /^paper/ });
     expect(screen.getByRole("button", { name: "New document" })).toBeTruthy();
-    fireEvent.click(screen.getByText("paper"));
-    expect(go).toHaveBeenCalledWith({ view: "plugin:latex", path: MAIN });
+    fireEvent.click(row);
+    expect(go.mock.calls[0]![0]).toEqual({ view: "plugin:latex", path: MAIN });
+    // Its "…" and a right-click open one menu, which begins as every menu does. No peek: it is a page of its own.
+    fireEvent.contextMenu(row, { clientX: 20, clientY: 20 });
+    expect(screen.getAllByRole("menuitem").map((i) => i.querySelector("[data-menu-label]")?.textContent)).toEqual(["Open", "Open beside", "Open in"]);
+  });
+
+  it("finds a document by its name", async () => {
+    fake.backend.docs.mockResolvedValue([DOC, { ...DOC, folder: "library/latex/thesis", mainPath: "library/latex/thesis/main.tex", title: "Thesis" }]);
+    render(<LatexView place={{ view: "plugin:latex" }} />);
+    await screen.findByRole("row", { name: /^Thesis/ });
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a document" }), { target: { value: "the" } });
+    expect(screen.getAllByRole("row").map((r) => r.getAttribute("data-row"))).toEqual(["library/latex/thesis/main.tex"]);
   });
 
   it("says one sentence and offers the button when there are no documents", async () => {
@@ -290,7 +376,7 @@ describe("the LaTeX view", () => {
     fake.backend.build.mockRejectedValueOnce({ kind: "bad-request", message: "The folder is not a plain folder." });
     open();
     await screen.findByRole("navigation");
-    fireEvent.click(toolbar().getByRole("button", { name: "Build" }));
+    fireEvent.click(bar().getByRole("button", { name: "Build" }));
     await waitFor(() => expect(screen.getAllByRole("status").some((s) => s.textContent?.includes("The folder is not a plain folder."))).toBe(true));
   });
 });

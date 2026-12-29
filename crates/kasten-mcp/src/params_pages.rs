@@ -16,6 +16,11 @@ pub struct ReadPageBlocksArgs {
     pub from: Option<usize>,
     /// At most this many blocks (default 300, at most 1000).
     pub limit: Option<usize>,
+    /// Only the blocks under this heading.
+    pub heading: Option<String>,
+    /// Each block's whole text, not its first 400 characters: before you rewrite one.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -27,7 +32,9 @@ pub struct EditPageArgs {
     /// The steps, in order; all are made or none. Each is an object with an
     /// `op` and these fields, where a block is `{"block": "b3", "hash": "…"}`
     /// as `read_page_blocks` gave it:
-    /// `insert` {before | after | at_end_of_heading: block, markdown};
+    /// `insert` {before | after | at_end_of_heading: block, markdown}
+    /// (`<!-- view table -->`, a list of `[[links]]`, `<!-- /view -->` shows
+    /// those pages as a table; also list, gallery, kanban);
     /// `replace` {block, markdown}; `move` {block, after | before: block};
     /// `delete` {block}; `set_todo` {block, line (from 0 in the block), done};
     /// `wrap_columns` {blocks: [block, …] (neighbours), columns?: [how many
@@ -41,6 +48,6 @@ pub struct EditPageArgs {
     /// or {block, delete: [column, …]};
     /// `embed` {after: block, target: page title, path or file, view?}.
     pub steps: Vec<Value>,
-    /// Why, in a few words, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }

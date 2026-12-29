@@ -1,14 +1,18 @@
-// A part of a Home card that opens in place: the height runs from nothing to
-// its own with `grid-template-rows` (home.css). While shut it is `inert`, so
-// the rows in it are neither read out nor reached with Tab.
+// A part of a Home card that opens in place: what is under it slides once
+// (lib/fold-glide.ts). Shut, it is not drawn, so the rows in it are neither
+// read out nor reached with Tab.
 
 import { type ReactNode } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
+
 export function Fold({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
   return (
-    <div id={id} className="kasten-fold" data-open={open ? "true" : "false"} aria-hidden={open ? undefined : true} inert={!open}>
-      <div className="kasten-fold-inner">{children}</div>
-    </div>
+    <FoldBox open={open} head="box" id={id} className="kasten-fold" data-open={open ? "true" : "false"} aria-hidden={open ? undefined : true} inert={!open}>
+      <div data-fold-body="" hidden={!open}>
+        {children}
+      </div>
+    </FoldBox>
   );
 }
 

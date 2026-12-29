@@ -145,6 +145,7 @@ impl Element {
         Element::Shape(ShapeEl {
             base,
             shape: shape.to_owned(),
+            adjust: Vec::new(),
             text,
             extra: Extra::new(),
         })

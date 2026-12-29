@@ -14,7 +14,11 @@ interface KeepAliveProps<T extends { id: string }> {
   render: (item: T, visible: boolean) => ReactNode;
 }
 
-/** Renders the shown tab and, hidden, the last few visited ones, so they keep their state. A hidden tab runs no effects (timers, listeners) until it is shown again. */
+/**
+ * Renders the shown tab and, hidden, the last few visited ones, so they keep their state. A hidden tab runs no effects (timers, listeners)
+ * until it is shown again: they were cleaned up as if it had closed, and run anew over the state it kept. So what an effect frees, that
+ * same effect makes; what has to last until the tab is closed (undo, an open file) is held with `useKept` (lib/use-kept.ts).
+ */
 export function KeepAlive<T extends { id: string }>({ items, active, keep, canKeep, render }: KeepAliveProps<T>) {
   const order = useRef<readonly string[]>([]);
   order.current = touch(order.current, active);

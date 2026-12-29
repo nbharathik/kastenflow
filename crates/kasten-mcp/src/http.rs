@@ -22,6 +22,7 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 use tokio::net::TcpListener;
 use tower_service::Service;
 
+use crate::groups::Sent;
 use crate::say;
 use crate::server::{Connection, KastenServer};
 
@@ -98,7 +99,7 @@ fn refuse(status: StatusCode, text: &'static str) -> Response<BoxBody<Bytes, Inf
     response
 }
 
-pub async fn serve(kasten: Arc<Kasten>, port: u16) -> Result<(), String> {
+pub(crate) async fn serve(kasten: Arc<Kasten>, port: u16, sent: Sent) -> Result<(), String> {
     let token =
         crate::token::token(kasten.root()).map_err(|e| format!("cannot make the token: {e}"))?;
     let address = SocketAddr::from(([127, 0, 0, 1], port));
@@ -125,10 +126,10 @@ pub async fn serve(kasten: Arc<Kasten>, port: u16) -> Result<(), String> {
     let factory_kasten = Arc::clone(&kasten);
     let mcp = StreamableHttpService::new(
         move || {
-            Ok(KastenServer::shared(
-                Arc::clone(&factory_kasten),
-                Arc::clone(&sessions),
-            ))
+            Ok(
+                KastenServer::shared(Arc::clone(&factory_kasten), Arc::clone(&sessions))
+                    .sending(sent),
+            )
         },
         Arc::new(LocalSessionManager::default()),
         config,

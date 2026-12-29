@@ -27,16 +27,20 @@ pub(super) enum Planned {
 fn not_previewed(op: &AgentOp) -> String {
     let what = match op {
         AgentOp::Rename { .. } => "Renaming a note",
-        AgentOp::Move { .. } => "Moving a note",
+        AgentOp::Move { .. } | AgentOp::ToInbox { .. } => "Moving a note",
         AgentOp::Trash { .. } => "Moving something to the trash",
         AgentOp::Edit { .. } => "A full rewrite",
         AgentOp::TagSchema { .. } => "A change to a tag's schema",
         AgentOp::Template { .. } => "A template",
+        AgentOp::MergeNotes { .. } => "Merging pages",
+        AgentOp::SplitPage { .. } => "Splitting a page",
         AgentOp::SetParent { .. } => "Putting a page inside another",
         AgentOp::ReorderChildren { .. } => "Putting sub-pages in order",
         AgentOp::CreateProject { .. } => "A new project",
         AgentOp::SetProjectState { .. } => "A change to a project's state",
+        AgentOp::ProjectStanding { .. } => "How a project stands",
         AgentOp::SetTagViews { .. } => "A change to a tag's views",
+        AgentOp::RenameTag { .. } => "Giving a tag another name",
         AgentOp::SetViewOrder { .. } => "A change to the order of a table's rows",
         AgentOp::SaveSource { .. } | AgentOp::AppendLatexFile { .. } => "A change to a LaTeX file",
         AgentOp::CreateLatexDoc { .. } => "A new LaTeX document",
@@ -44,6 +48,7 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::CiteReference { .. } => "A citation in a LaTeX file",
         AgentOp::ExportLatexPdf { .. } => "Keeping a LaTeX document's PDF",
         AgentOp::SendPageToLatex { .. } => "Sending a page to LaTeX",
+        AgentOp::Organise { .. } => "A plan for a project",
         AgentOp::SaveProjectSetup { .. } => "Saving a project as a setup",
         AgentOp::RequestSmartPages { .. } => "A request to turn on smart pages",
         AgentOp::StudioCreate { .. } => "A new Studio",
@@ -65,6 +70,8 @@ fn works_on_staged_files(op: &AgentOp) -> bool {
             | AgentOp::UpdateProps { .. }
             | AgentOp::Tags { .. }
             | AgentOp::EditDeck { .. }
+            | AgentOp::MakeAnimation { .. }
+            | AgentOp::EditAnimation { .. }
             | AgentOp::UpdateDiagram { .. }
             | AgentOp::EditDiagram { .. }
             | AgentOp::AddToBoard { .. }
@@ -90,7 +97,8 @@ impl Kasten {
             .agent_turn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.stage_held(set, session, op, now)
+        self.refuse_hidden(session, op)?;
+        self.as_person(|| self.stage_held(set, session, op, now))
     }
 
     /// `stage`, with the turn lock already held.
@@ -101,6 +109,11 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<Outcome> {
+        // Staged changes are an agent's work like any other. A page the set
+        // holds already is weighed against the vault when the set is applied.
+        self.agent_may_write(&session.client)?;
+        self.unchanged_since_read_but(session, op, &|path| set.files.contains_key(path))?;
+        self.note_doing(session, op, now);
         match self.plan_into(set, op, now)? {
             Planned::Review(reason) => self.hold_for_review(session, op, reason, now),
             Planned::Staged { paths, result, .. } => Ok(Outcome::Staged {
@@ -131,6 +144,33 @@ impl Kasten {
             *set = work;
         }
         Ok(planned)
+    }
+
+    /// Plans `op` into `set` with nothing kept anywhere, neither the set nor
+    /// a proposal: why it would wait for review instead, if it would.
+    pub(super) fn plan_only(
+        &self,
+        set: &mut ChangeSet,
+        op: &AgentOp,
+        now: Instant,
+    ) -> Result<Option<String>> {
+        self.staged_refusals(set, op)?;
+        let mut work = set.clone();
+        match self.plan_op(&mut work, op, now)? {
+            Planned::Review(reason) => Ok(Some(reason)),
+            Planned::Staged { paths, summary, .. } => {
+                if !paths.is_empty() {
+                    work.steps.push(Step {
+                        op: Some(op.clone()),
+                        name: op.name().to_owned(),
+                        summary,
+                        paths,
+                    });
+                    *set = work;
+                }
+                Ok(None)
+            }
+        }
     }
 
     /// Plans `op` into `set` again, for `rebase_changes`: whether it was
@@ -173,7 +213,7 @@ impl Kasten {
                 )));
             }
         }
-        self.refusals_with(op, &|p| set.is_new(p), pages)
+        self.refusals_with(op, &|p| set.is_new(p) || set.asset_at(p).is_some(), pages)
     }
 
     /// Plans a batch into `set`: every change in turn, each as the staged
@@ -185,7 +225,9 @@ impl Kasten {
         let total = ops.len();
         let mut paths = Vec::new();
         let mut results = Vec::with_capacity(total);
+        let mut names = crate::batch::Renamed::default();
         for (index, op) in ops.iter().enumerate() {
+            let op = &names.told_in(op)?;
             let planned = self
                 .staged_refusals(set, op)
                 .and_then(|()| self.plan_op(set, op, now))
@@ -202,6 +244,7 @@ impl Kasten {
                     result,
                     ..
                 } => {
+                    names.after(op, &result);
                     paths.extend(staged);
                     results.push(result);
                 }
@@ -217,7 +260,12 @@ impl Kasten {
     }
 
     /// Plans `op` into `set`.
-    fn plan_op(&self, set: &mut ChangeSet, op: &AgentOp, now: Instant) -> Result<Planned> {
+    pub(super) fn plan_op(
+        &self,
+        set: &mut ChangeSet,
+        op: &AgentOp,
+        now: Instant,
+    ) -> Result<Planned> {
         if let AgentOp::Batch { ops, .. } = op {
             return self.plan_batch(set, ops, now);
         }
@@ -226,6 +274,9 @@ impl Kasten {
             return Err(Error::Invalid(
                 "A picture for a LaTeX document cannot be held with the other changes. Apply the held changes first, then add it".to_owned(),
             ));
+        }
+        if let Some(planned) = self.plan_animation_op(set, op, now)? {
+            return Ok(planned);
         }
         if let Some(planned) = self.plan_note_op(set, op, now)? {
             return Ok(planned);

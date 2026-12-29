@@ -47,7 +47,13 @@ struct Run {
 }
 
 fn run_element(el: Element, master: bool) -> Run {
+    run_cropped(el, master, true)
+}
+
+/// The same, with the cropped parts of pictures cut out of their pixels or only hidden.
+fn run_cropped(el: Element, master: bool, cut: bool) -> Run {
     with_deck(&deck(), &media(), |cx| {
+        cx.shared.cut_cropped = cut;
         cx.master = master;
         let xml = xml_of(cx, &el);
         Run {
@@ -152,7 +158,10 @@ fn a_crop_is_the_fractions_cut_from_each_edge() {
         bottom: 0.0,
         extra: Extra::new(),
     });
-    let out = run(el);
+    let gone = run(el.clone());
+    assert!(!gone.xml.contains("a:srcRect"), "{}", gone.xml);
+    assert!(gone.xml.contains(r#"noChangeAspect="1""#), "{}", gone.xml);
+    let out = run_cropped(Element::Image(el), false, false);
     assert!(
         out.xml
             .contains(r#"<a:srcRect l="25000" t="0" r="25000" b="0"/><a:stretch>"#),
@@ -329,7 +338,7 @@ fn a_filled_slot_is_a_picture_placeholder() {
 }
 
 #[test]
-fn raw_content_is_its_preview_or_nothing() {
+fn raw_content_is_its_preview_or_a_box_that_says_what_it_was() {
     let raw = |preview: Option<&str>| {
         Element::Raw(RawEl {
             base: Base::new("e-raw").place(0.0, 0.0, 100.0, 50.0),
@@ -342,7 +351,11 @@ fn raw_content_is_its_preview_or_nothing() {
     let shown = run_element(raw(Some("assets/wide.png")), false);
     assert!(shown.xml.starts_with("<p:pic>"), "{}", shown.xml);
     let none = run_element(raw(None), false);
-    assert_eq!(none.xml, "");
+    assert!(
+        none.xml.starts_with("<p:sp>") && none.xml.contains("<a:t>Chart</a:t>"),
+        "{}",
+        none.xml
+    );
     assert!(
         none.warnings[0].contains("pptx:chart"),
         "{:?}",

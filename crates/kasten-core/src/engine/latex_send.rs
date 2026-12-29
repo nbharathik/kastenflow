@@ -4,6 +4,7 @@
 //! `save_source`, so one commit.
 
 use super::Kasten;
+use super::latex_cite::{FRAME_LIST, KeptReferences, LIST};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::latex::{
@@ -69,6 +70,24 @@ fn document_end(text: &str) -> Option<usize> {
     found
 }
 
+/// Where the list of references that stands right before `at` begins; `at`
+/// when none does.
+fn list_start(text: &str, mut at: usize) -> usize {
+    loop {
+        let head = text[..at].trim_end();
+        if let Some(before) = head.strip_suffix(FRAME_LIST) {
+            at = before.len();
+            continue;
+        }
+        let start = head.rfind('\n').map_or(0, |i| i + 1);
+        let line = head[start..].trim_start();
+        if !line.starts_with("\\bibliography") && !line.starts_with("\\printbibliography") {
+            return at;
+        }
+        at = start;
+    }
+}
+
 /// `existing` (a root file) with the converted text added before `\end{document}`
 /// (at the end when it has none), and `hyperref` loaded if the text needs it.
 fn with_text_added(existing: &str, converted: &Converted, mode: Mode) -> String {
@@ -87,6 +106,11 @@ fn with_text_added(existing: &str, converted: &Converted, mode: Mode) -> String 
     let end = document_end(&text);
     let body = converted.tex.trim_end();
     match end {
+        // The references stay last.
+        Some(at) if list_start(&text, at) < at => {
+            let at = list_start(&text, at);
+            format!("{}\n\n{body}\n\n{}", text[..at].trim_end(), &text[at..])
+        }
         Some(at) => format!("{}\n\n{body}\n{}", text[..at].trim_end(), &text[at..]),
         None => format!("{}\n\n{body}\n", text.trim_end()),
     }
@@ -170,6 +194,36 @@ impl Kasten {
         }
         let text = with_text_added(&file.text, &converted, mode);
         Ok((file, text, converted))
+    }
+
+    /// After a person sent text that cites: the entries of the References it
+    /// cites go into the document's bibliography, and a document that shows no
+    /// list of references gets one at its end.
+    pub fn keep_sent_references(
+        &self,
+        actor: &Actor,
+        sent: &Sent,
+        now: Instant,
+    ) -> Result<KeptReferences> {
+        let kept = self.keep_references(actor, &sent.doc.folder, &sent.cites, now)?;
+        if kept.loads || !self.cites_references(&sent.cites)? {
+            return Ok(kept);
+        }
+        let file = self.source(&sent.path)?;
+        let Some(end) = document_end(&file.text) else {
+            return Ok(kept);
+        };
+        let list = match mode_of_document(&file.text) {
+            Mode::Frames => FRAME_LIST,
+            _ => LIST,
+        };
+        let (head, tail) = file.text.split_at(end);
+        let text = format!("{}\n\n{list}\n{tail}", head.trim_end());
+        self.save_source(actor, &sent.path, &file.hash, &text, now)?;
+        Ok(KeptReferences {
+            loads: true,
+            ..kept
+        })
     }
 
     /// Adds `material`, as LaTeX, at the end of the root file `path` of a document.

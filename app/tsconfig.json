@@ -19,5 +19,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "vite.config.ts", "dev-csp.ts"]
+  "include": ["src", "vite.config.ts", "dev-csp.ts", "start-files.ts"]
 }

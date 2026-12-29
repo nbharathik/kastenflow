@@ -9,7 +9,7 @@ import { useDrag } from "./use-drag";
 
 const callbacks = { find: () => undefined, drop: vi.fn(), event: vi.fn(), turn: vi.fn() };
 const what = { kind: "item", item: { day: "2026-11-02", path: "a.md", title: "A" } } as unknown as Dragged;
-const start = () => ({ dataTransfer: { effectAllowed: "", setData: vi.fn() } }) as never;
+const start = () => ({ dataTransfer: { effectAllowed: "", setData: vi.fn() }, currentTarget: document.createElement("div") }) as never;
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

@@ -2,7 +2,9 @@
 //! Kasten runs and the switch in Settings is on. A request gets in only when
 //! the Host is exactly this address and port (so a name pointed here by DNS
 //! rebinding is refused), the Origin is a browser extension's, and, past
-//! pairing, the bearer token is one that was paired from that same origin.
+//! pairing, the bearer token is one that was paired from that same origin. A
+//! hello carries no token: it is how the extension learns that this is KastenFlow
+//! before it sends one.
 //! No CORS header is ever sent and OPTIONS is refused: the extension has host
 //! permission for this address and needs neither, so no web page can read an
 //! answer. Each connection serves one request.
@@ -27,10 +29,14 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
 use super::api::{self, Reply};
+use super::repeats::Repeats;
 use super::shared::{Shared, held};
+use super::{hello, pdfs, picture};
 
 /// The biggest request body: a page's text is cut to this on the way.
 pub(super) const MAX_BODY: usize = 2 << 20;
+/// The biggest body of the one route that takes a picture.
+pub(super) const MAX_PICTURE: usize = 12 << 20;
 /// What is read of a refused body before replying, so the connection closes
 /// cleanly (closed with its body unread, Windows resets it and drops the reply).
 const DRAIN: usize = 4 << 20;
@@ -42,6 +48,9 @@ const BODY_TIME: Duration = Duration::from_secs(15);
 /// Connections served at once; the rest wait to be accepted again.
 const CONNECTIONS: usize = 16;
 
+/// The header a clip's own id comes in. An app that does not know it keeps the clip all the same.
+const CLIP: &str = "x-kasten-clip";
+
 /// The server running: stopped by `stop`, which frees the port.
 pub(super) struct Server {
     port: u16,
@@ -52,9 +61,14 @@ impl Server {
     /// Listens on 127.0.0.1:`port` (0 for any free port, in tests).
     pub async fn start(port: u16, shared: Arc<Shared>) -> Result<Server, String> {
         let address = SocketAddr::from(([127, 0, 0, 1], port));
-        let listener = TcpListener::bind(address).await.map_err(|e| {
-            format!("KastenFlow cannot listen on 127.0.0.1:{port} for the extension: {e}")
-        })?;
+        let listener = TcpListener::bind(address)
+            .await
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::AddrInUse => {
+                    format!("Another program already uses port {port}")
+                }
+                _ => format!("KastenFlow cannot listen on 127.0.0.1:{port} for the extension: {e}"),
+            })?;
         let bound = listener.local_addr().map_err(|e| e.to_string())?.port();
         let task = tokio::spawn(serve(listener, bound, shared));
         Ok(Server { port: bound, task })
@@ -143,9 +157,22 @@ pub(super) fn extension_origin(origin: &str) -> bool {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Route {
+    Hello,
     Pair,
     Targets,
     Capture,
+    Picture,
+    Pdf,
+}
+
+impl Route {
+    /// The biggest body the route takes, and what is said of a bigger one.
+    fn most(self) -> (usize, &'static str) {
+        match self {
+            Route::Picture => (MAX_PICTURE, "That is over the 12 MB a picture may be"),
+            _ => (MAX_BODY, "That is over the 2 MB a capture may be"),
+        }
+    }
 }
 
 /// A request turned away at the door, and why.
@@ -196,17 +223,33 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
             "Only the KastenFlow browser extension may ask",
         ));
     };
-    if !held(&shared.limits).admit(now) {
+    let hello = parts.uri.path() == "/v1/hello";
+    let within = {
+        let mut limits = held(&shared.limits);
+        if hello {
+            limits.hellos.take(now)
+        } else {
+            limits.admit(now)
+        }
+    };
+    if !within {
         return Err(refuse(
             S::TOO_MANY_REQUESTS,
             "Too many requests. Try again in a minute",
         ));
     }
     let route = match (parts.method.as_str(), parts.uri.path()) {
+        ("POST", "/v1/hello") => Route::Hello,
         ("POST", "/v1/pair") => Route::Pair,
-        ("GET", "/v1/targets") => Route::Targets,
+        // A browser puts no Origin on an extension's GET, so the extension asks with POST.
+        ("GET" | "POST", "/v1/targets") => Route::Targets,
         ("POST", "/v1/capture") => Route::Capture,
-        (_, "/v1/pair" | "/v1/targets" | "/v1/capture") => {
+        ("POST", "/v1/picture") => Route::Picture,
+        ("POST", "/v1/pdf") => Route::Pdf,
+        (
+            _,
+            "/v1/hello" | "/v1/pair" | "/v1/targets" | "/v1/capture" | "/v1/picture" | "/v1/pdf",
+        ) => {
             return Err(refuse(
                 S::METHOD_NOT_ALLOWED,
                 "That route does not take this method",
@@ -215,7 +258,7 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         _ => {
             return Err(refuse(
                 S::NOT_FOUND,
-                "KastenFlow's extension routes are /v1/pair, /v1/targets and /v1/capture",
+                "KastenFlow's extension routes are /v1/hello, /v1/pair, /v1/targets, /v1/capture, /v1/picture and /v1/pdf",
             ));
         }
     };
@@ -229,14 +272,12 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         }
         let declared =
             single(headers, header::CONTENT_LENGTH).and_then(|n| n.parse::<usize>().ok());
-        if declared.is_some_and(|n| n > MAX_BODY) {
-            return Err(refuse(
-                S::PAYLOAD_TOO_LARGE,
-                "That is over the 2 MB a capture may be",
-            ));
+        let (most, why) = route.most();
+        if declared.is_some_and(|n| n > most) {
+            return Err(refuse(S::PAYLOAD_TOO_LARGE, why));
         }
     }
-    if route != Route::Pair {
+    if !matches!(route, Route::Hello | Route::Pair) {
         let token = single(headers, header::AUTHORIZATION).and_then(|v| v.strip_prefix("Bearer "));
         let known =
             token.and_then(|token| held(&shared.store).find(token).map(|p| p.origin.clone()));
@@ -273,7 +314,7 @@ async fn read_capped(mut body: Incoming, cap: usize, time: Duration) -> Result<V
             };
             if let Some(data) = frame.data_ref() {
                 seen += data.remaining();
-                if seen > DRAIN {
+                if seen > cap.max(DRAIN) {
                     return Err(Unread::Big);
                 }
                 if seen <= cap {
@@ -309,6 +350,13 @@ fn answer(status: StatusCode, body: &Value) -> Response<Full<Bytes>> {
     response
 }
 
+/// The page a listing is asked for by words of its title (`page=`), if any.
+fn page_wanted(query: &str) -> Option<String> {
+    let asked = tauri::Url::parse(&format!("http://127.0.0.1/?{query}")).ok()?;
+    let (_, words) = asked.query_pairs().find(|(name, _)| name == "page")?;
+    Some(words.trim().to_owned()).filter(|words| !words.is_empty())
+}
+
 async fn handle(
     request: Request<Incoming>,
     shared: Arc<Shared>,
@@ -328,18 +376,19 @@ async fn handle(
             // A listing has no body; one that came anyway is read and dropped.
             drain(body, 64 << 10, Duration::from_secs(1)).await;
             let shared = Arc::clone(&shared);
-            blocking(move || api::targets(&shared)).await
+            let wanted = parts.uri.query().and_then(page_wanted);
+            blocking(move || api::targets(&shared, wanted.as_deref())).await
         }
-        Route::Pair | Route::Capture => match read_capped(body, MAX_BODY, BODY_TIME).await {
-            Err(Unread::Big) => Reply::no(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "That is over the 2 MB a capture may be",
-            ),
+        route => match read_capped(body, route.most().0, BODY_TIME).await {
+            Err(Unread::Big) => Reply::no(StatusCode::PAYLOAD_TOO_LARGE, route.most().1),
             Err(Unread::Slow) => {
                 Reply::no(StatusCode::REQUEST_TIMEOUT, "That request was too slow")
             }
             Err(Unread::Broken) => Reply::no(StatusCode::BAD_REQUEST, "That request was cut short"),
-            Ok(bytes) if admitted.route == Route::Pair => {
+            Ok(bytes) if route == Route::Hello => {
+                hello::hello(&shared, &admitted.origin, &host, &bytes)
+            }
+            Ok(bytes) if route == Route::Pair => {
                 let at_ms = kasten_core::Instant::now().millis;
                 let reply = api::pair(&shared, &admitted.origin, &bytes, now, at_ms);
                 if reply.status == StatusCode::FORBIDDEN {
@@ -348,8 +397,20 @@ async fn handle(
                 reply
             }
             Ok(bytes) => {
+                // Of this extension: another one's clips are its own.
+                let clip = single(&parts.headers, header::HeaderName::from_static(CLIP))
+                    .filter(|id| Repeats::is_id(id))
+                    .map(|id| format!("{} {id}", admitted.origin));
                 let shared = Arc::clone(&shared);
-                blocking(move || api::capture(&shared, &bytes)).await
+                if route == Route::Pdf {
+                    pdfs::keep(&shared, clip.as_deref(), &bytes).await
+                } else {
+                    let keep: api::Keep = match route {
+                        Route::Picture => picture::keep,
+                        _ => api::keep,
+                    };
+                    blocking(move || api::capture(&shared, clip.as_deref(), &bytes, keep)).await
+                }
             }
         },
     };

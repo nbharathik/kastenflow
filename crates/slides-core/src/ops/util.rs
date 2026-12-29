@@ -127,7 +127,8 @@ fn rename(
     }
 }
 
-fn remap_anchors(list: &mut [Element], renamed: &HashMap<String, String>) {
+/// Points the connectors at the new ids of the elements they join.
+pub(crate) fn remap_anchors(list: &mut [Element], renamed: &HashMap<String, String>) {
     for e in list {
         if let Element::Connector(c) = e {
             for anchor in [&mut c.from, &mut c.to].into_iter().flatten() {

@@ -7,6 +7,9 @@ import { useEffect, useId, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
+import { SideEdge } from "../../ui/SideEdge";
+import { Wait } from "../../ui/Wait";
+import { useNews } from "../../lib/use-kept";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
@@ -17,6 +20,7 @@ import { RawEdit } from "./RawEdit";
 import { fileTexts, rawEntry } from "./raw";
 import { RenameDialog } from "./RenameDialog";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 type Tab = "details" | "bibtex";
 
@@ -37,12 +41,14 @@ interface Props {
 function useEntryText(row: RefRow, bib: Bibliography, wanted: boolean): { raw: string | null; loading: boolean } {
   const [state, setState] = useState<{ raw: string | null; loading: boolean }>({ raw: null, loading: true });
   const hash = row.managed ? bib.managed.hash : (bib.external.find((f) => f.path === row.file)?.hash ?? "");
+  const otherEntry = useNews();
   useEffect(() => {
     if (!wanted) return;
     const { client } = useWorkspace.getState();
     if (!client) return;
     let cancelled = false;
-    setState({ raw: null, loading: true });
+    // The same entry again (its tab is shown again) stays as it is while it is read, with what is being typed in it.
+    if (otherEntry(row.file, row.key, hash)) setState({ raw: null, loading: true });
     client.references().then(
       (all) => {
         if (cancelled) return;
@@ -89,13 +95,15 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     setBusy(true);
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
-      const commit = done.commit;
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onChanged(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(
+        `Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`,
+        undoCommitted(done.commit, { said: `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, then: onChanged }),
+      );
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
     }
@@ -104,7 +112,8 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
   const file = [bib.managed, ...bib.external].find((f) => f.path === row.file);
   const cited = uses ? uses.pages.length + uses.decks.length + uses.assets.length : 0;
   return (
-    <aside aria-labelledby={headId} className="flex h-full w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-panel">
+    <aside aria-labelledby={headId} className="relative flex h-full w-[var(--side-reference,26rem)] max-w-full shrink-0 @max-[56rem]:absolute @max-[56rem]:inset-y-0 @max-[56rem]:right-0 @max-[56rem]:z-20 @max-[56rem]:w-[26rem] @max-[56rem]:shadow-pop @max-[56rem]:[&>.kasten-resize]:hidden border-l border-line bg-panel">
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
       <header className="flex items-start gap-2 p-4 pb-2">
         <div className="min-w-0 flex-1">
           <h2 id={headId} className="truncate font-mono text-14 font-semibold" title={entry.key}>
@@ -132,7 +141,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
             Copy [@{entry.key}]
           </Button>
           {row.pdf && (
-            <Button size="sm" icon="open" onClick={() => useWorkspace.getState().go({ view: "highlights", path: row.pdf! }, "tab")}>
+            <Button size="sm" icon="external" onClick={() => useWorkspace.getState().go({ view: "highlights", path: row.pdf! }, "tab")}>
               Open the PDF
             </Button>
           )}
@@ -141,7 +150,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
         <section aria-label="Cited in">
           <h3 className="text-12 font-medium text-muted">Cited in</h3>
           {!uses ? (
-            <p className="mt-1 text-13 text-muted">Looking…</p>
+            <Wait label="Looking" />
           ) : cited === 0 ? (
             <p className="mt-1 text-13 text-muted">Nothing cites it yet. Write [@{entry.key}] in a page to cite it.</p>
           ) : (
@@ -208,7 +217,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
             </dl>
           )
         ) : text.loading ? (
-          <p className="text-13 text-muted">Reading the file…</p>
+          <Wait label="Reading the file" />
         ) : (
           <RawEdit key={`${row.id}:${bib.managed.hash}:${text.raw === null}`} row={row} bib={bib} raw={text.raw} onSaved={onChanged} />
         )}
@@ -231,6 +240,8 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
           }}
         />
       )}
+      </div>
+      <SideEdge of="reference" label="Resize the details" edge="left" min={320} max={800} rest={400} />
     </aside>
   );
 }

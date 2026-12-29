@@ -52,6 +52,6 @@ describe("what Insert offers", () => {
     expect(chart?.keywords).toEqual(expect.arrayContaining(["graph", "plot"]));
     expect(items.find((item) => item.label === "Timer")?.group).toBe("Smart parts");
     // Every shape of the renderer is in the palette too.
-    expect(items.filter((item) => item.shape !== undefined)).toHaveLength(34);
+    expect(items.filter((item) => item.shape !== undefined)).toHaveLength(35);
   });
 });

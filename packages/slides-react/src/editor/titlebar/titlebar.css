@@ -1,9 +1,9 @@
 /* The title bar: one slim row with the deck's name and star, the menus and their search, and the buttons at the right.
    Rules that adjust shell.css and editor.css (read after this file) name .ks-editor first. */
 .ks-editor .ks-titlebar {
-  gap: 6px;
+  gap: 4px;
   min-height: calc(var(--ks-bar) + 4px);
-  padding: 2px 12px 2px 8px;
+  padding: 2px 12px 2px 10px;
   /* The bar's own width decides what is shown (the rules at the end of this file): in a narrow editor,
      such as the chat open beside the deck, the quieter parts give way before anything lies on top of
      anything else. The menus it opens are drawn in the popover layer on the body, so this container
@@ -12,6 +12,8 @@
 }
 .ks-title-spacer {
   flex: 1;
+  /* What is written in the spare room is shown by how much of it there is, and never makes it wider. */
+  container: ks-spare / inline-size;
 }
 /* What the assistant is doing, as a dot at the corner of its button: it pulses while the assistant works, and keeps still where the host
    or the computer asks for no motion (the button's name says the same in words). */
@@ -53,8 +55,12 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-width: 190px;
+  min-width: 130px;
   flex: 0 1 auto;
+}
+/* Where room is short the name gives way, never a button: its word would lie over the next one. */
+.ks-editor .ks-titlebar > .ks-btn {
+  flex: none;
 }
 /* The menus sit in the same row as the name, after it. */
 .ks-editor .ks-titlebar .ks-menubar {
@@ -78,6 +84,10 @@
 .ks-titlebar.is-stacked .ks-title-block {
   display: contents;
 }
+/* A row that may wrap would send Present under the menus before the name gave way: the name starts small and takes what is left. */
+.ks-titlebar.is-stacked .ks-title-field {
+  flex: 1000 1 60px;
+}
 .ks-titlebar.is-stacked .ks-conflict,
 .ks-titlebar.is-stacked .ks-save.is-error {
   order: 9;
@@ -87,8 +97,8 @@
 /* The name: text until the pointer is on it. */
 .ks-title-field {
   display: inline-grid;
-  min-width: 96px;
-  max-width: min(32vw, 420px);
+  min-width: 60px;
+  max-width: min(26vw, 380px);
 }
 .ks-title-field::after {
   content: attr(data-value);
@@ -97,8 +107,8 @@
   height: 0;
   padding: 0 9px;
   overflow: hidden;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   white-space: pre;
 }
 .ks-title-input {
@@ -113,8 +123,8 @@
   background: transparent;
   color: var(--ks-ink);
   font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   text-overflow: ellipsis;
   transition:
     border-color var(--ks-fast) var(--ks-ease),
@@ -130,7 +140,7 @@
   background: var(--ks-canvas);
 }
 
-/* The star: quiet until the deck is a favourite. */
+/* The star beside the name: faint until the deck is a favourite. */
 .ks-titlebar .ks-star.ks-icon-btn {
   color: var(--ks-faint);
 }
@@ -153,8 +163,21 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.ks-save.is-saved .ks-icon {
-  color: var(--ks-success);
+/* One mark of one size, whatever it says: a change being saved moves nothing beside it. */
+.ks-save-mark {
+  position: relative;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 0;
+  color: var(--ks-faint);
+}
+.ks-save-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .ks-save.is-error {
   gap: 6px;
@@ -198,40 +221,38 @@
   white-space: nowrap;
 }
 
-/* The search over the menus. */
+/* The search over the menus: a magnifier after the last of them. */
 .ks-menu-search {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: var(--ks-control);
   height: var(--ks-control);
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--ks-line);
-  background: var(--ks-canvas);
   color: var(--ks-muted);
-  transition:
-    border-color var(--ks-fast) var(--ks-ease),
-    color var(--ks-fast) var(--ks-ease);
 }
-.ks-menu-search:hover {
-  border-color: var(--ks-line-strong);
-  color: var(--ks-ink);
-}
-.ks-menu-search[aria-expanded="true"] {
-  border-color: var(--ks-accent);
+.ks-menu-search:is(:hover, :focus-visible) {
+  background: var(--ks-hover);
   color: var(--ks-ink);
 }
 
-/* Slideshow, and the caret beside it. */
+/* The buttons at the right: the assistant and the exports quiet, Present filled. */
+.ks-editor .ks-titlebar .ks-icon-btn:is(.ks-title-ai, .ks-title-export) {
+  color: var(--ks-muted);
+}
+.ks-editor .ks-titlebar .ks-icon-btn:is(.ks-title-ai, .ks-title-export):is(:hover, .is-on):not(:disabled) {
+  color: var(--ks-ink);
+}
+
+/* Present, and the caret beside it. */
 .ks-present {
   display: inline-flex;
+  margin-left: 4px;
 }
 .ks-editor .ks-present .ks-present-main {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px 0 10px;
+  padding: 0 9px;
   border-radius: var(--ks-radius) 0 0 var(--ks-radius);
-  font-weight: 500;
 }
 .ks-editor .ks-present .ks-present-caret {
   display: inline-flex;
@@ -244,45 +265,13 @@
   opacity: 0.45;
 }
 
-/* A narrow editor, in three steps: the search over the menus keeps only its magnifier, Slideshow keeps
-   only its play mark, and last the words of where saving stands go (its mark and tooltip stay; a
-   message that has to be read is never hidden: it takes a row of its own). */
-@container ks-titlebar (max-width: 700px) {
-  .ks-menu-search > span {
+/* A narrow editor: the way out of the full screen keeps only its mark, and the name gives way. */
+@container ks-titlebar (max-width: 480px) {
+  .ks-title-exit .ks-btn-text {
     display: none;
   }
-  .ks-menu-search {
-    padding: 0 8px;
-  }
-}
-.ks-editor .ks-titlebar .ks-home-btn {
-  width: auto;
-  padding: 0 10px 0 8px;
-  font-size: 13px;
-}
-@container ks-titlebar (max-width: 800px) {
-  .ks-home-btn .ks-btn-text {
-    display: none;
-  }
-  .ks-editor .ks-titlebar .ks-home-btn {
-    width: var(--ks-control);
-    padding: 0;
-  }
-}
-@container ks-titlebar (max-width: 600px) {
-  .ks-present-label {
-    display: none;
-  }
-  .ks-editor .ks-present .ks-present-main {
-    padding: 0 8px;
-  }
-}
-@container ks-titlebar (max-width: 500px) {
   .ks-title-block {
-    min-width: 150px;
-  }
-  .ks-save:not(.is-error) .ks-save-text {
-    display: none;
+    min-width: 100px;
   }
 }
 
@@ -294,8 +283,7 @@
 }
 
 /* The buttons at the right edge: their tooltips grow leftwards, so they stay in the window. */
-.ks-titlebar .ks-present [data-tip]:hover::after,
-.ks-titlebar .ks-present [data-tip]:focus-visible::after {
+.ks-titlebar :is(.ks-title-ai, .ks-title-export, .ks-present [data-tip]):is(:hover, :focus-visible)::after {
   left: auto;
   right: 0;
   transform: none;

@@ -3,12 +3,16 @@
 // mentions, settings and a simple check. Inside the app the core does all
 // of this with git and SQLite.
 
+import { nameLine } from "./name-line";
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
-import type { SkillsSetup } from "../../../lib/vault/project-types";
+import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
+import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
+  AgentMode,
+  AgentsNow,
   Backlink,
   BatchChange,
   BatchRun,
@@ -21,6 +25,7 @@ import type {
   FormulaIssue,
   GraphScope,
   ImportOptions,
+  ImportProgress,
   ImportSummary,
   Imported,
   NewNote,
@@ -29,38 +34,48 @@ import type {
   Placed,
   NoteStats,
   PageBlocks,
+  PageChange,
   PropDef,
   RelatedNote,
   ReplaceRequest,
+  ReplaceScope,
   Replaced,
   TagSchema,
   TagView,
   TaskRow,
+  TasksChanged,
+  TodoChange,
   Undone,
   VaultClient,
   VaultConfig,
   VaultGraph,
+  ProjectBack,
   VaultRestore,
   VaultStatus,
+  WideReplace,
   VerifyReport,
 } from "../../../lib/vault/types";
+import { agentsIn } from "./agents-at-work";
 import { splitCapture } from "./capture-split";
 import { dayMentionsIn } from "./day-mentions";
-import { dueAt } from "./day-times";
+import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
-import { MemoryJournals } from "./memory-journals";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { findUnderIn, planReplace } from "./memory-replace";
-import { setUpSkills } from "./memory-skills";
+import { MemoryHidden } from "./memory-hidden";
+import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
+import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
+import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
+import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
-import { checkProperties, checkViews, setList, tagFile } from "./tag-yaml";
-import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
+import { isShown, withUnshown } from "../../../lib/vault/unshown-views";
+import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
+import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
 
@@ -82,13 +97,13 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryJournals implements VaultClient {
+export class MemoryVault extends MemoryHidden implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
   async history(path: string | null, limit = 100): Promise<CommitInfo[]> {
     const entries = Object.entries(this.data.versions ?? {})
-      .filter(([p]) => path === null || p === path)
+      .filter(([p]) => path === null || p === path || p.startsWith(`${path}/`))
       .flatMap(([, list]) => [...list].reverse());
     return entries
       .sort(newestFirst)
@@ -104,6 +119,7 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
         op: v.client ? v.summary.slice(0, v.summary.indexOf(":")) || null : null,
         approvedBy: null,
         undoes: v.undoes ?? null,
+        label: v.label ?? null,
       }));
   }
 
@@ -122,8 +138,16 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     }
   }
 
-  async nameVersion(): Promise<string> {
-    throw new Error("Naming a version needs the desktop app: the browser preview keeps no named versions.");
+  /** The name is kept with the version it is for, the newest without `rev`; in the core it is an entry of its own. */
+  async nameVersion(path: string, label: string, rev?: string): Promise<string> {
+    const name = label.split(/\s+/).filter(Boolean).join(" ").slice(0, 120).trim();
+    if (!name) throw new Error("A version needs a name");
+    const list = this.data.versions?.[path] ?? [];
+    const version = rev === undefined ? list.at(-1) : list.find((v) => v.id === rev);
+    if (!version) throw new Error("That version is not in the preview's history");
+    version.label = name;
+    this.persist();
+    return version.id;
   }
 
   async commitEdits(): Promise<string | null> {
@@ -146,16 +170,82 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     throw new Error(PREVIEW_IMPORT);
   }
 
-  async clipUrl(_url: string): Promise<NoteFile> {
-    throw new Error("Clipping fetches the page from the web, which needs the desktop app");
+  async cancelImport(): Promise<void> {}
+
+  onImportProgress(_heard: (progress: ImportProgress) => void): () => void {
+    return () => {};
   }
 
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
   }
 
-  async undoCommit(_commit: string): Promise<Undone> {
-    throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+  async projectBack(_project: string, _until: number): Promise<ProjectBack> {
+    throw new Error("Taking a project back to a day needs the desktop app; restore one page from its History tab");
+  }
+
+  async restoreProjectTo(_project: string, _until: number): Promise<VaultRestore> {
+    throw new Error("Taking a project back to a day needs the desktop app");
+  }
+
+  /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
+  private lastPlan: { commit: string; before: string; after: string } | null = null;
+
+  async checkPlan(_proposal: string): Promise<CheckedPlan> {
+    const { busiestProject, planFor } = await import("./memory-plans");
+    return planFor(this, await busiestProject(this), true);
+  }
+
+  async tidyProject(project: string): Promise<CheckedPlan> {
+    return (await import("./memory-plans")).planFor(this, project, false);
+  }
+
+  async applyPlan(source: PlanSource, ticked: string[]): Promise<PlanApplied> {
+    const { applyTo } = await import("./memory-plans");
+    const { plan } = "plan" in source ? source : await this.checkPlan(source.proposal);
+    const before = JSON.stringify(this.data);
+    try {
+      const done = await applyTo(this, plan, ticked);
+      if (done.made.length === 0) return { ...done, commit: null };
+      const commit = newId(this.now());
+      this.lastPlan = { commit, before, after: JSON.stringify(this.data.files) };
+      return { ...done, commit };
+    } catch (err) {
+      // All of it or none.
+      this.data = JSON.parse(before);
+      this.persist();
+      throw err;
+    }
+  }
+
+  /** Besides a plan, only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
+  async undoCommit(commit: string): Promise<Undone> {
+    if (this.lastPlan?.commit === commit) {
+      if (JSON.stringify(this.data.files) !== this.lastPlan.after) throw new Error("A page changed since, so the plan was not taken back");
+      this.data = JSON.parse(this.lastPlan.before);
+      this.lastPlan = null;
+      this.persist();
+      return { reverted: [commit], conflict: null };
+    }
+    if (this.undoDecision(commit)) return { reverted: [commit], conflict: null };
+    const [path, list] = Object.entries(this.data.versions ?? {}).find(([, versions]) => versions.some((v) => v.id === commit)) ?? ["", []];
+    const at = list.findIndex((v) => v.id === commit);
+    const [before, version] = [list[at - 1]?.text, list[at]];
+    if (!(version?.summary.startsWith("restore:") || version?.session) || typeof before !== "string") throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+    if (this.data.files[path]?.text !== version.text) return { reverted: [], conflict: { commit, summary: version.summary, path, detail: "It was edited after this change" } };
+    this.verb = "undo";
+    try {
+      this.put(path, before);
+    } finally {
+      this.verb = null;
+    }
+    Object.assign(this.data.versions![path]!.at(-1)!, { summary: `undo: ${version.summary}`, undoes: commit });
+    this.persist();
+    return { reverted: [commit], conflict: null };
+  }
+
+  async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
+    return changeTasksIn(this, todos, pages, isoDay(new Date(this.now())));
   }
 
   // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.
@@ -177,7 +267,28 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
 
   /** Each page is written as its own version; there is no one commit to undo (`commit` is null). */
   async replaceUnder(request: ReplaceRequest): Promise<Replaced> {
-    const edits = planReplace(await this.list(), (path) => this.get(path), request);
+    return this.writtenOut(planReplace(await this.list(), (path) => this.get(path), request));
+  }
+
+  async findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes = 200): Promise<NoteMatches[]> {
+    return findAmong(await this.scoped(scope), (path) => this.get(path), spec, maxNotes);
+  }
+
+  async replaceWithin(request: WideReplace): Promise<Replaced> {
+    const paths = await this.scoped(request.scope);
+    return this.writtenOut(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
+  }
+
+  /** The notes a project, a list of pages or the vault holds, templates aside. */
+  private async scoped(scope: ReplaceScope): Promise<string[]> {
+    const notes = (await this.list()).filter((n) => n.kind !== "template");
+    if (scope.kind === "vault") return notes.map((n) => n.path);
+    if (scope.kind === "project") return notes.filter((n) => n.path.startsWith(`projects/${scope.slug}/`)).map((n) => n.path);
+    const among = new Set(scope.paths);
+    return notes.filter((n) => among.has(n.path)).map((n) => n.path);
+  }
+
+  private writtenOut(edits: { path: string; text: string; count: number }[]): Replaced {
     for (const edit of edits) this.put(edit.path, edit.text);
     return { commit: null, notes: edits.map((e): [string, number] => [e.path, e.count]), total: edits.reduce((sum, e) => sum + e.count, 0) };
   }
@@ -197,7 +308,7 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     if (note.meta.kind === kind) return { ...note, moves: [], relinked: [] };
     const { prefix, body } = splitFrontmatter(note.text);
     const eol = eolOf(note.text);
-    this.put(path, setFrontmatterKey(setFrontmatterKey(prefix, "type", kind, eol), "updated", stamps(this.now()).rfc3339, eol) + body);
+    this.put(path, setFrontmatterKey(setFrontmatterKey(prefix, "type", kind, eol), "updated", stamps(this.now()).stamp, eol) + body);
     return this.move(path, note.meta.project);
   }
 
@@ -269,6 +380,10 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     return out;
   }
 
+  async noteTasks(path: string): Promise<{ note: NoteFile; tasks: TaskRow[] }> {
+    return { note: await this.read(path), tasks: (await this.tasks()).filter((t) => t.path === path) };
+  }
+
   async verify(): Promise<VerifyReport> {
     const notes = await this.list();
     const problems: VerifyReport["problems"] = [];
@@ -281,6 +396,12 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
       else if (meta.id) ids.set(meta.id, meta.path);
       for (const target of wikiLinks(splitFrontmatter(this.data.files[meta.path]!.text).body)) {
         if (isDay(target)) continue;
+        // A diagram is kept elsewhere (memory-diagrams.ts); a whiteboard or a tag's database shown in the page is a file.
+        if (/\.drawio$/i.test(target)) continue;
+        if (/\.(canvas|yaml)$/.test(target)) {
+          if (this.data.boards?.[target] === undefined && this.data.tags?.[target] === undefined) problems.push({ kind: "unresolved-link", path: meta.path, detail: `[[${target}]] points to no file` });
+          continue;
+        }
         const found = dir.resolve(target, placeOf(meta));
         if (found && "choices" in found) {
           const among = found.choices.map((n) => n.path).join(", ");
@@ -320,15 +441,23 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
   async setTagViews(tag: string, views: TagView[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     const known = (await this.tagSchemas()).find((s) => s.name.toLowerCase() === name.toLowerCase());
-    checkViews(name, views, known?.properties ?? []);
-    return this.setTagList(name, "views", views);
+    const stored = known?.views ?? [];
+    checkViews(name, views.filter((view) => isShown(view) || !stored.some((v) => JSON.stringify(v) === JSON.stringify(view))), known?.properties ?? []);
+    return this.setTagList(name, "views", withUnshown<Record<string, unknown>>(views, stored));
   }
 
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     checkProperties(name, properties);
-    return this.setTagList(name, "properties", properties);
+    return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
+
+  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values), { read: (path) => this.data.files[path]?.text ?? null, write: (path, text) => void this.put(path, text) });
+  planTagProperties = this.tagHost.planTagProperties;
+  changeTagProperties = this.tagHost.changeTagProperties;
+  planTagRename = this.tagHost.planTagRename;
+  renameTag = this.tagHost.renameTag;
+  undoTagChange = this.tagHost.undoTagChange;
 
   /** The browser preview has no formula engine: cells stay empty. */
   async tagFormulas(_tag: string, _today: string): Promise<FormulaFill> {
@@ -340,13 +469,14 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
   }
 
   /** One list in the tag's file replaced, found by the name inside it. */
-  private setTagList(name: string, key: string, items: readonly unknown[]): TagSchema {
+  private setTagList(name: string, key: string, items: readonly unknown[] | ((yaml: string) => readonly unknown[])): TagSchema {
     const slug = slugify(name);
     if (!slug) throw new Error(`Not a tag name: “${name}”`);
     const files = (this.data.tags ??= {});
     const found = Object.entries(files).find(([path, yaml]) => parseSchema(path, yaml).name.toLowerCase() === name.toLowerCase());
     const path = found?.[0] ?? `tags/${slug}.yaml`;
-    const yaml = setList(found?.[1] ?? tagFile(name), key, items);
+    const before = found?.[1] ?? tagFile(name);
+    const yaml = setList(before, key, typeof items === "function" ? items(before) : items);
     const schema = parseSchema(path, yaml);
     files[path] = yaml;
     this.persist();
@@ -362,6 +492,11 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
       const items = props[key];
       if (Array.isArray(items)) props[key] = relationIds(items as string[], notes, (p) => this.parentId(p));
     }
+    return this.putProps(path, props);
+  }
+
+  /** Writes values as they are; `updateProps` holds them to the tags' schemas first. */
+  private async putProps(path: string, props: Record<string, unknown>): Promise<NoteFile> {
     // Read after: a note given an id may be this one.
     const current = this.get(path);
     const eol = eolOf(current.text);
@@ -392,6 +527,14 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     return setUpSkills(this, isoDay(new Date(this.now())));
   }
 
+  addSkill(skill: SkillDraft): Promise<NoteFile> {
+    return addSkill(this, skill, isoDay(new Date(this.now())));
+  }
+
+  useAsSkill(path: string, choice: SkillChoice): Promise<NoteFile> {
+    return useAsSkill(this, path, choice);
+  }
+
   async saveDownload(name: string, bytes: Uint8Array, type: string): Promise<string> {
     await browserDownload({ name, bytes, type });
     return name;
@@ -401,6 +544,14 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, prefix + replaceSection(body, heading, markdown));
+  }
+
+  async nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }> {
+    const current = this.get(path);
+    if (current.hash !== base) throw new Error("This page changed since you read it, so nothing was changed");
+    const { prefix, body } = splitFrontmatter(current.text);
+    const named = nameLine(body, line);
+    return { name: named.name, note: named.body === body ? current : await this.put(path, prefix + named.body) };
   }
 
   async append(path: string, markdown: string, heading?: string | null): Promise<NoteFile> {
@@ -414,7 +565,7 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     const wanted = props && Object.keys(props).length ? props : null;
     // Checked before anything is made, as the core does.
     if (wanted) {
-      const template = base.template ? this.data.files[`templates/${slugify(base.template)}.md`] : undefined;
+      const template = base.template ? this.data.files[this.templateFile(base.template)] : undefined;
       const from = template ? splitFrontmatter(template.text).prefix : "";
       const templateTags = /^tags:\s*\[(.*)\]\s*$/m.exec(from)?.[1]?.split(",").map((t) => t.trim()).filter(Boolean) ?? [];
       checkProps(await this.tagSchemas(), [...templateTags, ...(tags ?? [])], wanted);
@@ -437,5 +588,27 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
       return [{ path, before: version.before !== undefined ? version.before : at > 0 ? list[at - 1]!.text : null, after: version.text }];
     }
     return [];
+  }
+
+  async agentsNow(since: number): Promise<AgentsNow> {
+    const [sessions, proposals, policy] = await Promise.all([this.sessions(200), this.proposals(), this.agentPolicy()]);
+    const pages = await this.pagesBySession();
+    const modeFor = (project: string | null): AgentMode => {
+      const own = project === null ? undefined : policy.projects[project];
+      return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
+    };
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held, trust: this.data.trust ?? {} });
+  }
+
+  /** The pages each session changed, the latest first. */
+  private async pagesBySession(): Promise<Map<string, string[]>> {
+    const pages = new Map<string, string[]>();
+    for (const commit of await this.history(null, 500)) {
+      if (!commit.session) continue;
+      const list = pages.get(commit.session) ?? [];
+      for (const { path } of await this.commitChanges(commit.id)) if (!path.startsWith(".kasten/") && !list.includes(path)) list.push(path);
+      pages.set(commit.session, list);
+    }
+    return pages;
   }
 }

@@ -33,6 +33,13 @@ function rng(seed: number) {
   return { below, word, sentence };
 }
 
+/** Where note `i` is. */
+export function bigVaultPath(i: number): string {
+  const slot = i % 10;
+  const dir = slot === 0 ? "inbox" : slot === 1 ? "library" : slot <= 6 ? `projects/p${i % PROJECTS}/pages` : `projects/p${i % PROJECTS}/cards`;
+  return `${dir}/n${i}.md`;
+}
+
 /** Files by vault path, like the dev vault's samples. */
 export function bigVault(count: number, seed = 42): Record<string, string> {
   const r = rng(seed);
@@ -43,7 +50,6 @@ export function bigVault(count: number, seed = 42): Record<string, string> {
   }
   for (let i = 0; i < count; i++) {
     const slot = i % 10;
-    const dir = slot === 0 ? "inbox" : slot === 1 ? "library" : slot <= 6 ? `projects/p${i % PROJECTS}/pages` : `projects/p${i % PROJECTS}/cards`;
     const kind = slot === 0 || slot >= 7 ? "card" : "page";
     const lines: string[] = [
       "---",
@@ -64,13 +70,36 @@ export function bigVault(count: number, seed = 42): Record<string, string> {
       else if (k === 7) lines.push(`See [[${titles[r.below(count)]}]] and **${r.word()}**.`, "");
       else lines.push(r.sentence(12), "");
     }
-    files[`${dir}/n${i}.md`] = `${lines.join("\n")}\n`;
+    files[bigVaultPath(i)] = `${lines.join("\n")}\n`;
   }
   for (let d = 0; d < Math.min(60, count); d++) {
     const day = `2026-${String(7 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`;
     files[`journal/2026/${day}.md`] = `---\ntitle: "${day}"\ntype: journal\n---\n${r.sentence(20)}\n`;
   }
   return files;
+}
+
+/** One page of `blocks` blocks (paragraphs, headings, lists, to-dos, tables, formulas and code), for `?big=2000&blocks=5000`. */
+export function longPage(blocks: number, seed = 7): Record<string, string> {
+  const r = rng(seed);
+  const lines = ["---", "id: biglongpage", "title: The long page", "type: page", "created: 2026-09-10T09:00:00Z", "updated: 2026-09-20T10:00:00Z", "---", r.sentence(12), ""];
+  for (let i = 1; i < blocks; i++) {
+    const k = i % 40;
+    if (k === 1) lines.push(`## ${r.sentence(4)}`, "");
+    else if (k >= 9 && k <= 11) lines.push(`- ${r.sentence(7)}`, ...(k === 11 ? [""] : []));
+    else if (k === 17 || k === 18) lines.push(`- [ ] ${r.sentence(6)}`, ...(k === 18 ? [""] : []));
+    else if (k === 25) lines.push("| A | B |", "| --- | --- |", `| ${r.word()} | ${r.word()} |`, "");
+    else if (k === 31) lines.push("$$", `a_{${i}} = \\frac{b}{c}`, "$$", "");
+    else if (k === 35) lines.push("```js", `const a = ${i};`, "```", "");
+    else lines.push(`${r.sentence(12)} **${r.word()}**`, "");
+  }
+  return { "library/the-long-page.md": `${lines.join("\n")}\n` };
+}
+
+/** How many blocks `?blocks=N` asks for in the long page, if any (at most 20,000). */
+export function longPageSize(search: string): number {
+  const n = Number(new URLSearchParams(search).get("blocks"));
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 20_000) : 0;
 }
 
 /** How many notes `?big=N` asks for, if any (at most 50,000). */

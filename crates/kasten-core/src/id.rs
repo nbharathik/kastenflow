@@ -11,7 +11,7 @@ const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 static LAST: Mutex<(u64, u128)> = Mutex::new((0, 0));
 
-fn random_80() -> u128 {
+pub(crate) fn random_80() -> u128 {
     let state = RandomState::new();
     let mut a = state.build_hasher();
     a.write_u64(0x6b61_7374_656e);

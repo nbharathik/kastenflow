@@ -26,15 +26,15 @@ export function VideoMedia({ session, videos }: VideoMediaProps) {
   const poster = async () => {
     if (!only || busy) return;
     const address = session.host.imageUrl(only.src);
-    if (!address) return session.host.notify?.("This video cannot be read here, so a still cannot be taken from it.");
+    if (!address) return session.host.notify?.("This video cannot be read here, so a still cannot be taken from it.", "failed");
     setBusy(true);
     try {
       const bytes = await captureFrame(address, at);
-      if (!bytes) return session.host.notify?.("A still could not be taken from this video. A video from another site may not allow it; choose a picture instead.");
+      if (!bytes) return session.host.notify?.("A still could not be taken from this video. A video from another site may not allow it; choose a picture instead.", "failed");
       const path = await session.host.addImage(frameName(only.src, at), bytes, { source: "file" });
       patchEach(session, [only], () => ({ poster: path }));
     } catch (error) {
-      session.host.notify?.(error instanceof Error && error.message ? error.message : "The still could not be kept with the deck.");
+      session.host.notify?.(error instanceof Error && error.message ? error.message : "The still could not be kept with the deck.", "failed");
     } finally {
       setBusy(false);
     }

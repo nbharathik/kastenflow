@@ -1,0 +1,12 @@
+[
+  {"title": "Amount", "name": "amount"},
+  {"title": "Interest rate", "name": "interest_rate"},
+  {"title": "Interest rate (%)", "name": "interest_rate"},
+  {"title": "  Two   spaces ", "name": "two_spaces"},
+  {"title": "Größe", "name": "größe"},
+  {"title": "2026 goal", "name": "2026_goal"},
+  {"title": "a-b/c", "name": "a_b_c"},
+  {"title": "", "name": ""},
+  {"title": "!?", "name": ""},
+  {"title": "Price_each", "name": "price_each"}
+]

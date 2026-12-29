@@ -8,6 +8,8 @@ use super::Site;
 use super::common::{Frame, name_of, write_c_nv_pr, write_xfrm};
 use super::presets::is_preset;
 use crate::cx::Cx;
+use crate::markers;
+use crate::numbers;
 use crate::style::{write_effects, write_fill, write_line};
 use crate::text::{self, Look};
 use crate::units::thousandths;
@@ -26,6 +28,19 @@ pub(super) fn corner(radius: f64, frame: &Frame) -> i64 {
         return 0;
     }
     thousandths(radius / side).clamp(0, 50_000)
+}
+
+/// The names PowerPoint gives a preset's adjust values, when it has more than one.
+const ADJUSTS: [&str; 8] = [
+    "adj1", "adj2", "adj3", "adj4", "adj5", "adj6", "adj7", "adj8",
+];
+
+/// The adjust values a shape names itself.
+fn own_adjust(values: &[i64]) -> Vec<(&'static str, i64)> {
+    match values {
+        [one] => vec![("adj", *one)],
+        many => ADJUSTS.into_iter().zip(many.iter().copied()).collect(),
+    }
 }
 
 /// The adjustments a preset is given: only the corner radius of a rounded one.
@@ -68,6 +83,7 @@ fn write_sp(x: &mut Xml, cx: &mut Cx, sp: Sp) {
         Some(ph) if sp.base.name.is_none() => name_of(sp.base, ph.label(), *id),
         _ => name_of(sp.base, sp.label, *id),
     };
+    let number = sp.text.as_ref().and_then(|(t, _)| numbers::tag(cx, t));
     x.open("p:sp");
     x.open("p:nvSpPr");
     write_c_nv_pr(x, cx, *id, &name, sp.base);
@@ -85,6 +101,9 @@ fn write_sp(x: &mut Xml, cx: &mut Cx, sp: Sp) {
     }
     if let Some(ph) = ph {
         ph.write(x);
+    }
+    if let Some(tags) = number {
+        markers::write_link(x, &tags);
     }
     x.close();
     x.close();
@@ -150,6 +169,7 @@ pub fn write_text(x: &mut Xml, cx: &mut Cx, el: &TextEl, site: &Site) {
                     opacity: site.opacity,
                     flipped: site.frame.flip_v,
                     area: Some((site.frame.rect.w, site.frame.rect.h)),
+                    scale: cx.shared_scales.get(&el.base.id).copied(),
                 },
             )),
         },
@@ -184,7 +204,11 @@ pub fn write_shape(x: &mut Xml, cx: &mut Cx, el: &ShapeEl, site: &Site) {
             label: "Shape",
             text_box: false,
             geometry,
-            adjust: adjust(geometry, radius, &site.frame),
+            adjust: if el.adjust.is_empty() {
+                adjust(geometry, radius, &site.frame)
+            } else {
+                own_adjust(&el.adjust)
+            },
             text: el.text.as_ref().map(|t| {
                 (
                     t,
@@ -195,6 +219,7 @@ pub fn write_shape(x: &mut Xml, cx: &mut Cx, el: &ShapeEl, site: &Site) {
                         opacity: site.opacity,
                         flipped: site.frame.flip_v,
                         area: Some(text_area(&el.shape, radius, &site.frame)),
+                        scale: None,
                     },
                 )
             }),

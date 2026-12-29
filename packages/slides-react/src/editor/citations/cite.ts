@@ -26,5 +26,5 @@ export function citeOnSlide(session: EditorSession, keys: readonly string[], for
  */
 export function addReferenceList(session: EditorSession, keys: readonly string[]): string | undefined {
   const element = { type: "citation", id: "", format: "list", keys: [...keys], name: "references" } as Element;
-  return insertPlaced(session, element, LIST_SIZE);
+  return insertPlaced(session, element, LIST_SIZE, { slots: "block", fit: "fill" });
 }

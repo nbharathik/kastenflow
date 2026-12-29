@@ -69,8 +69,8 @@ fn a_layout_of_a_person_is_a_layout_of_the_file_with_its_decoration_background_a
     }
     let (name, xml) = layout_named(&package, "Poster");
     assert_eq!(
-        name, "ppt/slideLayouts/slideLayout13.xml",
-        "after the twelve of the theme"
+        name, "ppt/slideLayouts/slideLayout20.xml",
+        "after the nineteen of the theme"
     );
     assert!(
         xml.contains(r#"<p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg2"/>"#),
@@ -83,7 +83,7 @@ fn a_layout_of_a_person_is_a_layout_of_the_file_with_its_decoration_background_a
     assert!(xml.contains(r#"<p:ph type="body" idx="1"/>"#), "{xml}");
     assert!(xml.contains("<a:t>Click to add title</a:t>"), "{xml}");
     let master = text(&package, "ppt/slideMasters/slideMaster1.xml");
-    assert_eq!(master.matches("<p:sldLayoutId ").count(), 13);
+    assert_eq!(master.matches("<p:sldLayoutId ").count(), 20);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_slide_of_that_layout_points_at_it_and_leaves_the_background_to_it() {
             &format!("ppt/slides/_rels/slide{}.xml.rels", n + 2),
         );
         assert!(
-            rels.contains("../slideLayouts/slideLayout13.xml"),
+            rels.contains("../slideLayouts/slideLayout20.xml"),
             "{id}: {rels}"
         );
         let xml = text(&package, &part);

@@ -7,6 +7,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushOpenPage } from "../../workspace/page/open-page";
+import { leftUnsaved, nextRun, writeUnsavedNow } from "../../workspace/page/unsaved";
 import { FakeAuthor } from "./test-support/fake-author";
 import { SAVE_DELAY_MS, useCodeFiles } from "./use-code-files";
 
@@ -157,6 +158,10 @@ describe("saving", () => {
     expect(first.hook().files["index.html"]?.conflict).not.toBeNull();
     first.view.unmount();
     await wait();
+    // The app goes and starts again: the typing is among what was left.
+    writeUnsavedNow();
+    nextRun();
+    expect(leftUnsaved()).toMatchObject([{ title: "index.html", body: "<h1>my long work</h1>" }]);
     // Opened again: the typing is back, saved over the hash it was typed on, so the newer file is a conflict.
     const again = await mount(first.author);
     const file = again.hook().files["index.html"]!;

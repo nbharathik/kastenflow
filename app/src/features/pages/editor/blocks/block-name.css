@@ -1,0 +1,23 @@
+/* The name of a block (block-name.ts): it takes no room and is not read out. */
+
+.kasten-page-editor .kasten-block-name,
+.kasten-page-editor .kasten-block-name-line {
+  user-select: none;
+}
+
+.kasten-page-editor .kasten-block-name-line {
+  height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* A name with no block above it names nothing: it is shown, as what the file says. */
+.kasten-page-editor .kasten-block-name-line:first-child {
+  height: auto;
+  color: var(--notion-text-3);
+  font-size: var(--text-13);
+
+  &::before {
+    content: "^" attr(data-block-name);
+  }
+}

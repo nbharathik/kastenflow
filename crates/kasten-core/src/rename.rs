@@ -27,6 +27,10 @@ pub struct Renamed {
     /// Notes whose links needed the new title and could not be rewritten (a
     /// note held open, a read-only file): they still name the old one.
     pub not_relinked: Vec<String>,
+    /// The commit that holds all of it, for `undo_commit`: only that gives
+    /// back the file's name and every byte that was changed. None without
+    /// history, or when nothing changed.
+    pub commit: Option<String>,
 }
 
 fn eol_of(text: &str) -> &'static str {
@@ -105,13 +109,14 @@ pub(crate) fn rename_note_with(
             note: current,
             relinked: Vec::new(),
             not_relinked: Vec::new(),
+            commit: None,
         });
     }
 
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     let mut prefix = set_key(parts.prefix, "title", Some(title), eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     let source = vault.path_of(rel)?;
     done.write(
@@ -121,7 +126,7 @@ pub(crate) fn rename_note_with(
     )?;
 
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    let stem = name.trim_end_matches(".md");
+    let stem = crate::note_name::note_stem(name).unwrap_or(name);
     let mut path = rel.to_owned();
     if name != "_project.md" && follows_title(stem, &current.meta.title) && slugify(title) != stem {
         let target = free_path(vault, folder_of(rel), &slugify(title));
@@ -157,6 +162,7 @@ pub(crate) fn rename_note_with(
         note: vault.read(&path)?,
         relinked,
         not_relinked: kept.skipped.into_iter().filter(|p| *p != path).collect(),
+        commit: None,
     })
 }
 

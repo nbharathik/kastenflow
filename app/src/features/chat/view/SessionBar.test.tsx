@@ -25,6 +25,9 @@ class SessionVault extends MemoryVault {
   undoneSession = 0;
   undoneCommits: string[] = [];
   failCounting = false;
+  /** Changes of a second agent in the chat. */
+  beside = 0;
+  wholeChat = false;
 
   fill(n: number) {
     this.commits = Array.from({ length: n }, (_, i) => agent(i + 1));
@@ -37,11 +40,13 @@ class SessionVault extends MemoryVault {
   override async sessions(): Promise<SessionInfo[]> {
     if (this.failCounting) throw new Error("History is busy");
     const ours = this.commits.filter((c) => c.session === "S1");
-    return [{ id: "S1", client: "kasten-chat", started: day - 10_000, last: day, commits: ours.length, undone: this.undone }];
+    const own: SessionInfo = { id: "S1", client: "kasten-chat", started: day - 10_000, last: day, commits: ours.length, undone: this.undone };
+    return this.beside ? [{ ...own, id: "S2", client: "claude-code", commits: this.beside, chat: "S1" }, own] : [own];
   }
 
-  override async undoSession(): Promise<Undone> {
+  override async undoSession(_session?: string, chat?: boolean): Promise<Undone> {
     this.undoneSession += 1;
+    this.wholeChat = chat === true;
     const reverted = this.commits.filter((c) => c.session === "S1" && !c.undoes).map((c) => c.id);
     this.commits = [...reverted.map((id) => ({ ...agent(0), id: `u-${id}`, summary: `undo: ${id}`, session: null, agent: false, author: "Ada", undoes: id })), ...this.commits];
     this.undone = true;
@@ -78,7 +83,7 @@ const undoButton = () => screen.getByRole("button", { name: "Undo this chat's ch
 
 beforeEach(() => {
   localStorage.clear();
-  useSessionUi.setState({ dismissed: {}, undoAsked: {} });
+  useSessionUi.setState({ dismissed: {}, undoAsked: {}, undid: {} });
 });
 afterEach(cleanup);
 
@@ -88,8 +93,7 @@ describe("Undo this chat's changes", () => {
     await act(async () => fireEvent.click(undoButton()));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 3 changes.");
-    expect(screen.getByText("Changes undone")).toBeTruthy();
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 3 changes");
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
     // The commits that made the undo are undone, newest first.
@@ -118,7 +122,35 @@ describe("Undo this chat's changes", () => {
     expect(ask.isConnected).toBe(false);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 6 changes.");
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 6 changes");
+  });
+
+  it("still offers the way back after the chat was folded and opened again", async () => {
+    await open(2);
+    await act(async () => fireEvent.click(undoButton()));
+    cleanup();
+    render(<Bar />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toEqual(["u-a1", "u-a2"]);
+    expect(screen.queryByRole("button", { name: "Undo the undo" })).toBeNull();
+  });
+
+  it("puts all of a very long undo back", async () => {
+    await open(400);
+    await act(async () => fireEvent.click(undoButton()));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toHaveLength(400);
+  });
+
+  it("is there for a coding agent too, and counts what it did beside another model", async () => {
+    await open(4);
+    vault.beside = 2;
+    await act(async () => useChat.setState((s) => ({ threads: { t1: { ...s.threads["t1"]!, provider: "Claude Code (CLI)" } } })));
+    await act(async () => fireEvent.click(undoButton()));
+    expect(screen.getByRole("alertdialog", { name: "Undo 6 changes from this chat?" })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
+    expect(vault.wholeChat).toBe(true);
   });
 
   it("asks first when it cannot count", async () => {
@@ -224,10 +256,23 @@ describe("the quiet chip", () => {
     expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Undo this chat's changes/ })));
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 2 changes.");
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 2 changes");
     // Undone, the menu offers History only.
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat options" })));
     expect(screen.queryByRole("menuitem", { name: /Undo this chat's changes/ })).toBeNull();
     expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
+  });
+
+  it("can be tried again when taking the undo back did not run", async () => {
+    await open(2);
+    await act(async () => fireEvent.click(undoButton()));
+    const works = vault.undoCommit;
+    vault.undoCommit = async () => Promise.reject(new Error("The history is busy"));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo the undo" })));
+    expect((await screen.findByRole("alert")).textContent).toContain("The history is busy");
+    vault.undoCommit = works;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toEqual(["u-a1", "u-a2"]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

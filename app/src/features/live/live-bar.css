@@ -1,0 +1,39 @@
+/* The bar at the foot of an open page after something else changed it. */
+
+.kasten-live-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 32px);
+  padding: 5px 6px 5px 12px;
+  border-radius: var(--radius-xl);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: kasten-live-bar var(--motion-slow) var(--ease-standard);
+}
+
+.kasten-live-said {
+  overflow: hidden;
+  margin-right: 6px;
+  text-overflow: ellipsis;
+}
+
+@media (forced-colors: active) {
+  .kasten-live-bar {
+    border: 1px solid CanvasText;
+  }
+}
+
+@keyframes kasten-live-bar {
+  from {
+    opacity: 0;
+  }
+}

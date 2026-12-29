@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { type LinkChoice, LinkMenu, copyLink, isWebPage } from "../../present/link-menu.tsx";
 import { linkFromInput, safeLink } from "../../text/links.ts";
@@ -22,6 +22,8 @@ export interface LinkPopoverProps {
   onClose(): void;
   /** The card asks for the address to be changed. */
   onEdit(): void;
+  /** Asks for a slide of the deck or a page of the host instead of an address: the dialog that lists them. */
+  onMore?: () => void;
   /** What the host can do with a web address: the card offers Preview and a right-click menu with these. */
   actions?: LinkActions;
 }
@@ -34,7 +36,7 @@ const followable = (href: string): boolean => /^(https?:|mailto:|tel:)/i.test(hr
  * words, when none are selected), and a caret inside a link shows the address with Open, Change and Remove. Enter applies,
  * Escape closes, and the words keep the caret.
  */
-export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose, onEdit, actions }: LinkPopoverProps): JSX.Element {
+export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose, onEdit, onMore, actions }: LinkPopoverProps): JSX.Element {
   const [menu, setMenu] = useState<Anchor | null>(null);
   const [address, setAddress] = useState(href ?? "");
   const [words, setWords] = useState("");
@@ -47,6 +49,13 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
   useEffect(() => {
     if (mode === "edit") (needsWords ? wordsField.current : field.current)?.focus({ preventScroll: true });
   }, [mode, needsWords]);
+
+  /** Enter in a field. Its own effect is held back: the words have the focus again by then, and it would write a new line over the ones selected. */
+  const enter = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    apply();
+  };
 
   const apply = (): void => {
     const target = linkFromInput(address);
@@ -65,6 +74,8 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
     handle.focus();
   };
 
+  // A slide or a page is called by its name: its address says nothing to a person.
+  const name = href === null ? null : (actions?.name?.(href) ?? null);
   // A web page can be previewed, opened in a tab or in the person's browser, or copied: the same six choices as on a link in a show.
   const web = mode === "card" && href !== null && isWebPage(href);
   const picked = (choice: LinkChoice): void => {
@@ -104,7 +115,7 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
                   {href}
                 </a>
               ) : (
-                <span>{href}</span>
+                <span>{name ?? href}</span>
               )}
             </div>
             <div className="ks-tui-link-actions">
@@ -112,6 +123,18 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
                 <a className="ks-btn ks-text-btn" href={href} target="_blank" rel="noopener noreferrer" onClick={onClose}>
                   Open
                 </a>
+              ) : null}
+              {name !== null && actions?.follow ? (
+                <button
+                  type="button"
+                  className="ks-btn ks-text-btn"
+                  onClick={() => {
+                    onClose();
+                    actions.follow?.(href);
+                  }}
+                >
+                  Open
+                </button>
               ) : null}
               {web && actions?.preview ? (
                 <button
@@ -146,7 +169,7 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
             {needsWords ? (
               <label className="ks-tui-link-address">
                 <span className="ks-tui-link-label">Text</span>
-                <input ref={wordsField} className="ks-input" value={words} aria-label="Link text" onChange={(event) => setWords(event.target.value)} onKeyDown={(event) => event.key === "Enter" && apply()} />
+                <input ref={wordsField} className="ks-input" value={words} aria-label="Link text" onChange={(event) => setWords(event.target.value)} onKeyDown={enter} />
               </label>
             ) : null}
             <label className="ks-tui-link-address">
@@ -162,7 +185,7 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
                   setAddress(event.target.value);
                   setProblem(null);
                 }}
-                onKeyDown={(event) => event.key === "Enter" && apply()}
+                onKeyDown={enter}
               />
             </label>
             {problem ? (
@@ -182,6 +205,11 @@ export function LinkPopover({ handle, mode, href, anchor, hasSelection, onClose,
                   }}
                 >
                   Remove link
+                </button>
+              ) : null}
+              {onMore && !needsWords ? (
+                <button type="button" className="ks-btn ks-text-btn" onClick={onMore}>
+                  Slide or page…
                 </button>
               ) : null}
               <button type="button" className="ks-btn ks-text-btn is-primary" onClick={apply}>

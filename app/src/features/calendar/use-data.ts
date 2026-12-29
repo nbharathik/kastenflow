@@ -6,11 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { isDay } from "../../lib/dates";
 import type { DayMention, NoteMeta, TagSchema, TaskRow, VaultClient } from "../../lib/vault/types";
+import { useTaskList } from "../dashboard/task-rows";
 import { journalDays } from "../workspace/tree";
 import { activityByDay, byDay } from "./dates";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
-/** How long after the notes change the to-dos are fetched again. */
-const TASKS_DELAY = 500;
+/** How long after the notes change the mentions are fetched again. */
+const AGAIN_DELAY = 500;
 const NO_SCHEMAS: TagSchema[] = [];
 const NONE = new Map<string, never[]>();
 
@@ -18,6 +20,11 @@ const NONE = new Map<string, never[]>();
  * answer equal to them keeps their identity, so `dateItems` (cached per
  * notes and schemas) is not worked out again for nothing. */
 const known = new WeakMap<VaultClient, TagSchema[]>();
+
+/** Schemas someone else has read already, for a first visit that need not wait for them. */
+export function knowSchemas(client: VaultClient, schemas: TagSchema[]): void {
+  if (!known.has(client)) known.set(client, schemas);
+}
 
 /** The vault's tag schemas, fetched once per visit; null until the first
  * answer, so dated notes are gathered once, with them. */
@@ -48,30 +55,11 @@ export function useTagColors(schemas: readonly TagSchema[] | null): ReadonlyMap<
   return useMemo(() => new Map((schemas ?? NO_SCHEMAS).filter((s) => s.color).map((s) => [s.name.toLowerCase(), s.color!])), [schemas]);
 }
 
-/** Open to-dos that name a day: fetched on arrival, then again a moment
- * after the notes change. Null until the first answer. */
-export function useDatedTasks(client: VaultClient | null, notes: readonly NoteMeta[]): TaskRow[] | null {
-  const [rows, setRows] = useState<TaskRow[] | null>(null);
-  const fetched = useRef(false);
-  useEffect(() => {
-    if (!client) return;
-    let live = true;
-    const timer = setTimeout(
-      () => {
-        fetched.current = true;
-        client.tasks().then(
-          (all) => live && setRows(all.filter((t) => t.due && !t.done)),
-          () => live && setRows((known) => known ?? []),
-        );
-      },
-      fetched.current ? TASKS_DELAY : 0,
-    );
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [client, notes]);
-  return rows;
+/** Open to-dos that name a day, from the list all views share: one moved or ticked here or elsewhere shows at once.
+ * Null until the first answer. */
+export function useDatedTasks(): TaskRow[] | null {
+  const rows = useTaskList();
+  return useMemo(() => rows && rows.filter((t) => t.due && !t.done), [rows]);
 }
 
 /** Journal pages by day, from the note list's index. */
@@ -80,7 +68,7 @@ export function useJournalPages(notes: readonly NoteMeta[]): ReadonlyMap<string,
   return useMemo(() => {
     const out = new Map<string, NoteMeta>();
     for (const note of journal) {
-      const stem = note.path.slice(note.path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+      const stem = withoutPageEnding(note.path.slice(note.path.lastIndexOf("/") + 1));
       const day = isDay(stem) ? stem : isDay(note.title) ? note.title : null;
       if (day && !out.has(day)) out.set(day, note);
     }
@@ -106,7 +94,7 @@ export function useDayMentions(client: VaultClient | null, from: string, to: str
           () => {},
         );
       },
-      asked.current === days ? TASKS_DELAY : 0,
+      asked.current === days ? AGAIN_DELAY : 0,
     );
     return () => {
       live = false;

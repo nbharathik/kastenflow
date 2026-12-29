@@ -1,17 +1,21 @@
 // The review queue: proposals waiting for the owner. The MCP server writes them
-// from another process and tells no one, so the app asks: every 20 s while the
-// window is visible, when the window gets focus, after every decision, and when
-// the vault watcher reports a proposal file.
+// from another process. The vault watcher reports a proposal file as it appears;
+// in case it missed one, the app also asks every minute while the window is
+// visible, when the window gets focus and after every decision.
 
 import { useEffect } from "react";
 import { create } from "zustand";
 
+import { keepSame } from "../../lib/keep-same";
 import { startInterval } from "../../lib/use-interval";
 import type { Proposal, VaultClient } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { oldestFirst } from "./group";
 
-export const POLL_MS = 20_000;
+/** How often the list is read where nothing reports a proposal's file. */
+export const POLL_MS = 60_000;
+/** With a watcher, which reports each one, this is only for what it missed. */
+export const WATCHED_POLL_MS = 5 * 60_000;
 
 interface ReviewState {
   /** Pending proposals, oldest first. */
@@ -23,6 +27,8 @@ interface ReviewState {
   refresh(): Promise<void>;
   /** Takes a decided proposal off the list before the next read. */
   drop(id: string): void;
+  /** Puts what still waits of a proposal in its place, or takes it off the list. A read that began before says no more. */
+  put(id: string, waits: Proposal | null): void;
 }
 
 export const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -41,7 +47,7 @@ export const useReview = create<ReviewState>()((set) => ({
     if (!client) return set({ proposals: [], loaded: false, error: null });
     try {
       const found = await client.proposals();
-      if (read === reads) set({ proposals: oldestFirst(found.filter((p) => p.status === "pending")), loaded: true, error: null });
+      if (read === reads) set((s) => ({ proposals: keepSame(s.proposals, oldestFirst(found.filter((p) => p.status === "pending"))), loaded: true, error: null }));
     } catch (err) {
       if (read === reads) set({ loaded: true, error: message(err) });
     }
@@ -49,6 +55,11 @@ export const useReview = create<ReviewState>()((set) => ({
 
   drop(id) {
     set((s) => ({ proposals: s.proposals.filter((p) => p.id !== id) }));
+  },
+
+  put(id, waits) {
+    reads++;
+    set((s) => ({ proposals: s.proposals.flatMap((p) => (p.id !== id ? [p] : waits ? [waits] : [])) }));
   },
 }));
 
@@ -59,7 +70,6 @@ const PROPOSALS_DIR = ".kasten/proposals/";
  * Inside the app the vault watcher also reports proposal files as they
  * appear, so the badge need not wait for the clock. */
 function startPolling(client: VaultClient): () => void {
-  const stopEvery = startInterval(refresh, POLL_MS);
   window.addEventListener("focus", refresh);
   const unwatch = client.watch?.({
     changed(paths) {
@@ -68,6 +78,7 @@ function startPolling(client: VaultClient): () => void {
     committed() {},
     error() {},
   });
+  const stopEvery = startInterval(refresh, unwatch ? WATCHED_POLL_MS : POLL_MS);
   refresh();
   return () => {
     stopEvery();

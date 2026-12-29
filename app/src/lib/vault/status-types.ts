@@ -1,6 +1,20 @@
 // The vault's history, backup, settings and check as the frontend sees them
 // (serde, camelCase). `types.ts` re-exports all of them.
 
+/** What taking a project back to an earlier day would do, by path. */
+export interface ProjectBack {
+  /** The entry of history that holds how it was, and when that was made (ms). */
+  rev: string;
+  at: number;
+  changed: string[];
+  /** Deleted, renamed or moved since. */
+  returning: string[];
+  /** Made since: these go to the trash. */
+  away: string[];
+  /** Moved between this project and another place since: these stay. */
+  staying: string[];
+}
+
 /** What restoring the whole vault did. */
 export interface VaultRestore {
   /** Files written back to their old text. */
@@ -32,11 +46,21 @@ export interface CommitInfo {
   merge?: boolean;
   /** The name a person or an agent gave a version: set on the entry that names it. */
   label?: string | null;
+  /** The entry whose version that name is for; none when it is for the file as it stood then. */
+  labelAt?: string | null;
 }
 
 /** `unconfirmed`: the vault names a remote no one confirmed on this
  * computer, so nothing is pushed there yet. */
 export type BackupState = "off" | "ok" | "stale" | "failing" | "unconfirmed";
+
+/** A file something leaves out, and why, as the rest of a sentence. */
+export interface LeftOut {
+  path: string;
+  why: string;
+  /** Somebody arranged it so: a Git submodule, or a link to a folder. */
+  chosen?: boolean;
+}
 
 export interface BackupStatus {
   state: BackupState;
@@ -46,6 +70,16 @@ export interface BackupStatus {
   /** The last push was refused because the backup has changes this
    * computer lacks: get the latest first. */
   behind?: boolean;
+  /** The backup's server could not be reached at the last try; a later one goes through by itself. */
+  offline?: boolean;
+  /** A sync is under way. */
+  syncing?: boolean;
+  /** When this computer and the backup last held the same. */
+  lastSync?: number | null;
+  /** Saved changes the backup lacks. */
+  unpushed?: number;
+  /** Files history could not take in, and why: they are in no backup until they can be read. */
+  leftOut?: LeftOut[];
 }
 
 /** How the backup files in a sync or disk folder stand. */
@@ -82,7 +116,7 @@ export interface VaultStatus {
 /** What emptying the trash did; undoing `commit` brings it all back. */
 export interface Emptied {
   removed: number;
-  /** Files kept because history does not hold them as they are. */
+  /** Files kept because history does not hold them as they are, or another program has them open. */
   kept: string[];
   commit: string | null;
 }
@@ -92,7 +126,7 @@ export interface VaultConfig {
   name: string;
   git: { remote: string | null; push_delay_seconds: number; push_interval_minutes: number };
   /** Changes from other computers, and how many backup files are kept. */
-  backup?: { get_latest?: "auto" | "ask" | "manual"; fetch_interval?: number; keep_files?: number } | null;
+  backup?: { get_latest?: "auto" | "ask" | "manual"; fetch_interval?: number; keep_files?: number; plain_zip?: boolean } | null;
   guardrails: Record<string, number>;
   ai: {
     providers: { name: string; kind: string; base_url: string; model: string }[];
@@ -101,6 +135,8 @@ export interface VaultConfig {
   };
   /** The template new journal days start from, by name; none means "journal". */
   journal_template?: string | null;
+  /** The language of every page that names none (`da`, `en-GB`); none until a person picks one. */
+  language?: string | null;
 }
 
 export interface Problem {

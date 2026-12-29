@@ -6,15 +6,20 @@
 
 import { bodyUnder, splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
-import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Saved, Trashed } from "../../../lib/vault/types";
+import { isLanguageCode } from "../../pages/page/language-code";
+import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Saved, TaskSet, Trashed } from "../../../lib/vault/types";
 import { isLayoutKey, LAYOUT_VALUES } from "../page/page-layout";
 import { dayAndTime, fillTemplate } from "../../templates/template-vars";
 import { relinkBoards } from "./board-extras";
-import { isOldJournalTemplate } from "./journal-template";
 import { merge3 } from "./merge";
 import { metaFor } from "./note-meta";
+import { fold, readQuery } from "./read-query";
 import { readStored, type PreviewStorage, type Stored } from "./stored";
+import { dayFrom } from "../../../lib/dates";
+import { tickBody } from "../../../lib/repeat-tick";
+import { journalPath } from "../../journal/day-path";
 import { titleKey } from "../links";
+import { tasksIn } from "../tasks";
 import { backlinksIn, keepInFiles } from "./keep-links";
 import { contentHash, followsTitle, keyBlocks, newId, slugify, stamps, wikiLinks } from "./vault-text";
 
@@ -22,7 +27,7 @@ export type { PreviewStorage, Stored, Version } from "./stored";
 
 export { metaFor };
 
-const HEADER_KEYS = ["title", "icon", "cover"];
+const HEADER_KEYS = ["title", "icon", "cover", "slides-theme", "language"];
 /** Texts kept by hash, as merge bases (the core keeps 64). */
 const MAX_BASES = 64;
 const OWN_KEYS = ["id", "title", "type", "created", "updated", "parent", "icon", "cover"];
@@ -37,8 +42,6 @@ export class MemoryNotes {
   readonly kept: "browser" | "memory";
   protected data: Stored;
   private readonly bases = new Map<string, string>();
-  /** Journal days being made, by date. */
-  private readonly makingDays = new Map<string, Promise<NoteFile>>();
   private readonly metas = new WeakMap<object, NoteMeta>();
   private readonly links = new WeakMap<object, Set<string>>();
   private readonly starters: Record<string, string>;
@@ -49,6 +52,8 @@ export class MemoryNotes {
     seed: Record<string, string>,
     private readonly storage?: PreviewStorage,
     protected readonly now: () => number = Date.now,
+    /** When each of the first files was last changed, by path; now, for one that is not named. */
+    times: Readonly<Record<string, number>> = {},
   ) {
     this.kept = storage ? "browser" : "memory";
     const saved = storage?.load();
@@ -58,12 +63,39 @@ export class MemoryNotes {
     this.starters = Object.fromEntries(pick((p) => p.startsWith("templates/") && p.endsWith(".md")));
     this.bibFiles = Object.fromEntries(pick((p) => p.endsWith(".bib") && !p.split("/").some((part) => part.startsWith("."))).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     this.data = parsed ?? {
-      files: Object.fromEntries(pick((p) => p.endsWith(".md")).map(([p, text]) => [p, { text, modified: now() }])),
+      files: Object.fromEntries(pick((p) => p.endsWith(".md")).map(([p, text]) => [p, { text, modified: times[p] ?? now() }])),
       trash: {},
       boards: Object.fromEntries(pick((p) => p.endsWith(".canvas"))),
       decks: Object.fromEntries(pick((p) => p.endsWith(".deck"))),
       tags: Object.fromEntries(pick((p) => p.startsWith("tags/") && p.endsWith(".yaml"))),
+      ages: Object.fromEntries(pick((p) => times[p] !== undefined && !p.endsWith(".md")).map(([p, text]) => [p, { text, at: times[p]! }])),
     };
+  }
+
+  /** Whether this browser kept the preview from an earlier visit. */
+  protected keptBefore(): boolean {
+    return readStored(this.storage?.load()) !== null;
+  }
+
+  /** Dates the samples by what they say themselves (`updated`), so that a list of what is recent has an order. Notes kept from an earlier visit stay as they are. */
+  datedAsWritten(): this {
+    if (this.keptBefore()) return this;
+    for (const [path, file] of Object.entries(this.data.files)) {
+      const at = Date.parse(metaFor(path, file.text, file.modified).updated ?? "");
+      if (at < file.modified) file.modified = at;
+    }
+    return this;
+  }
+
+  /** When the board or deck at `path` was last changed: known until its text changes, now after that. */
+  protected changedAt(path: string, text: string | undefined, now = this.now()): number {
+    const age = this.data.ages?.[path];
+    return age && age.text === text ? age.at : now;
+  }
+
+  /** Takes in what another window of the preview saved: its storage is the one both have. */
+  catchUp(): void {
+    this.data = readStored(this.storage?.load()) ?? this.data;
   }
 
   protected persist(): void {
@@ -151,7 +183,7 @@ export class MemoryNotes {
     const title = note.kind === "journal" ? day : note.title.trim();
     const project = note.project ? slugify(note.project) : null;
     let path: string;
-    if (note.kind === "journal") path = `journal/${day.slice(0, 4)}/${day}.md`;
+    if (note.kind === "journal") path = journalPath(day, project);
     else if (note.kind === "project") {
       let folder = slugify(title);
       for (let n = 2; Object.keys(this.data.files).some((p) => p.startsWith(`projects/${folder}/`)); n++) folder = `${slugify(title)}-${n}`;
@@ -161,11 +193,11 @@ export class MemoryNotes {
     else path = this.freePath(isCard(note.kind) ? "inbox" : "library", slugify(title));
     if (this.data.files[path]) return this.get(path);
 
-    const template = note.template ? this.get(`templates/${slugify(note.template)}.md`).text : "";
+    const template = note.template ? this.get(this.templateFile(note.template)).text : "";
     const text = fillTemplate(template, title, note.date, project ?? "", new Date(this.now()));
     const { prefix: start, body } = splitFrontmatter(text);
     const eol = eolOf(text);
-    const stamp = stamps(this.now()).rfc3339;
+    const stamp = stamps(this.now()).stamp;
     let prefix = start;
     const parent = note.parent ? this.parentId(note.parent) : null;
     const fields: [string, string | null][] = [
@@ -203,7 +235,7 @@ export class MemoryNotes {
     const parts = splitFrontmatter(current.text);
     // `updated` goes only into frontmatter that is there, not a byte order mark alone.
     const fenced = parts.prefix.replace(/^\uFEFF/, "") !== "";
-    const write = (text: string) => this.put(path, (fenced ? setFrontmatterKey(parts.prefix, "updated", stamps(this.now()).rfc3339, eolOf(current.text)) : parts.prefix) + bodyUnder(parts.prefix, text));
+    const write = (text: string) => this.put(path, (fenced ? setFrontmatterKey(parts.prefix, "updated", stamps(this.now()).stamp, eolOf(current.text)) : parts.prefix) + bodyUnder(parts.prefix, text));
     if (current.hash !== baseHash) {
       const base = this.bases.get(baseHash);
       const merged = base === undefined ? null : merge3(splitFrontmatter(base).body, body, parts.body);
@@ -212,6 +244,18 @@ export class MemoryNotes {
     }
     if (parts.body === bodyUnder(parts.prefix, body)) return { status: "unchanged", note: current };
     return { status: "written", note: write(body) };
+  }
+
+  async setTask(path: string, line: number, done: boolean, baseHash: string): Promise<TaskSet> {
+    const current = this.get(path);
+    if (current.hash !== baseHash) throw new Error(`“${current.meta.title}” changed meanwhile`);
+    const { body } = splitFrontmatter(current.text);
+    const tasks = tasksIn(body);
+    if (!tasks.some((t) => t.line === line)) throw new Error(`Line ${line} is not a to-do`);
+    const ticked = tickBody(body, tasks, line, done, dayFrom(0, new Date(this.now())));
+    if (!ticked) return { note: current, next: null, takenBack: false };
+    const { note } = await this.saveBody(path, ticked.body, baseHash);
+    return { note, next: ticked.next, takenBack: ticked.takenBack };
   }
 
   private conflictCopy(current: NoteFile, body: string): string {
@@ -234,11 +278,12 @@ export class MemoryNotes {
     const layout = key === "locked" ? ["true"] : isLayoutKey(key) ? (LAYOUT_VALUES[key] as readonly string[]) : null;
     if (!HEADER_KEYS.includes(key) && !layout) throw new Error(`The page header cannot change \`${key}\``);
     if (layout && value !== null && !layout.includes(value)) throw new Error(`A page's ${key} is one of: ${layout.join(", ")}`);
+    if (key === "language" && value !== null && !isLanguageCode(value)) throw new Error("A page's language is its code; Danish is `da`, for one");
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     const eol = eolOf(current.text);
     // The lock is a YAML boolean, `locked: true`, as the desktop writes it.
-    const next = setFrontmatterKey(setFrontmatterKey(prefix, key, value, eol, key === "locked"), "updated", stamps(this.now()).rfc3339, eol);
+    const next = setFrontmatterKey(setFrontmatterKey(prefix, key, value, eol, key === "locked"), "updated", stamps(this.now()).stamp, eol);
     return this.put(path, next + body);
   }
 
@@ -252,7 +297,7 @@ export class MemoryNotes {
     const before = await this.list();
     const { prefix, body } = splitFrontmatter(current.text);
     const eol = eolOf(current.text);
-    const text = setFrontmatterKey(setFrontmatterKey(prefix, "title", name, eol), "updated", stamps(this.now()).rfc3339, eol) + body;
+    const text = setFrontmatterKey(setFrontmatterKey(prefix, "title", name, eol), "updated", stamps(this.now()).stamp, eol) + body;
     const file = path.slice(path.lastIndexOf("/") + 1);
     const stem = file.replace(/\.md$/, "");
     let target = path;
@@ -267,9 +312,15 @@ export class MemoryNotes {
     return { note: this.get(target), relinked };
   }
 
+  /** Whether a file that is not a note is at `path`; the preview keeps pictures and PDFs apart, and takes a link to one as good. */
+  private holds(path: string): boolean {
+    const { boards, decks, diagrams, drawings } = this.data;
+    return [boards, decks, diagrams, drawings].some((files) => files !== undefined && path in files) || /^(?:assets|sources)\//.test(path);
+  }
+
   /** Keeps links going where they went across an op; the paths written. */
   protected keep(before: readonly NoteMeta[], after: readonly NoteMeta[], moved?: ReadonlyMap<string, string>): string[] {
-    return keepInFiles((p) => this.data.files[p]?.text, (p, text) => void this.put(p, text), before, after, moved);
+    return keepInFiles((p) => this.data.files[p]?.text, (p, text) => void this.put(p, text), before, after, moved, (p) => this.holds(p));
   }
 
   /** Called as a note's file moves from `from` to `to`, before anything is
@@ -294,21 +345,10 @@ export class MemoryNotes {
     return trashed;
   }
 
-  async journal(date: string): Promise<NoteFile> {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a day: ${date}`);
-    const path = `journal/${date.slice(0, 4)}/${date}.md`;
-    if (this.data.files[path]) return this.get(path);
-    // Two openings at once make one day, as the core's write lock has it.
-    const making = this.makingDays.get(date);
-    if (making) return making;
-    // The old default template's two headings stay out, as in the core.
-    const saved = this.data.files["templates/journal.md"];
-    // The template chosen in Settings, while the vault has it.
-    const chosen = slugify(this.data.config?.journal_template?.trim() ?? "");
-    const template = chosen && this.data.files[`templates/${chosen}.md`] ? chosen : saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
-    const made = this.create({ kind: "journal", title: date, date, template }).finally(() => this.makingDays.delete(date));
-    this.makingDays.set(date, made);
-    return made;
+  /** The file of the template called `name`: of exactly that name, else the one the app would have named so, as the core finds it. */
+  protected templateFile(name: string): string {
+    const written = `templates/${name.trim()}.md`;
+    return this.data.files[written] ? written : `templates/${slugify(name)}.md`;
   }
 
   async applyTemplate(path: string, template: string, date: string): Promise<NoteFile> {
@@ -316,7 +356,7 @@ export class MemoryNotes {
     const parts = splitFrontmatter(current.text);
     if (parts.body.trim()) throw new Error("Templates only start empty pages");
     if (!dayAndTime(date)) throw new Error(`Not a day: ${date}`);
-    const source = fillTemplate(this.get(`templates/${slugify(template)}.md`).text, current.meta.title, date, current.meta.project ?? "", new Date(this.now()));
+    const source = fillTemplate(this.get(this.templateFile(template)).text, current.meta.title, date, current.meta.project ?? "", new Date(this.now()));
     const templateParts = splitFrontmatter(source);
     const eol = eolOf(current.text);
     const have = new Set(keyBlocks(parts.prefix).map(([key]) => key));
@@ -327,28 +367,32 @@ export class MemoryNotes {
       const close = prefix.replace(/[\r\n]+$/, "").lastIndexOf("\n") + 1;
       prefix = prefix ? prefix.slice(0, close) + text + prefix.slice(close) : `---${eol}${text}---${eol}`;
     }
-    prefix = setFrontmatterKey(prefix, "updated", stamps(this.now()).rfc3339, eol);
+    prefix = setFrontmatterKey(prefix, "updated", stamps(this.now()).stamp, eol);
     return this.put(path, prefix + templateParts.body);
   }
 
   async search(query: string, limit = 20): Promise<Hit[]> {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [];
+    if (!query.trim()) return [];
+    const { words, fits } = readQuery(query);
+    const needle = words.join(" ");
     const hits: Hit[] = [];
     for (const meta of await this.list()) {
-      if (meta.kind === "template") continue;
-      const title = meta.title.toLowerCase();
-      let score = title === needle ? 300 : title.startsWith(needle) ? 200 : title.includes(needle) ? 100 : 0;
+      if (meta.kind === "template" || !fits(meta)) continue;
+      const title = fold(meta.title);
       const body = splitFrontmatter(this.data.files[meta.path]!.text).body;
-      const at = body.toLowerCase().indexOf(needle);
+      const text = fold(body);
+      if (!words.every((w) => title.includes(w) || text.includes(w))) continue;
+      let score = title === needle ? 300 : title.startsWith(needle) ? 200 : title.includes(needle) ? 100 : 1;
+      const word = words.find((w) => text.includes(w));
       let snippet = "";
-      if (at >= 0) {
-        score += Math.min(50, body.toLowerCase().split(needle).length - 1);
+      if (word !== undefined) {
+        const at = text.indexOf(word);
+        score += Math.min(50, text.split(word).length - 1);
         const start = Math.max(0, at - 60);
-        const end = Math.min(body.length, at + needle.length + 60);
+        const end = Math.min(body.length, at + word.length + 60);
         snippet = `${start > 0 ? "…" : ""}${body.slice(start, end).split(/\s+/).join(" ").trim()}${end < body.length ? "…" : ""}`;
       }
-      if (score > 0) hits.push({ path: meta.path, title: meta.title, icon: meta.icon, snippet, score });
+      hits.push({ path: meta.path, title: meta.title, icon: meta.icon, snippet, score });
     }
     return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit);
   }

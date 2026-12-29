@@ -30,15 +30,31 @@
   outline: none;
 }
 
+/* It comes over the editor with a short fade once its first slide is ready. */
+.ks-show {
+  transition: opacity var(--ks-base, 140ms) var(--ks-ease, ease);
+}
+
 .ks-show.is-starting {
   visibility: hidden;
+  opacity: 0;
+}
+
+/* What opens over the slide by itself: a menu, the keys, a picture shown large. */
+.ks-show .ks-show-menu,
+.ks-show .ks-show-hints,
+.ks-show .ks-show-lightbox {
+  transition: opacity var(--ks-fast, 90ms) var(--ks-ease, ease);
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 /* The host's motion setting off: nothing fades or glides while presenting either. */
-:root[data-motion="off"] .ks-show,
-:root[data-motion="off"] .ks-show *,
-:root[data-motion="off"] .ks-show *::before,
-:root[data-motion="off"] .ks-show *::after {
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::before,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::after {
   transition: none !important;
   animation: none !important;
 }
@@ -55,6 +71,18 @@
 .ks-show .reveal .slides > section,
 .ks-show .reveal .slides > section > section {
   perspective: none;
+}
+
+/* reveal.js marks every slide but the current one `hidden`, and still counts on the slides near it being laid out: the one that goes
+   while the new one arrives, the one a morph measures, all of them in the overview. The host's reset may say
+   `[hidden] { display: none !important }`; it says so in the layer `base`, where an important rule wins over every later layer and over
+   rules in none, so the answer to it has to be in that layer too. A slide reveal.js has put away itself stays away, but for the one
+   that goes (transitions.js). */
+@layer base {
+  .ks-show .reveal .slides section[hidden]:not([style*="display: none"]),
+  .ks-show .reveal .slides section.ks-show-going {
+    display: block !important;
+  }
 }
 
 /* The slide is its own; reveal.js gives it a place to be and nothing else. */
@@ -76,6 +104,68 @@
 .ks-show .ks-slide[data-mode="present"] .ks-group,
 .ks-show .ks-slide[data-mode="present"] .ks-p {
   transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
+}
+
+/* A part of the slide shown larger stays inside the slide's own frame. */
+.ks-show .ks-show-slide {
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ks-show .reveal .slides section.ks-show-larger {
+  overflow: hidden;
+  cursor: grab;
+}
+
+/* The end of the talk. */
+.ks-show .ks-show-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(20 * var(--ks-ui));
+  background: #000;
+  animation: ks-show-end-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes ks-show-end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ks-show .ks-show-end-title {
+  margin: 0;
+  color: rgb(255 255 255 / 0.6);
+  font-size: calc(22 * var(--ks-ui));
+}
+
+.ks-show .ks-show-end-ways {
+  display: flex;
+  gap: calc(8 * var(--ks-ui));
+}
+
+.ks-show .ks-show-end-ways button {
+  min-height: calc(36 * var(--ks-ui));
+  padding: 0 calc(14 * var(--ks-ui));
+  border: 0;
+  border-radius: calc(8 * var(--ks-ui));
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.85);
+  font: inherit;
+  font-size: calc(14 * var(--ks-ui));
+  cursor: pointer;
+}
+
+.ks-show .ks-show-end-ways button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.ks-show .ks-show-end-ways kbd {
+  margin-left: calc(6 * var(--ks-ui));
+  color: rgb(255 255 255 / 0.55);
+  font: inherit;
 }
 
 /* The markers reveal.js counts as steps are read out and never seen. */
@@ -117,6 +207,22 @@
   opacity: 1;
 }
 
+/* The round button of a show that moves on by itself: above the toolbar and the strip of the pens, and gone with the pointer like the arrows. */
+.ks-show .reveal .playback {
+  left: calc(12 * var(--ks-ui));
+  bottom: calc(56 * var(--ks-ui));
+  opacity: 0;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
+}
+
+.ks-show.is-active .reveal .playback {
+  opacity: 1;
+}
+
+.ks-show:has(.ks-ink-tools) .reveal .playback {
+  bottom: calc(96 * var(--ks-ui));
+}
+
 .ks-show .reveal .progress {
   color: #4f8cff;
   background-color: rgb(128 128 128 / 0.25);
@@ -139,7 +245,8 @@
   width: 100%;
   height: 100%;
   border: 0;
-  background: transparent;
+  /* A page that names no ground of its own is on white, as in a browser. Until it has loaded the frame itself is see-through. */
+  background: #fff;
   transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
@@ -196,12 +303,22 @@
   display: none;
 }
 
-/* The white screen is the black one's twin (reveal.js draws the black one); a key or the toolbar puts it away. */
+/* The white screen is the black one's twin (reveal.js draws the black one); a key, a click or the toolbar puts it away. */
 .ks-show .ks-show-white {
   position: fixed;
   inset: 0;
   z-index: 4;
   background: #fff;
+}
+
+/* While either is up the tools lie over everything of reveal.js (its black screen is at 100) and over what was open beside the slide, so
+   that the room sees the empty screen alone and the toolbar can still be reached. */
+.ks-show .ks-show-chrome.is-blank {
+  z-index: 101;
+}
+
+.ks-show .ks-show-chrome.is-blank ~ .ks-show-pointer {
+  display: none;
 }
 
 /* The presenter's mouse, drawn where it is on their copy of the slide: over everything, and in nobody's way. */
@@ -310,6 +427,17 @@
   cursor: pointer;
 }
 
+.ks-show .ks-show-tool-icon {
+  display: block;
+  width: calc(18 * var(--ks-ui));
+  height: calc(18 * var(--ks-ui));
+  margin: auto;
+}
+
+.ks-show .ks-show-tool[aria-pressed="true"] {
+  color: #4da3ff;
+}
+
 .ks-show .ks-show-tool:hover,
 .ks-show .ks-show-tool[aria-pressed="true"] {
   background: var(--ks-pr-tool-line);
@@ -364,7 +492,7 @@
   padding: 18px 22px 20px;
   border: 1px solid var(--ks-pr-tool-line);
   border-radius: 12px;
-  background: var(--ks-pr-tool-bg);
+  background: #1f2021;
   color: var(--ks-pr-tool-fg);
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
 }
@@ -392,4 +520,15 @@
 .ks-show .ks-show-hints-what {
   margin: 0;
   color: var(--ks-pr-tool-dim);
+}
+
+/* A title that is said and not shown. */
+.ks-show-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

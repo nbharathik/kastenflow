@@ -77,19 +77,15 @@ function bodyRows(was: readonly string[], nowCells: readonly string[][], like: R
   return nowCells.map((cells, j) => lines.get(j) ?? buildLine(cells, like));
 }
 
-/** What the serializer writes for a cell with nothing in it. */
-const EMPTY_CELL = "<br />";
-
 /**
  * The original table text changed to say what `canonical` says, or null when
  * either is not a table. Lines are separated by `\n` (the caller maps line ends).
- * With `emptyCells`, a cell the serializer wrote as `<br />` is written empty.
  */
-export function patchTable(original: string, canonical: string, emptyCells = false): string | null {
+export function patchTable(original: string, canonical: string): string | null {
   const was = original.split("\n");
   const now = canonical.split("\n");
   if (was.length < 2 || now.length < 2 || !isDelimiterRow(was[1]!) || !isDelimiterRow(now[1]!)) return null;
-  const textsNow = (line: string) => textsOf(splitRow(line)).map((t) => (emptyCells && t === EMPTY_CELL ? "" : t));
+  const textsNow = (line: string) => textsOf(splitRow(line));
   const head = splitRow(was[0]!);
   const headNow = textsNow(now[0]!);
   const sameColumns = head.cells.length === headNow.length;

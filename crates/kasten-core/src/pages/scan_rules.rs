@@ -3,6 +3,7 @@
 //! the line alone.
 
 use super::lines::{indent, is_blank, trim_indent};
+use super::names::without_name;
 
 /// A code fence's opening line: its character and length.
 pub(crate) fn fence_open(text: &str) -> Option<(char, usize)> {
@@ -65,7 +66,7 @@ pub(crate) fn atx_level(text: &str) -> Option<u8> {
     }
 }
 
-/// An ATX heading's text without its marks.
+/// An ATX heading's text without its marks, and without its name (`^name`).
 pub(crate) fn atx_text(text: &str) -> String {
     let t = trim_indent(text).trim_start_matches('#').trim();
     // A closing run of marks, set off by a space.
@@ -75,7 +76,7 @@ pub(crate) fn atx_text(text: &str) -> String {
     } else {
         t
     };
-    t.to_owned()
+    without_name(t).to_owned()
 }
 
 /// A line of three or more `-`, `*` or `_` and white space.

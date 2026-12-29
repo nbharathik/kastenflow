@@ -1,14 +1,18 @@
-// The board's chrome: the slim strip of tools, the one small view control, the
-// title with Present and More, focus mode (every bar gone, back at an edge or
-// on a key), and what a double-click makes.
+// The board's chrome: the slim strip of tools, the one small view control, its
+// name, Present and menu in the row above it, focus mode (every bar gone, back
+// at an edge or on a key), and what a double-click makes.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useShell } from "../../../lib/store";
+import { TopBar } from "../../../shell/TopBar";
+import { TabContext } from "../../workspace/pane-context";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
 import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
+import { useSettingsJump } from "../../workspace/views/settings/jump";
 import { useBoardPrefs } from "../board-prefs";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
@@ -95,7 +99,6 @@ describe("the view control", () => {
   it("is a bar that rests faintly: it and the others are chrome the board can hide", async () => {
     await open();
     for (const name of ["View", "Tools", "Whiteboard actions"]) expect(screen.getByRole("toolbar", { name }).classList.contains("kasten-chrome")).toBe(true);
-    expect(screen.getByRole("navigation", { name: "Board breadcrumb" }).classList.contains("kasten-chrome")).toBe(true);
   });
 });
 
@@ -108,23 +111,23 @@ describe("the tool strip", () => {
     expect(strip.hasAttribute("data-solid")).toBe(true);
   });
 
-  it("puts a sticky in the middle of the view from its button, and cards and links behind +", async () => {
+  it("puts a sticky in the middle of the view from its button, and the pen and links behind More", async () => {
     await open();
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Tools" })).getByRole("button", { name: "Sticky" }));
     await waitFor(async () => expect((await vault.board(MAIN)).nodes.filter((n) => n.kind === "text")).toHaveLength(2));
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    const menu = screen.getByRole("menu", { name: "Add to the board" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["New cardC", "Link…", "Note…or drag notes in", "Board inside this board…"]);
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
+    const menu = screen.getByRole("menu", { name: "More tools" });
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["PenD", "EraserX", "HandH", "Link…", "Note…or drag notes in", "Board inside this board…"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Link…" }));
     expect(screen.getByRole("dialog", { name: "Add a link" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Web address" }), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Add a link" })).toBeNull();
   });
 
-  it("makes a card or a sticky on a double-click, as chosen in + and kept", async () => {
+  it("makes a card or a sticky on a double-click, as chosen in More and kept", async () => {
     const { view } = await open();
     const pane = view.container.querySelector(".react-flow__pane")!;
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
     const choice = screen.getByRole("group", { name: "Double-click makes" });
     expect(within(choice).getByRole("button", { name: "Card" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(choice).getByRole("button", { name: "Sticky" }));
@@ -138,8 +141,41 @@ describe("the tool strip", () => {
   });
 });
 
+/** Everything in a menu, without what is in its submenus. */
+const rows = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((i) => i.textContent?.replace(/\s+/g, " "));
+
 describe("the top of the board", () => {
-  it("has Present and a More menu, not a dozen buttons", async () => {
+  it("is the row above it in a tab: one name, Present and one menu, and nothing of that on the board", async () => {
+    useWorkspace.setState(derive(initialLayout({ view: "boards", path: MAIN })));
+    const pane = useWorkspace.getState().layout.panes[0]!;
+    const view = render(
+      <>
+        <TopBar pane={pane} />
+        <TabContext value={pane.tabs[0]!.id}>
+          <BoardCanvas path={MAIN} />
+        </TabContext>
+      </>,
+    );
+    const board = await view.findByLabelText(/^Whiteboard:/);
+    expect(screen.queryByRole("toolbar", { name: "Whiteboard actions" })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Where you are" })).getByText("Main")).toBeTruthy();
+    // Present comes with the board, before the star, which stays where it is.
+    const buttons = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(buttons.slice(buttons.indexOf("Present"), buttons.indexOf("Board actions") + 1)).toEqual(["Present", "Add to Favourites", "Outline and details", "Board actions"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Board actions" }));
+    expect(rows(screen.getByRole("menu", { name: "Board actions" }))).toContain("Focus mode\\");
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Focus mode/ })));
+    expect(board.classList.contains("is-focus")).toBe(true);
+    // The keys are the board's after a choice, not the button's.
+    expect(document.activeElement).toBe(board);
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Present" })));
+    expect(board.classList.contains("is-presenting")).toBe(true);
+    view.unmount();
+  });
+
+  it("is two icons in its corner where there is no such row, not a dozen buttons", async () => {
     await open();
     const actions = screen.getByRole("toolbar", { name: "Whiteboard actions" });
     expect(labels(actions)).toEqual(["Present", "More"]);
@@ -148,16 +184,21 @@ describe("the top of the board", () => {
     expect(present.textContent).toBe("");
     expect(present.title).toContain("Present");
     fireEvent.click(within(actions).getByRole("button", { name: "More" }));
-    const menu = screen.getByRole("menu", { name: "More" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent?.replace(/\s+/g, " "))).toEqual([
-      "Layout…",
-      "Brainstorm with AI…",
-      "Mind mapfrom connected cards",
+    expect(rows(screen.getByRole("menu", { name: "More" }))).toEqual([
+      "Open in",
       "Find on this boardCtrl+F",
       "Focus mode\\",
-      "Export as an outlineas Markdown",
+      "Layout",
+      "Brainstorm with AI…",
+      "Rename…",
+      "Duplicate",
+      "Save as a template…",
+      "Save as a picture or PDF…",
+      "Copy as an outlineas Markdown",
+      "Hide from AI",
       "Board keys?",
       "Whiteboard settings",
+      "Move to Trash",
     ]);
   });
 
@@ -166,16 +207,17 @@ describe("the top of the board", () => {
     const more = () => fireEvent.click(screen.getByRole("button", { name: "More" }));
     more();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Layout/ }));
-    expect(screen.getByRole("menu", { name: "Layout" })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("menu", { name: "Layout" }), { key: "Escape" });
-    expect(screen.queryByRole("menu", { name: "Layout" })).toBeNull();
+    const layouts = screen.getByRole("menu", { name: "Layout" });
+    expect(rows(layouts)).toEqual(["Left edges", "Centres", "Right edges", "Tops", "Middles", "Bottoms", "Distribute across", "Distribute down", "Tidy into a grid", "Cluster by tag", "Mind map"]);
+    fireEvent.click(within(layouts).getByRole("menuitem", { name: "Left edges" }));
+    expect(screen.queryByRole("menu")).toBeNull();
     more();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Find on this board/ }));
     const finder = await screen.findByRole("dialog", { name: "Find on this board" });
     fireEvent.keyDown(within(finder).getByRole("textbox"), { key: "Escape" });
     more();
     fireEvent.click(screen.getByRole("menuitem", { name: /^Board keys/ }));
-    expect(screen.getByRole("dialog", { name: "Board keys" })).toBeTruthy();
+    expect(useShell.getState()).toMatchObject({ shortcutsOpen: true, shortcutsHere: "board" });
   });
 
   it("copies the board as an outline, and opens the board's settings", async () => {
@@ -183,23 +225,27 @@ describe("the top of the board", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn(async (text: string) => void written.push(text)) } });
     await open();
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Export as an outline/ })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Copy as an outline/ })));
     expect(written[0]).toContain("# Main");
     expect(written[0]).toContain("## Ideas");
     expect(written[0]).toContain("- [[Idea]]");
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Copied the board as an outline");
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /^Whiteboard settings/ }));
-    expect(useWorkspace.getState().place.view).toBe("settings");
+    expect(useSettingsJump.getState().open).toBe(true);
   });
 
-  it("keeps a board inside a page quiet: its header presents it, so no Present or breadcrumb", async () => {
+  it("keeps a board inside a page quiet: its header presents it, so it has only More", async () => {
     await open(true);
     expect(screen.queryByRole("button", { name: "Present" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Board breadcrumb" })).toBeNull();
     // The tools and More are still there for working on it.
     expect(screen.getByRole("toolbar", { name: "Tools" })).toBeTruthy();
     expect(labels(screen.getByRole("toolbar", { name: "Whiteboard actions" }))).toEqual(["More"]);
+    // What is done with the file is on the board's own page.
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const has = rows(screen.getByRole("menu", { name: "More" }));
+    expect(has).toContain("Rename…");
+    for (const label of ["Open in", "Duplicate", "Move to Trash"]) expect(has).not.toContain(label);
   });
 });
 

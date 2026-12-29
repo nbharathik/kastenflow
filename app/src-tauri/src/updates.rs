@@ -178,6 +178,16 @@ fn update_info(release: Release, current: &str, os: &str, arch: &str) -> UpdateI
     }
 }
 
+/// Why GitHub could not be asked, for a person: the address and the kind of
+/// failure help nobody who is offline.
+fn unreachable(timed_out: bool) -> &'static str {
+    if timed_out {
+        "GitHub took too long to answer. Try again later."
+    } else {
+        "Could not reach GitHub. Check the connection and try again."
+    }
+}
+
 /// Asks GitHub for the latest release of Kasten.
 #[tauri::command]
 pub async fn check_update(chat: State<'_, ChatState>) -> Result<UpdateInfo, String> {
@@ -194,7 +204,7 @@ pub async fn check_update(chat: State<'_, ChatState>) -> Result<UpdateInfo, Stri
         .timeout(WAIT)
         .send()
         .await
-        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
+        .map_err(|e| unreachable(e.is_timeout()).to_owned())?;
     let status = response.status();
     if status.as_u16() == 404 {
         return Err("No release has been published yet".into());

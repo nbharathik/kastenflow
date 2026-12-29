@@ -48,7 +48,8 @@ export const ExternalChip = memo(function ExternalChip({ part, large }: ChipProp
       <div
         ref={chip}
         role="button"
-        tabIndex={0}
+        // In the Calendar the day is the stop in the Tab order, and the arrows go through what is on it.
+        tabIndex={actions ? -1 : 0}
         draggable
         onDragStart={(drag) => carryEvent(drag, event)}
         // Whether or not it landed on a day, the days stop lighting up.

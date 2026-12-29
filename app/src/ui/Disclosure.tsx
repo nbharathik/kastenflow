@@ -2,8 +2,9 @@
 // "edited today", who made a page. Whether it is open is remembered per
 // `id` in this browser, as a convenience only.
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
+import { useFoldGlide } from "../lib/fold-glide";
 import { Icon } from "./Icon";
 
 const KEY = "kasten.disclosure.";
@@ -32,6 +33,8 @@ interface DisclosureProps {
 export function Disclosure({ id, title, meta, defaultOpen = false, className = "", children }: DisclosureProps) {
   const [open, setOpen] = useState(() => remembered(id, defaultOpen));
   const body = useId();
+  const box = useRef<HTMLDivElement>(null);
+  useFoldGlide(box, open);
   const toggle = () => {
     setOpen((was) => {
       if (id) {
@@ -45,14 +48,14 @@ export function Disclosure({ id, title, meta, defaultOpen = false, className = "
     });
   };
   return (
-    <div className={className}>
+    <div ref={box} className={className}>
       <button type="button" className="ui-disclosure-head" aria-expanded={open} aria-controls={body} onClick={toggle}>
         <Icon name="chevron" className="ui-disclosure-chevron size-3.5" />
         <span className="min-w-0 truncate">{title}</span>
         {meta !== undefined && <span className="shrink-0 text-faint">{meta}</span>}
       </button>
       {open && (
-        <div id={body} className="ui-disclosure-body">
+        <div id={body} data-fold-body="" className="ui-disclosure-body">
           {children}
         </div>
       )}

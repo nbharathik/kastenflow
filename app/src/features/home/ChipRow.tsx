@@ -45,7 +45,7 @@ export function ChipRow({ label, icon, chips, max = 7, end }: ChipRowProps) {
         </button>
       ))}
       {more.length > 0 && (
-        <Menu label={`More ${label.toLowerCase()}`} items={more} align="left" float buttonClass="kasten-home-chip is-more">
+        <Menu label={`More ${label.toLowerCase()}`} items={more} align="left" buttonClass="kasten-home-chip is-more">
           +{more.length}
         </Menu>
       )}

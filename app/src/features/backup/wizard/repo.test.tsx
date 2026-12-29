@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -43,7 +43,7 @@ async function existing() {
   click(/^GitHub \(recommended\)/);
   await screen.findByLabelText("Sign-in code");
   await act(async () => signInEnds({ state: "signed", login: "ada" }));
-  await screen.findByRole("heading", { name: "Choose the repository" });
+  await screen.findByRole("heading", { name: "A private repository" });
   fireEvent.click(screen.getByRole("radio", { name: "Use an existing private repo" }));
   await screen.findByRole("list", { name: "Private repositories" });
 }
@@ -52,7 +52,7 @@ describe("using an existing private repository", () => {
   it("lists private repositories, the KastenFlow backups marked, and pages on request", async () => {
     await existing();
     expect(screen.getByText("KastenFlow backup")).toBeTruthy();
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("ada/old-backup"), expect.stringContaining("ada/recipes")]);
+    expect(within(screen.getByRole("list", { name: "Private repositories" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("ada/old-backup"), expect.stringContaining("ada/recipes")]);
     click("Show more");
     expect(await screen.findByRole("button", { name: /ada\/ideas/ })).toBeTruthy();
     expect(called("github_repos").map(([, args]) => args)).toEqual([
@@ -68,6 +68,18 @@ describe("using an existing private repository", () => {
     expect(called("github_repos").at(-1)![1]).toEqual({ query: "zzz", page: 1 });
     click("Create a new one");
     expect(await screen.findByLabelText("Repository name")).toBeTruthy();
+  });
+
+  it("leads to an existing repository when the sign-in may not make one", async () => {
+    bk.handlers.github_create_backup = () => Promise.reject({ kind: "noAccess", message: "no" });
+    await existing();
+    fireEvent.click(screen.getByRole("radio", { name: "Create a new private repo" }));
+    const create = await screen.findByRole("button", { name: "Create private repo" });
+    await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(create);
+    expect(await screen.findByText(/This sign-in may not make a repository\./)).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Private repositories" })).toBeTruthy();
+    expect(useBackupWizard.getState()).toMatchObject({ step: "repo", job: "idle" });
   });
 
   it("uses an empty repository at once", async () => {

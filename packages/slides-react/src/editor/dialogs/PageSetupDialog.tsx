@@ -1,5 +1,6 @@
 import { type JSX, useMemo, useState } from "react";
 
+import { languagesWith } from "../../languages.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { NumberField } from "../ui/Fields.tsx";
@@ -41,7 +42,10 @@ export function PageSetupDialog({ session, onClose }: DialogProps): JSX.Element 
   const unchanged = Math.abs(picked.w - size.w) < 0.01 && Math.abs(picked.h - size.h) < 0.01;
   // What is on the slides is scaled with the page, or left as it is (same place and size) and only the theme is refitted.
   const [keep, setKeep] = useState(false);
+  const said = useEditorValue(session, (state) => state.deck.present.language) ?? "";
+  const [language, setLanguage] = useState(said);
   const apply = () => {
+    if (language !== said) session.run(() => session.core.apply("set_deck_language", language ? { language } : {}));
     if (!unchanged) {
       const size = choice === CUSTOM ? { w: custom.w, h: custom.h } : { preset: choice };
       session.slides.setPageSize(keep ? { ...size, keepSize: true } : size);
@@ -109,6 +113,17 @@ export function PageSetupDialog({ session, onClose }: DialogProps): JSX.Element 
             ? "What is on the slides stays where it is and as big as it is; only the theme is refitted, so new slides fit. Things may end up off the slide when it gets smaller. You can undo it."
             : "Every slide and the theme are refitted: boxes stretch with the slide, type follows its width, and pictures, turned things and circles keep their shape. Going to another size and back can leave pictures a little smaller. You can undo it."}
         </p>
+        <label className="ks-dg-language">
+          <span>Language</span>
+          <select className="ks-select" value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <option value="">Not said</option>
+            {languagesWith(said).map((one) => (
+              <option key={one.code} value={one.code}>
+                {one.english === one.name ? one.name : `${one.name} (${one.english})`}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </Dialog>
   );

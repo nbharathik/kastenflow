@@ -11,7 +11,7 @@ use common::{NOW, dev_vault};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::config_keys::{AgentMode, AgentsConfig};
 use kasten_core::history::Actor;
-use kasten_core::pages::{Block, BlockRef, PageStep};
+use kasten_core::pages::{Block, BlockRef, Kind, PageStep};
 use kasten_core::{Error, Kasten, Outcome};
 use serde_json::Value;
 
@@ -268,7 +268,7 @@ fn a_change_elsewhere_in_the_page_is_kept_when_the_blocks_named_are_as_they_were
 }
 
 #[test]
-fn a_block_added_above_since_the_read_moves_the_ids_and_refuses_the_edit() {
+fn a_block_added_above_since_the_read_moves_the_ids_and_the_block_is_still_found() {
     let (t, k, s) = open();
     let all = blocks(&k);
     let note = k.read(PAGE).unwrap();
@@ -283,9 +283,39 @@ fn a_block_added_above_since_the_read_moves_the_ids_and_refuses_the_edit() {
         NOW,
     )
     .unwrap();
+    let before = text(&t);
+    done(
+        k.agent_run(&s, &edit(vec![replace(&all[6], "Late.")]), NOW)
+            .unwrap(),
+    );
+    let body = |text: &str| kasten_core::frontmatter::split(text).body.to_owned();
+    assert_eq!(
+        body(&text(&t)),
+        body(&before).replace("Closing words.", "Late.")
+    );
+}
+
+#[test]
+fn a_block_whose_words_stand_twice_is_not_guessed_at() {
+    let (t, k, s) = open();
+    let all = blocks(&k);
+    let note = k.read(PAGE).unwrap();
+    let twice = format!(
+        "{}\n\n{}\n",
+        note.text
+            .replace("# Plan\n", "# Plan\n\nA new first paragraph.\n"),
+        all[1].text
+    );
+    let body = kasten_core::frontmatter::split(&twice).body;
+    k.save_body(&Actor::Human, PAGE, body, &note.hash, NOW)
+        .unwrap();
     let kept = text(&t);
-    let why = refused(k.agent_run(&s, &edit(vec![replace(&all[6], "Late.")]), NOW));
+    let why = refused(k.agent_run(&s, &edit(vec![replace(&all[1], "Late.")]), NOW));
     assert!(why.contains("changed since"), "{why}");
+    assert!(
+        why.contains("A new first paragraph."),
+        "what is there now: {why}"
+    );
     assert_eq!(text(&t), kept);
 }
 
@@ -365,4 +395,55 @@ fn the_op_is_stored_in_proposals_as_json() {
     assert_eq!(serde_json::from_value::<AgentOp>(json).unwrap(), op);
     assert_eq!(op.name(), "edit_page");
     assert_eq!(op.path(), Some(PAGE));
+}
+
+/// A view of pages is a list of links between two comments: three blocks here,
+/// so an agent adds a page by changing the list, and the comments stay.
+#[test]
+fn a_view_of_pages_is_inserted_read_and_kept() {
+    let (t, k, s) = open_with("", "# Plan\n\nIntro.\n");
+    let view = "<!-- view gallery {\"name\":\"Reading\"} -->\n\n- [[One]]\n\n<!-- /view -->";
+    let intro = blocks(&k)[1].clone();
+    let step = PageStep::Insert {
+        after: Some(r(&intro)),
+        before: None,
+        at_end_of_heading: None,
+        markdown: view.into(),
+    };
+    done(k.agent_run(&s, &edit(vec![step]), NOW).unwrap());
+    assert!(text(&t).ends_with(&format!("---\n# Plan\n\nIntro.\n\n{view}\n")));
+
+    let now = blocks(&k);
+    let kinds: Vec<Kind> = now.iter().map(|b| b.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            Kind::Heading,
+            Kind::Paragraph,
+            Kind::Html,
+            Kind::List,
+            Kind::Html
+        ]
+    );
+    let more = replace(&now[3], "- [[One]]\n- [[Two]]");
+    done(k.agent_run(&s, &edit(vec![more]), NOW).unwrap());
+    let wanted = view.replace("[[One]]\n", "[[One]]\n- [[Two]]\n");
+    assert!(text(&t).ends_with(&format!("---\n# Plan\n\nIntro.\n\n{wanted}\n")));
+}
+
+/// The links in it are links as any other: a rename rewrites them, and the
+/// comments and the words beside them stay as they are.
+#[test]
+fn a_rename_follows_into_a_view_of_pages() {
+    let body = "<!--  view table {\"name\":\"Now\", \"x\":1.0} -->\n* [[Old name]] first\n* [[Other]]\n<!-- /view -->\n";
+    let (t, k, _s) = open_with("", body);
+    let old = "library/old-name.md";
+    fs::write(
+        t.vault.root().join(old),
+        "---\nid: OLDNAME\ntitle: Old name\ntype: page\n---\nWords\n",
+    )
+    .unwrap();
+    k.reindex().unwrap();
+    k.rename(&Actor::Human, old, "New name", NOW).unwrap();
+    assert!(text(&t).ends_with(&body.replace("Old name", "New name")));
 }

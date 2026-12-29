@@ -26,6 +26,9 @@ pub struct PolicyView {
     pub active: AgentMode,
     /// The projects (by folder name) that are autonomous now.
     pub autonomous_projects: Vec<String>,
+    /// What agents could do more under settings from another computer that wait
+    /// for a yes on this one, a sentence each.
+    pub waiting: Vec<String>,
 }
 
 /// The mode a person sets.
@@ -56,6 +59,7 @@ pub(crate) fn view_of(kasten: &Kasten, now: Instant) -> PolicyView {
         projects,
         active: kasten.agent_mode(None, now),
         autonomous_projects,
+        waiting: kasten.agents_waiting(),
     }
 }
 
@@ -84,6 +88,15 @@ pub fn set_agent_policy(
             now,
         )?;
         Ok(view_of(k, now))
+    })
+}
+
+/// Allows the settings from another computer that wait, on this one.
+#[tauri::command(async)]
+pub fn allow_agents_waiting(state: State<'_, OpenVault>) -> Result<PolicyView, String> {
+    state.run(|k| {
+        k.allow_agents_waiting()?;
+        Ok(view_of(k, Instant::now()))
     })
 }
 

@@ -21,6 +21,7 @@ pub(crate) fn add_comment(k: &dyn Lookup, a: AddCommentArgs) -> Result<AgentOp> 
             suffix: None,
         },
         text: a.text,
+        reply_to: a.reply_to.filter(|id| !id.trim().is_empty()),
     })
 }
 
@@ -35,11 +36,11 @@ pub(crate) fn resolve_comment(k: &dyn Lookup, a: ResolveCommentArgs) -> Result<A
 pub(crate) fn list_comments(k: &Kasten, a: ListCommentsArgs) -> Result<Value> {
     let path = k.resolve(&a.note)?;
     let open_only = a.open_only.unwrap_or(false);
-    let comments: Vec<_> = k
-        .comments(&path)?
-        .into_iter()
-        .filter(|c| !open_only || c.resolved.is_none())
-        .collect();
+    let comments = if open_only {
+        k.open_comments(&path)?
+    } else {
+        k.comments(&path)?
+    };
     Ok(json!({ "note": path, "total": comments.len(), "comments": as_json(comments)? }))
 }
 

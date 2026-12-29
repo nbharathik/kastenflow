@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../../../lib/vault/types";
-import { addToBoardChanges, moveChanges, removeTagChanges, setPropertyChanges, tagChanges, tooMany } from "./bulk-changes";
+import { addToBoardChanges, moveChanges, removeTagChanges, setPropertyChanges, tagChanges } from "./bulk-changes";
 
 function note(path: string, more: Partial<NoteMeta> = {}): NoteMeta {
   return {
@@ -78,12 +78,5 @@ describe("move to a project", () => {
 describe("add to a board", () => {
   it("is one change holding every row, in table order", () => {
     expect(addToBoardChanges("boards/plan.canvas", [A, B, C])).toEqual([{ kind: "add_to_board", board: "boards/plan.canvas", notes: ["library/a.md", "library/b.md", "library/c.md"], layout: "grid" }]);
-  });
-});
-
-describe("how many rows one action takes", () => {
-  it("is up to a hundred changes", () => {
-    expect(tooMany(100)).toBeNull();
-    expect(tooMany(101)).toBe("You can change up to 100 rows at once and this would change 101. Pick fewer and try again.");
   });
 });

@@ -39,7 +39,7 @@ fn empty_placeholder_finds_slots_left_empty() {
         ("empty-placeholder", pictureless.as_str(), Some(picture))
     );
     assert!(
-        first.message.contains("body") && first.message.contains("Title + body"),
+        first.message.contains("body") && first.message.contains("\"Text\""),
         "{}",
         first.message
     );
@@ -74,6 +74,21 @@ fn empty_text_box_reports_a_box_of_its_own_with_nothing_in_it() {
             .is_some_and(|h| h.contains("set_text")),
         "{:?}",
         first.hint
+    );
+}
+
+#[test]
+fn empty_text_box_leaves_an_empty_line_of_code_alone() {
+    let mut b = bench();
+    b.add(json!([{
+        "type": "code", "id": "program", "x": 64.0, "y": 100.0, "w": 600.0, "h": 200.0,
+        "language": "python", "code": "speed = 0\n\nprint(speed)",
+    }]));
+    let report = b.report();
+    assert!(
+        of_rule(&report, "empty-text-box").is_empty(),
+        "{:?}",
+        found(&report)
     );
 }
 

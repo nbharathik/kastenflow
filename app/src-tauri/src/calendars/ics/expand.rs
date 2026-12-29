@@ -306,7 +306,8 @@ impl Collector<'_> {
             let pad = changes.pad();
             let floor = Local::from_seconds(self.window.from * 86_400 - span - pad - 2 * 86_400);
             let last = self.window.to + 2 + (pad + 86_399) / 86_400;
-            recur::each(rule, master.start.at, Some(floor), |moment| {
+            let budget = &self.zones.budget;
+            recur::each(rule, master.start.at, Some(floor), budget, |moment| {
                 if made >= MAX_PER_EVENT {
                     self.truncated = true;
                     return false;
@@ -364,8 +365,10 @@ pub fn expand(feed: &Feed, zones: &Zones, window: Window, cap: usize) -> Expande
             .map_or(&[][..], Vec::as_slice);
         if master.rule.is_none() && master.rdates.is_empty() && overrides.is_empty() {
             collector.single(master);
-        } else {
+        } else if zones.budget.spend(1 + overrides.len()) {
             collector.series(master, overrides);
+        } else {
+            collector.single(master);
         }
     }
     // A moved occurrence whose series is not in the feed (an invitation to
@@ -387,6 +390,6 @@ pub fn expand(feed: &Feed, zones: &Zones, window: Window, cap: usize) -> Expande
     });
     Expanded {
         items,
-        truncated: collector.truncated,
+        truncated: collector.truncated || zones.budget.is_spent(),
     }
 }

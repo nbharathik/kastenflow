@@ -50,7 +50,7 @@ export function useTips() {
     }, delay);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => hide, [hide]);
 
   const handlers = {
     onMouseOver(event: MouseEvent) {

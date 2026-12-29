@@ -1,7 +1,7 @@
 // Select all in each place of the editor: the key, the Edit menu and the right-click menus do the same thing, and a field keeps its own.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openDeck } from "../filmstrip/test-support.ts";
 import { bar, click, fakeTextBox, row } from "../menus/testing.ts";
@@ -36,6 +36,9 @@ function fromEditMenu(): void {
   click(bar("Edit"));
   fireEvent.click(row(/^Select all/));
 }
+
+// The notes are open here: several of these are about the words in them.
+beforeEach(() => localStorage.setItem("ks-notes-open", "1"));
 
 describe("Ctrl+A", () => {
   it("selects the elements of the slide when the focus is on it", async () => {
@@ -119,7 +122,7 @@ describe("Edit, Select all", () => {
     const { ui } = await open();
     act(() => ui.openPanel("steps"));
     const panel = document.querySelector<HTMLElement>(".ks-side-panel")!;
-    const inside = panel.querySelector<HTMLElement>("[role=tabpanel]")!;
+    const inside = panel.querySelector<HTMLElement>("[role=region]")!;
     inside.tabIndex = -1;
     inside.focus();
     expect(document.activeElement).toBe(inside);

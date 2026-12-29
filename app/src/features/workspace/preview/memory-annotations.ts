@@ -4,10 +4,16 @@
 // kept with the rest of the preview's data (`sidecars`, beside the PDFs'), and
 // they go wherever the page goes: renamed, moved, copied, trashed, restored.
 
-import { ANNOTATION_LIMITS, type AnnotationOps, type CommentAnchor, type NewComment, type NewTextHighlight, type PageComment, type TextAnchor, type TextHighlight, type TextHighlightEdit } from "../../../lib/vault/annotation-types";
+import { ANNOTATION_LIMITS, type AnnotationOps, type CommentAnchor, type NewComment, type NewTextHighlight, type PageComment, type PageHighlights, type TextAnchor, type TextHighlight, type TextHighlightEdit } from "../../../lib/vault/annotation-types";
+import { readFlow, writeFlow } from "../../../lib/flow-yaml";
 import type { NoteFile, Trashed } from "../../../lib/vault/types";
-import { COMMENTS, HIGHLIGHTS, SUFFIXES, anchorItem, checkAnchor, checkColor, checkCommentLength, checkCommentText, checkTextAnchor, commentOf, highlightOf, isSidecar, itemsOf, parseDoc, sidecarOf, textAnchorItem, writeDoc, type Doc, type Item } from "./annotation-text";
+import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { Directory, placeOf } from "../links";
+import { COMMENTS, HIGHLIGHTS, SUFFIXES, anchorItem, checkAnchor, checkColor, checkCommentLength, checkCommentText, checkTextAnchor, commentOf, highlightOf, isSidecar, itemsOf, parseDoc, sidecarOf, textAnchorItem, threadOf, writeDoc, type Doc, type Item } from "./annotation-text";
+import { cardTitle, quoted } from "./highlight-cards";
 import { MemoryCollections } from "./memory-collections";
+import { eolOf } from "./memory-notes";
 import { newId, stamps } from "./vault-text";
 
 const COMMENTS_KEY = "comments";
@@ -56,6 +62,34 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
     return commentOf(item)!;
   }
 
+  async replyComment(page: string, to: string, text: string): Promise<PageComment> {
+    checkCommentText(text);
+    const { doc, item: answered } = this.thread(page, to);
+    const items = itemsOf(doc, COMMENTS_KEY);
+    if (items.length >= ANNOTATION_LIMITS.comments) throw new Error(`A page keeps at most ${ANNOTATION_LIMITS.comments} comments`);
+    const item: Item = { id: `c-${newId(this.now())}`, anchor: structuredClone(answered.anchor), text: text.trim(), author: "you", created: stamps(this.now()).rfc3339, replyTo: answered.id };
+    items.push(item);
+    this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    return commentOf(item)!;
+  }
+
+  async editComment(page: string, id: string, text: string): Promise<PageComment> {
+    checkCommentText(text);
+    const { doc, item } = this.found(page, id);
+    if (item.author !== "you") throw new Error("Only who wrote a comment can correct it. Answer it instead");
+    if (item.text !== text.trim()) {
+      item.text = text.trim();
+      item.edited = stamps(this.now()).rfc3339;
+      this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    }
+    return commentOf(item)!;
+  }
+
+  /** The comment that `id` belongs to (itself, or the one it answers) and its file. */
+  private thread(page: string, id: string): { doc: Doc; item: Item } {
+    return this.found(page, threadOf(itemsOf(this.commentsDoc(page), COMMENTS_KEY), id));
+  }
+
   /** The comment `id` of `page` and its file. */
   private found(page: string, id: string): { doc: Doc; item: Item } {
     this.annotated(page);
@@ -66,7 +100,7 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
   }
 
   async resolveComment(page: string, id: string, resolved: boolean): Promise<PageComment> {
-    const { doc, item } = this.found(page, id);
+    const { doc, item } = this.thread(page, id);
     const was = item.resolved !== undefined && item.resolved !== null;
     if (resolved && !was) item.resolved = { at: stamps(this.now()).rfc3339, by: "you" };
     else if (!resolved && was) delete item.resolved;
@@ -77,13 +111,18 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
 
   async reanchorComment(page: string, id: string, anchor: CommentAnchor): Promise<PageComment> {
     checkAnchor(anchor);
-    const { doc, item } = this.found(page, id);
-    const old = typeof item.anchor === "object" && item.anchor !== null && !Array.isArray(item.anchor) ? (item.anchor as Item) : {};
-    const next = anchorItem(anchor, old);
-    if (JSON.stringify(next) !== JSON.stringify(item.anchor)) {
-      item.anchor = next;
-      this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    const { doc, item } = this.thread(page, id);
+    const items = itemsOf(doc, COMMENTS_KEY);
+    let changed = false;
+    // Its answers go with it.
+    for (const one of items.filter((entry) => entry === item || (typeof entry.id === "string" && threadOf(items, entry.id) === item.id))) {
+      const old = typeof one.anchor === "object" && one.anchor !== null && !Array.isArray(one.anchor) ? (one.anchor as Item) : {};
+      const next = anchorItem(anchor, old);
+      if (JSON.stringify(next) === JSON.stringify(one.anchor)) continue;
+      one.anchor = next;
+      changed = true;
     }
+    if (changed) this.save(page, COMMENTS, doc, COMMENTS_KEY);
     return commentOf(item)!;
   }
 
@@ -92,7 +131,33 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
   async textHighlights(note: string): Promise<TextHighlight[]> {
     this.get(note);
     if (note.startsWith("sources/")) return [];
-    return itemsOf(this.highlightsDoc(note), HIGHLIGHTS_KEY).flatMap((item) => highlightOf(item) ?? []);
+    return this.withTextCards(itemsOf(this.highlightsDoc(note), HIGHLIGHTS_KEY).flatMap((item) => highlightOf(item) ?? []));
+  }
+
+  private async withTextCards(list: TextHighlight[]): Promise<TextHighlight[]> {
+    if (!list.some((h) => h.cardId)) return list;
+    const byId = new Map((await this.list()).flatMap((n) => (n.id ? [[n.id, n.path] as const] : [])));
+    return list.map((h) => ({ ...h, card: h.cardId ? (byId.get(h.cardId) ?? null) : null }));
+  }
+
+  async allTextHighlights(): Promise<PageHighlights[]> {
+    const out: PageHighlights[] = [];
+    for (const { path, id, title, kind } of await this.list()) {
+      const side = kind === "template" ? null : owned(path, HIGHLIGHTS);
+      if (!side || this.data.sidecars?.[side] === undefined) continue;
+      const line = splitFrontmatter(this.get(path).text)
+        .prefix.split(/\r?\n/)
+        .find((l) => l.startsWith("url:"));
+      const url = line ? readFlow(line.slice("url:".length)) : null;
+      const page = { path, id, title, url: typeof url === "string" ? url : null };
+      try {
+        const highlights = await this.textHighlights(path);
+        if (highlights.length > 0) out.push({ ...page, highlights, problem: null });
+      } catch (err) {
+        out.push({ ...page, highlights: [], problem: `The highlights file ${side} cannot be read: ${err instanceof Error ? err.message : String(err)}` });
+      }
+    }
+    return out.sort((a, b) => a.title.localeCompare(b.title) || a.path.localeCompare(b.path));
   }
 
   /** The highlights file of `note`, which must be a page that can be highlighted. */
@@ -136,7 +201,7 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
       else delete item.comment;
     }
     if (JSON.stringify(item) !== before) this.save(note, HIGHLIGHTS, doc, HIGHLIGHTS_KEY);
-    return highlightOf(item)!;
+    return (await this.withTextCards([highlightOf(item)!]))[0]!;
   }
 
   async moveTextHighlight(note: string, id: string, anchor: TextAnchor): Promise<TextHighlight> {
@@ -148,7 +213,7 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
       item.anchor = next;
       this.save(note, HIGHLIGHTS, doc, HIGHLIGHTS_KEY);
     }
-    return highlightOf(item)!;
+    return (await this.withTextCards([highlightOf(item)!]))[0]!;
   }
 
   async removeTextHighlight(note: string, id: string): Promise<void> {
@@ -156,6 +221,38 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
     const items = itemsOf(doc, HIGHLIGHTS_KEY);
     items.splice(items.findIndex((entry) => entry.id === id), 1);
     this.save(note, HIGHLIGHTS, doc, HIGHLIGHTS_KEY);
+  }
+
+  async putBackTextHighlight(note: string, highlight: TextHighlight): Promise<void> {
+    const doc = this.highlighted(note);
+    const items = itemsOf(doc, HIGHLIGHTS_KEY);
+    if (items.some((entry) => entry.id === highlight.id)) return;
+    const item: Item = { id: highlight.id, anchor: textAnchorItem(highlight.anchor), color: highlight.color };
+    for (const [key, value] of [["comment", highlight.comment], ["created", highlight.created], ["card_id", highlight.cardId]] as const) if (value) item[key] = value;
+    if (!highlightOf(item)) throw new Error("This is not a highlight that can be put back");
+    // Ids grow with time, so they tell where it stood.
+    const later = items.findIndex((entry) => typeof entry.id === "string" && entry.id > highlight.id);
+    items.splice(later < 0 ? items.length : later, 0, item);
+    this.save(note, HIGHLIGHTS, doc, HIGHLIGHTS_KEY);
+  }
+
+  async textHighlightCard(note: string, id: string, date: string): Promise<NoteFile> {
+    const { item } = this.highlightEntry(note, id);
+    const h = highlightOf(item);
+    if (!h) throw new Error(`No highlight ${id} on this page`);
+    const [known] = await this.withTextCards([h]);
+    if (known?.card) return this.read(known.card);
+    const page = this.get(note).meta;
+    const made = await this.create({ kind: "highlight", title: cardTitle(h.anchor.quote), date });
+    const from = `{file: ${writeFlow(note)}, highlight: ${h.id}${page.id ? `, note: ${writeFlow(page.id)}` : ""}}`;
+    const { target, alias } = new Directory(await this.list()).targetFor(page, placeOf(made.meta));
+    const body = [`> ${quoted(h.anchor.quote)}`, h.comment?.trim(), `From [[${target}${alias ? `|${alias}` : ""}]]`].filter(Boolean).join("\n\n");
+    const card = this.put(made.meta.path, `${setFrontmatterKey(splitFrontmatter(made.text).prefix, "source", from, eolOf(made.text), true)}${body}\n`);
+    // Read again: making the card may have rewritten what was read before.
+    const { doc, item: now } = this.highlightEntry(note, id);
+    now.card_id = card.meta.id;
+    this.save(note, HIGHLIGHTS, doc, HIGHLIGHTS_KEY);
+    return card;
   }
 
   // ---- the files go wherever the page goes

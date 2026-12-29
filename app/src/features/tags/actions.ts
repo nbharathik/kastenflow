@@ -6,7 +6,9 @@ import type { NoteFile } from "../../lib/vault/types";
 import { writeProps } from "../calendar/write";
 import { namedByPath } from "../panel/links/related";
 import { titleOf } from "../workspace/names";
+import { track } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
+import type { Say } from "../workspace/undo";
 import type { NoteHome } from "./home";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -17,8 +19,8 @@ const queues = new Map<string, Promise<NoteFile | null>>();
 
 /** Sets one property of a note (null clears it); the list follows at once.
  * Null when the core refused, which is toasted. */
-export function setValue(path: string, key: string, value: unknown): Promise<NoteFile | null> {
-  const next = (queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value));
+export function setValue(path: string, key: string, value: unknown, say: Say = useWorkspace.getState().toast): Promise<NoteFile | null> {
+  const next = track((queues.get(path) ?? Promise.resolve(null)).then(() => write(path, key, value, say)));
   queues.set(path, next);
   void next.then(() => {
     if (queues.get(path) === next) queues.delete(path);
@@ -26,8 +28,8 @@ export function setValue(path: string, key: string, value: unknown): Promise<Not
   return next;
 }
 
-async function write(path: string, key: string, value: unknown): Promise<NoteFile | null> {
-  const { client, noteChanged, filesChanged, toast } = useWorkspace.getState();
+async function write(path: string, key: string, value: unknown, say: Say): Promise<NoteFile | null> {
+  const { client, noteChanged, filesChanged } = useWorkspace.getState();
   if (!client) return null;
   try {
     const saved = await writeProps(client, path, { [key]: value });
@@ -36,17 +38,21 @@ async function write(path: string, key: string, value: unknown): Promise<NoteFil
     if (named.length > 0) void filesChanged(named);
     return saved;
   } catch (err) {
-    toast(message(err));
+    say(message(err), "failed");
     return null;
   }
 }
 
+/** What still waits to be written for this page: a later change is made on it. */
+export const waiting = (path: string): Promise<unknown> => queues.get(path) ?? Promise.resolve();
+
 /** A new page carrying `tag` and these properties, made in one commit and
- * not opened, in its database's home (home.ts); the toast offers to open it. */
-export async function addNote(tag: string, title: string, props: Record<string, unknown> = {}, home: Partial<NoteHome> = {}): Promise<NoteFile | null> {
+ * not opened, in its database's home (home.ts); the toast offers to open it.
+ * `quiet` leaves that out, for a list that shows the page where it was typed. */
+export async function addNote(tag: string, title: string, props: Record<string, unknown> = {}, home: Partial<NoteHome> = {}, quiet = false): Promise<NoteFile | null> {
   const { create, openPath, toast } = useWorkspace.getState();
   const values = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null && v !== undefined && v !== ""));
   const note = await create({ kind: "page", title: title.trim(), tags: [tag], props: values, project: home.project ?? null, parent: home.parent ?? null }, false);
-  if (note) toast(`Added “${titleOf(note.meta)}” to #${tag}`, { label: "Open", run: () => openPath(note.meta.path) });
+  if (note && !quiet) toast(`Added “${titleOf(note.meta)}” to #${tag}`, { label: "Open", run: () => openPath(note.meta.path) });
   return note;
 }

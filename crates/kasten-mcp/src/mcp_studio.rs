@@ -15,7 +15,7 @@ use crate::tools;
 #[tool_router(router = studio_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Studios: projects whose page you write whole as html, css and js, which KastenFlow runs in a sandbox as custom views and small tools over the user's notes. One tool, with a kind. Call it with kind help first (rules, the bridge, the style kit). create makes a Studio from a starter; files lists its files, hashes, manifest, problems and the errors its page reported; read reads one file; write writes files whole against the hash you read; manifest and lint check your work. The page reads only what its manifest.json lists. Nothing is deleted. The user must press Allow to run your code, and in Review mode each change waits for them."
+        description = "Studios: projects whose page you write whole as html, css and js, run in a sandbox as custom views and small tools over the user's notes. One tool, with a kind; call kind help first (rules, the bridge, the style kit). create makes a Studio from a starter; files lists its files, hashes, manifest, problems and page errors; read reads one file; write writes files whole against the hash you read; manifest and lint check your work. The page reads only what its manifest.json lists. Nothing is deleted. The user must press Allow to run your code, and in Review mode each change waits."
     )]
     async fn studio(
         &self,

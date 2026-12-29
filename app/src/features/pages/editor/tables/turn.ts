@@ -9,7 +9,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { LinkProvider } from "../links";
 import { defaultName, planDatabase, type TableSpot } from "./database";
-import { gridOf } from "./grid";
+import { cellValue, gridOf } from "./grid";
 import { NamePrompt } from "./name-prompt";
 
 /** Which table of the page `table` (at `pos`) is, and how big. */
@@ -30,7 +30,7 @@ export async function turnIntoDatabase(view: EditorView, links: LinkProvider, po
   const table = view.state.doc.nodeAt(pos);
   if (!table || table.type.name !== "table") return "That table is not there any more.";
   if (!links.turnTableIntoDatabase) return "Databases can be made from a table once the page is saved in a vault.";
-  const plan = planDatabase(gridOf(table), name);
+  const plan = planDatabase(gridOf(table, cellValue), name, gridOf(table).rows.map((row) => row[0] ?? ""));
   if ("error" in plan) return plan.error;
   const spot = spotOf(view.state.doc, table, pos);
   const made = await links.turnTableIntoDatabase(plan, spot);

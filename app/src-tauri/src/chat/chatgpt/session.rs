@@ -43,10 +43,10 @@ pub(crate) const HOST_ENTRY: &str = "chatgpt host @ https://auth.openai.com";
 const MARGIN: Duration = Duration::from_secs(60);
 
 pub const SIGN_IN_FIRST: &str =
-    "Sign in with ChatGPT first: open Settings, AI providers, and choose Continue with ChatGPT";
+    "Sign in with ChatGPT first: open Settings, AI, and choose Continue with ChatGPT";
 /// What an entry from before accounts were verified says until the person
 /// signs in again.
-pub const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again to confirm the account: open Settings, AI providers, and choose Sign in again";
+pub const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again to confirm the account: open Settings, AI, and choose Sign in again";
 
 /// What Settings shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -244,6 +244,7 @@ impl Account {
     }
 
     /// `token`, with just the words of a refusal.
+    #[cfg(test)]
     pub async fn access(&self, http: &reqwest::Client) -> Result<String, String> {
         self.token(http)
             .await
@@ -252,6 +253,7 @@ impl Account {
     }
 
     /// `token_after`, with just the words of a refusal.
+    #[cfg(test)]
     pub async fn after_rejection(
         &self,
         http: &reqwest::Client,

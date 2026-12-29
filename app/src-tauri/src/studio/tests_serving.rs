@@ -62,6 +62,7 @@ fn serve(
             kasten: Some(&v.kasten),
             frame_page: &|nonce| live_frame(Some(&v.kasten), Some(rt), nonce),
             web_images: &|_| false,
+            frame_code: &|_| None,
             studio_code: code,
         },
         &request,

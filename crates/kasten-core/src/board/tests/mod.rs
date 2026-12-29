@@ -12,6 +12,7 @@ mod locks;
 mod refusals;
 mod shapes;
 mod source;
+mod stacking;
 
 use serde_json::Value;
 

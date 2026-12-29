@@ -59,7 +59,7 @@ describe("Save as paper in a browser tab", () => {
     setBrowserBackend(backend(async () => Promise.reject(new Error("Open a web page first"))));
     render(<Button id="t1" />);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("The page could not be read: Open a web page first"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("The page could not be read: Open a web page first", "failed"));
     expect(usePaperDialog.getState().request).toBeNull();
   });
 

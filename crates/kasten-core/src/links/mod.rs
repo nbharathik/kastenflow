@@ -9,11 +9,19 @@ use std::collections::HashMap;
 
 use crate::note::NoteMeta;
 
+mod files;
 pub mod keep;
+pub(crate) mod paths;
+mod plain;
+pub(crate) mod redirect;
+pub(crate) mod relations;
+pub(crate) mod relative;
 pub(crate) mod scan;
 
 #[cfg(test)]
 mod keep_tests;
+#[cfg(test)]
+mod paths_tests;
 #[cfg(test)]
 mod tests;
 
@@ -25,10 +33,11 @@ pub struct LinkParts<'a> {
     pub alias: Option<&'a str>,
 }
 
-/// Splits a link's inner text at its first `|`, then its first `#`.
+/// Splits a link's inner text at its first `|`, then its first `#`. In a
+/// table that bar is written `\|`, or it would end the cell.
 pub fn parts(inner: &str) -> LinkParts<'_> {
     let (head, alias) = match inner.split_once('|') {
-        Some((head, alias)) => (head, Some(alias)),
+        Some((head, alias)) => (head.strip_suffix('\\').unwrap_or(head), Some(alias)),
         None => (inner, None),
     };
     let (target, heading) = match head.split_once('#') {
@@ -40,6 +49,13 @@ pub fn parts(inner: &str) -> LinkParts<'_> {
         heading,
         alias,
     }
+}
+
+/// Whether the link at `at` of `body` stands in a row of a table, where a
+/// bare `|` ends a cell.
+pub(crate) fn in_table_row(body: &str, at: usize) -> bool {
+    let line = body[..at].rfind('\n').map_or(0, |end| end + 1);
+    body[line..].trim_start().starts_with('|')
 }
 
 /// Whether a title can stand as a link's target as it is.
@@ -75,8 +91,7 @@ pub enum Resolution<'a> {
 /// A path as a link names it: lowercase, without `.md`.
 pub fn path_key(path: &str) -> String {
     let lower = path.trim().to_lowercase();
-    lower
-        .strip_suffix(".md")
+    crate::note_name::note_stem(&lower)
         .map(str::to_owned)
         .unwrap_or(lower)
 }
@@ -99,7 +114,7 @@ fn lowered(text: &str) -> Cow<'_, str> {
 
 /// Whether a path names a note by its file, in any case.
 fn ends_with_md(path: &str) -> bool {
-    path.len() >= 3 && path.as_bytes()[path.len() - 3..].eq_ignore_ascii_case(b".md")
+    crate::note_name::is_note(path)
 }
 
 /// The vault's notes by path and by title, to follow links.
@@ -109,15 +124,19 @@ pub struct Directory<'a> {
 }
 
 impl<'a> Directory<'a> {
-    /// Templates are left out: no link goes to one.
+    /// Templates and automations are left out: no link goes to one.
     pub fn new(notes: impl IntoIterator<Item = &'a NoteMeta>) -> Directory<'a> {
         let mut by_path = HashMap::new();
         let mut by_title: HashMap<String, Vec<&'a NoteMeta>> = HashMap::new();
         for note in notes {
-            if note.kind == "template" || note.path.starts_with("templates/") {
+            if crate::note::is_aside(&note.kind) || note.path.starts_with("templates/") {
                 continue;
             }
-            by_path.insert(path_key(&note.path), note);
+            // Of `a.md` and `a.markdown` the first keeps the short name.
+            let at = by_path.entry(path_key(&note.path)).or_insert(note);
+            if note.path.ends_with(crate::note_name::NOTE_EXT) {
+                *at = note;
+            }
             by_title
                 .entry(title_key(&note.title))
                 .or_default()
@@ -193,7 +212,7 @@ impl<'a> Directory<'a> {
         {
             return (note.title.trim().to_owned(), None);
         }
-        let path = note.path.strip_suffix(".md").unwrap_or(&note.path);
+        let path = crate::note_name::note_stem(&note.path).unwrap_or(&note.path);
         let shown: String = note
             .title
             .chars()

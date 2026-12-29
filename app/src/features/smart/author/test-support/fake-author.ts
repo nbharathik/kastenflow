@@ -22,7 +22,7 @@ export class FakeAuthor implements AuthorBackend {
   failNext: string | null = null;
   /** When set, listing the files fails with this sentence. */
   failListing: string | null = null;
-  kit: [string, string][] = [["kit.css", "body{}"]];
+  kit: [string, string][] = [["kit.css", "body{}"], ["lib/closed.js", "// closed"]];
 
   constructor(initial: Record<string, string> = { "index.html": "<h1>Hi</h1>", "app.js": "var a = 1;", "smart.yaml": "title: Hi\n" }) {
     for (const [path, text] of Object.entries(initial)) this.disk.set(path, { text, hash: this.next() });

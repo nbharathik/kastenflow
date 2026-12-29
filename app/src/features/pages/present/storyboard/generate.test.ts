@@ -7,7 +7,7 @@ import { DeckEngine, draftStoryboard, loadSlides, pageFingerprint, pageSection }
 import type { Deck, StoryEntry } from "@kasten-slides/wasm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { MINE } from "../../../slides/TemplateGallery";
+import { MINE } from "../../../slides/make-deck";
 import { MemoryVault } from "../../../workspace/preview/memory-vault";
 import { deckName, generateDeck } from "./generate";
 

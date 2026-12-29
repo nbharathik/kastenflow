@@ -38,12 +38,12 @@ describe("the PowerPoint export", () => {
     expect(warnings.map((w) => w.message).join("\n")).toContain("assets/pixel.png");
   });
 
-  it("leaves out the notes, and the hidden slides, when asked", () => {
+  it("leaves out the notes when asked, and the hidden slides unless asked", () => {
     const engine = deckWithPicture();
     const slide = engine.deck.slides[1]!.id;
     engine.apply("set_slide_flags", { ids: [slide], hidden: true });
-    const full = names(engine.exportPptx(new Map([["assets/pixel.png", PIXEL]])).bytes);
-    const lean = names(engine.exportPptx(new Map([["assets/pixel.png", PIXEL]]), { notes: false, includeHidden: false }).bytes);
+    const full = names(engine.exportPptx(new Map([["assets/pixel.png", PIXEL]]), { includeHidden: true }).bytes);
+    const lean = names(engine.exportPptx(new Map([["assets/pixel.png", PIXEL]]), { notes: false }).bytes);
     expect(full).toContain("ppt/slides/slide2.xml");
     expect(lean).not.toContain("ppt/slides/slide2.xml");
     expect(lean).not.toContain("notesSlide");
@@ -100,14 +100,14 @@ describe("slides with steps", () => {
     expect(slideParts(engine.exportPptx(new Map(), { steps: "final" }).bytes)).toBe(2);
   });
 
-  it("carry notes on every page of the slide, where the marker says which state it is", () => {
-    // Every slide names itself in its notes, so the title slide has a page of notes too.
+  it("carry a tag on every page of the slide, which says which state it is, and nothing in the notes", () => {
     const text = names(stepped().exportPptx().bytes);
-    for (const page of [1, 2, 3, 4, 5]) expect(text, `page ${page}`).toContain(`ppt/notesSlides/notesSlide${page}.xml`);
-    expect(text).not.toContain("ppt/notesSlides/notesSlide6.xml");
+    for (const page of [1, 2, 3, 4, 5]) expect(text, `page ${page}`).toContain(`ppt/tags/tag${page}.xml`);
+    expect(text).not.toContain("ppt/tags/tag6.xml");
+    expect(text).not.toContain("ppt/notesSlides/");
     const last = names(stepped().exportPptx(new Map(), { steps: "final" }).bytes);
-    expect(last).toContain("ppt/notesSlides/notesSlide2.xml");
-    expect(last).not.toContain("ppt/notesSlides/notesSlide3.xml");
+    expect(last).toContain("ppt/tags/tag2.xml");
+    expect(last).not.toContain("ppt/tags/tag3.xml");
   });
 
   it("refuse a word for the steps option that is not one of the two", () => {

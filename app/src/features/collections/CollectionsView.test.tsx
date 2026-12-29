@@ -3,10 +3,11 @@
 // from an example or the dialog, and the trash with its Undo.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { loadPagesBar } from "../pick/PagesBar";
 import { CollectionsView } from "./CollectionsView";
 import { useCollectionRequests } from "./requests";
 
@@ -31,6 +32,7 @@ async function setup(files: Record<string, string> = {}) {
   useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
 }
 
+beforeAll(loadPagesBar);
 beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
@@ -43,7 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const table = () => screen.findByRole("table", { name: "What the collection found" });
+const table = () => screen.findByRole("grid", { name: "What the collection found" });
 
 describe("the collections place", () => {
   it("lists the collections, opens the first and finds its notes again", async () => {
@@ -67,11 +69,11 @@ describe("the collections place", () => {
     render(<CollectionsView />);
     const rows = within(await table());
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
-    fireEvent.click(rows.getByRole("button", { name: "Alpha" }));
+    fireEvent.click(rows.getByText("Alpha"));
     const preview = within(screen.getByRole("complementary", { name: "Preview" }));
     expect(preview.getByRole("heading", { name: "Alpha" })).toBeTruthy();
     expect(preview.getByText("Alpha body.")).toBeTruthy();
-    fireEvent.click(rows.getByRole("button", { name: "Beta" }));
+    fireEvent.click(rows.getByText("Beta"));
     expect(preview.getByRole("heading", { name: "Beta" })).toBeTruthy();
     // The list is still there to carry on from; Open leaves it.
     expect(rows.getByText("Alpha")).toBeTruthy();
@@ -81,34 +83,61 @@ describe("the collections place", () => {
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
   });
 
-  it("moves the preview with the arrow keys and ticks with Space", async () => {
+  it("moves the preview with the arrow keys; Space closes and shows it, X picks", async () => {
     await setup();
     render(<CollectionsView />);
     const list = await table();
-    fireEvent.click(within(list).getByRole("button", { name: "Alpha" }));
+    const heading = (name: string) => within(screen.getByRole("complementary", { name: "Preview" })).getByRole("heading", { name });
+    fireEvent.click(within(list).getByText("Alpha"));
     fireEvent.keyDown(list, { key: "ArrowDown" });
-    expect(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("heading", { name: "Beta" })).toBeTruthy();
+    await waitFor(() => expect(heading("Beta")).toBeTruthy());
     fireEvent.keyDown(list, { key: " " });
-    expect(screen.getByRole("toolbar", { name: "Notes ticked" }).textContent).toContain("1 ticked");
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    fireEvent.keyDown(list, { key: "ArrowUp" });
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    fireEvent.keyUp(list, { key: " " });
+    fireEvent.keyDown(list, { key: " " });
+    await waitFor(() => expect(heading("Alpha")).toBeTruthy());
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
+    fireEvent.keyDown(list, { key: "x" });
+    expect((await screen.findByRole("toolbar", { name: "Picked pages" })).textContent).toContain("1 picked");
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(openPath).toHaveBeenCalledWith("library/a.md", "here");
   });
 
   it("offers the actions on the ticked notes", async () => {
     await setup();
     render(<CollectionsView />);
     const rows = within(await table());
-    expect(screen.queryByRole("toolbar", { name: "Notes ticked" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
     fireEvent.click(rows.getByRole("checkbox", { name: "Pick Alpha" }));
     fireEvent.click(rows.getByRole("checkbox", { name: "Pick Beta" }));
-    const bar = within(screen.getByRole("toolbar", { name: "Notes ticked" }));
-    expect(bar.getByText("2 ticked")).toBeTruthy();
-    expect(bar.getAllByRole("button").map((b) => b.textContent)).toEqual(["Open in tabs", "Add to board…", "Add to AI context", "Clear"]);
-    fireEvent.click(bar.getByRole("button", { name: "Open in tabs" }));
-    expect(openPath.mock.calls).toEqual([
-      ["library/a.md", "tab"],
-      ["library/b.md", "tab"],
+    const bar = within(screen.getByRole("toolbar", { name: "Picked pages" }));
+    expect(bar.getByText("2 picked", { selector: ".ui-pickbar-count" })).toBeTruthy();
+    fireEvent.click(bar.getByRole("button", { name: /^All/ }));
+    expect(bar.getByRole("option", { name: "Add to a whiteboard" })).toBeTruthy();
+    expect(bar.getByRole("option", { name: "Add to AI context" })).toBeTruthy();
+    const openTabs = vi.spyOn(useWorkspace.getState(), "openTabs");
+    fireEvent.click(bar.getByRole("option", { name: "Open in tabs" }));
+    expect(openTabs).toHaveBeenCalledWith([
+      { view: "page", path: "library/a.md" },
+      { view: "page", path: "library/b.md" },
     ]);
-    fireEvent.click(bar.getByRole("button", { name: "Clear" }));
-    expect(screen.queryByRole("toolbar", { name: "Notes ticked" })).toBeNull();
+    fireEvent.click(bar.getByRole("button", { name: "Let go" }));
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
+  });
+
+  it("keeps the ticks when the previewed note alone goes on a whiteboard", async () => {
+    await setup();
+    render(<CollectionsView />);
+    const rows = within(await table());
+    fireEvent.click(rows.getByRole("checkbox", { name: "Pick Alpha" }));
+    fireEvent.click(rows.getByText("Beta"));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("button", { name: "Add to a whiteboard" }));
+    expect(await screen.findByRole("dialog", { name: "Add the note to a whiteboard" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(rows.getByRole("checkbox", { name: "Pick Alpha" }).getAttribute("aria-checked")).toBe("true");
+    expect(rows.getByRole("checkbox", { name: "Pick Beta" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("starts from an example, which is then an ordinary collection that opens", async () => {
@@ -127,17 +156,21 @@ describe("the collections place", () => {
     vi.spyOn(vault, "search").mockResolvedValue([]);
     useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
     render(<CollectionsView />);
-    expect(await screen.findByRole("heading", { name: "Keep a search" })).toBeTruthy();
+    expect(await screen.findByText("A collection keeps a search, and follows your notes.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New collection" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("heading", { name: "Save as collection" })).toBeTruthy();
+    expect(dialog.getByRole("heading", { name: "New collection" })).toBeTruthy();
     const save = dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
+    // Enter in either field saves: a form with several fields needs a submit button for that.
+    expect(save.form).toBe(dialog.getByLabelText("Name").closest("form"));
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Everything" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: /^Search/ }), { target: { value: " tag:reading " } });
     fireEvent.click(save);
     await waitFor(() => expect(go).toHaveBeenCalledWith({ view: "collections", path: "views/everything.yaml" }));
-    expect(toast).toHaveBeenCalledWith("Saved the collection “Everything”", expect.objectContaining({ label: "Open" }));
-    expect((await vault.collections()).map((c) => c.name)).toEqual(["Everything"]);
+    // It opens by itself, so the notice offers nothing to press.
+    expect(toast).toHaveBeenCalledWith("Saved the collection “Everything”", undefined);
+    expect((await vault.collections()).map((c) => [c.name, c.query])).toEqual([["Everything", "tag:reading"]]);
   });
 
   it("opens the dialog already filled in for a search kept from elsewhere", async () => {
@@ -160,23 +193,20 @@ describe("the collections place", () => {
     expect(go).toHaveBeenCalledWith({ view: "collections" });
   });
 
-  it("asks before moving a collection to the trash, and Undo brings it back", async () => {
+  it("moves a collection to the trash at once, and Undo brings it back", async () => {
     await setup();
     render(<CollectionsView />);
     await table();
     fireEvent.click(screen.getByRole("button", { name: "More about this collection" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Move to trash" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Move this collection to the trash?" }));
-    expect(dialog.getByText(/Your notes are not touched/)).toBeTruthy();
-    // Nothing happened yet.
-    expect((await vault.collections()).map((c) => c.name)).toEqual(["Reading queue"]);
-    await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Move to trash" })));
+    const item = await screen.findByRole("menuitem", { name: "Move to Trash" });
+    await act(async () => fireEvent.click(item));
+    expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(async () => expect(await vault.collections()).toEqual([]));
     expect(go).toHaveBeenCalledWith({ view: "collections" });
     const [text, action] = toast.mock.calls.at(-1) as [string, { label: string; run(): void }];
-    expect(text).toBe("Moved the collection “Reading queue” to the trash");
+    expect(text).toBe("Moved the collection “Reading queue” to the trash. Your notes are not touched");
     expect(action.label).toBe("Undo");
-    act(() => action.run());
+    await act(async () => action.run());
     await waitFor(async () => expect((await vault.collections()).map((c) => c.name)).toEqual(["Reading queue"]));
     expect(go).toHaveBeenCalledWith({ view: "collections", path: "views/reading-queue.yaml" });
   });

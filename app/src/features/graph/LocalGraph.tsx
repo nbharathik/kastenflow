@@ -1,7 +1,7 @@
-// The page's own corner of the graph, at the top of the right panel's Links
-// tab: the page and the pages it links or is linked from (one link away), small
-// and laid out at once. A click opens a node; the heading's button opens the
-// whole graph around the page beside it.
+// The page's own corner of the graph, over the right panel's links when it is
+// asked for: the page and the pages it links or is linked from (one link away),
+// small and laid out at once. A click opens a node; the button in its corner
+// opens the whole graph around the page beside it.
 
 import "./graph.css";
 
@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { showOpenMenu } from "../../shell/open-menu";
+import { IconButton } from "../../ui/Button";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import type { Handlers } from "./controller";
@@ -21,7 +22,7 @@ import { useVaultGraph } from "./use-graph";
 const MOST = 120;
 const EMPTY: Model = { nodes: [], edges: [], origin: [], neighbours: [] };
 
-export function LocalGraph({ note }: { note: Pick<NoteMeta, "path" | "title"> }) {
+export function LocalGraph({ note, onClose }: { note: Pick<NoteMeta, "path" | "title">; onClose?: () => void }) {
   const scope = useMemo(() => ({ kind: "around" as const, path: note.path, depth: 1 }), [note.path]);
   const { graph } = useVaultGraph(scope);
   const model = useMemo(() => (graph ? modelOf(graph, SHOW_ALL) : EMPTY), [graph]);
@@ -60,25 +61,25 @@ export function LocalGraph({ note }: { note: Pick<NoteMeta, "path" | "title"> })
     },
     createAt: () => {},
     linkTo: () => {},
+    linkOnto: () => {},
   };
 
   const others = Math.max(0, model.nodes.length - 1);
   return (
-    <section className="kasten-panel-section" aria-label="Local graph">
-      <h3 className="kasten-panel-label">
+    <section className="kasten-local" aria-label="Local graph">
+      <h4 className="kasten-local-head">
         <span>
           Graph <span className="kasten-panel-count">{others}</span>
         </span>
-        <button type="button" className="kasten-panel-button" onClick={() => useWorkspace.getState().openRight({ view: "graph", path: note.path })}>
-          Open graph
-        </button>
-      </h3>
+        <IconButton icon="expand" size="sm" label="Open graph" title="Open the whole graph" onClick={() => useWorkspace.getState().openRight({ view: "graph", path: note.path })} />
+        {onClose && <IconButton icon="close" size="sm" label="Hide the graph" onClick={onClose} />}
+      </h4>
       {!graph ? (
-        <p className="kasten-panel-empty">Finding links…</p>
+        <p className="kasten-local-note">Finding links…</p>
       ) : others === 0 ? (
-        <p className="kasten-panel-empty">Nothing links to or from this page yet.</p>
+        <p className="kasten-local-note">Nothing links to or from this page yet.</p>
       ) : big ? (
-        <p className="kasten-panel-empty">{others.toLocaleString()} pages link here or are linked from here: too many for a glance. Open the graph to see them.</p>
+        <p className="kasten-local-note">{others.toLocaleString()} pages link here or are linked from here: too many for a glance. Open the graph to see them.</p>
       ) : (
         <div className="kasten-local-graph">
           <GraphCanvas

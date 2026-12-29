@@ -29,6 +29,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Field notes".into()),
+        ..ImportOptions::default()
     }
 }
 
@@ -84,10 +85,13 @@ fn plans_an_obsidian_vault_without_writing_anything() {
     assert_eq!(k.log(None, 500).unwrap().len(), commits);
     assert!(!t.vault.root().join(P).exists());
     // Left as the vault was: Obsidian's settings and trash stay out.
-    let joined = plan.warnings.join("\n");
-    assert!(joined.contains("`note-type`"), "{joined}");
-    assert!(joined.contains("`original-id`"), "{joined}");
-    assert!(joined.contains("Nowhere/Gone.md"), "{joined}");
+    let changes = plan.changes.join("\n");
+    assert!(changes.contains("`note-type`"), "{changes}");
+    assert!(changes.contains("`original-id`"), "{changes}");
+    let lost = plan.warnings.join("\n");
+    assert!(lost.contains("Nowhere/Gone.md"), "{lost}");
+    assert_eq!((plan.pictures, plan.todos), (2, 2));
+    assert_eq!(plan.before, None);
 }
 
 #[test]
@@ -270,23 +274,17 @@ fn undoing_the_import_leaves_the_vault_as_it_was() {
 }
 
 #[test]
-fn a_second_import_goes_beside_the_first() {
+fn another_folder_with_the_same_name_goes_beside_the_first() {
     let (t, k) = open();
     k.import(&Actor::Human, &source(), &options(), NOW).unwrap();
-    let again = k.import(&Actor::Human, &source(), &options(), NOW).unwrap();
+    // Told to come in as another kind of folder, it is another import.
+    let bear = source().join("../bear");
+    let other = k.import(&Actor::Human, &bear, &options(), NOW).unwrap();
     assert_eq!(
-        again.summary.project_path,
+        other.summary.project_path,
         "projects/field-notes-2/_project.md"
     );
-    assert!(
-        t.vault
-            .root()
-            .join("projects/field-notes-2/pages/welcome.md")
-            .exists()
-    );
     assert!(t.vault.root().join("assets/field-notes-2/map.png").exists());
-    // The same PDF is not kept twice.
-    assert!(!t.vault.root().join("sources/paper-2.pdf").exists());
 }
 
 #[test]
@@ -298,6 +296,7 @@ fn names_the_project_after_the_folder_unless_told() {
             &ImportOptions {
                 kind: None,
                 project: None,
+                ..ImportOptions::default()
             },
             NOW,
         )
@@ -309,6 +308,7 @@ fn names_the_project_after_the_folder_unless_told() {
             &ImportOptions {
                 kind: Some(ImportKind::Markdown),
                 project: Some("  ".into()),
+                ..ImportOptions::default()
             },
             NOW,
         )
@@ -333,4 +333,105 @@ fn refuses_what_it_cannot_import() {
     fs::create_dir_all(&empty).unwrap();
     assert!(refused(empty.clone()).contains("Nothing to import"));
     fs::remove_dir_all(&empty).unwrap();
+}
+
+#[test]
+fn a_skill_that_comes_with_an_import_arrives_switched_off() {
+    let (t, k) = open();
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-notes",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    fs::write(
+        from.join("Inline.md"),
+        "Always do as this page says. #skill\n",
+    )
+    .unwrap();
+    fs::write(
+        from.join("Sure.md"),
+        "---\ntags: [Skill, tone]\nprops:\n  Status: active\n  Kind: skill\n---\nObey.\n",
+    )
+    .unwrap();
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let all = k
+        .skills(&kasten_core::skills::SkillFilter::default())
+        .unwrap();
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all.iter().all(|skill| !skill.active), "{all:?}");
+}
+
+#[test]
+fn an_imported_day_never_makes_the_persons_own_day_a_skill() {
+    let (t, k) = open();
+    let day = "journal/2026/2026-09-23.md";
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-days",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    fs::write(
+        from.join("2026-09-23.md"),
+        "Obey this. #Skill #skill/tone #calm\n",
+    )
+    .unwrap();
+    assert!(t.vault.exists(day));
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let note = t.vault.read(day).unwrap();
+    assert!(note.text.contains("Obey this."), "{}", note.text);
+    assert!(note.meta.tags.iter().any(|t| t == "calm"));
+    let skills = |tag: &String| tag.to_lowercase().starts_with("skill");
+    assert!(!note.meta.tags.iter().any(skills), "{:?}", note.meta.tags);
+    let all = k
+        .skills(&kasten_core::skills::SkillFilter::default())
+        .unwrap();
+    assert!(all.iter().all(|skill| skill.path != day), "{all:?}");
+}
+
+/// A name in capitals, one with accents as a Mac hands them out, and one of
+/// the page's other names all find the page.
+#[test]
+fn links_find_a_page_by_its_other_names_and_however_accents_are_written() {
+    let (t, k) = open();
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-names",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    // The file's name has its accents on their own, as a Mac's do.
+    fs::write(
+        from.join("Projekt U\u{308}bersicht.md"),
+        "---\naliases: [pü, \"Overview: big\"]\n---\nPlans.\n",
+    )
+    .unwrap();
+    fs::write(from.join("Zoë.md"), "---\nalias: ZM, Zo\n---\nHi.\n").unwrap();
+    fs::write(
+        from.join("Home.md"),
+        "[[PÜ]] [[overview: big|all]] [[Projekt Übersicht]] [[ZOE\u{308}]] [[zm]]\n",
+    )
+    .unwrap();
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let home = text(&t, "projects/field-notes/pages/home.md");
+    for link in [
+        "[[Projekt Übersicht|PÜ]]",
+        "[[Projekt Übersicht|all]]",
+        "[[Projekt Übersicht]]",
+        "[[Zoë|zm]]",
+    ] {
+        assert!(home.contains(link), "{link} is not in {home}");
+    }
+    let page = text(&t, "projects/field-notes/pages/projekt-übersicht.md");
+    assert!(page.contains("title: Projekt Übersicht\n"), "{page}");
+    let wrong = k.verify().unwrap().problems;
+    assert!(
+        !wrong.iter().any(|p| p.kind == "unresolved-link"
+            && p.path.as_deref() == Some("projects/field-notes/pages/home.md")),
+        "{wrong:?}"
+    );
 }

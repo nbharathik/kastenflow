@@ -21,6 +21,7 @@ describe("cell values as the table shows and sends them", () => {
 
   it("sends typed numbers as numbers, and anything else as typed for the core to judge", () => {
     expect(numberFrom(" 12.5 ")).toBe(12.5);
+    expect(numberFrom("1,250.75")).toBe(1250.75);
     expect(numberFrom("")).toBeNull();
     expect(numberFrom("lots")).toBe("lots");
   });

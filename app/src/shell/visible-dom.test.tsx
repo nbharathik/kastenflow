@@ -11,7 +11,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
-import { useFindKeys } from "../features/pages/editor/find/FindBar";
+import { useFindKeys } from "../features/pages/editor/find/find-keys";
 import { useShell } from "../lib/store";
 import type { NoteMeta } from "../lib/vault/types";
 import { OpenMenuHost } from "./open-menu";
@@ -54,10 +54,15 @@ describe("rename and quick note commands", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Title now"));
   });
 
-  it("a quick note goes into the shown capture box", () => {
-    render(<Kept>{(id) => <textarea data-capture-box aria-label={`Capture ${id}`} />}</Kept>);
+  it("a quick note opens its box over the window, only over an open vault", () => {
+    useWorkspace.setState({ client: null });
     captureCard();
-    expect(document.activeElement).toBe(screen.getByLabelText("Capture now"));
+    expect(useShell.getState().quickNote).toBe(false);
+    useWorkspace.setState({ client: { kind: "memory" } as never, choosing: false });
+    captureCard();
+    expect(useShell.getState().quickNote).toBe(true);
+    useShell.setState({ quickNote: false });
+    useWorkspace.setState({ client: null });
   });
 });
 

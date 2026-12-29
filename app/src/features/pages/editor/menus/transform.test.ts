@@ -47,6 +47,23 @@ describe("turn into", () => {
     expect(turned("See [[Plan|the plan]] and $x^2$ now\n", "See", "toggle")).toBe("<details>\n<summary>See [[Plan|the plan]] and $x^2$ now</summary>\n\n</details>\n");
   });
 
+  it("keeps a link's address and a page's name in a block equation, and takes a formula as it is", () => {
+    expect(turned("See [web](https://e.com) and [[Plan|it]]\n", "See", "math")).toBe("$$\nSee [web](https://e.com) and [[Plan|it]]\n$$\n");
+    expect(turned("Then $x^2$\n", "Then", "math")).toBe("$$\nThen x^2\n$$\n");
+  });
+
+  it("keeps the lines of code that becomes text, and reads them back as text", () => {
+    const code = "```\na = 1\n- b\n# c\n```\n";
+    for (const kind of ["text", "bullet", "quote"] as const) {
+      const saved = turned(code, "a = 1", kind);
+      const words = editor.doc.textContent;
+      expect(words).toBe("a = 1\n- b\n# c");
+      editor.open(saved);
+      expect(editor.doc.textContent).toBe(words);
+    }
+    expect(turned(code, "a = 1", "h2")).toBe("## a = 1 - b # c\n");
+  });
+
   it("changes a list item in place, and the whole list for numbering", () => {
     expect(turned("- a\n- b\n", "b", "todo")).toBe("- a\n- [ ] b\n");
     expect(turned("- a\n- b\n", "b", "numbered")).toBe("1. a\n2. b\n");

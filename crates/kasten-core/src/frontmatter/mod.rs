@@ -91,10 +91,20 @@ pub struct Front {
     pub props: Option<crate::loose::Loose>,
     /// `locked: true` makes the note read-only for agents.
     pub locked: Option<Text>,
+    /// Where the page, the pages inside it and its links open. Read loosely
+    /// (`text_of`), like the order below.
+    pub opens: Option<crate::loose::Loose>,
     /// The ids of a page's sub-pages, in the order they are shown. Read
     /// loosely (`ids_of`): a value that is no list never hides the page's
     /// title, id or lock.
     pub children_order: Option<crate::loose::Loose>,
+}
+
+/// The text an `opens` value holds, trimmed; a number, a list or anything
+/// else that is no text holds none.
+pub fn text_of(value: Option<&crate::loose::Loose>) -> Option<String> {
+    let text = value?.0.as_str()?.trim();
+    (!text.is_empty()).then(|| text.to_owned())
 }
 
 /// The ids a `children_order` value names: the text and number items of a

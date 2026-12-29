@@ -7,7 +7,7 @@ import { Icon } from "../ui/Icon.tsx";
 import "./menus.css";
 
 /**
- * "Search": the button in the title bar that opens the command palette (commands, which are every row of every menu, things to insert,
+ * The magnifier: the button in the title bar that opens the command palette (commands, which are every row of every menu, things to insert,
  * and slides). Ctrl+Shift+P does the same from anywhere; Alt+/ opens it on the commands and "/" on the things to insert.
  */
 export function MenuSearch({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
@@ -24,8 +24,7 @@ export function MenuSearch({ session, ui }: { session: EditorSession; ui: Editor
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => void runCommand("view.palette", ctx)}
     >
-      <Icon name="search" size={14} />
-      <span>Search</span>
+      <Icon name="search" size={15} />
     </button>
   );
 }

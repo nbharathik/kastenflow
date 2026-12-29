@@ -1,5 +1,5 @@
-// Menus and peeks opened over a page go when the page does, so none is left
-// on screen acting on an editor that has gone.
+// Menus opened over a page go when the page does, so none is left on screen
+// acting on an editor that has gone.
 
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
@@ -13,7 +13,6 @@ import { openNote } from "../session";
 const links: LinkProvider = {
   pages: () => [{ title: "Trip plan" }],
   open: vi.fn(),
-  preview: vi.fn(async (title: string) => ({ title, text: "Days one to three." })),
 };
 
 let root: HTMLElement | undefined;
@@ -23,7 +22,7 @@ afterEach(async () => {
   await crepe?.destroy();
   crepe = undefined;
   root?.remove();
-  document.querySelectorAll(".kasten-menu, .kasten-peek").forEach((el) => el.remove());
+  document.querySelectorAll(".kasten-menu").forEach((el) => el.remove());
 });
 
 async function open(body: string) {
@@ -43,15 +42,5 @@ describe("menus over a page", () => {
     await crepe!.destroy();
     crepe = undefined;
     expect(document.querySelector(".kasten-menu")).toBeNull();
-  });
-
-  it("take a link's peek away with the link", async () => {
-    const view = await open("See [[Trip plan]] here.\n");
-    view.dom.querySelector(".kasten-mention")!.dispatchEvent(new MouseEvent("mouseenter"));
-    await new Promise((resolve) => setTimeout(resolve, 520));
-    expect(document.querySelector(".kasten-peek")).not.toBeNull();
-    // The page reloads with other text: the link is gone, and its peek too.
-    openNote(crepe!, "Other text.\n");
-    expect(document.querySelector(".kasten-peek")).toBeNull();
   });
 });

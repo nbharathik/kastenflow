@@ -187,8 +187,8 @@ describe("the preview", () => {
     expect(kit.ui.state.previewStep).toBeNull();
     fireEvent.click(head(2));
     expect(kit.ui.state.previewStep).toBe(2);
-    fireEvent.click(screen.getByRole("tab", { name: "Format options" }));
-    expect(kit.ui.state.previewStep, "leaving the tab").toBeNull();
+    edit(() => kit.ui.openPanel("format"));
+    expect(kit.ui.state.previewStep, "leaving the panel").toBeNull();
   });
 });
 

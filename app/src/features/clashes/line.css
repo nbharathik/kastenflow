@@ -1,0 +1,17 @@
+/* As the line atop an archived project's page, without its tint. */
+.kasten-note-banner.is-clash {
+  position: static;
+  justify-content: center;
+  padding: 5px 16px;
+  background: none;
+  color: var(--notion-text-2);
+
+  & span {
+    flex: none;
+  }
+
+  & button {
+    border: 1px solid var(--notion-line);
+    color: var(--notion-text);
+  }
+}

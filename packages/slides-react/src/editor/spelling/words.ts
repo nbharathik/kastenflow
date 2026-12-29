@@ -107,6 +107,19 @@ export function oneSlipApart(a: string, b: string): boolean {
   return long.slice(i + 1) === short.slice(i);
 }
 
+/** Whether two words are one word with two endings, as a person writes on purpose: bridge and bridges, used and uses, analysis and analyses. */
+export function sameButEnding(a: string, b: string): boolean {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (i < 3) return false;
+  const [short, long] = [a.slice(i), b.slice(i)].sort((x, y) => x.length - y.length) as [string, string];
+  // Nothing against one letter: plans, larger, taken, healthy, and moved, whose e is there already.
+  if (short === "") return /^[srny]$/.test(long) || (long === "d" && a[i - 1] === "e");
+  // One letter for another after an e: moves, moved, mover, taken.
+  if (a[i - 1] === "e" && /^[sdrn]$/.test(short) && /^[sdrn]$/.test(long)) return true;
+  return [short, long].sort().join(" ") === "es is" || [short, long].sort().join(" ") === "an en";
+}
+
 /** The words written once that look like a slip for a word written more often, with that word. */
 export function probableSlips(counts: ReadonlyMap<string, number>): Map<string, string> {
   const slips = new Map<string, string>();
@@ -114,8 +127,10 @@ export function probableSlips(counts: ReadonlyMap<string, number>): Map<string, 
   for (const [word, n] of counts) {
     if (n !== 1 || word.length < 4) continue;
     const lower = word.toLowerCase();
-    const near = common.find(([other]) => other.length >= 4 && oneSlipApart(lower, other.toLowerCase()));
-    if (near) slips.set(word, near[0]);
+    const close = common.filter(([other]) => other.length >= 4 && oneSlipApart(lower, other.toLowerCase())).map(([other]) => other);
+    // "Bridge" beside "bridges" is another form of the word, and so is no slip of a third one either.
+    const near = close.some((other) => sameButEnding(lower, other.toLowerCase())) ? undefined : close[0];
+    if (near) slips.set(word, near);
   }
   return slips;
 }

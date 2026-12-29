@@ -7,9 +7,11 @@ import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
+import { forPeople } from "./hint-words.ts";
 import { SEVERITY_LABEL } from "./LintBadge.tsx";
 import { lintOf } from "./service.ts";
 import { useLintSnapshot } from "./use-lint.ts";
+import { ruleWords } from "./rule-names.ts";
 import "./lint.css";
 
 const LEVELS: readonly Severity[] = ["error", "warning", "info"];
@@ -30,6 +32,16 @@ export function groupIssues(slides: readonly Slide[], issues: ReadonlyMap<string
     if (here.length > 0) groups.push({ slide, number: i + 1, issues: here });
   });
   return groups;
+}
+
+/** Whether a problem is of words that do not fit, in a text or a table that can be shared between two slides. */
+export function canSplit(slide: Slide, issue: Issue): boolean {
+  if (issue.rule !== "text-overflow" || !issue.element) return false;
+  const element = slide.elements.find((one) => one.id === issue.element);
+  // Two slides help rows that are too many, not a column too narrow for a word: the hint speaks of a second slide for the first only.
+  if (element?.type === "table" && issue.hint && !issue.hint.includes("second slide")) return false;
+  if (element?.type === "table") return element.rows.length - (element.headerRow ? 1 : 0) >= 2;
+  return element?.type === "text" && element.text.paragraphs.filter((paragraph, i) => i === 0 || !paragraph.level).length >= 2;
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -65,7 +77,7 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
   const checking = asked || snapshot.checking;
   // What limits this check, said in the footer: rules that could not run, and text sizes that are a guess.
   const notes = [
-    snapshot.skipped.length > 0 ? `Not checked: ${snapshot.skipped.map((s) => `${s.rule} (${s.reason.replace(/\.$/, "").toLowerCase()})`).join("; ")}.` : "",
+    snapshot.skipped.length > 0 ? `Not checked: ${snapshot.skipped.map((s) => `${ruleWords(s.rule)} (${s.reason.replace(/\.$/, "").toLowerCase()})`).join("; ")}.` : "",
     snapshot.estimated ? "Text sizes are estimated: this page could not load what measures them." : "",
   ].filter(Boolean);
 
@@ -101,15 +113,26 @@ export function LintDialog({ session, onClose }: DialogProps): JSX.Element {
               {issues.map((issue, i) => (
                 <li key={`${issue.rule}-${issue.element ?? ""}-${i}`}>
                   {/* The words of a problem are text to select and copy, so the row is not a button; going to the problem is the button in it. */}
-                  <div className={`ks-lint-issue is-${issue.severity}`}>
+                  <div className={`ks-lint-issue is-${issue.severity}`} data-rule={issue.rule}>
                     <span className="ks-lint-sev" aria-label={SEVERITY_LABEL[issue.severity]}>
                       <Icon name={ICONS[issue.severity]} size={14} />
                     </span>
                     <span className="ks-lint-what">
                       <span className="ks-lint-message">{issue.message}</span>
-                      {issue.hint ? <span className="ks-lint-hint">{issue.hint}</span> : null}
+                      {issue.hint ? <span className="ks-lint-hint">{forPeople(issue.hint)}</span> : null}
                     </span>
-                    <span className="ks-lint-rule">{issue.rule}</span>
+                    {canSplit(slide, issue) ? (
+                      <button
+                        type="button"
+                        className="ks-btn ks-lint-go"
+                        aria-label={`Split slide ${number} in two`}
+                        onClick={() => {
+                          if (issue.element && session.slides.split(slide.id, issue.element)) onClose();
+                        }}
+                      >
+                        Split in two
+                      </button>
+                    ) : null}
                     <button type="button" className="ks-btn ks-lint-go" aria-label={`Show on slide ${number}: ${issue.message}`} onClick={() => jump(slide, issue)}>
                       Show
                     </button>

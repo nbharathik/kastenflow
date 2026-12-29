@@ -312,7 +312,10 @@ fn errors_read_like_the_note_tools() {
     let (_v, k, s) = open();
     let (path, _ids) = deck_of_eight(&k, &s);
     let unknown = call(&k, &s, "delete_everything", json!({})).unwrap_err();
-    assert_eq!(unknown, "tool not found: delete_everything");
+    assert!(
+        unknown.starts_with("tool not found: delete_everything"),
+        "{unknown}"
+    );
     let bad_slide = call(
         &k,
         &s,
@@ -362,4 +365,54 @@ fn looking_at_decks_changes_nothing_in_the_vault() {
     assert_eq!(k.log(None, 1).unwrap()[0].id, head);
     assert!(k.dirty().unwrap().is_empty(), "{:?}", k.dirty().unwrap());
     assert!(k.proposals().unwrap().is_empty());
+}
+
+#[test]
+fn a_search_for_slides_names_the_deck_and_what_the_slide_tools_ask_for() {
+    let (_v, k, s) = open();
+    let (path, ids) = deck_of_eight(&k, &s);
+    let slide = call(
+        &k,
+        &s,
+        "get_slide",
+        json!({ "deck": path, "slide": ids[2] }),
+    )
+    .unwrap();
+    let all = call(
+        &k,
+        &s,
+        "search",
+        json!({ "query": "", "kind": "slide", "limit": 100 }),
+    )
+    .unwrap();
+    let mine: Vec<&Value> = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["path"] == path.as_str())
+        .collect();
+    let third = mine.iter().find(|hit| hit["slide"] == ids[2].as_str());
+    let third = third.unwrap_or_else(|| panic!("no {} in {mine:?}: {slide}", ids[2]));
+    assert_eq!(third["number"], 3);
+    // By its words, and by the other name of the argument.
+    let words = third["title"].as_str().unwrap();
+    let found = call(&k, &s, "search", json!({ "query": words, "type": "slide" })).unwrap();
+    assert_eq!(found[0]["slide"], third["slide"]);
+    assert_eq!(found[0]["path"], path.as_str());
+    // Notes are searched as before, and no slide is among them.
+    let notes = call(&k, &s, "search", json!({ "query": words })).unwrap();
+    assert!(
+        notes
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|hit| hit["slide"].is_null())
+    );
+    let refused = call(
+        &k,
+        &s,
+        "search",
+        json!({ "query": words, "type": "slide", "tag": "task" }),
+    );
+    assert!(refused.unwrap_err().contains("tag"));
 }

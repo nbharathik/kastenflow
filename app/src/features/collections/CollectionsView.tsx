@@ -9,11 +9,16 @@ import { useState } from "react";
 
 import type { Collection } from "../../lib/vault/collection-types";
 import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { SideEdge } from "../../ui/SideEdge";
+import { ErrorLine } from "../../ui/States";
+import { ViewFrame } from "../../ui/ViewFrame";
+import { Wait } from "../../ui/Wait";
 import { useWorkspace } from "../workspace/store";
 import { CollectionPane } from "./CollectionPane";
-import { EXAMPLES, missingExamples, type CollectionExample } from "./examples";
+import { missingExamples, type CollectionExample } from "./examples";
 import { collectionIcon } from "./icon";
 import { openCollection, useCollectionRequests } from "./requests";
 import { SaveCollectionDialog } from "./SaveDialog";
@@ -22,7 +27,7 @@ import { collectionAt, useCollections } from "./use-collections";
 const BLANK = { edits: { query: "" }, name: "", dropped: [] as string[] };
 
 export function CollectionsView({ path }: { path?: string }) {
-  const { list, error } = useCollections();
+  const { list, error, reload } = useCollections();
   const pending = useCollectionRequests((s) => s.pending);
   const [creating, setCreating] = useState(false);
   const found = collectionAt(list, path);
@@ -34,26 +39,18 @@ export function CollectionsView({ path }: { path?: string }) {
     try {
       openCollection((await client.createCollection(example.name, example.edits)).path);
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 
   const examples = list ? missingExamples(list) : [];
   return (
-    <div className="flex h-full min-h-0">
-      <nav aria-label="Collections" className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-3">
-        <div className="flex items-center gap-2">
-          <h1 className="flex-1 px-1 text-16 font-semibold">Collections</h1>
-          <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
-            New
-          </Button>
-        </div>
-        {list === null && <p className="px-1 text-13 text-muted">Loading…</p>}
-        {error && (
-          <p role="alert" className="px-1 text-13 text-danger">
-            {error}
-          </p>
-        )}
+    <ViewFrame title="Collections" width="full" count={list?.length || undefined} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
+      <div className="@container flex min-h-0 flex-1">
+      <nav aria-label="Collections" className="kasten-collections-list relative flex w-[var(--side-collections,16rem)] shrink-0 @max-3xl:w-[var(--side-collections,11rem)] border-r border-line">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-keep-scroll="collections">
+        {list === null && <Wait label="Reading your collections" />}
+        {error && <ErrorLine className="px-1" message={`The collections could not be read: ${error}`} safe="Their files are unchanged." onRetry={reload} />}
         <ul className="space-y-0.5">
           {list?.map((c) => (
             <li key={c.path}>
@@ -61,9 +58,8 @@ export function CollectionsView({ path }: { path?: string }) {
             </li>
           ))}
         </ul>
-        {list && list.length === 0 && !error && <p className="px-1 text-13 text-muted">None yet. Search for something, then keep the search here.</p>}
         {examples.length > 0 && (
-          <section aria-label="Start from an example" className="border-t border-line pt-3">
+          <section aria-label="Start from an example" className={list && list.length > 0 ? "border-t border-line pt-3" : ""}>
             <h2 className="px-1 text-12 font-medium text-muted">Start from an example</h2>
             <ul className="mt-1 space-y-0.5">
               {examples.map((example) => (
@@ -77,6 +73,8 @@ export function CollectionsView({ path }: { path?: string }) {
             </ul>
           </section>
         )}
+        </div>
+        <SideEdge of="collections" label="Resize the list" edge="right" min={160} max={480} rest={400} />
       </nav>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
@@ -91,9 +89,11 @@ export function CollectionsView({ path }: { path?: string }) {
             </Button>
           </div>
         ) : list ? (
-          <Empty onNew={() => setCreating(true)} onStart={(example) => void start(example)} />
+          // Its button is in the bar once there is one.
+          list.length === 0 ? <Empty onNew={() => setCreating(true)} /> : <EmptyState icon="bookmark" title="Choose a collection at the left" />
         ) : null}
       </main>
+      </div>
 
       {(creating || pending) && (
         <SaveCollectionDialog
@@ -105,7 +105,7 @@ export function CollectionsView({ path }: { path?: string }) {
           onSaved={(made) => openCollection(made.path)}
         />
       )}
-    </div>
+    </ViewFrame>
   );
 }
 
@@ -114,9 +114,10 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
     <button
       type="button"
       aria-current={current ? "page" : undefined}
-      title={collection.problem ?? collection.query}
+      title={collection.problem ?? collection.name}
+      data-tip={collection.problem ? "" : undefined}
       onClick={() => openCollection(collection.path)}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-hover font-medium" : ""}`}
+      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-selected font-medium" : ""}`}
     >
       <IconOrEmoji icon={collectionIcon(collection.icon)} />
       <span className="min-w-0 flex-1 truncate">{collection.name}</span>
@@ -130,24 +131,6 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
   );
 }
 
-function Empty({ onNew, onStart }: { onNew(): void; onStart(example: CollectionExample): void }) {
-  return (
-    <div className="m-auto max-w-md px-6 text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="search" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Keep a search</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in the Card Library, then choose “Save as collection”, or start here.</p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button tone="primary" onClick={onNew}>
-          New collection
-        </Button>
-        {EXAMPLES.map((example) => (
-          <Button key={example.id} onClick={() => onStart(example)} title={example.about}>
-            {example.name}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
+function Empty({ onNew }: { onNew(): void }) {
+  return <EmptyState icon="bookmark" title="No collections yet" text="A collection keeps a search, and follows your notes." action={{ main: true, label: "New collection", run: onNew }} />;
 }

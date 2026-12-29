@@ -7,15 +7,18 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use notify::event::ModifyKind;
+use notify::event::{AccessKind, AccessMode, ModifyKind};
 use notify::{EventKind, RecursiveMode, Watcher};
 
+use crate::bridge::{Bell, is_mail};
 use crate::error::{Error, Result};
 
 /// How long the folder must be quiet before changes are reported.
 const SETTLE: Duration = Duration::from_millis(250);
+/// And how long a report waits at most, for a program that keeps writing.
+const MOST: Duration = Duration::from_secs(2);
 
 /// Stops watching when dropped.
 pub struct VaultWatcher {
@@ -62,10 +65,31 @@ pub struct Changes {
 /// watcher could not follow is reported once, with `rescan` set, so the
 /// caller reads the vault again instead of trusting an incomplete list.
 pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Result<VaultWatcher> {
+    watch_with(root, None, on_change)
+}
+
+/// `watch`, which also rings `bell` the moment a request to the app appears in
+/// the mailbox (`bridge`), so one watcher does for both.
+pub fn watch_with(
+    root: &Path,
+    bell: Option<Bell>,
+    on_change: impl Fn(Changes) + Send + 'static,
+) -> Result<VaultWatcher> {
     let root: PathBuf = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
-    let mut watcher = notify::recommended_watcher(tx)
-        .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
+    let (at, ringer) = (root.clone(), bell.clone());
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        if let Some(bell) = &ringer
+            && rings(&at, &event)
+        {
+            bell.ring();
+        }
+        if matters(&at, &event) {
+            // The pump ends after this does.
+            let _ = tx.send(event);
+        }
+    })
+    .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
     watcher
         .watch(&root, RecursiveMode::Recursive)
         .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
@@ -73,17 +97,65 @@ pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Resul
         .name("kasten-watch".into())
         .spawn(move || pump(&rx, &root, &on_change));
     started.map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
+    if let Some(bell) = &bell {
+        bell.watched();
+    }
     Ok(VaultWatcher { _watcher: watcher })
 }
 
+/// Whether a file was only opened or read. Linux reports that too, and the
+/// engine reads each file it is told of: taken for a change, one look at a
+/// note would be told, read and told again for as long as the app is open.
+fn only_read(kind: &EventKind) -> bool {
+    matches!(kind, EventKind::Access(how) if !matches!(how, AccessKind::Close(AccessMode::Write)))
+}
+
+/// Whether an event may be a change to report. What names only files Kasten
+/// keeps for itself goes no further: the index writes to its own often.
+fn matters(root: &Path, event: &notify::Result<notify::Event>) -> bool {
+    match event {
+        Err(_) => true,
+        Ok(event) if event.need_rescan() => true,
+        Ok(event) if only_read(&event.kind) => false,
+        Ok(event) => {
+            event.paths.is_empty()
+                || event
+                    .paths
+                    .iter()
+                    .any(|path| !path.starts_with(root) || relevant(root, path).is_some())
+        }
+    }
+}
+
+/// Whether the mailbox has to be looked at: something came into it, or events
+/// were lost.
+fn rings(root: &Path, event: &notify::Result<notify::Event>) -> bool {
+    match event {
+        Err(_) => true,
+        Ok(event) => {
+            event.need_rescan()
+                || (!only_read(&event.kind)
+                    && !matches!(event.kind, EventKind::Remove(_))
+                    && event
+                        .paths
+                        .iter()
+                        .any(|path| path.strip_prefix(root).is_ok_and(is_mail)))
+        }
+    }
+}
+
 /// Gathers events until the folder is quiet and reports them, until the
-/// sender is gone (the watcher was dropped).
+/// sender is gone (the watcher was dropped). Only what will be reported counts
+/// as noise: the app writes its cache many times a second, and waiting for
+/// that to be quiet would be waiting for ever.
 fn pump(
     rx: &mpsc::Receiver<notify::Result<notify::Event>>,
     root: &Path,
     on_change: &impl Fn(Changes),
 ) {
     let mut pending = Pending::default();
+    // When the first and the last change that wait were seen.
+    let (mut first, mut last) = (Instant::now(), Instant::now());
     loop {
         let received = if pending.is_empty() {
             match rx.recv() {
@@ -92,7 +164,8 @@ fn pump(
                 Err(_) => return,
             }
         } else {
-            match rx.recv_timeout(SETTLE) {
+            let due = (last + SETTLE).min(first + MOST);
+            match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
                 Ok(event) => Some(event),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -101,6 +174,7 @@ fn pump(
                 }
             }
         };
+        let (waited, before) = (!pending.is_empty(), pending.seen());
         match received {
             Some(Ok(event)) => {
                 // An overflow is flagged by the system; an event that names no
@@ -122,11 +196,24 @@ fn pump(
             // Quiet for a moment: report what changed.
             None => on_change(pending.take_changes()),
         }
+        if pending.seen() != before {
+            last = Instant::now();
+            if !waited {
+                first = last;
+            }
+        }
+        // What keeps coming must not put the report off: its time is looked at here too.
+        if !pending.is_empty() && Instant::now() >= (last + SETTLE).min(first + MOST) {
+            on_change(pending.take_changes());
+        }
     }
 }
 
 #[cfg(test)]
 mod rescan_tests;
+
+#[cfg(test)]
+mod busy_tests;
 
 #[cfg(test)]
 mod tests {

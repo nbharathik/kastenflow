@@ -164,7 +164,7 @@ fn only_a_refusal_of_the_token_itself_signs_out() {
         let account = account(&keys, &base);
         block_on(async {
             let err = account.access(&client()).await.unwrap_err();
-            assert!(err.contains("Settings, AI providers"), "{body}: {err}");
+            assert!(err.contains("Settings, AI"), "{body}: {err}");
             assert!(!account.status().await.signed_in, "{body}");
         });
         server.join().unwrap();

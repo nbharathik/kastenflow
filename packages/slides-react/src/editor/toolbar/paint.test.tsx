@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { line, shape, textBox } from "../factory.ts";
 import { click, fakeTextBox, openEditor } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
@@ -12,6 +13,7 @@ const brush = () => screen.getByRole("button", { name: "Paint format" });
 
 async function setup() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   const one = (element: Element) => {
     let id = "";
@@ -44,7 +46,8 @@ describe("the paint format brush", () => {
   it("is off with nothing to copy, and picks up the look of the selection", async () => {
     const { session, ui, one, select } = await setup();
     select();
-    expect((brush() as HTMLButtonElement).disabled).toBe(true);
+    // With nothing picked the row has no formatting to offer, and the Format menu has the brush, off.
+    expect(screen.queryByRole("button", { name: "Paint format" })).toBeNull();
     const a = one(fancy());
     select(a);
     expect((brush() as HTMLButtonElement).disabled).toBe(false);

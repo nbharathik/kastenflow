@@ -42,6 +42,15 @@ pub struct Applied {
     pub changes: Changes,
 }
 
+/// What was wrong with an input, for someone who does not know the engine's own names: plain words where a text belongs
+/// are the slip an agent makes most.
+fn said_plainly(error: &serde_json::Error) -> String {
+    error.to_string().replace(
+        "expected struct Text",
+        "expected {\"paragraphs\": [{\"runs\": [{\"t\": \"words\"}]}]} (`markdown` takes plain words, where the tool has it)",
+    )
+}
+
 impl Engine {
     /// A deck and the generator that made its ids, with nothing to undo.
     pub(super) fn from_parts(deck: Deck, ids: IdGen) -> Engine {
@@ -105,7 +114,8 @@ impl Engine {
     }
 
     pub(super) fn run_one<T: Op>(&mut self, input: Value) -> Result<(Value, Snapshot)> {
-        let op: T = serde_json::from_value(input).map_err(|e| Error::bad_input(T::NAME, e))?;
+        let op: T = serde_json::from_value(input)
+            .map_err(|e| Error::bad_input(T::NAME, said_plainly(&e)))?;
         let scope = op.scope(&self.deck);
         let before = Snapshot::of(&self.deck, &scope);
         let mut cx = super::Cx {
@@ -202,6 +212,20 @@ impl Engine {
             self.record(&names.join(", "), whole);
         }
         Ok(applied)
+    }
+
+    /// The deck becomes `deck`, which its file says now: somebody else changed the file. All of it is taken as it
+    /// stands, with an assistant's marks and what this version does not know, and it is one step of undo, so
+    /// the steps before it are still there.
+    pub fn take_in(&mut self, deck: Deck) -> Result<Changes> {
+        check_structure(&deck)?;
+        let before = Snapshot::of(&self.deck, &Scope::everything());
+        self.deck = deck;
+        let changes = before.changes(&self.deck);
+        if !changes.is_empty() {
+            self.record("take_in", before);
+        }
+        Ok(changes)
     }
 
     fn record(&mut self, label: &str, state: Snapshot) {

@@ -89,6 +89,8 @@ fn step(c: &mut Copy, what: usize, n: usize, pick: usize, sessions: &[Session; 2
         4 => drop(k.commit_edits().unwrap()),
         5 => k.accept_agent_marks(&Actor::Human, &path, NOW).unwrap(),
         6 => {
+            // It reads the page first: one that changed since is not written over.
+            k.agent_read(s, &path, Some(&k.read(&path).unwrap().hash), NOW);
             let op = AgentOp::ReplaceSection {
                 path: path.clone(),
                 heading: "Later".into(),

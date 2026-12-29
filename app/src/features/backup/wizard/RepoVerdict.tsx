@@ -42,7 +42,7 @@ export function RepoVerdict({ verdict, onCreateNew }: Props) {
         </h3>
         <p>Anyone on the internet can read your notes in a public repository. Nothing is backed up until you choose.</p>
         <div className="kasten-wiz-row">
-          <Button tone="danger" disabled={busy} onClick={() => void goOn(() => call("github_make_private", { repo: repo.fullName }), { ...repo, visibility: "private" }, verdict)}>
+          <Button tone="primary" disabled={busy} onClick={() => void goOn(() => call("github_make_private", { repo: repo.fullName }), { ...repo, visibility: "private" }, verdict)}>
             Make it private
           </Button>
           <Button disabled={busy} onClick={() => void goOn(() => call("github_allow_public", { repo: repo.fullName }), repo, verdict)}>

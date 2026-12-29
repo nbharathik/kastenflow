@@ -4,6 +4,7 @@
 
 import { setupTheme } from "./theme-toggle.js";
 import { setupHero } from "./hero.js";
+import { setupLive } from "./live.js";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -13,6 +14,7 @@ setupReveals();
 setupDownloads();
 setupCopy();
 setupHero();
+setupLive();
 
 function setupHeader() {
   const header = document.querySelector("[data-header]");

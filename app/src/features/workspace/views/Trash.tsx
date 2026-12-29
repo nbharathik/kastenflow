@@ -1,18 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { useFlip } from "../../../lib/flip";
 import type { Trashed } from "../../../lib/vault/types";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { useBoards } from "../../boards/store";
+import { assetFilesChanged } from "../../slides/events";
+import { contentsWords } from "../../projects/trash/contents";
+import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
+import { usePlaceState } from "../place-state";
+import { restoreFrom } from "../restore-from";
 import { useWorkspace } from "../store";
 import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
-import { Icon } from "../../../ui/Icon";
+import { PickAction, PickBar } from "../../../ui/PickBar";
+import { SearchField } from "../../../ui/SearchField";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
+import { focusIsLost, giveFocus } from "../../../ui/place";
 import { useReveal } from "../../../ui/useReveal";
+import { undoCommitted } from "../undo";
 
 /** "20260924T080000Z" as a readable local time. */
 function when(stamp: string): string {
@@ -23,6 +33,12 @@ function when(stamp: string): string {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** "with 5 pages and 1 whiteboard · ": what went with it, and comes back with it. It stands first in its line, which a narrow window cuts at the end. */
+function wentWith(item: Trashed): string {
+  const along = item.project ? contentsWords(item.project) : item.inside > 0 ? plural(item.inside, "sub-page") : "";
+  return along && `with ${along} · `;
+}
 
 /** Empties the trash into history, which only the person can do; Undo
  * brings every file back. */
@@ -37,12 +53,16 @@ function EmptyTrash({ count }: { count: number }) {
       const emptied = await client.emptyTrash();
       await reloadLists();
       trashChanged();
-      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are` : "";
-      const commit = emptied.commit;
-      const undo = () => void client.undoCommit(commit!).then(() => reloadLists()).then(trashChanged, (err: unknown) => toast(err instanceof Error ? err.message : String(err)));
-      toast(`Emptied the trash${kept}`, commit ? { label: "Undo", run: undo } : undefined);
+      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are or another program has them open` : "";
+      toast(`Emptied the trash${kept}`, undoCommitted(emptied.commit, {
+        said: "The trash is as it was",
+        then: async () => {
+          await reloadLists();
+          trashChanged();
+        },
+      }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
     setBusy(false);
     setAsking(false);
@@ -61,7 +81,7 @@ function EmptyTrash({ count }: { count: number }) {
   );
 }
 
-/** Trashed notes, newest first, each one click from coming back. Nothing
+/** What was trashed, newest first, each one click from coming back. Nothing
  * here deletes: the files stay in `.trash/` until the trash is emptied into
  * history. A find box narrows the list; several can come back at once;
  * a page can be read before it does. */
@@ -73,12 +93,34 @@ export function Trash() {
   const boards = useBoards((s) => s.list.length);
   const emptied = useTrashVersion();
   const restore = useWorkspace((s) => s.restore);
-  const [items, setItems] = useState<Trashed[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Back here, the list is there at once, as it was; it is read again under that.
+  const [items, setItems] = usePlaceState<Trashed[] | null>("items", null);
+  const [query, setQuery] = usePlaceState("query", "");
+  const [picked, setPicked] = usePlaceState<ReadonlySet<string>>("picked", new Set());
+  const [restoring, setRestoring] = useState(false);
   const q = query.trim().toLowerCase();
   const found = useMemo(() => (items ?? []).filter((item) => !q || item.title.toLowerCase().includes(q) || item.original.toLowerCase().includes(q)), [items, q]);
   const { shown, more } = useReveal(found.length);
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, found);
+  const find = useRef<HTMLInputElement>(null);
+  const none = useRef<HTMLDivElement>(null);
+  // Which row was restored, counted from the top, until the list is without it.
+  const restored = useRef<number | null>(null);
+  const started = useRef(false);
+
+  // The keyboard goes on from the row that took the place of a restored one, and has a place as the view opens.
+  useEffect(() => {
+    if (!items) return;
+    const at = restored.current;
+    const opening = !started.current;
+    started.current = true;
+    if (at === null && !opening) return;
+    restored.current = null;
+    if (!focusIsLost() && (opening || !list.current?.contains(document.activeElement))) return;
+    const rows = at === null ? [] : [...(list.current?.querySelectorAll<HTMLElement>("[data-restore]") ?? [])];
+    if (!giveFocus(rows[Math.min(at ?? 0, rows.length - 1)]) && !giveFocus(find.current)) giveFocus(none.current);
+  }, [items]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,74 +144,65 @@ export function Trash() {
       if (!next.delete(trashed)) next.add(trashed);
       return next;
     });
+  const bringBack = (trashed: string, at: number) => {
+    restored.current = at;
+    void restore(trashed).then((back) => {
+      // Of what is neither a page nor a whiteboard, no list says that it came back.
+      if (back) trashChanged();
+      else restored.current = null;
+    });
+  };
   const restorePicked = async () => {
     const { client: vault, toast } = useWorkspace.getState();
-    if (!vault) return;
+    if (!vault || restoring) return;
+    setRestoring(true);
+    restored.current = 0;
     const chosen = [...picked];
-    let back = 0;
+    // What could not come back stays picked, to be tried again.
+    const left = new Set<string>();
+    let why = "";
     for (const trashed of chosen) {
       try {
-        await (trashed.endsWith(".canvas")
-          ? vault.restoreBoard(trashed)
-          : trashed.endsWith(".deck")
-            ? vault.restoreDeck(trashed)
-            : trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")
-              ? vault.restoreDiagram(trashed)
-              : trashed.endsWith(".yaml")
-                ? vault.restoreCollection(trashed)
-                : vault.restore(trashed));
-        back += 1;
+        const path = await restoreFrom(vault, trashed);
+        if (trashed.endsWith(".animation.svg")) assetFilesChanged([path as string]);
       } catch (err) {
-        toast(err instanceof Error ? err.message : String(err));
+        left.add(trashed);
+        why ||= err instanceof Error ? err.message : String(err);
       }
     }
-    setPicked(new Set());
+    setPicked(left);
     await reloadLists();
     trashChanged();
-    if (back) toast(`Restored ${plural(back, "item")}`);
+    setRestoring(false);
+    const back = chosen.length - left.size;
+    if (left.size > 0) toast(`Restored ${back} of ${plural(chosen.length, "item")}: ${why}`, "failed");
+    else toast(`Restored ${plural(back, "item")}`);
   };
 
   return (
-    <ViewFrame width="page" className="pb-24">
-      <div className="flex items-center gap-3">
-        <h1 className="flex-1 text-28 font-bold tracking-tight">
-          <Icon name="trash" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Trash
-        </h1>
-        {client?.emptyTrash && items && items.length > 0 && <EmptyTrash count={items.length} />}
-      </div>
-      <p className="mt-1 text-14 text-muted">Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages go and come back with it.</p>
+    <ViewFrame title="Trash" className="pb-24" aside={client?.emptyTrash && items && items.length > 0 ? <EmptyTrash count={items.length} /> : undefined}>
       {items && items.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find in the trash…"
-            aria-label="Find in the trash"
-            className="h-8 w-64 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
-          />
-          <span className="flex-1" />
-          {picked.size > 0 && (
-            <>
-              <button type="button" className="rounded-md px-2.5 py-1 text-13 text-muted hover:bg-panel" onClick={() => setPicked(new Set())}>
-                Clear
-              </button>
-              <button type="button" className="rounded-md bg-accent px-2.5 py-1 text-13 font-medium text-on-accent hover:brightness-110" onClick={() => void restorePicked()}>
-                Restore {plural(picked.size, "item")}
-              </button>
-            </>
-          )}
+        <div className="ui-tools">
+          <SearchField field={find} value={query} onChange={setQuery} placeholder="Find in the trash" main />
         </div>
       )}
-      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages and whiteboards you trash wait here until you restore them." />}
-      {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
-      <ul className="mt-4 divide-y divide-line border-y border-line">
-        {found.slice(0, shown).map((item) => (
-          <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed)} />
-        ))}
-      </ul>
+      {items?.length === 0 && (
+        <div ref={none} tabIndex={-1} className="outline-none">
+          <EmptyState icon="trash" title="The trash is empty" text="What you move to the trash waits here until you restore it." />
+        </div>
+      )}
+      {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches" action={{ label: "Clear search", run: () => setQuery("") }} />}
+      {found.length > 0 && (
+        <ul ref={list} className="divide-y divide-line border-y border-line">
+          {found.slice(0, shown).map((item, at) => (
+            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => bringBack(item.trashed, at)} />
+          ))}
+        </ul>
+      )}
       {shown < found.length && <div ref={more} aria-hidden className="h-px" />}
+      <PickBar label="Picked in the trash" count={picked.size} total={found.length} onPickAll={() => setPicked(new Set(found.map((item) => item.trashed)))} onClear={() => setPicked(new Set())} busy={restoring}>
+        <PickAction label={restoring ? "Restoring…" : `Restore ${plural(picked.size, "item")}`} icon="restore" disabled={restoring} onPress={() => void restorePicked()} />
+      </PickBar>
     </ViewFrame>
   );
 }
@@ -179,8 +212,13 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const [text, setText] = useState<string | null>(null);
   const board = item.original.endsWith(".canvas");
   const deck = item.original.endsWith(".deck");
-  const diagram = item.original.endsWith(".drawio");
+  const diagram = /\.drawio(\.svg)?$/.test(item.original);
+  const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
+  const asset = item.original.startsWith("assets/") && !diagram;
+  // An animation, and a diagram's picture on its own, are drawings: their text is nothing to read.
+  const drawing = item.original.endsWith(".svg");
+  const pdf = /\.pdf$/i.test(item.original);
   const read = async () => {
     if (text !== null) return setText(null);
     const client = useWorkspace.getState().client;
@@ -193,7 +231,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
     }
   };
   return (
-    <li className="py-2.5">
+    <FoldBox as="li" open={text !== null} data-flip={item.trashed} className="py-2.5">
       <div className="flex items-center gap-3">
         <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Pick ${item.title}`} className="size-4 shrink-0 accent-[var(--color-accent)]" />
         <span className="min-w-0 flex-1">
@@ -213,32 +251,52 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
                 <IconOrEmoji icon={lineIcon("diagram")} />
               </span>
             )}
+            {animation && (
+              <span aria-label="Animation" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
+            {asset && !animation && (
+              <span aria-label="File" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
+            {pdf && (
+              <span aria-label="PDF" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("highlight")} />
+              </span>
+            )}
             {collection && (
               <span aria-label="Collection" className="mr-1.5">
-                <IconOrEmoji icon={lineIcon("filter")} />
+                <IconOrEmoji icon={lineIcon("bookmark")} />
+              </span>
+            )}
+            {item.project && (
+              <span aria-label="Project" className="mr-1.5">
+                <IconOrEmoji icon={kindIcon("project")} />
               </span>
             )}
             {item.title}
           </span>
           <span className="block truncate text-12 text-muted">
+            {wentWith(item)}
             {item.original} · {when(item.when)}
-            {item.inside > 0 && ` · with ${item.inside} sub-page${item.inside === 1 ? "" : "s"}`}
           </span>
         </span>
-        {!board && !deck && !diagram && (
+        {!board && !deck && !diagram && !asset && !drawing && (
           <button type="button" aria-expanded={text !== null} className="rounded-md px-2.5 py-1 text-13 text-muted hover:bg-panel hover:text-ink" onClick={() => void read()}>
             {text === null ? "Read" : "Hide"}
           </button>
         )}
-        <button type="button" className="rounded-md border border-line px-2.5 py-1 text-13 hover:bg-panel" onClick={onRestore}>
+        <button type="button" data-restore className="rounded-md border border-line px-2.5 py-1 text-13 hover:bg-panel" onClick={onRestore}>
           Restore
         </button>
       </div>
       {text !== null && (
-        <div role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
+        <div data-fold-body="" role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
           {text}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

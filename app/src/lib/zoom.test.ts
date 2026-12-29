@@ -50,8 +50,7 @@ describe("window zoom steps", () => {
 
 describe("Auto", () => {
   it("picks a level from the display's logical width", () => {
-    expect([1000, 1399].map(autoLevel)).toEqual([0.9, 0.9]);
-    expect([1400, 1920, 2200].map(autoLevel)).toEqual([1, 1, 1]);
+    expect([1000, 1366, 1400, 1920, 2200].map(autoLevel)).toEqual([1, 1, 1, 1, 1]);
     expect([2201, 2560, 3000].map(autoLevel)).toEqual([1.1, 1.1, 1.1]);
     expect([3001, 3840, 5120].map(autoLevel)).toEqual([1.25, 1.25, 1.25]);
   });
@@ -62,7 +61,7 @@ describe("Auto", () => {
   });
 
   it("is the level for a display until a level is chosen, which then wins", () => {
-    expect(levelOf("auto", laptop)).toBe(0.9);
+    expect(levelOf("auto", laptop)).toBe(1);
     expect(levelOf("auto", monitor)).toBe(1.1);
     expect(levelOf(1.5, laptop)).toBe(1.5);
   });
@@ -138,12 +137,12 @@ describe("dragging the window between displays", () => {
   it("picks each display's own level, and a change on one leaves the other alone", async () => {
     const { win, zoom } = fakeWindow(laptop);
     await zoom.refresh();
-    expect(win.applied).toEqual([0.9]);
-    expect(useZoom.getState()).toMatchObject({ choice: "auto", level: 0.9, auto: 0.9 });
+    expect(win.applied).toEqual([]);
+    expect(useZoom.getState()).toMatchObject({ choice: "auto", level: 1, auto: 1 });
 
-    // Ctrl+= on the laptop panel.
-    expect(await zoom.zoomBy(1)).toBe(1);
-    expect(kept()).toEqual({ laptop: 1 });
+    // Ctrl+- on the laptop panel.
+    expect(await zoom.zoomBy(-1)).toBe(0.9);
+    expect(kept()).toEqual({ laptop: 0.9 });
 
     // Drag to the big monitor: Auto there; Ctrl+= steps from what it shows.
     win.display = monitor;
@@ -154,9 +153,9 @@ describe("dragging the window between displays", () => {
     // Back again: the laptop's own level, untouched by the monitor.
     win.display = laptop;
     await zoom.refresh();
-    expect(useZoom.getState()).toMatchObject({ choice: 1, level: 1 });
-    expect(win.applied).toEqual([0.9, 1, 1.1, 1.25, 1]);
-    expect(kept()).toEqual({ laptop: 1, monitor: 1.25 });
+    expect(useZoom.getState()).toMatchObject({ choice: 0.9, level: 0.9 });
+    expect(win.applied).toEqual([0.9, 1.1, 1.25, 0.9]);
+    expect(kept()).toEqual({ laptop: 0.9, monitor: 1.25 });
   });
 
   it("does nothing while the window stays on the display it showed", async () => {
@@ -171,11 +170,12 @@ describe("dragging the window between displays", () => {
     const { win, zoom } = fakeWindow(laptop);
     await zoom.choose(1.5);
     expect(kept()).toEqual({ laptop: 1.5 });
-    expect(await zoom.choose("auto")).toBe(0.9);
+    expect(await zoom.choose("auto")).toBe(1);
     expect(kept()).toEqual({ laptop: "auto" });
     expect(await zoom.zoomBy(0)).toBe(1);
     expect(kept()).toEqual({ laptop: 1 });
-    expect(win.applied).toEqual([1.5, 0.9, 1]);
+    // What it shows already is not set again.
+    expect(win.applied).toEqual([1.5, 1]);
   });
 
   it("gives a display that has not been set the old single level, once", async () => {
@@ -235,7 +235,7 @@ describe("start-up", () => {
     const { win, zoom } = fakeWindow(laptop);
     zoom.start();
     await vi.advanceTimersByTimeAsync(0);
-    expect(win.applied).toEqual([0.9]);
+    expect(win.applied).toEqual([]);
     const asked = win.asked;
 
     win.display = monitor;
@@ -246,7 +246,7 @@ describe("start-up", () => {
     expect(win.asked).toBe(asked);
     await vi.advanceTimersByTimeAsync(300);
     expect(win.asked).toBe(asked + 1);
-    expect(win.applied).toEqual([0.9, 1.1]);
+    expect(win.applied).toEqual([1.1]);
   });
 });
 

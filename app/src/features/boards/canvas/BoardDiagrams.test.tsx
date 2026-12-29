@@ -60,7 +60,7 @@ describe("a diagram on a whiteboard", () => {
   it("shows the picture kept beside the diagram, not a file card", async () => {
     const { canvas } = await open();
     const picture = await within(canvas).findByRole("img", { name: "Login flow" });
-    expect(picture.getAttribute("src")).toMatch(/^blob:picture-/);
+    expect(picture.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(within(canvas).getByLabelText("Diagram: Login flow")).toBeTruthy();
     expect(within(canvas).queryByLabelText(/^File:/)).toBeNull();
   });

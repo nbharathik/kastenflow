@@ -100,7 +100,7 @@ describe("openKastenLink", () => {
     expect(toast).toHaveBeenLastCalledWith("That link is not one KastenFlow can open");
     vi.spyOn(vault, "boards").mockRejectedValue(new Error("The vault is busy"));
     await openKastenLink("kasten:board/boards/map.canvas");
-    expect(toast).toHaveBeenLastCalledWith("The vault is busy");
+    expect(toast).toHaveBeenLastCalledWith("The vault is busy", "failed");
     expect(openPath).not.toHaveBeenCalled();
   });
 });

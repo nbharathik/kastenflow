@@ -1,0 +1,38 @@
+{
+ "nodes": [
+  {
+   "id": "a",
+   "type": "file",
+   "file": "Garden/Beds.md",
+   "x": 0,
+   "y": 0,
+   "width": 300,
+   "height": 200
+  },
+  {
+   "id": "b",
+   "type": "text",
+   "text": "Back to [[Seeds]]",
+   "x": 400,
+   "y": 0,
+   "width": 200,
+   "height": 80
+  },
+  {
+   "id": "c",
+   "type": "link",
+   "url": "https://a.example",
+   "x": 0,
+   "y": 300,
+   "width": 300,
+   "height": 200
+  }
+ ],
+ "edges": [
+  {
+   "id": "e",
+   "fromNode": "a",
+   "toNode": "b"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+/* A reminder is a notice with a second line for its buttons (overlays.css has the rest). */
+.kasten-reminder {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(360px, calc(100vw - 28px));
+  padding: 8px;
+}
+
+.kasten-reminder-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.kasten-reminder-mark {
+  flex-shrink: 0;
+  margin: 2px 0 0 4px;
+  color: var(--color-muted);
+}
+
+.kasten-reminder-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.kasten-reminder .kasten-reminder-name {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0;
+  color: var(--color-ink);
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.kasten-reminder-when {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.kasten-reminder-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  /* Under the name, which stands beside the mark. */
+  padding-left: 22px;
+}
+
+.kasten-reminder .kasten-reminder-day {
+  flex: 1;
+  min-width: 8rem;
+  height: 24px;
+}
+
+.kasten-toast .kasten-toast-action.is-quiet {
+  color: var(--color-muted);
+}
+
+/* While a day is picked, the calendar under the field lies over the notices. */
+.kasten-toasts:has(.kasten-reminder-day) {
+  z-index: calc(var(--z-popover) - 1);
+}

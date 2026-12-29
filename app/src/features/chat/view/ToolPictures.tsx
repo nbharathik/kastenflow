@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import "./tool-pictures.css";
+import { FoldBox } from "../../../lib/FoldBox";
 
 /** The thumbnails of `pictures` (`data:` URLs); nothing when there are none. */
 export function ToolPictures({ pictures }: { pictures?: readonly string[] }) {
@@ -11,7 +12,7 @@ export function ToolPictures({ pictures }: { pictures?: readonly string[] }) {
   if (!pictures || pictures.length === 0) return null;
   const shown = open === null ? undefined : pictures[open];
   return (
-    <div className="tool-pictures">
+    <FoldBox open={open !== null} className="tool-pictures">
       <ul className="tool-pictures-list" aria-label="Pictures from this step">
         {pictures.map((src, index) => (
           <li key={src.slice(-64) + index}>
@@ -24,6 +25,7 @@ export function ToolPictures({ pictures }: { pictures?: readonly string[] }) {
       {shown && (
         <button
           type="button"
+          data-fold-body=""
           className="tool-picture-large"
           aria-label="Close the larger picture"
           onClick={() => setOpen(null)}
@@ -32,6 +34,6 @@ export function ToolPictures({ pictures }: { pictures?: readonly string[] }) {
           <img src={shown} alt={`Picture ${(open ?? 0) + 1} drawn by this step, larger`} />
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pointsBetween } from "../hooks/usePointerTools";
 import { MAX_POINTS, outlinePath, parsePoints, SHAPES, strokeBox, strokeHit, strokePath, toStroke } from "./outlines";
 
 describe("shape outlines and strokes", () => {
@@ -71,5 +72,15 @@ describe("the eraser's aim", () => {
     const wide = { ...drawing, width: 212 };
     expect(strokeHit(wide, { x: 206, y: 153 }, 4)).toBe(true);
     expect(strokeHit(wide, { x: 153, y: 153 }, 4)).toBe(false);
+  });
+});
+
+describe("the eraser's way", () => {
+  it("leaves nothing out between two far apart places of a quick pointer", () => {
+    const drawing = { x: 100, y: 100, width: 206, height: 8, draw: { points: "3,4 203,4", size: 2 } };
+    const [from, to] = [{ x: 200, y: 20 }, { x: 200, y: 190 }];
+    expect(strokeHit(drawing, from, 6) || strokeHit(drawing, to, 6)).toBe(false);
+    expect(pointsBetween(from, to, 6).some((at) => strokeHit(drawing, at, 6))).toBe(true);
+    expect(pointsBetween(from, from, 6)).toEqual([from]);
   });
 });

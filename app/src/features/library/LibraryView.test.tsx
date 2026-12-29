@@ -1,12 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { fetchPutOff } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
+import { usePeek } from "../peek/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { derive } from "../workspace/store-layout";
+import { initialLayout } from "../workspace/tabs";
+import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/welcome.md": "---\nid: W1\ntitle: Welcome\nicon: 👋\ntags: [guide]\n---\nHello [[Roadmap]].\n",
@@ -22,9 +30,16 @@ let vault: MemoryVault;
 // The "Move to" picker loads when it is opened; its load time is not what these tests are about.
 beforeAll(async () => {
   await import("../workspace/overlays/MovePicker");
+  await loadPagesBar();
 }, 60_000);
 
-/** Opens the app on `seed` and goes to the Card Library from the sidebar. */
+/** An action of the bar that has no button of its own. */
+const fromAll = (name: string) => {
+  fireEvent.click(within(screen.getByRole("toolbar", { name: "Picked cards" })).getByRole("button", { name: /^All/ }));
+  fireEvent.click(screen.getByRole("option", { name }));
+};
+
+/** Opens the app on `seed` and goes to All notes from the sidebar. */
 async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault: MemoryVault) => void) {
   vault = new MemoryVault(seed);
   prepare?.(vault);
@@ -32,27 +47,38 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
   usePrefs.setState({ navPinned: ["library"] });
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
-  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "Card Library" })));
-  return screen.getByRole("searchbox", { name: "Find a card" });
+  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "All notes" })));
+  return screen.getByRole("searchbox", { name: "Find a note" });
 }
 
-const grid = () => screen.getByRole("listbox", { name: "Cards" });
-const card = (title: string) => within(grid()).getByRole("option", { name: title });
+const grid = () => screen.getByRole("grid", { name: "Cards" });
+const card = (title: string) => within(grid()).getByRole("row", { name: title });
 // Plain DOM queries: role queries get slow on hundreds of cards in jsdom.
-const titles = () => [...grid().querySelectorAll('[role="option"]')].map((o) => document.getElementById(o.getAttribute("aria-labelledby")!)?.textContent);
+const titles = () => [...grid().querySelectorAll("[data-row]")].map((row) => row.getAttribute("aria-label"));
 
 beforeEach(() => {
   localStorage.clear();
-  useWorkspace.setState({ client: null, ready: false, notes: [], place: { view: "home" }, back: [], forward: [], recent: [], toasts: [] });
+  // Fresh tabs too: a tab that still shows the Library keeps what an earlier test typed in it.
+  useWorkspace.setState({ client: null, ready: false, notes: [], ...derive(initialLayout()), recent: [], toasts: [] });
   useShell.setState({ sidebarOpen: true, focusMode: false, paletteOpen: false, shortcutsOpen: false, panels: [], sourceOpen: false });
 });
 afterEach(cleanup);
 
-describe("Card Library", () => {
+/** Shows one type only, through the filter button. */
+const onlyType = (type: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Type/ }));
+  fireEvent.click(screen.getByRole("option", { name: type }));
+};
+
+/** How many the Library holds, after its name. */
+const total = () => document.querySelector(".ui-panebar-count")?.textContent;
+
+describe("All notes", () => {
   it("shows every note as a card with the total count, search box focused", async () => {
     const search = await openLibrary();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Card Library");
-    expect(screen.getByLabelText("5 cards")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("All notes");
+    expect(total()).toBe("5");
     expect(titles().sort()).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "Welcome"]);
     expect(document.activeElement).toBe(search);
     // Each card says where it lives; counts load from the index.
@@ -67,16 +93,16 @@ describe("Card Library", () => {
   it("finds cards as you type, and by their full text after a pause", async () => {
     const search = await openLibrary();
     fireEvent.change(search, { target: { value: "diff" } });
-    expect(await within(grid()).findByRole("option", { name: "Diff metric" })).toBeTruthy();
-    expect(within(grid()).queryByRole("option", { name: "Welcome" })).toBeNull();
+    expect(await within(grid()).findByRole("row", { name: "Diff metric" })).toBeTruthy();
+    expect(within(grid()).queryByRole("row", { name: "Welcome" })).toBeNull();
     // Only the body of Roadmap says this, beyond its excerpt.
     fireEvent.change(search, { target: { value: "thumbnail" } });
     expect(await screen.findByText("Searching the full text…")).toBeTruthy();
-    const found = await screen.findByRole("option", { name: "Roadmap" });
+    const found = await screen.findByRole("row", { name: "Roadmap" });
     expect(found.textContent).toContain("thumbnail cache");
     expect(titles()).toEqual(["Roadmap"]);
     // Ctrl+F comes back to the box; Esc empties it.
-    act(() => found.focus());
+    act(() => grid().focus());
     fireEvent.keyDown(window, { key: "f", ctrlKey: true });
     expect(document.activeElement).toBe(search);
     fireEvent.keyDown(search, { key: "Escape" });
@@ -86,35 +112,42 @@ describe("Card Library", () => {
   it("switches to the table, sorts by a header and remembers it", async () => {
     await openLibrary();
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const table = screen.getByRole("table", { name: "Cards" });
+    const table = grid();
     const header = within(table).getByRole("columnheader", { name: "Title" });
     fireEvent.click(within(header).getByRole("button"));
     expect(header.getAttribute("aria-sort")).toBe("ascending");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "👋Welcome"]);
+    expect(rows.map((r) => within(r).getAllByRole("gridcell")[1]!.textContent)).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "👋Welcome"]);
     // Notes without an icon of their own show a line icon for their kind.
     expect(rows[0]!.querySelector("svg.kasten-glyph-line")).toBeTruthy();
     expect(rows[0]!.querySelector("[data-kind-color]")!.getAttribute("data-kind-color")).toBe("yellow");
     expect(JSON.parse(localStorage.getItem("kasten.library")!)).toMatchObject({ mode: "table", sort: { key: "title", dir: "asc" } });
   });
 
+  it("picks a card with X, as every list does", async () => {
+    await openLibrary();
+    fireEvent.keyDown(grid(), { key: "Home" });
+    fireEvent.keyDown(grid(), { key: "x" });
+    expect(document.querySelector(".kasten-library-grid [data-row]")!.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("selects two cards and tags them through the bulk bar", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
-    fireEvent.click(card("An idea").querySelector("[data-check]")!);
+    fireEvent.click(card("An idea").querySelector("[data-pick]")!);
     expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
-    expect(bar.textContent).toContain("2 selected");
-    fireEvent.click(within(bar).getByRole("button", { name: "Add tag…" }));
-    const input = within(screen.getByRole("dialog", { name: "Add tag" })).getByRole("textbox");
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
+    expect(bar.textContent).toContain("2 picked");
+    fireEvent.click(within(bar).getByRole("button", { name: /^Tag/ }));
+    const input = within(screen.getByRole("dialog", { name: "Tag" })).getByRole("textbox");
     fireEvent.change(input, { target: { value: "#urgent" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect(await screen.findByText("Tagged 2 cards #urgent")).toBeTruthy();
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual(["guide", "urgent"]);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["urgent"]);
     expect((await vault.read("projects/demo/pages/roadmap.md")).meta.tags).toEqual(["plan"]);
-    // The selection is gone, and the cards show their new tag.
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    // They stay picked for the next thing, as in every view, and show their new tag.
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("2 picked");
     expect(card("An idea").textContent).toContain("urgent");
   });
 
@@ -122,7 +155,7 @@ describe("Card Library", () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
     fireEvent.click(card("An idea"), { metaKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Move to…" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Move(?! to)/ }));
     const input = within(await screen.findByRole("dialog", { name: "Move to" })).getByRole("textbox");
     fireEvent.change(input, { target: { value: "demo" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
@@ -134,9 +167,9 @@ describe("Card Library", () => {
     await openLibrary();
     fireEvent.click(card("Diff metric"), { ctrlKey: true });
     fireEvent.click(card("Roadmap"), { ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Add to board…" }));
-    const picker = screen.getByRole("dialog", { name: "Add to board" });
-    expect(await within(picker).findByText("No boards yet")).toBeTruthy();
+    fromAll("Add to a whiteboard");
+    const picker = screen.getByRole("dialog", { name: "Add to whiteboard" });
+    expect(await within(picker).findByText("No whiteboards yet")).toBeTruthy();
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "Ideas" } });
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));
     expect(await screen.findByText("Added 2 cards to “Ideas”")).toBeTruthy();
@@ -151,7 +184,7 @@ describe("Card Library", () => {
     useWorkspace.getState().clearStack();
     fireEvent.click(card("Roadmap"), { ctrlKey: true });
     fireEvent.click(card("An idea"), { ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Open side by side" }));
+    fromAll("Open side by side");
     const { stack, stackOpen } = useWorkspace.getState();
     expect(stackOpen).toBe(true);
     expect(stack).toHaveLength(2);
@@ -159,35 +192,58 @@ describe("Card Library", () => {
     expect(await screen.findByText("Opened 2 in the side stack")).toBeTruthy();
   });
 
-  it("moves the keyboard focus across the grid; Space selects, Esc clears", async () => {
+  it("moves across the grid by keys; Space opens beside, X picks, Esc lets go", async () => {
     const search = await openLibrary();
+    /** The card the keys are on. */
+    const at = () => document.getElementById(grid().getAttribute("aria-activedescendant") ?? "")?.getAttribute("aria-label");
     fireEvent.keyDown(search, { key: "ArrowDown" });
-    const first = document.activeElement as HTMLElement;
-    expect(first.getAttribute("role")).toBe("option");
-    fireEvent.keyDown(first, { key: "ArrowRight" });
-    const second = document.activeElement as HTMLElement;
-    expect(second).not.toBe(first);
-    expect(second.getAttribute("tabindex")).toBe("0");
-    fireEvent.keyDown(second, { key: " " });
-    expect(second.getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(second, { key: "a", ctrlKey: true });
-    expect(screen.getByRole("toolbar", { name: "Selected cards" }).textContent).toContain("5 selected");
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    expect(document.activeElement).toBe(grid());
+    const [first, second, third] = titles();
+    expect(at()).toBe(first);
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    expect(at()).toBe(second);
+    // Beside the list, as in every list; the page follows the arrows.
+    fireEvent.keyDown(grid(), { key: " " });
+    expect(usePeek.getState().peek).toMatchObject({ path: card(second!).dataset.row, mode: "side" });
+    expect(card(second!).getAttribute("aria-selected")).toBe("false");
+    fireEvent.keyUp(grid(), { key: " " });
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    await expect.poll(() => usePeek.getState().peek?.path).toBe(card(third!).dataset.row);
+    fireEvent.keyDown(grid(), { key: " " });
+    expect(usePeek.getState().peek).toBeNull();
+    fireEvent.keyDown(grid(), { key: "x" });
+    expect(card(third!).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(grid(), { key: "ArrowLeft", shiftKey: true });
+    expect(card(second!).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(grid(), { key: "a", ctrlKey: true });
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("5 picked");
+    fireEvent.keyDown(grid(), { key: "Escape" });
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+  });
+
+  it("takes the bar's letters while cards are picked: T tags, Ctrl+K lists everything", async () => {
+    await openLibrary();
+    fireEvent.click(card("Welcome"), { ctrlKey: true });
+    fireEvent.keyDown(card("Welcome"), { key: "t" });
+    const input = within(screen.getByRole("dialog", { name: "Tag" })).getByRole("textbox");
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.keyDown(card("Welcome"), { key: "k", ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Everything for these" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /palette/i })).toBeNull();
   });
 
   it("closes a menu with Esc, keeping the selection and the focus", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
-    const button = within(bar).getByRole("button", { name: "Move to…" });
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
+    const button = within(bar).getByRole("button", { name: /^Move(?! to)/ });
     act(() => button.focus());
     fireEvent.click(button);
     const input = within(await screen.findByRole("dialog", { name: "Move to" })).getByRole("textbox");
     expect(document.activeElement).toBe(input);
     await act(async () => fireEvent.keyDown(input, { key: "Escape" }));
     expect(screen.queryByRole("dialog", { name: "Move to" })).toBeNull();
-    expect(bar.textContent).toContain("1 selected");
+    expect(bar.textContent).toContain("1 picked");
     expect(document.activeElement).toBe(button);
   });
 
@@ -197,33 +253,37 @@ describe("Card Library", () => {
     await openLibrary(seed);
     fireEvent.click(card("Extra 1"), { ctrlKey: true });
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
-    const bar = () => screen.getByRole("toolbar", { name: "Selected cards" });
-    fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
-    const ask = screen.getByRole("alertdialog", { name: "Move 8 cards to the trash?" });
+    const bar = () => screen.getByRole("toolbar", { name: "Picked cards" });
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to Trash (Del)" }));
+    const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
-    expect(bar().textContent).toContain("8 selected");
+    expect(bar().textContent).toContain("8 picked");
 
-    fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
-    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
-    expect(await screen.findByText("Moved 8 cards to the trash")).toBeTruthy();
-    expect(await vault.listTrash()).toHaveLength(8);
-    // One notice for all eight, whose one Undo brings them all back.
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to Trash (Del)" }));
+    await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to Trash" })));
+    // The project goes whole: the two cards picked inside it went with it, not apart from it.
+    expect(await screen.findByText("Moved 1 project and 5 cards, with everything in the project, to the trash")).toBeTruthy();
+    const gone = await vault.listTrash();
+    expect(gone).toHaveLength(6);
+    expect(gone.find((t) => t.original === "projects/demo/_project.md")?.project?.pages).toBe(2);
+    // One notice for all of them, whose one Undo brings them all back.
     const undo = screen.getAllByRole("button", { name: "Undo" });
     expect(undo).toHaveLength(1);
     await act(async () => fireEvent.click(undo[0]!));
     await expect.poll(async () => (await vault.listTrash()).length).toBe(0);
+    expect((await vault.list()).filter((n) => n.path.startsWith("projects/demo/"))).toHaveLength(3);
   });
 
   it("filters by type, and clears filters when nothing matches", async () => {
     const search = await openLibrary();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     expect(titles().sort()).toEqual(["An idea", "Diff metric"]);
     expect(JSON.parse(localStorage.getItem("kasten.library")!).filters.kind).toBe("card");
     fireEvent.change(search, { target: { value: "nothing like this" } });
-    expect(await screen.findByText("No cards match. Try fewer filters.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByLabelText("5 cards")).toBeTruthy();
+    expect(await screen.findByText("No card matches “nothing like this” and the filter that is on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    await expect.poll(total).toBe("5");
     expect(titles()).toHaveLength(5);
     expect((search as HTMLInputElement).value).toBe("");
   });
@@ -232,9 +292,9 @@ describe("Card Library", () => {
     const search = await openLibrary();
     // Nothing to keep until the Library is searched or filtered.
     expect(screen.queryByRole("button", { name: "Save as collection" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     fireEvent.change(search, { target: { value: "diff" } });
-    await within(grid()).findByRole("option", { name: "Diff metric" });
+    await within(grid()).findByRole("row", { name: "Diff metric" });
     fireEvent.click(screen.getByRole("button", { name: "Save as collection" }));
     const dialog = within(screen.getByRole("dialog"));
     expect((dialog.getByLabelText("Name") as HTMLInputElement).value).toBe("diff");
@@ -256,13 +316,17 @@ describe("Card Library", () => {
     await act(async () => {
       render(<LibraryView />);
     });
-    expect(screen.getByLabelText("450 cards")).toBeTruthy();
+    expect(total()).toBe("450");
     expect(titles()).toHaveLength(200);
     fireEvent.click(screen.getByText("Show 200 more"));
     expect(titles()).toHaveLength(400);
+    // Ctrl+A picks what is behind "Show more" as well.
+    fireEvent.keyDown(grid(), { key: "a", ctrlKey: true });
+    expect((await screen.findByRole("toolbar", { name: "Picked cards" })).textContent).toContain("450 picked");
     fireEvent.click(screen.getByText("Show 50 more"));
     expect(titles()).toHaveLength(450);
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("450 picked");
   });
 
   it("leaves Ctrl+F alone behind an open dialog and in a pane that is not in front", async () => {
@@ -277,7 +341,7 @@ describe("Card Library", () => {
         </>,
       );
     });
-    const search = screen.getByRole("searchbox", { name: "Find a card" });
+    const search = screen.getByRole("searchbox", { name: "Find a note" });
     search.blur();
     expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
     expect(document.activeElement).not.toBe(search);
@@ -328,13 +392,13 @@ describe("Card Library", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("library/welcome.md");
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const row = screen.getByRole("button", { name: /An idea/ }).closest("tr")!;
+    const row = within(grid()).getByText("An idea").closest("tr")!;
     expect(within(row).getByRole("img", star)).toBeTruthy();
   });
 
   it("points an empty vault to quick capture", async () => {
     await openLibrary({});
-    expect(screen.getByText("Your library is empty")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New quick note" })).toBeTruthy();
+    expect(screen.getByText("Every note you make shows here as a card.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^New note/ })).toBeTruthy();
   });
 });

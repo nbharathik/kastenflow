@@ -2,15 +2,18 @@
 // model works is queued by the backend and waits for the next step; one sent
 // when it is idle starts a turn, the question and its answer shown at once.
 
+import { blocksField } from "../widgets/ask/live-blocks";
 import { useWorkspace } from "../workspace/store";
 import { allowed, capabilitiesOf, pruned } from "./capabilities";
 import { chatModelFor, keepModel, learnedEffort, savedSettings } from "./prefs";
+import { answersOffline } from "./local-server";
 import { excerptsFor } from "./pdf-excerpts";
 import { OFFLINE_KEPT } from "./saved-thread";
 import { isSet } from "./settings";
 import type { ChatState } from "./store";
 import { trials } from "./store-learn";
-import { bare, continued, endTurn, queueMessage, startTurn, turnStarted, type SentAttachment, type Thread } from "./thread";
+import { bare, type SentAttachment, type Thread } from "./thread";
+import { continued, endTurn, queueMessage, sentAlong, startTurn, stillWorking, tookUp, turnStarted } from "./thread-turn";
 import type { Excerpt, GenerationSettings } from "./types";
 
 type Get = () => ChatState;
@@ -18,7 +21,7 @@ type Update = (id: string, change: (thread: Thread) => Thread) => void;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}) }].slice(0, OFFLINE_KEPT) });
+const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[], from: readonly string[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}), ...(from.length ? { from: [...from] } : {}) }].slice(0, OFFLINE_KEPT) });
 
 interface Hooks {
   /** Hands streamed text waiting for the next frame to the store. */
@@ -50,22 +53,28 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
   }
 
   return {
-    async send(id, text, attachments: SentAttachment[] = []) {
+    async send(id, text, attachments: SentAttachment[] = [], from: readonly string[] = []) {
       const client = get().ensure();
       const thread = get().threads[id];
       const words = text.trim();
       if (!thread || !words || thread.stopping) return false;
       const choice = chatModelFor(thread, get().providers);
       if (!choice) return false;
+      const provider = get().providers?.find((p) => p.name === choice.provider);
+      const needsLine = !answersOffline(provider, choice.model);
       // Without a connection it waits here, and goes when the connection is back (`flushOffline`).
-      if (offlineNow()) {
-        update(id, (t) => holdOffline(t, words, attachments));
+      if (needsLine && offlineNow()) {
+        update(id, (t) => holdOffline(t, words, attachments, from));
         return true;
       }
       // While the model works, the message waits for its next step and the turn goes on.
       const working = thread.streaming;
+      /** The answer made for this message. */
+      let answer: string | undefined;
+      const byDefault = provider?.model === choice.model;
       const begin = () => {
-        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments));
+        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments, from, byDefault));
+        answer = get().threads[id]?.messages.at(-1)?.id;
         keepModel(choice);
         hooks.toFront(id);
         hooks.save(id);
@@ -75,7 +84,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         const settings = await settingsFor(thread, choice.provider, choice.model, id, attachments.some((a) => a.kind === "image"));
         // The pages of a PDF chip are read here: only the window can.
         const excerpts: Excerpt[] = await excerptsFor(thread.context);
-        // Writes wait as staged changes unless the person let this thread write directly.
+        // Writes wait as staged changes unless the person let this thread write directly, or only look.
         const turn = await client.send({
           chat: id,
           provider: choice.provider,
@@ -84,33 +93,48 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           context: thread.context.map(bare),
           ...(settings ? { settings } : {}),
           ...(excerpts.length ? { excerpts } : {}),
-          ...(thread.direct ? { writes: "direct" as const } : {}),
+          ...(thread.look ? { writes: "look" as const } : thread.direct ? { writes: "direct" as const } : {}),
+          ...blocksField(),
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
+          ...(from.length ? { from: [...from] } : {}),
         });
         if (turn.queued) {
-          // It waits as a pending bubble. A question and answer made for it (the window thought the model idle) go.
-          update(id, (t) => queueMessage(working ? t : { ...t, messages: t.messages.slice(0, -2), streaming: false }, words));
+          if (!working) {
+            // The window thought the model idle: the question and answer made for it go, and the turn it waits for shows again as working.
+            update(id, (t) => queueMessage(stillWorking({ ...t, messages: t.messages.slice(0, -2), streaming: false }, turn.turn), words));
+            return true;
+          }
+          update(id, (t) => sentAlong(t, { context: thread.context.map(bare), ...(attachments.length ? { attachments: attachments.map(({ thumb: _thumb, ...rest }) => rest) } : {}), ...(from.length ? { from: [...from] } : {}) }));
+          // It waits as a pending bubble. Its events can come before this answer does: it may wait, or be taken up, already.
+          const now = get().threads[id];
+          if (!now || now.queued?.includes(words) || tookUp(now, words)) return true;
+          // Stop caught it on its way: what waited was dropped, so it was not sent.
+          if (!now.streaming) return false;
+          update(id, (t) => queueMessage(t, words));
           return true;
         }
         // The turn it was sent into had ended already: this one is a turn of its own.
         if (working) begin();
-        update(id, (t) => turnStarted(t, turn));
+        update(id, (t) => turnStarted(t, turn, answer));
         if (working) await hooks.catchUp(id);
-        // Stop pressed before the turn began reached nothing: ask again now.
-        if (get().threads[id]?.stopping) await client.stop(id).catch(() => {});
+        // Stop pressed before the turn began reached nothing (and may have been given up on since): ask again now.
+        const now = get().threads[id];
+        const mine = now?.messages.find((m) => m.id === answer);
+        if (now?.stopping || (mine?.role === "assistant" && mine.status === "stopped")) await client.stop(id).catch(() => {});
       } catch (err) {
         hooks.flush();
         trials.delete(id);
         if (working) {
-          useWorkspace.getState().toast(message(err));
+          useWorkspace.getState().toast(message(err), "failed");
           return false;
         }
         // The connection went while it was sent: the question is kept to go later, not shown as a failed answer.
-        if (offlineNow()) {
-          update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments));
+        if (needsLine && offlineNow()) {
+          update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments, from));
           return true;
         }
-        update(id, (t) => endTurn(t, "error", message(err)));
+        // Stopped before it went is no failure: the question stays, to be asked again.
+        update(id, (t) => (t.stopping ? endTurn(t, "stopped") : endTurn(t, "error", message(err))));
       }
       return true;
     },
@@ -124,7 +148,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         if (only !== undefined && only !== id) continue;
         update(id, (t) => ({ ...t, offline: undefined, offlineHeld: undefined }));
         for (const [i, one] of held.entries()) {
-          if (await get().send(id, one.text, one.attachments)) continue;
+          if (await get().send(id, one.text, one.attachments, one.from)) continue;
           // It did not go: it and what follows wait on.
           update(id, (t) => ({ ...t, offline: [...held.slice(i), ...(t.offline ?? [])] }));
           break;
@@ -149,7 +173,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         hooks.flush();
         // It stays paused, and the person is told why it did not go on.
         update(id, () => before);
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
     },

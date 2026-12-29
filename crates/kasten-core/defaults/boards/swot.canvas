@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "s1", "type": "group", "label": "Strengths", "x": 0, "y": 0, "width": 620, "height": 420, "color": "4"},
+    {"id": "s3", "type": "group", "label": "Weaknesses", "x": 660, "y": 0, "width": 620, "height": 420, "color": "1"},
+    {"id": "s5", "type": "group", "label": "Opportunities", "x": 0, "y": 460, "width": 620, "height": 420, "color": "5"},
+    {"id": "s7", "type": "group", "label": "Threats", "x": 660, "y": 460, "width": 620, "height": 420, "color": "2"},
+    {"id": "n2", "type": "text", "text": "What goes well already?", "x": 40, "y": 60, "width": 260, "height": 120, "color": "4"},
+    {"id": "n4", "type": "text", "text": "What holds it back?", "x": 700, "y": 60, "width": 260, "height": 120, "color": "1"},
+    {"id": "n6", "type": "text", "text": "What could we make use of?", "x": 40, "y": 520, "width": 260, "height": 120, "color": "5"},
+    {"id": "n8", "type": "text", "text": "What could go wrong?", "x": 700, "y": 520, "width": 260, "height": 120, "color": "2"}
+  ],
+  "edges": [],
+  "x-kasten": {"title": "SWOT"}
+}

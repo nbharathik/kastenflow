@@ -6,6 +6,15 @@
 //! space: `[x1, y1, x2, y2]` in points from the page's bottom left, as
 //! pdf.js converts them.
 
+mod moved;
+mod parts;
+mod passages;
+
+pub(crate) use moved::Moved;
+pub(crate) use parts::check_count;
+pub use parts::{MAX_AT_ONCE, ReadAgain, Removed, same_words};
+pub use passages::{Passage, passages, spot_link};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -23,8 +32,8 @@ const MAX_TEXT: usize = 20_000;
 /// The most rectangles one highlight covers.
 const MAX_RECTS: usize = 1_000;
 
-/// A highlight as the app shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// A highlight as the app shows it, and gives it back to undo its removal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Highlight {
     pub id: String,
@@ -38,6 +47,10 @@ pub struct Highlight {
     /// The id of its highlight card, once made.
     pub card_id: Option<String>,
     pub created: Option<String>,
+    /// The id of the first part, when a passage runs over pages: one
+    /// highlight on each page, treated as one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     /// The path of its card, while that note exists.
     pub card: Option<String>,
 }
@@ -72,11 +85,17 @@ pub struct SourceInfo {
     pub path: String,
     /// The name it was imported under, or its file name.
     pub title: String,
-    /// How many highlights it has.
+    /// How many highlights it has; one over several pages counts once.
     pub highlights: usize,
     pub bytes: u64,
     /// Milliseconds since the Unix epoch.
     pub modified: u64,
+    /// The web address it was fetched from, where that is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Why its highlights file cannot be read, when it cannot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 /// A source and its highlights, in the order they were made.
@@ -188,7 +207,14 @@ fn field<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
     item.get(key).and_then(Value::as_str)
 }
 
-/// A highlight from its JSON; None for an entry without an id or page.
+/// A text of the document itself, trimmed; None when it is empty.
+fn field_of<'a>(doc: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    doc.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
 /// Whether a highlight id can go into a card's frontmatter and link as it
 /// is: letters, digits, `-` and `_`. Other tools write sidecars too.
 fn plain_id(id: &str) -> bool {
@@ -199,6 +225,7 @@ fn plain_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// A highlight from its JSON; None for an entry without an id or page.
 fn highlight_of(item: &Value) -> Option<Highlight> {
     let id = field(item, "id").filter(|id| plain_id(id))?.to_owned();
     let page = u32::try_from(item.get("page")?.as_u64()?).ok()?;
@@ -224,6 +251,7 @@ fn highlight_of(item: &Value) -> Option<Highlight> {
         comment: text_of("comment"),
         card_id: text_of("card_id"),
         created: text_of("created"),
+        group: text_of("group").filter(|id| plain_id(id)),
         card: None,
     })
 }
@@ -241,7 +269,14 @@ impl Sidecar {
     /// `highlights` array is added when it has none.
     pub fn parse(text: &str) -> Result<Sidecar> {
         let bad = |why: String| Error::Invalid(format!("Not a highlights file: {why}"));
-        let value: Value = serde_json::from_str(text).map_err(|err| bad(err.to_string()))?;
+        let value: Value = serde_json::from_str(text).map_err(|err| {
+            let merged = text.lines().any(|line| line.starts_with("<<<<<<< "));
+            bad(if merged {
+                "two versions of it were put together and both are still in it, between the lines <<<<<<< and >>>>>>>".to_owned()
+            } else {
+                err.to_string()
+            })
+        })?;
         let Value::Object(mut doc) = value else {
             return Err(bad("the top level is not an object".into()));
         };
@@ -261,11 +296,20 @@ impl Sidecar {
     }
 
     pub fn title(&self) -> Option<&str> {
-        self.doc
-            .get("title")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|title| !title.is_empty())
+        field_of(&self.doc, "title")
+    }
+
+    pub fn set_title(&mut self, title: &str) {
+        self.doc.insert("title".to_owned(), title.into());
+    }
+
+    /// The web address the PDF was fetched from.
+    pub fn url(&self) -> Option<&str> {
+        field_of(&self.doc, "url")
+    }
+
+    pub fn set_url(&mut self, url: &str) {
+        self.doc.insert("url".to_owned(), url.into());
     }
 
     fn items(&self) -> &[Value] {
@@ -289,14 +333,6 @@ impl Sidecar {
     /// Every highlight that has an id and a page, in order.
     pub fn highlights(&self) -> Vec<Highlight> {
         self.items().iter().filter_map(highlight_of).collect()
-    }
-
-    fn find_mut(&mut self, id: &str) -> Result<&mut Map<String, Value>> {
-        self.items_mut()
-            .iter_mut()
-            .filter_map(Value::as_object_mut)
-            .find(|item| item.get("id").and_then(Value::as_str) == Some(id))
-            .ok_or_else(|| Error::Invalid(format!("No highlight {id} in this source")))
     }
 
     /// Adds `new` as highlight `id`, made at `created`.
@@ -328,54 +364,6 @@ impl Sidecar {
             .ok_or_else(|| Error::Invalid("The highlight could not be read back".into()))?;
         self.items_mut().push(item);
         Ok(added)
-    }
-
-    /// Changes highlight `id` as `edit` says.
-    pub fn edit(&mut self, id: &str, edit: &HighlightEdit) -> Result<Highlight> {
-        if let Some(color) = &edit.color {
-            check_color(color)?;
-        }
-        if let Some(comment) = &edit.comment {
-            check_text("comment", comment)?;
-        }
-        let item = self.find_mut(id)?;
-        if let Some(color) = &edit.color {
-            item.insert("color".to_owned(), color.clone().into());
-        }
-        match edit.comment.as_deref().map(str::trim) {
-            Some("") => {
-                item.shift_remove("comment");
-            }
-            Some(comment) => {
-                item.insert("comment".to_owned(), comment.into());
-            }
-            None => {}
-        }
-        // Another tool may have written the highlight in a way it cannot read.
-        highlight_of(&Value::Object(item.clone())).ok_or_else(|| {
-            Error::Invalid(format!(
-                "The highlight {id} is saved in a form KastenFlow cannot read"
-            ))
-        })
-    }
-
-    /// Notes the card made from highlight `id`.
-    pub fn set_card(&mut self, id: &str, card_id: &str) -> Result<()> {
-        self.find_mut(id)?
-            .insert("card_id".to_owned(), card_id.into());
-        Ok(())
-    }
-
-    /// Takes highlight `id` out; its card, if any, stays.
-    pub fn remove(&mut self, id: &str) -> Result<Highlight> {
-        let items = self.items_mut();
-        let at = items
-            .iter()
-            .position(|item| field(item, "id") == Some(id))
-            .ok_or_else(|| Error::Invalid(format!("No highlight {id} in this source")))?;
-        let gone = items.remove(at);
-        highlight_of(&gone)
-            .ok_or_else(|| Error::Invalid(format!("No highlight {id} in this source")))
     }
 }
 

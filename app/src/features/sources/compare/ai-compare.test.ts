@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Highlight } from "../../../lib/vault/source-types";
-import { checkAnswer, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
+import { checkAnswer, draftOf, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
 import type { ComparePaper } from "./papers";
 
 const highlight = (id: string, page: number): Highlight => ({ id, page, rects: [], text: "t", color: "yellow", comment: null, cardId: null, created: null, card: null });
@@ -73,6 +73,18 @@ describe("checking an answer against what was sent and the bibliography", () => 
   it("checks every key against the bibliography and against the papers sent", () => {
     expect(lines[3]!.keys).toEqual(["vaswani2017", "devlin2019", "nobody1999", "other2020"]);
     expect(lines[3]!.problems).toEqual(["“nobody1999” is not in your references", "“other2020” was not among the papers sent"]);
+  });
+
+  it("lists what did not check out under the draft that goes into the page", () => {
+    const draft = draftOf(answer, lines);
+    expect(draft.startsWith(answer.trimEnd())).toBe(true);
+    expect(draft).toContain("- “It invented the telephone.”: Not found in the passages sent\n");
+    expect(draft).not.toContain("- “The Transformer relies");
+    expect(draftOf("Fine.", checkAnswer("Fine.", sent, keys, sentKeys))).toBe("Fine.");
+  });
+
+  it("finds a quotation with its key written after it", () => {
+    expect(checkAnswer("> The Transformer relies entirely on attention. [@vaswani2017]", sent, keys, sentKeys)[0]!.problems).toEqual([]);
   });
 
   it("matches a quotation despite line breaks, case and the quote marks around it", () => {

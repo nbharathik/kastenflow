@@ -1,86 +1,86 @@
-/* Properties under a page's title: the right panel's rows (properties.css),
-   with a wider name column, as in Notion. */
+/* Properties and tags under a page's title: the right panel's rows
+   (properties.css), at the places the lines have (head-line.css). */
 
-.kasten-page-column.kasten-page-props {
-  margin-bottom: 12px;
-  /* The interface's font, whatever the page's own. */
-  font-family: var(--notion-font);
-  font-size: var(--text-14);
+.kasten-head-lines > .kasten-page-props {
+  /* Two columns from 560px of room on, one below that, read across and then
+     down as Tab goes. By the room itself and not a container query: a
+     container would be the frame of the pickers that float from the rows. */
+  & .kasten-props {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(268px, (100% - 24px) / 2)), 1fr));
+    gap: 1px 24px;
+  }
 
   & .kasten-prop {
-    grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
+    grid-template-columns: var(--head-name) minmax(0, 1fr);
 
     & dt {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-top: 0;
-      min-height: 30px;
-      color: var(--notion-text-3);
+      /* The name under the line's name: its icon stands for them all. */
+      padding: 0 0 0 22px;
+      line-height: var(--head-row);
+    }
+  }
+
+  & .kasten-prop-new {
+    grid-template-columns: var(--head-name) minmax(0, 1fr);
+  }
+
+  & :is(.kasten-pill, .kasten-chip, .kasten-chip-open, .kasten-chip-add, .kasten-prop-raw) {
+    font-size: var(--text-13);
+  }
+
+  /* The words of every value start at the same place, "Empty" too. */
+  & :is(.kasten-pill.is-empty, .kasten-chip-input:first-child, .kasten-chip-add.is-empty, .kasten-prop-raw) {
+    padding-left: 7px;
+  }
+}
+
+.kasten-page-props-rows {
+  padding-bottom: 6px;
+}
+
+/* In a narrow pane a value stands below its name. */
+@container pane (max-width: 480px) {
+  .kasten-head-lines > .kasten-page-props .kasten-prop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+
+    & dd {
+      padding-left: 15px;
     }
   }
 }
 
-/* The fold line: a chevron and a count, then the tags as small links. */
-.kasten-props-fold {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  margin: 0 0 2px -6px;
-  color: var(--notion-text-3);
-}
-
-.kasten-props-fold-toggle,
-.kasten-props-fold-tag {
-  padding: 4px 6px;
-  border-radius: var(--radius);
-  color: var(--notion-text-3);
-
-  &:hover {
-    background: var(--notion-hover);
-    color: var(--notion-text-2);
-  }
-
-  &:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
-    outline-offset: -2px;
-  }
-}
-
-.kasten-props-fold-toggle {
+.kasten-props-value {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-
-  & .kasten-props-fold-chevron {
-    transition: transform var(--motion-fast) var(--ease-standard);
-  }
-
-  &[aria-expanded="true"] .kasten-props-fold-chevron {
-    transform: rotate(90deg);
-  }
+  gap: 6px;
 }
 
+.kasten-props-rest {
+  color: var(--notion-text-3);
+}
+
+.kasten-props-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+
+/* Its plus stands under the line's icon, its words under the names. */
 .kasten-page-props-add {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 2px 0 0 -6px;
-  padding: 4px 6px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0 8px 0 6px;
   border-radius: var(--radius);
   color: var(--notion-text-3);
-  font-size: var(--text-14);
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
 
   &:hover {
     background: var(--notion-hover);
     color: var(--notion-text-2);
   }
-}
-
-.kasten-page-props:hover .kasten-page-props-add,
-.kasten-page-props-add:focus-visible {
-  opacity: 1;
 }

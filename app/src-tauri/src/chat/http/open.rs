@@ -9,14 +9,15 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::run::{Run, Trial};
-use super::{HttpModel, Kind, http_error, unreachable};
+use super::{HttpModel, Kind};
 use crate::chat::chatgpt::{self, Account, Feature, Tried};
 use crate::chat::diagnostics::Stage;
-use crate::chat::errors::{self, FailKind, classify};
+use crate::chat::errors::{self, FailKind, told_http, told_unreachable};
 use crate::chat::http_wait::{Waited, wait};
 use crate::chat::model::Call;
 use crate::chat::responses;
 use crate::chat::retry::{self, Again, LONGEST_ASKED};
+use crate::chat::toolless;
 
 /// What the plan's route turned down, in the words a notice says it in.
 const EFFORT_REFUSED: &str = "This model doesn't take a reasoning effort; sent without it.";
@@ -27,7 +28,9 @@ const FLAT_REFUSED: &str = "This model wants its tools grouped; sent that way.";
 /// How a wait is said.
 fn human(wait: Duration) -> String {
     let seconds = wait.as_secs().max(1);
-    if seconds >= 120 {
+    if seconds >= 7200 {
+        format!("{} hours", seconds.div_ceil(3600))
+    } else if seconds >= 120 {
         format!("{} minutes", seconds.div_ceil(60))
     } else {
         format!("{seconds} seconds")
@@ -37,7 +40,7 @@ fn human(wait: Duration) -> String {
 impl HttpModel {
     /// A try that got no answer for as long as is waited.
     pub(super) fn silent(&self, stage: Stage) -> Trial {
-        Trial::new(self.silent_words(), FailKind::Connection, stage)
+        Trial::told(self.silent_words(), stage)
             .again(Again {
                 passes: true,
                 stale: true,
@@ -67,24 +70,20 @@ impl HttpModel {
         } else {
             "closed"
         };
-        Trial::new(
-            unreachable(&self.name, &self.url, err),
-            FailKind::Connection,
-            Stage::Request,
-        )
-        .again(Again {
-            passes: !hopeless,
-            stale: true,
-            ..Again::never()
-        })
-        .because(reason)
+        Trial::told(told_unreachable(&self.name, &self.url, err), Stage::Request)
+            .again(Again {
+                passes: !hopeless,
+                stale: true,
+                ..Again::never()
+            })
+            .because(reason)
     }
 
     /// A refusal to give a token, as a failed try.
     fn denied(denied: chatgpt::session::Denied) -> Trial {
         let passes = denied.kind == FailKind::Connection;
         let reason = if passes { "renewal" } else { "signed-out" };
-        Trial::new(denied.message, denied.kind, denied.stage)
+        Trial::told(chatgpt::words::denied(&denied), denied.stage)
             .again(Again {
                 passes,
                 stale: denied.stale,
@@ -180,7 +179,6 @@ impl HttpModel {
                 Waited::Done(Ok(body)) => body,
                 _ => String::new(),
             };
-            let kind = classify(status, &body);
             if let Some(account) = account {
                 if status == 401 && !refreshed {
                     refreshed = true;
@@ -203,21 +201,32 @@ impl HttpModel {
                     continue;
                 }
             }
-            let mut words = if account.is_some() {
-                chatgpt::words::refused(&self.name, status, &body)
+            let no_tools = !call.tools.is_empty() && toolless::refuses_tools(status, &body);
+            if no_tools {
+                self.learn_no_tools();
+            }
+            let model = Some(self.model.as_str());
+            let mut told = if account.is_some() {
+                chatgpt::words::refused(&self.name, model, status, &body)
             } else {
-                http_error(&self.name, status, &body)
-            };
+                told_http(&self.name, model, status, &body)
+            }
+            .asked_at(&self.url)
+            .hiding(&[&token, self.key.as_deref().unwrap_or_default()]);
             let mut again = Again {
-                passes: errors::passes(status, &body),
+                passes: !no_tools && errors::passes(status, &body),
                 asked,
                 ..Again::never()
             };
             if let Some(wait) = asked.filter(|w| *w > LONGEST_ASKED) {
                 again.passes = false;
-                words = format!("{} It asked to wait {}.", words.trim_end(), human(wait));
+                // Its own wait in place of "in a moment", which would not help.
+                told.message = told
+                    .message
+                    .replace("in a moment", &format!("in {}", human(wait)));
+                told = told.and(&format!("Asked to wait {}", human(wait)));
             }
-            return Err(Trial::new(words, kind, Stage::Request)
+            return Err(Trial::told(told, Stage::Request)
                 .answered(status)
                 .again(again)
                 .because(format!("http {status}")));

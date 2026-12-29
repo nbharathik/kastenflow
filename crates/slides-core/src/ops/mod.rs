@@ -30,6 +30,7 @@ mod engine;
 mod footer;
 pub(crate) mod geometry;
 mod groups;
+mod grow;
 mod guides;
 mod incoming;
 mod layout;
@@ -38,20 +39,26 @@ mod layouts_design;
 mod layouts_import;
 mod marks;
 mod mermaid;
+mod own_look;
 mod page;
 mod page_slides;
 mod pages;
 mod paragraphs;
+mod parts;
 mod picture;
 mod present;
+mod rearrange;
 mod replace;
 mod script_marks;
+mod seated;
 mod sections;
 mod slides;
+mod split;
 mod step_fx;
 mod steps;
 mod storyboard;
 mod tables;
+mod talk;
 mod templates;
 mod text;
 mod theme;
@@ -62,11 +69,16 @@ mod validate;
 mod tests;
 
 pub use changes::{Changes, Meta, Scope, Snapshot};
+pub(crate) use citations::cite_from_words;
 pub use collapse::similar_runs;
 pub use create::NewDeck;
+pub(crate) use diagram::DiagramBox;
 pub use engine::{Applied, Engine};
+pub(crate) use layout::{CHART_ROLE, TABLE_ROLE, placeholder_element, put_on};
+pub(crate) use mermaid::AddMermaid;
 pub use steps::{MOST_STEPS, order_of, reading_order, steps_in_use, steps_required};
 pub use templates::template_of;
+pub(crate) use util::{assign_ids, ids_on, remap_anchors};
 
 /// What an operation may touch. Its `run` gets the deck and a source of ids.
 pub struct Cx<'a> {
@@ -159,11 +171,12 @@ use citations::AddCitation;
 use collapse::CollapseSlides;
 use comments::{AddDeckComment, ReplyDeckComment, ResolveDeckComment};
 use composites::ExpandComposite;
-use deck_words::{SetDeckFonts, SetDictionary};
+use deck_words::{SetDeckFonts, SetDeckLanguage, SetDictionary};
 use diagram::AddDiagram;
 use elements::*;
 use footer::SetHeaderFooter;
 use groups::*;
+use grow::GrowPart;
 use guides::SetGuides;
 use incoming::{AddSlides, ReplaceDeck};
 use layout::*;
@@ -171,17 +184,20 @@ use layouts::{AddLayout, DeleteLayout, EditLayout, MoveLayout};
 use layouts_design::{ResetSlides, SaveLayout, SetLayoutDesign};
 use layouts_import::ImportLayouts;
 use marks::AcceptMarks;
-use mermaid::{AddMermaid, UpdateMermaid};
+use mermaid::UpdateMermaid;
 use page::SetPageSize;
 use page_slides::AddPageSlides;
 use pages::{AddPageContents, UpdatePageContents};
 use paragraphs::FormatParagraphs;
+use parts::AddPart;
 use picture::ReplacePicture;
 use present::SetPresent;
+use rearrange::RearrangeSlide;
 use replace::*;
 use script_marks::MarkScript;
 use sections::{AddSection, RemoveSection, RenameSection};
 use slides::*;
+use split::SplitSlide;
 use step_fx::SetStepFx;
 use steps::{BuildSteps, SetSlideSteps, SetStepStates};
 use storyboard::{AcknowledgeSource, AddStoryboardSlides};
@@ -189,6 +205,7 @@ use tables::{
     ClearCells, DeleteColumns, DeleteRows, DistributeTable, InsertColumns, InsertRows, MergeCells,
     ResizeColumn, SetCellBorders, SetCellFill, SetCells, SetTableStyle, UnmergeCells,
 };
+use talk::UpdateTalkSlides;
 use templates::ApplyTemplate;
 use text::*;
 use theme::*;
@@ -230,6 +247,10 @@ registry![
     SetNotes,
     SetBackground,
     AddElements,
+    AddPart,
+    GrowPart,
+    RearrangeSlide,
+    SplitSlide,
     AddDiagram,
     AddMermaid,
     UpdateMermaid,
@@ -239,6 +260,7 @@ registry![
     AddPageSlides,
     AddStoryboardSlides,
     AcknowledgeSource,
+    UpdateTalkSlides,
     PatchElements,
     TransformElements,
     DeleteElements,
@@ -270,6 +292,7 @@ registry![
     SetGuides,
     SetDictionary,
     SetDeckFonts,
+    SetDeckLanguage,
     ReplacePicture,
     ReplaceAll,
     AcceptMarks,

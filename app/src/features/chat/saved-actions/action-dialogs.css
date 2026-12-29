@@ -1,0 +1,8 @@
+/* The dialogs of AI actions (ActionDialogs.tsx). */
+.kasten-action-words {
+  height: auto;
+  min-height: 96px;
+  padding-block: 6px;
+  line-height: 1.5;
+  resize: vertical;
+}

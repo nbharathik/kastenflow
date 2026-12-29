@@ -6,23 +6,21 @@
 
 import { memo, useMemo, useState } from "react";
 
-import type { DayMention, NoteMeta, TaskRow } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
-import { useCalendarActions, type AddKind } from "./actions";
-import { EntryChip, entryKey } from "./Chip";
-import type { DateItem } from "./dates";
-import type { EventPart } from "./external/types";
-import { AddMenu, DayNumber, JournalChip, QuickAdd, weekdayOf } from "./DayParts";
-import { dayEntries, fullDay, type Entry } from "./layout";
-import { onDayClick, type GridProps } from "./MonthGrid";
+import { useCalendarActions } from "./actions";
+import { AddMenu, DayLines, DayNumber, JournalChip, QuickAdd, weekdayOf } from "./DayParts";
+import { dayWords, isWeekend } from "./grid-keys";
+import { countDay, dayEntries, type Entry } from "./layout";
+import { onDayClick, type CellProps, type GridProps } from "./MonthGrid";
 import type { DateRange } from "./ranges";
 
 const NO_RANGES: DateRange[] = [];
 
-export function AgendaList({ days, today, items, tasks, ranges, journals, mentions, made, events, colors, lit, adding, dragging, scopeTag }: GridProps) {
+export function AgendaList({ days, today, items, tasks, ghosts, ranges, journals, mentions, made, events, colors, lit, adding, dragging, pinned, scopeTag, current }: GridProps) {
   const month = useMemo(() => days[0] ?? [], [days]);
   const [earlier, setEarlier] = useState(false);
-  const cut = earlier ? 0 : Math.max(0, month.indexOf(today));
+  // The keys can go back past today; its days show then.
+  const cut = earlier || current < today ? 0 : Math.max(0, month.indexOf(today));
   const shown = cut ? month.slice(cut) : month;
   // Each range once, on its first day in the month.
   const starts = useMemo(() => {
@@ -43,75 +41,66 @@ export function AgendaList({ days, today, items, tasks, ranges, journals, mentio
           {cut === 1 ? "Show the day before today" : `Show the ${cut} days before today`}
         </button>
       )}
-      {shown.map((day) => (
-        <AgendaDay
-          key={day}
-          day={day}
-          today={day === today}
-          items={items.get(day)}
-          tasks={tasks.get(day)}
-          mentions={mentions.get(day)}
-          made={made.get(day)}
-          events={events.get(day)}
-          ranges={starts.get(day) ?? NO_RANGES}
-          journal={journals.get(day)}
-          colors={colors}
-          over={lit !== null && lit.start <= day && day <= lit.end}
-          adding={adding?.day === day ? adding.kind : null}
-          dragging={dragging}
-          scopeTag={scopeTag}
-        />
-      ))}
+      <div role="grid" aria-label="Days">
+        {shown.map((day) => (
+          <AgendaDay
+            key={day}
+            day={day}
+            today={day === today}
+            items={items.get(day)}
+            tasks={tasks.get(day)}
+            mentions={mentions.get(day)}
+            made={made.get(day)}
+            events={events.get(day)}
+            ranges={starts.get(day) ?? NO_RANGES}
+            journal={journals.get(day)}
+            colors={colors}
+            over={lit !== null && lit.start <= day && day <= lit.end}
+            adding={adding?.day === day ? adding.kind : null}
+            dragging={dragging}
+            pinned={pinned}
+            scopeTag={scopeTag}
+            current={current === day}
+            ghosts={ghosts.get(day)}
+          />
+        ))}
+      </div>
     </section>
   );
 }
 
-interface DayProps {
-  day: string;
-  today: boolean;
-  items: readonly DateItem[] | undefined;
-  tasks: readonly TaskRow[] | undefined;
-  mentions: readonly DayMention[] | undefined;
-  made: readonly NoteMeta[] | undefined;
-  events: readonly EventPart[] | undefined;
-  ranges: readonly DateRange[];
-  journal: NoteMeta | undefined;
-  colors: ReadonlyMap<string, string>;
-  over: boolean;
-  adding: AddKind | null;
-  dragging: string | null;
-  scopeTag: string | null;
-}
+type DayProps = Omit<CellProps, "over" | "spans"> & { ranges: readonly DateRange[]; over: boolean };
 
-const AgendaDay = memo(function AgendaDay({ day, today, items, tasks, mentions, made, events, ranges, journal, colors, over, adding, dragging, scopeTag }: DayProps) {
+const AgendaDay = memo(function AgendaDay({ day, today, items, tasks, ghosts, mentions, made, events, ranges, journal, colors, over, adding, dragging, pinned, scopeTag, current }: DayProps) {
   const actions = useCalendarActions();
-  const entries = useMemo<Entry[]>(() => [...ranges.map((range): Entry => ({ kind: "range", range })), ...dayEntries(items, tasks, mentions, made, events)], [ranges, items, tasks, mentions, made, events]);
+  const entries = useMemo<Entry[]>(() => [...ranges.map((range): Entry => ({ kind: "range", range })), ...dayEntries(items, tasks, mentions, made, events, ghosts)], [ranges, items, tasks, mentions, made, events, ghosts]);
+  const words = useMemo(() => dayWords(day, today, countDay(entries, ranges.length, journal !== undefined)), [day, today, entries, ranges, journal]);
   const empty = entries.length === 0 && !journal && !adding;
-  const weekday = new Date(`${day}T12:00:00`).getDay();
   return (
-    <div
-      role="group"
-      aria-label={fullDay(day)}
-      data-day={day}
-      className={`kasten-cal-agenda-day${today ? " is-today" : ""}${empty ? " is-empty" : ""}${weekday === 0 || weekday === 6 ? " is-weekend" : ""}${scopeTag ? "" : " is-pickable"}${over ? " is-over" : ""}`}
-      onDragEnter={(event) => actions.dragOver(day, event)}
-      onDragOver={(event) => actions.dragOver(day, event)}
-      onDragLeave={(event) => actions.dragLeave(day, event)}
-      onDrop={(event) => actions.drop(day, event)}
-      onClick={onDayClick(actions, day, scopeTag)}
-    >
-      <div className="kasten-cal-agenda-date">
-        <span className="kasten-cal-agenda-weekday">{weekdayOf(day)}</span>
-        <DayNumber day={day} today={today} label={String(Number(day.slice(8)))} className="kasten-cal-agenda-num" />
+    <div role="row" className="kasten-cal-agenda-row">
+      <div
+        role="gridcell"
+        aria-label={words}
+        tabIndex={current ? 0 : -1}
+        data-day={day}
+        className={`kasten-cal-agenda-day${today ? " is-today" : ""}${empty ? " is-empty" : ""}${isWeekend(day) ? " is-weekend" : ""}${scopeTag ? "" : " is-pickable"}${over ? " is-over" : ""}`}
+        onDragEnter={(event) => actions.dragOver(day, event)}
+        onDragOver={(event) => actions.dragOver(day, event)}
+        onDragLeave={(event) => actions.dragLeave(day, event)}
+        onDrop={(event) => actions.drop(day, event)}
+        onClick={onDayClick(actions, day, scopeTag)}
+      >
+        <div className="kasten-cal-agenda-date">
+          <span className="kasten-cal-agenda-weekday">{weekdayOf(day)}</span>
+          <DayNumber day={day} today={today} label={String(Number(day.slice(8)))} className="kasten-cal-agenda-num" />
+        </div>
+        <div className="kasten-cal-agenda-body">
+          {journal && <JournalChip day={day} journal={journal} large />}
+          <DayLines day={day} entries={entries} colors={colors} dragging={dragging} pinned={pinned} large />
+          {adding && <QuickAdd day={day} kind={adding} scopeTag={scopeTag} />}
+        </div>
+        <AddMenu day={day} scopeTag={scopeTag} className="kasten-cal-add kasten-cal-agenda-add" />
       </div>
-      <div className="kasten-cal-agenda-body">
-        {journal && <JournalChip day={day} journal={journal} large />}
-        {entries.map((entry) => (
-          <EntryChip key={entryKey(entry)} entry={entry} colors={colors} dragging={dragging} day={day} large />
-        ))}
-        {adding && <QuickAdd day={day} kind={adding} scopeTag={scopeTag} />}
-      </div>
-      <AddMenu day={day} scopeTag={scopeTag} className="kasten-cal-add kasten-cal-agenda-add" />
     </div>
   );
 });

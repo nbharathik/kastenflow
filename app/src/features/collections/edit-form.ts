@@ -72,25 +72,41 @@ export function filtersOf(rows: readonly FilterRow[]): ViewFilter[] {
 
 export const sortsOf = (rows: readonly SortRow[]): CollectionSort[] => rows.filter((row) => row.key.trim() !== "").map((row) => ({ key: row.key.trim(), dir: row.dir }));
 
-/** What to send to change `collection` into `form`: the keys that differ, `null` for one the form emptied. */
+/** `rows` turned into what the file holds. A row still as the form opened keeps the file's own entry, so that a number, a yes or no, or a key this version does not know is not rewritten. */
+function keeping<Row, Entry>(rows: readonly Row[], was: readonly Row[], entries: readonly Entry[], make: (rows: readonly Row[]) => Entry[]): Entry[] {
+  return rows.flatMap((row) => {
+    const at = was.findIndex((old) => sameJson(old, row));
+    return at >= 0 ? [entries[at]!] : make([row]);
+  });
+}
+
+/** The days the form names. A file can look at two kinds of day where the form shows one: the other stays, unless the person asked for any time. */
+function whenOf(collection: Collection, form: Form): CollectionWhen | null {
+  if (form.whenField === "") return null;
+  const shown = formOf(collection).whenField;
+  const others = Object.entries(collection.when ?? {}).filter(([field]) => field !== shown && field !== form.whenField);
+  return { [form.whenField]: form.whenToken, ...(Object.fromEntries(others) as CollectionWhen) };
+}
+
+/** What to send to change `collection` into `form`: the keys the person changed in the form, `null` for one the form emptied. */
 export function editsOf(collection: Collection, form: Form): CollectionEdits {
   const edits: CollectionEdits = {};
+  const was = formOf(collection);
   const icon = form.icon.trim();
   if (icon !== (collection.icon ?? "")) edits.icon = icon === "" ? null : icon;
   if (form.query !== collection.query) edits.query = form.query.trim() === "" ? null : form.query.trim();
-  const when: CollectionWhen | null = form.whenField === "" ? null : { [form.whenField]: form.whenToken };
-  if (!sameJson(when, collection.when)) edits.when = when;
-  const filter = filtersOf(form.filters);
+  if (form.whenField !== was.whenField || (form.whenField !== "" && form.whenToken !== was.whenToken)) edits.when = whenOf(collection, form);
+  const filter = keeping(form.filters, was.filters, collection.filter, filtersOf);
   if (!sameJson(filter, collection.filter)) edits.filter = filter.length === 0 ? null : filter;
-  const sort = sortsOf(form.sorts);
-  if (!sameJson(sort, collection.sort.map((s) => ({ key: s.key, dir: s.dir ?? "asc" })))) edits.sort = sort.length === 0 ? null : sort;
+  const sort = keeping(form.sorts, was.sorts, collection.sort, sortsOf);
+  if (!sameJson(sort, collection.sort)) edits.sort = sort.length === 0 ? null : sort;
   const limit = form.limit.trim() === "" ? undefined : Math.min(COLLECTION_LIMITS.shown, Math.max(1, Math.trunc(Number(form.limit)) || 1));
-  const was = collection.display ?? {};
-  const display: Record<string, unknown> = { ...was, type: form.kind };
+  const shown = collection.display ?? {};
+  const display: Record<string, unknown> = { ...shown, type: form.kind };
   if (limit === undefined) delete display.limit;
   else display.limit = limit;
   // A collection shown the usual way, with nothing said, keeps saying nothing.
-  const untouched = (was.type ?? "table") === form.kind && was.limit === limit;
+  const untouched = (shown.type ?? "table") === form.kind && shown.limit === limit;
   if (!untouched) edits.display = display;
   return edits;
 }

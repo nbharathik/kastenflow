@@ -7,6 +7,10 @@ use std::path::Path;
 use crate::error::Result;
 use crate::id::ulid_at;
 
+mod database;
+
+pub use database::generate_database;
+
 const WORDS: [&str; 48] = [
     "model",
     "layout",
@@ -215,23 +219,28 @@ pub fn generate_projects(root: &Path, count: usize, seed: u64) -> Result<()> {
     Ok(())
 }
 
+/// How many projects the vault's notes are spread over.
+const PROJECTS: usize = 20;
+
+/// Where note `i` of a generated vault is.
+fn note_place(i: usize) -> String {
+    match i % 10 {
+        0 => format!("inbox/n{i}.md"),
+        1 => format!("library/n{i}.md"),
+        2..=6 => format!("projects/p{}/pages/n{i}.md", i % PROJECTS),
+        _ => format!("projects/p{}/cards/n{i}.md", i % PROJECTS),
+    }
+}
+
 /// Writes `notes` notes and `boards` boards under `root`.
 pub fn generate_vault(root: &Path, notes: usize, boards: usize, seed: u64) -> Result<()> {
     let mut rng = Rng(seed);
-    let projects = 20;
+    let projects = PROJECTS;
     let mut titles: Vec<String> = Vec::with_capacity(notes);
     let mut paths: Vec<String> = Vec::with_capacity(notes);
     for i in 0..notes {
-        let title = format!("{} {} {i}", rng.word(), rng.word());
-        let (dir, kind) = match i % 10 {
-            0 => ("inbox".to_owned(), "card"),
-            1 => ("library".to_owned(), "page"),
-            2..=6 => (format!("projects/p{}/pages", i % projects), "page"),
-            _ => (format!("projects/p{}/cards", i % projects), "card"),
-        };
-        paths.push(format!("{dir}/n{i}.md"));
-        titles.push(title);
-        let _ = kind;
+        paths.push(note_place(i));
+        titles.push(format!("{} {} {i}", rng.word(), rng.word()));
     }
     for p in 0..projects {
         fs::create_dir_all(root.join(format!("projects/p{p}/boards")))?;

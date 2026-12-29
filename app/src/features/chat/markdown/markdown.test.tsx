@@ -11,6 +11,13 @@ const show = (text: string, open = vi.fn()) => ({ open, ...render(<Markdown text
 const types = (text: string) => parseBlocks(text).map((b) => b.type);
 
 describe("answer Markdown", () => {
+  it("reads a view of pages as the list it is, and its comments in code as written", () => {
+    const view = '<!-- view gallery {"name":"Reading"} -->\n- [[One]]\n- [[Two]]\n<!-- /view -->';
+    expect(types(`Here:\n${view}\n\nAfter`)).toEqual(["paragraph", "list", "paragraph"]);
+    expect(JSON.stringify(parseBlocks(view).map(({ src: _src, ...block }) => block))).not.toContain("<!--");
+    expect(types(`\`\`\`\n${view}\n\`\`\``)).toEqual(["code"]);
+  });
+
   it("reads paragraphs, headings, lists, code, quotes, rules and tables", () => {
     const text = [
       "# Plan",

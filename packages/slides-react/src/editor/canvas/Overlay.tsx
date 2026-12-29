@@ -1,7 +1,8 @@
 import { HANDLES, type Handle, type Item, type Rect } from "@kasten-slides/canvas";
 import type { Element } from "@kasten-slides/wasm";
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 
+import { cropMode } from "../aids/crop-mode.ts";
 import type { Preview } from "./controller.ts";
 import { OUTLINE_LIMIT } from "./live-math.ts";
 import { MoveHandles } from "./MoveHandle.tsx";
@@ -106,6 +107,9 @@ function HoverFrame({ item, zoom }: { item: Item | null; zoom: number }) {
  */
 export function Overlay({ zoom, selected, group, hovered, entered, gesture, active }: OverlayProps) {
   const only = selected.length === 1 ? selected[0] : undefined;
+  // A picture being cropped has the frame and the handles of the crop, and no others.
+  const cropping = useSyncExternalStore(cropMode.subscribe, cropMode.get, cropMode.get);
+  if (only && cropping === only.item.id) return null;
   const isLine = only?.element.type === "line" || only?.element.type === "connector";
   const locked = selected.length > 0 && selected.every(({ item }) => item.locked);
   // A great many outlines say nothing the box round them does not, and cost a drawing each.

@@ -1,18 +1,27 @@
 // What a wait looks like, by how long it is (the rule the app follows):
-//   - under about a second: nothing, so a quick read never flashes;
+//   - under a fifth of a second: nothing, so a quick read never flashes;
 //   - a whole view: a skeleton of its shape (`view`);
-//   - one to ten seconds, for a part of a view: a spinner with its words;
+//   - up to ten seconds, for a part of a view: a spinner with its words;
+//   - over five seconds, where it can be left: a line that says so, with Cancel
+//     (`onCancel`);
 //   - longer, and known: a progress bar with a time estimate (a <progress>,
 //     as the downloads have), not this.
-// Screen readers hear the words at once; only the picture waits.
+// Screen readers hear the words at once; only the picture waits. A
+// placeholder that has come stays for a moment, so it never flashes either:
+// `Loading` sees to that, as it knows when the wait ends.
 
 import "./kit.css";
 import "./wait.css";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { Button } from "./Button";
+import { DELAY_MS, useDelayed } from "./useDelayed";
 
 /** How long a wait shows nothing. */
-export const WAIT_MS = 1000;
+export const WAIT_MS = DELAY_MS;
+/** How long until a wait that can be left offers Cancel. */
+export const LONG_MS = 5000;
 
 /** Whether `ms` have passed since this mounted. */
 export function useAfter(ms: number): boolean {
@@ -51,10 +60,25 @@ interface WaitProps {
   /** Nothing shows for this long; tests set 0. */
   delay?: number;
   className?: string;
+  /** Leaves off waiting. Where it is given, a long wait offers Cancel. */
+  onCancel?: () => void;
 }
 
-export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: WaitProps) {
-  const late = useAfter(delay);
+/** What a long wait adds: that it takes long, and the way out. */
+function LongWait({ onCancel }: { onCancel(): void }) {
+  if (!useAfter(LONG_MS)) return null;
+  return (
+    <span className="ui-wait-long">
+      This is taking longer than usual.
+      <Button size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+    </span>
+  );
+}
+
+export function Wait({ label, view = false, delay = WAIT_MS, className = "", onCancel }: WaitProps) {
+  const late = useDelayed(true, delay);
   return (
     <div role="status" aria-busy="true" className={`ui-wait${view ? " is-view" : ""} ${className}`}>
       <span className="sr-only">{label}…</span>
@@ -72,6 +96,32 @@ export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: W
             {label}…
           </span>
         ))}
+      {onCancel && <LongWait onCancel={onCancel} />}
     </div>
   );
+}
+
+interface LoadingProps {
+  /** Whether it is still being waited for. */
+  when: boolean;
+  /** What is being waited for, in words. */
+  label: string;
+  /** The placeholder has the shape of what follows. */
+  shape: SkeletonShape;
+  /** What was waited for. Give a function where it cannot be drawn before it is there. */
+  children: ReactNode | (() => ReactNode);
+}
+
+/** A part that loads: nothing at first, then its shape, then the thing itself, without a flash on the way. */
+export function Loading({ when, label, shape, children }: LoadingProps) {
+  const late = useDelayed(when);
+  if (late) return <Skeleton shape={shape} label={label} />;
+  if (when) {
+    return (
+      <span role="status" aria-busy="true" className="sr-only">
+        {label}…
+      </span>
+    );
+  }
+  return <>{typeof children === "function" ? children() : children}</>;
 }

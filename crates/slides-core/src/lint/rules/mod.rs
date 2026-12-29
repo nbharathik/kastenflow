@@ -2,14 +2,20 @@
 //! to a sink; the sink keeps one issue for each thing a rule found in an
 //! element (or in a composite as a whole) and puts them in the fixed order.
 
+mod colours;
 mod content;
 mod contrast;
 mod families;
+mod flow;
 mod layout;
 mod links;
 mod overlap;
+mod pictures;
+mod space;
+mod tables;
 mod text;
 
+pub use flow::Flow;
 #[cfg(test)]
 pub(crate) use links::link_problem;
 
@@ -37,51 +43,51 @@ const fn rule(name: &'static str, severity: Severity, summary: &'static str) -> 
 }
 
 /// Every rule, errors first: the order issues are reported in.
-pub const RULES: [RuleInfo; 17] = [
+pub const RULES: [RuleInfo; 23] = [
     rule(
         "text-overflow",
         Severity::Error,
-        "Text is taller or wider than its box (needs the text measured).",
+        "Text is taller or wider than its box, or a word than its column.",
     ),
     rule(
         "off-slide",
         Severity::Error,
-        "An element sticks out of the slide (a full-slide picture or shape, or one named `bleed`, may).",
+        "Sticks out of the slide (one that covers it, or is named `bleed`, may).",
     ),
     rule(
         "unresolved-citation",
         Severity::Error,
-        "A citation key is not in the reference list (needs the list).",
+        "A citation key is not in the reference list.",
     ),
     rule(
         "font-missing",
         Severity::Error,
-        "Text names a font that is not a theme font or a bundled family.",
+        "The font is not the theme's or bundled.",
     ),
     rule(
         "broken-link",
         Severity::Error,
-        "A link goes to a slide not in the deck, or to an address that cannot be opened.",
+        "A link to a missing slide or a bad address.",
     ),
     rule(
         "overlap",
         Severity::Warning,
-        "Text overlaps other text, or a shape it does not sit inside.",
+        "Text over text, or partly over a shape.",
     ),
     rule(
         "min-font",
         Severity::Warning,
-        "Body text is under 14 pt, or citation text under 8 pt (scaled on narrower slides).",
+        "Text under 14 pt, a citation under 8 pt.",
     ),
     rule(
         "contrast",
         Severity::Warning,
-        "Text has less than 4.5:1 contrast with what is behind it (3:1 from 24 pt).",
+        "Under 4.5:1 with what is behind (3:1 from 24 pt).",
     ),
     rule(
         "margin",
         Severity::Warning,
-        "Content is closer than 24 units to an edge of the slide.",
+        "Content under 24 units from an edge.",
     ),
     rule(
         "empty-placeholder",
@@ -96,33 +102,71 @@ pub const RULES: [RuleInfo; 17] = [
     rule(
         "step-orphan",
         Severity::Warning,
-        "An element changes at a step the slide does not have.",
+        "A change at a step the slide lacks.",
     ),
     rule(
         "pptx-unsafe",
         Severity::Warning,
-        "PowerPoint or Google Slides cannot read it: Morph, an embed with no snapshot, a video, a timer, an empty import, inline math.",
+        "PowerPoint or Google Slides cannot read it: Morph, video, a timer, inline math, an embed with no snapshot.",
     ),
     rule(
         "media-url",
         Severity::Warning,
-        "A video or sound address with a ? or # part can carry data out.",
+        "A video or sound address with a ? or # part.",
     ),
     rule(
         "near-miss-align",
         Severity::Info,
-        "Two edges are 1 to 6 units apart and should probably line up.",
+        "Two edges 1 to 6 units apart.",
     ),
     rule(
-        "word-count",
+        "half-empty",
         Severity::Info,
-        "More than 60 words are on one slide.",
+        "Content stops high up the slide.",
+    ),
+    rule(
+        "repeats-title",
+        Severity::Info,
+        "A text only says the title again.",
+    ),
+    rule(
+        "same-layout",
+        Severity::Info,
+        "Three slides alike in a row.",
+    ),
+    rule(
+        "only-bullets",
+        Severity::Info,
+        "Nearly every slide is only bullets.",
+    ),
+    rule("word-count", Severity::Info, "More than 60 words."),
+    rule(
+        "many-colours",
+        Severity::Info,
+        "More than 3 strong colours.",
+    ),
+    rule(
+        "text-on-picture",
+        Severity::Info,
+        "Text on a picture with no fill behind it.",
     ),
     rule(
         "missing-alt",
         Severity::Info,
         "A picture has no alternative text.",
     ),
+];
+
+/// The rules about how a slide looks and reads, not about something broken: what makes it dull or
+/// tiring to look at. All of them are info.
+pub const DESIGN: [&str; 7] = [
+    "half-empty",
+    "repeats-title",
+    "same-layout",
+    "only-bullets",
+    "word-count",
+    "many-colours",
+    "text-on-picture",
 ];
 
 /// The position of a rule in the table.
@@ -241,7 +285,11 @@ pub fn run(scene: &Scene, options: &Options, sink: &mut Sink) -> Outcome {
     content::step_orphans(scene, sink);
     content::pptx_unsafe(scene, sink);
     overlap::near_miss(scene, sink);
+    space::half_empty(scene, sink);
+    text::repeats_title(scene, sink);
     text::word_count(scene, sink);
+    colours::many_colours(scene, sink);
+    pictures::text_on_picture(scene, sink);
     content::missing_alt(scene, sink);
     outcome
 }

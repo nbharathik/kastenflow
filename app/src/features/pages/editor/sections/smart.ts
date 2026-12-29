@@ -12,11 +12,11 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 import type { Transaction } from "@milkdown/kit/prose/state";
-import { AddMarkStep, RemoveMarkStep, ReplaceStep } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 
+import { insideOneBlock } from "../changed-span";
 import { sectionFoot, sectionHead } from "./heads";
-import { LOAD_META, SMART_META, type SmartMeta, type SmartState } from "./key";
+import { fromFile, SMART_META, type SmartMeta, type SmartState } from "./key";
 import { isDivider, keyOf, sectionsOf, sectionTitle } from "./model";
 import { slidesOf, type Slide } from "./slides";
 
@@ -92,28 +92,10 @@ function slideNow(doc: Node, slide: Slide): DecorationSet {
   return DecorationSet.create(doc, found);
 }
 
-/** An edit that stays inside one text block (typing, deleting, a mark) leaves
- * the page's structure, and so its cards, where they were. */
-function insideOneBlock(tr: Transaction): boolean {
-  return tr.steps.every((step, i) => {
-    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) return true;
-    if (!(step instanceof ReplaceStep)) return false;
-    const doc = tr.docs[i]!;
-    const parent = doc.resolve(step.from).parent;
-    if (!parent.isTextblock || parent !== doc.resolve(step.to).parent) return false;
-    const { slice } = step;
-    let inline = slice.openStart === 0 && slice.openEnd === 0;
-    slice.content.forEach((node) => {
-      if (!node.isInline) inline = false;
-    });
-    return inline;
-  });
-}
-
 /** The state after `tr`. `folds` is the sections plugin's fold state for the same transaction. */
 export function nextSmart(prev: SmartState, tr: Transaction, folds: { folded: ReadonlySet<number>; rev: number }): SmartState {
   const meta = tr.getMeta(SMART_META) as SmartMeta | undefined;
-  const loaded = tr.getMeta(LOAD_META) === true;
+  const loaded = fromFile(tr);
   const on = meta && "smart" in meta ? meta.smart : prev.on;
   let present = meta && "present" in meta ? meta.present : prev.present;
   if (!meta && !loaded && !tr.docChanged && folds.rev === prev.foldRev) return prev;

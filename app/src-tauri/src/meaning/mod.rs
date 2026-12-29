@@ -14,8 +14,10 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::chat::commands::ChatState;
+use crate::chat::errors;
 use crate::chat::http::http_error;
 use crate::chat::providers;
+use crate::chat::veil::{self, Sendable};
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 
@@ -25,13 +27,13 @@ const WAIT: Duration = Duration::from_secs(90);
 /// Times a "slow down" is waited out before giving up.
 const RETRIES: u32 = 4;
 
-/// Where an OpenAI-compatible provider makes vectors, from its base URL.
+/// Where an OpenAI-compatible provider makes vectors, from its address.
 pub fn embeddings_url(base: &str) -> Result<String, String> {
     let base = base.trim().trim_end_matches('/');
     let base = base.strip_suffix("/chat/completions").unwrap_or(base);
     if base.is_empty() {
         return Err(
-            "Search by meaning needs the provider's base URL, such as https://api.openai.com/v1"
+            "Search by meaning needs the provider's address, such as https://api.openai.com/v1"
                 .into(),
         );
     }
@@ -93,7 +95,7 @@ impl Embedder {
         }
         Ok(Embedder {
             key: chat.key(&provider).await?,
-            http: chat.http()?,
+            http: chat.http_to(&provider.base_url)?,
             url: embeddings_url(&provider.base_url)?,
             model: chosen.model.trim().to_owned(),
             provider: provider.name,
@@ -102,7 +104,8 @@ impl Embedder {
     }
 
     /// One vector per text, in order.
-    pub async fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
+    pub async fn embed(&self, texts: &[Sendable]) -> Result<Vec<Vec<f32>>, String> {
+        let texts: Vec<&str> = texts.iter().map(Sendable::as_str).collect();
         let body = json!({ "model": self.model, "input": texts }).to_string();
         let mut pause = self.pause;
         for attempt in 0..=RETRIES {
@@ -118,12 +121,14 @@ impl Embedder {
             let response = request
                 .send()
                 .await
-                .map_err(|e| format!("Could not reach “{}”: {e}", self.provider))?;
+                .map_err(|e| errors::unreachable(&self.provider, &self.url, &e))?;
             let status = response.status().as_u16();
-            let text = response
-                .text()
-                .await
-                .map_err(|e| format!("“{}” broke off its answer: {e}", self.provider))?;
+            let text = response.text().await.map_err(|_| {
+                format!(
+                    "“{}” stopped before its answer was complete. Try again.",
+                    self.provider
+                )
+            })?;
             if status == 429 && attempt < RETRIES {
                 tokio::time::sleep(pause).await;
                 pause *= 2;
@@ -133,8 +138,9 @@ impl Embedder {
                 return Err(http_error(&self.provider, status, &text));
             }
             let answer: Value = serde_json::from_str(&text).map_err(|e| {
+                eprintln!("The answer with the vectors could not be read: {e}");
                 format!(
-                    "“{}” answered something other than JSON: {e}",
+                    "“{}” gave an answer KastenFlow cannot read. Check its address and the model in Settings, then try again.",
                     self.provider
                 )
             })?;
@@ -144,6 +150,19 @@ impl Embedder {
             "“{}” kept asking to slow down; try again later",
             self.provider
         ))
+    }
+}
+
+/// What went wrong, for the person: the core's own sentence when it has one,
+/// and what to do when it is the disk or the index that failed.
+fn told(err: kasten_core::Error) -> String {
+    use kasten_core::Error;
+    match err {
+        Error::Io(_) | Error::Git(_) | Error::Index(_) => {
+            eprintln!("Search by meaning stopped: {err}");
+            "Search by meaning could not read or keep what it needs. Try again; if it goes on, close KastenFlow and open it again.".to_owned()
+        }
+        other => other.to_string(),
     }
 }
 
@@ -175,20 +194,25 @@ async fn make(
     batches: usize,
     progress: impl Fn(&EmbedStatus),
 ) -> Result<EmbedStatus, String> {
-    let fail = |e: kasten_core::Error| e.to_string();
     for _ in 0..batches {
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        let todo = kasten.to_embed(&embedder.model, BATCH).map_err(fail)?;
+        // As an AI sees the vault: a hidden page gets no vector, and one it had is forgotten.
+        let todo = kasten
+            .for_ai(|_| kasten.to_embed(&embedder.model, BATCH))
+            .map_err(told)?;
         if todo.is_empty() {
             break;
         }
         let texts: Vec<String> = todo.iter().map(|t| t.text.clone()).collect();
-        let vectors = embedder.embed(&texts).await?;
+        let vectors = embedder.embed(&veil::sendable(kasten, &texts)).await?;
+        // A page hidden while its text was on its way keeps no vector.
+        let now = kasten.veil();
         let made: Vec<Embedded> = todo
             .into_iter()
             .zip(vectors)
+            .filter(|(t, _)| !now.hides(&t.path))
             .map(|(t, vector)| Embedded {
                 path: t.path,
                 stamp: t.stamp,
@@ -196,23 +220,29 @@ async fn make(
                 vector,
             })
             .collect();
-        kasten.keep_vectors(&embedder.model, &made).map_err(fail)?;
-        progress(&kasten.embed_status(&embedder.model).map_err(fail)?);
+        kasten.keep_vectors(&embedder.model, &made).map_err(told)?;
+        progress(&covered(kasten, &embedder.model)?);
     }
-    kasten.embed_status(&embedder.model).map_err(fail)
+    covered(kasten, &embedder.model)
 }
 
-/// The notes nearest a question.
+/// How many of the notes an AI may see have a vector.
+fn covered(kasten: &Kasten, model: &str) -> Result<EmbedStatus, String> {
+    kasten.for_ai(|_| kasten.embed_status(model)).map_err(told)
+}
+
+/// The notes nearest a question. A hidden note has no vector to be found by.
 pub async fn search(
     kasten: &Kasten,
     embedder: &Embedder,
     query: &str,
     limit: usize,
 ) -> Result<Vec<Nearest>, String> {
-    let vector = embedder.embed(&[query.trim().to_owned()]).await?.remove(0);
+    let asked = veil::sendable(kasten, &[query.trim().to_owned()]);
+    let vector = embedder.embed(&asked).await?.remove(0);
     kasten
-        .nearest(&embedder.model, &vector, limit)
-        .map_err(|e| e.to_string())
+        .for_ai(|_| kasten.nearest(&embedder.model, &vector, limit))
+        .map_err(told)
 }
 
 /// Whether vectors are being made, and a request to stop.
@@ -249,7 +279,7 @@ pub struct MeaningStatus {
 pub(crate) fn status_of(kasten: &Kasten, state: &MeaningState) -> Result<MeaningStatus, String> {
     let chosen = kasten.config().ai.embeddings;
     let model = chosen.as_ref().map(|e| e.model.clone()).unwrap_or_default();
-    let status = kasten.embed_status(&model).map_err(|e| e.to_string())?;
+    let status = covered(kasten, &model)?;
     Ok(MeaningStatus {
         provider: chosen.as_ref().map(|e| e.provider.clone()),
         model: chosen.map(|e| e.model),

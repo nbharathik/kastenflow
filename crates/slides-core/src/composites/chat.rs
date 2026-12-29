@@ -45,6 +45,26 @@ struct Look {
     code: bool,
     full_width: bool,
     on_right: bool,
+    /// The smallest its label is set, in points.
+    least_label: f64,
+}
+
+/// The same message in a calm theme: no bubble shouts. The person's words are on the faintest ground
+/// of the accent, and what a tool says is set apart by the code font alone.
+fn calm(look: Look) -> Look {
+    let fill = match look.fill {
+        Some(("accent1", _)) => Some(("accent1", 0.12)),
+        Some(("accent4", _)) => Some(("bg2", 1.0)),
+        other => other,
+    };
+    Look {
+        fill,
+        outline: look.outline.map(|_| "text2"),
+        ink: "text1",
+        label_ink: "text2",
+        least_label: 12.0,
+        ..look
+    }
 }
 
 fn look(role: &ChatRole) -> Look {
@@ -57,6 +77,7 @@ fn look(role: &ChatRole) -> Look {
         code: false,
         full_width: false,
         on_right: false,
+        least_label: 9.0,
     };
     match role {
         ChatRole::System => Look {
@@ -104,8 +125,8 @@ fn said(role: &ChatRole, text: &str) -> String {
 }
 
 /// The size of the role label: smaller than the words, in half points.
-fn label_size(size: f64) -> f64 {
-    ((size * 0.72 * 2.0).round() / 2.0).max(9.0)
+fn label_size(size: f64, least: f64) -> f64 {
+    ((size * 0.72 * 2.0).round() / 2.0).max(least)
 }
 
 /// One message: what it says, how it looks, and how wide its bubble is.
@@ -124,7 +145,8 @@ impl Bubble {
             Face::Sans
         };
         let lines = line_count(&self.text, self.w - 2.0 * PAD_X, size, face, false);
-        let label = points_to_units(label_size(size) * LABEL_LINE + LABEL_GAP);
+        let label =
+            points_to_units(label_size(size, self.look.least_label) * LABEL_LINE + LABEL_GAP);
         2.0 * PAD_Y + label + lines as f64 * points_to_units(size * LINE)
     }
 }
@@ -150,7 +172,10 @@ pub fn expand(cx: &Ctx, element: &ChatEl) -> Vec<Element> {
         .messages
         .iter()
         .map(|m| {
-            let look = look(&m.role);
+            let mut look = look(&m.role);
+            if cx.theme.is_calm() {
+                look = calm(look);
+            }
             let w = if look.full_width {
                 rect.w
             } else {
@@ -195,7 +220,7 @@ pub fn expand(cx: &Ctx, element: &ChatEl) -> Vec<Element> {
             ("body", "body")
         };
         let label = para(vec![
-            run(look.label, label_size(size)).color(look.label_ink),
+            run(look.label, label_size(size, look.least_label)).color(look.label_ink),
         ])
         .style("caption")
         .spacing(LABEL_LINE)

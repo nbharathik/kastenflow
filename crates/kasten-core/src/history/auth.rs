@@ -8,12 +8,27 @@ use std::fmt;
 
 use git2::{Cred, CredentialType};
 
+/// What git says where it refused the saved token once.
+pub(super) const REFUSED_TOKEN: &str =
+    "the server refused the saved token; sign in again or paste a new one";
+/// What it says where a token was asked for and none is there.
+pub(super) const NO_TOKEN: &str =
+    "no token is saved for this remote; sign in again or paste a new one";
+
 /// Network configuration is loaded independently of a vault. Included
-/// files are refused because an include can lead back into shared content.
+/// files are refused because an include can lead back into shared content:
+/// where a computer's settings have one, none of them is used. A token and
+/// an SSH key need none, so they go on working; only git's credential helper
+/// is not asked.
 pub(super) fn machine_config() -> Result<git2::Config, git2::Error> {
-    let config = git2::Config::open_default()?;
-    trusted_config(&config)?;
-    Ok(config)
+    settings_or_none(git2::Config::open_default())
+}
+
+fn settings_or_none(found: Result<git2::Config, git2::Error>) -> Result<git2::Config, git2::Error> {
+    match found {
+        Ok(config) if trusted_config(&config).is_ok() => Ok(config),
+        _ => git2::Config::new(),
+    }
 }
 
 fn trusted_config(config: &git2::Config) -> Result<(), git2::Error> {
@@ -123,15 +138,11 @@ pub(super) fn credentials(
     }
     match choose(url, allowed, token) {
         SignIn::SshAgent => Cred::ssh_key_from_agent(username.unwrap_or("git")),
-        SignIn::Token if attempt > 1 => Err(git2::Error::from_str(
-            "the server refused the saved token; sign in again or paste a new one",
-        )),
+        SignIn::Token if attempt > 1 => Err(git2::Error::from_str(REFUSED_TOKEN)),
         SignIn::Token => {
             // `choose` picks a token only when there is one.
             let Some(token) = token else {
-                return Err(git2::Error::from_str(
-                    "no token is saved for this remote; sign in again or paste a new one",
-                ));
+                return Err(git2::Error::from_str(NO_TOKEN));
             };
             Cred::userpass_plaintext(&token.username, &token.secret)
         }
@@ -182,6 +193,7 @@ pub fn redacted(err: crate::Error, token: Option<&GitToken>) -> crate::Error {
     use crate::Error;
     match err {
         Error::Git(why) => Error::Git(redact(&why, token)),
+        Error::Backup(why) => Error::Backup(redact(&why, token)),
         Error::Invalid(why) => Error::Invalid(redact(&why, token)),
         other => Error::Git(redact(&other.to_string(), token)),
     }
@@ -342,7 +354,14 @@ mod tests {
             .add_file(&file, git2::ConfigLevel::Global, false)
             .unwrap();
         assert!(trusted_config(&config).is_err());
-        drop(config);
+        // Nothing of them is used then, and a token still works without them.
+        let none = settings_or_none(Ok(config)).unwrap();
+        assert!(none.get_string("credential.helper").is_err());
+        let github = token("https://github.com");
+        let url = "https://github.com/a/notes.git";
+        let https = CredentialType::USER_PASS_PLAINTEXT;
+        assert!(credentials(&none, url, None, https, Some(&github), 1).is_ok());
+        drop(none);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -382,5 +401,10 @@ mod tests {
         );
         let invalid = redacted(crate::Error::Invalid("not https://u:pw@h/x".into()), None);
         assert_eq!(invalid.to_string(), "not https://(hidden)@h/x");
+        let sentence = redacted(
+            crate::Error::Backup("GitHub said gho_s3cretValue".into()),
+            Some(&token),
+        );
+        assert_eq!(sentence.to_string(), "GitHub said (token)");
     }
 }

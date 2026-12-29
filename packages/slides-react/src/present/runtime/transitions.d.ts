@@ -1,4 +1,4 @@
-/** The kinds of transition this file plays; reveal.js plays the others. */
+/** The kinds of transition this file plays: all but a morph, which reveal.js pairs and morph.js plays. */
 export const KINDS: readonly string[];
 
 export interface Frames {
@@ -22,7 +22,7 @@ export interface TransitionSpec {
 /** Plays a transition between two slides once; answers the animations started. */
 export function playTransition(entering: Element | null, leaving: Element | null, spec: TransitionSpec): Animation[];
 
-/** What a section says about how it arrives; null for a kind reveal.js plays. */
+/** What a section says about how it arrives; null for a plain cut. */
 export function specOf(section: Element): { kind: string; direction: string | null; seconds: number } | null;
 
 /** The listener of reveal.js's "slidechanged". */

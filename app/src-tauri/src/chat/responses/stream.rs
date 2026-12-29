@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use super::call_item;
 use crate::chat::chatgpt::words;
 use crate::chat::errors::StreamError;
-use crate::chat::model::{Reply, Stop, ToolCall};
+use crate::chat::model::{Reply, Stop, ToolCall, Used};
 use crate::chat::sse::SseEvent;
 
 #[derive(Debug)]
@@ -48,13 +48,32 @@ pub struct Stream {
     call_done: bool,
     /// What the last error event meant.
     error: Option<StreamError>,
+    /// What the request took, from the event that ends it.
+    used: Option<Used>,
 }
 
 fn string(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or_default().to_owned()
 }
 
+/// Token counts as the Responses API reports them.
+fn usage(said: &Value) -> Option<Used> {
+    Some(Used {
+        input: said["input_tokens"].as_u64()?,
+        output: said["output_tokens"].as_u64().unwrap_or(0),
+        cached: said["input_tokens_details"]["cached_tokens"]
+            .as_u64()
+            .unwrap_or(0),
+        requests: 1,
+    })
+}
+
 impl Stream {
+    /// What the request took, if the server said.
+    pub fn used(&self) -> Option<Used> {
+        self.used
+    }
+
     /// Reads one event; returns the text it adds, if any.
     pub fn event(&mut self, event: &SseEvent) -> Result<Option<String>, String> {
         let Ok(data) = serde_json::from_str::<Value>(&event.data) else {
@@ -90,8 +109,12 @@ impl Stream {
                 }
             }
             "response.output_item.done" => return Ok(self.done(index, &data["item"])),
-            "response.completed" => return Ok(self.finish(Ended::Completed, &data["response"])),
+            "response.completed" => {
+                self.used = usage(&data["response"]["usage"]);
+                return Ok(self.finish(Ended::Completed, &data["response"]));
+            }
             "response.incomplete" => {
+                self.used = usage(&data["response"]["usage"]);
                 let reason = data["response"]["incomplete_details"]["reason"].as_str();
                 let ended = if reason == Some("content_filter") {
                     Ended::Refusal

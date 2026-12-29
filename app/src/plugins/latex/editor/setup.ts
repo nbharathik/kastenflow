@@ -13,6 +13,7 @@ import { Compartment, EditorState, type Extension, Prec } from "@codemirror/stat
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 
 import { codemirrorTheme } from "../../../ui/codemirror-theme";
+import { reviewOf, withoutAnswer } from "../inline/review";
 import { extensions } from "./extensions";
 import { foldByHeading } from "./fold";
 import { texHighlight } from "./highlight";
@@ -75,7 +76,14 @@ export function createState(doc: string, hooks: () => EditorHooks, label: string
       keymap.of([...searchKeymap, ...foldKeymap, ...historyKeymap, ...defaultKeymap]),
       EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) hooks().change(update.state.doc.toString());
+        // An answer of the assistant is the person's text once it is kept (inline/review.ts).
+        const answering = reviewOf(update.startState) !== null || reviewOf(update.state) !== null;
+        if (!answering) {
+          if (update.docChanged) hooks().change(update.state.doc.toString());
+          return;
+        }
+        const now = withoutAnswer(update.state);
+        if (now !== withoutAnswer(update.startState)) hooks().change(now);
       }),
       currentTheme(),
       ...extensions,

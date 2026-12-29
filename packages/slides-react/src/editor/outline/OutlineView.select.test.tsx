@@ -122,12 +122,14 @@ describe("Ctrl+A in the outline", () => {
     expect(window.getSelection()?.rangeCount).toBe(0);
   });
 
-  it("with nothing selected, Escape leaves the field for the outline, so a drag can begin anywhere; then it is not taken", async () => {
-    await setup({ slides: 2 });
+  it("with nothing selected, Escape leaves the field for the outline, so a drag can begin anywhere; the next goes back to the slide", async () => {
+    const { ui } = await setup({ slides: 2 });
     title(1).focus();
     expect(fireEvent.keyDown(title(1), { key: "Escape" })).toBe(false);
     expect(document.activeElement).toBe(region());
-    expect(fireEvent.keyDown(region(), { key: "Escape" })).toBe(true);
+    act(() => ui.setView("outline"));
+    expect(fireEvent.keyDown(region(), { key: "Escape" })).toBe(false);
+    expect(ui.state.view).toBe("edit");
   });
 });
 

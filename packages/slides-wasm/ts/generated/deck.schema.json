@@ -123,6 +123,13 @@
             "string",
             "null"
           ]
+        },
+        "parts": {
+          "description": "How the parts of a slide (charts, tables, cards, a conversation) are drawn: `calm` is one\naccent and greys, thin lines and few of them, on the theme's own type. Absent in a theme from\nbefore there was a choice, whose parts keep the look they had.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -273,6 +280,57 @@
             "null"
           ],
           "format": "double"
+        },
+        "weight": {
+          "description": "How heavy bold words of this style are, 100 to 900 (600 is semibold); 700 when absent. It\nsays something only of a style that is `bold`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "tracking": {
+          "description": "Extra space between letters as a share of the type size: -0.01 sets a large title a little tighter.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "levels": {
+          "description": "The sizes, in points, of the levels below the first; a level past the end takes the last. Every\nlevel is as large as the first when there are none.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "minSize": {
+          "description": "The smallest size, in points, that \"shrink text on overflow\" sets words of this style to. It\ngoes there a step at a time. Half the size when absent.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "bulletSize": {
+          "description": "The size of a bullet as a share of the words', for a paragraph that names none. Numbers keep the words' size.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "bulletColor": {
+          "description": "The colour of a list's markers, for a paragraph that names none: a token or `#rrggbb`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tabular": {
+          "description": "Figures of one width, so numbers under each other line up.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1275,12 +1333,62 @@
             "null"
           ]
         },
+        "form": {
+          "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "diagram": {
           "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "table": {
+          "description": "For the numbers of a chart: which table of the page it is, from 0. The first when absent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "tag": {
+          "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "view": {
+          "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "columns": {
+          "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "description": "For some blocks of a page: which block of the page the first of them was, from 0, so that of two that say the same the nearest is taken.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "part": {
+          "description": "For some blocks of a page: they are a part of a list or of a paragraph, so what stands beside them there is not theirs.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1310,6 +1418,16 @@
           "description": "A link to the page, as words or as a card.",
           "type": "string",
           "const": "link"
+        },
+        {
+          "description": "Some blocks of the page (a paragraph, a list, a table, a formula), made into elements. `markdown` is what they said, which is how they are found again.",
+          "type": "string",
+          "const": "block"
+        },
+        {
+          "description": "The numbers of a chart, taken from a table of the page or, with `tag`, from the pages that carry a tag. `columns` says which.",
+          "type": "string",
+          "const": "table"
         }
       ]
     },
@@ -1822,6 +1940,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -1979,6 +2104,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -2010,6 +2142,14 @@
         "shape": {
           "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
           "type": "string"
+        },
+        "adjust": {
+          "description": "The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a\n`blockArc`. The preset's own when absent; a corner's radius is the style's.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          }
         },
         "text": {
           "anyOf": [
@@ -2132,6 +2272,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -2300,6 +2447,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -2510,6 +2664,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -2665,6 +2826,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -2843,6 +3011,24 @@
         "lastRow": {
           "description": "The last row is set apart, as a total row is.",
           "type": "boolean"
+        },
+        "highlightColumn": {
+          "description": "The one column, counted from 0, whose words are set in the accent: the figures the slide is about.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "highlightRow": {
+          "description": "The one row, counted from 0 with the header, that is set in the accent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
@@ -2947,6 +3133,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -3117,6 +3310,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -3272,6 +3472,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -3454,6 +3661,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -3643,6 +3857,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -3798,6 +4019,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -3979,6 +4207,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -4154,6 +4389,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -4305,6 +4547,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -4483,6 +4732,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -4715,6 +4971,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -4923,6 +5186,15 @@
               "type": "null"
             }
           ]
+        },
+        "highlight": {
+          "description": "What to look at, counted from 0: the series or, in a chart of one series, the column or slice.\nIt takes the accent and the others turn grey, in a theme that draws its parts calm.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
         }
       }
     },
@@ -5133,6 +5405,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -5316,6 +5595,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -5469,6 +5755,13 @@
             "null"
           ]
         },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "locked": {
           "type": "boolean"
         },
@@ -5611,6 +5904,13 @@
         },
         "alt": {
           "description": "What a person who cannot see the element is told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.",
           "type": [
             "string",
             "null"
@@ -5827,6 +6127,28 @@
           "anyOf": [
             {
               "$ref": "#/$defs/SlideAccess"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "description": "Where the slide was taken from, when it came from another deck. A copy of the slide keeps it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "talk": {
+          "description": "The page this slide was written in, for a slide made from a talk.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageTalk"
             },
             {
               "type": "null"
@@ -6094,6 +6416,81 @@
         }
       }
     },
+    "SlideOrigin": {
+      "description": "The slide of another deck this one was made from.",
+      "type": "object",
+      "properties": {
+        "deck": {
+          "description": "What the host called that deck when the slide was taken: a vault path in KastenFlow.",
+          "type": "string"
+        },
+        "deckId": {
+          "description": "The id inside that deck, which stays when its file is moved or renamed.",
+          "type": "string"
+        },
+        "slide": {
+          "description": "The id of the slide there.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The title of that deck when the slide was taken.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deckId",
+        "slide"
+      ]
+    },
+    "PageTalk": {
+      "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "description": "The page, as the host names pages.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The host's stable name for the page, so a moved page is found again.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "section": {
+          "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+          "type": "string",
+          "default": ""
+        },
+        "nth": {
+          "description": "Which of the headings that read so it is, from 1.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 0
+        },
+        "part": {
+          "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 0
+        },
+        "hash": {
+          "description": "A fingerprint of what the page said when the slide was made.",
+          "type": "string"
+        },
+        "made": {
+          "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "hash",
+        "made"
+      ]
+    },
     "Section": {
       "description": "A named stretch of the deck, from one slide to the next section.",
       "type": "object",
@@ -6197,6 +6594,24 @@
           "items": {
             "$ref": "#/$defs/DeckFont"
           }
+        },
+        "language": {
+          "description": "The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "talkDay": {
+          "description": "The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TalkDay"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -6327,6 +6742,94 @@
       "required": [
         "family",
         "src"
+      ]
+    },
+    "TalkDay": {
+      "description": "The day the deck is given as a talk.",
+      "type": "object",
+      "properties": {
+        "day": {
+          "description": "`YYYY-MM-DD`, as the calendar of the place says.",
+          "type": "string"
+        },
+        "time": {
+          "description": "When it starts, `HH:MM` on 24 hours.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minutes": {
+          "description": "How many minutes there are for it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "place": {
+          "description": "Where it is given: a room, a town, a link.",
+          "type": "string"
+        },
+        "audience": {
+          "description": "Whom it is given to.",
+          "type": "string"
+        },
+        "first": {
+          "description": "For a talk that is given again: the id of the deck it was given from first. The decks that name one id are one talk.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "handIn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HandIn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "day"
+      ]
+    },
+    "HandIn": {
+      "description": "A file of the deck that somebody asked for, and what became of it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The name asked for, with its ending: `.pdf` or `.pptx`.",
+          "type": "string"
+        },
+        "by": {
+          "description": "The last day to hand it in, `YYYY-MM-DD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "description": "When the file was made, as an ISO time in UTC; absent until it was.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mark": {
+          "description": "What the deck was when the file was made, to tell later whether it changed. The host's own words.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file"
       ]
     },
     "ArchivedSlide": {

@@ -3,8 +3,10 @@
 // whole or not at all, with the same checks and messages.
 
 import type { BoardChange, BoardEnd, BoardSide } from "../../../lib/vault/types";
+import { stacked } from "../../boards/canvas/model/stacking";
 import { addDrawing, addShape, forgetDrawn, reshape, styleLine } from "./board-drawing";
 import { forget, restore, setCardSize, setCollapsed, setLocked, setSource } from "./board-extras";
+import { swap } from "./board-notes";
 import { group, newNodeId, type Canvas } from "./memory-extras";
 
 /** Numbers beyond any real board. */
@@ -210,8 +212,19 @@ function applyOne(canvas: Canvas, change: BoardChange): string | null {
       for (const id of change.ids) setLocked(canvas, id, change.locked);
       return null;
     case "restore":
-      restore(canvas, change.nodes, change.edges);
+      restore(canvas, change.nodes, change.edges, change.order);
       return null;
+    case "swap":
+      swap(canvas, change.nodes);
+      return null;
+    case "note":
+    case "unnote":
+      throw new Error("Only a board in its vault can make notes");
+    case "stack": {
+      for (const id of change.ids) if (!node(id)) throw noNode(id);
+      canvas.nodes = stacked(canvas.nodes as (Item & { id: string })[], change.ids, change.to, (n) => n.type === "group");
+      return null;
+    }
     case "unlink": {
       const gone = new Set(change.ids);
       canvas.edges = canvas.edges.filter((e) => !gone.has(String(e.id)));

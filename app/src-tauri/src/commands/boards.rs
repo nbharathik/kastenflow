@@ -1,6 +1,6 @@
 //! Whiteboards: listing, reading and the edits the app and brainstorms make.
 
-use kasten_core::board::{Added, BoardChange, BoardView, Layout};
+use kasten_core::board::{Added, BoardChange, BoardMoved, BoardTemplate, BoardView, Layout};
 use kasten_core::{BoardApplied, BoardInfo, Instant};
 use tauri::State;
 
@@ -23,6 +23,64 @@ pub fn create_board(
     project: Option<String>,
 ) -> Result<String, String> {
     state.run(|k| k.create_board(&HUMAN, &title, project.as_deref(), Instant::now()))
+}
+
+#[tauri::command(async)]
+pub fn rename_board(
+    state: State<'_, OpenVault>,
+    path: String,
+    title: String,
+) -> Result<BoardMoved, String> {
+    state.run(|k| k.rename_board(&HUMAN, &path, &title, Instant::now()))
+}
+
+/// Moves a board into `project`, or into the library without one.
+#[tauri::command(async)]
+pub fn move_board(
+    state: State<'_, OpenVault>,
+    path: String,
+    project: Option<String>,
+) -> Result<BoardMoved, String> {
+    state.run(|k| k.move_board(&HUMAN, &path, project.as_deref(), Instant::now()))
+}
+
+/// The templates a new board can start from.
+#[tauri::command(async)]
+pub fn board_templates(state: State<'_, OpenVault>) -> Result<Vec<BoardTemplate>, String> {
+    state.run(|k| k.board_templates())
+}
+
+#[tauri::command(async)]
+pub fn create_board_from(
+    state: State<'_, OpenVault>,
+    title: String,
+    project: Option<String>,
+    template: String,
+) -> Result<String, String> {
+    state.run(|k| {
+        k.create_board_from(
+            &HUMAN,
+            &title,
+            project.as_deref(),
+            &template,
+            Instant::now(),
+        )
+    })
+}
+
+/// Keeps a board as a template; returns the template's path.
+#[tauri::command(async)]
+pub fn save_board_template(
+    state: State<'_, OpenVault>,
+    path: String,
+    title: String,
+) -> Result<String, String> {
+    state.run(|k| k.save_board_template(&HUMAN, &path, &title, Instant::now()))
+}
+
+#[tauri::command(async)]
+pub fn duplicate_board(state: State<'_, OpenVault>, path: String) -> Result<String, String> {
+    state.run(|k| k.duplicate_board(&HUMAN, &path, Instant::now()))
 }
 
 /// `layout` is `grid` or `cluster_by_tag`; `positions` places each note instead.

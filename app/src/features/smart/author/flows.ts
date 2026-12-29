@@ -4,17 +4,20 @@
 // one plain sentence what happened.
 
 import { inTauri } from "../../../lib/api";
+import { dayFrom } from "../../../lib/dates";
 import { useShell } from "../../../lib/store";
 import { projectFolderOf } from "../../tags/model";
-import { pageFor } from "../../workspace/page/open-page";
-import { keepLayout, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
+import { flushPath, pageFor } from "../../workspace/page/open-page";
+import { keepLayout, noteLayoutBeforeSmart, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { settingValues } from "../../../lib/vault/smart-types";
+import { tauriSmartBackend } from "../backend";
 import { setSmartSide } from "../use-smart-side";
 import { type AuthorBackend, type MadeSmart, sentence, tauriAuthorBackend } from "./backend";
 import { buildExportHtml } from "./export-html";
 import { snapshotOf, wasShown } from "./snapshot";
-import { EXPORT_DONE, EXPORT_NEEDS_VIEW, NEEDS_APP } from "./words";
+import { EXPORT_DONE, EXPORT_NEEDS_VIEW, KEPT_CODE, NEEDS_APP } from "./words";
 
 const say = (text: string) => useWorkspace.getState().toast(text);
 const desktop = (backend?: AuthorBackend) => backend !== undefined || inTauri();
@@ -55,18 +58,22 @@ export async function turnIntoSmartPage(path: string, starter: string, backend?:
   }
   const author = backend ?? tauriAuthorBackend;
   const session = pageFor(path);
+  const was = session && usePageLayouts.getState().of.get(session)?.layout;
   try {
     if (session) {
+      noteLayoutBeforeSmart(session);
       keepLayout(session, { ...usePageLayouts.getState().of.get(session), layout: "smart" });
       session.editHeader("layout", "smart");
-      await session.flush();
+      await flushPath(path);
     }
-    await author.turnInto(path, starter);
+    const made = await author.turnInto(path, starter);
     setSmartSide(pageKey(path), "smart");
     await reloadLists();
+    // It was a smart page before: its code is never replaced, so what was picked is not what shows.
+    if (made?.files === 0) say(KEPT_CODE);
     return true;
   } catch (err) {
-    if (session) setLayout(session, "layout", null);
+    if (session) setLayout(session, "layout", was ?? null);
     say(`The page could not be turned into a smart page: ${sentence(err)}`);
     return false;
   }
@@ -79,8 +86,9 @@ export async function saveSmartTemplate(path: string, name: string, backend?: Au
     return false;
   }
   try {
+    await flushPath(path);
     const saved = await (backend ?? tauriAuthorBackend).saveTemplate(path, name);
-    say(`Kept as “${saved.name}”. It is under Your templates when you start a new smart page.`);
+    say(`Kept as “${saved.name}”. It is under Yours when you start a new smart page.`);
     return true;
   } catch (err) {
     say(`The template could not be saved: ${sentence(err)}`);
@@ -109,6 +117,7 @@ export async function exportSmartHtml(path: string, title: string, deps: ExportD
     return null;
   }
   try {
+    await flushPath(path);
     const listing = await author.files(path);
     const files: Record<string, string | Uint8Array> = {};
     for (const file of listing.files.filter((f) => f.allowed)) {
@@ -116,8 +125,11 @@ export async function exportSmartHtml(path: string, title: string, deps: ExportD
       files[file.path] = read.text ?? new Uint8Array(read.bytes ?? []);
     }
     const kit = Object.fromEntries(await author.kitFiles());
-    const day = (deps.today ?? (() => new Date().toISOString().slice(0, 10)))();
-    const { html, left } = buildExportHtml({ title, files, kit, snapshot: snapshotOf(key), day });
+    const day = (deps.today ?? (() => dayFrom(0)))();
+    // The copy looks as the person set it: the tag it follows, its title and colour. Without them it still shows its data.
+    const settings = await tauriSmartBackend.info(path).then((info) => settingValues(info.settings ?? []), () => ({}));
+    const snapshot = [...snapshotOf(key), { key: "settings", kind: "settings", args: null, value: settings }];
+    const { html, left } = buildExportHtml({ title, files, kit, snapshot, day });
     const client = useWorkspace.getState().client;
     const save = deps.save ?? (client ? client.saveDownload.bind(client) : null);
     if (!save) throw new Error("There is nowhere to save it.");

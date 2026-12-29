@@ -7,7 +7,6 @@ import { button, click, openEditor } from "../menus/testing.ts";
 import type { SaveOutcome } from "../host.ts";
 import { EditorSession } from "../session/session.ts";
 import { EditorUi } from "../ui-state.ts";
-import { ICONS } from "../ui/icons.ts";
 import { TitleBar } from "./TitleBar.tsx";
 
 afterEach(cleanup);
@@ -98,17 +97,20 @@ describe("the deck's name", () => {
   });
 });
 
+/** The small mark. It is no live region: read out with every change, it would talk over what the change was. */
+const mark = () => document.querySelector<HTMLElement>(".ks-save-mark:not([role])")!;
+
 describe("where saving stands", () => {
-  it("says Saved with a tick when there is nothing to save, and Unsaved changes after an edit", async () => {
+  it("says Saved when there is nothing to save, and Saving after an edit, in a mark that keeps its room", async () => {
     const { session } = await setup();
-    const status = screen.getByRole("status");
+    const status = mark();
     expect(status.textContent).toBe("Saved");
     expect(status.querySelector("svg")).toBeTruthy();
     act(() => void session.slides.add());
-    expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
-    expect(screen.getByRole("status").querySelector("svg")).toBeNull();
+    expect(mark().textContent).toBe("Saving…");
+    expect(mark().querySelector("svg")).toBeTruthy();
     await act(async () => session.flush());
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says Saving… while the host writes", async () => {
@@ -119,12 +121,12 @@ describe("where saving stands", () => {
     act(() => {
       done = session.flush();
     });
-    expect(screen.getByRole("status").textContent).toBe("Saving…");
+    expect(mark().textContent).toBe("Saving…");
     await act(async () => {
       host.release();
       await done;
     });
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says why it could not save and tries again on Retry", async () => {
@@ -137,7 +139,7 @@ describe("where saving stands", () => {
     host.mode = "ok";
     await act(async () => click(button("Retry")));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
     expect(host.saved).not.toBeNull();
   });
 
@@ -156,7 +158,7 @@ describe("where saving stands", () => {
     expect(session.deck.title).toBe("Their talk");
     expect(session.deck.slides).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
     expect(document.querySelector(".ks-titlebar")?.classList.contains("is-conflict")).toBe(false);
   });
 
@@ -173,7 +175,7 @@ describe("where saving stands", () => {
     expect(session.deck.slides).toHaveLength(2);
     expect(host.saved).toContain('"title": "Talk"');
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("still offers Keep mine after the person changes the deck again, and then keeps the latest", async () => {
@@ -189,7 +191,7 @@ describe("where saving stands", () => {
     expect(host.asked.at(-1)?.overwrite).toBe(true);
     expect(session.deck.slides).toHaveLength(3);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says where the host kept the person's version, when it did", async () => {
@@ -225,33 +227,33 @@ describe("Back", () => {
   });
 });
 
-describe("Slideshow and the assistant", () => {
+describe("Present and the assistant", () => {
   it("presents from the current slide, or any other way from the caret's menu", async () => {
     const { ui } = await setup();
     const present = vi.fn();
     ui.actions = { present };
     await act(async () => {});
-    click(button("Slideshow"));
+    click(button("Present"));
     expect(present).toHaveBeenLastCalledWith("current");
-    click(button("Slideshow options"));
-    click(screen.getByRole("menuitem", { name: /^Present from beginning/ }));
+    click(button("Ways to present"));
+    click(screen.getByRole("menuitem", { name: /^From the beginning/ }));
     expect(present).toHaveBeenLastCalledWith("start");
-    click(button("Slideshow options"));
-    click(screen.getByRole("menuitem", { name: /^Present from current slide/ }));
+    click(button("Ways to present"));
+    click(screen.getByRole("menuitem", { name: /^From this slide/ }));
     expect(present).toHaveBeenLastCalledWith("current");
-    click(button("Slideshow options"));
-    click(screen.getByRole("menuitem", { name: /^Presenter view/ }));
+    click(button("Ways to present"));
+    click(screen.getByRole("menuitem", { name: /^With presenter view/ }));
     expect(present).toHaveBeenLastCalledWith("current", { presenter: true });
-    click(button("Slideshow options"));
-    click(screen.getByRole("menuitem", { name: /^Scroll view/ }));
-    expect(present).toHaveBeenLastCalledWith("start", { view: "scroll" });
+    click(button("Ways to present"));
+    click(screen.getByRole("menuitem", { name: /^In a window/ }));
+    expect(present).toHaveBeenLastCalledWith("current", { presenter: true, windowed: true });
     expect(present).toHaveBeenCalledTimes(5);
   });
 
   it("is off where the host cannot present", async () => {
     await setup();
-    expect((button("Slideshow") as HTMLButtonElement).disabled).toBe(true);
-    expect((button("Slideshow options") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Present") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Ways to present") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("toggle the assistant panel", async () => {
@@ -265,44 +267,28 @@ describe("Slideshow and the assistant", () => {
   });
 });
 
-describe("Full screen", () => {
-  const iconOf = (name: string) => button(name).querySelector("path")?.getAttribute("d");
-
-  it("is a button between the assistant and Slideshow", async () => {
-    await setup();
-    const names = [...document.querySelectorAll<HTMLElement>(".ks-titlebar button")].map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
-    const at = names.indexOf("Full screen");
-    expect(at).toBeGreaterThan(0);
-    expect(names[at - 1]).toBe("Assistant");
-    expect(names[at + 1]).toBe("Slideshow");
-  });
-
-  it("switches the mode, and shows it: pressed, another icon, and in words how to get out", async () => {
+describe("Export", () => {
+  it("opens the export window, which shows what each kind of file will hold", async () => {
     const { ui } = await setup();
-    expect(button("Full screen").getAttribute("aria-pressed")).toBe("false");
-    expect(button("Full screen").getAttribute("data-tip")).toBe("Full screen (Ctrl+Alt+F)");
-    expect(button("Full screen").textContent).toBe("");
-    expect(iconOf("Full screen")).toBe(ICONS.maximize[0][1].d);
+    ui.actions = { exportAs: vi.fn(), print: () => {} };
+    await act(async () => {});
+    click(button("Export"));
+    expect(ui.state.dialog).toBe("export");
+  });
+});
 
-    click(button("Full screen"));
-    expect(ui.state.fullScreen).toBe(true);
+describe("Full screen", () => {
+  it("is not a button of the bar until it is on, and then says in words how to get out", async () => {
+    const { ui } = await setup();
+    expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();
+    act(() => ui.setFullScreen(true));
     const off = button("Exit full screen");
     expect(off.getAttribute("aria-pressed")).toBe("true");
     expect(off.getAttribute("data-tip")).toBe("Exit full screen (Ctrl+Alt+F)");
     expect(off.textContent).toBe("Exit full screen");
-    expect(iconOf("Exit full screen")).toBe(ICONS.minimize[0][1].d);
-
     click(off);
     expect(ui.state.fullScreen).toBe(false);
-    expect(button("Full screen").getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("follows the mode when it is switched from elsewhere (a key, the menu, Esc)", async () => {
-    const { ui } = await setup();
-    act(() => ui.setFullScreen(true));
-    expect(button("Exit full screen").getAttribute("aria-pressed")).toBe("true");
-    act(() => ui.setFullScreen(false));
-    expect(button("Full screen").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();
   });
 
   it("is left before Back closes the deck", async () => {

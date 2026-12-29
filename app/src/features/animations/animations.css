@@ -1,0 +1,89 @@
+/* The bar, the panel and the dialogs about animations. The living picture has its own style in the package. */
+
+.kasten-animation-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-card);
+}
+
+.kasten-animation-panel {
+  --modal-drop: 5vh;
+  width: min(100%, 1080px);
+  max-height: 88vh;
+}
+.kasten-animation-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px 0 20px;
+}
+.kasten-animation-panel-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-16);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-animation-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  gap: 20px;
+  min-height: 0;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+}
+.kasten-animation-panel-body[data-code] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.kasten-animation-panel-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  font-size: var(--text-13);
+}
+.kasten-animation-panel-side label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kasten-animation-panel-side textarea.ui-field {
+  height: auto;
+  padding-block: 6px;
+  resize: vertical;
+}
+.kasten-animation-panel-side .kasten-author-editor {
+  height: min(56vh, 520px);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.kasten-animation-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: var(--text-13);
+}
+.kasten-animation-remarks code {
+  display: block;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .kasten-animation-panel-body,
+  .kasten-animation-panel-body[data-code] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

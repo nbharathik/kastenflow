@@ -22,11 +22,18 @@
   }
 
   kit.defineComponent("gallery", {
-    view(data, opts) {
+    view(data, opts, api) {
       const list = (Array.isArray(data) ? data : []).filter((x) => x && typeof x === "object");
       if (!list.length) return kit.emptyView(opts.empty || "No pictures yet.");
       const style = opts.columns ? { "--kit-cols": String(opts.columns) } : null;
-      return h("ul.kit-grid", { role: "list", "aria-label": opts.label || "Gallery", style }, list.map((x, i) => figure(x, i, opts)));
+      const shown = opts.limit && !api._all ? list.slice(0, opts.limit) : list;
+      return [
+        h("ul.kit-grid", { role: "list", "aria-label": opts.label || "Gallery", style }, shown.map((x, i) => figure(x, i, opts))),
+        kit.moreView(shown.length, list.length, () => {
+          api._all = true;
+          api.redraw();
+        }),
+      ];
     },
     after(el, opts, api) {
       if (api._roving) api._roving.refresh();

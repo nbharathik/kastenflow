@@ -4,26 +4,30 @@
 // cannot show. Then what the format will change in the deck, listed from the deck. Nothing is changed and nothing is fetched, unless the
 // person asks for the web addresses to be looked at.
 
+import { ruleWords } from "../lint/rule-names.ts";
 import type { Deck, Issue } from "@kasten-slides/wasm";
 
+import { hasAnimations, isAnimationPath } from "../../animation/use.ts";
+import { type ExportJob, eachOf } from "../../export/job.ts";
 import { lintOf } from "../lint/service.ts";
 import type { SlidesHost } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
 import { reductionsFor } from "./reductions.ts";
 import { type PictureUse, isRemote, pagesOf, picturesOf, webOf } from "./scan.ts";
+import { accessIssues } from "./access-issues.ts";
 import type { PreflightFormat, PreflightIssue, PreflightOptions, PreflightReport } from "./types.ts";
 
 /** The lint rules a check before leaving is about. What is merely untidy (overlaps, small type, contrast) is the Lint dialog's. */
 const LINT_RULES = ["text-overflow", "off-slide", "font-missing", "unresolved-citation", "broken-link"];
 
-/** How many pictures are asked of the host at once. */
+/** How many web addresses are asked at once. */
 const AT_ONCE = 8;
 
 /** The name of a path in the host's store, for a sentence. */
 const nameOf = (path: string): string => path.split(/[\\/]/).pop() || path;
 
 /** Whether the host holds a picture: true or false when it can tell, undefined when it cannot (it gives an address for any path). */
-async function holds(host: SlidesHost, path: string): Promise<boolean | undefined> {
+export async function holds(host: SlidesHost, path: string): Promise<boolean | undefined> {
   if (host.readImage) {
     try {
       return (await host.readImage(path)) !== undefined;
@@ -61,22 +65,27 @@ function fromLint(issue: Issue, n: number): PreflightIssue | null {
 }
 
 /** Pictures and stills the host no longer holds. */
-async function missingPictures(host: SlidesHost, uses: readonly PictureUse[]): Promise<PreflightIssue[]> {
+async function missingPictures(host: SlidesHost, uses: readonly PictureUse[], { format, job }: { format: PreflightFormat; job?: ExportJob | undefined }): Promise<PreflightIssue[]> {
+  const result = format === "present" ? "the slide" : "the file";
   const local = uses.filter((use) => !isRemote(use.path));
-  const paths = [...new Set(local.map((use) => use.path))];
-  const answers = new Map(await inBatches(paths, async (path) => [path, await holds(host, path)] as const));
+  const gone = new Set<string>();
+  await eachOf([...new Set(local.map((use) => use.path))], "Checking the pictures", async (path) => {
+    if ((await holds(host, path)) === false) gone.add(path);
+  }, job);
   const issues: PreflightIssue[] = [];
   for (const use of local) {
-    if (answers.get(use.path) !== false) continue;
-    const where = use.slide === null ? "The theme's picture" : use.poster ? "The still" : "The picture";
+    if (!gone.has(use.path)) continue;
+    const where = use.slide === null ? "The theme's picture" : use.poster ? "The still" : isAnimationPath(use.path) ? "The animation" : "The picture";
     issues.push({
       id: `missing-image|${use.slide ?? ""}|${use.element ?? ""}|${use.path}`,
       severity: "error",
       rule: "missing-image",
       slide: use.slide,
       element: use.element,
-      message: `${where} “${nameOf(use.path)}” is not in the host's pictures any more.`,
-      hint: use.poster ? "Choose another still, or take the poster off: the file would show a panel with the address instead." : "Put the picture back, choose another, or delete the box: the file would show a grey box.",
+      file: use.path,
+      message: `${where} “${nameOf(use.path)}” is not there any more.`,
+      hint: use.poster ? `Choose another still, or take the poster off: ${result} would show a panel with the address instead.` : `Put the picture back, choose another, or delete the box: ${result} would show a grey box.`,
+      ...(use.poster ? { about: "still" as const } : {}),
     });
   }
   return issues;
@@ -112,6 +121,7 @@ async function missingPages(host: SlidesHost, deck: Deck, unchecked: string[]): 
       element: use.element,
       message: use.how === "link" ? `This link goes to “${nameOf(use.path)}”, which is not in your notes any more.` : `This was made from “${nameOf(use.path)}”, which is not in your notes any more; it keeps what the page said.`,
       hint: use.how === "link" ? "Choose another page, or take the link off." : "It cannot be updated from the page. Break the link to stop being asked.",
+      ...(use.how === "link" ? { about: "link" as const } : {}),
     });
   }
   return issues;
@@ -182,13 +192,22 @@ export async function runPreflight(session: EditorSession, host: SlidesHost, for
         if (mine) found.push(mine);
       });
     }
-    for (const skipped of snapshot.skipped) if (rules.has(skipped.rule)) unchecked.push(`${skipped.rule}: ${skipped.reason}`);
+    for (const skipped of snapshot.skipped) if (rules.has(skipped.rule)) unchecked.push(`${ruleWords(skipped.rule).replace(/^./, (first) => first.toUpperCase())}: ${skipped.reason}`);
   }
 
-  found.push(...(await missingPictures(host, picturesOf(deck))));
+  found.push(...(await missingPictures(host, picturesOf(deck), { format, job: options.job })));
+  // Its own part is loaded with the first deck that has any. An export keeps their pictures, so only a talk asks more of them.
+  if (format === "present" && hasAnimations(deck.slides)) {
+    const { animationIssues } = await import("./animations.ts");
+    const gone = new Set(found.flatMap((issue) => (issue.rule === "missing-image" && issue.file ? [issue.file] : [])));
+    found.push(...(await animationIssues(host, deck, { whole: options.animations === true, gone })));
+  }
   found.push(...(await missingPages(host, deck, unchecked)));
   found.push(...needPosters(deck, format));
   found.push(...(await unreachable(deck, options, unchecked)));
+
+  // Before a talk, what a person who cannot see the slides well would miss: one line for each kind, so that a long deck is not a long list.
+  if (format === "present" && options.lint !== false) found.push(...accessIssues(deck, lintOf(session).getSnapshot().issues));
 
   // In the order of the deck: a slide's problems together, the theme's last.
   const place = new Map(deck.slides.map((slide, i) => [slide.id, i]));

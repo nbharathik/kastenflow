@@ -14,7 +14,7 @@ const CURVE_STEPS = 16;
 
 /** The points a line or connector is drawn through, in slide units: its route in the box, mirrored by the flips (the box is turned later, by the hit test). */
 function pathOf(element: Extract<Element, { type: "line" | "connector" }>, box: { x: number; y: number; w: number; h: number }): Point[] {
-  const route = routePath(element.route, box.w, box.h);
+  const route = routePath(element.route, box.w, box.h, element.type === "connector" ? { from: element.from?.side, to: element.to?.side } : undefined);
   const place = ([x, y]: Pt): Point => ({ x: box.x + (element.flipH ? box.w - x : x), y: box.y + (element.flipV ? box.h - y : y) });
   const points: Point[] = [place(route.start)];
   let from = route.start;

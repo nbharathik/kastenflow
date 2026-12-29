@@ -36,7 +36,7 @@ export function DiagramEmbedView({ path }: { path: string }) {
     if (installed && info && info.preview !== "fresh" && !info.problem) useDiagramHost.getState().redraw(path);
   }, [installed, info, path]);
 
-  const tell = (err: unknown) => useWorkspace.getState().toast(message(err));
+  const tell = (err: unknown) => useWorkspace.getState().toast(message(err), "failed");
   const said = (what: string) => (where: string) => useWorkspace.getState().toast(`${what} ${where}`);
   const waiting = installed && info && info.preview !== "fresh" && !info.problem;
 
@@ -55,7 +55,7 @@ export function DiagramEmbedView({ path }: { path: string }) {
       />
       <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 opacity-0 shadow-card transition-opacity focus-within:opacity-100 group-hover/diagram:opacity-100 motion-reduce:transition-none">
         {!off && <IconButton icon="edit" size="sm" label={`Edit ${title}`} onClick={() => editDiagram(path)} />}
-        {!off && <IconButton icon="open" size="sm" label={`Open ${title} in a tab`} onClick={() => useWorkspace.getState().openPath(path, "tab")} />}
+        {!off && <IconButton icon="external" size="sm" label={`Open ${title} in a tab`} onClick={() => useWorkspace.getState().openPath(path, "tab")} />}
         <Menu
           label={`Export or copy ${title}`}
           buttonClass="ui-icon-btn is-sm"

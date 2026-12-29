@@ -1,57 +1,56 @@
-// "Insert in page" for a highlight, in its popover: the quotation goes into the
-// page open beside the PDF (the one in front when several are open), with its
-// source, page, citation and a link back to this highlight. With no page open,
-// a page for notes on the paper is made beside the PDF.
+// "Insert in page" for a highlight, in its popup: the quotation goes into the
+// page open beside it (with several open, the one picked from a menu), with
+// its source, page or address, citation and a link back to this highlight.
+// With no page open, a page for notes on the source is made beside it.
 
-import "./compare.css";
+import { useRef, useState } from "react";
 
-import { useState } from "react";
-
-import type { Highlight } from "../../../lib/vault/source-types";
 import type { NoteMeta } from "../../../lib/vault/types";
-import { addQuotation, openPages, paperOf, quoteInNewPage } from "./insert-highlight";
+import { PointMenu } from "../../../shell/PointMenu";
+import { IconButton } from "../../../ui/Button";
+import { titleOf } from "../../workspace/names";
+import { addQuotation, openPages, quotationOf, quoteInNewPage, type Quote } from "./insert-highlight";
 
 interface Props {
-  source: string;
-  highlight: Highlight;
+  quote: Quote;
   /** Called once the quotation is in a page. */
   onDone(): void;
 }
 
-export function InsertHighlight({ source, highlight, onDone }: Props) {
-  const [choices, setChoices] = useState<NoteMeta[] | null>(null);
+export function InsertHighlight({ quote, onDone }: Props) {
+  const [choices, setChoices] = useState<{ pages: NoteMeta[]; x: number; y: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
 
   const put = async (path: string | null) => {
     setBusy(true);
     try {
-      const paper = await paperOf(source);
-      const done = path ? await addQuotation(path, paper, highlight) : await quoteInNewPage(paper, highlight);
-      if (done) onDone();
+      const quotation = await quotationOf(quote);
+      if (path ? await addQuotation(path, quotation) : await quoteInNewPage(quotation)) onDone();
     } finally {
       setBusy(false);
     }
   };
 
   const start = () => {
-    const pages = openPages();
-    if (pages.length > 1) setChoices(pages);
-    else void put(pages[0]?.path ?? null);
+    const pages = openPages(quote);
+    if (pages.length < 2) return void put(pages[0]?.path ?? null);
+    const at = button.current!.getBoundingClientRect();
+    setChoices((open) => (open ? null : { pages, x: at.left, y: at.bottom + 4 }));
   };
 
   return (
     <>
-      <button type="button" disabled={busy} title="Put this passage in the page beside the PDF, with its source, page, citation and a link back" onClick={start}>
-        Insert in page
-      </button>
+      <IconButton ref={button} size="sm" icon="quote" label="Insert in page" title="Insert in page, with its source and a link back" aria-haspopup="menu" aria-expanded={choices !== null} disabled={busy} onClick={start} />
       {choices && (
-        <div role="group" aria-label="Insert in which page?" className="kasten-hl-pages">
-          {choices.map((page) => (
-            <button key={page.path} type="button" disabled={busy} onClick={() => void put(page.path)}>
-              {page.title}
-            </button>
-          ))}
-        </div>
+        <PointMenu
+          x={choices.x}
+          y={choices.y}
+          label="Insert in which page?"
+          anchor={button}
+          items={[{ heading: "Insert in" }, ...choices.pages.map((page) => ({ id: page.path, label: titleOf(page), title: titleOf(page), onSelect: () => void put(page.path) }))]}
+          onClose={() => setChoices(null)}
+        />
       )}
     </>
   );

@@ -6,23 +6,28 @@
 //! nothing, so its requests stay as they were.
 
 pub mod commands;
+mod local;
 mod resolve;
 mod table;
 mod window;
 
 use serde::{Deserialize, Serialize};
 
+pub use local::of;
 #[cfg(test)]
 pub use resolve::defaults_for;
 pub use resolve::{Applied, apply};
-pub use table::{lookup, route_of};
+#[cfg(test)]
+pub use table::lookup;
 pub use window::DEFAULT_WINDOW;
 
 /// Bumped when the table changes what some model is offered, so a stored
 /// answer from an older table can be told apart. Version 2 added the
 /// context window and whether the model reads pictures. Version 3 added the
-/// Claude 5 models' adaptive thinking, effort and longer answers.
-pub const CAPABILITIES_VERSION: u32 = 3;
+/// Claude 5 models' adaptive thinking, effort and longer answers. Version 4
+/// lets a Claude model's effort be chosen, and added the efforts above high,
+/// a local model's real size and whether a model uses tools.
+pub const CAPABILITIES_VERSION: u32 = 4;
 
 /// Which API a request goes to; the settings a model takes depend on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,6 +50,9 @@ pub enum Effort {
     Low,
     Medium,
     High,
+    /// Above high: only the newest models take it.
+    Xhigh,
+    Max,
 }
 
 impl Effort {
@@ -54,6 +62,8 @@ impl Effort {
             Effort::Low => "low",
             Effort::Medium => "medium",
             Effort::High => "high",
+            Effort::Xhigh => "xhigh",
+            Effort::Max => "max",
         }
     }
 }
@@ -106,6 +116,13 @@ pub struct ModelCapabilities {
     pub vision_known: bool,
     /// Tokens the model reads at most: the window a long chat is kept within.
     pub context_window: u32,
+    /// Whether `context_window` is the model's own size, not a usual one.
+    pub window_known: bool,
+    /// The sizes the person may set themselves: for a model on a server that
+    /// is not the provider's own, None for any other.
+    pub context_range: Option<Range<u32>>,
+    /// Whether the model uses tools; None when that is not known.
+    pub tools: Option<bool>,
 }
 
 /// What the person set for a thread (the Advanced popover). Each is
@@ -121,6 +138,10 @@ pub struct GenerationSettings {
     /// server): the person's choice to try. Models known to read pictures
     /// need no setting, and models known not to are never sent any.
     pub allow_images: Option<bool>,
+    /// Tokens a local model reads at once, set by the person: comes before
+    /// what its server says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context_tokens: Option<u32>,
 }
 
 impl GenerationSettings {

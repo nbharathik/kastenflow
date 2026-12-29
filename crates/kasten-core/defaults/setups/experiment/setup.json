@@ -1,0 +1,7 @@
+{
+  "icon": "🧪",
+  "name": "Experiment",
+  "summary": "A protocol, a log of the runs, a page for the results, and an experiment tag.",
+  "home": "pages/protocol.md",
+  "props": {"status": "Active"}
+}

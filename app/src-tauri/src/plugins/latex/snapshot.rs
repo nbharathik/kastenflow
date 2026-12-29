@@ -13,7 +13,9 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-use kasten_core::latex::{MAX_SOURCE_BYTES, is_source_path};
+use kasten_core::latex::{
+    MACROS_FILE, MACROS_NAME, MAX_MACROS_BYTES, MAX_SOURCE_BYTES, is_source_path,
+};
 use serde::Deserialize;
 
 use super::mirror::{
@@ -155,29 +157,43 @@ pub fn sync(
     let sources = scan(src, &mut stats)?;
     make_tree(places)?;
 
-    let bib = vault_bib.and_then(|path| {
+    // The vault's bibliography stands in for the folder's own `references.bib`; the maths commands are laid beside a document that has no
+    // file of that name.
+    let macros = places.root.join(MACROS_FILE);
+    let own_macros =
+        overlay.contains_key(MACROS_NAME) || sources.iter().any(|e| e.rel == MACROS_NAME);
+    let given: Vec<Entry> = [
+        vault_bib.map(|path| (VAULT_BIB, path, MAX_BIB_BYTES)),
+        (!own_macros).then_some((MACROS_NAME, macros.as_path(), MAX_MACROS_BYTES as u64)),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|(name, path, most)| {
         let meta = fs::symlink_metadata(path).ok()?;
-        (!is_link(&meta) && meta.is_file() && meta.len() <= MAX_BIB_BYTES).then_some((path, meta))
-    });
-    // The vault's bibliography stands in for the folder's own `references.bib`.
-    let is_bib = |rel: &str| bib.is_some() && rel == VAULT_BIB;
+        (!is_link(&meta) && meta.is_file() && meta.len() <= most).then(|| Entry {
+            rel: name.to_owned(),
+            abs: path.to_path_buf(),
+            len: meta.len(),
+            modified: meta.modified().ok(),
+        })
+    })
+    .collect();
+    let is_given = |rel: &str| given.iter().any(|entry| entry.rel == rel);
     let mut keep: HashSet<String> = HashSet::new();
     keep.extend(
         sources
             .iter()
-            .filter(|e| !is_bib(&e.rel))
+            .filter(|e| !is_given(&e.rel))
             .map(|e| e.rel.clone()),
     );
-    keep.extend(overlay.keys().filter(|rel| !is_bib(rel)).cloned());
-    if bib.is_some() {
-        keep.insert(VAULT_BIB.to_owned());
-    }
+    keep.extend(overlay.keys().filter(|rel| !is_given(rel)).cloned());
+    keep.extend(given.iter().map(|entry| entry.rel.clone()));
     // What the tree holds that the folder does not goes first (and the whole
     // tree, when it has grown past what is worth looking through).
     stats.removed = drop_leftovers(build, tree, &keep);
     make_tree(places)?;
 
-    for entry in sources.iter().filter(|e| !is_bib(&e.rel)) {
+    for entry in sources.iter().filter(|e| !is_given(&e.rel)) {
         if overlay.contains_key(&entry.rel) {
             continue;
         }
@@ -190,7 +206,7 @@ pub fn sync(
         copy_entry(build, entry, &dest)?;
         stats.copied += 1;
     }
-    for (rel, buffer) in overlay.iter().filter(|(rel, _)| !is_bib(rel)) {
+    for (rel, buffer) in overlay.iter().filter(|(rel, _)| !is_given(rel)) {
         let dest = tree.join(rel);
         make_parents(build, tree, &dest)?;
         let bytes = buffer.text.as_bytes();
@@ -207,18 +223,12 @@ pub fn sync(
         }
         stats.overlaid += 1;
     }
-    if let Some((path, meta)) = bib {
-        let dest = tree.join(VAULT_BIB);
-        if same_as(&dest, meta.len(), meta.modified().ok()) {
+    for entry in &given {
+        let dest = tree.join(&entry.rel);
+        if same_as(&dest, entry.len, entry.modified) {
             stats.unchanged += 1;
         } else {
-            let entry = Entry {
-                rel: VAULT_BIB.to_owned(),
-                abs: path.to_path_buf(),
-                len: meta.len(),
-                modified: meta.modified().ok(),
-            };
-            copy_entry(build, &entry, &dest)?;
+            copy_entry(build, entry, &dest)?;
             stats.copied += 1;
         }
     }

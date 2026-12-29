@@ -5,7 +5,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 
 import { FRAME, thumbHeight } from "../filmstrip/model.ts";
-import type { Spot } from "../filmstrip/reorder.ts";
+import { type Spot, planMove } from "../filmstrip/reorder.ts";
 
 /** The width of a thumbnail. */
 export const TILE_W = 260;
@@ -60,13 +60,33 @@ export function spotAt(x: number, y: number, count: number, geometry: GridGeomet
   const column = Math.min(Math.max(Math.floor((x + GAP_X / 2) / PITCH_X), 0), geometry.columns - 1);
   const row = Math.min(Math.max(Math.floor((y + GAP_Y / 2) / geometry.pitchY), 0), rows - 1);
   const index = row * geometry.columns + column;
-  if (index >= count) return { gap: count, side: "end" };
-  return x - column * PITCH_X < OUTER_W / 2 ? { gap: index, side: "start" } : { gap: index + 1, side: "end" };
+  if (index >= count) return { gap: count };
+  return x - column * PITCH_X < OUTER_W / 2 ? { gap: index } : { gap: index + 1 };
 }
 
-/** Where the line for a drop is drawn: its left and top from the grid's top left. The line is as tall as a thumbnail. */
-export function lineAt(spot: Spot, count: number, geometry: GridGeometry): { left: number; top: number } {
-  const after = spot.side === "end" || spot.gap >= count;
-  const next = tileAt(after ? Math.max(spot.gap - 1, 0) : spot.gap, geometry);
-  return { left: after ? next.left + OUTER_W + GAP_X / 2 - 1.5 : next.left - GAP_X / 2 - 1.5, top: next.top };
+/**
+ * Where the tiles go while `dragged` slides are in the hand and would land before the slide at `gap`: every other tile goes to the place
+ * it would have after the drop, so the places that stay empty are where the slides land. A tile that stays is not named.
+ */
+export function gridShifts(order: readonly string[], dragged: readonly string[], gap: number, geometry: GridGeometry, copy = false): Map<string, { x: number; y: number }> {
+  const shifts = new Map<string, { x: number; y: number }>();
+  if (copy) {
+    for (const [i, id] of order.entries()) {
+      if (i < gap) continue;
+      const [a, b] = [tileAt(i, geometry), tileAt(i + dragged.length, geometry)];
+      shifts.set(id, { x: b.left - a.left, y: b.top - a.top });
+    }
+    return shifts;
+  }
+  const plan = planMove(order, dragged, gap);
+  if (!plan.changed) return shifts;
+  const lifted = new Set(plan.ids);
+  const was = new Map(order.map((id, i) => [id, i]));
+  for (const [i, id] of plan.result.entries()) {
+    const from = was.get(id) ?? i;
+    if (lifted.has(id) || from === i) continue;
+    const [a, b] = [tileAt(from, geometry), tileAt(i, geometry)];
+    shifts.set(id, { x: b.left - a.left, y: b.top - a.top });
+  }
+  return shifts;
 }

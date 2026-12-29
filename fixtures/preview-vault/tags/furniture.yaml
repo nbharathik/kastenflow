@@ -1,0 +1,12 @@
+name: furniture
+color: brown
+properties:
+  - {key: status, type: select, options: [Wanted, Found, In the room]}
+  - {key: by, type: date}
+  - {key: number, type: number}
+  - {key: cost, type: number}
+  - {key: from, type: text}
+views:
+  - {name: Everything, type: table, sort: [{key: by, dir: asc}]}
+  - {name: By status, type: kanban, group_by: status}
+  - {name: Calendar, type: calendar, date: by}

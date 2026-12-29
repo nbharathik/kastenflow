@@ -17,6 +17,8 @@ export function lazyPreviewChat(vault: () => VaultClient | null, make?: () => Pr
 
   return {
     kind: "preview",
+    foundHere: later("foundHere"),
+    startLocal: later("startLocal"),
     providers: later("providers"),
     saveProvider: later("saveProvider"),
     removeProvider: later("removeProvider"),
@@ -53,6 +55,7 @@ export function lazyPreviewChat(vault: () => VaultClient | null, make?: () => Pr
     dropAttachment: later("dropAttachment"),
     continueTurn: later("continueTurn"),
     threads: later("threads"),
+    searchChats: later("searchChats"),
     load: later("load"),
     saveUi: later("saveUi"),
     state: later("state"),

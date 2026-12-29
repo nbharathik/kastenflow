@@ -9,7 +9,8 @@
 }
 .ks-steps-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* The longest name has the room it needs; the two columns are even once the panel is wide enough. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr);
   gap: 6px;
 }
 .ks-steps-buttons .ks-text-btn {

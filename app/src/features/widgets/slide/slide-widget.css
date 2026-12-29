@@ -1,0 +1,16 @@
+/* The slide says the colours and the letters: a dark theme of the app is not a dark slide. */
+.kasten-slide-widget {
+  transform-origin: 0 0;
+  --color-ink: var(--ks-block-ink);
+  --color-muted: var(--ks-block-muted);
+  --color-faint: var(--ks-block-muted);
+  --color-ghost: var(--ks-block-muted);
+  --color-accent: var(--ks-block-accent);
+  --color-canvas: var(--ks-block-paper);
+  --color-line: color-mix(in srgb, var(--ks-block-ink) 14%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--ks-block-ink) 45%, transparent);
+  --color-well: color-mix(in srgb, var(--ks-block-ink) 5%, transparent);
+  --color-hover: color-mix(in srgb, var(--ks-block-ink) 7%, transparent);
+  --color-selected: color-mix(in srgb, var(--ks-block-accent) 16%, transparent);
+  --font-sans: var(--ks-block-font);
+}

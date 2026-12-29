@@ -10,7 +10,7 @@ export async function copyText(text: string, said: string): Promise<boolean> {
     toast(said);
     return true;
   } catch {
-    toast("Could not copy: the clipboard is not available here");
+    toast("Could not copy: the clipboard is not available here", "failed");
     return false;
   }
 }

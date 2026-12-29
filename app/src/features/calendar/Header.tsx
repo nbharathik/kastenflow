@@ -1,134 +1,119 @@
-// The Calendar's header: the period shown and how many notes have a date,
-// then Show, Today, previous and next, and Month, Week or Agenda.
+// The Calendar's switches: Today and a period back or on, then Month, Week or
+// Agenda. In the window they stand in the pane's row, outside the calendar
+// itself, so what they need of a drag comes as props; a tag database's
+// calendar has them in a small bar of its own.
 
+import type { NoteMeta } from "../../lib/vault/types";
+import { Menu } from "../../shell/Menu";
+import { titleOf } from "../workspace/names";
+import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { useCalendarActions } from "./actions";
+import type { PaneAction } from "../../ui/PaneBar";
+import { Segmented } from "../../ui/Segmented";
+import type { CalendarActions } from "./actions";
 import type { Mode } from "./layout";
-import { ShowMenu } from "./ShowMenu";
 
-interface HeaderProps {
-  title: string;
-  /** Notes placed by a date: the vault's, or a tag database's. */
-  count: number;
+const MODES: readonly { value: Mode; label: string }[] = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "agenda", label: "Agenda" },
+];
+
+/** The buttons at the bar's right end: a new to-do on the day you are on, as in every other view, and what the week shows. */
+export function barActions(add: (() => void) | null, week: { hours: boolean; onHours(): void; plan: boolean; onPlan(): void } | null): PaneAction[] {
+  return [
+    ...(add ? [{ id: "new", label: "New", icon: "plus" as const, text: true, keys: "C", onSelect: add }] : []),
+    ...(week
+      ? [
+          { id: "hours", label: "Hours", icon: "clock" as const, keys: "H", active: week.hours, onSelect: week.onHours },
+          { id: "plan", label: "Plan", icon: "todo" as const, keys: "P", active: week.plan, onSelect: week.onPlan },
+        ]
+      : []),
+  ];
+}
+
+interface SwitchProps {
   mode: Mode;
-  /** A tag database's calendar: no Show menu and no agenda. */
+  /** A tag database's calendar has no agenda. */
   scoped?: boolean;
-  /** The week shows its hour grid; the button that switches it is in the week view. */
-  hours?: boolean;
-  onHours?(): void;
+  /** Something is being dragged: ‹ and › take it to the period before or after. */
+  dragging: boolean;
+  drag: Pick<CalendarActions, "dragStep" | "dragStepEnd" | "dragEnd">;
   onMode(mode: Mode): void;
   onStep(step: 1 | -1): void;
   onToday(): void;
 }
 
-const MODES: { id: Mode; label: string; key: string }[] = [
-  { id: "month", label: "Month", key: "M" },
-  { id: "week", label: "Week", key: "W" },
-  { id: "agenda", label: "Agenda", key: "A" },
-];
-
-export function Header({ title, count, mode, scoped = false, hours = false, onHours, onMode, onStep, onToday }: HeaderProps) {
+export function Switches({ mode, scoped = false, dragging, drag, onMode, onStep, onToday }: SwitchProps) {
   const unit = mode === "week" ? "week" : "month";
+  const modes = scoped ? MODES.slice(0, 2) : MODES;
+  // A click turns the page, and so does a chip held over it.
+  const step = (way: 1 | -1, label: string) => (
+    <IconButton
+      icon={way < 0 ? "chevron-left" : "chevron"}
+      label={label}
+      title={`${label} (${way < 0 ? "Page Up" : "Page Down"})`}
+      className="kasten-cal-step"
+      data-dragging={dragging ? "" : undefined}
+      onClick={() => onStep(way)}
+      onDragEnter={(event) => drag.dragStep(way, event)}
+      onDragOver={(event) => drag.dragStep(way, event)}
+      onDragLeave={drag.dragStepEnd}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.dragEnd();
+      }}
+    />
+  );
   return (
-    <header className="kasten-cal-head">
-      <div className="flex min-w-0 items-baseline gap-3">
-        <h1 className="kasten-cal-title" aria-live="polite">
-          {title}
-        </h1>
-        {count > 0 && (
-          <span className="kasten-cal-count" title="Notes with a date property, such as a task's due day">
-            {count.toLocaleString()} dated {count === 1 ? "note" : "notes"}
-          </span>
-        )}
-      </div>
-      <div className="kasten-cal-controls">
-        {!scoped && <ShowMenu />}
-        {mode === "week" && !scoped && onHours && (
-          <button type="button" className="kasten-cal-today kasten-cal-hours-toggle" aria-pressed={hours} title="Show the week by the hour (H)" onClick={onHours}>
-            <Icon name="clock" className="size-4" />
-            Hours
-          </button>
-        )}
-        <button type="button" className="kasten-cal-today" title="Today (T)" onClick={onToday}>
-          Today
-        </button>
-        <div className="flex items-center">
-          <StepButton step={-1} label={`Previous ${unit}`} onStep={onStep} />
-          <StepButton step={1} label={`Next ${unit}`} onStep={onStep} />
-        </div>
-        <div role="group" aria-label="Show" className="kasten-cal-modes">
-          {MODES.filter((m) => !scoped || m.id !== "agenda").map((m) => (
-            <button key={m.id} type="button" aria-pressed={mode === m.id} title={`${m.label} (${m.key})`} onClick={() => onMode(m.id)}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="kasten-cal-switches">
+      {step(-1, `Previous ${unit}`)}
+      <Button tone="quiet" title="Today (T)" onClick={onToday}>
+        Today
+      </Button>
+      {step(1, `Next ${unit}`)}
+      {/* One of the two is in sight: side by side, or one button in a narrow pane. */}
+      <Segmented label="Layout" value={mode} choices={modes} onChange={onMode} />
+      <Menu label={`Layout: ${modes.find((m) => m.value === mode)?.label ?? ""}`} buttonClass="ui-btn is-quiet kasten-cal-modes" items={modes.map((m) => ({ label: m.label, checked: m.value === mode, onSelect: () => onMode(m.value) }))}>
+        {modes.find((m) => m.value === mode)?.label}
+        <Icon name="chevron-down" className="size-3.5" />
+      </Menu>
+    </div>
+  );
+}
+
+/** A tag database's calendar names its period itself: the row above is the database's. */
+export function SmallBar({ title, undated, open, ...switches }: SwitchProps & { title: string; undated: readonly NoteMeta[]; open: CalendarActions["open"] }) {
+  return (
+    <header className="kasten-cal-bar-small">
+      <h1>{title}</h1>
+      {undated.length > 0 && <Undated notes={undated} open={open} />}
+      <Switches {...switches} scoped />
     </header>
   );
 }
+/** At most as many as a menu is good for. */
+const LISTED = 50;
 
-/** ‹ or ›: a click turns the page, and so does a chip held over it. */
-function StepButton({ step, label, onStep }: { step: 1 | -1; label: string; onStep(step: 1 | -1): void }) {
-  const actions = useCalendarActions();
+/** How many pages stand on no day: a press lists them, and one of them opens beside. */
+function Undated({ notes, open }: { notes: readonly NoteMeta[]; open: CalendarActions["open"] }) {
+  const items = notes.slice(0, LISTED).map((note) => ({ id: note.path, label: titleOf(note), onSelect: () => open(note.path, "peek-side") }));
+  const more = notes.length - items.length;
   return (
-    <button
-      type="button"
-      className="kasten-cal-step"
-      aria-label={label}
-      title={`${label} (${step < 0 ? "←" : "→"})`}
-      onClick={() => onStep(step)}
-      onDragEnter={(event) => actions.dragStep(step, event)}
-      onDragOver={(event) => actions.dragStep(step, event)}
-      onDragLeave={actions.dragStepEnd}
-      onDrop={(event) => {
-        event.preventDefault();
-        actions.dragEnd();
-      }}
-    >
-      <Icon name={step < 0 ? "back" : "forward"} className="size-4" />
-    </button>
+    <Menu label="Pages without a date" align="left" buttonClass="kasten-cal-link" items={more > 0 ? [...items, { heading: `and ${more.toLocaleString()} more` }] : items}>
+      {notes.length.toLocaleString()} without a date
+    </Menu>
   );
 }
 
-/** Shown while no note has a date: what the Calendar is for, and a start.
- * `scope` names the tag and date property a tag database's calendar shows. */
-export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: string; date?: string } }) {
-  if (scope) {
-    return (
-      <section className="kasten-cal-empty" aria-label="Nothing dated yet">
-        <span className="kasten-cal-empty-icon" aria-hidden="true">
-          <Icon name="calendar" className="size-6" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-14 font-semibold">
-            No #{scope.tag} notes with {scope.date ? `a ${scope.date}` : "a date"} yet
-          </h2>
-          <p className="mt-0.5 text-13 leading-relaxed text-muted">Add one here, or double-click a day. Drag a note to another day to change its date.</p>
-        </div>
-        <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>
-          <Icon name="plus" className="size-4" />
-          New #{scope.tag} today
-        </button>
-      </section>
-    );
-  }
+/** Where the pages are while the period shown has none. */
+export function AwayLine({ label, onGo }: { label: string; onGo(): void }) {
   return (
-    <section className="kasten-cal-empty" aria-label="Nothing dated yet">
-      <span className="kasten-cal-empty-icon" aria-hidden="true">
-        <Icon name="calendar" className="size-6" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-14 font-semibold">Nothing on the calendar yet</h2>
-        <p className="mt-0.5 text-13 leading-relaxed text-muted">
-          Everything with a day shows up here: journal pages, notes with a date property (a task’s due date, a trip from its start to its end), to-dos that name a day, such as “call
-          Ana @2026-10-02”, and pages that link a day. Click a day to open its journal; its + adds a to-do, a task, a note or a page. Drag a note to another day to reschedule it.
-        </p>
-      </div>
-      <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>
-        <Icon name="plus" className="size-4" />
-        New task today
+    <p className="kasten-cal-quiet">
+      <button type="button" className="kasten-cal-link" onClick={onGo}>
+        {label}
       </button>
-    </section>
+    </p>
   );
 }
+

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { useWorkspace } from "../workspace/store";
-import { CATEGORIES, catalog, filterCatalog, type TemplateInfo } from "./catalog";
+import { CATEGORIES, bestMatch, catalog, filterCatalog, type TemplateInfo } from "./catalog";
 import { KitList } from "./KitList";
 import { saveAsTemplate } from "./kits";
+import { pageBox, readyToType } from "./ready-to-type";
 import { TemplatePreview } from "./TemplatePreview";
 import { Segmented } from "../../ui/Segmented";
 import { isDraft } from "../workspace/drafts";
@@ -14,6 +15,8 @@ import { titleOf } from "../workspace/names";
 import { noteAt } from "../workspace/tree";
 import { Modal } from "../../ui/Modal";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 
 /** Every template, grouped, with a live preview: pick one to start a page
  * (or, from an empty page, to fill it). */
@@ -26,8 +29,9 @@ export function TemplateGallery() {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => filterCatalog(list, query), [list, query]);
   const [selected, setSelected] = useState(gallery?.select ?? null);
-  const current = shown.find((t) => t.name === selected) ?? shown[0];
+  const current = shown.find((t) => t.name === selected) ?? bestMatch(shown, query);
   const [text, setText] = useState<{ path: string; text: string } | null>(null);
+  const [unread, setUnread] = useState<{ path: string; why: string } | null>(null);
   const [title, setTitle] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -43,16 +47,16 @@ export function TemplateGallery() {
   }, [gallery]);
 
   useEffect(() => {
-    if (!client || !current) return;
+    if (!client || !current || unread?.path === current.note.path) return;
     let cancelled = false;
     client.read(current.note.path).then(
       (note) => !cancelled && setText({ path: current.note.path, text: note.text }),
-      () => {},
+      (err: unknown) => !cancelled && setUnread({ path: current.note.path, why: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       cancelled = true;
     };
-  }, [client, current]);
+  }, [client, current, unread]);
 
   useEffect(() => {
     client?.missingTemplates().then(setMissing, () => {});
@@ -67,11 +71,15 @@ export function TemplateGallery() {
   const use = (template: TemplateInfo | undefined) => {
     if (!template) return;
     const name = title.trim();
+    const before = pageBox();
     close();
     if (gallery.onPick) return gallery.onPick(template.name);
     const { create } = useWorkspace.getState();
-    if (template.name === "project") void create({ kind: "project", title: name || "New project", template: "project" });
-    else void create({ kind: template.name === "card" ? "card" : "page", title: name, template: template.name === "page" ? null : template.name });
+    const made =
+      template.name === "project"
+        ? create({ kind: "project", title: name || "New project", template: "project" })
+        : create({ kind: template.name === "card" ? "card" : "page", title: name, template: template.name === "page" ? null : template.name });
+    void made.then(() => readyToType(name !== "", before));
   };
 
   const move = (step: number) => {
@@ -88,7 +96,7 @@ export function TemplateGallery() {
       setMissing([]);
       useWorkspace.getState().toast(`Added ${added.length} template${added.length === 1 ? "" : "s"}`);
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 
@@ -226,8 +234,10 @@ export function TemplateGallery() {
             <div className="kasten-gallery-preview">
               {text?.path === current.note.path ? (
                 <TemplatePreview markdown={text.text} title={title.trim() || (current.name === "page" ? "Untitled" : current.label)} icon={current.icon} />
+              ) : unread?.path === current.note.path ? (
+                <ErrorLine className="kasten-gallery-empty" message={`This template could not be read: ${unread.why}`} onRetry={() => setUnread(null)} />
               ) : (
-                <p className="kasten-gallery-empty">Loading…</p>
+                <Wait label="Reading the template" />
               )}
             </div>
           </>

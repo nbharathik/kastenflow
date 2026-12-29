@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use super::agent_removed::page_share;
 use super::review::Preview;
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, ChangeSet, Session, Target};
@@ -20,10 +21,6 @@ use crate::ops::{self, Saved};
 use crate::pages::{self, PageBlocks, PageStep};
 use crate::policy::OpClass;
 use crate::time::Instant;
-
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
 
 /// Which text a page edit is tried against when the guardrails are weighed.
 #[derive(Clone, Copy)]
@@ -68,7 +65,7 @@ impl Kasten {
     /// A page's blocks as `edit_page` names them: `limit` of them from block
     /// number `from` (counted from 1), the ids and hashes of this read.
     pub fn read_page_blocks(&self, path: &str, from: usize, limit: usize) -> Result<PageBlocks> {
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: read_page_blocks reads Markdown notes"
             )));
@@ -83,7 +80,7 @@ impl Kasten {
         let AgentOp::EditPage { path, steps, .. } = op else {
             return Ok(());
         };
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: edit_page changes Markdown notes"
             )));
@@ -109,7 +106,7 @@ impl Kasten {
         from: usize,
         limit: usize,
     ) -> Result<PageBlocks> {
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: read_page_blocks reads Markdown notes"
             )));
@@ -132,18 +129,13 @@ impl Kasten {
             return Ok(OpClass::Ordinary);
         }
         let note = self.vault.read(path)?;
-        let removed = pages::edit_note(&note.text, steps)?.removed;
-        let limit = self.config().guardrails.max_removed_fraction;
-        Ok(if removed > limit {
-            OpClass::Soft(format!(
-                "Removes {} of “{}” (the limit is {})",
-                percent(removed),
-                note.meta.title,
-                percent(limit)
-            ))
-        } else {
-            OpClass::Ordinary
-        })
+        let edited = pages::edit_note(&note.text, steps)?;
+        let after = format!("{}{}", split(&note.text).prefix, edited.body);
+        let texts = (note.text.as_str(), after.as_str());
+        let over = self.removes_too_much(session, path, texts, edited.removed, page_share, now)?;
+        Ok(over.map_or(OpClass::Ordinary, |over| {
+            OpClass::Soft(over.told(&format!("“{}”", note.meta.title)))
+        }))
     }
 
     /// What a reviewer sees of a page edit: the page before and after.
@@ -204,7 +196,7 @@ impl Kasten {
         let told = if copy.is_some() {
             "The page was changed by something else while this edit was made, so the edit was not made; it was saved as a copy beside the page. Read the page again with read_page_blocks"
         } else {
-            "Block ids and hashes have changed: read_page_blocks again before the next edit_page"
+            "The blocks after the change have new ids; a block is still found by its hash"
         };
         Ok(json!({
             "path": note.meta.path,

@@ -92,6 +92,10 @@ export function ClipTool({ doc, path, scale, transformOf, onStop }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // A page may be drawn smaller than the others, to fit.
+  const [across, down] = clip ? transformOf(clip.page) : [scale, 0];
+  const own = Math.hypot(across, down);
+
   // The form sits under the box, inside the pages' area.
   useLayoutEffect(() => {
     const sheet = layer.current?.parentElement;
@@ -165,7 +169,7 @@ export function ClipTool({ doc, path, scale, transformOf, onStop }: Props) {
       setClip(null);
       void context.reload();
     } catch (err) {
-      toast(`The figure could not be saved: ${err instanceof Error ? err.message : String(err)}`);
+      toast(`The figure could not be saved: ${err instanceof Error ? err.message : String(err)}`, "failed");
     } finally {
       setSaving(false);
     }
@@ -187,8 +191,8 @@ export function ClipTool({ doc, path, scale, transformOf, onStop }: Props) {
           at={at}
           paper={title}
           page={clip.page}
-          pixels={pixelsOf(shown, scale)}
-          problem={problemAt(shown, scale)}
+          pixels={pixelsOf(shown, own)}
+          problem={problemAt(shown, own)}
           works={context.works}
           keyText={keyText}
           onKey={setTypedKey}

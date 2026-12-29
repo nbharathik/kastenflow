@@ -78,20 +78,15 @@ export async function run({ browser, base, decks, shots, check }) {
     check("and redo brings it back", textOf(byId(await slideNow(page), title.id)) === "Typed by the acceptance run");
   });
 
-  await step("draws a text box with the tool", async () => {
+  await step("puts a text box on the slide, ready to type in", async () => {
     const before = (await slideNow(page)).elements.length;
     await page.getByRole("button", { name: "Text box", exact: true }).first().click();
-    const g = await pageGeometry(page);
-    await page.mouse.move(g.x + 80 * g.scale, g.y + 400 * g.scale);
-    await page.mouse.down();
-    await page.mouse.move(g.x + 400 * g.scale, g.y + 470 * g.scale, { steps: 6 });
-    await page.mouse.up();
     await page.waitForFunction(() => window.__ks.session.state.editing !== null, null, LONG);
-    await page.keyboard.type("A drawn box");
+    await page.keyboard.type("A new box");
     await page.keyboard.press("Escape");
     const slide = await slideNow(page);
     check("a text box was added", slide.elements.length === before + 1);
-    check("it holds the typed words", slide.elements.some((e) => textOf(e) === "A drawn box"));
+    check("it holds the typed words", slide.elements.some((e) => textOf(e) === "A new box"));
   });
 
   await step("drags and snaps", async () => {
@@ -135,6 +130,10 @@ export async function run({ browser, base, decks, shots, check }) {
   await step("changes the layout without losing words", async () => {
     await page.keyboard.press("Control+m");
     await page.waitForFunction(() => window.__ks.session.deck.slides.length === 2, null, LONG);
+    // A new slide is empty, and offers its layouts on itself.
+    check("a new slide is empty", (await slideNow(page)).elements.length === 0);
+    await page.getByRole("button", { name: "Layout", exact: true }).first().click();
+    await page.locator(".ks-popover").getByText("Text", { exact: true }).first().click();
     const slide = await slideNow(page);
     const body = slide.elements.find((e) => e.placeholder === "body");
     await page.evaluate(({ slide, id }) => window.__ks.session.core.apply("set_text", { slide, id, markdown: "- one\n- two\n- three" }), { slide: slide.id, id: body.id });
@@ -169,7 +168,7 @@ export async function run({ browser, base, decks, shots, check }) {
   await step("changes the theme", async () => {
     const before = await deckNow(page);
     await page.getByRole("button", { name: "Theme", exact: true }).first().click();
-    await page.locator(".ks-popover").getByText("Dark", { exact: true }).click();
+    await page.locator(".ks-th-cards").getByRole("option", { name: "Dark", exact: true }).first().click();
     const after = await deckNow(page);
     check("the deck has the Dark theme", after.theme.name === "Dark", after.theme.name);
     check("its colours changed", JSON.stringify(after.theme.colors) !== JSON.stringify(before.theme.colors));

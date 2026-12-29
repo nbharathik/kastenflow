@@ -3,6 +3,7 @@
 //! what the vault has already (the folder, ids, files, tag schemas, keys) as one commit
 //! that undo takes back; a bundle that was altered, or names a path it should not, is refused.
 
+mod animations;
 mod export;
 mod import;
 mod project;

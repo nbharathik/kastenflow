@@ -34,6 +34,8 @@ fn create(title: &str, project: Option<&str>, parent: Option<&str>) -> AgentOp {
         parent: parent.map(str::to_owned),
         files: good(),
         reason: None,
+        into: None,
+        after: None,
     }
 }
 
@@ -252,6 +254,8 @@ fn a_file_that_is_also_a_folder_is_refused_before_anything_is_made() {
             parent: None,
             files,
             reason: None,
+            into: None,
+            after: None,
         };
         assert!(k.agent_run(&s, &op, NOW).is_err());
         same(&before, &all_files(&t), "a clash");
@@ -274,6 +278,8 @@ fn many_files_and_the_limits_hold_for_a_whole_page() {
         parent: None,
         files,
         reason: None,
+        into: None,
+        after: None,
     };
     // 501 files is one too many; 500 is fine (the whole call is small).
     assert!(k.agent_run(&s, &op(many(500)), NOW).is_err());
@@ -326,6 +332,8 @@ fn a_reviewer_is_shown_every_file_not_just_the_first() {
             file("smart.yaml", "title: Reviewed\n"),
         ],
         reason: None,
+        into: None,
+        after: None,
     };
     assert!(matches!(
         k.agent_run(&s, &op, NOW).unwrap(),

@@ -10,7 +10,7 @@ type Action = { add: { id: object; pos: number; label: string } } | { remove: ob
 
 const key = new PluginKey<DecorationSet>("KASTEN_EMBED_SPOT");
 
-/** Marks `pos`, showing `label` there; returns what finds the spot again. */
+/** Marks `pos`, showing `label` there (nothing for an empty one); returns what finds the spot again. */
 export function markSpot(view: EditorView, pos: number, label: string): object {
   const id = {};
   view.dispatch(view.state.tr.setMeta(key, { add: { id, pos, label } } satisfies Action));
@@ -30,6 +30,7 @@ function note(label: string): HTMLElement {
   const el = document.createElement("span");
   el.className = "kasten-saving";
   el.textContent = label;
+  el.hidden = label === "";
   return el;
 }
 

@@ -5,8 +5,11 @@
 
 use serde_json::{Map, Value};
 
-use super::plan::{Warn, Warnings};
-use crate::frontmatter::{Front, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok};
+use super::pages::joined;
+use super::warnings::{Warn, Warnings};
+use crate::frontmatter::{
+    Front, read_map, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok,
+};
 use crate::props::set_props;
 
 /// The kinds of note Kasten knows by `type`.
@@ -54,16 +57,33 @@ pub(crate) fn own_title(prefix: &str) -> Option<String> {
     Front::text(&Front::read(prefix).title).filter(|t| !t.trim().is_empty())
 }
 
-/// Tags as written, split into single tags without `#`.
-fn clean_tags(tags: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for tag in tags.iter().flat_map(|t| t.split([',', ' '])) {
-        let tag = tag.trim().trim_start_matches('#');
-        if !tag.is_empty() && !out.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
-            out.push(tag.to_owned());
+/// The other names a note gives itself (`aliases: [PM, Plan]`, `alias: PM, Plan`).
+pub(crate) fn own_aliases(prefix: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (key, value) in read_map(prefix).unwrap_or_default() {
+        if !matches!(key.to_lowercase().as_str(), "aliases" | "alias") {
+            continue;
+        }
+        match value {
+            Value::String(names) => out.extend(names.split(',').map(str::to_owned)),
+            Value::Array(names) => out.extend(names.into_iter().filter_map(|name| match name {
+                Value::String(name) => Some(name),
+                Value::Number(name) => Some(name.to_string()),
+                _ => None,
+            })),
+            _ => {}
         }
     }
+    out.retain(|name| !name.trim().is_empty());
     out
+}
+
+/// Tags as written, split into single tags without `#`.
+fn clean_tags(tags: &[String]) -> Vec<String> {
+    let single = tags.iter().flat_map(|t| t.split([',', ' ']));
+    let bare = single.map(|tag| tag.trim().trim_start_matches('#'));
+    let bare: Vec<String> = bare.filter(|t| !t.is_empty()).map(str::to_owned).collect();
+    joined(Vec::new(), &bare)
 }
 
 /// The note as Kasten keeps it: `text`'s frontmatter with `keys`, and its
@@ -113,12 +133,7 @@ pub(crate) fn with_keys(
         Some(tags) => tags.0.clone(),
         None => Vec::new(),
     };
-    let mut tags = clean_tags(&own_tags);
-    for tag in clean_tags(keys.tags) {
-        if !tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
-            tags.push(tag);
-        }
-    }
+    let tags = joined(clean_tags(&own_tags), &clean_tags(keys.tags));
 
     let read = Front::read(&prefix);
     if Front::text(&read.id).as_deref() != Some(keys.id) {
@@ -148,5 +163,6 @@ pub(crate) fn with_keys(
     {
         prefix = with;
     }
-    format!("{prefix}{body}")
+    // A skill that comes with an import instructs nobody until the person switches it on.
+    crate::skills::switched_off(format!("{prefix}{body}"))
 }

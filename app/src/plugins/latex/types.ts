@@ -39,6 +39,14 @@ export interface Sent {
   todos: number;
 }
 
+/** What keeping the entries of cited references in a document did. */
+export interface KeptReferences {
+  /** The `.bib` file entries were added to. */
+  added: string | null;
+  /** The document loads a bibliography, so a citation shows in the PDF. */
+  loads: boolean;
+}
+
 /** A file in the document's folder. */
 export interface DocFile {
   path: string;
@@ -79,7 +87,7 @@ export interface BuildError {
   kind: string;
   message: string;
   /** `install-tectonic` or `install-tex`, when one of them is the fix. */
-  next?: "install-tectonic" | "install-tex";
+  next?: "install-tectonic" | "install-tex" | "allow-lua" | "allow-tectonic" | "allow-tectonic-only";
 }
 
 export type BuildPhase = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -129,6 +137,29 @@ export interface SyncHit {
   width: number;
   height: number;
   depth: number;
+}
+
+/** What is looked at before a paper is handed in. */
+export type PackMatter = "missingFile" | "citation" | "reference" | "todo" | "font";
+
+export interface PackFinding {
+  matter: PackMatter;
+  /** What it is about: the key, the label, the file, the words of the note. */
+  what: string;
+  /** Relative to the document's folder. */
+  file: string;
+  line: number;
+}
+
+export interface PackReport {
+  files: { name: string; bytes: number }[];
+  /** Files of the folder nothing asks for. */
+  leftOut: string[];
+  findings: PackFinding[];
+  /** Lines with a comment. */
+  comments: number;
+  cited: number;
+  works: number;
 }
 
 export interface SyncSpot {

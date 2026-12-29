@@ -6,6 +6,7 @@
 pub mod model;
 
 pub mod agent;
+pub mod arrange;
 pub mod canonical;
 pub mod citations;
 pub mod composites;
@@ -19,8 +20,12 @@ pub mod marks;
 pub mod ops;
 pub mod outline;
 pub mod page;
+pub mod parts;
+pub mod photo;
 pub mod resize;
 pub mod resolve;
+pub mod table_fit;
+pub mod talk;
 pub mod text_fit;
 pub mod themes;
 pub mod units;

@@ -7,15 +7,15 @@ use std::time::Duration;
 use kasten_core::{Instant, Kasten};
 
 use super::queue::Linked;
-use super::send::{Profile, Work, compose};
-use super::{Begun, Chats, Settled, repair};
+use super::send::{Profile, Work, compose, left_out};
+use super::{Begun, Chats, Kept, Settled, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Model};
-use crate::chat::plan;
 use crate::chat::prompt;
+use crate::chat::toolbox::{Limits, ToolBox};
 use crate::chat::turn::{self, Ending, Turn};
-use crate::chat::{ChatRequest, ChatTurn, WriteMode};
+use crate::chat::{ChatRequest, ChatTurn, WriteMode, veil};
 
 pub(super) fn queued_event(
     events: &dyn Events,
@@ -30,20 +30,34 @@ pub(super) fn queued_event(
     events.emit(event);
 }
 
+/// Says which of what was attached is hidden from AI, and so was not sent.
+pub(super) fn hidden_event(events: &dyn Events, chat: &str, turn: &str, left: &[veil::Withheld]) {
+    let Some(text) = veil::told(left) else {
+        return;
+    };
+    let mut event = ChatEvent::new(chat, turn, EventKind::Notice);
+    event.text = Some(text);
+    event.code = Some("hidden".to_owned());
+    event.withheld = Some(left.iter().map(|one| one.at.clone()).collect());
+    events.emit(event);
+}
+
 /// Ends a turn that was dropped half way (a panic, the app closing): the
 /// thread is free again and the window hears why.
-struct Guard {
-    chats: Chats,
-    events: Arc<dyn Events>,
-    chat: String,
-    turn: String,
-    armed: bool,
+pub(super) struct Guard {
+    pub chats: Chats,
+    pub events: Arc<dyn Events>,
+    pub chat: String,
+    pub turn: String,
+    pub armed: bool,
+    /// How long the conversation was before the turn's own message, once that is in it.
+    pub before: Option<usize>,
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
         if self.armed {
-            self.chats.abort(&self.chat, &self.turn);
+            self.chats.abort(&self.chat, &self.turn, self.before);
             let mut event = ChatEvent::new(&self.chat, &self.turn, EventKind::Error);
             event.error = Some("The chat stopped unexpectedly".to_owned());
             self.events.emit(event);
@@ -109,7 +123,13 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         writes,
         mode,
     } = job;
-    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, prompt::system)?;
+    let blocks = match &mode {
+        Mode::Send(sending) => Some(sending.request.blocks),
+        Mode::Resume => None,
+    };
+    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, blocks, |day| {
+        prompt::system(&kasten, day, blocks.unwrap_or_default())
+    })?;
     match &mode {
         Mode::Send(sending) => {
             let request = &sending.request;
@@ -131,24 +151,11 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         chat: chat.clone(),
         turn: begun.turn.clone(),
         armed: true,
+        before: None,
     };
     let work = async move {
         // The whole guard, not just the field set below, lives in the work.
         let mut guard = guard;
-        // As many chats work at once as the person allows; the rest wait here, and say so.
-        let Some(_place) = chats
-            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
-            .await
-        else {
-            // Stopped while it waited: nothing ran, so the message can be sent again.
-            let _ = chats.settle(&chat, &begun.turn, None, &Ending::Done { stopped: true });
-            guard.armed = false;
-            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
-            event.stopped = Some(true);
-            events.emit(event);
-            chats.persist(&chat);
-            return;
-        };
         let mut messages = begun.messages;
         let mut plan = begun.plan;
         repair(&mut messages);
@@ -161,21 +168,25 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
                     attached,
                     ready,
                 } = *sending;
+                let mut hidden = Vec::new();
                 let message = match ready {
                     Some(message) => message,
                     None => {
                         let (reader, session) = (Arc::clone(&kasten), begun.session.clone());
-                        tokio::task::spawn_blocking(move || {
-                            compose(&reader, &session, &request, &attached)
+                        let (message, names) = tokio::task::spawn_blocking(move || {
+                            let message = compose(&reader, &session, &request, &attached);
+                            (message, left_out(&reader, &request))
                         })
                         .await
                         .unwrap_or_else(|err| {
-                            Message::User(format!(
-                                "(The attached context could not be read: {err})"
-                            ))
-                        })
+                            let said = format!("(The attached context could not be read: {err})");
+                            (Message::User(said), Vec::new())
+                        });
+                        hidden = names;
+                        message
                     }
                 };
+                hidden_event(events.as_ref(), &chat, &begun.turn, &hidden);
                 messages.push(message);
             }
             Mode::Resume => {
@@ -184,8 +195,42 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
                 }
             }
         }
-        let mut tools = kasten_mcp::tools::specs();
-        tools.push(plan::spec());
+        // Kept before anything is asked: a chat the app closes on while it waits or thinks goes on from here.
+        guard.before = (messages.len() > before).then_some(before);
+        chats.checkpoint(&chat, &begun.turn, &messages, &plan);
+        // As many chats work at once as the person allows; the rest wait here, and say so.
+        let Some(_place) = chats
+            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
+            .await
+        else {
+            // Stopped while it waited: nothing ran, so the message can be sent again.
+            let kept = Kept {
+                session: &begun.session,
+                unanswered: messages.len() > before,
+                messages,
+                plan,
+            };
+            let _ = chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept),
+                &Ending::Done { stopped: true },
+            );
+            guard.armed = false;
+            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
+            event.stopped = Some(true);
+            events.emit(event);
+            chats.persist(&chat);
+            return;
+        };
+        let look = writes == WriteMode::Look;
+        let limits = Limits {
+            count: profile.most_tools,
+            window: profile.window,
+        };
+        let tools = ToolBox::new(&messages, limits, look);
+        let system = prompt::for_turn(&begun.system, &today, profile.window, look);
+        let plain_system = prompt::without_tools(&today);
         let link = Linked {
             chats: chats.clone(),
             chat: chat.clone(),
@@ -194,7 +239,8 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         let turn = Turn {
             kasten: &kasten,
             session: &begun.session,
-            system: &begun.system,
+            system: &system,
+            plain_system: &plain_system,
             tools: &tools,
             events: events.as_ref(),
             chat: &chat,
@@ -204,23 +250,28 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             link: &link,
             budgets: chats.budgets(),
             window: profile.window,
+            unattended: false,
+            window_exact: profile.window_exact,
             spent: Duration::ZERO,
         };
         let ending = loop {
             let ending = turn.run(&model, &mut messages, &mut plan).await;
-            // A turn that got no answer leaves no trace, so the message can be
-            // sent again.
-            if fresh && messages.len() == before + 1 {
-                messages.truncate(before);
-            }
-            let kept = Some((&begun.session, messages.clone(), plan.clone()));
-            match chats.settle(&chat, &begun.turn, kept, &ending) {
+            let kept = Kept {
+                session: &begun.session,
+                messages: messages.clone(),
+                plan: plan.clone(),
+                unanswered: fresh
+                    && messages.len() == before + 1
+                    && messages.last().is_some_and(Message::is_user),
+            };
+            match chats.settle(&chat, &begun.turn, Some(kept), &ending) {
                 Settled::Over => break ending,
                 Settled::More(waiting) => {
                     for queued in waiting {
                         queued_event(events.as_ref(), &chat, &begun.turn, &queued.text, true);
                         messages.push(queued.message);
                     }
+                    chats.checkpoint(&chat, &begun.turn, &messages, &plan);
                 }
             }
         };
@@ -228,7 +279,12 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
         match ending {
             Ending::Done { stopped } => event.stopped = Some(stopped),
-            Ending::Error { message, kind } => {
+            Ending::Error {
+                message,
+                detail,
+                kind,
+            } => {
+                event.error_detail = detail;
                 event.kind = EventKind::Error;
                 event.error = Some(message);
                 event.error_kind = Some(kind);

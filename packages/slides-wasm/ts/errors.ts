@@ -25,3 +25,11 @@ export class SlidesError extends Error {
     return new SlidesError("unknown", thrown instanceof Error ? thrown.message : String(thrown));
   }
 }
+
+export function guard<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (thrown) {
+    throw SlidesError.from(thrown);
+  }
+}

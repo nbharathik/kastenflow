@@ -1,14 +1,10 @@
-// Making the deck of a storyboard: a new deck in the chosen template and shape, the storyboard's slides added in one batch (so one undo in the
-// editor would take them all back), saved in the vault as any new deck is. The slides remember the sections of the page they came from.
+// Making the deck of a storyboard: a new deck in the chosen template and shape, the storyboard's slides added in one step, saved
+// in the vault as any new deck is. The slides remember the sections of the pages they came from.
 
-import { DeckEngine, loadSlides, pageSizes } from "@kasten-slides/wasm";
 import type { AddedStoryboard, Omitted, StoryEntry } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../../../lib/vault/types";
-import { MINE } from "../../../slides/TemplateGallery";
-import { deckFromTemplate } from "../../../slides/templates";
-
-type Batch = Parameters<DeckEngine["applyBatch"]>[0];
+import { engineFor, picturesIn, sizesOf } from "./pictures";
 
 /** What to make. */
 export interface Plan {
@@ -38,19 +34,12 @@ export const deckName = (title: string): string => title.replace(/[[\]|\n\r]/g, 
 
 /** Makes the deck and saves it. Throws, in words for the person, when the vault or the engine refuses. */
 export async function generateDeck(client: VaultClient, plan: Plan): Promise<Generated> {
-  await loadSlides();
   const title = deckName(plan.title);
-  const own = plan.template.startsWith(MINE);
-  const engine = own ? DeckEngine.open(await deckFromTemplate(client, plan.template.slice(MINE.length), title, false)) : DeckEngine.create(title, plan.template);
+  const [engine, sizes] = await Promise.all([engineFor(client, title, plan.template, plan.shape), sizesOf(client, picturesIn(plan.entries))]);
   let text: string;
   let made: AddedStoryboard;
   try {
-    const operations: Batch = [];
-    const size = pageSizes().find((shape) => shape.name === plan.shape);
-    if (size && (engine.deck.size.w !== size.w || engine.deck.size.h !== size.h)) operations.push(["set_page_size", { preset: size.name }]);
-    operations.push(["add_storyboard_slides", { entries: plan.entries }]);
-    const applied = engine.applyBatch(operations);
-    made = applied[applied.length - 1]?.output as AddedStoryboard;
+    made = engine.apply("add_storyboard_slides", { entries: plan.entries, sizes }).output;
     text = engine.save();
   } finally {
     engine.dispose();

@@ -88,6 +88,11 @@ export default function WhatsNew({ open = openUrl, install = installAndRestart }
           <button type="button" className={info.download || inPlace ? undefined : "is-primary"} onClick={() => go(info.url)}>
             Release page
           </button>
+          {canInstall && phase === "failed" && (
+            <button type="button" onClick={() => void install()}>
+              Try again
+            </button>
+          )}
           {inPlace ? (
             <button type="button" className="is-primary" disabled={busy} onClick={() => void install()}>
               <Icon name="download" className="size-4" />

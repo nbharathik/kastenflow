@@ -30,6 +30,7 @@ fn start(vault: &std::path::Path) -> Server {
     let settings = vault.with_extension("settings");
     let mut child = Command::new(env!("CARGO_BIN_EXE_kasten-mcp"))
         .args(["--vault", vault.to_str().unwrap(), "--http", "--port", "0"])
+        .args(["--tools", "all"])
         .env("XDG_CONFIG_HOME", &settings)
         .env("HOME", &settings)
         .env("APPDATA", &settings)

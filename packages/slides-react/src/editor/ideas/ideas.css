@@ -23,7 +23,7 @@
   gap: 8px;
   padding: 4px 14px 12px;
 }
-.ks-ideas-item {
+.ks-ideas .ks-ideas-item {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -34,8 +34,23 @@
   background: transparent;
   cursor: pointer;
 }
-.ks-ideas-item:hover {
+.ks-ideas .ks-ideas-item:hover {
   background: var(--ks-hover);
+}
+.ks-ideas-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  outline: 1px solid var(--ks-line);
+}
+/* A place of the layout that the slide has nothing for yet. The slide's own colours may be any, so the frame carries its own. */
+.ks-ideas-gap {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(128 128 128 / 0.18);
+  color: rgb(128 128 128);
 }
 .ks-ideas-item:focus-visible,
 .ks-ideas-block:focus-visible {

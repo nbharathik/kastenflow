@@ -9,5 +9,16 @@ packages:
 # prosemirror-model 1.25.12 (2026-09-21) rejects the null image titles Milkdown
 # passes, so the editor silently drops every image without a title. Remove the
 # pin once Milkdown ships a fix; the round-trip tests will tell.
+#
+# The others are packages of our packages, held at a newer version until those
+# ask for it themselves: dompurify, katex and source-map-js come with the
+# editor, the rest only with the tools that test and check the code.
 overrides:
   prosemirror-model: 1.25.11
+  dompurify: ^3.5.1
+  micromark-extension-math>katex: 0.18.7
+  source-map-js: ^1.2.4
+  cross-spawn: ^7.1.2
+  parse5: ^8.1.1
+  semver: ^7.8.6
+  undici: ^8.14.1

@@ -11,12 +11,17 @@ import "./dialogs.css";
 import "./custom-shows.css";
 
 /**
- * Custom shows: named subsets of the deck's slides, picked from the Slideshow options to present just those slides, in the deck's order.
+ * Custom shows: named subsets of the deck's slides, picked from the menu beside Present to present just those slides, in the deck's order.
  * The shows are edited as a draft and kept with Save as one step of undo.
  */
 export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Element {
   const deck = session.deck;
-  const [drafts, setDrafts] = useState<CustomShow[]>(() => showsOf(deck).map((show) => ({ ...show, slides: [...show.slides] })));
+  const fresh = (among: readonly CustomShow[]): CustomShow => ({ id: nextShowId(among), name: nextShowName(among), slides: deck.slides.filter((s) => !s.hidden && !s.backup).map((s) => s.id) });
+  // In a deck without shows the menu says "New custom show": it is there to be filled in at once, and kept only with Save.
+  const [drafts, setDrafts] = useState<CustomShow[]>(() => {
+    const kept = showsOf(deck).map((show) => ({ ...show, slides: [...show.slides] }));
+    return kept.length > 0 ? kept : [fresh(kept)];
+  });
   const [picked, setPicked] = useState<string | null>(drafts[0]?.id ?? null);
   const nameId = useId();
   const show = drafts.find((candidate) => candidate.id === picked) ?? null;
@@ -25,7 +30,7 @@ export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Elemen
 
   const change = (id: string, patch: Partial<CustomShow>) => setDrafts((now) => now.map((candidate) => (candidate.id === id ? { ...candidate, ...patch } : candidate)));
   const add = () => {
-    const made: CustomShow = { id: nextShowId(drafts), name: nextShowName(drafts), slides: deck.slides.filter((s) => !s.hidden && !s.backup).map((s) => s.id) };
+    const made = fresh(drafts);
     setDrafts([...drafts, made]);
     setPicked(made.id);
   };
@@ -64,12 +69,12 @@ export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Elemen
         </>
       }
     >
-      <div className="ks-cs">
-        <div className="ks-cs-list" role="listbox" aria-label="Custom shows">
+      <div className="ks-shows">
+        <div className="ks-shows-list" role="listbox" aria-label="Custom shows">
           {drafts.map((candidate) => (
-            <button key={candidate.id} type="button" role="option" aria-selected={candidate.id === picked} className={`ks-btn ks-cs-item${candidate.id === picked ? " is-on" : ""}`} onClick={() => setPicked(candidate.id)}>
+            <button key={candidate.id} type="button" role="option" aria-selected={candidate.id === picked} className={`ks-btn ks-shows-item${candidate.id === picked ? " is-on" : ""}`} onClick={() => setPicked(candidate.id)}>
               {candidate.name.trim() || "Untitled show"}
-              <span className="ks-cs-count">{candidate.slides.length}</span>
+              <span className="ks-shows-count">{candidate.slides.length}</span>
             </button>
           ))}
           <TextButton onClick={add} disabled={drafts.length >= MOST_SHOWS}>
@@ -77,7 +82,7 @@ export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Elemen
           </TextButton>
         </div>
         {show ? (
-          <div className="ks-cs-body">
+          <div className="ks-shows-body">
             <div className="ks-dg-field">
               <label className="ks-dg-label" htmlFor={nameId}>
                 Name
@@ -86,7 +91,7 @@ export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Elemen
             </div>
             <div className="ks-dg-field">
               <span className="ks-dg-label">Slides in this show</span>
-              <div className="ks-cs-slides" role="group" aria-label="Slides in this show">
+              <div className="ks-shows-slides" role="group" aria-label="Slides in this show">
                 {deck.slides.map((slide, i) => (
                   <Toggle key={slide.id} label={`${i + 1}. ${slideTitle(slide)}`} on={show.slides.includes(slide.id)} onChange={(on) => toggle(show.id, slide.id, on)} />
                 ))}
@@ -97,7 +102,7 @@ export function CustomShowsDialog({ session, onClose }: DialogProps): JSX.Elemen
             </div>
           </div>
         ) : (
-          <p className="ks-dg-note">A custom show plays only the slides you pick. Make one with New show, then choose it in the Slideshow options.</p>
+          <p className="ks-dg-note">A custom show plays only the slides you pick. Make one with New show, then choose it under the arrow beside Present.</p>
         )}
       </div>
     </Dialog>

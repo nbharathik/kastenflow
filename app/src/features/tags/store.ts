@@ -5,20 +5,37 @@
 
 import { create } from "zustand";
 
-import type { PropDef, TagSchema, TagView } from "../../lib/vault/types";
+import type { PropDef, PropertyChange, PropertyReport, TagSchema, TagView } from "../../lib/vault/types";
+import { isShown, withUnshown } from "../../lib/vault/unshown-views";
 import { forgetSchemas, schemaOf } from "../panel/properties/schemas";
+import { reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
+import { whole } from "./unread";
 
 interface TagsState {
   /** Every schema, or null until they load. */
   schemas: TagSchema[] | null;
   load(): Promise<void>;
-  saveViews(tag: string, views: TagView[]): Promise<void>;
+  /** Whether the core took them. */
+  saveViews(tag: string, views: readonly TagView[]): Promise<boolean>;
   /** Whether the core took them. */
   saveProperties(tag: string, properties: PropDef[]): Promise<boolean>;
+  /** Changes the properties, following new names and types into every note; null when it was refused. */
+  changeProperties(tag: string, change: PropertyChange): Promise<PropertyReport | null>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** `next`, with each schema that says the same as before kept as the same object: a database reads them again whenever it opens, and need not be drawn again for it. */
+function steady(before: TagSchema[] | null, next: TagSchema[]): TagSchema[] {
+  if (!before) return next;
+  const old = new Map(before.map((schema) => [schema.path, schema]));
+  const kept = next.map((schema) => {
+    const was = old.get(schema.path);
+    return was && JSON.stringify(was) === JSON.stringify(schema) ? was : schema;
+  });
+  return kept.length === before.length && kept.every((schema, i) => schema === before[i]) ? before : kept;
+}
 
 /** Loads cross: the newest one's answer wins. */
 let latest = 0;
@@ -31,7 +48,7 @@ export const useTags = create<TagsState>()((set, get) => {
     forgetSchemas();
   };
   const refused = async (err: unknown) => {
-    useWorkspace.getState().toast(message(err));
+    useWorkspace.getState().toast(message(err), "failed");
     await get().load();
   };
   return {
@@ -41,17 +58,21 @@ export const useTags = create<TagsState>()((set, get) => {
       if (!client) return;
       const mine = ++latest;
       const schemas = await client.tagSchemas().catch(() => null);
-      if (mine === latest && schemas) set({ schemas });
+      if (mine === latest && schemas) set({ schemas: steady(get().schemas, schemas) });
     },
     async saveViews(tag, views) {
       const client = useWorkspace.getState().client;
-      if (!client) return;
+      if (!client) return false;
       const current = schemaOf(get().schemas, tag);
-      if (current) replace({ ...current, views });
+      // Views of a kind not known here are the file's: they stay in it, and are not sent.
+      const next = views.filter(isShown).map(whole);
+      if (current) replace({ ...current, views: withUnshown<Record<string, unknown>>(next, current.views) });
       try {
-        replace(await client.setTagViews(tag, views));
+        replace(await client.setTagViews(tag, next));
+        return true;
       } catch (err) {
         await refused(err);
+        return false;
       }
     },
     async saveProperties(tag, properties) {
@@ -63,6 +84,23 @@ export const useTags = create<TagsState>()((set, get) => {
       } catch (err) {
         await refused(err);
         return false;
+      }
+    },
+    async changeProperties(tag, change) {
+      const client = useWorkspace.getState().client;
+      if (!client) return null;
+      try {
+        const report = await client.changeTagProperties(tag, change);
+        replace(report.schema);
+        // The notes were written too: their lists and the open pages follow.
+        if (report.notes > 0) {
+          await useWorkspace.getState().refresh();
+          reloadOpenPage();
+        }
+        return report;
+      } catch (err) {
+        await refused(err);
+        return null;
       }
     },
   };

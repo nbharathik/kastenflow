@@ -46,7 +46,11 @@ name?: string | null,
 /**
  * What a person who cannot see the element is told.
  */
-alt?: string | null, locked?: boolean, 
+alt?: string | null, 
+/**
+ * What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.
+ */
+hint?: string | null, locked?: boolean, 
 /**
  * A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.
  */

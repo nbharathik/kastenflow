@@ -63,7 +63,7 @@ describe("Restore to before this session", () => {
     expect(restored).toEqual([]);
     await act(async () => fireEvent.click(within(ask).getByRole("button", { name: "Restore" })));
     expect(restored).toEqual(["P1"]);
-    expect(screen.getByRole("status").textContent).toContain("2 files restored. History can undo this.");
+    expect(screen.getByRole("status").textContent).toContain("2 files restored, 1 file made since moved to the trash. History can undo this.");
     expect(changed).toHaveBeenCalled();
   });
 

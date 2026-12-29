@@ -44,7 +44,7 @@ describe("database commands", () => {
     expect(onChange).toHaveBeenLastCalledWith({ name: "All", type: "table", sub_items: true });
     get("table-calcs").run();
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
-    expect(onChange.mock.calls[1]![0].calcs).toEqual({});
+    expect(onChange.mock.calls[1]![0].calcs).toEqual({ title: "count" });
   });
 
   it("table: group by each property it can group by, and remove grouping only while grouped", async () => {

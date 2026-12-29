@@ -61,6 +61,14 @@ export interface NewAsset {
   deck?: string | null;
 }
 
+/** A CSV file in assets/ (kasten-core `TableFile`). */
+export interface TableFile {
+  path: string;
+  bytes: number;
+  /** When it last changed, in milliseconds since the Unix epoch. */
+  modified: number;
+}
+
 /** Each field given replaces the old value; an empty caption or key clears it. */
 export interface AssetEdit {
   tags?: string[];
@@ -96,11 +104,27 @@ export interface DeckUse {
   theme: boolean;
 }
 
-/** Where a picture is used. */
+/** Where a file of assets/ is used. */
 export interface AssetUsage {
   notes: UsePlace[];
   boards: UsePlace[];
   decks: DeckUse[];
+  /** The animations that are given it as an input. */
+  animations?: UsePlace[];
+}
+
+/** A file that stayed where it is, as something uses it. */
+export interface KeptAsset {
+  path: string;
+  /** The title of the first page, board or deck that does. */
+  usedIn: string;
+}
+
+/** What became of the files asked to go to the trash. */
+export interface TrashedAssets {
+  /** Where each that went is in the trash. */
+  trashed: string[];
+  kept: KeptAsset[];
 }
 
 /** The vault client's part for the gallery (commands/assets.rs). */
@@ -109,6 +133,10 @@ export interface AssetOps {
   addAsset(name: string, bytes: Uint8Array, meta?: NewAsset): Promise<AddedAsset>;
   /** The pictures in assets/, newest first. */
   assets(): Promise<AssetInfo[]>;
+  /** The CSV files in assets/, the last changed first. */
+  assetTables(): Promise<TableFile[]>;
+  /** The text of one of them. */
+  assetTable(path: string): Promise<string>;
   /** One picture in full, its hash included. */
   asset(path: string): Promise<AssetInfo>;
   setAssetMeta(path: string, edit: AssetEdit): Promise<AssetInfo>;
@@ -118,4 +146,8 @@ export interface AssetOps {
   assetUsage(path: string): Promise<AssetUsage>;
   /** The use of every picture that is used, from one look; a picture not in the map is unused. */
   assetsUsage(): Promise<Record<string, AssetUsage>>;
+  /** Moves files of assets/ to the trash as one change. What something still uses stays; an error when all of them do. */
+  trashAssets(paths: string[]): Promise<TrashedAssets>;
+  /** Brings such files back as one change; where they are now. */
+  restoreAssets(trashed: string[]): Promise<string[]>;
 }

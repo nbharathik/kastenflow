@@ -1,0 +1,27 @@
+/* A widget among the page's blocks. What is in it is drawn by features/widgets. */
+
+.kasten-page-editor .kasten-widget-block {
+  position: relative;
+  /* Its words stand in line with the page's, and the mark of a picked block has room round them. */
+  margin: 4px -6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  cursor: default;
+  user-select: text;
+  white-space: normal;
+}
+
+/* Something in it has the keys (a form being filled in): the block is not what is picked then. */
+.kasten-page-editor .milkdown .ProseMirror .kasten-widget-block.ProseMirror-selectednode:focus-within {
+  --picked-share: 0%;
+  animation: none;
+}
+
+.kasten-page-editor .kasten-widget-text,
+.kasten-page-editor .kasten-widget-still pre {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  white-space: pre-wrap;
+}

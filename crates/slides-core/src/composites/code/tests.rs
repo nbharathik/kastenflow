@@ -26,8 +26,15 @@ fn warming_up_can_be_done_again_and_changes_nothing_that_is_drawn() {
     assert!(highlight::is_known("python"), "the definitions are loaded");
 }
 
+#[test]
+fn warming_up_in_steps_comes_to_an_end() {
+    let steps = (0..1000).take_while(|_| warm_up_step()).count();
+    assert!(steps < 100, "{steps} steps and still not done");
+    assert!(!warm_up_step(), "nothing is left to do");
+}
+
 fn parts_of(el: CodeEl) -> Vec<Element> {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     expand(&theme, "blank", &Element::Code(el)).unwrap_or_default()
 }
 
@@ -283,7 +290,7 @@ fn tabs_are_expanded_and_the_final_newline_makes_no_empty_line() {
 
 #[test]
 fn the_parts_of_a_tiny_or_empty_box_stay_inside_it() {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     for (w, h) in [(0.0, 0.0), (5.0, 300.0), (300.0, 5.0), (40.0, 40.0)] {
         let mut el = code(SAMPLE);
         el.base = Base::new("e-code").place(100.0, 100.0, w, h);

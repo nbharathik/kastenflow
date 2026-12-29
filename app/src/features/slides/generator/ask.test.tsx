@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AllowDialog, { decide } from "./AllowDialog";
 import { type AskRequest, useGeneratorAsk } from "./ask-state";
-import { ASK_EVENT, RUN_EVENT, useRunGeneratorsForAgents } from "./listener";
+import { ASK_EVENT, CHECK_EVENT, RUN_EVENT, useRunGeneratorsForAgents } from "./listener";
 
 const backend = vi.hoisted(() => ({
   allowGenerator: vi.fn(async (_deck: string, _hash: string) => undefined as unknown),
+  allowAnimation: vi.fn(async (_hash: string) => undefined as unknown),
   answerApp: vi.fn(async (_id: string, _answer: { text: string } | { error: string }) => undefined as unknown),
 }));
 
@@ -71,6 +72,18 @@ describe("deciding whether an agent's code may run", () => {
     expect(screen.getByRole("button", { name: "Do not run" })).toBeTruthy();
   });
 
+  it("says what an animation is, and keeps its choice for the program wherever it is shown", async () => {
+    useGeneratorAsk.getState().push({ ...ASK, kind: "animation", title: "Falling ball" });
+    render(<AllowDialog />);
+    const dialog = screen.getByRole("dialog", { name: "An agent wants to run code" });
+    expect(dialog.textContent).toContain("Falling ball");
+    expect(dialog.textContent).toMatch(/wherever the animation is shown/);
+    fireEvent.click(screen.getByRole("button", { name: "Allow to run" }));
+    await waitFor(() => expect(backend.answerApp).toHaveBeenCalledWith("ask-1", { text: "allow" }));
+    expect(backend.allowAnimation).toHaveBeenCalledWith(HASH);
+    expect(backend.allowGenerator).not.toHaveBeenCalled();
+  });
+
   it("runs it once without keeping anything, or does not run it", async () => {
     useGeneratorAsk.getState().push(ASK);
     const view = render(<AllowDialog />);
@@ -115,7 +128,7 @@ describe("what the app asks of the window for code", () => {
       return () => handlers.delete(name);
     }) as never);
     const view = renderHook(() => useRunGeneratorsForAgents());
-    await waitFor(() => expect(handlers.has(RUN_EVENT) && handlers.has(ASK_EVENT)).toBe(true));
+    await waitFor(() => expect(handlers.has(RUN_EVENT) && handlers.has(ASK_EVENT) && handlers.has(CHECK_EVENT)).toBe(true));
     handlers.get(ASK_EVENT)!({ payload: ASK });
     expect(useGeneratorAsk.getState().queue).toEqual([ASK]);
     view.unmount();

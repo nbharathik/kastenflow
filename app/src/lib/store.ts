@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import type { Go } from "../features/workspace/overlays/move-places";
 import type { SaveState } from "../features/workspace/page/page-session";
 
 interface ShellState {
@@ -13,12 +14,18 @@ interface ShellState {
   /** What the palette's field holds when it opens. */
   paletteQuery: string;
   shortcutsOpen: boolean;
+  /** The box for a quick note, over the window. */
+  quickNote: boolean;
+  /** The board whose keys come first, also when it is shown inside a page. */
+  shortcutsHere: "board" | null;
   /** Shows the Markdown file beside the page. */
   sourceOpen: boolean;
   /** How each open page's edits stand, by path. */
   saveStates: Record<string, SaveState>;
   /** The note the "Move to" picker is open for. */
   moving: string | null;
+  /** Who files that note where the picker says, when it is not the picker itself: the place is a `Go` (workspace/overlays/move-places.ts). */
+  movingBy: ((go: Go) => void) | null;
   /** The template gallery, when open: `onPick` fills an empty page instead
    * of making a new one; `select` is the template shown first. */
   /** The template gallery, open on a template, or on the starter kits. */
@@ -35,9 +42,10 @@ interface ShellState {
   toggleSource: () => void;
   /** Opens or closes the palette; `query` fills its field when it opens. */
   setPalette: (open: boolean, query?: string) => void;
-  setShortcuts: (open: boolean) => void;
+  setShortcuts: (open: boolean, here?: "board") => void;
+  setQuickNote: (open: boolean) => void;
   setSaveState: (path: string, state: SaveState) => void;
-  setMoving: (path: string | null) => void;
+  setMoving: (path: string | null, by?: (go: Go) => void) => void;
   openGallery: (gallery: ShellState["gallery"]) => void;
   toggleChat: (open?: boolean) => void;
   /** Opens the sidebar's field for a new project's name, or closes it. */
@@ -52,9 +60,12 @@ export const useShell = create<ShellState>()((set) => ({
   paletteOpen: false,
   paletteQuery: "",
   shortcutsOpen: false,
+  quickNote: false,
+  shortcutsHere: null,
   sourceOpen: false,
   saveStates: {},
   moving: null,
+  movingBy: null,
   gallery: null,
   chatOpen: false,
   namingProject: false,
@@ -64,7 +75,8 @@ export const useShell = create<ShellState>()((set) => ({
   toggleFocus: () => set((s) => ({ focusMode: !s.focusMode })),
   toggleSource: () => set((s) => ({ sourceOpen: !s.sourceOpen })),
   setPalette: (paletteOpen, paletteQuery = "") => set({ paletteOpen, paletteQuery }),
-  setShortcuts: (shortcutsOpen) => set({ shortcutsOpen }),
+  setShortcuts: (shortcutsOpen, here) => set({ shortcutsOpen, shortcutsHere: here ?? null }),
+  setQuickNote: (quickNote) => set({ quickNote }),
   // A page that is saved is the usual state and is left out (every reader takes a missing one as saved), so the map holds only pages that are not.
   setSaveState: (path, state) =>
     set((s) => {
@@ -75,7 +87,7 @@ export const useShell = create<ShellState>()((set) => ({
       }
       return s.saveStates[path] === state ? s : { saveStates: { ...s.saveStates, [path]: state } };
     }),
-  setMoving: (moving) => set({ moving }),
+  setMoving: (moving, by) => set({ moving, movingBy: by ?? null }),
   openGallery: (gallery) => set({ gallery }),
   toggleChat: (open) => set((s) => ({ chatOpen: open ?? !s.chatOpen })),
   nameProject: (open) => set(open ? { namingProject: true, sidebarOpen: true, focusMode: false } : { namingProject: false }),

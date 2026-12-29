@@ -11,7 +11,7 @@ import { HOME_SECTIONS, type HomeSection } from "./sections";
 export const LOADER_DELAY_MS = 1000;
 
 /** Bones to draw per card, about the lines of the real one. */
-const ROWS: Partial<Record<HomeSection, number>> = { schedule: 3, week: 3, journal: 4, agents: 3, boards: 5, decks: 5 };
+const ROWS: Partial<Record<HomeSection, number>> = { dates: 5, schedule: 3, week: 3, journal: 4, agents: 3, boards: 5, decks: 5 };
 
 export function CardPlace({ id, delay = LOADER_DELAY_MS }: { id: HomeSection; delay?: number }) {
   const def = HOME_SECTIONS.find((d) => d.id === id)!;

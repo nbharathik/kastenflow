@@ -1,23 +1,28 @@
 // Tags at the top of the filmstrip: words that sort slides by topic. A tag picked lists only its slides (the others stay in the deck,
-// in their places); the field gives a tag to the slides picked, and a tag's × takes it from them.
+// in their places); the field gives a tag to the slides picked, and a tag's × takes it from them. A deck without tags has no bar: the
+// first tag is given from the right-click menu of a slide.
 
 import type { Deck } from "@kasten-slides/wasm";
 import { type JSX, useState } from "react";
 
+import { tagField, useFieldFocus } from "../field-focus.ts";
 import type { EditorSession } from "../session/session.ts";
+import type { EditorUi } from "../ui-state.ts";
 import { hasTag, tagsOf } from "./model.ts";
 
 interface TagBarProps {
   session: EditorSession;
+  ui: EditorUi;
   deck: Pick<Deck, "slides">;
   picked: readonly string[];
   only: string | null;
   onOnly(tag: string | null): void;
 }
 
-export function TagBar({ session, deck, picked, only, onOnly }: TagBarProps): JSX.Element {
+export function TagBar({ session, ui, deck, picked, only, onOnly }: TagBarProps): JSX.Element | null {
   const [adding, setAdding] = useState(false);
   const [word, setWord] = useState("");
+  useFieldFocus(ui, [tagField], () => setAdding(true));
   const tags = tagsOf(deck);
   const chosen = deck.slides.filter((slide) => picked.includes(slide.id));
   const add = () => {
@@ -26,6 +31,7 @@ export function TagBar({ session, deck, picked, only, onOnly }: TagBarProps): JS
     setWord("");
     setAdding(false);
   };
+  if (tags.length === 0 && !adding) return null;
   return (
     <div className="ks-fs-tags" role="toolbar" aria-label="Slide tags">
       {tags.length > 0 ? (

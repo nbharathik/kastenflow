@@ -24,7 +24,7 @@ export function useSavePaper(tabId: string): { busy: boolean; start(): Promise<v
       const answer = await backend.pageMeta(tabId);
       openAddPaper({ draft: draftFromPage(readPageMeta(answer.meta, answer.url, answer.title)) });
     } catch (err) {
-      toast(`The page could not be read: ${message(err)}`);
+      toast(`The page could not be read: ${message(err)}`, "failed");
     } finally {
       setBusy(false);
     }

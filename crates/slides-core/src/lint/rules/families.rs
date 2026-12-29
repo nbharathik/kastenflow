@@ -9,7 +9,7 @@ pub fn missing(scene: &Scene, sink: &mut Sink) {
     let theme = &scene.deck.theme;
     for leaf in &scene.leaves {
         let mut seen: Vec<String> = Vec::new();
-        for part in parts(scene, leaf) {
+        for part in &parts(scene, leaf) {
             for run in part.text.paragraphs.iter().flat_map(|p| p.runs.iter()) {
                 let Some(family) = run.font.as_deref().map(str::trim).filter(|f| !f.is_empty())
                 else {

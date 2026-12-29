@@ -11,6 +11,15 @@ fn run(binary: &str, args: &[&str]) -> std::process::Output {
     Command::new(binary)
         .args(args)
         .env_remove("KASTEN_VAULT")
+        // A person types these, though a coding agent may run the tests.
+        .env_remove("KASTEN_AGENT")
+        .env_remove("CLAUDECODE")
+        .env_remove("CODEX_SANDBOX")
+        .env_remove("CODEX_SANDBOX_NETWORK_DISABLED")
+        .env_remove("OPENCODE")
+        .env_remove("GEMINI_CLI")
+        .env_remove("CURSOR_AGENT")
+        .env_remove("COPILOT_CLI")
         .env("KASTEN_CONFIG_DIR", config)
         .output()
         .unwrap_or_else(|e| panic!("failed to run {binary}: {e}"))
@@ -167,6 +176,36 @@ fn works_a_vault_from_init_to_restore() {
 }
 
 #[test]
+fn capture_reads_the_day_and_tags_and_plain_keeps_the_words() {
+    let dir = temp("thought");
+    let vault = s(&dir.0);
+    assert!(kasten(&["init", vault]).status.success());
+    let words = "Call Ana @2030-12-25 2pm #work";
+
+    let out = kasten(&["capture", "--vault", vault, words]);
+    let said = text(&out);
+    assert!(
+        said.contains("“Call Ana” in inbox/call-ana.md")
+            && said.contains("\nTo-do for 2030-12-25 14:00, #work\n"),
+        "{said}"
+    );
+    let note = std::fs::read_to_string(dir.0.join("inbox/call-ana.md")).unwrap();
+    assert!(
+        note.ends_with("---\n- [ ] Call Ana @2030-12-25 14:00 #work\n"),
+        "{note}"
+    );
+
+    let out = kasten(&["capture", "--vault", vault, "--plain", words]);
+    let said = text(&out);
+    assert!(
+        said.contains(&format!("“{words}”")) && !said.contains("To-do"),
+        "{said}"
+    );
+    let out = kasten(&["capture", "--vault", vault, "Buy", "milk"]);
+    assert_eq!(text(&out), "Captured “Buy milk” in inbox/buy-milk.md\n");
+}
+
+#[test]
 fn reads_the_vault_from_the_environment_and_reports_problems() {
     let dir = temp("env");
     assert!(kasten(&["init", s(&dir.0)]).status.success());
@@ -230,6 +269,8 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         sessions.contains(&session) && sessions.contains("claude-code"),
         "{sessions}"
     );
+    let out = kasten(&["undo-session", "no-such-session", "--vault", s(&dir.0)]);
+    assert!(!out.status.success(), "{}", text(&out));
     let out = kasten(&["undo-session", &session, "--vault", s(&dir.0)]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!dir.0.join("inbox/agent-idea.md").exists());
@@ -240,6 +281,35 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         "{}",
         text(&out)
     );
+
+    // The list says so, and stopping ends it at once.
+    let listed = || text(&kasten(&["sessions", "--vault", s(&dir.0)]));
+    assert!(listed().contains("(trusted until "), "{}", listed());
+    let stop = || kasten(&["stop-trusting", &session, "--vault", s(&dir.0)]);
+    let out = stop();
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("no longer trusted"), "{}", text(&out));
+    assert!(!listed().contains("trusted"), "{}", listed());
+    assert!(text(&stop()).contains("was not trusted"));
+    let out = kasten(&["stop-trusting", "--vault", s(&dir.0)]);
+    assert!(!out.status.success() && text(&out).contains("Which session?"));
+    assert!(text(&kasten(&["--help"])).contains("stop-trusting ID"));
+
+    // What is decided or undone already, or never was, is said so in words.
+    for (command, said) in [
+        ("undo-session", "nothing left to undo"),
+        ("accept", "not wait for review"),
+        ("reject", "not wait for review"),
+    ] {
+        let id = if command == "undo-session" {
+            &session
+        } else {
+            &proposal
+        };
+        let out = kasten(&[command, id, "--vault", s(&dir.0)]);
+        assert!(!out.status.success());
+        assert!(text(&out).contains(said), "{}", text(&out));
+    }
 }
 
 #[test]
@@ -325,7 +395,7 @@ fn import_names_bundle_among_its_kinds() {
         "import",
         s(&plain),
         "--kind",
-        "evernote",
+        "onenote",
         "--vault",
         s(&vault),
     ]);

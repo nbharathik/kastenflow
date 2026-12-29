@@ -69,14 +69,19 @@ const TRASH = proposal("02", {
 
 let vault: AgentVault;
 
+/** Opens Review from "All views", which says what waits in the views that are not pinned to the sidebar. */
 async function openReview() {
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
-  const item = await within(sidebar).findByRole("button", { name: /Review/ });
-  fireEvent.click(item);
+  const views = within(sidebar).getByRole("button", { name: "All views" });
+  const badge = () => views.getAttribute("aria-description");
+  await waitFor(() => expect(badge()).toContain("Review"));
+  expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull();
+  fireEvent.click(views);
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "All views" }, { timeout: 30_000 })).getByText("Review"));
   // The view's code loads when it is first opened; give it time on a busy machine.
   await screen.findByRole("heading", { level: 1, name: /Review/ }, { timeout: 30_000 });
-  return { sidebar, badge: () => within(sidebar).queryByRole("button", { name: /Review/ })?.textContent ?? null };
+  return { badge };
 }
 
 const cards = () => screen.queryAllByRole("article");
@@ -89,10 +94,35 @@ beforeEach(() => {
   useShell.setState({ sidebarOpen: true, focusMode: false, paletteOpen: false, shortcutsOpen: false, panels: [], sourceOpen: false });
   useReview.setState({ proposals: [], loaded: false, error: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Review", () => {
+  it("goes to the first card with J from anywhere in the view, and A decides only then", async () => {
+    vault.pending = [TRASH, proposal("01")];
+    await openReview();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(vault.pending).toHaveLength(2);
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(document.activeElement?.getAttribute("data-proposal")).toBe("01");
+    fireEvent.keyDown(document.activeElement!, { key: "a" });
+    await waitFor(() => expect(vault.pending.map((p) => p.id)).toEqual(["02"]));
+  });
+
+  it("heads a change to no single note with what it does, not with “New note”", async () => {
+    vault.pending = [proposal("03", { op: { kind: "rename_tag", tag: "paper", to: "papers" }, target: null, diff: "Rename the tag", before: null, after: null })];
+    await openReview();
+    expect(await screen.findByRole("heading", { level: 3, name: "Rename #paper to #papers everywhere" })).toBeTruthy();
+    expect(screen.queryByText("New note")).toBeNull();
+  });
+
   it("shows each proposal with its agent, note, change and reason, oldest first", async () => {
+    // Every card is in view here.
+    vi.stubGlobal("IntersectionObserver", undefined);
     vault.pending = [TRASH, proposal("01")];
     const { badge } = await openReview();
     expect(badge()).toContain("2");
@@ -102,6 +132,10 @@ describe("Review", () => {
     expect(within(edit).getByText("claude-code")).toBeTruthy();
     expect(within(edit).getByText("Replace section “Method”")).toBeTruthy();
     expect(within(edit).getByText(/Removes 62% of the note's text/)).toBeTruthy();
+    // As the page itself, until another way is chosen: the words that go are marked in it.
+    const page = await within(edit).findByRole("document", { name: "Changes to Paper draft" }, { timeout: 30_000 });
+    await waitFor(() => expect(page.querySelector(".change-words.is-removed, .changes-block.is-removed")).toBeTruthy(), { timeout: 30_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
     // Side by side: the old line on the left, its new version on the right, words marked.
     const row = within(edit).getByText((_, el) => el?.tagName === "TD" && el.textContent === "We match photos by date.").closest("tr")!;
     expect(row.textContent).toContain("We match by date.");
@@ -115,7 +149,7 @@ describe("Review", () => {
     expect(within(trash).getByText("Done with it")).toBeTruthy();
     fireEvent.click(within(trash).getByRole("button", { name: /Old idea/ }));
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "inbox/old.md" });
-  });
+  }, 60_000);
 
   it("accepts a proposal: calls the vault, drops the card, refreshes the notes and the badge", async () => {
     vault.pending = [proposal("01"), TRASH];
@@ -133,17 +167,17 @@ describe("Review", () => {
     await waitFor(() => expect(badge()).toContain("1"));
   });
 
-  it("rejects the focused card with R, and the Review item goes when the queue is empty", async () => {
+  it("rejects the focused card with R, and nothing is said to wait when the queue is empty", async () => {
     vault.pending = [TRASH];
     const reject = vi.spyOn(vault, "rejectProposal");
-    const { sidebar } = await openReview();
+    const { badge } = await openReview();
     const trash = card(/Old idea/);
     trash.focus();
     await act(async () => fireEvent.keyDown(trash, { key: "r" }));
     expect(reject).toHaveBeenCalledWith("02");
     expect(await screen.findByText("Rejected “Old idea”: Move to trash")).toBeTruthy();
     expect(await screen.findByText("Nothing to review")).toBeTruthy();
-    await waitFor(() => expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull());
+    await waitFor(() => expect(badge()).toBeNull());
   });
 
   it("keeps a card that could not be accepted, with the reason on it", async () => {
@@ -189,6 +223,17 @@ describe("Review", () => {
     expect(cards()).toHaveLength(2);
   });
 
+  it("says until when the session behind the proposals is trusted, and stops it", async () => {
+    vault.pending = [proposal("01")];
+    await vault.trustSession("01K5SESSIONONE", 60);
+    await openReview();
+    expect(await screen.findByText(/^Trusted until/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop trusting" })));
+    await waitFor(() => expect(screen.queryByText(/^Trusted until/)).toBeNull());
+    expect(await vault.trustedSessions()).toEqual({});
+    expect(cards()).toHaveLength(1);
+  });
+
   it("says when there is nothing to review", async () => {
     render(<AppShell connect={async () => ({ client: vault })} />);
     const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
@@ -196,6 +241,6 @@ describe("Review", () => {
     expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull();
     act(() => useWorkspace.getState().go({ view: "review" }));
     expect(await screen.findByText("Nothing to review")).toBeTruthy();
-    expect(screen.getByText(/rewrites a whole note/)).toBeTruthy();
+    expect(screen.getByText(/big or risky/)).toBeTruthy();
   });
 });

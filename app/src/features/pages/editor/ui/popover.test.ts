@@ -90,6 +90,36 @@ describe("popover menus", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("keep the picked row when more comes in, and start at the top for other words", () => {
+    const row = (k: string) => ({ key: k, label: k });
+    open = new Popover([{ items: [row("a"), row("b")] }], { anchor, ownKeys: true });
+    key("ArrowDown");
+    open.setSections([{ items: [row("new"), row("a"), row("b")] }], true);
+    expect(selected()).toBe("b");
+    open.setSections([{ items: [row("a"), row("b")] }]);
+    expect(selected()).toBe("a");
+  });
+
+  it("stay on their side of the line, hanging from it when above, and follow it", () => {
+    let top = window.innerHeight - 40;
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
+    open = new Popover(menu([]), { anchor: () => ({ left: 10, right: 20, top, bottom: top + 20 }) });
+    const { style } = open.el;
+    expect([style.top, style.bottom]).toEqual(["auto", "44px"]);
+    height.mockReturnValue(28);
+    open.setSections([{ items: [{ key: "a", label: "a" }] }]);
+    expect([style.top, style.bottom]).toEqual(["auto", "44px"]);
+    top -= 100;
+    window.dispatchEvent(new Event("scroll"));
+    expect([style.top, style.bottom]).toEqual(["auto", "144px"]);
+    height.mockRestore();
+  });
+
+  it("show a key as the system writes it, and Markdown as it is typed", () => {
+    open = new Popover([{ items: [{ key: "a", label: "a", hint: "Mod+Alt+0" }, { key: "b", label: "b", hint: "[[" }] }], { anchor });
+    expect([...document.querySelectorAll(".kasten-menu-hint")].map((h) => h.textContent)).toEqual(["Ctrl+Alt+0", "[["]);
+  });
+
   it("say so when there is nothing to pick", () => {
     open = new Popover([{ items: [] }], { anchor, emptyText: "No results" });
     expect(document.querySelector(".kasten-menu")?.textContent).toBe("No results");

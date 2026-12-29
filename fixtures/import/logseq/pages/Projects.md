@@ -1,0 +1,5 @@
+- Everything under way.
+	- {{embed ((66fb2c10-1111-4222-8333-444455556666))}}
+	- [the plot](((66fb2c10-1111-4222-8333-444455556666))), [plans]([[Projects/Garden]])
+	- {{embed [[Projects/Garden]]}}
+	- ((77770000-0000-4000-8000-000000000000))

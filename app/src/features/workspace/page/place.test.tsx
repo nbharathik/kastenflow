@@ -1,8 +1,8 @@
-// A new, empty page in a project says where it is and offers to move it (a
-// loose one has "Add to project" in the top bar); a new page made from a page
-// in a project lands in that project.
+// A new, empty page has over its title what it can have, and nothing on where
+// it is: the path says that, and "Move to…" is in its menu. A new page made from
+// a page in a project lands in that project.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../../lib/store";
@@ -29,17 +29,14 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe("placing pages", () => {
-  it("shows where an empty page is and opens Move from there", async () => {
-    render(<NotePage client={vault} path="projects/trip/pages/empty.md" />);
-    const chip = await screen.findByRole("button", { name: /In Seaside trip · Move/ }, { timeout: 20_000 });
-    fireEvent.click(chip);
-    expect(useShell.getState().moving).toBe("projects/trip/pages/empty.md");
-  });
-
-  it("leaves a loose page's move to the top bar", async () => {
-    render(<NotePage client={vault} path="library/blank.md" />);
-    await screen.findByRole("button", { name: /Add icon/ }, { timeout: 20_000 });
-    expect(screen.queryByRole("button", { name: /· Move/ })).toBeNull();
+  it("says over an empty page's title what it can have, the same in a project and out of one", async () => {
+    for (const path of ["projects/trip/pages/empty.md", "library/blank.md"]) {
+      render(<NotePage client={vault} path={path} />);
+      const first = await screen.findByRole("button", { name: "Add icon" }, { timeout: 20_000 });
+      const words = [...first.parentElement!.querySelectorAll("button")].map((b) => b.textContent?.trim());
+      expect(words).toEqual(["Add icon", "Add cover", "Add property", "Add tag"]);
+      cleanup();
+    }
   });
 
   it("makes a new page in the project of the page open", async () => {

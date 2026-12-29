@@ -25,7 +25,7 @@ export async function saveChat(id: string): Promise<NoteFile | null> {
     openPath(note.meta.path, "tab");
     return note;
   } catch (err) {
-    toast(`The chat was not saved: ${message(err)}`);
+    toast(`The chat was not saved: ${message(err)}`, "failed");
     return null;
   }
 }
@@ -45,28 +45,22 @@ export async function pinAnswer(id: string, answer: Answer, how: OpenHow = "here
     return saved;
   } catch (err) {
     // The card is made; only its text is missing. Say so, and lead to it.
-    toast(`The card “${made.meta.title}” is in the Inbox, but its text was not saved: ${message(err)}`, { label: "Open", run: () => openPath(made.meta.path, how) });
+    toast(`The card “${made.meta.title}” is in the Inbox, but its text was not saved: ${message(err)}`, { failed: true, action: { label: "Open", run: () => openPath(made.meta.path, how) } });
     return null;
   }
 }
 
-/** Settings shows the AI providers first when it opens next. */
-let jump = false;
-
 /** Opens Settings at "AI providers". */
-export function openProviders(how: OpenHow = "here"): void {
-  jump = true;
-  openSettingsAt({ group: "ai", row: "ai.providers" }, how);
+export function openProviders(): void {
+  openSettingsAt({ group: "ai", row: "ai.providers" });
+}
+
+/** Opens Settings at the ChatGPT sign-in, under AI providers. */
+export function openChatGptSignIn(): void {
+  openSettingsAt({ group: "ai", row: "ai.chatgpt" });
 }
 
 /** Opens Settings at "Coding agents in the chat", under Agents. */
-export function openAgents(how: OpenHow = "here"): void {
-  openSettingsAt({ group: "agents", row: "agents.cli" }, how);
-}
-
-/** Whether Settings should scroll to the providers now; asks once. */
-export function takeProvidersJump(): boolean {
-  const wanted = jump;
-  jump = false;
-  return wanted;
+export function openAgents(): void {
+  openSettingsAt({ group: "agents", row: "agents.cli" });
 }

@@ -21,6 +21,9 @@ use crate::decks::store::failed;
 
 /// How long the window gets to draw one picture.
 const DRAW_WAIT: Duration = Duration::from_secs(60);
+/// How long the picture that comes back with a build is waited for: the deck is written by then, and the client is
+/// waiting for the answer.
+const GLANCE_WAIT: Duration = Duration::from_secs(15);
 /// How long a lint waits for the window to lay the words out.
 const MEASURE_WAIT: Duration = Duration::from_secs(20);
 /// How long a lint waits behind a drawing in progress before it estimates.
@@ -136,6 +139,18 @@ pub(super) fn compare(ask: &Ask, compare: &Compare) -> StoreResult<Drawn> {
     };
     let _alone = one();
     drawn(&ask_window(ask, &call, &decks, DRAW_WAIT)?)
+}
+
+/// Every slide of a deck that was just made, or a refusal soon: not behind another drawing, and not for long.
+pub(super) fn glance(ask: &Ask, deck: &Deck) -> StoreResult<Drawn> {
+    let Ok(_alone) = ONE.try_lock() else {
+        return Err(unavailable(TIMED_OUT));
+    };
+    let decks = Decks {
+        after: text_of(deck)?,
+        before: None,
+    };
+    drawn(&ask_window(ask, &Call::SlideGrid {}, &decks, GLANCE_WAIT)?)
 }
 
 fn cooling() -> bool {

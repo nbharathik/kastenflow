@@ -36,10 +36,9 @@ export function planMove(order: readonly string[], moving: readonly string[], ga
   return { ids, to, result, changed: result.some((id, i) => id !== order[i]) };
 }
 
-/** Where a drop would land: the gap, and which side of its neighbour a line for it is drawn (a grid needs to say). */
+/** Where a drop would land: the gap in the order. */
 export interface Spot {
   gap: number;
-  side?: "start" | "end";
 }
 
 /** A drag under way: the slides being moved, and where they would land (null while the pointer points at nothing). */
@@ -57,7 +56,7 @@ export interface Drop {
   ids: readonly string[];
   /** The top left of what was in the hand, in the window. */
   from: { x: number; y: number };
-  /** The slides were moved to a place they were not in. */
+  /** The order changes: the rows are already where they will be. Slides that are copied are not named, for they never left. */
   moved: boolean;
 }
 
@@ -136,7 +135,7 @@ export function useReorder({ session, locate, scroller, frameOf, onDrop }: Reord
       const refresh = () => {
         if (!ids) return;
         const next = where.current(pointer.current.x, pointer.current.y);
-        if (next?.gap === spot?.gap && next?.side === spot?.side) return;
+        if (next?.gap === spot?.gap) return;
         spot = next;
         setDrag((now) => (now ? { ...now, spot } : now));
       };
@@ -156,7 +155,7 @@ export function useReorder({ session, locate, scroller, frameOf, onDrop }: Reord
         frame = requestAnimationFrame(scroll);
       };
 
-      const finish = (dropped?: { moved: boolean }) => {
+      const finish = (dropped?: { moved: boolean; copied?: boolean }) => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
@@ -165,7 +164,7 @@ export function useReorder({ session, locate, scroller, frameOf, onDrop }: Reord
         frame = undefined;
         end.current = null;
         // The view lands the slides from where they were held, whether they went to a new place or home.
-        if (ids && dropped) hooks.current.onDrop?.({ ids, from: { x: pointer.current.x - grab.current.x, y: pointer.current.y - grab.current.y }, moved: dropped.moved });
+        if (ids && dropped) hooks.current.onDrop?.({ ids: dropped.copied ? [] : ids, from: { x: pointer.current.x - grab.current.x, y: pointer.current.y - grab.current.y }, moved: dropped.moved });
         setDrag(null);
       };
 
@@ -223,7 +222,7 @@ export function useReorder({ session, locate, scroller, frameOf, onDrop }: Reord
                 target.gap,
               )
             : null;
-        finish({ moved: plan?.changed ?? false });
+        finish(copy ? { moved: true, copied: true } : { moved: plan?.changed ?? false });
         // The click that follows a press and a release is not a click on a slide.
         swallow.current = true;
         quiet.current = window.setTimeout(() => (swallow.current = false), 0);

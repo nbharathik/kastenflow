@@ -1,0 +1,158 @@
+/* Slide from another deck: a drawer at the side with a search box, the slides found and how they are to look here. */
+.ks-rs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ks-rs-search {
+  position: relative;
+}
+.ks-rs-search svg {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ks-muted);
+  pointer-events: none;
+}
+.ks-rs-search input {
+  width: 100%;
+  padding-left: 28px;
+}
+.ks-rs-scroll {
+  height: calc(100vh - 264px);
+  min-height: 160px;
+  margin: 0 -8px;
+  padding-top: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ks-rs-note {
+  margin: 0;
+  padding: 16px 8px;
+  color: var(--ks-muted);
+}
+.ks-rs-note p {
+  margin: 0 0 8px;
+}
+/* Decks are mostly read before anybody would read this. */
+.ks-rs-later {
+  animation: ks-fade var(--ks-base) var(--ks-ease) 200ms backwards;
+}
+
+/* The rows stand where rows.ts puts them: 146 a row, 30 for a deck's name. */
+.ks-rs-list {
+  position: relative;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ks-rs-head,
+.ks-rs-row {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+}
+.ks-rs-head {
+  overflow: hidden;
+  padding-top: 8px;
+  color: var(--ks-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-rs-row {
+  display: flex;
+  gap: 8px;
+}
+.ks-rs-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 168px;
+  min-width: 0;
+  height: 138px;
+  cursor: pointer;
+}
+.ks-rs-picture {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 168px;
+  height: 97px;
+  overflow: hidden;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius);
+  background: var(--ks-well);
+}
+.ks-rs-card:hover .ks-rs-picture {
+  border-color: var(--ks-muted);
+}
+.ks-rs-card.is-picked .ks-rs-picture {
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 1px var(--ks-accent);
+}
+/* The slide the arrows are at, while the list has the keys. */
+.ks-rs-list:focus-visible .ks-rs-card.is-active .ks-rs-picture {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 2px;
+}
+.ks-rs-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ks-accent);
+  color: var(--ks-on-accent);
+}
+.ks-rs-caption,
+.ks-rs-fact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-rs-caption {
+  margin-top: 4px;
+  line-height: 18px;
+}
+.ks-rs-fact {
+  color: var(--ks-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ks-rs .ks-segmented {
+  align-self: flex-start;
+}
+.ks-rs-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--ks-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slide the arrows are at, large, beside the drawer. */
+.ks-rs-large {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 416px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ks-rs-large .ks-thumb {
+  border-radius: var(--ks-radius);
+  box-shadow: var(--ks-shadow-pop);
+}

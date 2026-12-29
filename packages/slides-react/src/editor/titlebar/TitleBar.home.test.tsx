@@ -1,9 +1,9 @@
-// The Home button of the title bar: the way to the host's list of decks, beside Back (the place the person came from).
+// The arrow at the start of the title bar: Back, the place the person came from, or the list of decks where that is all the host has.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dispatchKey, keysOf } from "../commands/index.ts";
+import { dispatchKey } from "../commands/index.ts";
 import { shortcutGroups } from "../dialogs/ShortcutsDialog.tsx";
 import { button, click, openEditor } from "../menus/testing.ts";
 import { TitleBar } from "./TitleBar.tsx";
@@ -30,28 +30,18 @@ describe("Home", () => {
     expect(home).toHaveBeenCalledTimes(1);
   });
 
-  it("says where it goes in words, and its keys in the tooltip", async () => {
-    const { ui } = await setup();
-    ui.actions = { home: () => {} };
-    await act(async () => {});
-    const home = button("Slides home");
-    expect(home.textContent).toBe("Slides");
-    expect(home.getAttribute("data-tip")).toBe(`Slides home (${keysOf("view.home")})`);
-    expect(keysOf("view.home")).toMatch(/^(Alt\+Home|⌥Home)$/);
-  });
-
-  it("is a button of its own beside Back, which keeps meaning the place the person came from", async () => {
-    const { ui } = await setup();
+  it("gives way to Back where the host has both, and stays in the File menu and on its keys", async () => {
+    const { session, ui } = await setup();
     const close = vi.fn();
     const home = vi.fn();
     ui.actions = { close, home };
     await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Slides home" })).toBeNull();
     click(button("Back"));
     expect(close).toHaveBeenCalledTimes(1);
     expect(home).not.toHaveBeenCalled();
-    click(button("Slides home"));
+    dispatchKey(altHome(), { session, ui }, "canvas");
     expect(home).toHaveBeenCalledTimes(1);
-    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("gives the window back before it goes, as Back does", async () => {

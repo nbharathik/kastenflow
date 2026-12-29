@@ -59,6 +59,11 @@ rounded to two decimals.
 }
 ```
 
+`present.language` is the language the slides are written in, by its code (`"da"`, `"en-GB"`).
+It is there only when a person picked one in Page setup, and `set_deck_language { language }`
+sets it; without `language` it takes it away. The slides are marked with it for spelling and
+screen readers, and so are the exported web page, PDF and PowerPoint file.
+
 Keys are written in alphabetical order. Ids are a kind prefix and eight random
 base36 characters: `d-` for a deck, `s-` for a slide, `e-` for an element.
 
@@ -66,8 +71,8 @@ base36 characters: `d-` for a deck, `s-` for a slide, `e-` for an element.
 
 `present` holds the settings of the whole deck. `slideNumbers` says whether the
 slide number that the theme's master draws shows on every slide, in an editor,
-when presenting and in an exported file. A new deck is made with it `false`; a
-deck that says `true` keeps its numbers. `stepLabel` is the wording of the
+when presenting and in an exported file. A new deck is made with it `false`,
+but in a design that also names the talk at the foot of its slides (Academic, Report); a deck that says `true` keeps its numbers. `stepLabel` is the wording of the
 step counter, with `{n}` and `{total}` filled in. `transition` is how a slide
 that names no transition of its own arrives (`{ "kind": "fade", "duration": 0.4 }`,
 and `fade`, `slide`, `morph`, `push`, `wipe`, `cover`, `uncover`, `zoom`, `flip` or
@@ -86,6 +91,17 @@ guides; they are never shown when presenting or exported. All of these are
 optional and left out when empty, so a deck written before them opens unchanged.
 `set_header_footer` and `set_guides` change them.
 
+`present.talkDay` is the day the deck is given as a talk: `day` (`YYYY-MM-DD`), and, each
+only when it is known, `time` (`HH:MM` on 24 hours), `minutes` (how long there is, 1 to
+600), `place` and `audience`. `first` is there in a talk that is given again: the id of
+the deck it was given from first, so that the decks of one talk can be shown together.
+`handIn` is a file somebody asked for: its name (`file`, with the ending), the last day
+(`by`), and once it was made when that was (`at`) and what the deck was then (`mark`, in
+the host's own words, to tell whether it changed since). `set_present` with a `talkDay`
+replaces it, keeping the fields a build does not know; one with an empty `day` takes it
+away. It is this deck's alone: a duplicate, a deck made from a template and a template
+made of the deck start without it, and replacing a deck's content keeps it.
+
 A picture's `style` may hold `adjust` (`brightness`, `contrast`, `saturation`
 from -1 to 1, `greyscale`, `blur`) and `maskShape` (a preset shape name). A table
 may hold `tableStyle` (`preset`, `bandedRows`, `firstColumn`, `lastRow`) and a
@@ -97,7 +113,7 @@ makes the show go back to the first slide after the last. `autoAdvance` is a
 number of seconds after which the show moves on by itself, as a kiosk does.
 `shows` is a list of custom shows, each `{ "id", "name", "slides": [slide ids] }`:
 a named subset of the slides, played in the order given, chosen from the
-Slideshow menu. A slide id the deck no longer has is skipped when the show plays.
+menu beside Present. A slide id the deck no longer has is skipped when the show plays.
 
 Two more optional lists belong to the deck itself. `dictionary` is the words the
 spelling check leaves alone (one word each, at most 2000). `fonts` lists font files
@@ -160,21 +176,37 @@ With `keepSize: true` only the theme (layouts, master, type) is refitted and wha
 
 ### Templates
 
-A built-in theme is also a template: its colours and fonts, the stripes, rules
-and marks of its master, twelve layouts positioned for it, and seven example
-slides (a title, a section, a list, two columns, a picture beside words, a quote
-and a closing slide). A new deck can start with them; they are ordinary slides.
-The themes are Light, Dark, Serif, Lecture, Minimal, Bold, Modern, Academic,
-Pitch, Dark Studio and Warm Paper, all set in fonts the editor bundles or in the
-fonts PowerPoint ships with.
+A built-in theme is also a template: its colours and fonts, what its master draws, nineteen
+layouts on one grid, and an example talk of thirteen slides about the history of the bicycle
+that uses most of them. A new deck can start with the talk; its slides are ordinary slides, the
+picture slot is a real empty one, and the notes of each say in a line how such a slide is best
+used. All are set in fonts the editor bundles, or in fonts PowerPoint ships with that a bundled
+one of the same width stands in for.
+
+| Design | Dark version | For |
+| --- | --- | --- |
+| Light | Dark | Any talk |
+| Classic | Classic Dark | Work: dark blue titles over a thin line |
+| Warm Paper | Warm Paper Dark | A story or a review, with headings like a book's |
+| Academic | Academic Dark | A thesis or a conference: section, talk and page are named on every slide |
+| Lecture | Lecture Dark | Teaching: room for a logo, and a margin for notes |
+| Modern | Modern Dark | The title in a column of its own |
+| Minimal | Minimal Dark | Few words |
+| Bold | Bold Dark | A stage |
+| Report | | Reading on paper |
+
+Serif, Pitch and Dark Studio are kept from earlier versions as they were, with twelve layouts;
+the gallery has them under *Earlier designs*. A deck carries its own copy of its theme, so one
+made with an earlier theme, also one whose name a design has now, looks as it always did until a
+design is applied to it.
 
 A template of your own is a deck whose look is the point: *Save as template* keeps a
 deck's theme (colours, fonts, text styles, the layouts you made, what every slide shows
 behind it), its page size and, if you ask, its slides as examples. In KastenFlow it is an
 ordinary `.deck` file in the vault's `templates/slides/` folder, which the deck list
 leaves out and agents may read but not write. A new deck can start from it (with its
-look, its shape and, if you want them, its slides), and *Apply a template* puts its
-look on a deck that exists: the theme is replaced, the page size too when you ask, and
+look, its shape and, if you want them, its slides), and *Look like another deck*
+puts its look, or that of any other deck, on a deck that exists: the theme is replaced, the page size too when you ask, and
 every slide keeps its words and elements. Layouts the deck has that the template lacks
 are kept after the template's own, so no slide changes layout.
 
@@ -186,20 +218,27 @@ A deck carries its own copy of its theme, so it opens the same anywhere.
   `#rrggbb`. They match PowerPoint's theme colours one for one.
 - **fonts**: `heading`, `body` and `code`, each a family with fallbacks.
 - **textStyles**: named looks (`title`, `subtitle`, `body`, `caption`, `code`,
-  `citation` and a few more): size in points, colour token, font role.
+  `citation` and a few more): size in points, colour token, font role. A style may also set
+  `weight` (400 to 900, for a heading between regular and bold), `tracking` (letter spacing as a
+  share of the size), `lineSpacing`, `spaceAfter`, `tabular` (figures of one width), `levels` (the
+  sizes of a list's second level and on, in points), `bulletSize` and `bulletColor` (the marker of
+  a list that sets none itself), and `minSize` (how small `fit: shrink` may set it).
 - **layouts**: named layouts with placeholders (slots). A placeholder has a
   role (`title`, `body`, `image`, ...), a box, a text style and a prompt. A layout
   also has a `label` (what people call it; the `name` is what slides refer to), and
   may carry its own decoration and background, see *Layouts of your own* below.
 - **master**: elements drawn on every slide, such as a header bar, a logo and a
   slide number. A layout can hide them.
+- **parts**: `"calm"` in the designs. It says how the ready-made parts are drawn: thin lines,
+  one accent and greys in place of filled panels and one colour for each series. A theme without it
+  draws them as they always were.
 - **newSlideLayout**: the name of the layout a new slide starts from when the person
   chose "my default layout"; the blank layout when it is absent or names a layout the
   theme does not have.
 
 ### Layouts of your own
 
-The twelve layouts of the built-in themes are not the only ones. A layout may carry:
+The layouts of the built-in themes are not the only ones. A layout may carry:
 
 - `elements`: shapes, pictures and words drawn on every slide of the layout, over the
   master's and under the slide's own elements. They are ordinary elements (a code block
@@ -209,6 +248,10 @@ The twelve layouts of the built-in themes are not the only ones. A layout may ca
 - `background`: what fills a slide of the layout that has no background of its own
   (a slide's own background wins).
 - `hideMaster`, as before.
+
+The slots of the built-in designs have the roles `title`, `subtitle`, `body`, `body2`, `label`,
+`label2`, `image`, `caption`, `code`, `quote`, `number`, `table` and `chart`. The last two hold the
+place of a table and a chart: adding one to the slide puts it there.
 
 A slot a person made takes the role it is given (`title`, `subtitle`, `body`, `text`,
 `image`, `caption`; a second of a kind is `body2`, `image2` ...). Its look is a named text
@@ -224,7 +267,8 @@ the boxes away again and adds the slots the slide lacks.
 The editor saves a slide as a layout (`save_layout`), designs a layout on a slide made
 of it (`set_layout_design`), and renames, copies, orders, deletes (`delete_layout`, the
 slides that use it move to another layout) and imports layouts (`import_layouts`). Applying a
-built-in theme (`apply_theme`) keeps the layouts a person made after the theme's own twelve.
+built-in theme (`apply_theme`) keeps the layouts a person made after the theme's own; one of them whose name the new theme
+has as well gets a number after its name (`agenda-2`), and its slides go with it.
 
 A layout copied from a host's layout library (Kasten's *My layouts*) carries `"x-library": { "id": "L-…" }`, the id
 of the library entry it is a copy of; the host uses it to offer "Update from library". It is a field like any the
@@ -260,6 +304,16 @@ or a hex value (`#1a73e8`) for a colour of its own.
 `elements` run from the bottom of the stack to the top. A `hidden` slide is
 skipped when presenting. A `backup` slide is stacked under the slide above it
 and reached only by going down; the first slide cannot be one.
+
+A slide taken from another deck says where it came from:
+
+```json
+"origin": { "deck": "talks/spring.deck", "deckId": "d-5e0f1a2b", "slide": "s-77aa01cd", "title": "Spring review" }
+```
+
+`deckId` and `slide` are the ids there, `deck` is what the host called the deck (a vault path in KastenFlow)
+and `title` its title at the time. It is only a note: nothing is read from that deck again. A copy of the slide
+keeps it, and a slide that was made here has none.
 
 ### Marks on an assistant's work
 
@@ -318,13 +372,17 @@ give the same id to an element on purpose: that is how a Morph pairs them.
 | `stepStates` | The state (`hidden`, `dimmed`, `normal`, `highlighted`) from each step onward. |
 | `stepFx` | How the change at a step is drawn, by step number from 1: `{ "kind": "fly", "direction": "left", "duration": 0.5, "delay": 0, "start": "after" }`. Kinds: `appear`, `fade`, `fadeUp`, `grow`, `fly`, `zoom`, `wipe`, `float`, `pop`, `pulse`, `colour` (with `color`), `path` (with `dx`, `dy`: it comes in along a line from that far away; one per element). A step that names none uses the deck's effect. |
 | `name`, `alt`, `locked`, `link`, `morphId` | Layer name, alt text, lock, address, Morph link. A `link` is a web address, `slide:<id>`, or `page:<path>` for a page of the host. |
+| `hint` | What an empty slot asks for on this slide, in place of its layout's `prompt`. An editor shows it dimmed while the slot is empty; a show, a thumbnail, an export, a search and an outline never do. Left out when there is none. |
 | `source` | The page of the host the element was made from or points at (see *Pages of the host*). |
 
 The types:
 
 - **`text`**: a text box; `text` holds the words.
 - **`shape`**: a PowerPoint preset (`rect`, `roundRect`, `ellipse`, `triangle`,
-  `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...), optionally with text.
+  `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...), optionally with text. `adjust` holds the
+  numbers that set the shape's own proportions, as PowerPoint writes them and in its order
+  (`blockArc`: where the arc starts and ends in 60,000ths of a degree, and its thickness in
+  100,000ths); without it the preset has its usual form.
 - **`line`**: a free line or arrow, from the box's top left to its bottom right.
 - **`connector`**: a line attached to two elements' sides (`from`, `to`); its
   box always follows them.
@@ -417,6 +475,14 @@ A list item can also say how its marker looks and where it sits:
   first starts from there (negative hangs the marker out), in slide units. The
   level and the room the marker needs decide when they are left out.
 
+A bullet is drawn as a small shape (a disc, a ring, a square, a triangle, a tick or a line) sized
+by the words beside it, not as a letter of the font, so it is the same on every computer and in
+every export. PowerPoint gets it as a character at the size that looks the same.
+
+A run with a `field` shows something that the slide knows: `slideNumber`, `date`, `deckTitle` (the
+name of the deck), `sectionTitle` (the name of the section the slide is in) and `stepLabel`. The
+words of the run stand in where a reader does not know the field.
+
 A paragraph with no words holds one empty run, `{ "t": "" }`, and that run's
 `size`, `color` and the other settings are the paragraph's mark: they say how
 tall its line is and how large its marker is, and words typed there take them.
@@ -430,6 +496,11 @@ absent) with `columnGap` between them in slide units; PowerPoint gets `numCol` a
 `spcCol`. A group made from a Mermaid flowchart (`add_mermaid`) keeps the text it was
 drawn from in a field `mermaid`, so the chart can be edited as text and laid out again
 (`update_mermaid`).
+
+A text with `fit: shrink` becomes smaller a step at a time, a title as well as a body, and never
+smaller than the `minSize` of its style. What does not fit then is too much for one slide: lint says
+so and the editor offers to split it (`split_slide`), which moves the second half of a list or of a
+table's rows to a new slide after it, under the same title.
 
 Operations accept Markdown and turn it into runs; the file always holds runs.
 
@@ -496,8 +567,8 @@ theme's colour and width; list items that have not come yet keep their room and 
 nothing; the step label says the step.
 
 - The title placeholder gets ` (k/N+1)` after it **in the file only**: `ReAct (3/8)`.
-- Each of the slides carries the original notes and then a last line naming the
-  slide and the page, `[kasten s-91c2ab3d step 3/8]`.
+- Each of the slides carries the original notes, and a tag that names the slide and
+  the page, `s-91c2ab3d step 3/8`, which PowerPoint keeps and does not show.
 - A hidden or backup slide is hidden, or left out, on all its pages. A section
   starts at the first page of its slide and holds all of them. A link to a slide
   goes to its first page.
@@ -516,7 +587,7 @@ composite looks the same in each.
 
 | `type` | Fields, besides the common ones | Drawn as |
 | --- | --- | --- |
-| `code` | `code`, `language`, `theme` (`dark` or `light`), `lineNumbers`, `firstLine`, `focus`, `fontSize` | A rounded panel of monospace text coloured by syntax. |
+| `code` | `code`, `language`, `theme` (`dark` or `light`), `lineNumbers`, `firstLine`, `focus`, `fontSize` | A panel of monospace text coloured by syntax. With no `theme` it is dark, or light in a light theme whose `parts` are calm. |
 | `math` | `latex`, `inline`, `color`, `fontSize` | One picture of the formula. |
 | `chat` | `messages`: `role` (`system`, `user`, `assistant`, `toolCall`, `toolResult`) and `text` | A bubble for each message. |
 | `token-probs` | `tokens`, `next` (`token` and `p`), `chosen` | Chips for the words so far and a bar for each likely next token. |
@@ -641,6 +712,13 @@ writes the LaTeX as italic text, centred in the box, and adds a warning.
   number pattern: `0` and `#` are digits, a comma groups thousands, a `%` makes a share, and
   other characters are written as they are (`#,##0`, `0.0`, `$#,##0.00`, `0%`); it is used on
   the axis and on the marks. The titles of the axes are parts numbered after all the others.
+  In a theme whose `parts` are calm a chart has one accent and greys, few grid lines, and the
+  numbers on the marks in place of an axis when there is room; two or three lines have their names
+  at their ends in place of a legend; `spec.highlight` (from 0) names the series, or in a chart of
+  one series the column or slice, that takes the accent. A round chart is a ring there, with one
+  slice in the accent.
+  A PowerPoint file gets a real chart with its workbook, in the same colours; a scatter chart goes
+  out as shapes.
 - **`timer`**: `seconds` (up to 24 hours less a second) is drawn as `m:ss` or
   `h:mm:ss`, with `label` over it. `autostart` is kept for a presentation that counts
   down; the editor does not offer a timer yet, so it is made by a file or an assistant.
@@ -663,6 +741,30 @@ The `poster` of an `embed` or a `video` is a picture with `"fit": "cover"`, so a
 still that is not the shape of the box fills it without being stretched, on the
 slide and in PowerPoint alike. The words on a panel without a poster are set at
 14 points or more wherever the box has room for them.
+
+### Tables
+
+A `table` has `columns` (widths), `rows` of `cells`, `headerRow` and a `tableStyle`: a `preset`
+(`lines`, `grid`, `rules`, `minimal` and the rest), `bandedRows`, `firstColumn`, `lastRow`, and
+`highlightColumn` and `highlightRow` (from 0) for the one column or row to look at. A table in a
+calm theme that names no style has thin lines under its rows, and a column of figures is set to
+the right. A row is as tall as its share of the box, or as its words need: it takes room from the
+rows that have some to spare, and when there is none the table reaches past its box rather than cut
+a word, which lint reports.
+
+### Ready-made parts
+
+`add_part { slide, part, items }` puts an `agenda`, a `timeline`, `steps`, a `comparison`, a
+`two-by-two`, a `team`, a `quote` or a `key-number` under the title. Each item has a `title` and a
+`text`. A part is not a composite: it is a group of text boxes, thin lines and picture slots, so
+everything in it can be changed by hand and a file of it needs nothing new.
+`grow_part { slide, id, change, at }` gives an agenda, a timeline, steps, a comparison (up to three), a
+team or a card grid one more item (`add`) or takes one away (`remove`). The others share the room again
+and keep their words and their look. It finds the items by where they stand, whatever the group is
+called, and refuses when they no longer stand evenly.
+`rearrange_slide { slide, look }` shows the words that are on a slide in another way: as steps, a
+timeline, a comparison, a two by two, columns, a table, a key number, a quotation, or beside, under or
+over a larger picture. Both are one step of undo.
 
 ### A page at the size of a window
 
@@ -700,10 +802,13 @@ and what the deck keeps is in the element's `source`:
 | `page` | The page, as the host names it (in KastenFlow a vault path such as `projects/talk/plan.md`). |
 | `id`, `title`, `icon` | The host's stable name for the page, and what it was called, when it was read. |
 | `section` | The heading whose section it is; the whole page when absent. |
-| `kind` | `embed` (a live page), `contents` (its words as slide elements), `section`, or `link`. |
+| `kind` | `embed` (a live page), `contents` (its words as slide elements), `section`, `block` (some blocks of the page), `table` (the numbers of a chart), or `link`. |
 | `sync` | Flag the element when the page changes, so it can be updated. |
 | `hash` | A fingerprint (16 hex digits, FNV-1a) of the Markdown it was made from; it ignores line endings and blank lines at the end. |
-| `markdown` | For an embedded page only: the page's words as read, which is what is drawn where the page cannot be read. |
+| `markdown` | For an embedded page, the page's words as read, which is what is drawn where the page cannot be read. For `block` and `table`, what the blocks or the table said, to find them again and to show what changed. |
+| `at`, `part` | For `block`: which block of the page it was, from 0, and which part of it when a long list or paragraph was cut. |
+| `table`, `tag`, `columns` | For `table`: which table of the page, from 0 (or the tag whose pages are the rows, with an empty `page`), and the columns taken, the names first. |
+| `view` | With `tag`: the chart view of the tag, by its name, whose groups and numbers these are. All its columns are taken. A version that does not know it reads the tag's pages. |
 | `diagram` | For a picture drawn from a diagram of the host (a draw.io file): the diagram's path. `page` names the same file, `kind` is `link` and `hash` is the diagram's fingerprint when the picture was drawn, so the host can offer Update from diagram. |
 | `made` | How the element came to be made from the page. A storyboard writes a fingerprint of what the element said then (16 hex digits of FNV-1a over its words, pictures and looks, but not where it stands, its name, its steps or its link); an element that no longer gives it was changed by hand. Any other text is the host's own word, which the deck keeps and does not read. |
 
@@ -739,9 +844,62 @@ and the evidence, not the heading). With `keepEdits`, one that was changed by ha
 says `edited`; `acknowledge_source` then sets its `hash` to the page as it reads now, so the slide is kept as it is
 until the page changes again.
 
+### Living animations
+
+A picture whose `src` ends in `.animation.svg` is an [animation](animations.md): the file in the
+image store holds a small program, its inputs and settings, and a still. The element is an ordinary
+`image`, and an `animation` field says how it behaves on this slide:
+
+```json
+{ "type": "image", "id": "e-ball", "x": 96, "y": 120, "w": 768, "h": 432,
+  "src": "assets/falling-ball.animation.svg", "alt": "A ball falls and bounces lower each time",
+  "animation": { "start": "click", "steps": [0, 1, 2], "values": { "height": "4" } } }
+```
+
+- `start`: `auto` (as the slide comes, when left out), `click` (with a click of its own) or `never`
+  (a picture until somebody plays it).
+- `at`: the step of the slide it begins at. Left out, it is 0, and 1 for `click`.
+- `steps`: the animation's own steps, counted from 0, that the slide goes through: the first when it
+  begins and one with each later step of the slide. Left out, it plays through by itself.
+- `loop`: begins again when it has come to its end; as the file says when left out.
+- `values`: values for its inputs on this slide only, as text, by name.
+
+All of it may be left out, and fields the block does not list are kept. The still in the file is
+drawn in plain colours; a slide shows it in the theme's colours and letters. An animation an
+assistant made in the place of other elements names them in `x-replaces`; they stay where they are
+until you decide.
+
+An older build shows the still and keeps the field. PDF and PNG show the still. PowerPoint gets the
+still, a slide for each step or a film, as you choose. The web page plays the animation.
+
+### A deck made from a talk
+
+A page of the host can be written as a talk, whose sections are its slides. In a deck made from one each slide carries
+`talk`, which says where its words come from:
+
+```json
+"talk": { "page": "projects/talk/tool-use.md", "id": "01K8Z3K6Q2M4X7V9B1C5D8E0F2", "section": "Where it goes wrong",
+          "nth": 1, "part": 0, "hash": "9f2c41d07be83a15", "made": "51c0e2a94f7d8b36" }
+```
+
+`section` is the heading as it reads (empty for the title slide), `nth` which of the headings that read so it is,
+from 1, and `part` which of the slides of a long section, from 0. `hash` is a fingerprint of what the page said, and
+`made` one of the slide as it was made; when it no longer matches, a person changed the slide.
+
+`update_talk_slides { markdown, title, page, keys, keep, sizes }` brings the slides up to date with the page as it reads
+now, in one step of undo. `page` says which page when the slides came from several. `keys` names the changes to make:
+`update:<slide>` makes a slide again, `edited:<slide>` does it for one that was changed by hand too,
+`new:<heading>#<nth>.<part>` adds one where the page has it, and `gone:<slide>` deletes one whose section is no longer
+in the page. A slide that is made again keeps its id, its comments, its tags, its transition, whether it is hidden or a
+backup, and the steps that still have something to show. `keep` leaves an `edited` or `gone` slide as it is, and it is
+not offered again until the page changes again. A slide that is not named is not touched, and nor is one without
+`talk`. A key says how the slide stood when it was looked at, so one that was changed since is skipped, and the answer
+says so. A section whose heading was changed is known by its place between the others.
+
 ### Steps follow content
 
-A code block with three `focus` entries needs three steps. The operations that
+A code block with three `focus` entries needs three steps, and an animation that goes through three
+steps from the start of its slide needs two. The operations that
 change what is on a slide (`add_elements`, `patch_elements`, `paste_elements`
 and `duplicate_elements`) raise the slide's `steps` to what its composites need,
 up to the 50 a slide can have, and never lower them.
@@ -794,10 +952,12 @@ slides, sections, and the theme, layouts and master. What a deck cannot hold bec
 and everything else that was changed or left out is listed in the report, which
 names the slide. A file this crate exports imports as the deck it was made from,
 to within half a unit. The slides can be added to a deck (in its own look),
-replace it, or come in as a new version of it: an export puts `[kasten <slide id>]`
-last in each slide's notes (`markers` in the export options), and a new version is
-matched to the deck by those, so slides, boxes and words that are still in the file
-keep their ids. Slides that only differ by a box or two (a build made by copying)
+replace it, or come in as a new version of it: an export gives each slide a tag
+named `KASTEN` with the slide's id (`markers` in the export options; an older export
+has the line `[kasten <slide id>]` in the notes instead, which is still read), and a
+new version is matched to the deck by those, so slides, boxes and words that are still
+in the file keep their ids. Slides whose tag another program did not keep are matched
+by their title and place. Slides that only differ by a box or two (a build made by copying)
 can be collapsed into one slide with steps, when asked (`collapse_slides`); nothing
 is collapsed on its own.
 
@@ -823,5 +983,14 @@ operation can be undone exactly.
 - **archive** (added without a new version): the deck's `archive` list of slides put aside. An
   older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
   none of those slides, which is what archived means.
+- **present.language** (added without a new version): the language of the deck. An older build
+  keeps the key and writes it back.
+- **animation** (added without a new version): how a living animation behaves on its slide, and
+  `x-replaces` beside it. An older build shows the animation's still, which is what its file is as
+  a picture, and keeps both fields and writes them back.
+- **talk** (added without a new version): the page a slide was made from. An older build keeps the
+  field it does not know and writes it back.
+- **talkDay** (added without a new version): the day the deck is given as a talk, in `present`. An
+  older build keeps the field it does not know and writes it back.
 - **x-script** (added without a new version): the mark on a slide that a saved script made. An
   older build keeps the field it does not know and writes it back.

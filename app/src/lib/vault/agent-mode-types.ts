@@ -24,6 +24,8 @@ export interface AgentPolicyView extends AgentPolicy {
   active: AgentMode;
   /** The projects (by folder name) that are autonomous now. */
   autonomousProjects: string[];
+  /** What agents could do more under settings from another computer that wait for a yes on this one, a sentence each. */
+  waiting?: string[];
 }
 
 /** A place the vault can be put back to: noted before an autonomous session's first write and before a big batch. */

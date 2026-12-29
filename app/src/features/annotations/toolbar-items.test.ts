@@ -54,6 +54,10 @@ describe("the selection toolbar's highlight items", () => {
     const added: [string, string, string | null | undefined][] = [];
     forget = registerHighlighter({
       dom: document.body,
+      path: "inbox/a.md",
+      open: () => {},
+      atCaret: () => null,
+      undo: () => false,
       highlight: async () => true,
       words: () => words,
       add: async (w, color, comment) => {

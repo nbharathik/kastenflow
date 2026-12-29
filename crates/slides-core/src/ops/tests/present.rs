@@ -23,10 +23,11 @@ fn a_new_deck_shows_no_slide_numbers() {
 }
 
 #[test]
-fn a_deck_made_with_each_theme_starts_without_numbers() {
+fn a_deck_starts_without_numbers_but_in_a_design_that_names_the_talk_at_its_foot() {
     for theme in crate::themes::all() {
         let e = Engine::create("T", &theme.name, 3).unwrap();
-        assert!(!numbers(&e), "{}", theme.name);
+        let names_the_talk = matches!(theme.name.as_str(), "Academic" | "Academic Dark" | "Report");
+        assert_eq!(numbers(&e), names_the_talk, "{}", theme.name);
     }
 }
 

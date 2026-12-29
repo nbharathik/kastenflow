@@ -5,9 +5,10 @@ import { memo } from "react";
 
 import { tint } from "../colors";
 import { useBoard, useBoardState } from "../context";
-import { setText } from "../state/gestures";
+import { putText, setText } from "../state/gestures";
 import { LineEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
+import { UnsavedMark } from "./UnsavedMark";
 
 export function hostOf(url: string): string {
   try {
@@ -38,10 +39,11 @@ export const LinkNode = memo(function LinkNode({ id, data, selected }: BoardNode
         <span className="kasten-card-title">{hostOf(node.url ?? "")}</span>
       </div>
       {editing ? (
-        <LineEditor text={node.url ?? ""} label="Web address" placeholder="https://" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : setText(board, id, text))} />
+        <LineEditor text={node.url ?? ""} label="Web address" placeholder="https://" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : setText(board, id, text))} onPut={(text) => putText(board, id, text)} />
       ) : (
         <p className="kasten-weblink-url">{node.url}</p>
       )}
+      {!editing && <UnsavedMark id={id} />}
       {url && (
         <a className="kasten-weblink-open nodrag" href={url} target="_blank" rel="noopener noreferrer">
           Open ↗

@@ -17,6 +17,21 @@ export function titleLayoutOf(deck: Deck): string | undefined {
   return (layouts.find((layout) => layout.name === "title-only") ?? layouts.find((layout) => layout.placeholders.length === 1 && layout.placeholders[0]?.role === "title"))?.name;
 }
 
+/** The layout of a title with a list under it, which a slide added in the outline has: `title-body`, else the first layout with both. */
+export function textLayoutOf(deck: Deck): string | undefined {
+  const { layouts } = deck.theme;
+  const both = (layout: (typeof layouts)[number]) => ["title", "body"].every((role) => layout.placeholders.some((slot) => slot.role === role));
+  return (layouts.find((layout) => layout.name === "title-body" && both(layout)) ?? layouts.find(both))?.name;
+}
+
+/** Gives a slide with nothing on it but its title (or nothing at all) a box for text under it. Answers whether it has one now. */
+export function createBody(session: EditorSession, slide: string): boolean {
+  const found = session.state.deck.slides.find((s) => s.id === slide);
+  const layout = textLayoutOf(session.state.deck);
+  if (!found || !layout || found.elements.some((element) => element !== titleElement(found))) return false;
+  return session.run(() => session.core.apply("set_layout", { slide, layout })) !== undefined;
+}
+
 /** Whether a title can be typed into this slide from the outline: it has nothing on it at all, and the theme has a layout for a title alone. */
 export const canStartTitle = (deck: Deck, slide: Slide): boolean => slide.elements.length === 0 && titleLayoutOf(deck) !== undefined;
 

@@ -1,5 +1,6 @@
 //! The feed reader: lines, parameters, components, events and zones.
 
+use super::super::budget::Budget;
 use super::*;
 use crate::calendars::ics::time::Frame;
 
@@ -77,9 +78,12 @@ RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\nEND:DAYLIGHT\nEND:VTIMEZONE\nEND:VCALEND
     let zone = &feed.zones["Company HQ Time"];
     assert_eq!(zone.hint.as_deref(), Some("Europe/Rome"));
     assert_eq!(zone.observances.len(), 2);
-    assert_eq!(zone.offset_at(Local::new(2026, 7, 1, 12, 0, 0)), Some(7200));
     assert_eq!(
-        zone.offset_at(Local::new(2026, 12, 1, 12, 0, 0)),
+        zone.offset_at(Local::new(2026, 7, 1, 12, 0, 0), &Budget::new()),
+        Some(7200)
+    );
+    assert_eq!(
+        zone.offset_at(Local::new(2026, 12, 1, 12, 0, 0), &Budget::new()),
         Some(3600)
     );
 }

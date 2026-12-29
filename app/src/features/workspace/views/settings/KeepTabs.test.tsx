@@ -1,10 +1,10 @@
-// Settings → Pages: "Keep recent tabs ready" is 0 (off) to 8, four to begin with, and kept.
+// Settings → Advanced: "Keep recent tabs ready" is 0 (off) to 8, four to begin with, and kept.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { usePrefs } from "../../prefs";
-import { PageSettings } from "./PageSettings";
+import { KeepTabsRow } from "./OpeningSettings";
 
 beforeEach(() => {
   localStorage.clear();
@@ -16,13 +16,13 @@ const select = () => screen.getByRole("combobox", { name: "Keep recent tabs read
 
 describe("Keep recent tabs ready", () => {
   it("offers Off and 1 to 8, with 4 to begin with", () => {
-    render(<PageSettings />);
+    render(<KeepTabsRow />);
     expect([...select().options].map((o) => o.textContent)).toEqual(["Off", "1", "2", "3", "4", "5", "6", "7", "8"]);
     expect(select().value).toBe("4");
   });
 
   it("is kept", async () => {
-    render(<PageSettings />);
+    render(<KeepTabsRow />);
     await act(async () => fireEvent.change(select(), { target: { value: "0" } }));
     expect(usePrefs.getState().keepTabs).toBe(0);
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).keepTabs).toBe(0);

@@ -3,11 +3,14 @@
 //! gives it the size of the one beside it, grows the box by that much (as far as the slide
 //! allows), and writes every size out, so what is on the slide stays where it was drawn.
 
-use crate::model::{Along, MOST_TABLE_COLUMNS, MOST_TABLE_PLACES, MOST_TABLE_ROWS, TableEl};
+use crate::model::{Along, MOST_TABLE_COLUMNS, MOST_TABLE_PLACES, MOST_TABLE_ROWS, TableEl, Theme};
 use crate::ops::util::round2;
+use crate::table_fit;
 
 /// The table's box and the room the slide leaves it.
-pub(super) struct Frame {
+pub(super) struct Frame<'a> {
+    /// The look of the deck, which says how big its words are.
+    pub theme: &'a Theme,
     pub x: f64,
     pub y: f64,
     pub w: f64,
@@ -16,7 +19,7 @@ pub(super) struct Frame {
     pub slide_h: f64,
 }
 
-impl Frame {
+impl Frame<'_> {
     fn len(&self, along: Along) -> f64 {
         match along {
             Along::Rows => self.h,
@@ -104,6 +107,17 @@ fn write(table: &mut TableEl, frame: &Frame, widths: &[f64], heights: &[f64]) {
     }
     table.base.w = Some(round2(frame.w));
     table.base.h = Some(round2(frame.h));
+}
+
+/// Makes the box as tall as its words are drawn when they need more than it has, each row as it is drawn. A
+/// box whose words fit stays as it is.
+pub(super) fn grow_to_words(table: &mut TableEl, frame: &mut Frame) {
+    let Some(heights) = table_fit::past_the_box(frame.theme, table, frame.w, frame.h) else {
+        return;
+    };
+    frame.h = heights.iter().sum();
+    let widths = column_widths(table, frame);
+    write(table, frame, &widths, &heights);
 }
 
 /// Adds `count` rows or columns in front of the one at `at`. Each is as big as the one before it

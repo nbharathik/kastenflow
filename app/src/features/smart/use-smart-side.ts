@@ -3,6 +3,7 @@
 // the app runs, so coming back to a page finds it as it was left; a page not
 // seen yet opens on its smart view.
 
+import { useCallback } from "react";
 import { create } from "zustand";
 
 export type SmartSide = "smart" | "notes" | "history" | "code";
@@ -12,7 +13,8 @@ const useSides = create<{ of: Readonly<Record<string, SmartSide>> }>()(() => ({ 
 /** The side shown for the page known by `key` (its id, or its path while it has none), and a way to change it. */
 export function useSmartSide(key: string): [SmartSide, (side: SmartSide) => void] {
   const side = useSides((s) => s.of[key] ?? "smart");
-  return [side, (next) => setSmartSide(key, next)];
+  const setSide = useCallback((next: SmartSide) => setSmartSide(key, next), [key]);
+  return [side, setSide];
 }
 
 export function smartSideOf(key: string): SmartSide {

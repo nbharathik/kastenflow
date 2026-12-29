@@ -15,6 +15,7 @@ import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
 import { BoardCanvas } from "../canvas/BoardCanvas";
+import { useSettingsJump } from "../../workspace/views/settings/jump";
 import { mockReactFlow } from "../canvas/test/flow-mocks";
 import { forgetTrails } from "../canvas/trail";
 import { useBoards } from "../store";
@@ -68,9 +69,26 @@ describe("brainstorm on a board", () => {
     expect(session).toMatchObject({ client: "kasten-brainstorm", commits: 10 });
 
     const toast = useWorkspace.getState().toasts.at(-1)!;
-    expect(toast.text).toBe("Placed 4 ideas on the board. Undo them all from History.");
+    expect(toast.text).toBe("Placed 4 ideas on the board");
     act(() => toast.action!.run());
     expect(useWorkspace.getState().place).toEqual({ view: "history" });
+  });
+
+  it("goes back as one step with Ctrl+Z on the board, notes and all, before what was done earlier", async () => {
+    useChat.getState().connect(previewChat(() => vault, { pace: 0 }));
+    const board = (await vault.board(BOARD)).nodes;
+    const notes = (await vault.list()).map((n) => n.path);
+    const { view, form } = await openForm();
+    fireEvent.click(await within(form).findByRole("radio", { name: "4" }));
+    await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Brainstorm" })));
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(6));
+    const canvas = view.getByLabelText(/^Whiteboard:/);
+    // The form is gone, and the keys are the board's.
+    await waitFor(() => expect(document.activeElement).toBe(canvas));
+    await act(async () => void fireEvent.keyDown(canvas, { key: "z", ctrlKey: true }));
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(1));
+    expect((await vault.board(BOARD)).nodes).toEqual(board);
+    expect((await vault.list()).map((n) => n.path)).toEqual(notes);
   });
 
   it("asks the chosen provider for the chosen number of ideas, and remembers the model", async () => {
@@ -86,8 +104,8 @@ describe("brainstorm on a board", () => {
   it("says where to add a provider when there is none", async () => {
     useChat.getState().connect(scriptedChat([]));
     const { form } = await openForm();
-    fireEvent.click(await within(form).findByRole("button", { name: "Set up in Settings → AI providers" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "settings" });
+    fireEvent.click(await within(form).findByRole("button", { name: "Set up in Settings" }));
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("shows it is thinking, and why it failed: in the form, or as a toast once closed", async () => {
@@ -100,17 +118,17 @@ describe("brainstorm on a board", () => {
     useChat.getState().connect(chat);
     const { form } = await openForm();
     await act(async () => fireEvent.click(await within(form).findByRole("button", { name: "Brainstorm" })));
-    const tool = screen.getByRole("button", { name: "More" });
-    expect(tool.dataset.busy).toBe("true");
+    const bar = screen.getByRole("toolbar", { name: "Whiteboard actions" });
+    expect(bar.dataset.busy).toBe("true");
     expect(within(form).getByRole("button", { name: /Thinking/ })).toHaveProperty("disabled", true);
     await act(async () => finish(new Error("The model is overloaded")));
     expect(within(form).getByRole("alert").textContent).toBe("The model is overloaded");
-    expect(tool.dataset.busy).toBeUndefined();
+    expect(bar.dataset.busy).toBeUndefined();
     expect(useWorkspace.getState().toasts).toEqual([]);
 
     // Again, with the form closed before the answer comes.
     await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Brainstorm" })));
-    fireEvent.click(tool);
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog", { name: "Brainstorm on this board" })).toBeNull();
     await act(async () => finish(new Error("The model is overloaded")));
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("The brainstorm did not finish: The model is overloaded");

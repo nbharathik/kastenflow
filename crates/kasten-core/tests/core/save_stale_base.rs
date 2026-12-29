@@ -2,7 +2,8 @@
 //! the editor loaded it. When the file already holds the editor's body (only
 //! its frontmatter moved on, say a sync tool touching `updated`), nothing is
 //! lost, so nothing is kept apart. When the bodies differ, the editor's version
-//! is still kept in a conflict copy and the file is left alone.
+//! is still kept in a conflict copy and the file is left alone. When the engine
+//! knows the version the save is based on, edits on other lines are merged.
 
 use crate::common;
 
@@ -139,5 +140,100 @@ fn after_a_rename_edits_made_elsewhere_merge_with_the_editors() {
         note.text.contains("One, edited.") && note.text.ends_with("Added elsewhere.\n"),
         "{}",
         note.text
+    );
+}
+
+/// Changes the last line of `path` as another program would.
+fn change_last_line(t: &common::TempVault, path: &str) {
+    let text = t.vault.read(path).unwrap().text;
+    write(t, path, &text.replace("Three.", "Three, from elsewhere."));
+}
+
+/// Saves "One, edited." over the first line, based on `hash`, and checks that
+/// the change made elsewhere is still there.
+fn assert_merges(k: &Kasten, path: &str, body: &str, hash: &str) {
+    let mine = body.replace("One.", "One, edited.");
+    let merged = k.save_body(&Actor::Human, path, &mine, hash, NOW).unwrap();
+    let Saved::Merged { note } = merged else {
+        panic!("expected Merged, got {merged:?}")
+    };
+    for words in ["One, edited.", "Three, from elsewhere."] {
+        assert!(note.text.contains(words), "{}", note.text);
+    }
+}
+
+/// The editor takes the page a tag, a property or an appended line answers
+/// with, and types on. Something else changes the page before it saves.
+#[test]
+fn a_save_after_a_tag_a_property_or_an_appended_line_still_merges() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    let made = k.create(&Actor::Human, &page("Reading list"), NOW).unwrap();
+    let path = &made.meta.path;
+    let body = "One.\nTwo.\nThree.\n";
+    let mut hash = k
+        .save_body(&Actor::Human, path, body, &made.hash, NOW)
+        .unwrap()
+        .note()
+        .hash
+        .clone();
+    let props = serde_json::json!({ "status": "reading" });
+    let steps: [&dyn Fn() -> kasten_core::NoteFile; 3] = [
+        &|| {
+            k.set_tags(&Actor::Human, path, &["book".into()], &[], NOW)
+                .unwrap()
+        },
+        &|| {
+            k.update_props(&Actor::Human, path, props.as_object().unwrap(), NOW)
+                .unwrap()
+        },
+        &|| k.append(&Actor::Human, path, "Four.", None, NOW).unwrap(),
+    ];
+    for step in steps {
+        let answered = step();
+        assert_ne!(answered.hash, hash, "the step changes the page");
+        let shown = frontmatter::split(&answered.text).body.to_owned();
+        change_last_line(&t, path);
+        assert_merges(&k, path, &shown, &answered.hash);
+        // The page as it was, for the next step.
+        let now = k.read(path).unwrap();
+        hash = k
+            .save_body(&Actor::Human, path, body, &now.hash, NOW)
+            .unwrap()
+            .note()
+            .hash
+            .clone();
+    }
+}
+
+/// Words kept from before the app stopped are based on a version this run of
+/// the engine never read; history still has it.
+#[test]
+fn a_save_based_on_a_version_only_history_has_merges_too() {
+    let t = dev_vault();
+    let body = "One.\nTwo.\nThree.\n";
+    let (path, hash) = {
+        let k = Kasten::open(t.vault.root()).unwrap();
+        k.start_history().unwrap();
+        let made = k.create(&Actor::Human, &page("Reading list"), NOW).unwrap();
+        let saved = k
+            .save_body(&Actor::Human, &made.meta.path, body, &made.hash, NOW)
+            .unwrap();
+        k.commit_edits().unwrap();
+        let note = saved.note();
+        (note.meta.path.clone(), note.hash.clone())
+    };
+    change_last_line(&t, &path);
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.start_history().unwrap();
+    assert_merges(&k, &path, body, &hash);
+
+    // A version nothing knows is never guessed: the words are kept apart.
+    let unknown = k
+        .save_body(&Actor::Human, &path, "Mine.\n", "0000000000000000", NOW)
+        .unwrap();
+    assert!(
+        matches!(unknown, Saved::Conflict { .. }),
+        "expected a conflict, got {unknown:?}"
     );
 }

@@ -16,14 +16,14 @@ pub struct SearchArgs {
     pub tag: Option<String>,
     /// Only notes in this project (its folder name under projects/).
     pub project: Option<String>,
-    /// Only this note type: card, page, journal, project or chat.
-    #[serde(rename = "type")]
+    /// Only this type: card, page, journal, project, chat, board, diagram or slide.
+    #[serde(rename = "type", alias = "kind")]
     pub note_type: Option<String>,
-    /// Only notes changed on or after this day, YYYY-MM-DD.
+    /// Only notes changed after this day, YYYY-MM-DD.
     pub after: Option<String>,
     /// Only notes changed before this day, YYYY-MM-DD.
     pub before: Option<String>,
-    /// At most this many results (default 20, at most 100).
+    /// At most this many results (default 10, at most 100).
     pub limit: Option<usize>,
 }
 
@@ -31,11 +31,27 @@ pub struct SearchArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ReadNoteArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
+    /// Only the section under this heading.
+    pub heading: Option<String>,
+    /// Read from this line on (from 1): a long note comes in parts, and each says where the next begins.
+    pub from: Option<usize>,
+    /// At most this many lines.
+    pub limit: Option<usize>,
     /// Also list the notes that link here.
     #[serde(default)]
     pub with_backlinks: bool,
+}
+
+impl ReadNoteArgs {
+    pub(crate) fn wanted(&self) -> crate::tools::Wanted {
+        crate::tools::Wanted {
+            heading: self.heading.clone(),
+            from: self.from,
+            limit: self.limit,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -51,7 +67,10 @@ pub struct ListNotesArgs {
     pub note_type: Option<String>,
     /// `updated` (newest first, the default), `title` or `created`.
     pub sort: Option<String>,
-    /// At most this many (default 50, at most 500).
+    /// Also each note's id and first words.
+    #[serde(default)]
+    pub excerpts: bool,
+    /// Default 50, at most 500.
     pub limit: Option<usize>,
 }
 
@@ -77,17 +96,19 @@ pub struct QueryTagArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct JournalArgs {
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
-    /// A project's folder name or title: its own journal, not the vault's.
+    /// A project's folder name or title: its own journal.
     pub project: Option<String>,
+    /// `day`, `week`, `review` (since the project's last) or a first day: what happened from then to `date`.
+    pub happened: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct HistoryArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// At most this many commits (default 20).
     pub limit: Option<usize>,
@@ -115,7 +136,7 @@ pub struct CreateNoteArgs {
     /// The Markdown body. Link other notes with [[Their title]], or [[their/path|Their title]] when several notes share the title.
     #[serde(default)]
     pub body: String,
-    /// A project's folder name under projects/; without it the note goes to the inbox (cards) or the library (pages).
+    /// A project's folder name or title; without it the note goes to the inbox (cards) or the library (pages).
     pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -152,7 +173,7 @@ pub struct CreateTemplateArgs {
     pub icon: Option<String>,
     /// A cover preset, such as gradient-ocean.
     pub cover: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -164,7 +185,7 @@ pub struct UpdateTemplateArgs {
     pub name: String,
     /// Its new Markdown body; its frontmatter stays as it is.
     pub body: String,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -172,7 +193,7 @@ pub struct UpdateTemplateArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct AppendArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// Markdown to add. Nothing is ever removed.
     pub markdown: String,
@@ -184,7 +205,7 @@ pub struct AppendArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ReplaceSectionArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// The heading whose section to replace (its text, any level).
     pub heading: String,
@@ -196,7 +217,7 @@ pub struct ReplaceSectionArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct UpdatePropsArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// Properties to set; null removes one. Relations take note ids, paths
     /// or titles (a path when several notes share the title).
@@ -207,7 +228,7 @@ pub struct UpdatePropsArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct TagsArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// Tags, without `#`.
     pub tags: Vec<String>,
@@ -217,7 +238,7 @@ pub struct TagsArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct RenameArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// The new title. Links to the note are rewritten.
     pub title: String,
@@ -227,7 +248,7 @@ pub struct RenameArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MoveArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// A project's folder name under projects/, or null for the library.
     pub project: Option<String>,
@@ -238,11 +259,11 @@ pub struct MoveArgs {
 #[serde(deny_unknown_fields)]
 pub struct JournalAppendArgs {
     pub markdown: String,
-    /// The day, YYYY-MM-DD. Defaults to today (UTC).
+    /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
     /// Add under this heading of the day, such as `Notes`.
     pub under_heading: Option<String>,
-    /// A project's folder name or title: its own journal, not the vault's.
+    /// A project's folder name or title: its own journal.
     pub project: Option<String>,
 }
 
@@ -250,9 +271,9 @@ pub struct JournalAppendArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct TrashArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -260,11 +281,11 @@ pub struct TrashArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct ProposeEditArgs {
-    /// The note's id, title or vault path.
+    /// Its id, title or vault path.
     pub note: String,
     /// The whole new body (without frontmatter).
     pub new_body: String,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -330,7 +351,7 @@ pub struct ConnectArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DiagramArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
 }
 
@@ -341,7 +362,7 @@ pub struct CreateDiagramArgs {
     pub title: String,
     /// The diagram's source: draw.io's uncompressed `mxfile` XML. Left out, the diagram starts blank.
     pub xml: Option<String>,
-    /// A project's folder name under projects/; without it the diagram goes to the library.
+    /// Folder under projects/; left out means the library.
     pub project: Option<String>,
 }
 
@@ -349,11 +370,11 @@ pub struct CreateDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct UpdateDiagramArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// The whole new source: `get_diagram`'s XML, changed. Keep the `id` of every cell you do not mean to change.
     pub xml: String,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -361,9 +382,9 @@ pub struct UpdateDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct TrashDiagramArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
-    /// Why, for the person reviewing it.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -391,14 +412,15 @@ pub struct BatchArgs {
     /// edit_page (at most one per page; its block ids are those before the
     /// batch), set_parent, reorder_children, set_tag_views, set_view_order,
     /// update_tag_schema (only for a tag with no schema yet; the batch waits
-    /// for review). Name notes that exist already; a later change cannot name
-    /// a note the batch makes.
+    /// for review), animation (`make`, for pages; changes after it show it by
+    /// its title: `![words](animation:Its title)`). Name notes that exist
+    /// already; a later change cannot name a note the batch makes.
     pub ops: Vec<BatchItem>,
-    /// Why, in a few words, for the person reviewing the batch.
+    /// Why.
     pub reason: Option<String>,
 }
 
-#[derive(Debug, serde::Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, serde::Serialize, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct BatchItem {

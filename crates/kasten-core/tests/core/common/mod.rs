@@ -60,8 +60,13 @@ fn generated(root: &Path, path: &Path) -> bool {
 
 /// A fresh copy of the dev vault.
 pub fn dev_vault() -> TempVault {
+    fixture_copy(&fixture())
+}
+
+/// A copy of the folder at `from`, as a vault.
+pub fn fixture_copy(from: &Path) -> TempVault {
     let dir = std::env::temp_dir().join(format!("kasten-test-{}", ulid_at(Instant::now().millis)));
-    copy_vault(&fixture(), &dir);
+    copy_vault(from, &dir);
     // macOS reaches its temporary folder through a link (/var is /private/var), and the index
     // refuses a path through a link. The engine resolves the folder it opens; so does the copy.
     #[cfg(unix)]
@@ -76,3 +81,29 @@ pub fn dev_vault() -> TempVault {
 pub const NOW: Instant = Instant {
     millis: 1_790_236_800_000,
 };
+
+/// Closes a folder to reading, as a folder of another account's is. False
+/// when that keeps nobody out here: root may read everything, and Windows
+/// has no such mark.
+pub fn close_folder(dir: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read_dir(dir).is_err() {
+            return true;
+        }
+        open_folder(dir);
+    }
+    let _ = dir;
+    false
+}
+
+pub fn open_folder(dir: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let _ = dir;
+}

@@ -1,7 +1,6 @@
 // Finding a heading by its text for a `kasten:` link: the nth heading of that
 // text, ignoring case, and the number a heading has among those of its text.
 
-import type { Crepe } from "@milkdown/crepe";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { describe, expect, it } from "vitest";
 
@@ -46,9 +45,24 @@ describe("headings found by their text", () => {
   });
 });
 
+const handle = () => handleFor(editor.view, { ctx: editor.ctx, flush: () => {}, words: () => "", show: () => false, openFind: () => {}, takeIn: () => false, caretBlock: () => null, blocksAt: () => [] });
+
+describe("the caret of a page that comes back", () => {
+  it("is where it was put, and stays there once the page's lists are drawn", async () => {
+    editor.open("First line.\n\n## Plan\n\n- One\n- Two\n");
+    const at = findText(editor.doc, "First") + 3;
+    const page = handle();
+    expect(page.caret()).toBeNull();
+    page.placeCaret(at, false);
+    // A list item puts back, a frame after it is drawn, the selection it was drawn with.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(page.caret()).toBe(at);
+    expect(page.focused()).toBe(false);
+  });
+});
+
 describe("the handle's part for comments and highlights", () => {
   const PAGE = "Intro words here.\n\n---\n\n## Plan\n\nBook the guesthouse today.\n";
-  const handle = () => handleFor({ editor: { ctx: editor.ctx } } as unknown as Crepe, () => {}, () => {});
   const select = (words: string) => {
     const at = findText(editor.doc, words);
     editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, at, at + words.length)));
@@ -104,4 +118,12 @@ describe("the handle's part for comments and highlights", () => {
     handle().paint([]);
     expect(editor.view.dom.querySelector(".kasten-text-hl")).toBeNull();
   });
+});
+
+it("a heading in closed toggles opens them, so that nothing is typed where nobody sees it", () => {
+  editor.open("<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\n## Plan\n\n</details>\n\n</details>\n");
+  const open = () => [...editor.view.dom.querySelectorAll("[aria-expanded]")].map((el) => el.getAttribute("aria-expanded"));
+  expect(open()).toEqual(["false", "false"]);
+  expect(handle().showHeading("Plan")).toBe(true);
+  expect(open()).toEqual(["true", "true"]);
 });

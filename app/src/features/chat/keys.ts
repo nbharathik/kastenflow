@@ -1,12 +1,10 @@
 // The chat's keys. Esc and the up arrow belong to the chat that has the focus
-// (a hook for Esc, the message box for the arrow); copying the last answer and
-// going to the message box are commands with keys of their own (shortcuts/keymap.ts),
-// which anything can run.
+// (a hook for Esc, the message box for the arrow); copying the last answer is
+// a command with a key of its own (shortcuts/keymap.ts), which anything can run.
+// Going to the message box is in focus.ts.
 
 import { useEffect, type RefObject } from "react";
 
-import { useShell } from "../../lib/store";
-import { isShown } from "../../shell/visible-dom";
 import { copyLastAnswer } from "./copy";
 import { useChat } from "./store";
 
@@ -21,25 +19,6 @@ const shown = () => {
 /** Copies the newest answer of the chat in front, as words. */
 export function copyShownAnswer(): void {
   void copyLastAnswer(shown());
-}
-
-/** The message box of the chat in front: the Chat view's or the dock's, not one of the AI panels beside a page (each of those is its page's own). */
-const chatBox = (): HTMLTextAreaElement | null => {
-  for (const el of document.querySelectorAll<HTMLTextAreaElement>(BOX)) if (!el.closest(".kasten-ai-panels") && isShown(el)) return el;
-  return null;
-};
-
-/** Puts the cursor in the message box in front; opens the chat dock when there is none. */
-export function focusComposer(): void {
-  const box = chatBox();
-  if (box) {
-    box.focus();
-    return;
-  }
-  const shell = useShell.getState();
-  if (!shell.chatOpen) shell.toggleChat(true);
-  // The dock's box is drawn after it opens.
-  requestAnimationFrame(() => chatBox()?.focus());
 }
 
 /** Whether Esc, pressed on `target`, is meant for the answer running in `container`: the focus is in that chat (not on the page

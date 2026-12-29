@@ -57,6 +57,13 @@ export function TableStyleGallery({ session, tables, picked }: { session: Editor
         <TextButton onClick={() => each((id) => session.aids.distributeTable(slide, id, "rows"))}>Even rows</TextButton>
         <TextButton onClick={() => each((id) => session.aids.distributeTable(slide, id, "columns"))}>Even columns</TextButton>
       </div>
+      {/* One column or row pointed out, to say which figures matter: the one the picked cells are in. */}
+      {block && rowsIn(block) === 1 ? (
+        <Toggle label="Point out this row" on={style?.highlightRow === block.top} onChange={(on) => each((id) => session.aids.setTableStyle(slide, id, { highlightRow: on ? block.top : -1 }))} />
+      ) : null}
+      {block && block.left === block.right ? (
+        <Toggle label="Point out this column" on={style?.highlightColumn === block.left} onChange={(on) => each((id) => session.aids.setTableStyle(slide, id, { highlightColumn: on ? block.left : -1 }))} />
+      ) : null}
       {block ? (
         <div role="group" aria-label={`Borders of ${rowsIn(block)} row${rowsIn(block) === 1 ? "" : "s"} picked`}>
           <TextButton onClick={() => lines(["all"], { color: "text2", width: 1 })}>All borders</TextButton>

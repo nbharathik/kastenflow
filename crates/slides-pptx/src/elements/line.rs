@@ -23,13 +23,56 @@ struct Attach {
     idx: u32,
 }
 
+/// How a line runs inside its box: which way it sets off, and whether it arrives the other way.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Way {
+    /// It leaves the top or the bottom of a box, so it goes up or down first.
+    down: bool,
+    /// It goes round one corner: from a side to a top or a bottom, or the other way.
+    corner: bool,
+}
+
+impl Way {
+    fn between(from: Option<&Anchor>, to: Option<&Anchor>) -> Way {
+        let upright =
+            |end: Option<&Anchor>| end.is_some_and(|a| matches!(a.side, Side::Top | Side::Bottom));
+        Way {
+            down: upright(from),
+            corner: upright(from) != upright(to),
+        }
+    }
+}
+
+fn bends(route: Option<&Route>) -> bool {
+    matches!(route, Some(Route::Elbow | Route::Curved))
+}
+
 /// The preset for a route. A free line is `line`; joined shapes use a connector.
-fn preset(route: Option<&Route>, connector: bool) -> &'static str {
-    match route {
-        Some(Route::Elbow) => "bentConnector3",
-        Some(Route::Curved) => "curvedConnector3",
+fn preset(route: Option<&Route>, way: Way, connector: bool) -> &'static str {
+    match (route, way.corner) {
+        (Some(Route::Elbow), false) => "bentConnector3",
+        (Some(Route::Elbow), true) => "bentConnector2",
+        (Some(Route::Curved), false) => "curvedConnector3",
+        (Some(Route::Curved), true) => "curvedConnector2",
         _ if connector => "straightConnector1",
         _ => "line",
+    }
+}
+
+/// The frame of a bent line that goes up or down first. PowerPoint's presets all go across first, so
+/// it is written as one of those turned a quarter and mirrored, in the same place.
+fn turned(frame: &Frame) -> Frame {
+    let Rect { x, y, w, h } = frame.rect;
+    Frame {
+        rect: Rect {
+            x: x + (w - h) / 2.0,
+            y: y + (h - w) / 2.0,
+            w: h,
+            h: w,
+        },
+        rotation: frame.rotation + 90.0,
+        flip_h: frame.flip_v,
+        flip_v: !frame.flip_h,
     }
 }
 
@@ -89,7 +132,7 @@ fn write_cxn(
     cx: &mut Cx,
     base: &Base,
     site: &Site,
-    route: Option<&Route>,
+    (route, way): (Option<&Route>, Way),
     ends: [Option<Attach>; 2],
     connector: bool,
 ) {
@@ -113,8 +156,13 @@ fn write_cxn(
     x.open("p:nvPr").close();
     x.close();
     x.open("p:spPr");
-    write_xfrm(x, "a:xfrm", frame);
-    x.open("a:prstGeom").attr("prst", preset(route, connector));
+    if way.down && bends(route) {
+        write_xfrm(x, "a:xfrm", &turned(frame));
+    } else {
+        write_xfrm(x, "a:xfrm", frame);
+    }
+    x.open("a:prstGeom")
+        .attr("prst", preset(route, way, connector));
     x.open("a:avLst").close();
     x.close();
     write_outline(x, cx, base.style.as_ref(), *opacity, true, true);
@@ -130,7 +178,7 @@ pub fn write_line(x: &mut Xml, cx: &mut Cx, el: &LineEl, site: &Site) {
         cx,
         &el.base,
         site,
-        el.route.as_ref(),
+        (el.route.as_ref(), Way::default()),
         [None, None],
         false,
     );
@@ -181,9 +229,29 @@ fn is_blank(text: &Text) -> bool {
     })
 }
 
+/// The middle of a connector's line inside its box, before the flips.
+fn middle(route: &Route, way: Way, w: f64, h: f64) -> (f64, f64) {
+    if !way.corner || !bends(Some(route)) {
+        return (w / 2.0, h / 2.0);
+    }
+    // Worked out for a line that goes across first, along `long` and then `short`.
+    let (long, short) = if way.down { (h, w) } else { (w, h) };
+    let (along, aside) = if matches!(route, Route::Curved) {
+        (long * 0.6875, short * 0.3125)
+    } else {
+        let half = (long + short) / 2.0;
+        (half.min(long), (half - long).max(0.0))
+    };
+    if way.down {
+        (aside, along)
+    } else {
+        (along, aside)
+    }
+}
+
 /// The label on the midpoint of a connector, on a chip of the slide's colour so
 /// the line does not run through the words.
-fn write_label(x: &mut Xml, cx: &mut Cx, el: &ConnectorEl, site: &Site) {
+fn write_label(x: &mut Xml, cx: &mut Cx, el: &ConnectorEl, site: &Site, way: Way) {
     let Some(label) = el.label.as_ref().filter(|l| !is_blank(l)) else {
         return;
     };
@@ -194,7 +262,12 @@ fn write_label(x: &mut Xml, cx: &mut Cx, el: &ConnectorEl, site: &Site) {
         w: across,
         h: down,
     } = site.frame.rect;
-    let centre = (left + across / 2.0, top + down / 2.0);
+    let (dx, dy) = middle(&el.route, way, across, down);
+    let Frame { flip_h, flip_v, .. } = site.frame;
+    let centre = (
+        left + if flip_h { across - dx } else { dx },
+        top + if flip_v { down - dy } else { dy },
+    );
     let frame = Frame {
         rect: Rect {
             x: centre.0 - w / 2.0,
@@ -240,6 +313,7 @@ fn write_label(x: &mut Xml, cx: &mut Cx, el: &ConnectorEl, site: &Site) {
         opacity: site.opacity,
         flipped: false,
         area: None,
+        scale: None,
     };
     text::write_body(x, cx, "p:txBody", &words, &look);
     x.close();
@@ -251,8 +325,9 @@ pub fn write_connector(x: &mut Xml, cx: &mut Cx, el: &ConnectorEl, site: &Site) 
         attach(cx, el.from.as_ref(), "start"),
         attach(cx, el.to.as_ref(), "end"),
     ];
-    write_cxn(x, cx, &el.base, site, Some(&el.route), ends, true);
-    write_label(x, cx, el, site);
+    let way = Way::between(el.from.as_ref(), el.to.as_ref());
+    write_cxn(x, cx, &el.base, site, (Some(&el.route), way), ends, true);
+    write_label(x, cx, el, site, way);
 }
 
 #[cfg(test)]

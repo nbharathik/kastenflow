@@ -1,6 +1,5 @@
 import type { Element, Text } from "@kasten-slides/wasm";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 
 import { Upright } from "../../render/elements/Upright.tsx";
 import { frameStyle } from "../../render/frame.ts";
@@ -8,15 +7,22 @@ import { textRect } from "../../render/index.ts";
 import { DEFAULT_INSETS } from "../../text/metrics.ts";
 import { type FormatState, TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf, placeholderOf } from "../../theme/index.ts";
+import { pasteContents } from "../clipboard/paste.ts";
+import { tooLong } from "../clipboard/too-long.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
+import { useSlash } from "../slash/useSlash.tsx";
 import { linkActions } from "../text-ui/link-actions.ts";
 import { LinkPopover } from "../text-ui/LinkPopover.tsx";
+import { useOpenWords } from "../text-ui/open-words.ts";
 import "../text-ui/text-ui.css";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
 import { useEditor } from "../useEditor.ts";
+import { isEmptyPlaceholder } from "./empty.ts";
+import { pastedOut } from "./paste-out.ts";
+import { isCodeText, slotProps } from "./slot-keys.ts";
 
 /** A box with nothing typed in it yet: a shape that had no words, or a connector without a label. */
 const NO_WORDS: Text = { paragraphs: [{ runs: [{ t: "" }] }] };
@@ -26,6 +32,8 @@ const wordsOf = (element: Element): Text | null | undefined => {
   if (element.type === "shape") return element.text;
   return undefined;
 };
+
+const isEmptyText = (text: Text | undefined): boolean => text?.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.t.trim() === "" && !run.field)) ?? false;
 
 /** The link card beside the caret: asked for with Mod-K, or shown where the caret is in a link. */
 interface LinkCard {
@@ -38,43 +46,42 @@ interface LinkCard {
 /**
  * The open text box, edited in place over the slide: in the same box, with the
  * same padding, alignment and turn as the drawing under it, so nothing moves
- * when editing starts. What is typed goes into the deck when editing ends, as
- * one step of undo; the words in between belong to the text editor, which has
- * its own undo. A box that resizes to fit its words grows and shrinks as they
- * are typed, and is as tall as they are in the deck when editing ends.
+ * when editing starts. What is typed goes into the deck whenever the typing
+ * rests and when editing ends, all of it as one step of undo; the keys of undo
+ * meanwhile are the text editor's, which has its own. A box that resizes to fit
+ * its words grows and shrinks as they are typed, and is as tall as they are in
+ * the deck once they are written. A layer is made for each box.
  */
 export function TextLayer({ session, ui, id }: { session: EditorSession; ui: EditorUi; id: string }): JSX.Element | null {
   const state = useEditor(session);
   const handle = useRef<TextEditorHandle>(null);
-  // The words typed and not yet in the deck, and the slide they belong to: editing can end because the person went to another slide.
-  const pending = useRef<Text | null>(null);
-  const home = useRef(session.slide.id);
+  // The slide the words belong to: editing can end because the person went to another slide.
+  const home = useRef(session.slide.id).current;
   // How tall the words are as they are typed (a box that resizes to fit them), and the height it had.
   const [natural, setNatural] = useState<number | null>(null);
   const grown = useRef<{ natural: number | null; height: number }>({ natural: null, height: 0 });
+  const plain = useRef(false);
   const [link, setLink] = useState<LinkCard | null>(null);
 
-  const write = useCallback(() => {
-    const text = pending.current;
-    pending.current = null;
+  const typing = useOpenWords(session, {
+    slide: home,
+    held() {
+      const found = findElement(session.state.deck.slides.find((slide) => slide.id === home)?.elements ?? [], id);
+      return found ? (wordsOf(found) ?? NO_WORDS) : null;
+    },
+    put(text, join) {
+      session.elements.setText(id, text, home, join);
+      const { natural: needed, height } = grown.current;
+      // A box that resizes to fit its words is as tall as they are when they are written, in the same step.
+      if (text.fit === "resize" && needed !== null && Math.abs(needed - height) > 0.5) session.elements.setHeight(id, Math.ceil(needed), home, true);
+    },
     // The first words typed into a box made just now are one step of undo with the box.
-    const joined = isUntouched(session, id, home.current);
-    if (text) session.elements.setText(id, text, home.current, joined);
-    const { natural: needed, height } = grown.current;
-    // A box that resizes to fit its words is as tall as they are when they are written, in the same step.
-    if (text?.fit === "resize" && needed !== null && Math.abs(needed - height) > 0.5) session.elements.setHeight(id, Math.ceil(needed), home.current, true);
-  }, [session, id]);
+    fresh: () => isUntouched(session, id, home),
+    composing: () => handle.current?.composing() ?? false,
+  });
 
-  // Whatever ends the edit, by any route, writes what was typed. A box made just now and left empty stays on the slide.
-  // While it is open the session can ask for the words too (a save, the editor closing), without the box being left first.
-  useEffect(() => {
-    const forget = session.registerOpenWriter(write);
-    return () => {
-      forget();
-      write();
-      spendFresh(session, id);
-    };
-  }, [write, session, id]);
+  // A box made just now and left empty stays on the slide.
+  useEffect(() => () => spendFresh(session, id), [session, id]);
 
   // The commands (bold, size, colour, link) reach the box through the window's state.
   useEffect(() => {
@@ -86,6 +93,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   // Where the caret goes as the box opens: where the click that opened it was, else at the end of the words. Read once for each box.
   const from = useMemo(() => session.state.editFrom, [session, id]);
   const element = findElement(session.slide.elements, id);
+  const slash = useSlash({ session, ui, id, handle, words: typing, place: element && isCodeText(session, element) ? "code" : "words" });
   const theme = state.deck.theme;
   const layout = session.slide.layout;
   const box = useMemo(() => (element ? boxOf(theme, layout, element) : null), [element, theme, layout]);
@@ -112,13 +120,41 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   };
 
   return (
-    <div className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`} style={frameStyle({ ...box, h: height }, element, 1)} data-editing={id}>
+    <div
+      className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`}
+      style={frameStyle({ ...box, h: height }, element, 1)}
+      data-editing={id}
+      onKeyDownCapture={(event) => {
+        // Ctrl+Shift+V is for the words alone, whatever they look like.
+        plain.current = event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v";
+        slash.onKeyDownCapture(event);
+      }}
+      // The caret may have been taken away from the "/", or back to it.
+      onKeyUp={(event) => !["ArrowUp", "ArrowDown", "Escape"].includes(event.key) && slash.look()}
+      onMouseUp={slash.look}
+      // Before the box takes it.
+      onPasteCapture={(event) => {
+        const out = plain.current || isCodeText(session, element) ? null : pastedOut(event.clipboardData, isEmptyText(handle.current?.getText()));
+        plain.current = false;
+        if (!out && !tooLong(session, event.clipboardData.getData("text/plain"))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!out) return;
+        typing.leave();
+        session.stopEditing();
+        // An empty slot is the place it was pasted in; words keep their box, and it goes beside them.
+        const left = findElement(session.slide.elements, id);
+        session.select(isEmptyPlaceholder(left) ? [id] : []);
+        void pasteContents({ session, ui }, out, { at: null });
+      }}
+    >
       <div style={{ position: "absolute", left: area.x, top: area.y, width: area.w, height: area.h }}>
         <Upright flipH={element.flipH} flipV={element.flipV}>
           <TextEditor
             handleRef={handle}
             theme={theme}
-            text={words}
+            text={typing.waiting ?? words}
+            replayed={state.settle === "undo" || state.settle === "redo"}
             baseStyle={slot?.style ?? "body"}
             width={area.w}
             height={area.h}
@@ -127,35 +163,39 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
             defaultList={element.type === "text" ? (slot?.list ?? null) : null}
             autoFocus={from ?? "end"}
             onChange={(text) => {
-              pending.current = text;
+              typing.type(text);
               if (link?.mode === "card") setLink(null);
+              slash.look();
             }}
-            onDone={(text) => {
-              pending.current = text;
-              write();
+            onDone={() => {
+              typing.write();
               session.stopEditing();
             }}
             onFormat={noticed}
             onNaturalHeight={(needed) => setNatural((now) => (now !== null && Math.abs(now - needed) < 0.5 ? now : needed))}
             onLinkRequest={(current) => open("edit", current)}
+            {...slotProps(session, ui, element)}
           />
         </Upright>
       </div>
-      {link && handle.current
-        ? createPortal(
-            <LinkPopover
-              handle={handle.current}
-              mode={link.mode}
-              href={link.href}
-              anchor={link.anchor}
-              hasSelection={link.hasSelection}
-              onClose={() => setLink(null)}
-              onEdit={() => open("edit", link.href)}
-              actions={linkActions(session)}
-            />,
-            document.body,
-          )
-        : null}
+      {slash.list}
+      {/* It draws itself over the page, and takes the editor's colours from where it stands here. */}
+      {link && handle.current ? (
+        <LinkPopover
+          handle={handle.current}
+          mode={link.mode}
+          href={link.href}
+          anchor={link.anchor}
+          hasSelection={link.hasSelection}
+          onClose={() => setLink(null)}
+          onEdit={() => open("edit", link.href)}
+          onMore={() => {
+            setLink(null);
+            ui.openDialog("link");
+          }}
+          actions={linkActions(session)}
+        />
+      ) : null}
     </div>
   );
 }

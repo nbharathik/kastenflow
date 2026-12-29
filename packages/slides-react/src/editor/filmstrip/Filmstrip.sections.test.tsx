@@ -15,7 +15,7 @@ describe("sections", () => {
   it("puts a header above the slide a section starts at", async () => {
     await setup({ slides: 6, sections });
     const kids = [...list().children].map((el) => (el.classList.contains("ks-fs-section") ? `#${el.textContent}` : el.getAttribute("aria-label")));
-    expect(kids).toEqual(["#Intro", "Slide 1", "Slide 2", "Slide 3", "#Part two", "Slide 4", "Slide 5", "Slide 6"]);
+    expect(kids).toEqual(["#Intro", "Slide 1: Talk", "Slide 2: Slide 2", "Slide 3: Slide 3", "#Part two", "Slide 4: Slide 4", "Slide 5: Slide 5", "Slide 6: Slide 6"]);
   });
 
   it("folds a section away and opens it again", async () => {

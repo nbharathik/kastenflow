@@ -1,93 +1,173 @@
 //! The read tools: search, read_note, list_notes,
 //! query_tag, get_journal, get_history and list_tags.
 
-use kasten_core::frontmatter::split;
-use kasten_core::tag_query::{apply_view, board_columns};
+use std::time::Duration;
+
+use kasten_core::days::moment;
+use kasten_core::index::filters_in;
+use kasten_core::note_name::is_note;
+use kasten_core::tag_query::board_columns;
+use kasten_core::tags::TagSchema;
 use kasten_core::tags::formula::Day;
-use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result};
+use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result, SlideQuery};
 use serde_json::{Value, json};
 
-use super::{as_json, today};
+use super::notes_more::choice;
+use super::part::{Wanted, part, without_empty};
+use super::structure::project_folder;
+use super::{as_json, happened, today};
 use crate::params::*;
 
-/// A note's metadata as agents see it in lists.
-fn row(meta: &NoteMeta) -> Value {
-    json!({
+/// A note's metadata as agents see it in lists; with its id and an excerpt when they are asked for.
+fn row(meta: &NoteMeta, excerpts: bool) -> Value {
+    let mut out = json!({
         "path": meta.path,
-        "id": meta.id,
         "title": meta.title,
         "type": meta.kind,
         "project": meta.project,
         "tags": meta.tags,
         "updated": meta.updated,
-        "excerpt": meta.excerpt,
-    })
-}
-
-fn full(kasten: &Kasten, path: &str, with_backlinks: bool) -> Result<Value> {
-    let note = kasten.read(path)?;
-    let mut out = note_json(&note);
-    if with_backlinks {
-        out["backlinks"] = json!(kasten.backlinks(&note.meta.path)?);
+    });
+    if excerpts {
+        out["id"] = json!(meta.id);
+        out["excerpt"] = json!(meta.excerpt);
     }
-    Ok(out)
+    without_empty(out)
 }
 
-/// A note as `read_note` tells it, without its backlinks.
-pub(crate) fn note_json(note: &NoteFile) -> Value {
-    let parts = split(&note.text);
-    let yaml = parts
-        .prefix
-        .trim_start_matches('\u{feff}')
-        .trim_start_matches("---")
-        .trim_end()
-        .trim_end_matches("---")
-        .trim_matches(['\r', '\n']);
-    json!({
-        "path": note.meta.path,
-        "id": note.meta.id,
-        "title": note.meta.title,
-        "type": note.meta.kind,
-        "tags": note.meta.tags,
-        "props": note.meta.props,
-        "locked": note.meta.locked,
-        "hash": note.hash,
-        "created": note.meta.created,
-        "updated": note.meta.updated,
-        "frontmatter": yaml,
-        "body": parts.body,
-    })
+/// The slides of every deck that hold the words, each with what the slide
+/// tools ask for: its deck's path and its id.
+fn search_slides(k: &Kasten, args: SearchArgs) -> Result<Value> {
+    let ask = SlideQuery {
+        query: args.query,
+        project: project_folder(k, args.project)?.filter(|p| !p.trim().is_empty()),
+        limit: Some(args.limit.unwrap_or(10).clamp(1, 100)),
+        ..SlideQuery::default()
+    };
+    // An agent asks once: every deck is read first.
+    while k.index_slides(Duration::from_secs(1))? > 0 {}
+    let found = k.search_slides(&ask, Duration::ZERO)?;
+    let mut hits = Vec::new();
+    for deck in found.decks {
+        for slide in deck.slides {
+            hits.push(without_empty(json!({
+                "path": deck.path,
+                "deck": deck.title,
+                "slide": slide.id,
+                "number": slide.number,
+                "title": slide.title,
+                "snippet": slide.snippet,
+            })));
+        }
+    }
+    Ok(Value::Array(hits))
+}
+
+/// The tag a search is asked for: "machine learning" is found as it is
+/// written, else as `machine-learning`.
+fn tag_asked(k: &Kasten, tag: &str) -> Result<String> {
+    let tag = tag.trim().trim_start_matches('#').replace('"', "");
+    let written = !tag.contains(' ')
+        || k.list()?
+            .iter()
+            .any(|n| n.tags.iter().any(|t| t.eq_ignore_ascii_case(&tag)));
+    Ok(if written { tag } else { tag.replace(' ', "-") })
 }
 
 pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
+    if args.note_type.as_deref().map(str::trim) == Some("slide") {
+        // Slides have no tags, and their decks no days to narrow by.
+        for (name, given) in [
+            ("tag", &args.tag),
+            ("after", &args.after),
+            ("before", &args.before),
+        ] {
+            if given.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+                return Err(Error::Invalid(format!(
+                    "Slides cannot be narrowed by {name}: leave it out."
+                )));
+            }
+        }
+        return search_slides(k, args);
+    }
     let mut query = args.query;
+    let project = project_folder(k, args.project)?;
+    let tag = args.tag.filter(|tag| !tag.trim().is_empty());
+    if let Some(tag) = tag {
+        query.push_str(&format!(" tag:\"{}\"", tag_asked(k, &tag)?));
+    }
     for (key, value) in [
-        ("tag", args.tag),
-        ("project", args.project),
         ("type", args.note_type),
         ("after", args.after),
         ("before", args.before),
     ] {
         if let Some(v) = value.filter(|v| !v.trim().is_empty()) {
-            query.push_str(&format!(" {key}:{}", v.trim().replace(' ', "-")));
+            query.push_str(&format!(" {key}:\"{}\"", v.trim().replace('"', "")));
         }
     }
-    let limit = args.limit.unwrap_or(20).clamp(1, 100);
-    as_json(k.search(&query, limit)?)
+    if let Some(project) = project {
+        query.push_str(&format!(" project:\"{project}\""));
+    }
+    // Looked for as a word it would find nothing, and seem to say there is nothing.
+    if let Some(filter) = filters_in(&query).1.first() {
+        return Err(Error::Invalid(format!(
+            "The day in `{filter}` cannot be read: give YYYY-MM-DD, YYYY-MM, YYYY or a word such as today or last-week"
+        )));
+    }
+    let limit = args.limit.unwrap_or(10).clamp(1, 100);
+    // What is on boards and in diagrams keeps a few of the places, so many
+    // notes with the same words do not hide it.
+    let things = k.search_things(&query, limit)?;
+    let notes = k.search(&query, limit)?;
+    let for_things = things
+        .len()
+        .min((limit / 3).max(limit.saturating_sub(notes.len())));
+    let mut hits: Vec<Value> = notes
+        .into_iter()
+        .take(limit - for_things)
+        .map(|hit| {
+            without_empty(json!({ "path": hit.path, "title": hit.title, "snippet": hit.snippet }))
+        })
+        .collect();
+    hits.extend(things.into_iter().take(for_things).map(|hit| {
+        without_empty(json!({
+            "path": hit.path, "title": hit.title, "type": hit.kind, "node": hit.node, "snippet": hit.snippet
+        }))
+    }));
+    Ok(Value::Array(hits))
+}
+
+/// The one door to a page for an agent: the page `reference` names, or why it
+/// has none. What must not reach an agent is refused here, for `read_note` and
+/// for every tool that hands out words of a page it was not asked for by name.
+fn open_page(k: &Kasten, reference: &str) -> Result<NoteFile> {
+    k.read(&k.resolve(reference)?)
+}
+
+/// Whether an agent may be told of the file at `path` and given words of it: a
+/// page only when `read_note` would open it. Other files (a PDF, a deck, a
+/// LaTeX source) have no such door yet.
+pub(super) fn may_see(k: &Kasten, path: &str) -> bool {
+    !is_note(path) || open_page(k, path).is_ok_and(|note| note.meta.path == path)
 }
 
 pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
-    let path = k.resolve(&args.note)?;
-    full(k, &path, args.with_backlinks)
+    let note = open_page(k, &args.note)?;
+    let mut out = part(&note, &args.wanted())?;
+    if args.with_backlinks {
+        out["backlinks"] = json!(k.backlinks(&note.meta.path)?);
+    }
+    Ok(out)
 }
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
+    let project = project_folder(k, args.project)?;
     let mut notes: Vec<NoteMeta> = k
         .list()?
         .into_iter()
         .filter(|n| n.kind != "template")
         .filter(|n| {
-            args.project
+            project
                 .as_ref()
                 .is_none_or(|p| n.project.as_deref() == Some(p.as_str()))
         })
@@ -98,20 +178,54 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
                     .any(|x| x.eq_ignore_ascii_case(t.trim_start_matches('#')))
             })
         })
-        .filter(|n| args.note_type.as_ref().is_none_or(|t| n.kind == *t))
+        .filter(|n| {
+            args.note_type
+                .as_ref()
+                .is_none_or(|t| n.kind.eq_ignore_ascii_case(t.trim()))
+        })
         .collect();
-    match args.sort.as_deref().unwrap_or("updated") {
+    match choice(
+        &args.sort,
+        &["updated", "title", "created"],
+        "updated",
+        "sort",
+    )? {
         "title" => notes.sort_by_key(|n| n.title.to_lowercase()),
-        "created" => notes.sort_by(|a, b| b.created.cmp(&a.created)),
+        "created" => {
+            notes.sort_by_cached_key(|n| {
+                std::cmp::Reverse((moment(n.created.as_deref()), n.created.clone()))
+            });
+        }
         _ => notes.sort_by_key(|n| std::cmp::Reverse(n.modified)),
     }
     let total = notes.len();
     let rows: Vec<Value> = notes
         .iter()
         .take(args.limit.unwrap_or(50).clamp(1, 500))
-        .map(row)
+        .map(|note| row(note, args.excerpts))
         .collect();
     Ok(json!({ "total": total, "notes": rows }))
+}
+
+/// Refuses a key that no property, built-in value or row has: the empty list
+/// it gives would say that no note matches.
+fn known_key(key: &str, tag: &str, schema: Option<&TagSchema>, rows: &[NoteMeta]) -> Result<()> {
+    let own: Vec<&str> = schema.map_or(Vec::new(), |s| {
+        s.properties.iter().map(|p| p.key.as_str()).collect()
+    });
+    let known = [
+        "title", "created", "updated", "modified", "project", "type", "tags",
+    ];
+    if own.contains(&key) || known.contains(&key) || rows.is_empty() {
+        return Ok(());
+    }
+    if rows.iter().any(|row| row.props.get(key).is_some()) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "#{tag} has no property “{key}”. It has: {}",
+        own.into_iter().chain(known).collect::<Vec<_>>().join(", ")
+    )))
 }
 
 pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
@@ -160,32 +274,34 @@ pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
         ),
         None => None,
     };
-    // The saved view's filters and the ones given, all of them; the sort
-    // given, else the view's.
-    let mut filters: Vec<Value> = saved
-        .as_ref()
-        .and_then(|v| v.get("filter")?.as_array().cloned())
-        .unwrap_or_default();
-    filters.extend(
-        args.filter
-            .iter()
-            .map(|(key, value)| json!({"key": key, "op": "is", "value": value})),
-    );
-    let sort = match &args.sort {
-        Some(sort) => match sort.strip_prefix('-') {
-            Some(key) => json!([{"key": key, "dir": "desc"}]),
-            None => json!([{"key": sort, "dir": "asc"}]),
-        },
-        None => saved
-            .as_ref()
-            .and_then(|v| v.get("sort").cloned())
-            .unwrap_or(json!([])),
+    for key in args.filter.keys().chain(args.sort.as_ref()) {
+        known_key(key.trim_start_matches('-'), &tag, schema.as_ref(), &tagged)?;
+    }
+    // The rows the saved view shows the person, then the filters given; in the
+    // order given, else the view's.
+    let part = |key: &str| {
+        let view = saved.as_ref()?;
+        view.get(key).cloned()
     };
-    let rows = apply_view(
-        tagged,
-        &json!({"filter": filters, "sort": sort}),
+    let shown = json!({"filter": part("filter"), "filter_mode": part("filter_mode")});
+    let filters: Vec<Value> = args
+        .filter
+        .iter()
+        .map(|(key, value)| json!({"key": key, "op": "is", "value": value}))
+        .collect();
+    let (sort, order) = match &args.sort {
+        Some(sort) => match sort.strip_prefix('-') {
+            Some(key) => (json!([{"key": key, "dir": "desc"}]), None),
+            None => (json!([{"key": sort, "dir": "asc"}]), None),
+        },
+        None => (part("sort").unwrap_or(json!([])), part("order")),
+    };
+    let rows = k.view_rows(tagged, &shown, schema.as_ref())?;
+    let rows = k.view_rows(
+        rows,
+        &json!({"filter": filters, "sort": sort, "order": order}),
         schema.as_ref(),
-    );
+    )?;
     let columns = saved
         .as_ref()
         .filter(|v| v.get("type").and_then(Value::as_str) == Some("kanban"))
@@ -236,13 +352,16 @@ pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
 }
 
 pub(crate) fn get_journal(k: &Kasten, args: JournalArgs) -> Result<Value> {
+    if let Some(happened) = happened::asked(k, &args) {
+        return happened;
+    }
     let date = args.date.unwrap_or_else(today);
     let project = args.project.as_deref().filter(|p| !p.trim().is_empty());
     let path = kasten_core::journal_path_in(k.vault(), project, &date)?;
     if !k.vault().exists(&path) {
         return Ok(json!({ "date": date, "exists": false }));
     }
-    full(k, &path, false)
+    part(&k.read(&path)?, &Wanted::default())
 }
 
 pub(crate) fn get_history(k: &Kasten, args: HistoryArgs) -> Result<Value> {

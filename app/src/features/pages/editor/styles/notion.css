@@ -1,6 +1,8 @@
 /* The page editor in Notion's look: Crepe's frame theme mapped onto Notion's
    tokens, then Notion's type scale and blocks. */
 
+@import "./picked.css";
+
 .kasten-page-editor .milkdown {
   --crepe-color-background: transparent;
   --crepe-color-on-background: var(--notion-text);
@@ -24,12 +26,14 @@
   --crepe-font-code: var(--notion-font-code);
   --crepe-shadow-1: var(--notion-shadow);
   --crepe-shadow-2: var(--notion-shadow);
-  --crepe-base-font-size: var(--page-font-size, 1rem);
+  --crepe-base-font-size: var(--page-font-size, 0.9375rem);
 }
 
 .kasten-page-editor .milkdown .ProseMirror {
   padding: 0 0 8px;
-  line-height: 1.5;
+  line-height: var(--page-lines, 1.55);
+  letter-spacing: var(--page-letters, normal);
+  word-spacing: var(--page-words, normal);
   caret-color: var(--notion-text);
 
   & *::selection {
@@ -48,9 +52,9 @@
   }
 
   & p {
-    padding: 3px 2px;
-    line-height: 1.5;
-    min-height: 1.5em;
+    padding: var(--block-y, 3px) 2px;
+    line-height: var(--page-lines, 1.55);
+    min-height: calc(var(--page-lines, 1.55) * 1em);
   }
 
   & h1,
@@ -66,20 +70,23 @@
   }
 
   & h1 {
-    font-size: 1.875em;
+    /* 24, 20 and 17px at 15px text. */
+    font-size: 1.6em;
     line-height: 1.3;
+    letter-spacing: var(--page-letters, -0.01em);
     margin-top: 1.4em;
   }
 
   & h2 {
-    font-size: 1.5em;
+    font-size: 1.3333em;
     line-height: 1.3;
+    letter-spacing: var(--page-letters, -0.01em);
     margin-top: 1.1em;
   }
 
   & h3 {
-    font-size: 1.25em;
-    line-height: 1.3;
+    font-size: 1.1333em;
+    line-height: 1.35;
     margin-top: 1em;
   }
 
@@ -111,6 +118,11 @@
     }
   }
 
+  /* On a callout's tint the code's own colour would be too weak: it takes the text's. */
+  & .kasten-callout-body code {
+    color: inherit;
+  }
+
   & code {
     font-family: var(--notion-font-code);
     font-size: 85%;
@@ -136,66 +148,15 @@
     & p {
       padding: 0;
     }
-  }
 
-  /* Dividers draw their own line (blocks/divider.css), which is also what
-     shows them selected. */
-  & .ProseMirror-selectednode:not(hr, img, .kasten-divider) {
-    background: var(--notion-block-selection);
-    border-radius: var(--radius);
-  }
-
-  /* Blocks picked together (menus/block-range.ts) are tinted as one selected
-     block is. ProseMirror takes its own class off a block it deselects, so
-     the range has a class of its own. */
-  & .kasten-range-picked:not(.kasten-divider) {
-    background: var(--notion-block-selection);
-    border-radius: var(--radius);
+    /* A quotation in a quotation has the same letters, not larger ones again. */
+    & blockquote {
+      font-size: 1em;
+    }
   }
 
   & img {
     border-radius: var(--radius);
-  }
-}
-
-/* Lists: Notion's bullets change with depth, to-dos strike through when done. */
-.kasten-page-editor .milkdown .milkdown-list-item-block {
-  & > .list-item {
-    gap: 2px;
-  }
-
-  & li .label-wrapper {
-    width: 24px;
-    height: calc(1.5em + 6px);
-    color: var(--notion-text);
-
-    & svg {
-      fill: currentColor;
-    }
-
-    & .label {
-      height: auto;
-      width: auto;
-      padding: 0;
-      text-align: center;
-    }
-
-    & .label.ordered {
-      min-width: 24px;
-      text-align: center;
-    }
-  }
-
-  & .label.checked,
-  & .label.unchecked {
-    width: 16px;
-    height: 16px;
-  }
-
-  &:has(> .list-item > .label-wrapper .checked) > .list-item > .children > p {
-    text-decoration: line-through;
-    text-decoration-color: var(--notion-line);
-    color: var(--notion-text-2);
   }
 }
 
@@ -206,9 +167,16 @@
   border-radius: var(--radius);
   background: var(--notion-code-bg);
 
+  /* The card is the only box: the code lies right on it. */
   & .cm-editor,
+  & .cm-scroller,
   & .cm-gutters {
     background: transparent;
+  }
+
+  /* The text alone, before its editor is there, leaves the room of the row with the language above it. */
+  & .milkdown-code-block-placeholder {
+    padding-top: 32px;
   }
 
   /* Notion's code blocks have no line numbers or current-line band. */
@@ -220,48 +188,14 @@
     background: transparent;
   }
 
+  /* Picked code looks as other picked words do. */
+  & .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+    background: var(--notion-selection);
+  }
+
   & .cm-content {
     font-family: var(--notion-font-code);
     font-size: 85%;
     line-height: 1.5;
-  }
-}
-
-/* Tables: thin warm borders and a tinted header row. A wide table scrolls
-   sideways in its own wrapper instead of squeezing its columns. */
-.kasten-page-editor .milkdown .milkdown-table-block {
-  margin: 8px 0;
-
-  & .table-wrapper,
-  & .tableWrapper {
-    overflow-x: auto;
-  }
-
-  & table {
-    table-layout: auto;
-    width: auto;
-    min-width: 100%;
-  }
-
-  & .column-resize-handle {
-    background-color: var(--color-accent);
-  }
-
-  & .selectedCell::after {
-    background-color: var(--color-soft);
-    opacity: 1;
-  }
-
-  & th,
-  & td {
-    border-color: var(--notion-line-soft);
-    padding: 7px 9px;
-    line-height: 1.5;
-  }
-
-  & th {
-    background: var(--notion-code-bg);
-    font-weight: 500;
-    color: var(--notion-text-2);
   }
 }

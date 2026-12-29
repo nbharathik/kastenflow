@@ -114,8 +114,8 @@ describe("table columns", () => {
     expect(moveColumn(view, PAPER, "status", -1)).toBe(view);
     expect(moveColumn(view, PAPER, "repo", 1)).toBe(view);
     expect(hideColumn(view, PAPER, "title")).toBe(view);
-    // Unknown keys the view lists are dropped once the columns are written.
-    expect(hideColumn(table({ columns: ["gone", "status", "venue"] }), PAPER, "venue").columns).toEqual(["status"]);
+    // A key nobody describes any more stays, as in the view's other menus.
+    expect(hideColumn(table({ columns: ["gone", "status", "venue"] }), PAPER, "venue").columns).toEqual(["gone", "status"]);
   });
 
   it("sorts by one column, replacing the view's sorts", () => {

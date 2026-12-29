@@ -2,6 +2,7 @@
 //! them: "Changed the file “app.js” of “Deadlines”", and what a call set out
 //! to do.
 
+use kasten_core::note_name::without_ending;
 use serde_json::Value;
 
 use crate::latex_words::Told;
@@ -31,10 +32,7 @@ fn count(n: usize, what: &str) -> String {
 
 /// A page or file as the person would name it: its last part, quoted.
 fn named(reference: &str, default: &str) -> String {
-    let last = reference
-        .trim()
-        .trim_end_matches('/')
-        .trim_end_matches(".md")
+    let last = without_ending(reference.trim().trim_end_matches('/'))
         .rsplit('/')
         .next()
         .unwrap_or("");

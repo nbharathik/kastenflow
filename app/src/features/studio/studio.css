@@ -13,15 +13,6 @@
   font-size: var(--text-12);
 }
 
-.kasten-studio-bar select {
-  height: 28px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-raised);
-  color: var(--color-ink);
-  font-size: var(--text-13);
-}
-
 .kasten-studio-note code {
   font-family: var(--font-mono);
   font-size: var(--text-12);
@@ -64,8 +55,7 @@
 }
 
 .kasten-studio-source {
-  display: grid;
-  grid-template-columns: minmax(160px, 240px) 1fr;
+  display: flex;
   gap: 12px;
   max-height: 45%;
   min-height: 160px;
@@ -76,12 +66,21 @@
   overflow: hidden;
 }
 
+.kasten-studio-side {
+  position: relative;
+  display: flex;
+  width: var(--side-studio, 240px);
+  flex: none;
+  border-right: 1px solid var(--color-line);
+}
+
 .kasten-studio-files {
+  min-width: 0;
+  flex: 1;
   margin: 0;
   padding: 6px;
   list-style: none;
   overflow: auto;
-  border-right: 1px solid var(--color-line);
 }
 
 .kasten-studio-files button {
@@ -117,6 +116,8 @@
 }
 
 .kasten-studio-code {
+  min-width: 0;
+  flex: 1;
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
@@ -128,11 +129,16 @@
 
 @media (max-width: 640px) {
   .kasten-studio-source {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
-  .kasten-studio-files {
+  .kasten-studio-side {
+    width: auto;
+    max-height: 120px;
     border-right: 0;
     border-bottom: 1px solid var(--color-line);
-    max-height: 120px;
+
+    & > .kasten-resize {
+      display: none;
+    }
   }
 }

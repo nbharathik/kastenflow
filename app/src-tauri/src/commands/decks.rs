@@ -2,8 +2,12 @@
 //! The deck's text is the editor's own; the commands only carry it to and
 //! from the vault's ops.
 
+use std::time::Duration;
+
 use kasten_core::deck::{DeckFile, DeckSaved, LayoutFile, LayoutInfo, LayoutSaved};
-use kasten_core::{DeckInfo, DecksSaved, Instant, SaveDecksRequest};
+use kasten_core::{
+    DeckInfo, DeckMoved, DecksSaved, Instant, SaveDecksRequest, SlideQuery, SlidesFound,
+};
 use tauri::State;
 
 use super::notes::{HUMAN, OpenVault};
@@ -11,6 +15,16 @@ use super::notes::{HUMAN, OpenVault};
 #[tauri::command(async)]
 pub fn list_decks(state: State<'_, OpenVault>) -> Result<Vec<DeckInfo>, String> {
     state.run(|k| k.decks())
+}
+
+/// How long one search of slides may read decks that changed before it answers with what it has.
+const SLIDES_BUDGET: Duration = Duration::from_millis(60);
+
+/// The slides of every deck that hold the words asked for, by deck, the best first. `waiting` says how many
+/// decks are not read yet: the window asks again until none are.
+#[tauri::command(async)]
+pub fn search_slides(state: State<'_, OpenVault>, ask: SlideQuery) -> Result<SlidesFound, String> {
+    state.run(|k| k.search_slides(&ask, SLIDES_BUDGET))
 }
 
 /// The deck at `path` with the hash a save must bring back.
@@ -45,6 +59,16 @@ pub fn create_deck(
         }
         Ok(path)
     })
+}
+
+/// Moves a deck into `project`, or with None into the library, with its scripts, its versions and the links to it.
+#[tauri::command(async)]
+pub fn move_deck(
+    state: State<'_, OpenVault>,
+    path: String,
+    project: Option<String>,
+) -> Result<DeckMoved, String> {
+    state.run(|k| k.move_deck(&HUMAN, &path, project.as_deref(), Instant::now()))
 }
 
 /// Saves the editor's deck if the file is still the one it read; if not,

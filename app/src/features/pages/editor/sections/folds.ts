@@ -4,7 +4,9 @@
 // draft); a section by its title and which time that title comes up, since
 // its position moves as the page is written.
 
-const STORAGE = "kasten.folds";
+const SECTIONS = "kasten.folds";
+/** Toggles and callouts, kept the same way (blocks/folds.ts). */
+export const BLOCKS = "kasten.block-folds";
 /** Pages whose folds are kept at most; the one used longest ago goes first. */
 export const MOST_PAGES = 300;
 
@@ -16,39 +18,39 @@ export interface FoldName {
 
 type Kept = [page: string, folds: [title: string, nth: number][]][];
 
-function read(): Kept {
+function read(storage: string): Kept {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? "[]");
+    const parsed: unknown = JSON.parse(localStorage.getItem(storage) ?? "[]");
     return Array.isArray(parsed) ? (parsed as Kept).filter((entry) => Array.isArray(entry) && typeof entry[0] === "string" && Array.isArray(entry[1])) : [];
   } catch {
     return [];
   }
 }
 
-function write(kept: Kept): void {
+function write(storage: string, kept: Kept): void {
   try {
-    localStorage.setItem(STORAGE, JSON.stringify(kept.slice(-MOST_PAGES)));
+    localStorage.setItem(storage, JSON.stringify(kept.slice(-MOST_PAGES)));
   } catch {
     // A convenience only: nothing is lost but the folds.
   }
 }
 
 /** The folds kept for `page`, which counts as used just now. */
-export function readFolds(page: string | null): FoldName[] {
+export function readFolds(page: string | null, storage = SECTIONS): FoldName[] {
   if (!page) return [];
-  const kept = read();
+  const kept = read(storage);
   const at = kept.findIndex((entry) => entry[0] === page);
   if (at < 0) return [];
   const [entry] = kept.splice(at, 1);
   // Opening a page keeps it among those remembered.
-  if (at !== kept.length) write([...kept, entry!]);
+  if (at !== kept.length) write(storage, [...kept, entry!]);
   return entry![1].map(([title, nth]) => ({ title: String(title), nth: Number(nth) || 0 }));
 }
 
 /** Keeps `folds` for `page`; none forgets it. */
-export function writeFolds(page: string | null, folds: readonly FoldName[]): void {
+export function writeFolds(page: string | null, folds: readonly FoldName[], storage = SECTIONS): void {
   if (!page) return;
-  const kept = read().filter((entry) => entry[0] !== page);
+  const kept = read(storage).filter((entry) => entry[0] !== page);
   if (folds.length > 0) kept.push([page, folds.map((f) => [f.title, f.nth])]);
-  write(kept);
+  write(storage, kept);
 }

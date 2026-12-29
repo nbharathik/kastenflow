@@ -2,17 +2,20 @@
 // event, and a store emptied between tests.
 
 import type { NoteFile } from "../../lib/vault/types";
-import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type ThreadSummary } from "./agent-types";
+import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type Said, type ThreadSummary } from "./agent-types";
 import { forgetCapabilities, type ModelCapabilities } from "./capabilities";
 import type { ChatClient } from "./client";
-import { BUILT_IN_CATALOG } from "./preview/actions";
+import { BUILT_IN_ACTIONS } from "./preview/actions";
 import { useChat } from "./store";
-import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, Recalculated, WriteRequest } from "./types";
+import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, FoundHere, Recalculated, WriteRequest } from "./types";
 
 export const CLAUDE: ChatProvider = { name: "Claude", kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "model-small", hasKey: true, confirmed: true };
 export const LOCAL: ChatProvider = { name: "Local server", kind: "openai", baseUrl: "http://local-server:8000/v1", model: "local-model", hasKey: false, confirmed: true };
 
 export interface Scripted extends ChatClient {
+  /** What `foundHere` finds, and the local servers started. */
+  here: FoundHere[];
+  started: string[];
   requests: ChatRequest[];
   brainstorms: BrainstormRequest[];
   saved: { provider: ProviderDraft; key: string | null }[];
@@ -50,6 +53,8 @@ export interface Scripted extends ChatClient {
   dropped: string[];
   /** The saved threads the backend lists, what loading each gives, and what the window saved. */
   threadList: ThreadSummary[];
+  /** What a search in the kept chats answers, by the words searched for. */
+  said: Record<string, Said[]>;
   loads: Record<string, LoadedThread>;
   uis: { chat: string; ui: unknown }[];
   /** What `state` answers for a thread, and the `[chat, sinceSeq]` of each ask. */
@@ -124,7 +129,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     capabilityAsks: [],
     writes: [],
     runs: [],
-    catalog: BUILT_IN_CATALOG,
+    catalog: { actions: BUILT_IN_ACTIONS, problems: [] },
     answer: "A clearer sentence.",
     holdNext: () => void (hold = true),
     stops: [],
@@ -139,6 +144,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     attached: [],
     dropped: [],
     threadList: [],
+    said: {},
     loads: {},
     uis: [],
     snapshots: {},
@@ -163,6 +169,10 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     clearedOutcomes: 0,
     emit: (event) => listeners.forEach((listener) => listener(event)),
     failNext: (message) => void (failure = message),
+    here: [],
+    started: [],
+    foundHere: async () => client.here,
+    startLocal: async (id) => void client.started.push(id),
     providers: async () => list,
     async saveProvider(provider, key) {
       client.saved.push({ provider, key });
@@ -246,6 +256,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
       return { chat, session: `session-${chat}`, turn: `turn-${++turns}`, queued: false };
     },
     threads: async () => client.threadList,
+    searchChats: async (query) => client.said[query] ?? [],
     async load(chat) {
       if (chat in client.loadErrors) throw client.loadErrors[chat];
       const found = client.loads[chat];
@@ -385,3 +396,6 @@ export function resetChat(client: ChatClient): void {
   useChat.setState({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false });
   useChat.getState().connect(client);
 }
+
+/** The button that opens the chat. A page's editor, once loaded, has an "Ask AI" too, on the bar it shows at picked text. */
+export const chatButton = (name: string, element: Element | null) => name === "Ask AI" && !element?.closest(".milkdown");

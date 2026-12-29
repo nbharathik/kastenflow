@@ -6,11 +6,14 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 
 import { REPLACE_LIMITS, replaceWasStale } from "../../../../lib/vault/replace-types";
-import type { NoteMatches } from "../../../../lib/vault/types";
+import type { NoteMatches, Replaced } from "../../../../lib/vault/types";
 import { MAX_PAGES, type SubPageFind } from "./sub-pages";
 
 /** How long typing pauses before the pages are searched. */
 const PAUSE_MS = 250;
+
+/** What looks and replaces: the page's sub-pages here, a wider place in features/search/replace. */
+export type FindPlace = Pick<SubPageFind, "find" | "replace">;
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -27,7 +30,7 @@ export interface SubPageResults {
 
 /** What the query finds under the page, once `on` and the query is a line
  * the core takes (1 to 200 characters). */
-export function useSubPageResults(scope: SubPageFind | undefined, on: boolean, query: string, matchCase: boolean, wholeWord: boolean): SubPageResults {
+export function useSubPageResults(scope: FindPlace | undefined, on: boolean, query: string, matchCase: boolean, wholeWord: boolean): SubPageResults {
   const [found, setFound] = useState<{ pages: NoteMatches[]; more: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,29 +88,32 @@ export function summary(pages: readonly NoteMatches[]): string {
 }
 
 /** Replacing what the preview showed. */
-export function useSubPageReplace(scope: SubPageFind | undefined, query: string, matchCase: boolean, wholeWord: boolean, results: SubPageResults) {
+export function useSubPageReplace(scope: FindPlace | undefined, query: string, matchCase: boolean, wholeWord: boolean, results: SubPageResults) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const { pages, more, refresh } = results;
 
+  /** What was replaced, or null when nothing was; either way the pages are looked at again. */
   const replaceAll = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<Replaced | null> => {
       const going = replaceable(pages);
-      if (!scope || busy || going.length === 0 || more) return;
+      if (!scope || busy || going.length === 0 || more) return null;
       setBusy(true);
       setNote(null);
+      let done: Replaced | null = null;
       try {
-        const done = await scope.replace({
+        done = await scope.replace({
           spec: { query, matchCase, wholeWord },
           with: text,
           expect: going.map(({ path, hash, count }) => ({ path, hash, count })),
         });
         setNote(`Replaced ${done.total.toLocaleString()} in ${done.notes.length.toLocaleString()} ${done.notes.length === 1 ? "page" : "pages"}.`);
       } catch (err) {
-        setNote(replaceWasStale(err) ? "Pages changed since the preview, so nothing was replaced. Look again, then replace." : messageOf(err));
+        setNote(replaceWasStale(err) ? "Some pages changed since the preview, so nothing was replaced. Look again: the list shows them as they are now." : messageOf(err));
       }
       setBusy(false);
       refresh();
+      return done;
     },
     [scope, busy, pages, more, query, matchCase, wholeWord, refresh],
   );

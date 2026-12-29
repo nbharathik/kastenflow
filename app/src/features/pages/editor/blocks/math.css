@@ -1,5 +1,5 @@
-/* Math in pages (math-view.ts). KaTeX's own stylesheet comes with Crepe's
-   latex.css (styles/crepe.css). */
+/* Math in pages (math-view.ts). KaTeX's own stylesheet comes with KaTeX
+   (katex-draw.ts). */
 
 .kasten-page-editor .kasten-math {
   display: inline-block;
@@ -8,7 +8,7 @@
   overflow: clip;
   overflow-clip-margin: 0.25em;
   padding: 0 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background-color var(--motion-fast);
 
@@ -17,15 +17,9 @@
     font-size: 1.1em;
   }
 
-  &:hover,
-  &.is-selected,
-  &.is-open {
+  /* Picked, or its field open: styles/picked.css. */
+  &:hover {
     background: var(--color-hover);
-  }
-
-  &.is-selected,
-  &.is-open {
-    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   &.is-empty {
@@ -106,6 +100,17 @@
   }
 }
 
+/* The room of a formula KaTeX has not drawn yet (math-room.ts), in KaTeX's sizes of text. */
+.kasten-math-room {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 1.1em;
+
+  .kasten-math-preview > & {
+    font-size: 1.21em;
+  }
+}
+
 /* The field under an inline equation. */
 .kasten-math-editor {
   position: fixed;
@@ -120,6 +125,19 @@
   animation: kasten-math-in var(--motion-fast) var(--ease-standard);
 }
 
+.kasten-math-own {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+}
+
 .kasten-math-field {
   width: 280px;
   border: 0;
@@ -132,7 +150,7 @@
 
 .kasten-math-hint {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--color-well);
   color: var(--color-muted);
   font-size: var(--text-11);

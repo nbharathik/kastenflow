@@ -4,25 +4,13 @@
 
 import { useWorkspace } from "../../../features/workspace/store";
 import { nextMark, onMark, type TraceName } from "../../../lib/trace";
+import { typeInto } from "../keys";
 import { openAndWait, sleep } from "../open-page";
 import { otherPages } from "../pages";
 import { environment, round, summarise, type Report, type Run } from "../report";
 
 const GAPS = [30, 100, 200, 400];
 const TYPED = " bench";
-
-/** Types into the open page the way the keyboard does: the editor's own input path. */
-function typeIntoPage(text: string): boolean {
-  const editor = document.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
-  if (!editor) return false;
-  editor.focus();
-  const selection = getSelection();
-  if (selection) {
-    selection.selectAllChildren(editor);
-    selection.collapseToEnd();
-  }
-  return document.execCommand("insertText", false, text);
-}
 
 interface Event {
   name: TraceName;
@@ -56,7 +44,7 @@ export async function rapid(): Promise<Report> {
     const saved = nextMark("save:written", { timeoutMs: 20_000 }).then(() => true, () => false);
     // Each run adds its own marker, so an earlier run's save cannot pass for this one.
     const text = `${TYPED}${gap}`;
-    const typed = typeIntoPage(text);
+    const typed = typeInto(text);
     const events: Event[] = [];
     const stop = onMark((name, path, time) => events.push({ name, path, time }));
     for (const path of rest.slice(0, -1)) {

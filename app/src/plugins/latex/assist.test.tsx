@@ -19,7 +19,7 @@ const hooks = (): EditorHooks => ({ change: vi.fn(), build: vi.fn(), save: vi.fn
 let unbind: (() => void) | null = null;
 function bind(syncToPdf = vi.fn()): { syncToPdf: ReturnType<typeof vi.fn>; index: AssistIndex } {
   const index = new AssistIndex({ folder: FOLDER, files: () => [], read: () => Promise.resolve(""), vaultCites: () => Promise.resolve([]) }, 10);
-  unbind = bindAssist({ index, folder: FOLDER, main: "main.tex", currentFile: () => `${FOLDER}/main.tex`, syncToPdf });
+  unbind = bindAssist({ index, folder: FOLDER, main: "main.tex", currentFile: () => `${FOLDER}/main.tex`, cited: vi.fn(), syncToPdf });
   return { syncToPdf, index };
 }
 

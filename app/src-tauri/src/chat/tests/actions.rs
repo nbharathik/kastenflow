@@ -51,6 +51,34 @@ fn what_a_file_leaves_out_has_a_default_and_keys_it_does_not_know_are_ignored() 
 }
 
 #[test]
+fn a_field_is_a_declared_name_that_the_words_have() {
+    let quiz = "---\ntype: ai-action\ntitle: Quiz\nfields: [Topic, Topic, Gone]\n---\nAsk about {{Topic}} and {{x}}.\n";
+    assert_eq!(parse("quiz", quiz).unwrap().fields, ["Topic"]);
+    // Braces in a file that names no fields are words.
+    let old = "---\ntype: ai-action\ntitle: Old\n---\nKeep {{x}}.\n";
+    assert!(parse("old", old).unwrap().fields.is_empty());
+}
+
+#[test]
+fn a_question_kept_as_an_action_is_on_offer() {
+    let v = vault();
+    let kasten = &v.kasten;
+    let shipped: Vec<String> = catalog::built_in().into_iter().map(|a| a.slug).collect();
+    kasten
+        .save_ai_action(
+            &kasten_core::history::Actor::Human,
+            ("Explain", "Quiz me on {{Topic}}.", &["Topic".to_owned()]),
+            &shipped,
+            kasten_core::Instant::now(),
+        )
+        .unwrap();
+    let found = catalog::load(kasten).unwrap();
+    let mine = found.find("explain-2").unwrap();
+    assert_eq!((mine.title.as_str(), mine.fields.len()), ("Explain 2", 1));
+    assert!(found.find("explain").unwrap().built_in);
+}
+
+#[test]
 fn mistakes_are_described_in_words() {
     let message = |text: &str| parse("t", text).unwrap_err();
     let unknown = message(&with("needs: [selection, selecton]"));

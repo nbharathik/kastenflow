@@ -11,8 +11,10 @@ use crate::atomic::{create_atomic, write_atomic};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split, still_readable};
 use crate::id::ulid_at;
-use crate::note::{NoteFile, NoteMeta};
+use crate::in_use::{self, Patience};
+use crate::note::{AUTOMATION, NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path, free_path_besides};
+use crate::project_names::project_folder_in;
 use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::time::Instant;
@@ -23,12 +25,7 @@ fn destination(vault: &Vault, kind: &str, project: Option<&str>) -> Result<Strin
     let Some(project) = project else {
         return Ok("library".to_owned());
     };
-    if project.is_empty() || slugify(project) != project {
-        return Err(Error::Invalid(format!("Not a project folder: {project}")));
-    }
-    if !vault.root().join("projects").join(project).is_dir() {
-        return Err(Error::Invalid(format!("No project called {project}")));
-    }
+    let project = project_folder_in(vault, project)?;
     let sub = if matches!(kind, "card" | "highlight") {
         "cards"
     } else {
@@ -132,9 +129,10 @@ fn leave_after_moves(
 /// Puts the files in `moves` back where they were, the last move first. A
 /// move that cannot be undone is left, and the rest still are.
 pub(crate) fn undo_moves(vault: &Vault, moves: &[(String, String)]) {
+    let mut patience = Patience::for_many();
     for (from, to) in moves.iter().rev() {
         if let (Ok(now), Ok(was)) = (vault.path_of(to), vault.path_of(from)) {
-            let _ = fs::rename(now, was);
+            let _ = patience.rename(&now, &was);
         }
     }
 }
@@ -178,8 +176,10 @@ fn file_into(
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
     // Journal days, projects and saved chats live where their folder says.
-    if matches!(kind, "journal" | "project" | "template" | "chat")
-        || crate::vault::in_templates(rel)
+    if matches!(
+        kind,
+        "journal" | "project" | "template" | "chat" | AUTOMATION
+    ) || crate::vault::in_templates(rel)
     {
         return Err(Error::Invalid(format!("A {kind} note cannot move")));
     }
@@ -189,7 +189,7 @@ fn file_into(
     for item in subtree(notes, &note.meta) {
         if matches!(
             item.kind.as_str(),
-            "journal" | "project" | "template" | "chat"
+            "journal" | "project" | "template" | "chat" | AUTOMATION
         ) {
             continue;
         }
@@ -198,7 +198,12 @@ fn file_into(
             continue;
         }
         let name = item.path.rsplit('/').next().unwrap_or(&item.path);
-        let target = free_path_besides(vault, &dir, name.trim_end_matches(".md"), &planned);
+        let target = free_path_besides(
+            vault,
+            &dir,
+            crate::note_name::note_stem(name).unwrap_or(name),
+            &planned,
+        );
         let files = (vault.path_of(&item.path)?, vault.path_of(&target)?);
         planned.insert(target.clone());
         plan.push((item.path.clone(), target, files));
@@ -206,13 +211,13 @@ fn file_into(
     // Then the moves: one that fails puts back those made before it.
     for (done, (_, _, (from, to))) in plan.iter().enumerate() {
         crate::preimage::note_move(from, to);
-        let moved = to
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::rename(from, to));
+        let moved = crate::underway::moving(from, to)
+            .and_then(|()| to.parent().map_or(Ok(()), fs::create_dir_all))
+            .and_then(|()| in_use::rename(from, to));
         if let Err(err) = moved {
+            let mut patience = Patience::for_many();
             for (_, _, (from, to)) in plan[..done].iter().rev() {
-                let _ = fs::rename(to, from);
+                let _ = patience.rename(to, from);
             }
             return Err(err.into());
         }
@@ -249,7 +254,7 @@ fn leave_parent(vault: &Vault, rel: &str) -> Result<()> {
 /// stays.
 fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
     let path = vault.path_of(rel)?;
-    let text = fs::read_to_string(&path)?;
+    let text = crate::note_text::read(&path)?;
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let parts = split(&text);
     let prefix = set_key(parts.prefix, "parent", id, eol);
@@ -263,7 +268,9 @@ fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
 pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile> {
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
-    if matches!(kind, "journal" | "project" | "template") || crate::vault::in_templates(rel) {
+    if matches!(kind, "journal" | "project" | "template" | AUTOMATION)
+        || crate::vault::in_templates(rel)
+    {
         return Err(Error::Invalid(format!(
             "A {kind} note cannot be duplicated"
         )));
@@ -275,7 +282,7 @@ pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile
         "\n"
     };
     let parts = split(&note.text);
-    let stamp = now.rfc3339();
+    let stamp = now.stamp();
     let mut prefix = parts.prefix.to_owned();
     for (key, value) in [
         ("id", ulid_at(now.millis)),

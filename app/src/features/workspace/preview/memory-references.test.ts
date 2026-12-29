@@ -52,6 +52,13 @@ describe("editing the bibliography in the preview", () => {
     expect(after.managed.entries[0]!.fields.title).toBe("A thing");
   });
 
+  it("counts as a change of the references, so that a page draws a citation just added", async () => {
+    const vault = new MemoryVault({});
+    const before = (await vault.revision()).references;
+    await vault.addReference({ type: "misc", key: "new2020", fields: { title: "New" } }, (await vault.bibliography()).managed.hash);
+    expect((await vault.revision()).references).toBe(before + 1);
+  });
+
   it("changes only the bytes of the values it sets", async () => {
     const vault = new MemoryVault({ [PROJECT]: "---\ntitle: Trip\n---\n", [MANAGED_BIB]: SEED });
     const base = (await vault.bibliography()).managed.hash;

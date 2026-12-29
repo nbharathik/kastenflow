@@ -6,3 +6,7 @@ queries:
     tag: event
 size:
   height: 420
+settings:
+  - { key: title, label: Title, type: text, default: Timeline }
+  - { key: tag, label: Notes tagged, type: tag, default: event }
+  - { key: color, label: Colour, type: color, default: accent }

@@ -4,11 +4,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { invoke } from "@tauri-apps/api/core";
+
 import { useAgentMode } from "../../../agents/store";
 import type { AgentPolicy } from "../../../../lib/vault/types";
 import { MemoryVault } from "../../preview/memory-vault";
 import { useWorkspace } from "../../store";
 import { AgentModeSettings } from "./AgentModeSettings";
+
+vi.mock("@tauri-apps/api/core", async (real) => ({ ...(await real<typeof import("@tauri-apps/api/core")>()), invoke: vi.fn() }));
 
 const SEED = {
   "projects/trip/_project.md": "---\ntitle: Trip\ntype: project\n---\n",
@@ -42,6 +46,18 @@ afterEach(() => {
 });
 
 describe("Settings → how much agents may do", () => {
+  it("says what settings from another computer would allow, and only then has a button for it", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: "Allow on this computer" })).toBeNull();
+    const view = useAgentMode.getState().view!;
+    act(() => useAgentMode.setState({ view: { ...view, waiting: ["Agents work in Autonomous instead of Balanced"] } }));
+    expect(screen.getByRole("listitem").textContent).toBe("Agents work in Autonomous instead of Balanced");
+    vi.mocked(invoke).mockResolvedValueOnce({ ...view, mode: "autonomous", waiting: [] });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Allow on this computer" })));
+    expect(invoke).toHaveBeenCalledWith("allow_agents_waiting");
+    expect(screen.queryByRole("button", { name: "Allow on this computer" })).toBeNull();
+  });
+
   it("offers three modes with a sentence each, on Balanced to begin with", async () => {
     const group = await open();
     const radios = within(group).getAllByRole("radio");

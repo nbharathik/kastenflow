@@ -1,6 +1,8 @@
-import { requestFieldFocus, sectionField } from "../field-focus.ts";
+import { filmstripShown } from "../chrome/room.ts";
+import { requestFieldFocus, sectionField, tagField } from "../field-focus.ts";
 import { sectionOf } from "../filmstrip/model.ts";
 import { addSlide } from "../new-slide.ts";
+import { deleteSlides } from "../session/delete-slides.ts";
 import { anchorOf } from "../session/slides.ts";
 import type { EditorState } from "../session/types.ts";
 import type { Command } from "./types.ts";
@@ -51,12 +53,14 @@ export const slideCommands: Command[] = [
     scope: "filmstrip",
     // A deck keeps at least one slide: deleting them all is refused.
     enabled: (s) => many(s) && s.slideSelection.length < s.deck.slides.length,
-    run: ({ session }) => session.slides.remove(),
+    run: ({ session }) => void deleteSlides(session),
   },
   {
     id: "slide.skip",
     label: "Skip slide",
     icon: "eye-off",
+    keys: ["H"],
+    scope: "filmstrip",
     enabled: many,
     checked: (s) => s.deck.slides.filter((x) => s.slideSelection.includes(x.id)).every((x) => x.hidden),
     run: ({ session }) => {
@@ -75,6 +79,14 @@ export const slideCommands: Command[] = [
       const chosen = session.state.deck.slides.filter((x) => session.state.slideSelection.includes(x.id));
       session.slides.setFlags({ backup: !chosen.every((x) => x.backup) });
     },
+  },
+  {
+    id: "slide.tag",
+    label: "Tag slide…",
+    icon: "plus",
+    enabled: (s, ui) => many(s) && ui.view === "edit" && filmstripShown(ui),
+    // The word is asked for at the top of the filmstrip, where the tags are.
+    run: ({ ui }) => requestFieldFocus(ui, tagField),
   },
   {
     id: "slide.archive",

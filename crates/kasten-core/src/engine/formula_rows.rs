@@ -24,11 +24,7 @@ impl Kasten {
         }
         let mut env = Env::new(today, everything);
         if needs_backlinks(schema) {
-            let mut counts = std::collections::HashMap::new();
-            for row in rows.iter() {
-                counts.insert(row.path.clone(), self.backlinks(&row.path)?.len());
-            }
-            env.backlinks = Some(counts);
+            env.backlinks = Some(self.with_index(|index| index.backlink_counts(rows))?);
         }
         Ok(fill(rows, schema, &env))
     }

@@ -58,4 +58,19 @@ describe("picture blocks", () => {
     setAttr("caption", "Sales");
     expect(editor.save()).toBe('![2024](assets/chart.png "Sales")\n');
   });
+
+  it("keep the size of an animation behind its title, and take it away again", () => {
+    editor.open("![How it swings](assets/p.animation.svg)\n");
+    setAttr("ratio", 0.75);
+    expect(editor.save()).toBe("![How it swings|0.75](assets/p.animation.svg)\n");
+    editor.open("![How it swings|0.75](assets/p.animation.svg)\n\nNext.\n");
+    expect(editor.doc.child(0).attrs).toMatchObject({ ratio: 0.75, alt: "How it swings" });
+    moveFirstDown();
+    expect(editor.save()).toBe("Next.\n\n![How it swings|0.75](assets/p.animation.svg)\n");
+    setAttr("ratio", 1);
+    expect(editor.save()).toBe("Next.\n\n![How it swings](assets/p.animation.svg)\n");
+    // A bar in the title is a bar in the title.
+    editor.open("![Left|Right](assets/p.animation.svg)\n");
+    expect(editor.doc.child(0).attrs).toMatchObject({ ratio: 1, alt: "Left|Right" });
+  });
 });

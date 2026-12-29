@@ -14,7 +14,7 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
-import { catalog, filterCatalog } from "./catalog";
+import { bestMatch, catalog, filterCatalog } from "./catalog";
 import { previewBlocks } from "./TemplatePreview";
 
 const TRIP = [
@@ -66,6 +66,15 @@ describe("template catalog", () => {
     expect(list[2]!.description).toBe("My own start.");
     expect(filterCatalog(list, "trip").map((t) => t.name)).toEqual(["travel"]);
     expect(filterCatalog(list, "work").map((t) => t.name)).toEqual(["meeting"]);
+  });
+
+  it("takes the template with the name typed before one that only mentions it", async () => {
+    const list = catalog(await new MemoryVault({ ...SEED, "templates/decision.md": '---\ntitle: "{{title}}"\n---\n## Options\n' }).list());
+    // "Meeting notes" stands first, and has decisions in its description.
+    const shown = filterCatalog(list, "decision");
+    expect(shown.map((t) => t.name)).toEqual(["meeting", "decision"]);
+    expect(bestMatch(shown, "decision")?.name).toBe("decision");
+    expect(bestMatch(list, "")?.name).toBe("meeting");
   });
 
   it("previews blocks with placeholders filled and toggles folded", () => {

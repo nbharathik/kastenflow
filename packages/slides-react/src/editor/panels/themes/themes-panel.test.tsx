@@ -1,4 +1,4 @@
-import { builtInThemes } from "@kasten-slides/wasm";
+import { builtInThemes, themeCards } from "@kasten-slides/wasm";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -7,6 +7,7 @@ import { edit, mount } from "../format/test-kit.tsx";
 afterEach(cleanup);
 
 const themes = () => within(screen.getByRole("listbox", { name: "Themes" }));
+const earlier = () => within(screen.getByRole("listbox", { name: "Earlier designs" }));
 const layouts = () => within(screen.getByRole("listbox", { name: "Layouts" }));
 /** The name a card is called, not the words of the slide drawn on it. */
 const nameOf = (card: HTMLElement) => card.querySelector(".ks-th-name")?.textContent;
@@ -14,7 +15,9 @@ const nameOf = (card: HTMLElement) => card.querySelector(".ks-th-name")?.textCon
 describe("the themes panel", () => {
   it("shows every built-in theme as a card with a small drawing of its title slide, the deck's own checked", async () => {
     const kit = await mount({ panel: "themes" });
-    const names = builtInThemes();
+    const old = themeCards().flatMap((card) => (card.earlier ? [card.name] : []));
+    const names = builtInThemes().filter((name) => !old.includes(name));
+    expect(earlier().getAllByRole("option").map(nameOf)).toEqual(old);
     expect(themes().getAllByRole("option").map(nameOf)).toEqual(names);
     expect(themes().getByRole("option", { name: kit.session.deck.theme.name }).getAttribute("aria-selected")).toBe("true");
     expect(themes().getAllByRole("option").filter((o) => o.getAttribute("aria-selected") === "true")).toHaveLength(1);
@@ -26,14 +29,14 @@ describe("the themes panel", () => {
     const kit = await mount({ panel: "themes" });
     const slides = kit.session.deck.slides.length;
     const revision = kit.session.state.revision;
-    fireEvent.click(themes().getByRole("option", { name: "Serif" }));
+    fireEvent.click(earlier().getByRole("option", { name: "Serif" }));
     expect(kit.session.deck.theme.name).toBe("Serif");
     expect(kit.session.deck.slides).toHaveLength(slides);
     expect(kit.session.state.revision).toBe(revision + 1);
-    expect(themes().getByRole("option", { name: "Serif" }).getAttribute("aria-selected")).toBe("true");
+    expect(earlier().getByRole("option", { name: "Serif" }).getAttribute("aria-selected")).toBe("true");
     expect(kit.errors).toEqual([]);
     // Picking the one in use changes nothing.
-    fireEvent.click(themes().getByRole("option", { name: "Serif" }));
+    fireEvent.click(earlier().getByRole("option", { name: "Serif" }));
     expect(kit.session.state.revision).toBe(revision + 1);
   });
 

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { inTauri } from "../../lib/api";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button, IconButton } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { SmartFrame } from "../smart/SmartFrame";
 import { onVaultChange } from "../smart/vault-changes";
 import { studioAllowRun, studioBackend, studioFrameLoaded, studioInfo, studioRunAnyway, type StudioPageInfo } from "./studio-backend";
@@ -132,20 +134,11 @@ function StudioPage({ project }: { project: NoteMeta }) {
     if (!desktop) return <p className="kasten-smart-note">Studios open in the KastenFlow app.</p>;
     if (failed) {
       return (
-        <div className="kasten-smart-note kasten-studio-note" role="alert">
-          <p>“{project.title}” could not be opened as a Studio: {failed}</p>
-          <Button size="sm" onClick={again}>
-            Try again
-          </Button>
-        </div>
+        <ErrorLine className="kasten-smart-note kasten-studio-note" message={`“${project.title}” could not be opened as a Studio: ${failed}`} safe="Its files are unchanged." onRetry={again} />
       );
     }
     if (info === null) {
-      return (
-        <p className="kasten-smart-wait" role="status">
-          Loading this Studio…
-        </p>
-      );
+      return <Wait className="kasten-smart-wait" label="Loading this Studio" />;
     }
     if (!info.ready) {
       return (
@@ -245,6 +238,7 @@ function StudioPage({ project }: { project: NoteMeta }) {
         <span className="kasten-studio-kind">Studio</span>
         {info && info.apps.length > 0 && info.allowed && (
           <select
+            className="ui-btn ui-dropdown"
             aria-label="Open an app of this Studio"
             value={entry}
             onChange={(event) => {
@@ -274,7 +268,7 @@ function StudioPage({ project }: { project: NoteMeta }) {
         )}
       </header>
       {body()}
-      {source && info && <ViewSource project={project.path} files={info.files} />}
+      {source && info && <ViewSource project={project.path} files={info.files} version={info.hash} />}
     </div>
   );
 }

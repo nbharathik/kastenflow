@@ -3,7 +3,7 @@
 //! damaged file never gets in the way.
 
 use std::fs;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use kasten_core::Instant;
 use kasten_core::agent::Session;
@@ -13,8 +13,9 @@ use super::turns::{request, results, turn};
 use super::{Fake, Scratch, Seen, Step, Vault, block_on, vault};
 use crate::chat::attach::Attachments;
 use crate::chat::event::EventKind;
+use crate::chat::limit::ChatLimits;
 use crate::chat::model::{Message, Reply, Stop, ToolCall};
-use crate::chat::store::{Record, Status, Store, VERSION};
+use crate::chat::store::{Record, Status, Store, VERSION, vault_hash};
 use crate::chat::threads::{self, Chats, Profile};
 use crate::chat::{ChatRequest, Events, WriteMode};
 
@@ -141,6 +142,7 @@ fn a_call_that_never_ran_is_answered_as_not_run_and_never_run_afterwards() {
         system: "system".to_owned(),
         day: "2026-09-24".to_owned(),
         messages: vec![Message::User("Add a note".to_owned()), asked],
+        queue: vec![],
         plan: vec![],
         seq: 4,
         change_set: None,
@@ -148,6 +150,7 @@ fn a_call_that_never_ran_is_answered_as_not_run_and_never_run_afterwards() {
         attachments: vec![],
         archived: false,
         bound: None,
+        used: Default::default(),
         rev: 1,
     };
     store_of(&data, &v).save(&record).unwrap();
@@ -171,7 +174,7 @@ fn a_call_that_never_ran_is_answered_as_not_run_and_never_run_afterwards() {
     let sent = model.sent();
     let back = results(&sent[0][2]);
     assert_eq!(back[0].id, "call_1");
-    assert!(back[0].is_error && back[0].content.starts_with("Not run: the app closed"));
+    assert!(back[0].is_error && back[0].content.starts_with("No result: the app closed"));
 }
 
 #[test]
@@ -324,6 +327,44 @@ fn a_chat_with_a_damaged_file_is_skipped_and_the_name_is_free_again() {
 }
 
 #[test]
+fn a_change_made_before_the_app_went_is_known_as_made_when_the_chat_goes_on() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let capture = |words: &str| ("capture", json!({"markdown": words}));
+    let model = Fake::new(vec![Step::Reply(
+        "",
+        vec![capture("First"), capture("Second"), capture("Third")],
+        Stop::Tools,
+    )]);
+    // The computer goes down as the second change begins: what is on disk then is all there is.
+    let left = Arc::new(Mutex::new(None));
+    let (store, kept) = (store_of(&data, &v), Arc::clone(&left));
+    let seen = Seen::with(move |e| {
+        if e.tool.as_ref().is_some_and(|t| t.id == "call_1_1") {
+            *kept.lock().unwrap() = store.load("c1");
+        }
+    });
+    let asked = ChatRequest {
+        writes: WriteMode::Direct,
+        ..request("c1", "Capture three things")
+    };
+    turn(&chats, &v, &model, &seen, asked);
+    let record = left.lock().unwrap().take().unwrap();
+    store_of(&data, &v).save(&record).unwrap();
+
+    let again = open(&data, &v);
+    let next = Fake::new(vec![]);
+    go_on(&again, &v, &next, &Seen::new());
+    let sent = next.sent();
+    let back = results(&sent[0][2]);
+    assert_eq!(back.len(), 3);
+    assert!(!back[0].is_error, "{}", back[0].content);
+    assert!(back[1].content.contains("may have been done already"));
+    assert!(back[2].content.starts_with("Not run: the app closed"));
+}
+
+#[test]
 fn staged_changes_come_back_with_the_chat() {
     let v = vault();
     let data = Scratch::new();
@@ -345,11 +386,249 @@ fn staged_changes_come_back_with_the_chat() {
     assert!(!staged.is_empty());
 
     let again = open(&data, &v);
-    again.loaded("c1", &v.kasten).unwrap();
+    let loaded = again.loaded("c1", &v.kasten).unwrap();
+    assert_eq!(
+        loaded.changes.count, 1,
+        "said to a window that never heard of it"
+    );
     let back = again.changes("c1").unwrap().lock().unwrap().clone();
     assert_eq!(back, staged, "the same set, read from the vault's cache");
     // A chat with changes waiting cannot be deleted.
     let err = again.delete_thread("c1", &v.kasten).unwrap_err();
     assert!(err.contains("changes waiting for review"), "{err}");
     assert!(again.list().iter().any(|t| t.id == "c1"));
+}
+
+/// The chat's file on disk.
+fn file_of(data: &Scratch, v: &Vault, chat: &str) -> std::path::PathBuf {
+    let root = v.kasten.root().display().to_string();
+    data.0
+        .join("chats")
+        .join(vault_hash(&root))
+        .join(format!("{chat}.json"))
+}
+
+#[test]
+fn a_screen_that_could_not_be_written_is_said_so_it_can_be_tried_again() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let model = Fake::new(vec![]);
+    turn(&chats, &v, &model, &Seen::new(), request("c1", "Hello"));
+    // Something in the way of the file: it cannot be put in place.
+    let file = file_of(&data, &v, "c1");
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    let err = chats
+        .save_ui("c1", json!({"title": "Hello again"}))
+        .unwrap_err();
+    assert!(err.contains("could not be kept"), "{err}");
+    // Out of the way again, the next try writes it.
+    fs::remove_dir(&file).unwrap();
+    chats
+        .save_ui("c1", json!({"title": "Hello again"}))
+        .unwrap();
+    assert_eq!(store_of(&data, &v).load("c1").unwrap().title, "Hello again");
+}
+
+#[test]
+fn a_question_is_kept_before_its_answer_so_a_chat_closed_on_goes_on_with_it() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let model = Fake::new(vec![Step::Hang("Let me look")]);
+    // The app goes away while the first words of the answer come in: what is on disk then is all there is.
+    let left = Arc::new(Mutex::new(None));
+    let (closing, store, kept) = (chats.clone(), store_of(&data, &v), Arc::clone(&left));
+    let seen = Seen::with(move |e| {
+        if e.kind == EventKind::Text {
+            closing.interrupt_all();
+            *kept.lock().unwrap() = store.load("c1");
+        }
+    });
+    turn(
+        &chats,
+        &v,
+        &model,
+        &seen,
+        request("c1", "Which tags are used once?"),
+    );
+    let record = left.lock().unwrap().take().unwrap();
+    store_of(&data, &v).save(&record).unwrap();
+
+    let again = open(&data, &v);
+    assert_eq!(
+        again.loaded("c1", &v.kasten).unwrap().status,
+        Status::Interrupted
+    );
+    let next = Fake::new(vec![Step::Reply("Two of them.", vec![], Stop::End)]);
+    let seen = Seen::new();
+    go_on(&again, &v, &next, &seen);
+    assert_eq!(seen.last().kind, EventKind::Done);
+    let sent = &next.sent()[0];
+    assert!(
+        sent.iter().any(|m| m
+            .user_text()
+            .is_some_and(|t| t.contains("Which tags are used once?"))),
+        "{sent:?}"
+    );
+}
+
+#[test]
+fn a_message_that_waited_when_the_app_closed_still_waits_and_is_taken_up() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let model = Fake::new(vec![Step::Hang("Working on it")]);
+    let seen = Seen::new();
+    let events: Arc<dyn Events> = seen.clone();
+    let send = |text: &str| {
+        threads::send(
+            &chats,
+            Arc::clone(&v.kasten),
+            events.clone(),
+            Arc::clone(&model),
+            request("c1", text),
+        )
+        .unwrap()
+    };
+    let (_, work) = send("Check the tags");
+    let record = block_on(async {
+        let working = tokio::spawn(work);
+        while model.sent().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(send("Also the boards").0.queued);
+        // The app is gone before the next step: what is on disk now is all there is.
+        let record = store_of(&data, &v).load("c1").unwrap();
+        working.abort();
+        record
+    });
+    store_of(&data, &v).save(&record).unwrap();
+
+    let again = open(&data, &v);
+    assert_eq!(
+        again.loaded("c1", &v.kasten).unwrap().queued,
+        ["Also the boards"]
+    );
+    let next = Fake::new(vec![Step::Reply("Both checked.", vec![], Stop::End)]);
+    let seen = Seen::new();
+    go_on(&again, &v, &next, &seen);
+    let sent = &next.sent()[0];
+    let said: Vec<_> = sent.iter().filter_map(Message::user_text).collect();
+    assert!(
+        said.iter().any(|t| t.contains("Check the tags")),
+        "{said:?}"
+    );
+    assert!(said.last().unwrap().contains("Also the boards"), "{said:?}");
+    assert!(again.waiting("c1").is_empty());
+}
+
+#[test]
+fn a_screen_never_replaces_a_chat_of_a_newer_version() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let model = Fake::new(vec![]);
+    turn(&chats, &v, &model, &Seen::new(), request("c1", "Hello"));
+    let mut newer = store_of(&data, &v).load("c1").unwrap();
+    newer.version = VERSION + 1;
+    store_of(&data, &v).save(&newer).unwrap();
+    let before = fs::read(file_of(&data, &v, "c1")).unwrap();
+
+    let again = open(&data, &v);
+    let err = again.save_ui("c1", json!({"title": "Mine"})).unwrap_err();
+    assert!(err.contains("newer"), "{err}");
+    assert_eq!(fs::read(file_of(&data, &v, "c1")).unwrap(), before);
+}
+
+#[test]
+fn a_chat_with_only_a_message_written_offline_is_listed_by_its_words() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    chats
+        .save_ui(
+            "c1",
+            json!({"messages": [], "offline": [{"text": "Ask about the trip\nand the hotel"}]}),
+        )
+        .unwrap();
+    assert_eq!(chats.list()[0].title, "Ask about the trip");
+}
+
+#[test]
+fn what_waits_is_still_there_when_the_turn_winds_down_after_the_app_said_it_closes() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let model = Fake::new(vec![Step::Hang("")]);
+    let events: Arc<dyn Events> = Seen::new();
+    let send = |text: &str| {
+        threads::send(
+            &chats,
+            Arc::clone(&v.kasten),
+            events.clone(),
+            Arc::clone(&model),
+            request("c1", text),
+        )
+        .unwrap()
+    };
+    let (_, work) = send("Check the tags");
+    block_on(async {
+        let working = tokio::spawn(work);
+        while model.sent().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(send("Also the boards").0.queued);
+        chats.interrupt_all();
+        // The runtime goes on for a moment: the stopped turn ends, and is saved again.
+        working.await.unwrap();
+    });
+    let record = store_of(&data, &v).load("c1").unwrap();
+    assert_eq!(record.status, Status::Interrupted);
+    assert_eq!(record.messages.len(), 1, "{:?}", record.messages);
+    assert_eq!(record.queue.len(), 1, "{:?}", record.queue);
+}
+
+#[test]
+fn a_question_that_waits_for_another_chat_is_on_disk_and_leaves_no_trace_when_it_is_stopped() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    chats.set_limits(ChatLimits {
+        list_size: 30,
+        max_concurrent: 1,
+    });
+    let busy = Fake::new(vec![Step::Hang("Working on the first")]);
+    let model = Fake::new(vec![]);
+    let events: Arc<dyn Events> = Seen::new();
+    let send = |model: &Arc<Fake>, chat: &str| {
+        threads::send(
+            &chats,
+            Arc::clone(&v.kasten),
+            events.clone(),
+            Arc::clone(model),
+            request(chat, "What is due?"),
+        )
+        .unwrap()
+        .1
+    };
+    let saved = |chat: &str| store_of(&data, &v).load(chat).unwrap();
+    let (first, second) = (send(&busy, "a"), send(&model, "b"));
+    block_on(async {
+        let first = tokio::spawn(first);
+        while busy.sent().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let second = tokio::spawn(second);
+        while saved("b").status != Status::Waiting {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(saved("b").messages.len(), 1);
+        chats.stop("b");
+        second.await.unwrap();
+        assert!(saved("b").messages.is_empty(), "it can be sent again");
+        chats.stop("a");
+        first.await.unwrap();
+    });
 }

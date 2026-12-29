@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kasten_core::agent::{AgentOp, Session};
-use kasten_core::bridge::{Answer, Call, Mailbox, Sharing, Snippet};
+use kasten_core::bridge::{Answer, Bell, Call, Mailbox, Sharing, Snippet};
 use kasten_core::config_keys::{AgentMode, AgentsConfig};
 use kasten_core::history::Actor;
 use kasten_core::latex::LatexDoc;
@@ -176,7 +176,7 @@ fn setup(mode: &'static str) -> Setup {
         previews: AtomicUsize::new(0),
         previewed: Mutex::new(Vec::new()),
     });
-    let running = start(&kasten, side.clone()).unwrap();
+    let running = start(&kasten, side.clone(), Bell::new()).unwrap();
     Setup {
         _dir: dir,
         root,

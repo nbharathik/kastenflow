@@ -1,6 +1,7 @@
 // Text helpers the preview vault shares with kasten-core, ported one to one:
 // slugs, the content hash, ids, time stamps, key blocks and wiki links.
 
+import { withoutName } from "../../pages/markdown/block-names";
 import { fenceAfter, linkParts, linkSpans, type Fence } from "../links";
 
 /** UTF-8 bytes of one character. */
@@ -69,12 +70,17 @@ export function newId(millis: number): string {
 /** Newest first: by time, then, within a millisecond, by id. */
 export const newestFirst = (a: { time: number; id: string }, b: { time: number; id: string }) => b.time - a.time || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
-/** The stamps time.rs writes, in UTC. */
+/** The stamps time.rs writes: `rfc3339` in UTC for what programs read, `stamp`
+ * on this computer's clock with its offset for a note's own dates. */
 export function stamps(millis: number) {
   const iso = new Date(millis).toISOString();
+  const offset = -new Date(millis).getTimezoneOffset();
+  const here = new Date(millis + offset * 60_000).toISOString();
+  const away = [Math.floor(Math.abs(offset) / 60), Math.abs(offset) % 60].map((n) => String(n).padStart(2, "0")).join(":");
   return {
     rfc3339: `${iso.slice(0, 19)}Z`,
-    file: `${iso.slice(0, 10)} ${iso.slice(11, 13)}-${iso.slice(14, 16)}`,
+    stamp: `${here.slice(0, 19)}${offset < 0 ? "-" : "+"}${away}`,
+    file: `${here.slice(0, 10)} ${here.slice(11, 13)}-${here.slice(14, 16)}`,
     compact: `${iso.slice(0, 10).replaceAll("-", "")}T${iso.slice(11, 19).replaceAll(":", "")}Z`,
   };
 }
@@ -139,7 +145,7 @@ export function bodyFacts(body: string, title?: string | null): { excerpt: strin
 
 /** One Markdown line as plain text (extract.rs `readable`). */
 export function readableLine(line: string): string {
-  const text = line
+  const text = withoutName(line)
     .trim()
     .replace(/^(?:>\s*)+(?:\[![a-z]+\]\s*)?/i, "")
     .replace(/^#{1,6}\s+/, "")
@@ -191,7 +197,7 @@ function withMath(text: string): string {
 function plainText(text: string): string {
   return text
     .replace(/(?<!\\)!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, t: string, a?: string) => (a ?? t).trim())
-    .replace(/(?<!\\)\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(?<!\\)!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, "")
     .replace(/\*\*|__|~~|`/g, "")
     // A single * or _ between a word and a space or edge marks emphasis,

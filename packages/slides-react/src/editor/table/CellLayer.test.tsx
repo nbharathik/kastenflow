@@ -3,7 +3,7 @@
 
 import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
 import { viewOfHandle } from "../../text/handle.ts";
@@ -12,12 +12,16 @@ import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 import { table } from "../factory.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
+import { WRITE_DELAY } from "../text-ui/open-words.ts";
 import { EditorUi } from "../ui-state.ts";
 import { selectionAt } from "./cells.ts";
 
 type TableEl = Extract<Element, { type: "table" }>;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 beforeAll(() => {
   Object.assign(HTMLElement.prototype, { hasPointerCapture: () => false, setPointerCapture: () => {}, releasePointerCapture: () => {} });
@@ -70,6 +74,19 @@ describe("a double click on a table cell", () => {
     expect(cells[8]?.textContent).toBe("tail");
   });
 
+  it("makes the row taller as soon as the words need another line, and the box of the table with it", async () => {
+    const { session, id, type, openCell } = await open();
+    const table = () => session.slide.elements.find((e) => e.id === id)!;
+    const before = table().h!;
+    openCell(1, 1);
+    const long = "A long sentence that needs a good many lines in a column as narrow as this one, more than the whole table has";
+    type(long);
+    expect(table().h!).toBeGreaterThan(before);
+    act(() => session.stopEditing());
+    act(() => session.undo());
+    expect(table().h).toBe(before);
+  });
+
   it("puts what is typed in that cell when the edit ends, as one step of undo", async () => {
     const { session, words, type, openCell } = await open();
     openCell(1, 2);
@@ -100,7 +117,7 @@ describe("a double click on a table cell", () => {
 });
 
 describe("typing in a cell while the canvas draws again", () => {
-  it("commits nothing until the edit ends, then one step of undo holds all the words", async () => {
+  it("writes nothing while it goes on, then one step of undo holds all the words", async () => {
     const { session, ui, words, type, openCell, view } = await open();
     openCell(1, 1);
     const revision = session.state.revision;
@@ -155,15 +172,29 @@ describe("Shift+Enter in a cell", () => {
 });
 
 describe("Escape in a cell", () => {
-  it("puts what was typed away, closes the cell, and keeps it picked", async () => {
+  it("keeps what was typed, closes the cell, and leaves it picked", async () => {
     const { session, id, words, press, type, openCell } = await open();
     openCell(1, 1);
-    type("never");
+    type("kept");
     press("Escape", { keyCode: 27 });
     expect(session.state.editing).toBeNull();
     expect(session.state.cells).toEqual(selectionAt(id, { row: 1, col: 1 }));
+    expect(words()[1]).toEqual(["", "kept", ""]);
+  });
+
+  it("makes one step of undo of it, however often it was written while typing", async () => {
+    const { session, words, press, type, openCell } = await open();
+    vi.useFakeTimers();
+    const label = session.state.undoLabel;
+    openCell(1, 1);
+    type("once");
+    act(() => void vi.advanceTimersByTime(WRITE_DELAY));
+    type(" more");
+    press("Escape", { keyCode: 27 });
+    expect(words()[1]).toEqual(["", "once more", ""]);
+    act(() => session.undo());
     expect(words()[1]).toEqual(["", "", ""]);
-    expect(session.state.undoLabel).not.toBe("set_cells");
+    expect(session.state.undoLabel).toBe(label);
   });
 });
 

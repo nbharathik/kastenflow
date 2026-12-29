@@ -14,9 +14,9 @@ export interface Layout {
   /** The current slide is on the right and the side column on the left. */
   swap: boolean;
   show: Record<Panel | "clock", boolean>;
-  /** The next two steps or slides after the next one, as a small strip. */
+  /** What the next two clicks bring, as a small strip under the next slide. */
   then: boolean;
-  /** Every slide in a column at the side, to jump to one. */
+  /** Every slide in a row at the foot, to jump to one. */
   gallery: boolean;
 }
 
@@ -36,10 +36,10 @@ export const PRESETS: readonly { name: PresetName; label: string }[] = [
 ];
 
 const SIZES: Record<PresetName, { split: number; side: number }> = {
-  balanced: { split: 0.62, side: 0.4 },
+  balanced: { split: 0.7, side: 0.22 },
   bigNotes: { split: 0.45, side: 0.28 },
   bigSlides: { split: 0.78, side: 0.5 },
-  notesOnly: { split: 0.62, side: 0.4 },
+  notesOnly: { split: 0.7, side: 0.22 },
 };
 
 export function defaultLayout(): Layout {
@@ -98,13 +98,22 @@ export function splitOfHandle(layout: Layout, handle: number): number {
 
 /** The width of a splitter's track, in pixels; the style sheet gives the bar the same. */
 export const BAR = 12;
+/** The same between two columns. */
+export const WIDE_BAR = 24;
 
-/** A grid's tracks: one, or two with a bar between them where the first has `first` of the room (0 to 1). */
-export function tracks(first: number | null): string {
+/** The least height, in pixels, that the next slide and the notes keep under the slide in a narrow window: a few lines of the notes. */
+export const SIDE_LEAST = 160;
+
+/**
+ * A grid's tracks: one, or two with a bar between them where the first has `first` of the room (0 to 1). `least` is what each of the two
+ * keeps, in pixels, when there is too little room for its share.
+ */
+export function tracks(first: number | null, least: readonly [number, number] = [0, 0], bar: number = BAR): string {
   if (first === null) return "minmax(0, 1fr)";
   const a = (first * 100).toFixed(2);
   const b = ((1 - first) * 100).toFixed(2);
-  return `minmax(0, ${a}fr) ${BAR}px minmax(0, ${b}fr)`;
+  const px = (n: number): string => (n === 0 ? "0" : `${n}px`);
+  return `minmax(${px(least[0])}, ${a}fr) ${bar}px minmax(${px(least[1])}, ${b}fr)`;
 }
 
 /** The handle's limits, for the splitter's own range. */
@@ -148,11 +157,12 @@ export function parseLayout(raw: string | null): Layout {
   const shown = isRecord(data.show) ? data.show : {};
   const show = { now: flag(shown.now, true), next: flag(shown.next, true), notes: flag(shown.notes, true), clock: flag(shown.clock, true) };
   if (!show.now && !show.next && !show.notes) Object.assign(show, { now: true, next: true, notes: true });
-  const known = PRESETS.some((p) => p.name === data.preset);
+  const known = PRESETS.find((p) => p.name === data.preset)?.name;
+  // Sizes that came from a preset are the preset's as it is now; the ones a person set by hand are theirs.
+  const sizes = known ? SIZES[known] : { split: share(data.split, SPLIT_MIN, SPLIT_MAX, base.split), side: share(data.side, SIDE_MIN, SIDE_MAX, base.side) };
   return {
-    split: share(data.split, SPLIT_MIN, SPLIT_MAX, base.split),
-    side: share(data.side, SIDE_MIN, SIDE_MAX, base.side),
-    preset: known ? (data.preset as PresetName) : data.preset === "custom" ? "custom" : base.preset,
+    ...sizes,
+    preset: known ?? (data.preset === "custom" ? "custom" : base.preset),
     swap: flag(data.swap, false),
     show,
     then: flag(data.then, false),

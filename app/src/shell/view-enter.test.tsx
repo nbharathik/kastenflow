@@ -5,7 +5,7 @@ import { cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useViewEnter, VIEW_FADE_MS } from "./view-enter";
+import { useViewEnter, VIEW_FADE_FROM, VIEW_FADE_MS } from "./view-enter";
 
 function View({ place }: { place: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,7 +33,7 @@ describe("view fade", () => {
     expect(animate).not.toHaveBeenCalled();
     rerender(<View place="inbox" />);
     expect(animate).toHaveBeenCalledTimes(1);
-    expect(animate.mock.calls[0]).toEqual([[{ opacity: 0 }, { opacity: 1 }], expect.objectContaining({ duration: VIEW_FADE_MS })]);
+    expect(animate.mock.calls[0]).toEqual([[{ opacity: VIEW_FADE_FROM }, { opacity: 1 }], expect.objectContaining({ duration: VIEW_FADE_MS })]);
   });
 
   it("fades a newly mounted view when asked, but not one shown again", () => {

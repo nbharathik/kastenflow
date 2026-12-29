@@ -39,7 +39,15 @@ export function openWebTab(): void {
   }
 }
 
-/** Whether the browser tab that has just shown was made by `openWebTab` and should
+/** "Open browser": its start page in the tab in front, with the cursor in the address box. */
+export function openBrowser(): void {
+  const { place, go } = useWorkspace.getState();
+  if (place.view === "web" && !place.url) return runBrowserCommand("address");
+  askedAt = Date.now();
+  go({ view: "web" });
+}
+
+/** Whether the browser tab that has just shown was asked for by the two above and should
  * take the cursor. Answers once, and not for a tab that shows later (a layout
  * restored at start with a blank browser tab in it must not take the cursor). */
 export function takeAddressFocus(): boolean {

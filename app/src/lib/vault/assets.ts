@@ -7,6 +7,9 @@ import type { VaultClient } from "./types";
 /** The largest file a page takes, as in the core. */
 export const MAX_ASSET_BYTES = 50 * 1024 * 1024;
 
+/** The largest PDF the core keeps (sources/mod.rs `MAX_SOURCE_BYTES`). */
+export const MAX_PDF_BYTES = 100 * 1024 * 1024;
+
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/avif": "avif" };
 
 /** Whether the page can show the file as a picture. */
@@ -26,12 +29,22 @@ export function keptName(file: { name: string; type: string }, now: Date): strin
   return `Pasted image ${stamp}.${ext}`;
 }
 
+/** Whether the file is a PDF by what is in it, as in the core: the header stands in the first kilobyte. */
+async function isPdf(file: File): Promise<boolean> {
+  if (!/\.pdf$/i.test(file.name)) return false;
+  return new TextDecoder("latin1").decode(await file.slice(0, 1024).arrayBuffer()).includes("%PDF-");
+}
+
 /** Keeps a pasted or dropped file in the vault's assets/ folder through the
- * core; resolves to its vault path. */
-export async function keepFile(client: Pick<VaultClient, "saveAsset">, file: File, now: Date = new Date()): Promise<string> {
+ * core; resolves to its vault path. A PDF goes to sources/, as from Import,
+ * so that a link to it opens the reader and it can be highlighted. */
+export async function keepFile(client: Pick<VaultClient, "saveAsset" | "importSource">, file: File, now: Date = new Date()): Promise<string> {
   const name = keptName(file, now);
-  if (file.size > MAX_ASSET_BYTES) throw new Error(`“${name}” is over ${MAX_ASSET_BYTES / 1024 / 1024} MB; keep big files outside the vault and link to them`);
-  return client.saveAsset(name, new Uint8Array(await file.arrayBuffer()));
+  const pdf = file.size > 0 && (await isPdf(file));
+  const most = pdf ? MAX_PDF_BYTES : MAX_ASSET_BYTES;
+  if (file.size > most) throw new Error(`“${name}” is over ${most / 1024 / 1024} MB; keep big files outside the vault and link to them`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return pdf ? client.importSource(name, bytes) : client.saveAsset(name, bytes);
 }
 
 /** The link from the note at `from` to the vault file `to`, relative to the

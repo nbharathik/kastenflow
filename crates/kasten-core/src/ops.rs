@@ -12,6 +12,7 @@ use crate::atomic::{create_atomic, write_atomic};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, set_key_raw, split, still_readable};
 use crate::note::NoteFile;
+use crate::project_names::project_folder_in;
 use crate::slug::slugify;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -87,22 +88,12 @@ pub(crate) fn free_path_besides(
 }
 
 /// The folder a new board or deck goes in: `sub` inside its project's
-/// folder under `projects/` (which needs a `_project.md`), or the library.
+/// folder under `projects/`, or the library.
 pub(crate) fn kind_folder(vault: &Vault, project: Option<&str>, sub: &str) -> Result<String> {
     let Some(project) = project else {
         return Ok("library".to_owned());
     };
-    if project.is_empty() || slugify(project) != project {
-        return Err(Error::Invalid(format!("Not a project folder: {project}")));
-    }
-    let overview = vault
-        .root()
-        .join("projects")
-        .join(project)
-        .join("_project.md");
-    if !overview.is_file() {
-        return Err(Error::Invalid(format!("No project called {project}")));
-    }
+    let project = project_folder_in(vault, project)?;
     Ok(format!("projects/{project}/{sub}"))
 }
 
@@ -136,7 +127,11 @@ pub(crate) fn free_file_besides(
             || (ext == ".md" && crate::companions::name_taken(vault, rel))
             || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, rel))
     };
-    let mut n = 1;
+    let mut n = if ext == ".md" && crate::slug::read_as_rules(name) {
+        2
+    } else {
+        1
+    };
     loop {
         let candidate = join(if n == 1 {
             format!("{name}{ext}")
@@ -177,15 +172,26 @@ pub(crate) fn not_an_action(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// The vault's file for the template called `name`: the one of exactly that
+/// name ("My week"; people write templates by hand too), else the one the app
+/// would have named so ("my-week"), whether it is there or not.
+pub(crate) fn template_file(vault: &Vault, name: &str) -> String {
+    let written = format!("templates/{}.md", name.trim());
+    if not_an_action(name).is_ok() && vault.exists(&written) {
+        written
+    } else {
+        format!("templates/{}.md", slugify(name))
+    }
+}
+
 /// The text of the template called `name`: the vault's own file, or, when the
 /// vault has none (made before it shipped, or deleted), the one that ships
 /// with the app.
-fn template_text(vault: &Vault, name: &str) -> Result<String> {
+pub(crate) fn template_text(vault: &Vault, name: &str) -> Result<String> {
     not_an_action(name)?;
-    let slug = slugify(name);
-    match vault.read(&format!("templates/{slug}.md")) {
+    match vault.read(&template_file(vault, name)) {
         Ok(note) => Ok(note.text),
-        Err(Error::NotFound(path)) => crate::engine::shipped_template(&slug)
+        Err(Error::NotFound(path)) => crate::engine::shipped_template(&slugify(name))
             .map(str::to_owned)
             .ok_or(Error::NotFound(path)),
         Err(other) => Err(other),
@@ -209,24 +215,43 @@ pub fn create_note(vault: &Vault, new: &NewNote, now: Instant) -> Result<NoteFil
 }
 
 /// Keys the page header may change. The id is created once and never changes.
-const HEADER_KEYS: [&str; 3] = ["title", "icon", "cover"];
+/// `slides-theme` names the look of a talk's slides: a built-in theme, or the
+/// vault path of a template deck. `language` is the code of the language the
+/// page is written in.
+const HEADER_KEYS: [&str; 5] = ["title", "icon", "cover", "slides-theme", LANGUAGE];
+
+/// The header key that says which language a page is written in.
+pub(crate) const LANGUAGE: &str = "language";
+
+/// Whether `code` is a language's code as the web writes them: `da`, `pt-BR`.
+/// Anything else under the key is somebody's own note and says nothing here.
+pub(crate) fn is_language(code: &str) -> bool {
+    let mut parts = code.split('-');
+    let first = parts.next().unwrap_or_default();
+    (2..=3).contains(&first.len())
+        && first.bytes().all(|b| b.is_ascii_alphabetic())
+        && code.split('-').count() <= 4
+        && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
 
 /// Keys with a fixed set of values: a page's own layout over the app's
-/// defaults, where links opened from the page go, how its sections are
+/// defaults, where the page, the pages in it and its links open, how its sections are
 /// drawn, and the lock that makes it read-only for agents (cleared, not set
 /// to false). A value set by hand that is not one of these is left as it is
 /// (another tool's `layout: post` stays untouched).
-const CHOICE_KEYS: [(&str, &[&str]); 6] = [
+const CHOICE_KEYS: [(&str, &[&str]); 7] = [
     ("font", &["sans", "serif", "mono"]),
     ("width", &["normal", "wide", "full"]),
     ("text", &["small", "normal", "large", "xl"]),
     ("locked", &["true"]),
+    (crate::veil::KEY, &["true", "false"]),
     (
         "opens",
         &["here", "tab", "right", "peek-side", "peek-center", "stack"],
     ),
     // `smart` makes the page a smart page: its code folder runs in place of the text.
-    ("layout", &["sections", "smart"]),
+    // `talk` shows its slides beside it, made from its headings and lines.
+    ("layout", &["sections", "smart", "talk"]),
 ];
 
 /// Sets or removes one header key, editing only its line, and bumps `updated`.
@@ -242,12 +267,12 @@ pub fn set_meta(
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     // The lock is a YAML boolean, `locked: true`, as people write it by hand.
-    let mut prefix = if key == "locked" {
+    let mut prefix = if key == "locked" || key == crate::veil::KEY {
         set_key_raw(parts.prefix, key, value, eol)
     } else {
         set_key(parts.prefix, key, value, eol)
     };
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,
@@ -271,6 +296,11 @@ pub(crate) fn check_meta_value(key: &str, value: Option<&str>) -> Result<()> {
             "A page's {key} is one of: {}",
             values.join(", ")
         )));
+    }
+    if key == LANGUAGE && value.is_some_and(|v| !is_language(v)) {
+        return Err(Error::Invalid(
+            "A page's language is its code; Danish is `da`, for one".to_owned(),
+        ));
     }
     if value.is_some_and(|v| v.chars().any(char::is_control)) {
         return Err(Error::Invalid(format!(
@@ -299,7 +329,7 @@ pub fn set_kind(vault: &Vault, rel: &str, kind: &str, now: Instant) -> Result<No
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     let mut prefix = set_key(parts.prefix, "type", Some(kind), eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,

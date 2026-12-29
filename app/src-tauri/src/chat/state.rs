@@ -16,6 +16,8 @@ use super::chatgpt::{self, SIGN_IN_AGAIN, SIGN_IN_FIRST};
 use super::clients;
 use super::http::{HttpModel, Kind};
 use super::limit::ChatLimits;
+use super::local::ask;
+use super::local::facts::Facts;
 use super::providers;
 use super::steady::Steady;
 use super::store::Store;
@@ -30,7 +32,7 @@ pub struct ChatState {
     keys: Arc<dyn KeyStore>,
     /// Made on first use, so starting the app loads no TLS, and made again
     /// after a connection failed in a way that says the old one is no good.
-    http: Arc<clients::Shared>,
+    http: clients::Pair,
     /// The client for web pages, which follows redirects (clients::web_client).
     web: OnceLock<Result<reqwest::Client, String>>,
     /// The one for a page asked for on the local network.
@@ -44,6 +46,8 @@ pub struct ChatState {
     /// The coding agents the chat runs (Claude Code, OpenCode): the cards
     /// waiting for an answer, and the CLI's conversation of each thread.
     pub agents: Arc<super::cli::Hub>,
+    /// What is known of the models the person's own servers run.
+    facts: Arc<Facts>,
 }
 
 /// The AI providers' addresses confirmed for the open vault on this
@@ -64,18 +68,24 @@ impl ChatState {
             chats: Chats::default(),
             chatgpt: Arc::new(chatgpt::Account::new(Arc::clone(&keys))),
             keys,
-            http: clients::shared(),
+            http: clients::Pair::standard(),
             web: OnceLock::new(),
             local_web: OnceLock::new(),
             origins: Mutex::new(Origins::default()),
             writes: Writes::default(),
             agents: Arc::default(),
+            facts: Arc::default(),
         }
     }
 
     /// The ChatGPT account, which signs its provider's requests.
     pub(crate) fn chatgpt(&self) -> Arc<chatgpt::Account> {
         Arc::clone(&self.chatgpt)
+    }
+
+    /// What is known of the models the person's own servers run.
+    pub(crate) fn facts(&self) -> Arc<Facts> {
+        Arc::clone(&self.facts)
     }
 
     fn origins(&self) -> MutexGuard<'_, Origins> {
@@ -111,7 +121,7 @@ impl ChatState {
             return Ok(());
         }
         Err(format!(
-            "This vault's settings send “{}” to {}. KastenFlow sends notes there only once you confirm it: open Settings, AI providers, and choose Confirm.",
+            "This vault's settings send “{}” to {}. KastenFlow sends notes there only once you confirm it: open Settings, AI, and choose Confirm.",
             provider.name,
             address::origin_of(provider)?
         ))
@@ -136,6 +146,7 @@ impl ChatState {
         if let Some(dir) = self.config_dir() {
             self.chats.set_budgets(ChatBudgets::load(&dir));
             self.chats.set_limits(ChatLimits::load(&dir));
+            self.facts.open(&dir);
         }
         let Some(data) = data else {
             return;
@@ -170,18 +181,24 @@ impl ChatState {
         Arc::clone(&self.keys)
     }
 
-    /// The client for providers' APIs.
+    /// The client for ChatGPT, GitHub and other addresses outside this computer.
     pub(crate) fn http(&self) -> Result<reqwest::Client, String> {
-        self.http.client()
+        self.http_to("")
+    }
+
+    /// The client for a provider's API at `url`, which may be on this computer.
+    pub(crate) fn http_to(&self, url: &str) -> Result<reqwest::Client, String> {
+        self.http.to(url).client()
     }
 
     /// Where the providers' client comes from, for models that make it again
     /// after a connection failed.
-    pub(crate) fn clients(&self) -> Arc<clients::Shared> {
-        Arc::clone(&self.http)
+    pub(crate) fn clients_to(&self, url: &str) -> Arc<clients::Shared> {
+        self.http.to(url)
     }
 
-    /// The client for web pages: the clipper and the update check.
+    /// The client for web pages: the clipper, a picture on the web and the
+    /// update check.
     pub(crate) fn web(&self) -> Result<reqwest::Client, String> {
         self.web.get_or_init(clients::web_client).clone()
     }
@@ -235,7 +252,7 @@ impl ChatState {
             }
             return Ok(HttpModel::new(self.http()?, provider, None, model)?
                 .with_account(account)
-                .with_clients(self.clients()));
+                .with_clients(self.clients_to("")));
         }
         let key = match (kind, self.key(provider).await) {
             (_, Ok(key)) => key,
@@ -243,12 +260,35 @@ impl ChatState {
             (Kind::OpenAi, Err(_)) => None,
             (_, Err(err)) => return Err(err),
         };
-        Ok(HttpModel::new(self.http()?, provider, key, model)?.with_clients(self.clients()))
+        let model = HttpModel::new(self.http_to(&provider.base_url)?, provider, key, model)?;
+        let model = self.knowing(model).await;
+        Ok(model
+            .with_facts(self.facts())
+            .with_clients(self.clients_to(&provider.base_url)))
+    }
+
+    /// `model` with what its server says of it, when that is the person's
+    /// own; any other model as it is, at once.
+    pub(crate) async fn knowing(&self, model: HttpModel) -> HttpModel {
+        if model.kind() != Kind::OpenAi || ask::origin(model.url()).is_none() {
+            return model;
+        }
+        let (http, url, name) = (model.client(), model.url(), model.model_name());
+        let known = ask::known(&self.facts, &http, url, name, model.key()).await;
+        model.with_known(known)
+    }
+
+    /// The same model, its server asked afresh: for a test.
+    pub(crate) async fn knowing_afresh(&self, model: HttpModel) -> HttpModel {
+        if let Some(origin) = ask::origin(model.url()) {
+            self.facts.ask_again(&origin, model.model_name());
+        }
+        self.knowing(model).await
     }
 }
 
 /// Runs keychain and vault work off the async threads.
-pub(super) async fn blocking<T, F>(work: F) -> Result<T, String>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,

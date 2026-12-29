@@ -3,4 +3,4 @@
 /**
  * What an element is of the page it came from.
  */
-export type SourceKind = "embed" | "contents" | "section" | "link";
+export type SourceKind = "embed" | "contents" | "section" | "link" | "block" | "table";

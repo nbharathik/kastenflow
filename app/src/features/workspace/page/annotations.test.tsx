@@ -101,27 +101,35 @@ describe("highlights on a page kept from the web", () => {
     const { editor, panel } = await openWithPanel(vault, CARD, "details");
     await waitFor(() => expect(marks(editor)).toEqual([["jot something down", "pink"]]));
     const section = await within(panel).findByRole("region", { name: "Highlights" });
-    expect(within(section).getByRole("button", { name: "jot something down" })).toBeTruthy();
-    expect((within(section).getByRole("textbox", { name: /Comment on/ }) as HTMLTextAreaElement).value).toBe("worth a card");
+    const row = await within(section).findByRole("row");
+    expect(row.textContent).toContain("jot something down");
+    expect(row.textContent).toContain("worth a card");
+
+    // The row opens the highlight's popup at its words.
+    fireEvent.click(within(row).getByText("jot something down"));
+    const popup = await screen.findByRole("dialog", { name: "Highlight" }, { timeout: 30_000 });
+    expect((within(popup).getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe("worth a card");
 
     // A new colour repaints; the page is not written.
-    fireEvent.click(within(section).getByRole("radio", { name: "Blue" }));
+    fireEvent.click(within(popup).getByRole("radio", { name: "Blue" }));
     await waitFor(() => expect(marks(editor)).toEqual([["jot something down", "blue"]]));
     await act(flushOpenPage);
     expect((await vault.read(CARD)).text).toBe(SEED[CARD]);
 
     // Removing takes the mark away.
-    fireEvent.click(within(section).getByRole("button", { name: "Remove" }));
+    fireEvent.click(within(popup).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(marks(editor)).toEqual([]));
-    expect(await vault.textHighlights(CARD)).toEqual([]);
-    expect(within(section).getByText("Select words on this page to highlight them.")).toBeTruthy();
+    await waitFor(async () => expect(await vault.textHighlights(CARD)).toEqual([]));
+    expect(screen.queryByRole("dialog", { name: "Highlight" })).toBeNull();
+    // A page without highlights has no list of them.
+    expect(within(panel).queryByRole("region", { name: "Highlights" })).toBeNull();
   }, 60_000);
 
   it("whose words are gone are listed apart and painted nowhere", async () => {
     await vault.addTextHighlight(CARD, { anchor: { quote: "words that were edited away" }, color: "yellow" });
     const { editor, panel } = await openWithPanel(vault, CARD, "details");
     const section = await within(panel).findByRole("region", { name: "Highlights" });
-    expect(await within(section).findByText("These words are not on the page any more.")).toBeTruthy();
+    expect(await within(section).findByText("Not on the page any more")).toBeTruthy();
     expect(marks(editor)).toEqual([]);
     // Nothing is selected, so it cannot be attached yet.
     expect((within(section).getByRole("button", { name: "Attach here" }) as HTMLButtonElement).disabled).toBe(true);
@@ -129,7 +137,7 @@ describe("highlights on a page kept from the web", () => {
 
   it("are offered only on a page kept from the web", async () => {
     const { panel } = await openWithPanel(vault, "library/plain.md", "details");
-    await within(panel).findByRole("region", { name: "Backlinks" });
+    await within(panel).findByRole("region", { name: "About" });
     expect(within(panel).queryByRole("region", { name: "Highlights" })).toBeNull();
   }, 60_000);
 

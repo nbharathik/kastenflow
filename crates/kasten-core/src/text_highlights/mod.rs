@@ -7,7 +7,7 @@
 //! {
 //!   "format": "kasten-text-highlights",
 //!   "highlights": [
-//!     {"id": "h-01J9…", "anchor": {"quote": "the part marked", "prefix": "…just before ", "suffix": " just after…", "section": "Method"}, "color": "yellow", "comment": "check this", "created": "2026-10-10T09:12:00+02:00"}
+//!     {"id": "h-01J9…", "anchor": {"quote": "the part marked", "prefix": "…just before ", "suffix": " just after…", "section": "Method"}, "color": "yellow", "comment": "check this", "created": "2026-10-10T09:12:00+02:00", "card_id": "01JB…"}
 //!   ]
 //! }
 //! ```
@@ -60,14 +60,36 @@ pub struct TextAnchor {
 }
 
 /// A highlight as the app shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextHighlight {
     pub id: String,
     pub anchor: TextAnchor,
     pub color: String,
+    #[serde(default)]
     pub comment: Option<String>,
+    #[serde(default)]
     pub created: Option<String>,
+    /// The id of its highlight card, once made.
+    #[serde(default)]
+    pub card_id: Option<String>,
+    /// The path of its card, while that note exists.
+    #[serde(default)]
+    pub card: Option<String>,
+}
+
+/// A page with the highlights made on it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageHighlights {
+    pub path: String,
+    pub id: Option<String>,
+    pub title: String,
+    /// The address the page was kept from.
+    pub url: Option<String>,
+    pub highlights: Vec<TextHighlight>,
+    /// Why its highlights file cannot be read.
+    pub problem: Option<String>,
 }
 
 /// A highlight to add.
@@ -176,6 +198,8 @@ fn highlight_of(item: &Value) -> Option<TextHighlight> {
         color: string(item, "color").unwrap_or_else(|| COLORS[0].to_owned()),
         comment: string(item, "comment"),
         created: string(item, "created"),
+        card_id: string(item, "card_id").filter(|id| !id.is_empty()),
+        card: None,
     })
 }
 
@@ -292,6 +316,56 @@ impl TextHighlights {
         let changed = item.get("anchor") != Some(&new);
         item.insert("anchor".to_owned(), new);
         Ok((read_back(item, id)?, changed))
+    }
+
+    /// Notes the card made from highlight `id`.
+    pub fn set_card(&mut self, id: &str, card_id: &str) -> Result<()> {
+        self.doc
+            .find_mut(id, "highlight")?
+            .insert("card_id".to_owned(), card_id.into());
+        Ok(())
+    }
+
+    /// Puts back a highlight that was taken out, with its id, comment and
+    /// card, where it was made among the others. False when one with its id
+    /// is there: that one is left as it is.
+    pub fn put_back(&mut self, highlight: &TextHighlight) -> Result<bool> {
+        fn id_of(item: &Value) -> Option<&str> {
+            item.get("id").and_then(Value::as_str)
+        }
+        let id = highlight.id.as_str();
+        let items = self.doc.items();
+        if items.iter().any(|item| id_of(item) == Some(id)) {
+            return Ok(false);
+        }
+        let mut item = Map::new();
+        item.insert("id".to_owned(), id.into());
+        let anchor = anchor_value(&highlight.anchor, Map::new());
+        item.insert("anchor".to_owned(), anchor);
+        item.insert("color".to_owned(), highlight.color.clone().into());
+        for (key, value) in [
+            ("comment", &highlight.comment),
+            ("created", &highlight.created),
+            ("card_id", &highlight.card_id),
+        ] {
+            if let Some(value) = value.as_deref().filter(|v| !v.trim().is_empty()) {
+                item.insert(key.to_owned(), value.into());
+            }
+        }
+        let item = Value::Object(item);
+        if highlight_of(&item).is_none() {
+            return Err(Error::Invalid(
+                "This is not a highlight that can be put back".to_owned(),
+            ));
+        }
+        // The app's own ids grow with time, so they tell where it stood.
+        let later = |other: &str| other.starts_with("h-") && other.len() == id.len() && other > id;
+        let at = items
+            .iter()
+            .position(|item| id_of(item).is_some_and(later))
+            .unwrap_or(items.len());
+        self.doc.items_mut().insert(at, item);
+        Ok(true)
     }
 
     /// Takes highlight `id` out of the file.

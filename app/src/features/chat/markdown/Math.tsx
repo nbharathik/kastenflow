@@ -1,7 +1,8 @@
 // Math in an answer: the TeX shows as written until KaTeX has loaded, then as
 // a formula. KaTeX loads the first time an answer holds math.
 
-import { useEffect, useRef, useState } from "react";
+import { mathCommandsText, onMathCommands } from "@kasten-slides/animation/maths";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type Draw = typeof import("./katex-draw").drawMath;
 
@@ -18,6 +19,8 @@ function loadDraw(): Promise<Draw> {
 export function MathView({ tex, display, block = false }: { tex: string; display: boolean; block?: boolean }) {
   const host = useRef<HTMLElement>(null);
   const [draw, setDraw] = useState<Draw | null>(() => drawn);
+  // The person's own commands: a change draws the formula again.
+  const commands = useSyncExternalStore(onMathCommands, mathCommandsText);
 
   useEffect(() => {
     if (draw) return;
@@ -30,7 +33,7 @@ export function MathView({ tex, display, block = false }: { tex: string; display
 
   useEffect(() => {
     if (draw && host.current) draw(host.current, tex, display);
-  }, [draw, tex, display]);
+  }, [draw, tex, display, commands]);
 
   const Tag = block ? "div" : "span";
   // Until it is drawn, the TeX itself.

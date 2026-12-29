@@ -5,22 +5,25 @@
 import type { Backlink, NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { Directory, keepLinks, pathKey, placeOf, titleKey, type Resolution } from "../links";
+import { keepPaths, PathFiles } from "./path-links";
 import { wikiLinks } from "./vault-text";
 
 /** Rewrites the links an op would send elsewhere, across every note in
  * `after`, with `put`. `before` and `after` are every note's metadata on
- * either side of the op; `moved` maps old paths to new ones. Returns the
- * paths written. */
+ * either side of the op; `moved` maps old paths to new ones; `other` says
+ * whether a file that is not a note is at a path. Returns the paths written. */
 export function keepInFiles(
   text: (path: string) => string | undefined,
   put: (path: string, text: string) => void,
   before: readonly NoteMeta[],
   after: readonly NoteMeta[],
   moved: ReadonlyMap<string, string> = new Map(),
+  other: (path: string) => boolean = () => false,
 ): string[] {
   const [was, now] = [new Directory(before), new Directory(after)];
   const back = new Map([...moved].map(([from, to]) => [to, from]));
   const wasAt = new Map(before.map((n) => [n.path, n]));
+  const [wasFiles, nowFiles] = [before, after].map((notes) => new PathFiles(moved.size > 0 ? notes.map((n) => n.path) : [], other)) as [PathFiles, PathFiles];
   const written: string[] = [];
   for (const note of after) {
     if (note.kind === "template" || note.path.startsWith("templates/")) continue;
@@ -28,7 +31,9 @@ export function keepInFiles(
     if (stored === undefined) continue;
     const prior = wasAt.get(back.get(note.path) ?? note.path) ?? note;
     const { prefix, body } = splitFrontmatter(stored);
-    const kept = keepLinks(body, was, now, moved, placeOf(prior), placeOf(note));
+    const named = keepLinks(body, was, now, moved, placeOf(prior), placeOf(note));
+    // Links by path break only when a file moved.
+    const kept = (moved.size > 0 ? keepPaths(named ?? body, wasFiles, nowFiles, moved, prior.path, note.path) : null) ?? named;
     if (kept === null) continue;
     put(note.path, prefix + kept);
     written.push(note.path);

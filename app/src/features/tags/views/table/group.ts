@@ -1,8 +1,9 @@
 // Grouping a table's rows: which property the view groups by, which group a
 // note falls in, and the groups in order (a property's options as listed, a
-// date's months by time, the rest by name; "No value" last). With sub-items a
+// date's months by time, the rest by name; "No status" last). With sub-items a
 // sub-item stays under its parent, in the parent's group. Pure, unit tested.
 
+import { dayOf } from "../../../../lib/dates";
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
 import { spans, valueOf } from "../../model";
 
@@ -14,9 +15,6 @@ export interface GroupSpec {
   /** The property's options, which order the groups. */
   options: readonly string[];
 }
-
-/** What the group of notes without a value is called. */
-export const NO_VALUE = "No value";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const lower = (s: string) => s.toLowerCase();
@@ -58,11 +56,11 @@ const textOf = (value: unknown): string => (typeof value === "string" ? value.tr
 
 /** The month a date value falls in, as "2026-03", or "". */
 function monthOf(value: unknown): string {
-  if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString().slice(0, 7);
-  return typeof value === "string" && /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : "";
+  const month = typeof value === "string" ? /^\d{4}-(0[1-9]|1[0-2])(?!\d)/.exec(value)?.[0] : undefined;
+  return dayOf(value)?.slice(0, 7) ?? month ?? "";
 }
 
-/** The id of the group a note is in; null for "No value". */
+/** The id of the group a note is in; null for the notes without a value. */
 export function groupId(note: NoteMeta, spec: GroupSpec): string | null {
   const raw = valueOf(note, spec.key);
   if (spec.kind === "checkbox") return raw === true || raw === "true" ? "true" : "false";
@@ -74,12 +72,23 @@ export function groupId(note: NoteMeta, spec: GroupSpec): string | null {
   return text;
 }
 
+/** What a new page in a group holds, so that it lands there; null for groups a
+ * page cannot be put in (when it was made, the project it is in). */
+export function groupValues(spec: GroupSpec, id: string | null, today: string): Record<string, unknown> | null {
+  if (spec.kind === "project" || spec.key === "created" || spec.key === "updated") return null;
+  if (id === null) return {};
+  if (spec.kind === "checkbox") return id === "true" ? { [spec.key]: true } : {};
+  if (spec.kind === "date") return { [spec.key]: today.startsWith(id) ? today : `${id}-01` };
+  return { [spec.key]: spec.kind === "select" ? id : [id] };
+}
+
 /** A relation's id as a title, when the table can look it up. */
 export type Resolve = (id: string) => string;
 
 /** What a group's header says. */
 export function groupLabel(spec: GroupSpec, id: string | null, resolve?: Resolve): string {
-  if (id === null) return NO_VALUE;
+  // As a board heads its column for them.
+  if (id === null) return `No ${spec.key}`;
   if (spec.kind === "checkbox") return id === "true" ? "Checked" : "Not checked";
   if (spec.kind === "date") {
     const [year, month] = id.split("-").map(Number);

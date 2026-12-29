@@ -4,9 +4,9 @@
 // out. So the layout is shown off to the side while the fonts and pictures arrive, and put away again.
 
 import type { Deck } from "@kasten-slides/wasm";
-import { DEFAULT_PRINT, type PrintOptions, mountPrintLayout, pagesOf } from "@kasten-slides/react/render-host";
+import { DEFAULT_PRINT, type PrintOptions, mountPrintLayout, pagesOf, safeAddresses } from "@kasten-slides/react/render-host";
 
-import { mediaUrl } from "./media.ts";
+import { mediaUrl, readMedia } from "./media.ts";
 import { settle } from "./settle.ts";
 import type { PrintChoice, PrintInfo } from "./types.ts";
 
@@ -29,9 +29,15 @@ export async function layOut(deck: Deck, choice: PrintChoice = {}): Promise<Prin
   const aside = document.createElement("style");
   aside.textContent = OFF_TO_THE_SIDE;
   document.head.append(aside);
+  // A PDF holds a photograph as the browser was given it, so it is given one without the place, the camera and what was cropped away.
+  const safe = await safeAddresses(deck, mediaUrl, readMedia);
   let remove: () => void;
   try {
-    remove = await mountPrintLayout(deck, mediaUrl, options);
+    const unmount = await mountPrintLayout(safe.deck, safe.imageUrl, options);
+    remove = () => {
+      unmount();
+      safe.release();
+    };
     await settle(document.body);
   } finally {
     aside.remove();

@@ -60,12 +60,12 @@ const RULES: &[Rule] = &[
         why: "a checkout never overwrites files in the vault",
         allowed: &[
             (
-                "crates/kasten-core/src/history/bundle.rs",
+                "crates/kasten-core/src/history/copying.rs",
                 1,
-                "checks out into a fresh hidden folder Kasten just made, before it becomes the vault",
+                "checks out into the fresh folder of a copy Kasten just made for an agent, never the vault",
             ),
             (
-                "crates/kasten-core/src/history/fetch.rs",
+                "crates/kasten-core/src/history/writing_out.rs",
                 1,
                 "checks out into a fresh hidden folder Kasten just made, before it becomes the vault",
             ),
@@ -81,14 +81,44 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-mcp/src/smart_draw/browser.rs",
+                1,
+                "the folder in the temporary place that this one picture of a smart page was drawn in, which it made itself",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/copy.rs",
+                2,
+                "the copy of the vault Kasten made for an agent to work in, in a folder outside the vault: a half-made one, or one whose changes the person took over or let go; only a folder with the marker file Kasten put there",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/shelter.rs",
+                1,
+                "the second hold on the history in the app's own folder outside the vault, once the vault's history has all of it",
+            ),
+            (
                 "crates/kasten-core/src/history/bundle.rs",
                 2,
                 "the scratch repository a check made, and a half-built restore Kasten made, both in folders of its own",
             ),
             (
-                "crates/kasten-core/src/history/fetch.rs",
+                "crates/kasten-core/src/engine/backup_trial.rs",
                 1,
-                "a half-built restore in the hidden folder Kasten made for it",
+                "the folder the backup was restored to for a moment to be compared, made by Kasten in the app's cache",
+            ),
+            (
+                "crates/kasten-core/src/history/fetch.rs",
+                2,
+                "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",
+            ),
+            (
+                "crates/kasten-core/src/history/renew.rs",
+                1,
+                "the folder in the local cache a history from the backup was fetched into, once it took its place or could not",
+            ),
+            (
+                "crates/kasten-core/src/history/packing.rs",
+                1,
+                "the folder in the local cache a pack of the history was made in: this run's, or one a stopped run left",
             ),
             (
                 "crates/kasten-core/src/engine/stage/mod.rs",
@@ -98,6 +128,16 @@ const RULES: &[Rule] = &[
             (
                 "crates/kasten-core/benches/core.rs",
                 2,
+                "the benchmark's own generated vault under the system temp folder",
+            ),
+            (
+                "crates/kasten-core/benches/core/database.rs",
+                1,
+                "the benchmark's own generated vault under the system temp folder",
+            ),
+            (
+                "crates/kasten-core/benches/core/finding.rs",
+                1,
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (
@@ -116,9 +156,19 @@ const RULES: &[Rule] = &[
                 "copies of files an earlier drop staged in the app's own cache for Import, never the files they came from",
             ),
             (
+                "app/src-tauri/src/import_zip.rs",
+                2,
+                "what an earlier zip, or one that failed or was stopped half way, was unpacked to in the app's own cache for Import, never the zip itself",
+            ),
+            (
                 "app/src-tauri/src/plugins/clean.rs",
                 1,
                 "a plugin's own payload folder in the app's data (a half-unpacked copy, the copy an upgrade replaces, or the whole payload when a person removes the plugin's download): a copy of a pinned download, never anything in the vault",
+            ),
+            (
+                "app/src-tauri/src/chat/cli/empty_folder.rs",
+                1,
+                "the empty folder with a name nobody can guess that the app made in the system's temporary folder for a program that is only asked its version or whether it is signed in",
             ),
             (
                 "app/src-tauri/src/plugins/latex/cache.rs",
@@ -132,9 +182,59 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-core/src/automation/ledger.rs",
+                1,
+                "the record of an automation's old run in the app's own data on this computer, past the hundred kept of each and never one that waits or runs; nothing of the vault",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/copy_apply.rs",
+                1,
+                "a file the person said the agent's moved one takes the place of, whose bytes history holds, under the op's rollback",
+            ),
+            (
+                "crates/kasten-core/src/history/copying.rs",
+                1,
+                "a settings file that cannot be read, in the copy of the vault Kasten just made for an agent, never in the vault",
+            ),
+            (
+                "app/src-tauri/src/downloads.rs",
+                3,
+                "the file a download is written to until it is whole, under a name of its own in the Downloads folder, and the empty file that kept the real name free for it (made there with create_new a moment before); never a file that was there",
+            ),
+            (
+                "app/src-tauri/src/downloads/folder.rs",
+                1,
+                "the files an export of a folder made itself (with create_new) in a folder of its own in Downloads, when it is stopped before it is whole; what anything else put there stays",
+            ),
+            (
+                "crates/slides-cli/src/drawn.rs",
+                1,
+                "the temporary file `slides` was writing when it could not finish",
+            ),
+            (
+                "app/src-tauri/src/import_zip.rs",
+                1,
+                "a zip found inside a zip of notes, once unpacked, in the app's own cache; never the zip a person picked",
+            ),
+            (
+                "crates/kasten-core/src/agent/live.rs",
+                1,
+                "the file that says an agent is connected and what it is doing (.kasten/cache/agents/, never committed), once the connection is over or nothing was heard of it for a day",
+            ),
+            (
                 "crates/kasten-core/src/atomic.rs",
                 5,
                 "the temporary file of an atomic write, and ones interrupted writes left an hour or more ago",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/files.rs",
+                1,
+                "a file for agents that holds nothing but what KastenFlow wrote in it, when the person takes those out; history keeps it",
+            ),
+            (
+                "crates/kasten-core/src/import/unfinished.rs",
+                2,
+                "a file an import wrote before the app or the computer stopped in it, only while it is still as the import wrote it and only where nothing was before, and the note of what that import was writing (.kasten/cache/import.json, never committed)",
             ),
             (
                 "crates/kasten-core/src/bridge/files.rs",
@@ -143,13 +243,23 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/engine/backup_file.rs",
-                3,
-                "a half-written backup file, or an old one whose history the new, checked file holds",
+                4,
+                "a half-written backup file, an old one whose history the new, checked file holds, or an old ZIP of plain files Kasten made beside them",
+            ),
+            (
+                "crates/kasten-core/src/engine/plain_copy.rs",
+                1,
+                "a half-written ZIP of plain files beside the backup files",
             ),
             (
                 "crates/kasten-core/src/engine/empty_trash.rs",
                 1,
                 "a trashed file whose bytes history holds at HEAD, when a person empties the trash",
+            ),
+            (
+                "crates/kasten-core/src/engine/voice.rs",
+                1,
+                "the sound of a slide the person recorded again or took away, only while history holds its very bytes at HEAD",
             ),
             (
                 "crates/kasten-core/src/engine/latest.rs",
@@ -162,14 +272,14 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/mod.rs",
-                1,
-                "the search index, rebuilt from the files",
-            ),
-            (
-                "crates/kasten-core/src/engine/undo.rs",
+                "crates/kasten-core/src/engine/undo_steps.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
+            ),
+            (
+                "crates/kasten-core/src/old_text/mod.rs",
+                2,
+                "the search in old versions' own files in the cache (never committed): what it found in history, once a person turns it off, and the mark that it is off, once it is on again; history itself is not touched",
             ),
             (
                 "crates/kasten-core/src/hard_links.rs",
@@ -182,14 +292,34 @@ const RULES: &[Rule] = &[
                 "lock files Kasten made",
             ),
             (
+                "crates/kasten-core/src/history/packing.rs",
+                1,
+                "git's small file of one version, once a pack in .git holds the same version and was read back whole, and the files of a pack in the folder in the local cache it was made in (tried again for a read-only file on Windows): no version goes",
+            ),
+            (
+                "crates/kasten-core/src/engine/away.rs",
+                1,
+                "Kasten's note in the cache of the pages whose entry is not made yet, once none is left",
+            ),
+            (
+                "crates/kasten-core/src/in_use.rs",
+                4,
+                "the retry for a file another program has open: it deletes nothing by itself, and each of its callers is in this list",
+            ),
+            (
                 "crates/kasten-core/src/rollback.rs",
                 1,
                 "a file the failed op itself made",
             ),
             (
-                "crates/kasten-core/src/vectors/store.rs",
+                "crates/kasten-mcp/src/setup_files.rs",
                 1,
-                "the search-by-meaning cache, rebuilt from the notes",
+                "the copy written beside an AI app's settings file, when putting it in place failed",
+            ),
+            (
+                "crates/kasten-core/src/underway.rs",
+                3,
+                "the notes of a change under way in Kasten's own cache, once it is done; and a file an agent's change or a batch had just made when its program was ended, in no commit and only while it still holds exactly what that change wrote",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",

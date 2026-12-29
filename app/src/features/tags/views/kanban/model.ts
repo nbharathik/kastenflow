@@ -7,6 +7,8 @@
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
 import { propOf } from "../../../panel/properties/values";
 import type { Column } from "../../model";
+import { addOption } from "../table/option-edit";
+import { sameNotes } from "../../steady";
 
 /** A move on its way: the property it sets and the value (null clears it). */
 export interface PendingMove {
@@ -35,6 +37,16 @@ export function takesCards(value: string | null, def: PropDef): boolean {
   if (value === null || def.options.length === 0) return true;
   const wanted = value.toLowerCase();
   return def.options.some((o) => o.toLowerCase() === wanted);
+}
+
+/** The properties with a column `name` more for `key`; null when there is one
+ * already. A select without options takes any value, so the first column brings
+ * those the cards have (`values`) along: they would be no options after it. */
+export function withColumn(defs: readonly PropDef[], key: string, values: readonly string[], name: string): PropDef[] | null {
+  const def = defs.find((d) => d.key === key);
+  if (!def) return null;
+  const had = def.options.length > 0 ? null : values.reduce<PropDef[]>((all, value) => addOption(all, key, value) ?? all, [...defs]);
+  return addOption(had ?? defs, key, name) ?? (had && values.length > 0 ? had : null);
 }
 
 /** Where a keyboard move from column `from` lands: the nearest column `step`
@@ -75,8 +87,6 @@ export function withPending(notes: readonly NoteMeta[], pending: Pending): reado
   });
 }
 
-const sameNotes = (a: readonly NoteMeta[], b: readonly NoteMeta[]) => a.length === b.length && a.every((note, i) => note === b[i]);
-
 /** `next`, with every column that holds the same cards as before kept as the
  * very same object, so its memoised drawing is skipped. */
 export function steadyColumns(before: readonly Column[], next: readonly Column[]): Column[] {
@@ -99,9 +109,4 @@ export function withColorBy(view: TagView, key: string | null): TagView {
   const next: TagView = { ...view };
   delete next.color_by;
   return key ? { ...next, color_by: key } : next;
-}
-
-/** The properties a card shows: all of the tag's but the one it is grouped by. */
-export function cardDefs(properties: readonly PropDef[] | undefined, groupKey: string): PropDef[] {
-  return (properties ?? []).filter((p) => p.key !== groupKey);
 }

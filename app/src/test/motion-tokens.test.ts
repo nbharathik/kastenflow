@@ -133,18 +133,16 @@ describe("motion tokens", () => {
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.layout);
   });
 
-  it("lets a grid fold animate its rows only in the two places that fold", () => {
-    // The one named exception to "no layout animation": a fold grows from
-    // 0fr to 1fr, which only a grid does without measuring.
-    const users = STYLES.filter((path) => /transition[^;]*grid-template-rows/s.test(readFileSync(path, "utf8"))).map((path) => relative(SRC, path).replaceAll("\\", "/"));
-    expect(users.sort()).toEqual(["features/home/cards.css", "features/review/review.css"]);
+  it("never animates a grid's rows or columns: a fold slides what is under it (lib/fold-glide.ts)", () => {
+    const users = STYLES.filter((path) => /transition[^;]*grid-template-(?:rows|columns)/s.test(readFileSync(path, "utf8"))).map((path) => relative(SRC, path).replaceAll("\\", "/"));
+    expect(users).toEqual([]);
   });
 
-  /** Every rule that opens something with a fade or a rise, with the last compound of its selector. */
+  /** Every rule that opens something with a fade or a rise, played or as a transition from `@starting-style`, with the last compound of its selector. */
   function entrances(): { path: string; file: string; selector: string; classes: string[] }[] {
     return STYLES.flatMap((path) => {
       const text = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
-      return [...text.matchAll(/(?<![\w-])animation(?:-name)?\s*:\s*kasten-(?:fade|enter|enter-side|rise|pop-in)\b/g)].map((m) => {
+      return [...text.matchAll(/(?<![\w-])animation(?:-name)?\s*:\s*kasten-(?:fade|enter|enter-side|rise|pop-in)\b|@starting-style\s*\{/g)].map((m) => {
         // The selector of the block the declaration is in: back to its unmatched "{".
         let depth = 0;
         let at = m.index!;
@@ -172,7 +170,6 @@ describe("motion tokens", () => {
   it("gives every overlay and menu class an enter rule and an exit rule", () => {
     const sheets = STYLES.map((path) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
     const closing = sheets.flatMap((text) => [...text.matchAll(/([^{};]+)\{/g)].map((m) => m[1]!.trim())).filter((selector) => selector.includes('[data-state="closing"]'));
-    const toastLeaves = sheets.some((text) => /\.kasten-toast\s*\{[\s\S]*&\.is-leaving/.test(text));
 
     const surfaces = new Set(entrances().flatMap((e) => e.classes.filter((c) => SURFACE.test(c))));
     // The classes known to be surfaces are really found, so the scan is not blind.
@@ -182,7 +179,6 @@ describe("motion tokens", () => {
     const names = (name: string) => closing.some((selector) => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
     const missing = [...surfaces].filter((name) => {
       if (IN_OVERLAY.has(name) || name in NO_EXIT_YET) return false;
-      if (name === "kasten-toast") return !toastLeaves;
       return !names(name);
     });
     expect(missing).toEqual([]);

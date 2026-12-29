@@ -4,7 +4,17 @@
 
 import type { BoardEdge, BoardEnd, BoardNode, BoardSide } from "../../../../lib/vault/types";
 
-type Raw = Record<string, unknown>;
+export type Raw = Record<string, unknown>;
+
+/** The fields of the file this app reads; others belong to another app. */
+const KNOWN = new Set(["id", "type", "file", "text", "url", "label", "x", "y", "width", "height", "color", "fromNode", "fromSide", "fromEnd", "toNode", "toSide", "toEnd", "x-kasten"]);
+
+/** `ours` as the file had it: in its order, and with the fields only another app knows. */
+export function asInFile(ours: Raw, file: Raw | undefined): Raw {
+  if (!file) return ours;
+  const kept = Object.keys(file).filter((key) => key in ours || !KNOWN.has(key));
+  return { ...Object.fromEntries(kept.map((key) => [key, key in ours ? ours[key] : file[key]])), ...ours };
+}
 
 /** A node as the file keeps it. Card sizes and folded sections live in
  * `x-kasten`, not here: `restore` is followed by `card_size` and `collapse`.

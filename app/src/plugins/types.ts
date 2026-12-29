@@ -3,7 +3,7 @@
 // plugin gives only what it has, and with none turned on the window is the one
 // it always was.
 
-import type { ComponentType, LazyExoticComponent } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import type { IconName } from "../ui/Icon";
 import type { Choice } from "../features/pages/editor/menus/catalog";
@@ -52,10 +52,12 @@ export interface PluginView {
   id: PluginViewId;
   title: string;
   icon: IconName;
-  /** Made with `React.lazy`, so the view's code loads when it is first opened. */
-  lazy: LazyExoticComponent<ComponentType<PluginViewProps>>;
+  /** Made with `lazyNow` (lib/lazy-now.tsx), so the view's code loads when it is first opened; `waiting` stands there until then. */
+  lazy: ComponentType<PluginViewProps & { waiting?: ReactNode }>;
   /** What a tab at this view is called and drawn with, when the place names a file; null for the view's own face. */
   face?: (place: Place) => { icon: IconName; title: string } | null;
+  /** A small mark after a tab's name for how things stand there; it follows that by itself. */
+  mark?: ComponentType<PluginViewProps>;
 }
 
 /** Opens files whose name ends in one of `ext` (".drawio", or "drawio") in `view`. */
@@ -77,12 +79,18 @@ export interface PluginSidebarRow {
   available?: () => boolean;
 }
 
-/** What a plugin shows in the sidebar's tree for the files it owns: under a project, and among the Favourites. */
+/** The files a plugin owns, for the sidebar's tree: under their project, and among the Favourites. The sidebar draws them like its other rows. */
 export interface PluginTreeRows {
-  /** Whether the file at `path` is one of this plugin's (a favourite of it is drawn by `FavouriteRows`). */
+  /** The name their list is kept under ("diagrams"). */
+  kind: string;
+  icon: IconName;
+  /** What one of them is called, for its tooltip. */
+  noun: string;
+  /** Whether the file at `path` is one of this plugin's. */
   owns(path: string): boolean;
-  ProjectRows: ComponentType<{ project: string; depth: number }>;
-  FavouriteRows: ComponentType<{ paths: readonly string[] }>;
+  files(): readonly { path: string; title: string; project?: string | null }[];
+  /** Tells when the files changed; returns how to stop. */
+  subscribe(heard: () => void): () => void;
 }
 
 export interface PluginSettingsSection {

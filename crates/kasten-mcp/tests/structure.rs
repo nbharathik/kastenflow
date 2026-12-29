@@ -196,6 +196,29 @@ fn a_project_is_made_empty_or_from_a_setup() {
 }
 
 #[test]
+fn a_note_goes_into_a_project_by_its_name_and_never_into_one_that_is_not_there() {
+    let (v, k, s) = open();
+    let note = |project: &str| {
+        let args = json!({ "type": "page", "title": "Tides", "project": project });
+        call(&k, &s, "create_note", args)
+    };
+    let made = note("Note-taking study").unwrap();
+    let path = made["result"]["path"].as_str().unwrap();
+    assert!(
+        path.starts_with("projects/note-taking-study/pages/"),
+        "{path}"
+    );
+
+    // The research setup brings tags, so the project waits for the person.
+    let args = json!({ "title": "Harbour study", "setup": "Research" });
+    let held = call(&k, &s, "create_project", args).unwrap();
+    assert_eq!(held["status"], "pending_review", "{held}");
+    let why = note("harbour-study").unwrap_err();
+    assert!(why.contains("waits for review"), "{why}");
+    assert!(!v.0.join("projects/harbour-study").exists());
+}
+
+#[test]
 fn a_projects_state_is_set_by_name_and_update_props_points_to_it() {
     let (_v, k, s) = open();
     let told = call(
@@ -244,6 +267,64 @@ fn a_projects_state_is_set_by_name_and_update_props_points_to_it() {
     )
     .unwrap_err();
     assert!(err.contains("use set_project_state"), "{err}");
+}
+
+#[test]
+fn how_a_project_stands_is_proposed_and_read_where_a_project_is_read() {
+    let (_v, k, s) = open();
+    let said = json!({ "state": "At risk", "text": "The venue is late" });
+    let run = |change: Value| {
+        call(
+            &k,
+            &s,
+            "set_project_state",
+            json!({ "project": "Note-taking study", "change": change }),
+        )
+    };
+    let before = k.read(PROJECT).unwrap().text;
+    let told = run(json!({ "standing": said })).unwrap();
+    assert_eq!(told["status"], "pending_review", "{told}");
+    assert_eq!(k.read(PROJECT).unwrap().text, before);
+
+    for (change, words) in [
+        (
+            json!({ "standing": said, "status": "Paused" }),
+            "goes alone",
+        ),
+        (json!({ "standing": "At risk" }), "standing is an object"),
+        (
+            json!({ "standing": { "state": "Fine", "text": "x" } }),
+            "is one of",
+        ),
+    ] {
+        let err = run(change).unwrap_err();
+        assert!(err.contains(words), "{words}: {err}");
+    }
+
+    let held = k.proposals().unwrap();
+    assert_eq!(held.len(), 1);
+    k.accept_proposal(&held[0].id, "me", Instant::now())
+        .unwrap();
+    let outline = call(
+        &k,
+        &s,
+        "project_outline",
+        json!({ "project": "Note-taking study" }),
+    )
+    .unwrap();
+    assert_eq!(
+        outline["standing"]["text"], "The venue is late",
+        "{outline}"
+    );
+    assert_eq!(outline["health"], "At risk");
+    let all = call(&k, &s, "list_projects", json!({})).unwrap();
+    let found = all["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["path"] == PROJECT)
+        .unwrap();
+    assert_eq!(found["standing"]["state"], "At risk", "{found}");
 }
 
 #[test]

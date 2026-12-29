@@ -15,7 +15,7 @@ export async function importVideoFile(session: EditorSession): Promise<string | 
     const bytes = new Uint8Array(await file.arrayBuffer());
     return await session.host.addImage(file.name, bytes, { source: "file" });
   } catch (error) {
-    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`);
+    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`, "failed");
     return null;
   }
 }

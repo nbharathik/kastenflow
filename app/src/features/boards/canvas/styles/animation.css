@@ -1,0 +1,54 @@
+/* An animation in a picture card (nodes/AnimationPicture.tsx): as large as fits the card, its row over its foot. */
+
+.kasten-animation-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  container-type: size;
+}
+.kasten-animation-card > img {
+  position: absolute;
+  inset: 0;
+}
+.kasten-animation-card:has(> .ka) > .kasten-animation-card-still,
+.kasten-animation-card > [aria-hidden="true"] {
+  display: none;
+}
+.kasten-animation-card > .ka {
+  width: min(100cqw, calc(100cqh * var(--ka-ratio)));
+}
+.kasten-animation-card > [role="status"] {
+  z-index: 1;
+  background: var(--board-card);
+}
+/* The board's own drags go through the picture until it is entered; its buttons can always be pressed. */
+.kasten-animation-card:not(.is-inside) :is(.ka-picture, .ka-holder[data-live], .ka-holder iframe) {
+  pointer-events: none;
+}
+.kasten-animation-card .ka-start {
+  pointer-events: auto;
+}
+.kasten-animation-card.is-inside {
+  outline: var(--focus-ring);
+}
+.kasten-animation-card .ka-row {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+}
+.kasten-animation-card .ka-row[aria-hidden="true"] {
+  display: none;
+}
+.kasten-animation-card-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}

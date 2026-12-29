@@ -3,7 +3,6 @@
 //! cut to a size a model can read.
 
 use kasten_core::smart::{FilterOp, QuerySpec, SmartManifest, SortDir};
-use kasten_core::tag_query::apply_view;
 use kasten_core::tags::TagSchema;
 use kasten_core::tags::formula::Day;
 use kasten_core::{Kasten, NoteMeta, Result};
@@ -17,7 +16,7 @@ const SHOWN: usize = 25;
 const BUDGET: usize = 16_000;
 
 /// The tag's notes as the query asks for them, and the tag's schema if it has one.
-pub(super) fn rows(k: &Kasten, spec: &QuerySpec) -> Result<(Option<TagSchema>, Vec<NoteMeta>)> {
+pub(crate) fn rows(k: &Kasten, spec: &QuerySpec) -> Result<(Option<TagSchema>, Vec<NoteMeta>)> {
     let tag = spec.tag.trim().trim_start_matches('#').to_owned();
     let schema = k
         .tag_schemas()?
@@ -61,11 +60,11 @@ pub(super) fn rows(k: &Kasten, spec: &QuerySpec) -> Result<(Option<TagSchema>, V
             json!({"key": s.key, "dir": dir})
         })
         .collect();
-    let found = apply_view(
+    let found = k.view_rows(
         tagged,
         &json!({"filter": filter, "sort": sort}),
         schema.as_ref(),
-    );
+    )?;
     Ok((schema, found))
 }
 

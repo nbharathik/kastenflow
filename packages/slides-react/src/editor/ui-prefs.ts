@@ -10,6 +10,9 @@ export const NEW_SLIDES_KEY = "ks-new-slides-like-current";
 /** What a new slide starts from: "blank", "same" (the layout of the slide shown) or "mine" (the deck's own default layout). Older builds kept only the yes or no above. */
 export const NEW_SLIDES_MODE_KEY = "ks-new-slides";
 
+/** Whether the speaker notes are open ("1") or folded to their line ("0"). */
+export const NOTES_OPEN_KEY = "ks-notes-open";
+
 /** How wide the filmstrip is, in pixels. */
 export const FILMSTRIP_WIDTH_KEY = "ks-filmstrip-width";
 

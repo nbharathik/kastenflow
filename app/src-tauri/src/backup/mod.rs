@@ -5,7 +5,9 @@
 //! Kasten is desktop-first: backup keeps notes safe and moves them to a
 //! new computer. It is not live sync.
 
+pub mod clash_cmds;
 pub mod contract;
+pub mod from_tray;
 pub mod github_cmds;
 pub mod now_cmds;
 pub mod restore;
@@ -19,8 +21,9 @@ use std::sync::Arc;
 use kasten_core::{BackupFile, Instant, Kasten, Latest};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use self::contract::BackupError;
 use crate::app_settings::AppSettings;
-use crate::closing::MAIN;
+use crate::closing::{MAIN, ask};
 use crate::commands::notes::OpenVault;
 
 pub use schedule::{file_if_due, file_wait, final_backup};
@@ -29,12 +32,18 @@ fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || crate::crash::caught(job))
+/// Runs `job` off the async threads. Its error keeps its kind; a panic becomes
+/// an error with the problem's words.
+pub(crate) async fn blocking<T, E>(
+    job: impl FnOnce() -> Result<T, E> + Send + 'static,
+) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || crate::crash::caught(|| Ok(job())))
         .await
-        .map_err(crate::crash::joined)?
+        .map_err(crate::crash::joined)??
 }
 
 pub use kasten_core::computer_name;
@@ -66,9 +75,9 @@ fn changed(app: &AppHandle, latest: &Latest) {
     let mut paths = latest.changed.clone();
     paths.extend(latest.copies.iter().cloned());
     if !paths.is_empty() {
-        let _ = app.emit_to(MAIN, "vault-changed", &paths);
+        crate::page_window::tell(app, "vault-changed", &paths);
     }
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(app, "vault-committed", kasten_core::Tick::default());
 }
 
 /// Sets the folder backup files go to for the open vault, on this
@@ -121,17 +130,38 @@ pub async fn backup_file_now(
             .map_err(|e| e.to_string())
     })
     .await;
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     written
+}
+
+/// Has the pages in windows of their own write, as the main window has itself:
+/// nothing comes in while something typed cannot be saved.
+fn windows_written(app: &AppHandle) -> Result<(), String> {
+    let left = ask::page_windows_write(app);
+    if left.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Could not save {}, so nothing else was done. Try again once it is saved",
+        ask::names(&left)
+    ))
 }
 
 /// Gets the latest from the backup remote: the other computer's changes
 /// come in beside this one's, and nothing is overwritten or lost.
 #[tauri::command]
-pub async fn get_latest(app: AppHandle, state: State<'_, OpenVault>) -> Result<Latest, String> {
+pub async fn get_latest(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<Latest, BackupError> {
     let kasten = state.require()?;
-    let latest =
-        blocking(move || kasten.get_latest(Instant::now()).map_err(|e| e.to_string())).await?;
+    let asked = app.clone();
+    let latest = blocking(move || {
+        windows_written(&asked)?;
+        crate::git_host::visibility::require_cleared(&asked, &kasten)?;
+        Ok::<_, BackupError>(kasten.get_latest(Instant::now())?)
+    })
+    .await?;
     changed(&app, &latest);
     Ok(latest)
 }
@@ -145,7 +175,9 @@ pub async fn get_latest_from_file(
 ) -> Result<Latest, String> {
     let kasten = state.require()?;
     let file = crate::commands::vaults::expand(&path, app.path().home_dir().ok());
+    let asked = app.clone();
     let latest = blocking(move || {
+        windows_written(&asked)?;
         kasten
             .get_latest_from_file(&file, Instant::now())
             .map_err(|e| e.to_string())

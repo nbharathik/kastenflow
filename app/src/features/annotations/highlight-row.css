@@ -1,0 +1,94 @@
+/* Highlights as rows of a narrow list (HighlightRow.tsx): the shared rows
+   (ui/rows.css), taller, with the words over up to three lines and the colour
+   as a bar at the edge. */
+
+.ui-list .ui-row.kasten-hl-row {
+  height: auto;
+  min-height: 44px;
+  align-items: stretch;
+  padding: 7px 8px 7px 14px;
+  border-bottom: 0;
+  border-radius: var(--radius-md);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 4px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--swatch-yellow);
+    forced-color-adjust: none;
+  }
+
+  &.is-green::before {
+    background: var(--swatch-green);
+  }
+
+  &.is-blue::before {
+    background: var(--swatch-blue);
+  }
+
+  &.is-pink::before {
+    background: var(--swatch-pink);
+  }
+
+  &.is-purple::before {
+    background: var(--swatch-purple);
+  }
+
+  & .ui-row-main {
+    height: auto;
+    justify-content: flex-start;
+  }
+
+  & .ui-row-title {
+    display: -webkit-box;
+    font-weight: 400;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  & .ui-row-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--text-12);
+    line-height: 1.4;
+    white-space: normal;
+  }
+}
+
+.kasten-hl-row-comment {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* In a long list every row is as tall as the next, so that only those in view need to be drawn. */
+.ui-list.is-long .ui-row.kasten-hl-row {
+  height: 104px;
+  overflow: hidden;
+
+  & .kasten-hl-row-comment {
+    -webkit-line-clamp: 1;
+  }
+}
+
+.kasten-hl-filter {
+  display: flex;
+  gap: 2px;
+
+  & .kasten-hl-swatch[aria-pressed="true"]::before {
+    box-shadow:
+      0 0 0 2px var(--color-canvas),
+      0 0 0 3.5px var(--color-ink);
+  }
+}

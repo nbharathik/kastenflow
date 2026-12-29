@@ -108,8 +108,8 @@ fn a_second_edit_names_blocks_as_the_staged_page_has_them() {
         )
         .unwrap(),
     );
-    // The vault still has the old ids: the stale read is refused while staging...
-    let old = edit(vec![replace(&all[2], "Late")]);
+    // The vault still has the block that was taken out: naming it is refused while staging...
+    let old = edit(vec![replace(&all[1], "Late")]);
     let err = k.stage(&mut set, &s, &old, NOW).unwrap_err();
     assert!(
         err.to_string().contains("changed since") || err.to_string().contains("no block"),

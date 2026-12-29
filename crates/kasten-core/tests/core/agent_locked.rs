@@ -92,3 +92,28 @@ fn an_agent_cannot_make_a_note_whose_title_would_rewrite_a_locked_note_s_links()
     );
     assert!(t.vault.exists(&target.meta.path));
 }
+
+#[test]
+fn an_agent_cannot_make_a_note_in_a_project_that_is_not_there() {
+    let (t, k, s) = open();
+    let op = |project: &str| AgentOp::CreateNote {
+        note_type: "page".into(),
+        title: "Budget".into(),
+        body: String::new(),
+        project: Some(project.into()),
+        tags: vec![],
+        props: Default::default(),
+        parent: None,
+        template: None,
+    };
+    let err = k.agent_run(&s, &op("Note taking"), NOW).unwrap_err();
+    assert!(err.to_string().contains("note-taking-study"), "{err}");
+    assert!(!t.vault.root().join("projects/note-taking").exists());
+    k.agent_run(&s, &op("Note-taking study"), NOW).unwrap();
+    assert!(t.vault.exists("projects/note-taking-study/pages/budget.md"));
+
+    // A person's quick note is refused with the same names.
+    let kept = k.capture_in(&Actor::Human, "Milk", &[], Some("photo-organizer"), NOW);
+    let err = kept.unwrap_err().to_string();
+    assert!(err.contains("photo-organiser"), "{err}");
+}

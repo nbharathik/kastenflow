@@ -5,17 +5,29 @@
 // batch drops the ones queued after it, which were made on top of it, and
 // the board is read again from disk.
 
-import type { BoardChange, VaultClient } from "../../../../lib/vault/types";
+import type { BoardApplied, BoardChange, RawItems, VaultClient } from "../../../../lib/vault/types";
 import { applyChanges, type BoardDoc } from "../model/apply";
 import { reconcile } from "../model/reconcile";
 
 export interface Applied {
+  /** What was sent. */
   changes: BoardChange[];
   /** What each change that makes something made, in order. */
   made: string[];
-  /** The board as shown just before this batch. */
+  /** What it took off the board, as the file had it. */
+  taken?: RawItems;
+  /** What it turned into something else, as it was. */
+  turned?: BoardApplied["turned"];
+  /** The board right before this batch and right after it. */
   before: BoardDoc;
+  after: BoardDoc;
 }
+
+/** What a batch comes to on the board as it is when its turn comes. */
+export type Settle = (now: BoardDoc) => BoardChange[];
+
+/** Whether a change takes something off the board or writes over words. */
+const replaces = ({ kind }: BoardChange) => kind === "remove" || kind === "unlink" || kind === "text" || kind === "edge" || kind === "note" || kind === "unnote";
 
 /** A batch that was queued behind one the core refused. */
 export class Dropped extends Error {
@@ -34,14 +46,18 @@ export class BoardQueue {
   private round = 0;
   /** Counts batches sent, so a read that started before one is not taken. */
   private sent = 0;
+  /** How many wait for the board to have its other path. */
+  private held = 0;
   /** The board as shown: the core's last answer and the batches on their way. */
   doc: BoardDoc;
 
   constructor(
     private readonly client: Client,
-    readonly path: string,
+    public path: string,
     initial: BoardDoc,
     private readonly shown: (doc: BoardDoc) => void,
+    /** What is shown over the core's board although it did not take it: words that wait to be sent again. */
+    private readonly over: (doc: BoardDoc) => BoardDoc = (doc) => doc,
   ) {
     this.server = initial;
     this.doc = initial;
@@ -52,9 +68,14 @@ export class BoardQueue {
     return this.pending.length > 0;
   }
 
-  /** Sends `changes` after every batch before it; the board shows them at once. */
-  send(changes: BoardChange[]): Promise<Applied> {
-    const before = this.doc;
+  /** How many batches were refused so far. */
+  get refused(): number {
+    return this.round;
+  }
+
+  /** Sends `changes` after every batch before it; the board shows them at once. With `settle` (an undo), what is sent is decided when
+   * its turn comes, on the board as the file has it then. */
+  send(changes: BoardChange[], settle?: Settle): Promise<Applied> {
     const round = this.round;
     this.sent++;
     this.pending.push(changes);
@@ -62,11 +83,17 @@ export class BoardQueue {
     const run = this.chain.then(async () => {
       if (round !== this.round) throw new Dropped();
       try {
-        const result = await this.client.boardApply(this.path, changes);
+        // Somebody may have changed the board a moment ago. What they did is what an undo must leave alone, and what undoing this batch
+        // must bring back. When it cannot be read, the board as last seen is used.
+        if (settle || changes.some(replaces)) await this.reload().catch(() => {});
+        const before = this.server;
+        const now = settle ? settle(before) : changes;
+        this.pending[0] = now;
+        const result: BoardApplied = now.length > 0 ? await this.client.boardApply(this.path, now) : { made: [], board: before };
         this.pending.shift();
         this.server = reconcile(this.server, result.board);
         this.show();
-        return { changes, made: result.made, before };
+        return { changes: now, made: result.made, taken: result.taken, turned: result.turned, before, after: this.server };
       } catch (err) {
         this.round++;
         this.pending = [];
@@ -80,6 +107,18 @@ export class BoardQueue {
     return run;
   }
 
+  /** Lets nothing go out until the returned call: the file is getting another path, and what is done meanwhile is for that one. */
+  hold(): () => void {
+    let go = () => {};
+    const until = new Promise<void>((done) => (go = done));
+    this.chain = this.chain.then(() => until);
+    this.held++;
+    return () => {
+      this.held--;
+      go();
+    };
+  }
+
   /** Resolves once every batch sent so far is done. */
   idle(): Promise<void> {
     return this.chain.then(() => {});
@@ -91,7 +130,7 @@ export class BoardQueue {
    * miss that batch, so it is dropped; the batch's own change brings the
    * next read. */
   async refresh(): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.busy || this.held > 0) return false;
     const sent = this.sent;
     const fresh = await this.client.board(this.path);
     if (this.busy || sent !== this.sent) return false;
@@ -113,10 +152,10 @@ export class BoardQueue {
 
   /** Shows the core's board with the batches on their way on top, keeping
    * the shown objects of what did not change. */
-  private show(): void {
+  show(): void {
     const next = reconcile(
       this.doc,
-      this.pending.reduce((doc, changes) => applyChanges(doc, changes), this.server),
+      this.pending.reduce((doc, changes) => applyChanges(doc, changes), this.over(this.server)),
     );
     if (next === this.doc) return;
     this.doc = next;

@@ -4,6 +4,7 @@
 
 import type { SavedSetup, SetupInfo } from "../../../lib/vault/project-types";
 import { useWorkspace } from "../../workspace/store";
+import { undoCommitted } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -12,19 +13,9 @@ export async function saveAsSetup(folder: string, name: string, pages: string[])
   const { client, toast } = useWorkspace.getState();
   if (!client) throw new Error("No vault is open");
   const saved = await client.saveProjectSetup(folder, name.trim(), pages);
-  const commit = saved.commit;
   toast(
     `Saved the setup “${saved.name}”. Choose it when you start a new project.`,
-    commit
-      ? {
-          label: "Undo",
-          run: () =>
-            void client.undoCommit(commit).then(
-              () => useWorkspace.getState().toast(`Took the setup “${saved.name}” back`),
-              (err: unknown) => useWorkspace.getState().toast(message(err)),
-            ),
-        }
-      : undefined,
+    undoCommitted(saved.commit, { said: `Took the setup “${saved.name}” back` }),
   );
   return saved;
 }
@@ -36,7 +27,7 @@ export async function renameSavedSetup(setup: SetupInfo, name: string): Promise<
   try {
     return await client.renameSetup(setup.id, name.trim());
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
 }
@@ -47,26 +38,13 @@ export async function trashSavedSetup(setup: SetupInfo, afterUndo: () => void): 
   if (!client) return false;
   try {
     const gone = await client.trashSetup(setup.id);
-    const commit = gone.commit;
     toast(
       `Moved the setup “${setup.name}” to the trash`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client.undoCommit(commit).then(
-                () => {
-                  afterUndo();
-                  useWorkspace.getState().toast(`Brought the setup “${setup.name}” back`);
-                },
-                (err: unknown) => useWorkspace.getState().toast(message(err)),
-              ),
-          }
-        : undefined,
+      undoCommitted(gone.commit, { said: `Brought the setup “${setup.name}” back`, then: afterUndo }),
     );
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

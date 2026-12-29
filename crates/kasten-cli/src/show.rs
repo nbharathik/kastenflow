@@ -27,10 +27,22 @@ pub fn shown(text: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// Prints a line. Whoever reads it may have seen enough and gone (`| head`):
+/// then nobody misses the rest, and the command still does its work to the end.
+pub fn line(text: &str) {
+    use std::io::Write;
+    match writeln!(std::io::stdout(), "{}", shown(text)) {
+        Err(err) if err.kind() != std::io::ErrorKind::BrokenPipe => {
+            panic!("failed printing to stdout: {err}")
+        }
+        _ => {}
+    }
+}
+
 /// `println!`, with the text made safe to print.
 macro_rules! say {
     ($($arg:tt)*) => {
-        println!("{}", $crate::show::shown(&format!($($arg)*)))
+        $crate::show::line(&format!($($arg)*))
     };
 }
 

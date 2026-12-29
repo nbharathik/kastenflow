@@ -1,43 +1,27 @@
-// Map: the notes with one tag as pins on a world map, with their countries
-// highlighted. Change TAG to follow another tag. Each note needs the properties
-// "lat" and "lon" (degrees) and can have "country" (a country or continent to
-// highlight) and "when" (a line shown beside the place).
+// Map: the notes with one tag (a setting, see smart.yaml) as pins on a world map.
+// Each note needs the properties "lat" and "lon" (degrees) and can have "country"
+// (a part of the world to highlight, for example Europe) and "when" (a line shown
+// beside the place).
 (function () {
   "use strict";
-  const TAG = "place";
+  const { prop } = kit.ui;
+  const map = kit.components.map("#content", { label: "Places", data: { pins: [], highlight: [] } });
+  const placed = (n) => isFinite(parseFloat(prop(n, "lat"))) && isFinite(parseFloat(prop(n, "lon")));
 
-  const prop = (n, key) => {
-    const p = (n && n.props) || {};
-    return p[key] !== undefined ? p[key] : n ? n[key] : undefined;
-  };
-  const number = (v) => (v === undefined || v === null || v === "" ? NaN : Number(v));
-
-  const map = kit.components.map("#map", { label: "Places", data: { pins: [], highlight: [] } });
-  const empty = document.getElementById("empty");
-  const host = document.getElementById("map");
-  function show(text, role) {
-    empty.textContent = text || "";
-    empty.hidden = !text;
-    empty.setAttribute("role", role || "status");
-    host.hidden = !!text;
-  }
-
-  kasten.watch(
-    { tag: TAG },
-    (notes) => {
-      const list = Array.isArray(notes) ? notes : [];
-      const pins = list
-        .map((n) => ({ id: n.id, label: n.title, lat: number(prop(n, "lat")), lon: number(prop(n, "lon")), note: prop(n, "when") || undefined }))
-        .filter((p) => isFinite(p.lat) && isFinite(p.lon));
-      if (!pins.length) return show("Nothing here yet. Tag a note #" + TAG + " and give it the properties lat and lon (for example 38.7 and -9.1) to pin it.");
-      show("");
-      const countries = [];
-      list.forEach((n) => {
-        const c = prop(n, "country");
-        if (c && !countries.includes(String(c))) countries.push(String(c));
-      });
-      map.update({ pins, highlight: countries });
+  kit.ui.notes({
+    tag: "place",
+    usable: placed,
+    empty: {
+      title: "No places yet",
+      text: (tag, others) => (others ? "The notes tagged #" + tag + " have no position yet. " : "Tag a note #" + tag + ". ") + "Give it the properties lat and lon in degrees (for example 38.7 and -9.1) to pin it.",
     },
-    (err) => show("Could not read your notes: " + (err && err.message ? err.message : "unknown problem") + ". Reopen the page to try again.", "alert"),
-  );
+    draw(notes, page) {
+      const countries = notes.map((n) => prop(n, "country")).filter(Boolean).map(String);
+      map.setOptions({ fit: page.settings.near ? "content" : "world" });
+      map.update({
+        pins: notes.map((n) => ({ id: n.id, label: n.title, lat: Number(prop(n, "lat")), lon: Number(prop(n, "lon")), note: prop(n, "when") })),
+        highlight: countries.filter((c, i) => countries.indexOf(c) === i),
+      });
+    },
+  });
 })();

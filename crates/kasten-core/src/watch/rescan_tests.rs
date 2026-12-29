@@ -123,3 +123,35 @@ fn a_rescan_is_reported_after_the_quiet_spell_not_at_once_and_only_once() {
     worker.join().unwrap();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_change_is_reported_while_the_cache_is_looked_at_all_the_time() {
+    let root = folder();
+    let (tx, rx) = mpsc::channel();
+    let (out, heard) = mpsc::channel();
+    let at = root.clone();
+    let worker = std::thread::spawn(move || {
+        pump(&rx, &at, &|changes: Changes| {
+            let _ = out.send(changes);
+        })
+    });
+    tx.send(created(&root, "inbox/a.md")).unwrap();
+    // The app reads its own folder in the cache far more often than the quiet spell is long.
+    let mut seen = None;
+    for _ in 0..100 {
+        let look = Event::new(EventKind::Access(notify::event::AccessKind::Any))
+            .add_path(root.join(".kasten/cache/bridge/requests"));
+        tx.send(Ok(look)).unwrap();
+        if let Ok(changes) = heard.recv_timeout(Duration::from_millis(50)) {
+            seen = Some(changes);
+            break;
+        }
+    }
+    assert_eq!(
+        seen.expect("the change was held back").paths,
+        ["inbox/a.md"]
+    );
+    drop(tx);
+    worker.join().unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+}

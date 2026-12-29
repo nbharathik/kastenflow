@@ -30,6 +30,9 @@ model! {
         /// no word is such.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub narrow: Option<Text>,
+        /// The width this piece is laid out in, when it is not the element's: the columns of a table's cell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub area_width: Option<f64>,
     }
 
     /// The words of one element, to be laid out in the room the element gives them.
@@ -54,11 +57,12 @@ fn probe_of(scene: &Scene, leaf: &Leaf) -> Option<Probe> {
     let (area_width, area_height) = area_of(leaf.el, rect.w, rect.h);
     let parts: Vec<ProbePart> = parts(scene, leaf)
         .into_iter()
-        .filter(|p| !is_blank(p.text))
+        .filter(|p| !is_blank(&p.text))
         .map(|p| ProbePart {
-            narrow: with_breaks(&scene.deck.theme, &p.base, p.text),
-            text: p.text.clone(),
+            narrow: with_breaks(&scene.deck.theme, &p.base, &p.text),
+            text: p.text.clone().into_owned(),
             base: p.base,
+            area_width: p.width,
         })
         .collect();
     (!parts.is_empty()).then(|| Probe {

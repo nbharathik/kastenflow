@@ -18,6 +18,10 @@ export interface AskRequest {
   hash: string;
   /** The names of what the code may read. */
   inputs: string[];
+  /** An animation's program, in a deck or a page; without it, a code picture's. */
+  kind?: "animation";
+  /** What the animation is called. */
+  title?: string;
 }
 
 interface AskState {

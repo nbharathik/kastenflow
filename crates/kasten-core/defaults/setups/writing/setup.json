@@ -1,7 +1,7 @@
 {
   "icon": "✍️",
-  "name": "Writing",
-  "summary": "An outline, a draft, a style sheet and a structure board for something you are writing.",
+  "name": "Paper",
+  "summary": "An outline, a draft, a style sheet and a structure board for a paper, an essay or a report.",
   "home": "pages/outline.md",
   "props": {"status": "Active"}
 }

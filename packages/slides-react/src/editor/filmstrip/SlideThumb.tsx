@@ -1,6 +1,7 @@
-import { type Deck, type HeaderFooter, type Slide, citationOrder } from "@kasten-slides/wasm";
+import { type Deck, type HeaderFooter, type Slide, type Theme, citationOrder } from "@kasten-slides/wasm";
 import { type JSX, memo, useCallback, useMemo } from "react";
 
+import { undecided } from "../../animation/undecided.ts";
 import { SlideView } from "../../render/index.ts";
 import type { ImageUrl } from "../../render/index.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -25,7 +26,7 @@ function Thumb({ deck, slide, number, count, width, imageUrl }: SlideThumbProps)
     <div className="ks-thumb" style={{ width, height: thumbHeight(deck.size, width) }}>
       <SlideView
         deck={deck}
-        slide={slide}
+        slide={undecided(slide)}
         number={number}
         count={count}
         mode="thumbnail"
@@ -44,16 +45,33 @@ function sameFooter(a: HeaderFooter | null | undefined, b: HeaderFooter | null |
 /** The order the deck's works are numbered in, as one text: a citation is drawn with its work's number. */
 const numbering = (deck: Deck): string => citationOrder(deck).join("\u0001");
 
+const naming = new WeakMap<Theme, boolean>();
+
+/** Whether a theme writes the name of the talk or of the section on its slides; few do. */
+function namesTalk(theme: Theme): boolean {
+  let names = naming.get(theme);
+  if (names === undefined) {
+    names = /"field":"(deckTitle|sectionTitle)"/.test(JSON.stringify([theme.master, theme.layouts]));
+    naming.set(theme, names);
+  }
+  return names;
+}
+
+/** The names of the talk and of its sections as one text, for a theme that writes them on its slides; else nothing. */
+const namesOf = (deck: Deck): string => (namesTalk(deck.theme) ? JSON.stringify([deck.title, deck.sections ?? []]) : "");
+
 /** Whether two decks draw a slide the same: only the parts of the deck a slide is drawn with count. */
 function sameDeck(a: Deck, b: Deck): boolean {
   return (
     a === b ||
-    (a.theme === b.theme &&
+    (a.present.language === b.present.language &&
+      a.theme === b.theme &&
       a.size.w === b.size.w &&
       a.size.h === b.size.h &&
       a.present.slideNumbers === b.present.slideNumbers &&
       a.present.stepLabel === b.present.stepLabel &&
       sameFooter(a.present.headerFooter, b.present.headerFooter) &&
+      namesOf(a) === namesOf(b) &&
       numbering(a) === numbering(b))
   );
 }
@@ -85,13 +103,14 @@ export function useImageUrl(session: EditorSession): ImageUrl {
 
 /**
  * The deck to draw thumbnails with. It stays the same object until the theme,
- * the size, the slide-number setting, the header and footer or the numbering of
- * the citations changes, so that views of single slides are not asked to draw
- * again whenever any slide changes.
+ * the size, the language, the slide-number setting, the header and footer, a name the theme
+ * writes on its slides or the numbering of the citations changes, so that views of
+ * single slides are not asked to draw again whenever any slide changes.
  */
 export function useThumbDeck(deck: Deck): Deck {
   const { theme, size, present } = deck;
   const footer = JSON.stringify(present.headerFooter ?? null);
   const works = numbering(deck);
-  return useMemo(() => deck, [theme, size.w, size.h, present.slideNumbers, present.stepLabel, footer, works]);
+  const names = namesOf(deck);
+  return useMemo(() => deck, [names, present.language, theme, size.w, size.h, present.slideNumbers, present.stepLabel, footer, works]);
 }

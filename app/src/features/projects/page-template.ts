@@ -32,6 +32,6 @@ export async function setPageTemplate(project: NoteMeta, template: string | null
     noteChanged(saved.meta);
     toast(template ? `New pages in “${titleOf(saved.meta)}” offer this template first` : `New pages in “${titleOf(saved.meta)}” start blank`);
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }

@@ -2,6 +2,7 @@
 //! the blocks it works on by id and hash as `read_page_blocks` gave them.
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// A block as the agent read it: its id, and the hash that proves the block
 /// has not changed since.
@@ -17,7 +18,7 @@ fn note() -> String {
 
 /// The names of the steps (`op` in their JSON), in the order the tool text
 /// lists them. A test keeps this list equal to the enum's variants.
-pub const STEP_NAMES: [&str; 13] = [
+pub const STEP_NAMES: [&str; 14] = [
     "insert",
     "replace",
     "move",
@@ -31,6 +32,7 @@ pub const STEP_NAMES: [&str; 13] = [
     "table_rows",
     "table_columns",
     "embed",
+    "widget",
 ];
 
 /// One change to a page. Every step is worked out against the page as it was
@@ -134,6 +136,16 @@ pub enum PageStep {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         view: Option<String>,
     },
+    /// Settings changed inside a widget block: `path` leads to the part by the
+    /// number of each child from 0 (none is the first part), `set` gives each
+    /// setting its value, a list for one that stands on several lines, or null
+    /// to take it out. `title` is the part's title.
+    Widget {
+        block: BlockRef,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<usize>,
+        set: Map<String, Value>,
+    },
 }
 
 impl PageStep {
@@ -153,6 +165,7 @@ impl PageStep {
             PageStep::TableRows { .. } => "table_rows",
             PageStep::TableColumns { .. } => "table_columns",
             PageStep::Embed { .. } => "embed",
+            PageStep::Widget { .. } => "widget",
         }
     }
 
@@ -192,6 +205,15 @@ impl PageStep {
             }
             PageStep::Embed { target, view, .. } => {
                 target.len() + view.as_ref().map_or(0, String::len)
+            }
+            PageStep::Widget { path, set, .. } => {
+                let text = |value: &Value| value.as_str().map_or(0, str::len) + NAMED;
+                let sent = |value: &Value| match value {
+                    Value::Array(lines) => lines.iter().map(text).sum::<usize>() + NAMED,
+                    one => text(one),
+                };
+                let set: usize = set.iter().map(|(key, value)| key.len() + sent(value)).sum();
+                set + NAMED * path.len()
             }
             _ => 0,
         }
