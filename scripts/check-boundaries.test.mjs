@@ -87,3 +87,18 @@ test("the app may use a further entry point the package exports, and no other pa
   assert.equal(problems.length, 1);
   assert.match(problems[0], /main\.ts:2: imports @kasten-slides\/canvas\/src\/presenter-entry\.ts/);
 });
+
+test("the app must not come to slides-render, whichever way", () => {
+  const { root, metadata } = repo();
+  const pkg = (name, dependencies, features = {}) => ({ name, license: "Apache-2.0", manifest_path: join(root, `crates/slides-core/Cargo.toml`), dependencies, features });
+  const dep = (name, more = {}) => ({ name, kind: null, optional: false, uses_default_features: false, features: [], ...more });
+  const mcp = pkg("kasten-mcp", [dep("slides-render", { optional: true })], { default: ["render"], render: ["dep:slides-render"] });
+  const problems = (app, cli) => checkBoundaries(root, { packages: [...metadata.packages, pkg("kasten-app", app), cli, mcp, pkg("slides-render", [])] });
+  const cli = pkg("kasten-cli", [dep("kasten-mcp")], { default: ["render"], render: ["kasten-mcp/render"] });
+  assert.deepEqual(problems([dep("kasten-cli"), dep("kasten-mcp")], cli), []);
+  assert.match(problems([dep("kasten-cli", { uses_default_features: true })], cli)[0], /kasten-app > kasten-cli > kasten-mcp > slides-render/);
+  assert.match(problems([dep("kasten-mcp", { features: ["render"] })], cli)[0], /kasten-app > kasten-mcp > slides-render/);
+  // The app switches nothing on itself, but a package inside it does.
+  assert.match(problems([dep("kasten-cli")], pkg("kasten-cli", [dep("kasten-mcp", { features: ["render"] })]))[0], /kasten-cli > kasten-mcp > slides-render/);
+  assert.deepEqual(problems([dep("kasten-cli", { kind: "dev", uses_default_features: true })], cli), []);
+});

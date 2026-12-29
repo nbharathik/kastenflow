@@ -19,10 +19,16 @@ path = "src/bin/kastenflow.rs"
 name = "kasten"
 path = "src/main.rs"
 
+[features]
+# The command-line program draws slides for agents, as `kasten-mcp` does. The desktop app has this package inside for
+# its terminal and leaves drawing out: the page that draws and the browser driver do not fit into its installers.
+default = ["render"]
+render = ["kasten-mcp/render"]
+
 [dependencies]
 kasten-core.workspace = true
 # The tools for agents: the very ones the MCP server serves.
-kasten-mcp = { workspace = true, features = ["render"] }
+kasten-mcp.workspace = true
 serde_json.workspace = true
 # This computer's time zone, told to the core at the start.
 jiff = "0.2.37"

@@ -143,7 +143,10 @@ writes.
 
 Say what changed and why, and how you tested it. Pushes to `main` and pull
 requests run one Linux job: Rust formatting, package boundaries, ESLint and
-script tests. The CI workflow can also run these checks by hand.
+script tests. Started by hand (Actions, CI, Run workflow), the CI workflow
+runs everything a release needs: all tests on Linux, macOS and Windows, and the
+installers for each system with their size, so nothing is left to find out
+after the tag.
 
 Pushing a `v*` release tag runs the full Rust and frontend checks on Linux,
 macOS and Windows before building installers. Signing and draft release
