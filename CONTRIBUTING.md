@@ -66,7 +66,11 @@ on demand, which needs the `wasm32-unknown-unknown` Rust target (rustup adds
 it from `rust-toolchain.toml`) and the `wasm-bindgen` command. `just wasm`
 installs the command at the version `Cargo.lock` pins.
 
-For changes to kasten-core's speed, also run `cargo bench -p kasten-core`.
+For changes to kasten-core's speed, also run `cargo bench -p kasten-core`. To
+compare with `main`, run `node scripts/compare-bench.mjs --save` there and
+`node scripts/compare-bench.mjs` on your branch: it measures both programs on
+your computer and names what got slower.
+
 To check that the fixture vault still reads cleanly after a change to the
 format or to an op:
 
