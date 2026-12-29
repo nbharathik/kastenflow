@@ -1,28 +1,30 @@
-// Compares two saved Criterion runs and fails when a bench got slower by more
-// than the limit.
+// Measures the core's benches with two programs on this computer, the saved one and this commit's, and fails when a
+// bench got really slower.
 //
-//   node scripts/compare-bench.mjs [criterion-dir] [--baseline main] [--current new]
-//                                  [--limit 20] [--only "search"]... [--keep-new]
+//   node scripts/compare-bench.mjs [--saved target/bench-saved] [--limit 20] [--save] [--always]
 //
-// Criterion keeps each run of a bench in <group>/<bench>/<run name>/estimates.json
-// (the run `new` is the latest one; `--save-baseline main` writes `main`).
-// The median is compared: it moves less than the mean when a runner is noisy.
-// Hosted runners also differ as a whole: one night every bench is 18% faster, the
-// next all are slower. So a bench is held against how the whole run went, and only
-// a run that is much slower altogether fails as such.
+// The program is saved, not its numbers. GitHub gives every run another computer, and one and the same commit took 1.80
+// to 5.90 ms for a search, from night to night: no limit tells that from a slower program. Two programs on one computer
+// can be compared.
 //
-// A bench that was added since has no saved numbers. It is listed, and with
-// `--keep-new` its numbers are saved, so that the next run can compare it.
+// What looks slower than the limit is measured again with both, three times at most, and fails only when it is slower
+// every time. Other work on the computer slows a bench down now and then, a slower program does it always.
 //
-// With GITHUB_STEP_SUMMARY set, the table is added to the job summary too.
+// With no saved program, or with `--save`, this commit's is saved and nothing is compared. It also takes the place of
+// the saved one when a run passed and has benches the saved one lacks. Then GITHUB_OUTPUT gets `saved=true`. Two
+// programs that are the same are measured only with `--always`.
+//
+// Criterion keeps each run of a bench in <group>/<bench>/<run name>/estimates.json. The median is compared: it moves
+// less than the mean when a computer is noisy. With GITHUB_STEP_SUMMARY set, the table is added to the job summary too.
 //
 //   node scripts/compare-bench.mjs --window [results-dir]      (default: dev/perf/results)
 //
-// holds the latest reports of the window's bench against fixed limits instead
-// (bench-limits.mjs).
+// holds the latest reports of the window's bench against fixed limits instead (bench-limits.mjs).
 
-import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkWindow } from "./bench-limits.mjs";
@@ -30,84 +32,80 @@ import { checkWindow } from "./bench-limits.mjs";
 /** A bench may get this many percent slower before the job fails. */
 export const LIMIT_PERCENT = 20;
 
-/** The whole run may be this many percent slower: more than runners differ. */
-export const PACE_LIMIT_PERCENT = 50;
+/** How often a bench is measured before it counts as slower. */
+export const ROUNDS = 3;
 
-/** With fewer benches than this, "how the whole run went" says nothing. */
-const PACE_FROM = 8;
-
-/** The median time of one run in nanoseconds, or null when the file has none. */
-export function readEstimate(path) {
+function readJson(path) {
   try {
-    const json = JSON.parse(readFileSync(path, "utf8"));
-    const value = (json.median ?? json.mean)?.point_estimate;
-    return Number.isFinite(value) ? value : null;
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
     return null;
   }
 }
 
-/** Every folder under `root` that holds one of the two runs: [{ name, path, saved, ran }]. */
-function benches(root, baseline, current) {
+/** The median time of one run in nanoseconds, or null when the file has none. */
+export function readEstimate(path) {
+  const json = readJson(path);
+  const value = (json?.median ?? json?.mean)?.point_estimate;
+  return Number.isFinite(value) ? value : null;
+}
+
+/** The benches under `root` with the run `current`: [{ name, id, base, current }], `base` null without the other run. */
+export function collect(root, baseline, current) {
   const found = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
-      if (entry === "report") continue;
       const path = join(dir, entry);
-      if (!statSync(path).isDirectory()) continue;
-      const saved = existsSync(join(path, baseline, "estimates.json"));
-      const ran = existsSync(join(path, current, "estimates.json"));
-      if (saved || ran) found.push({ name: relative(root, path).split(sep).join("/"), path, saved, ran });
-      else walk(path);
+      if (entry === "report" || !statSync(path).isDirectory()) continue;
+      const now = readEstimate(join(path, current, "estimates.json"));
+      if (now === null) {
+        walk(path);
+        continue;
+      }
+      const name = relative(root, path).split(sep).join("/");
+      // A folder's name lacks what a file's name may not have. The bench is asked for by its own.
+      const id = readJson(join(path, current, "benchmark.json"))?.full_id ?? name;
+      found.push({ name, id, base: readEstimate(join(path, baseline, "estimates.json")), current: now });
     }
   };
-  walk(root);
+  if (existsSync(root)) walk(root);
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The benches that have both runs: [{ name, base, current }]. */
-export function collect(root, baseline, current) {
-  return benches(root, baseline, current)
-    .filter((bench) => bench.saved && bench.ran)
-    .map((bench) => ({
-      name: bench.name,
-      base: readEstimate(join(bench.path, baseline, "estimates.json")),
-      current: readEstimate(join(bench.path, current, "estimates.json")),
-    }))
-    .filter((row) => row.base !== null && row.current !== null);
-}
-
-/** The names of the benches that ran and have no saved numbers yet. With `keep` they are saved now. */
-export function unsaved(root, baseline, current, keep = false) {
-  const added = benches(root, baseline, current).filter((bench) => bench.ran && !bench.saved);
-  if (keep) for (const bench of added) cpSync(join(bench.path, current), join(bench.path, baseline), { recursive: true });
-  return added.map((bench) => bench.name);
-}
-
-/** How the whole run went against the saved one, in percent: the median change, or 0 with only a few benches. */
-export function pace(rows) {
-  const changes = rows.filter((row) => row.base > 0).map((row) => row.current / row.base);
-  if (changes.length < PACE_FROM) return 0;
-  changes.sort((a, b) => a - b);
-  const middle = changes.length >> 1;
-  const median = changes.length % 2 ? changes[middle] : (changes[middle - 1] + changes[middle]) / 2;
-  return (median - 1) * 100;
+/** Adds the change in percent and whether it is over the limit. */
+export function judge(rows, limit = LIMIT_PERCENT) {
+  return rows.map((row) => {
+    // Rounded, so that exactly the limit does not fail over the last digit of a division.
+    const change = row.base > 0 ? Math.round((row.current / row.base - 1) * 1e6) / 1e4 : 0;
+    return { ...row, change, failed: change > limit };
+  });
 }
 
 /**
- * Adds the change in percent and whether the bench got slower by more than the limit, the pace of the whole run
- * taken out. `only` keeps benches whose name has one of its words.
+ * Compares both programs: `measure(which, run, ids)` lets the one of them, "saved" or "now", keep its numbers under
+ * `root` as `run`, of all benches or of those in `ids`. Gives { rows, added, again }: each bench at its best round, the
+ * benches the saved program lacks, and those that were measured more than once.
  */
-export function judge(rows, limit = LIMIT_PERCENT, only = []) {
-  const run = 1 + pace(rows) / 100;
-  return rows
-    .filter((row) => only.length === 0 || only.some((word) => row.name.toLowerCase().includes(word.toLowerCase())))
-    .map((row) => {
-      const ratio = row.base > 0 ? row.current / row.base : 1;
-      // Rounded, so that exactly the limit does not fail over the last digit of a division.
-      const own = Math.round((ratio / run - 1) * 1e6) / 1e4;
-      return { ...row, change: (ratio - 1) * 100, own, failed: own > limit };
-    });
+export function compare(root, measure, limit = LIMIT_PERCENT) {
+  const best = new Map();
+  const again = new Set();
+  let added = [];
+  let ids = null;
+  for (let round = 1; round <= ROUNDS; round++) {
+    // By turns, so that a computer that gets slower is not always held against the same one.
+    for (const which of round % 2 === 1 ? ["saved", "now"] : ["now", "saved"]) measure(which, `${which}-${round}`, ids);
+    const rows = collect(root, `saved-${round}`, `now-${round}`);
+    if (round === 1) added = rows.filter((row) => row.base === null).map((row) => row.name);
+    for (const row of judge(rows.filter((one) => one.base !== null), limit)) {
+      const known = best.get(row.name);
+      if (!known || row.change < known.change) best.set(row.name, row);
+    }
+    const slow = [...best.values()].filter((row) => row.failed);
+    if (slow.length === 0) break;
+    ids = slow.map((row) => row.id);
+    if (round < ROUNDS) for (const row of slow) again.add(row.name);
+  }
+  return { rows: [...best.values()], added, again: [...again] };
 }
 
 export function formatTime(ns) {
@@ -119,67 +117,126 @@ export function formatTime(ns) {
 
 /** A Markdown table, the slowest changes first. */
 export function table(rows, limit = LIMIT_PERCENT) {
-  const lines = [`| Bench | Saved | Now | Change | Against the run | Limit ${limit}% |`, "|---|---:|---:|---:|---:|:---:|"];
-  for (const row of [...rows].sort((a, b) => b.own - a.own)) {
-    lines.push(`| ${row.name} | ${formatTime(row.base)} | ${formatTime(row.current)} | ${percent(row.change)} | ${percent(row.own)} | ${row.failed ? "FAIL" : "ok"} |`);
+  const lines = [`| Bench | Saved | Now | Change | Limit ${limit}% |`, "|---|---:|---:|---:|:---:|"];
+  for (const row of [...rows].sort((a, b) => b.change - a.change)) {
+    const sign = row.change > 0 ? "+" : "";
+    lines.push(`| ${row.name} | ${formatTime(row.base)} | ${formatTime(row.current)} | ${sign}${row.change.toFixed(1)}% | ${row.failed ? "FAIL" : "ok"} |`);
   }
   return lines.join("\n");
 }
 
-function percent(value) {
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+/** The program among the messages of `cargo bench --no-run`, or null. */
+export function programIn(messages) {
+  for (const line of messages.split("\n")) {
+    if (!line.startsWith("{")) continue;
+    const message = JSON.parse(line);
+    if (message.reason === "compiler-artifact" && message.target.kind.includes("bench") && message.executable) return message.executable;
+  }
+  return null;
+}
+
+/** The pattern that asks a Criterion program for these benches and no others. */
+export function only(ids) {
+  return `^(?:${ids.map((id) => id.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})$`;
+}
+
+const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
+
+function build() {
+  // `--bench core` is the Criterion file: the crate's unit tests have a runner of their own.
+  const args = ["bench", "-p", "kasten-core", "--locked", "--bench", "core", "--no-run", "--message-format", "json-render-diagnostics"];
+  const out = spawnSync("cargo", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28 });
+  const program = out.status === 0 ? programIn(out.stdout) : null;
+  if (!program) throw new Error("The benches do not build.");
+  return program;
+}
+
+/** Compares the two programs, each with example vaults of its own: a later version may keep them in another way. */
+function measureBoth(programs, limit) {
+  const root = join(repo, "target/bench-both");
+  rmSync(root, { recursive: true, force: true });
+  const temp = mkdtempSync(join(tmpdir(), "kasten-both-"));
+  const measure = (which, run, ids) => {
+    const dir = join(temp, which);
+    mkdirSync(dir, { recursive: true });
+    const args = ["--bench", "--noplot", "--warm-up-time", "1", "--measurement-time", "3", "--save-baseline", run, ...(ids ? [only(ids)] : [])];
+    const env = { ...process.env, CRITERION_HOME: root, TMPDIR: dir, TMP: dir, TEMP: dir };
+    const out = spawnSync(programs[which], args, { cwd: join(repo, "crates/kasten-core"), env, stdio: "inherit" });
+    if (out.status !== 0) throw Object.assign(new Error(`The program stopped (${out.error?.message ?? out.signal ?? out.status}).`), { which });
+  };
+  try {
+    return compare(root, measure, limit);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+function say(text, title = "Bench") {
+  console.log(`\n${text}`);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${title}\n\n${text}\n`);
 }
 
 function parse(argv) {
-  const options = { root: "target/criterion", baseline: "main", current: "new", limit: LIMIT_PERCENT, only: [], keepNew: false };
+  const options = { saved: join(repo, "target/bench-saved"), limit: LIMIT_PERCENT, save: false, always: false };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--baseline") options.baseline = argv[++i];
-    else if (arg === "--current") options.current = argv[++i];
-    else if (arg === "--limit") options.limit = Number(argv[++i]);
-    else if (arg === "--only") options.only.push(argv[++i]);
-    else if (arg === "--keep-new") options.keepNew = true;
-    else options.root = arg;
+    if (argv[i] === "--saved") options.saved = resolve(argv[++i]);
+    else if (argv[i] === "--limit") options.limit = Number(argv[++i]);
+    else if (argv[i] === "--save") options.save = true;
+    else if (argv[i] === "--always") options.always = true;
+    else throw new Error(`What is ${argv[i]}?`);
   }
+  if (!(options.limit > 0)) throw new Error("--limit needs a number of percent.");
   return options;
 }
 
-function mainWindow(dir = "dev/perf/results") {
-  const { text, code } = checkWindow(dir);
-  (code === 2 ? console.error : console.log)(text);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Window bench\n\n${text}\n`);
-  process.exit(code);
-}
+/** Does what the head of this file says, and gives the code to end with. */
+function main(argv) {
+  if (argv[0] === "--window") {
+    const { text, code } = checkWindow(argv[1] ?? "dev/perf/results");
+    say(text, "Window bench");
+    return code;
+  }
+  const options = parse(argv);
+  const now = build();
+  const saved = join(options.saved, `core${extname(now)}`);
+  const save = () => {
+    mkdirSync(options.saved, { recursive: true });
+    copyFileSync(now, saved);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "saved=true\n");
+  };
+  if (options.save || !existsSync(saved)) {
+    save();
+    say("This commit's program is saved. The next runs are held against it.");
+    return 0;
+  }
+  if (!options.always && readFileSync(saved).equals(readFileSync(now))) {
+    say("This commit's program is the saved one, byte for byte: nothing to measure.");
+    return 0;
+  }
 
-function main() {
-  if (process.argv[2] === "--window") return mainWindow(process.argv[3]);
-  const options = parse(process.argv.slice(2));
-  if (!existsSync(options.root)) {
-    console.error(`No Criterion results in ${options.root}.`);
-    process.exit(2);
+  let result;
+  try {
+    result = measureBoth({ saved, now }, options.limit);
+  } catch (error) {
+    if (error.which !== "saved") throw error;
+    save();
+    console.log("::warning::The saved bench program does not run any more.");
+    say(`The saved program does not run any more. This commit's takes its place, and nothing was compared. ${error.message}`);
+    return 0;
   }
-  const all = collect(options.root, options.baseline, options.current);
-  const rows = judge(all, options.limit, options.only);
-  if (rows.length === 0) {
-    console.error(`No bench has both a "${options.baseline}" and a "${options.current}" run.`);
-    process.exit(2);
-  }
-  const failed = rows.filter((row) => row.failed);
-  const run = pace(all);
-  const slow = run > PACE_LIMIT_PERCENT;
-  // Numbers from a run that failed are not a measure for the next one.
-  const added = unsaved(options.root, options.baseline, options.current, options.keepNew && failed.length === 0 && !slow);
+
+  const { rows, added, again } = result;
+  const failed = rows.filter((row) => row.failed).length;
   const said = [
-    `The whole run is ${percent(run)} against the saved one${slow ? ": too slow, whatever the runner" : ""}.`,
-    failed.length === 0 ? `All ${rows.length} benches are within ${options.limit}% of that.` : `${failed.length} of ${rows.length} benches are over ${options.limit}% slower than that.`,
+    failed === 0
+      ? `None of ${rows.length} benches is more than ${options.limit}% slower than with the saved program.`
+      : `${failed} of ${rows.length} benches are more than ${options.limit}% slower than with the saved program, in each of ${ROUNDS} rounds.`,
   ];
-  if (added.length > 0) said.push(`No saved numbers yet: ${added.join("; ")}.`);
-  const text = `${table(rows, options.limit)}\n\n${said.join("\n")}\n`;
-  console.log(text);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Bench comparison\n\n${text}`);
-  const passed = failed.length === 0 && !slow;
-  if (process.env.GITHUB_OUTPUT && passed && options.keepNew && added.length > 0) appendFileSync(process.env.GITHUB_OUTPUT, "added=true\n");
-  process.exit(passed ? 0 : 1);
+  if (again.length > 0) said.push(`Measured more than once: ${again.join("; ")}.`);
+  if (added.length > 0) said.push(`Not in the saved program: ${added.join("; ")}.`);
+  if (added.length > 0 && failed === 0) save();
+  say(`${table(rows, options.limit)}\n\n${said.join("\n")}`);
+  return failed === 0 ? 0 : 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
