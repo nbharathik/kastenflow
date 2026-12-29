@@ -5,7 +5,7 @@
 
 import { act, cleanup, render } from "@testing-library/react";
 import { undo, undoDepth } from "@milkdown/kit/prose/history";
-import type { EditorView } from "@milkdown/kit/prose/view";
+import { EditorView } from "@milkdown/kit/prose/view";
 import { Activity } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -55,6 +55,16 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 describe("page editors used again", () => {
+  it("asks nothing of the window for an editor that is only kept ready", async () => {
+    const crepe = await createKastenCrepe(document.createElement("div"), {}, true);
+    // Where an editor is, or else the window's own page: gone by then when the window was closed meanwhile.
+    const asked = vi.spyOn(EditorView.prototype, "root", "get");
+    await new Promise((done) => setTimeout(done, 60));
+    expect(asked).not.toHaveBeenCalled();
+    asked.mockRestore();
+    await crepe.destroy();
+  });
+
   it("gives what is typed to the page it was typed in, however quickly the pages change", async () => {
     const { wrote, files, show } = pane({ a: "Page a\n", b: "Page b\n", c: "Page c\n" });
     for (let round = 0; round < 8; round++) {

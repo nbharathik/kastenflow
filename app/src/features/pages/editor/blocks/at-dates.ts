@@ -122,7 +122,8 @@ export const atDatesPlugin = $prose((ctx) => {
       const tell = () => {
         clearTimeout(soon);
         soon = window.setTimeout(() => {
-          const focused = view.hasFocus();
+          // An editor that is only kept ready stands in no window yet, so nobody is in it.
+          const focused = view.dom.isConnected && view.hasFocus();
           if (!view.isDestroyed && key.getState(view.state)?.focused !== focused) view.dispatch(view.state.tr.setMeta(key, focused ? "focus" : "blur").setMeta("addToHistory", false));
         }, 30);
       };
