@@ -96,3 +96,17 @@ test("the frontend runs on Linux and Windows; macOS stays in the Rust matrix", (
   assert.match(frontend, /os: \[ubuntu-24\.04, windows-latest\]/);
   assert.match(job(ci, "rust"), /os: \[ubuntu-24\.04, windows-latest, macos-latest\]/);
 });
+
+test("a full run builds the installers the way a release does, so their size shows before the tag", () => {
+  const trial = job(workflow("ci"), "installers");
+  const build = job(workflow("release"), "build");
+  assert.ok(trial, "installers job exists");
+  assert.match(trial, /^    if: github\.event_name == 'workflow_dispatch'\r?$/m);
+  assert.match(trial, /check-installer-size\.mjs "target\/\$TARGET\/release\/bundle" \d+/);
+  const lines = (text, from, to) => text.split(from)[1].split(to)[0].split(/\r?\n/).filter((line) => line.trim() && !/^\s*#/.test(line));
+  assert.deepEqual(lines(trial, "matrix:", "env:"), lines(build, "matrix:", "env:"), "the same systems");
+  // From the system libraries to the command-line tools, step by step.
+  const steps = (text) => lines(text, "- name: Install Linux system libraries for Tauri", "- name: Gather the files");
+  assert.deepEqual(steps(trial), steps(build), "the same steps");
+  assert.doesNotMatch(trial, /secrets\.|upload-artifact|permissions:/, "nothing is signed or kept");
+});

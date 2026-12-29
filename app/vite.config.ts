@@ -8,6 +8,7 @@ import { wasmGuard } from "../scripts/vite-wasm-guard.mjs";
 import { benchResults } from "./dev-bench.ts";
 import { devCsp } from "./dev-csp.ts";
 import { drawioDev } from "./dev-drawio.ts";
+import { newFonts } from "./new-fonts.ts";
 import { startFiles } from "./start-files.ts";
 
 // Settings follow the Tauri 2 + Vite guide: a fixed dev port the Rust side
@@ -49,6 +50,7 @@ export default defineConfig({
   // drawioDev serves the real diagram editor to the preview, when it was unpacked into public/drawio, and keeps it out of builds.
   plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults(), startFiles(pages, views, apart)],
   clearScreen: false,
+  css: { postcss: { plugins: [newFonts] } },
   server: {
     port: 1420,
     strictPort: true,
@@ -79,8 +81,8 @@ export default defineConfig({
     // Assets load from disk inside the app, not over a network; the editor
     // chunk (Milkdown, CodeMirror, KaTeX) is large but lazy.
     chunkSizeWarningLimit: 2500,
-    // A font stays a file of its own. Vite writes small files into the styles as text, and the old-format copies of four faces of Lato
-    // are small: every window that shows a slide loaded them before it could draw, and none ever used them (the woff2 comes first).
+    // A font stays a file of its own. Vite writes small files into the styles as text, and a window that shows a slide would load them
+    // before it could draw, used or not.
     assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     // dist/.vite/manifest.json lists each entry's chunks, for the first-page size gate.
     manifest: true,

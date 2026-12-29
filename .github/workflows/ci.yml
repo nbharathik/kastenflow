@@ -154,3 +154,69 @@ jobs:
       - name: First-page bundle size
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: node scripts/check-bundle.mjs app/dist
+
+  # What only a release build shows, such as an installer over its size, shows
+  # here, before the tag. The steps are the ones release.yml builds with
+  # (scripts/workflows.test.mjs compares them); nothing is signed or kept.
+  installers:
+    name: Installers (${{ matrix.name }})
+    needs: quick
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x64, os: macos-15-intel, target: x86_64-apple-darwin }
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Check every package has the same version
+        shell: bash
+        run: node scripts/check-version.mjs "v$(node scripts/check-version.mjs --print)"
+      - name: Say what a release would still need
+        shell: bash
+        env:
+          KASTEN_GITHUB_CLIENT_ID: ${{ vars.KASTEN_GITHUB_CLIENT_ID }}
+        run: node scripts/check-release-inputs.mjs
+      - name: Install Linux system libraries for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --target "$TARGET" --target wasm32-unknown-unknown
+      - run: pnpm install --frozen-lockfile
+      - name: Write the third-party notices
+        run: node scripts/notices.mjs
+      - name: Build the render page
+        shell: bash
+        run: |
+          node scripts/build-wasm.mjs --install
+          node scripts/build-render-page.mjs
+      - name: Build the installers
+        shell: bash
+        env:
+          KASTEN_GITHUB_CLIENT_ID: ${{ vars.KASTEN_GITHUB_CLIENT_ID }}
+        run: node scripts/build-installers.mjs "$TARGET"
+      - name: Check the installer size budget
+        shell: bash
+        run: node scripts/check-installer-size.mjs "target/$TARGET/release/bundle" 40
+      - name: Build the command-line tools
+        shell: bash
+        run: cargo build --release --locked --target "$TARGET" -p kasten-cli -p kasten-mcp

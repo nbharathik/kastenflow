@@ -10,7 +10,9 @@
 //   - a Rust crate named slides-* has no kasten-* dependency;
 //   - each of them is licensed Apache-2.0 and carries its LICENSE file;
 //   - app/src reaches a Slides package by its name, or by a further entry
-//   point the package lists in its "exports", never by a path inside it.
+//   point the package lists in its "exports", never by a path inside it;
+//   - the app does not come to slides-render, not through another package
+//   either: its installers have no room for a browser driver and its page.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -79,6 +81,30 @@ function checkCrates(root, metadata) {
   return problems;
 }
 
+/** How package `name`, with the features in `wanted`, comes to the package `target`: the names on the way, or null. */
+function wayTo(target, packages, name, wanted) {
+  if (name === target) return [name];
+  const pkg = packages.get(name);
+  if (!pkg) return null;
+  const on = new Set(wanted);
+  // A set grows while it is walked, so what a feature switches on is looked at too.
+  for (const feature of on) for (const more of pkg.features?.[feature] ?? []) on.add(more);
+  for (const dep of pkg.dependencies) {
+    if (dep.kind === "dev") continue;
+    const passed = [...on].filter((f) => f.startsWith(`${dep.name}/`)).map((f) => f.slice(dep.name.length + 1));
+    if (dep.optional && !passed.length && !on.has(`dep:${dep.name}`)) continue;
+    const way = wayTo(target, packages, dep.name, [...(dep.features ?? []), ...(dep.uses_default_features ? ["default"] : []), ...passed]);
+    if (way) return [name, ...way];
+  }
+  return null;
+}
+
+/** The app with slides-render inside: the page that draws slides and the driver of its browser. */
+function checkAppSize(metadata) {
+  const way = wayTo("slides-render", new Map(metadata.packages.map((pkg) => [pkg.name, pkg])), "kasten-app", ["default"]);
+  return way ? [`app/src-tauri/Cargo.toml: ${way.join(" > ")}: the installers have no room for what draws slides`] : [];
+}
+
 /** Every "name/sub" entry point the packages under packages/ export besides their main one. */
 function exportedEntries(packages, names) {
   const entries = new Set();
@@ -119,6 +145,7 @@ export function checkBoundaries(root, metadata) {
   }
   problems.push(...checkCrates(root, metadata));
   problems.push(...checkApp(root, exportedEntries(packages, names)));
+  problems.push(...checkAppSize(metadata));
   return problems;
 }
 
@@ -131,7 +158,7 @@ function main() {
   }
   const problems = checkBoundaries(root, JSON.parse(out.stdout));
   if (problems.length === 0) {
-    console.log("The Slides packages import nothing from Kasten.");
+    console.log("The Slides packages import nothing from Kasten, and the app draws no slides in a browser of its own.");
     return;
   }
   for (const p of problems) console.log(p);

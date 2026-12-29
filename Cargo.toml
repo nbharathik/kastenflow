@@ -53,6 +53,32 @@ todo = "warn"
 lto = "thin"
 strip = true
 
+# The glue is built small: about 600 commands of the desktop app, each with a
+# task of its own and its own reading of JSON, the tools for agents, and what
+# opens windows and talks to the system. Built for speed it was half of the
+# program, and nobody could feel it. What has to be fast keeps full speed: the
+# core, search, slides, pictures, SQLite and git. With `codegen-units = 1` the
+# compiler sees a package as a whole and finds more to share. `strip` is said
+# once more: cargo forgets the one above for a package with a line of its own.
+[profile.release.package]
+kasten-app = { opt-level = "s", codegen-units = 1, strip = true }
+kasten-cli = { opt-level = "s", codegen-units = 1, strip = true }
+kasten-mcp = { opt-level = "s", codegen-units = 1, strip = true }
+hyper = { opt-level = "s" }
+hyper-util = { opt-level = "s" }
+reqwest = { opt-level = "s" }
+rmcp = { opt-level = "s" }
+schemars = { opt-level = "s" }
+slides-pptx = { opt-level = "s" }
+tao = { opt-level = "s" }
+tauri = { opt-level = "s" }
+tauri-plugin-updater = { opt-level = "s" }
+tauri-runtime-wry = { opt-level = "s" }
+tauri-utils = { opt-level = "s" }
+wry = { opt-level = "s" }
+zbus = { opt-level = "s" }
+zvariant = { opt-level = "s" }
+
 # `tauri dev` and tests run debug builds. Optimising the dependencies
 # (SQLite, git, parsers) and lightly the core makes them two to three times
 # faster at run time, and lighter on the stack, for a longer first build

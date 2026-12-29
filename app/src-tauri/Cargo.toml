@@ -17,10 +17,9 @@ tauri-build.workspace = true
 [dependencies]
 kasten-core.workspace = true
 # Without kasten-mcp's `render` feature the app does not draw slides for agents (render_slide, render_grid,
-# exact text sizes for lint_deck): the render page is 10.3 MiB and the browser driver adds about 7 MiB of
-# code, which would bring the installer to about 26.7 MiB of its 30 MiB budget. The command-line
-# `kasten-mcp` draws them. To turn it on here: `kasten-mcp = { workspace = true, features = ["render"] }`,
-# and build the render page first (`just render-page`).
+# exact text sizes for lint_deck): the render page is 14 MiB and the browser driver adds about 7 MiB of code,
+# together 8 MiB of an installer that has no room for them. The command-line `kasten-mcp` draws them.
+# scripts/check-boundaries.mjs sees to it that no other package brings them in.
 kasten-mcp.workspace = true
 # Web pages that are not in UTF-8, read as the browser reads them. Already in
 # the tree through the web view.
@@ -79,8 +78,9 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 flate2 = "1.1.10"
 # The terminal: a pseudo terminal on every system (ConPTY on Windows).
 portable-pty = "0.9.0"
-# The `kasten` command inside the app, for the agents that work in its terminal.
-kasten-cli = { path = "../../crates/kasten-cli" }
+# The `kasten` command inside the app, for the agents that work in its terminal. Without its default
+# features: they would bring in the drawing of slides (see kasten-mcp above).
+kasten-cli = { path = "../../crates/kasten-cli", default-features = false }
 # Takes the place, the time and the camera out of the pictures that leave the app.
 slides-core.workspace = true
 
