@@ -123,7 +123,9 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   heard.current = (changed) => {
     if (unopened && changed === shown) startAgain();
   };
-  useEffect(() => onDiagramChanged((changed) => heard.current(changed)), []);
+  useEffect(() => {
+    return onDiagramChanged((changed) => heard.current(changed));
+  }, []);
 
   // A change applied from the chat while this editor is open: loaded when nothing here is unsaved, else the person is told.
   useReloadOnChange({
