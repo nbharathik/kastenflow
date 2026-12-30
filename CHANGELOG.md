@@ -4,6 +4,18 @@ Every release of KastenFlow (called Kasten before 1.1.0), newest first.
 Versions follow [Semantic Versioning](https://semver.org); the vault format
 has its own version, described in [docs/vault-format.md](docs/vault-format.md).
 
+## 1.2.7
+
+Everything under 1.2.6 below, which was never offered as a download, with three repairs:
+
+- **Pictures and PDFs of slides have the right size on Macs and Linux.** Slides came out
+  too small or cut off there, in PDFs, pictures, handouts and published pages. Windows was
+  not affected.
+- **A page opens at its top on Macs and Linux,** also when it starts with a heading, a
+  callout or a list.
+- **A diagram opens** also when the rest of its file arrives in the very moment the app
+  finds it is not whole.
+
 ## 1.2.6
 
 The largest release so far. Your notes stay the Markdown files they were, and a

@@ -1,6 +1,7 @@
-# What is new in 1.2.6
+# What is new in 1.2.7
 
-The ten things you notice first. The [changelog](../CHANGELOG.md) has every change.
+The ten things you notice first when you come from 1.2.5. The
+[changelog](../CHANGELOG.md) has every change, under 1.2.7 and 1.2.6.
 
 1. **Write a talk as a page.** You write, and the slides beside the words draw themselves.
    There are new designs, and **Design ideas** shows another look for a slide.
