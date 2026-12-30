@@ -23,13 +23,14 @@ export function pixelsOf(width: number, height: number, scale: number): { w: num
 
 /**
  * The SVG document that holds the markup: a `foreignObject` of `width` x
- * `height` units, shown at `scale` times that. The markup is parsed as HTML and
- * written back as XML, since an SVG is XML and HTML is not always well formed.
- * `css` is put in the document itself: an SVG drawn as an image loads nothing
- * from outside, so fonts in it must be data URLs.
+ * `height` units, at that size. The canvas makes it larger or smaller, never the
+ * document: WebKit (Macs and Linux) leaves everything placed, turned or faded in
+ * a `foreignObject` at its own size, whatever size the document is shown at. The
+ * markup is parsed as HTML and written back as XML, since an SVG is XML and HTML
+ * is not always well formed. `css` is put in the document itself: an SVG drawn as
+ * an image loads nothing from outside, so fonts in it must be data URLs.
  */
-export function svgDocument(html: string, css: string, width: number, height: number, scale: number): string {
-  const px = pixelsOf(width, height, scale) ?? { w: Math.max(1, Math.round(width * scale)), h: Math.max(1, Math.round(height * scale)) };
+export function svgDocument(html: string, css: string, width: number, height: number): string {
   const root = document.createElement("div");
   root.setAttribute("style", `width:${width}px;height:${height}px;margin:0;padding:0;overflow:hidden;background:transparent`);
   root.innerHTML = html;
@@ -37,7 +38,7 @@ export function svgDocument(html: string, css: string, width: number, height: nu
   style.textContent = css;
   root.prepend(style);
   const inner = new XMLSerializer().serializeToString(root);
-  return `<svg xmlns="${SVG}" width="${px.w}" height="${px.h}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${inner}</foreignObject></svg>`;
+  return `<svg xmlns="${SVG}" width="${width}" height="${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${inner}</foreignObject></svg>`;
 }
 
 /** Loads a picture from an address; null when the browser cannot draw it or takes too long. */
@@ -83,7 +84,7 @@ async function draw(html: string, css: string, width: number, height: number, sc
   if (!size) return null;
   const canvas = document.createElement("canvas");
   try {
-    const svg = svgDocument(html, css, width, height, scale);
+    const svg = svgDocument(html, css, width, height);
     const image = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
     if (!image) return null;
     canvas.width = size.w;

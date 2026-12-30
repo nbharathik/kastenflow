@@ -28,16 +28,13 @@ describe("the size of a picture", () => {
 });
 
 describe("the SVG that holds the markup", () => {
-  it("is a foreignObject of the units' size, shown at the scale", () => {
-    const svg = svgDocument("<span>x</span>", ".a{color:red}", 400, 120, 3);
-    expect(svg).toContain('width="1200"');
-    expect(svg).toContain('height="360"');
-    expect(svg).toContain('viewBox="0 0 400 120"');
-    expect(svg).toContain('<foreignObject x="0" y="0" width="400" height="120">');
+  it("has the size of what it holds: in one that is shown larger or smaller, WebKit leaves what is placed on a slide at its own size", () => {
+    const svg = svgDocument("<span>x</span>", ".a{color:red}", 400, 120);
+    expect(svg).toMatch(/^<svg xmlns="[^"]+" width="400" height="120"><foreignObject x="0" y="0" width="400" height="120">/);
   });
 
   it("is XML the browser will read: the HTML is written back closed, the CSS is escaped, and the namespaces are there", () => {
-    const svg = svgDocument("<p>one<br>two &nbsp; three</p><img src='a.png'>", 'a > b::after{content:"&"}', 50, 50, 1);
+    const svg = svgDocument("<p>one<br>two &nbsp; three</p><img src='a.png'>", 'a > b::after{content:"&"}', 50, 50);
     const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
     expect(parsed.querySelector("parsererror")).toBeNull();
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
@@ -47,7 +44,7 @@ describe("the SVG that holds the markup", () => {
   });
 
   it("puts the CSS before the markup it styles", () => {
-    const svg = svgDocument("<b>bold</b>", ".x{}", 10, 10, 1);
+    const svg = svgDocument("<b>bold</b>", ".x{}", 10, 10);
     expect(svg.indexOf("<style")).toBeGreaterThan(-1);
     expect(svg.indexOf("<style")).toBeLessThan(svg.indexOf("<b>"));
   });
@@ -110,6 +107,9 @@ describe("rasterize", () => {
     const svg = decodeURIComponent((source ?? "").split(",").slice(1).join(","));
     expect(svg).toContain("<span>x</span>");
     expect(svg).toContain(".a{}");
+    // The canvas makes it larger, not the drawing.
+    expect(svg).toContain('width="400" height="120"');
+    expect(svg).not.toContain("viewBox");
   });
 
   it("gives a JPEG on paper as well, for a page that is never seen through", async () => {

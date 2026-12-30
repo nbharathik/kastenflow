@@ -77,7 +77,8 @@ export async function smallRaster(html: string, css: string, width: number, heig
   const styles = styleFor(css, root.textContent ?? "");
   const inner = new XMLSerializer().serializeToString(root);
   await pause();
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>`;
+  // At its own size, and made smaller by the canvas: see `svgDocument` in the package.
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml"><style>`;
   const foot = `</style>${inner}</div></foreignObject></svg>`;
   // As text in the address, not as a file: a browser does not give back a drawing made from a file with markup in it.
   const image = await drawn(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(head)}${styles.map(write).join("")}${encodeURIComponent(foot)}`);

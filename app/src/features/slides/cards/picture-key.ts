@@ -3,8 +3,8 @@
 
 import { type Deck, type Slide, picturePaths, referencesVersion } from "@kasten-slides/wasm";
 
-/** Raised when the same slide would be drawn into another picture than before. */
-const DRAWN_AS = 1;
+/** Raised when the same slide would be drawn into another picture than before. 2: Macs and Linux had what is placed on a slide at a wrong size. */
+const DRAWN_AS = 2;
 
 /** The widths pictures are made in, in pixels. A few, so that a pane made a little wider goes on with the pictures there are. */
 const WIDTHS = [480, 960] as const;
