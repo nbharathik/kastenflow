@@ -42,6 +42,20 @@ export interface OpenNote {
   leave(key: string | undefined, body: string): void;
 }
 
+/** Does `put`, which shows another page, without holding a line of the page before in its place. Where the engine itself does not hold what
+ * is seen (Safari's, on Macs and Linux), the editor's library does. The empty line of a new editor becomes the first paragraph of the page,
+ * and where that stands further down, after a heading or a list, the page was scrolled down to it. The library asks for this style first. */
+function unheld({ style }: HTMLElement, put: () => void): void {
+  const own = style as { overflowAnchor?: string };
+  if (own.overflowAnchor !== undefined) return put();
+  own.overflowAnchor = "none";
+  try {
+    put();
+  } finally {
+    delete own.overflowAnchor;
+  }
+}
+
 /** Replaces the editor's document with `body`. Loading is not undoable. An editor of the window's pool (`pooled`) keeps what it read for the
  * next time, and gives a page left with this very text (`key`) its undo back. */
 export function openNote(crepe: Crepe, body: string, pooled?: { key: string | undefined }): OpenNote {
@@ -76,7 +90,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     const tr = state.tr.replaceWith(0, state.doc.content.size, content);
     loadFolds(view);
     // Opening a page: the sections folded last time are folded again.
-    view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
+    unheld(view.dom, () => view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true)));
     restoreFolds(view, () => ctx.get(foldKeyCtx.key));
   };
   const load = (text: string, loaded: Loaded<Node>) => {
