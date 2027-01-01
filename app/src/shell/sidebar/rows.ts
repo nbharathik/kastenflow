@@ -2,13 +2,17 @@
 // deep it lies and what holds it. Flat, because then a tree of thousands draws
 // only the rows in view, and folding moves the rows below it instead of
 // making a branch anew. Pure: SideTree.tsx draws it, useSideRows.ts feeds it.
+//
+// Opening a page never changes the list: no row opens, comes or goes because
+// of it. What is open is marked where its row is on show, and else on the row
+// it lies in, which is the project's while that is folded.
 
 import { readOverview } from "../../features/projects/overview/overview";
 import { statusOfProps } from "../../features/projects/state/status";
 import { iconOf, titleOf } from "../../features/workspace/names";
 import { projectKey } from "../../features/workspace/project-order";
 import { MORE_ROWS, sidebarLoose, sidebarRows, type TreeMatch } from "../../features/workspace/sidebar-rows";
-import { holders, noteAt, noteFolders, type FolderNode } from "../../features/workspace/tree";
+import { holders, noteAt, noteFolders, treeOf, type FolderNode } from "../../features/workspace/tree";
 import type { NoteMeta } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
@@ -33,6 +37,8 @@ export interface SideRow {
   open: boolean;
   /** The page or file that is open. */
   active: boolean;
+  /** What is open lies in it, and has no row of its own on show. */
+  holds: boolean;
   note: NoteMeta | null;
   pinned: boolean;
   /** An archived project, or what is in one. */
@@ -77,7 +83,7 @@ export interface TreeInput {
   studios: { active: readonly NoteMeta[]; archived: readonly NoteMeta[] } | null;
   files: readonly FileList[];
   match: TreeMatch | null;
-  isOpen(key: string, auto: boolean): boolean;
+  isOpen(key: string): boolean;
   limit(key: string): number;
   archivedOpen: ReadonlySet<string>;
   /** A new project's name is being typed. */
@@ -89,7 +95,7 @@ export const RECENT_ROWS = 5;
 
 export const headId = (section: SectionId): string => `head:${section}`;
 
-const BLANK = { icon: null, path: null, fold: null, open: false, active: false, note: null, pinned: false, quiet: false, extra: null, list: null } satisfies Partial<SideRow>;
+const BLANK = { icon: null, path: null, fold: null, open: false, active: false, holds: false, note: null, pinned: false, quiet: false, extra: null, list: null } satisfies Partial<SideRow>;
 
 class Builder {
   rows: SideRow[] = [];
@@ -113,17 +119,25 @@ class Builder {
   add(key: string, row: Pick<SideRow, "kind" | "title"> & Partial<SideRow>, depth: number, parent: string | null): SideRow {
     const made: SideRow = { ...BLANK, ...row, id: this.idOf(key), section: this.section, depth, parent };
     this.rows.push(made);
+    // The mark is on the innermost row on show.
+    if (made.active || made.holds) for (let up = parent; up !== null; ) up = this.unmark(up);
     return made;
   }
 
-  /** A list cut after its first rows, with a last row that shows more. What is open, or holds it, always shows. */
+  /** Takes the mark off the row `id`, and names the one that holds it. */
+  private unmark(id: string): string | null {
+    const row = this.rows.findLast((one) => one.id === id);
+    if (row) row.holds = false;
+    return row?.parent ?? null;
+  }
+
+  /** A list cut after its first rows, with a last row that shows more. */
   private cut<T extends { path: string }>(items: readonly T[], list: string, depth: number, parent: string | null, draw: (item: T) => void): void {
-    const { match, current } = this.input;
+    const { match } = this.input;
     const shown = match ? items.filter((item) => match.show.has(item.path)) : items;
     const limit = match ? Infinity : this.input.limit(list);
     shown.slice(0, limit).forEach(draw);
     if (shown.length <= limit) return;
-    shown.slice(limit).filter((item) => item.path === current || this.holding.has(item.path)).forEach(draw);
     const more = Math.min(MORE_ROWS, shown.length - limit);
     this.add(`more:${list}`, { kind: "more", title: `Show ${more.toLocaleString()} more of ${shown.length.toLocaleString()}`, list }, depth, parent);
   }
@@ -145,7 +159,7 @@ class Builder {
     const files = project ? input.files.map((of) => ({ of, mine: of.files.filter((f) => f.project === project) })).filter(({ mine }) => mine.length > 0) : [];
     const views = project && !match ? readOverview(note.props).tables : [];
     const holds = children.length > 0 || files.length > 0 || views.length > 0;
-    const open = match?.open.has(note.path) === true || input.isOpen(note.path, this.holding.has(note.path));
+    const open = match?.open.has(note.path) === true || input.isOpen(note.path);
     const row = this.add(
       note.path,
       {
@@ -156,6 +170,7 @@ class Builder {
         fold: holds || open ? note.path : null,
         open,
         active: note.path === input.current,
+        holds: this.holding.has(note.path),
         note,
         pinned: project ? input.pinnedProjects.includes(projectKey(note)) && !quiet : input.pinnedPages.includes(note.path),
         quiet,
@@ -178,8 +193,9 @@ class Builder {
     const matching = match !== null && hasMatch(node, match.show);
     if (match && !matching) return;
     const key = `folder:${node.path}`;
-    const open = this.input.isOpen(key, matching || current?.startsWith(`${node.path}/`) === true);
-    const row = this.add(key, { kind: "folder", title: node.name, icon: lineIcon(open ? "folder-open" : "folder"), path: node.path, fold: key, open, extra: node.count.toLocaleString() }, depth, parent);
+    const open = matching || this.input.isOpen(key);
+    const holds = current?.startsWith(`${node.path}/`) === true;
+    const row = this.add(key, { kind: "folder", title: node.name, icon: lineIcon(open ? "folder-open" : "folder"), path: node.path, fold: key, open, holds, extra: node.count.toLocaleString() }, depth, parent);
     if (!open) return;
     for (const inner of node.folders) this.folder(inner, depth + 1, row.id);
     this.notes(node.notes, key, depth + 1, row.id);
@@ -216,7 +232,8 @@ class Builder {
     if (kept.length === 0) return;
     const key = `archived:${this.section}`;
     const open = match !== null || this.input.archivedOpen.has(this.section);
-    const row = this.add(key, { kind: "archived", title: `Archived (${kept.length.toLocaleString()})`, fold: key, open, quiet: true }, 0, null);
+    const holds = kept.some((note) => note.path === this.input.current || this.holding.has(note.path));
+    const row = this.add(key, { kind: "archived", title: `Archived (${kept.length.toLocaleString()})`, fold: key, open, holds, quiet: true }, 0, null);
     if (open) for (const note of kept) this.note(note, 1, row.id, true);
   }
 }
@@ -253,12 +270,20 @@ function rowsOf(id: SectionId, input: TreeInput, holding: ReadonlySet<string>): 
   return build.rows.length > 0 ? build.rows : null;
 }
 
-const FIELDS = ["id", "kind", "title", "icon", "depth", "parent", "path", "fold", "open", "active", "note", "pinned", "quiet", "extra", "list"] as const;
+const FIELDS = ["id", "kind", "title", "icon", "depth", "parent", "path", "fold", "open", "active", "holds", "note", "pinned", "quiet", "extra", "list"] as const;
 const sameRow = (a: SideRow, b: SideRow) => FIELDS.every((key) => a[key] === b[key]);
+
+/** What the open page lies in: the pages and the project that hold it; of a whiteboard, a deck or a diagram its project. */
+function holdersOf({ notes, current, files }: TreeInput): ReadonlySet<string> {
+  const holding = holders(notes, current);
+  const project = holding.size > 0 || !current ? null : files.flatMap((of) => of.files).find((file) => file.path === current)?.project;
+  const note = project ? treeOf(notes).projectNote.get(project) : undefined;
+  return note ? new Set([note.path]) : holding;
+}
 
 /** The sections on show with their rows. What did not change since `was` is the same object, so that its row is not drawn again. */
 export function sideSections(input: TreeInput, was: readonly SideSection[] = []): readonly SideSection[] {
-  const holding = holders(input.notes, input.current);
+  const holding = holdersOf(input);
   const out: SideSection[] = [];
   for (const id of input.sections) {
     const made = rowsOf(id, input, holding);

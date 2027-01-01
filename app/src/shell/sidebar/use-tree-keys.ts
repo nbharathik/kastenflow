@@ -47,9 +47,9 @@ interface Acts {
   above(): void;
 }
 
-/** The row that stands for the open page: in its own section rather than among the Favourites or the recent ones. */
+/** The row that stands for the open page, or the one it lies in: in its own section rather than among the Favourites or the recent ones. */
 function activeRow({ sections }: Tree): SideRow | undefined {
-  const rows = sections.filter((s) => !s.folded).flatMap((s) => s.rows.filter((r) => r.active));
+  const rows = sections.filter((s) => !s.folded).flatMap((s) => s.rows.filter((r) => r.active || r.holds));
   return rows.find((r) => r.section !== "Favourites" && r.section !== "Recent") ?? rows[0];
 }
 

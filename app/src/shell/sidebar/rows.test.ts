@@ -33,7 +33,7 @@ function input(over: Partial<TreeInput> = {}): TreeInput {
     studios: null,
     files: [{ kind: "diagrams", icon: "diagram", noun: "diagram", files: [FLOW] }],
     match: null,
-    isOpen: (_key, auto) => auto,
+    isOpen: () => false,
     limit: () => 15,
     archivedOpen: new Set(),
     naming: false,
@@ -57,12 +57,33 @@ describe("the rows of the sidebar's tree", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("cuts a long list of files too, and keeps the open one in sight", () => {
+  it("cuts a long list of files too", () => {
     const files = Array.from({ length: 20 }, (_, i) => ({ path: `projects/alpha/${i}.drawio`, title: `Diagram ${i}`, project: "alpha" }));
-    const rows = drawn({ isOpen: () => true, current: files[18]!.path, files: [{ kind: "diagrams", icon: "diagram", noun: "diagram", files }] })[0]!;
-    expect(rows.filter((t) => t.includes("Diagram"))).toHaveLength(16);
-    expect(rows).toContain("  Diagram 18");
+    const rows = drawn({ isOpen: () => true, files: [{ kind: "diagrams", icon: "diagram", noun: "diagram", files }] })[0]!;
+    expect(rows.filter((t) => t.includes("Diagram"))).toHaveLength(15);
     expect(rows.at(-1)).toBe("  Show 5 more of 20");
+  });
+
+  it("has the same rows whatever is open, and marks the innermost one on show that it lies in", () => {
+    const marked = (current: string, over: Partial<TreeInput> = {}) => sideSections(input({ current, ...over })).flatMap((s) => s.rows.filter((r) => r.active || r.holds).map((r) => `${r.title}${r.active ? "" : " …"}`));
+    const PLAN = NOTES[1]!.path;
+    const cases: [string, string[], string[]][] = [
+      // What is open, the mark while all is folded, and with every row open.
+      [PLAN, ["Alpha …"], ["Plan"]],
+      [FLOW.path, ["Alpha …"], ["Login flow"]],
+      ["library/Inside.md", ["Loose …"], ["Inside"]],
+      ["Areas/Work.md", ["Areas …"], ["Work"]],
+      [ALPHA.path, ["Alpha"], ["Alpha"]],
+    ];
+    for (const [current, folded, open] of cases) {
+      expect(drawn({ current })).toEqual(drawn());
+      expect(drawn({ current, isOpen: () => true })).toEqual(drawn({ isOpen: () => true }));
+      expect(marked(current)).toEqual(folded);
+      expect(marked(current, { isOpen: () => true })).toEqual(open);
+    }
+    // Below the rows a long list shows, and in the folded group of the archived ones.
+    expect(marked(PLAN, { isOpen: () => true, limit: () => 0 })).toEqual(["Alpha …"]);
+    expect(marked(PLAN, { projects: { active: [], archived: [ALPHA] } })).toEqual(["Archived (1) …"]);
   });
 
   it("lists the last five pages under Recent, as plain rows", () => {

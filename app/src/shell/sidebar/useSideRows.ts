@@ -6,31 +6,17 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { useStudios } from "../../features/studio/studios";
 import { usePrefs } from "../../features/workspace/prefs";
-import { projectKey } from "../../features/workspace/project-order";
 import { useProjectLists } from "../../features/workspace/project-actions";
 import { projectOfView } from "../../features/workspace/project-place";
 import { matchTree } from "../../features/workspace/sidebar-rows";
 import { useWorkspace } from "../../features/workspace/store";
-import { noteAt } from "../../features/workspace/tree";
 import { inTauri } from "../../lib/api";
 import { useShell } from "../../lib/store";
-import type { NoteMeta } from "../../lib/vault/types";
 import { useDrawnNotes } from "../drawn-notes";
 import { sideSections, type SideSection } from "./rows";
-import { shownSections, type SectionId } from "./sections";
+import { shownSections } from "./sections";
 import { useTreeFiles } from "./tree-files";
-import { isOpen, limitOf, setArchivedOpen, useTreeState } from "./tree-state";
-
-/** Going to an archived project (from search, say) unfolds its group, so the sidebar shows where it is. Archiving the one on screen leaves it folded: that puts a project out of the way. */
-function useArchivedOnShow(section: SectionId, archived: readonly NoteMeta[], notes: readonly NoteMeta[], current: string | undefined): void {
-  const shown = useRef(current);
-  useEffect(() => {
-    if (shown.current === current) return;
-    shown.current = current;
-    const note = current ? noteAt(notes, current) : undefined;
-    if (note && archived.some((n) => projectKey(n) === projectKey(note))) setArchivedOpen(section, true);
-  }, [section, archived, notes, current]);
-}
+import { limitOf, useTreeState } from "./tree-state";
 
 export function useSideRows(): readonly SideSection[] {
   const notes = useDrawnNotes();
@@ -48,10 +34,8 @@ export function useSideRows(): readonly SideSection[] {
   const ordinary = useProjectLists("ordinary");
   const studios = useProjectLists("studio");
   const files = useTreeFiles();
-  const { expanded, closed, limits, archived, filter } = useTreeState();
+  const { expanded, limits, archived, filter } = useTreeState();
 
-  useArchivedOnShow("Projects", ordinary.archived, notes, current);
-  useArchivedOnShow("Studios", studios.archived, notes, current);
   // Studios are a kind of project the core knows by its header; asked again when the projects change.
   const client = useWorkspace((s) => s.client);
   const load = useStudios((s) => s.load);
@@ -82,7 +66,7 @@ export function useSideRows(): readonly SideSection[] {
         studios: inTauri() ? studios : null,
         files,
         match,
-        isOpen: (key, auto) => isOpen({ expanded, closed }, key, auto),
+        isOpen: (key) => expanded.has(key),
         limit: (key) => limitOf(limits, key),
         archivedOpen: archived,
         naming,
@@ -90,5 +74,5 @@ export function useSideRows(): readonly SideSection[] {
       last.current,
     );
     return last.current;
-  }, [sections, folded, notes, current, favourites, pinnedPages, pinnedProjects, recent, showCards, ordinary, studios, files, match, expanded, closed, limits, archived, naming]);
+  }, [sections, folded, notes, current, favourites, pinnedPages, pinnedProjects, recent, showCards, ordinary, studios, files, match, expanded, limits, archived, naming]);
 }

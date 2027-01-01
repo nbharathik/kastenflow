@@ -1,10 +1,11 @@
-// The Page tree section: the project's pages and sub-pages, the open one
-// marked. The keys are those of a tree (→ and ← open and close a page and go
+// The Page tree section: the project's pages and sub-pages. The open one is
+// marked, or while its row is folded away the one it lies in: opening a page
+// never changes the tree. The keys are those of a tree (→ and ← open and close a page and go
 // in and out of it), Alt+↑ and Alt+↓ put a sub-page in order, and so does
 // dragging: onto a page's middle it goes inside, at the edge of a page beside
 // it, before or after it.
 
-import { memo, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { memo, useLayoutEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 
 import { droppedAt } from "../../../lib/drop";
 import type { NoteMeta } from "../../../lib/vault/types";
@@ -64,12 +65,10 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
   const rows = useMemo(() => shown.map((line) => line.id), [shown]);
   const pins = useMemo(() => new Set(pinsOf(project.props)), [project.props]);
 
-  // The open page is in sight, whatever it is inside of.
-  useEffect(() => {
-    const { notes } = useWorkspace.getState();
+  const marked = useMemo(() => {
     const note = path === null ? undefined : noteAt(notes, path);
-    if (note && note.project === folder) setTreeOpen(ancestors(notes, note).map((n) => n.path), true);
-  }, [path, folder]);
+    return note && [note, ...ancestors(notes, note).reverse()].find((n) => byId.has(n.path))?.path;
+  }, [notes, path, byId]);
 
   const keys = useListKeys({
     rows,
@@ -165,7 +164,7 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
           onDrop={onDrop}
         >
           {shown.map((line) => (
-            <TreeRow key={line.id} note={line.note} depth={line.depth} inside={line.inside} open={line.open} active={line.id === path} pinned={pinned(line.note)} drop={drop?.id === line.id ? drop.side : undefined} />
+            <TreeRow key={line.id} note={line.note} depth={line.depth} inside={line.inside} open={line.open} marked={line.id !== marked ? undefined : line.id === path ? "page" : "location"} pinned={pinned(line.note)} drop={drop?.id === line.id ? drop.side : undefined} />
           ))}
         </RowList>
       )}
@@ -191,13 +190,14 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
 }
 
 interface TreeRowProps extends Pick<TreeLine, "note" | "depth" | "inside" | "open"> {
-  active: boolean;
+  /** It is the open page, or that lies in it. */
+  marked?: "page" | "location";
   pinned: boolean;
   drop?: Side;
 }
 
 /** One page. It has no handlers of its own: the tree hears its clicks, keys and drags. */
-const TreeRow = memo(function TreeRow({ note, depth, inside, open, active, pinned, drop }: TreeRowProps) {
+const TreeRow = memo(function TreeRow({ note, depth, inside, open, marked, pinned, drop }: TreeRowProps) {
   const { current } = useRowState(note.path);
   const keys = useRowList()?.keys;
   const title = titleOf(note);
@@ -208,12 +208,12 @@ const TreeRow = memo(function TreeRow({ note, depth, inside, open, active, pinne
       aria-label={title}
       aria-level={depth + 1}
       aria-expanded={inside > 0 ? open : undefined}
-      aria-current={active ? "page" : undefined}
+      aria-current={marked}
       aria-selected={current}
       data-row={note.path}
       data-flip={note.path}
       data-current={current ? "" : undefined}
-      data-open={active ? "" : undefined}
+      data-open={marked ? "" : undefined}
       data-drop={drop}
       draggable
       className="ui-row kasten-projpanel-page"

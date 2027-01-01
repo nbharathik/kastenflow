@@ -291,7 +291,7 @@ describe("AppShell", () => {
     await act(async () => useWorkspace.getState().openPath("library/welcome.md"));
     await act(async () => useWorkspace.getState().openPath("projects/demo/pages/roadmap.md", "split"));
     await expect.poll(() => screen.queryAllByRole("textbox", { name: "Page title" }).length, { timeout: 20_000 }).toBe(2);
-    // Its project is open, as it holds the open page.
+    await act(async () => void fireEvent.click(document.querySelector('.side-fold[aria-label^="Expand"]')!));
     await choose("Roadmap", /Rename/);
     const focused = document.activeElement as HTMLTextAreaElement;
     expect(focused.getAttribute("aria-label")).toBe("Page title");

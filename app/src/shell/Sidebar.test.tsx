@@ -118,14 +118,17 @@ describe("pages under a project", () => {
     expect(project.indexOf("clipped link")).toBeGreaterThan(project.indexOf("Page 20"));
   });
 
-  it("keeps the row of the open page in sight, unfolding what holds it, until the person closes that", async () => {
+  it("stands still as a page opens, with its project marked, and shows its row once the person unfolds that", async () => {
     mount();
-    act(() => state().openPath("projects/big/pages/Page 18.md"));
-    expect(row("Page 18").getAttribute("aria-current")).toBe("page");
-    await press("Big project", "Collapse Big project");
+    act(() => state().openPath("projects/big/pages/Page 03.md"));
     expect(pages()).toHaveLength(0);
+    expect(row("Big project").getAttribute("aria-current")).toBe("location");
     await unfold("Big project");
-    expect(pages()).toContain("Page 18");
+    expect(row("Page 03").getAttribute("aria-current")).toBe("page");
+    expect(row("Big project").hasAttribute("aria-current")).toBe(false);
+    act(() => state().openPath("projects/big/pages/Page 18.md"));
+    expect(pages()).toHaveLength(15);
+    expect(row("Big project").getAttribute("aria-current")).toBe("location");
   });
 });
 

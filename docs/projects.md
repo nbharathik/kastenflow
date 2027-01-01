@@ -50,6 +50,7 @@ The row of tabs is the same everywhere in the project.
 | **Captures** | Pages you saved from the web. The tab shows once there are some |
 
 In the sidebar, the arrow before a project unfolds its pages, and its **•••** has **Add a page**.
+Only you unfold it: opening a page marks the name of its project and moves nothing.
 
 To keep the project in sight while you work on one of its pages, open the right panel
 (`Ctrl+.`) and its **Project** tab: status, progress, pinned pages, the page tree and
