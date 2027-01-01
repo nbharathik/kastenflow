@@ -205,11 +205,11 @@ export const ENTRIES: SettingEntry[] = [
     [
       "mode",
       "How much agents may do",
-      "Review everything holds every change for your review. Balanced lets small changes through and holds big or risky ones. Autonomous lets agents work freely for a time you choose; a restore point is saved first, and everything can be undone.",
-      "review everything balanced autonomous permission approve trust free hands off unattended",
+      "Ask first holds every change for your OK. Balanced lets small changes through and holds big or risky ones. Auto lets agents work by themselves for a time you choose; a restore point is saved first, and everything can be undone.",
+      "ask first balanced auto review everything autonomous permission approve approval trust free hands off unattended",
     ],
-    ["modeUntil", "How long Autonomous lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "autonomous time box hour duration expire end", { quiet: true }],
-    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project autonomous review"],
+    ["modeUntil", "How long Auto lasts", "1 hour, 8 hours, or until you turn it off. When the time is up, agents are on Balanced again.", "auto autonomous time box hour duration expire end", { quiet: true }],
+    ["modeProjects", "Projects with a mode of their own", "A project can be stricter or looser than everything else. Agents working in it follow its mode.", "project override per project auto autonomous review ask first"],
     [
       "cli",
       "Coding agents",

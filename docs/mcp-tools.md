@@ -85,9 +85,9 @@ through these tools and never by editing your files on its own. What to expect:
   new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
   very long paragraph. A block you changed since it read the page is refused, with
   what it holds now, and an edit never lands on another block with the same words.
-- **You decide how much it may do alone.** Review everything holds each change for you,
+- **You decide how much it may do alone.** Ask first holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
-  Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
+  Auto lets it work without asking. Locked pages and LaTeX documents are read-only
   to it, and nothing is ever deleted for good. See [Agent modes](agents.md).
 - **What you hide from AI is not there for it.** No tool, resource or error names a hidden
   page, project or deck. See [What is hidden from AI](#what-is-hidden-from-ai).
@@ -136,7 +136,7 @@ A few tools ask the KastenFlow app to do something only it can: build a LaTeX do
   sandbox and time limit). What the app then keeps in your vault, a figure or the PDF, goes
   through the same checks and the same agent mode as any change an AI makes, inside the AI's
   session, so it can be undone with the rest.
-- **In Review mode, or in a chat that previews its changes,** a kept PDF waits with the other
+- **On Ask first, or in a chat that previews its changes,** a kept PDF waits with the other
   changes. A diagram is not drawn for a chat that has changes it has not applied yet, because
   the app would draw the version in the vault.
 

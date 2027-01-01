@@ -41,8 +41,11 @@ The model's name in the message box opens a panel where you change the model for
 shows what the model takes, such as reasoning effort or the longest answer. A model that cannot use tools can still
 answer from what you attach, but it cannot change your notes, and the panel says so.
 
-Claude Code and OpenCode answer with the program on your computer and your own account. For running Claude Code
-or Codex in a terminal, see [AI agents](agents.md#claude-code-and-codex-in-kastenflow).
+Claude Code and OpenCode answer with the program on your computer and your own account. When one of them wants to do
+something outside your notes, such as running a command, a card in the chat says what: **Allow**, **Allow for this chat**
+or **Deny**. With **Allow for this chat** exactly the same thing is not asked again in that chat until you close
+KastenFlow. For running Claude Code or Codex in a terminal, see
+[AI agents](agents.md#claude-code-and-codex-in-kastenflow).
 
 ## Open, fold and move the chat
 
@@ -130,17 +133,21 @@ If a file changed in the meantime, KastenFlow joins both where it can. Where it 
 **Recalculate** works the changes out again on the files as they are now. A rename, a move, the trash or a rewrite of
 a whole note goes to **Review** as a proposal.
 
-Under *Changes to your notes* in the model's panel you choose this for each chat:
+The button next to **+** in the message box says what happens to the changes of this chat, and a press on it lets you
+choose. It is in every chat, also beside your slides:
 
 | Choice | What it does |
 | --- | --- |
 | **Ask first** | Every change waits for you |
-| **Apply directly** | Changes are saved as the chat makes them |
-| **Auto** | Small changes to the page you are on are saved; the rest waits |
+| **Balanced** | Small changes to the page or the deck you are on are saved; the rest waits |
+| **Auto** | Changes are saved as the chat makes them |
 | **Look only** | The chat reads your notes and changes nothing |
 
-Your [agent mode](agents.md#the-three-modes) comes first: under *Review everything* or *Autonomous* the first three make
-no difference. **Undo this chat's changes** in the chat's ••• menu takes back all that was applied. Everything is in
+A new chat starts with what you chose last; **Look only** is always for one chat.
+
+The [mode for all agents](agents.md#the-three-modes) comes first: while it is on *Ask first* or *Auto*, the first three
+make no difference, and the button shows what holds. A coding agent such as Claude Code follows the mode for all agents;
+for it you choose between that and **Look only**. **Undo this chat's changes** in the chat's ••• menu takes back all that was applied. Everything is in
 History too, and pages you lock with **Lock for agents** are read-only to the AI.
 
 ## Hide something from AI

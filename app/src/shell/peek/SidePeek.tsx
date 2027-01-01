@@ -11,12 +11,12 @@ import { usePeek, type Peek } from "../../features/peek/store";
 import { fitPeek, PEEK_WIDTH, usePeekWidth, type Fit } from "../../features/peek/width";
 import { useWorkspace } from "../../features/workspace/store";
 import { currentTab, samePlace } from "../../features/workspace/tabs";
-import { atOnce } from "../../lib/at-once";
 import { useFollowKeys } from "./follow-keys";
 import { growPeek } from "./grow";
 import { useKeysBack, useOpenRow } from "./open-row";
 import { PeekBar } from "./PeekBar";
 import { PeekBody } from "./PeekBody";
+import { useSideRoom } from "./side-room";
 import { useNeighboursReady } from "./use-peek";
 
 /** The peek belongs to the tab it was opened over: it closes when that one shows something else, or is no longer in front. */
@@ -36,8 +36,7 @@ export function SidePeek({ peek, closing = false }: { peek: Peek; closing?: bool
   const row = usePeek((s) => s.row);
   const el = useRef<HTMLElement>(null);
   const width = usePeekWidth((s) => s.width);
-  // Known before the first drawing, so that it comes as wide as it stays.
-  const [room, setRoom] = useState(() => document.querySelector("[data-peek-room]")?.clientWidth ?? 0);
+  const room = useSideRoom(el);
   const fit = fitPeek(width, room);
   useOpenRow(row);
   useNeighboursReady(peek.path);
@@ -46,17 +45,6 @@ export function SidePeek({ peek, closing = false }: { peek: Peek; closing?: bool
   useKeysBack(closing);
   // Over a browser tab's page it would be hidden behind it (a center peek is a Modal, which steps it aside).
   useOccludes(!closing, () => (el.current ? boxOf(el.current.getBoundingClientRect()) : null));
-
-  // The room both have: the view's and the peek's together.
-  useLayoutEffect(() => {
-    const both = el.current?.parentElement;
-    if (!both) return;
-    setRoom(both.clientWidth);
-    if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(atOnce(() => setRoom(both.clientWidth)));
-    watch.observe(both);
-    return () => watch.disconnect();
-  }, []);
 
   useEffect(() => {
     // On the window: a list, a menu or the editor has Escape first.

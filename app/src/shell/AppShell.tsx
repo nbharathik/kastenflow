@@ -7,6 +7,7 @@ import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
+import { useAgentPanel } from "../features/agents/panel/state";
 import { usePanels } from "../features/chat/panels/state";
 import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
@@ -144,6 +145,8 @@ const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").the
 const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
 const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
 const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
+// How much agents may do, at the side of the view.
+const AgentPanel = laterPart(() => import("../features/agents/panel/AgentPanel").then((m) => m.default), WHEN_ASKED);
 const PageChooser = laterPart(() => import("../features/workspace/overlays/PageChooser").then((m) => m.default), WHEN_ASKED);
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 /** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
@@ -186,6 +189,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const peeking = usePeek((s) => s.peek !== null);
   const [peeked, setPeeked] = useState(false);
   if (peeking && !peeked) setPeeked(true);
+  // The same for the agent settings, which stand in the same place.
+  const settingAgents = useAgentPanel((s) => s.open);
+  const [setAgents, setSetAgents] = useState(false);
+  if (settingAgents && !setAgents) setSetAgents(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -315,6 +322,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
               <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-room>
                 <Panes />
                 {peeked && <PagePeek />}
+                {setAgents && <AgentPanel />}
               </div>
               {/* Out of sight in focus mode, and as they were after it. */}
               <Activity mode={focusMode ? "hidden" : "visible"}>

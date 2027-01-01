@@ -1,8 +1,8 @@
 // Where a message is written: the thread's context chips (and the files,
 // pictures and long pastes waiting to go with it), a box that grows with what
 // is typed up to eight rows (in the style sheet: nothing is measured, so typing
-// stays quick), "+" for more context, the model, and Send, with Stop beside it
-// while an answer streams. Send while it works queues the message for the
+// stays quick), "+" for more context, what happens to the changes it makes, the
+// model, and Send, with Stop beside it while an answer streams. Send while it works queues the message for the
 // model's next step. Enter sends and Shift+Enter starts a new line. A "/" at
 // the start of a line lists what can be done; @ or [[ adds a page, a
 // whiteboard, a presentation or a day. Files dropped or pasted on the box are
@@ -27,6 +27,7 @@ import { AddContext } from "./AddContext";
 import { INSERT_TEXT } from "./AttachmentChips";
 import type { Choice, Trigger } from "./box-menu";
 import { BoxMenu, rowId } from "./BoxMenu";
+import { ChangesPicker } from "./ChangesPicker";
 import { ContextChips } from "./ContextChips";
 import { ModelPicker } from "./ModelPicker";
 import { newChat } from "./new-chat";
@@ -226,6 +227,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
       {menu.open && <BoxMenu id={listId} menu={menu} />}
       <div className="kasten-chat-composer-bar">
         <AddContext thread={thread} page={page} showFollow={showFollow} />
+        <ChangesPicker thread={thread} />
         <span className="kasten-chat-grow" />
         <ModelPicker thread={thread} />
         {thread.streaming && (

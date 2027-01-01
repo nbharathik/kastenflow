@@ -1,5 +1,6 @@
-/* Settings → AI agents → How much agents may do: three cards to pick from, and
-   a row per project with a mode of its own. Tokens only, so light and dark follow. */
+/* How much agents may do, in Settings and in the panel at the side: three
+   cards to pick from, and a row for each agent or project with a rule of its
+   own. Tokens only, so light and dark follow. */
 
 .kasten-mode-cards {
   display: grid;
@@ -41,8 +42,15 @@
 }
 
 .kasten-mode-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--text-14);
   font-weight: 600;
+}
+
+.kasten-mode-card[data-checked="true"] .kasten-mode-name > svg {
+  color: var(--color-accent);
 }
 
 .kasten-mode-sentence {

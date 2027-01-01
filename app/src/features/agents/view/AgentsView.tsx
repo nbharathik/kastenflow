@@ -23,7 +23,7 @@ import { useAgentsNow, useAgentsWatch } from "../now";
 import { useAgentRequests } from "../show";
 import { AgentDetail } from "./AgentDetail";
 import { AgentRow } from "./AgentRow";
-import { VaultMode } from "./VaultMode";
+import { ModeButton } from "../ModeButton";
 import { findOpen, groupsOf, nameOf, standing, togetherWords, waitingWords } from "./words";
 
 const ConnectDialog = lazy(() => import("./ConnectDialog").then((m) => ({ default: m.ConnectDialog })));
@@ -32,6 +32,7 @@ const ConnectDialog = lazy(() => import("./ConnectDialog").then((m) => ({ defaul
 type Open = { key: string | null; session: string | null } | null;
 
 const TICK_MS = 30_000;
+const MODE = <ModeButton />;
 
 export default function AgentsView() {
   useAgentsWatch();
@@ -82,27 +83,24 @@ export default function AgentsView() {
   const go = useWorkspace.getState();
 
   return (
-    <ViewFrame title="Agents" actions={actions}>
+    <ViewFrame title="Agents" aside={MODE} actions={actions}>
       {!now && error ? (
         <ErrorState title="Who is at work could not be read" message={error} onRetry={() => void useAgentsNow.getState().refresh()} />
       ) : !now ? (
         <Wait view label="Seeing who is at work" />
       ) : (
         <div ref={box} className="kasten-agents" data-open={shown ? "" : undefined}>
-          <div className="kasten-agents-top">
-            <p className="kasten-agents-standing">
-              <span>{standing(agents)}</span>
-              {waiting > 0 && (
-                <>
-                  {" "}
-                  <button type="button" className="kasten-agents-link" onClick={() => go.go({ view: "review" })}>
-                    {waitingWords(waiting)}
-                  </button>
-                </>
-              )}
-            </p>
-            <VaultMode />
-          </div>
+          <p className="kasten-agents-standing">
+            <span>{standing(agents)}</span>
+            {waiting > 0 && (
+              <>
+                {" "}
+                <button type="button" className="kasten-agents-link" onClick={() => go.go({ view: "review" })}>
+                  {waitingWords(waiting)}
+                </button>
+              </>
+            )}
+          </p>
           <WaitingLater />
           {now.together.map((each) => (
             <p key={each.path} className="kasten-agents-together">

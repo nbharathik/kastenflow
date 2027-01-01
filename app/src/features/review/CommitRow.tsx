@@ -113,7 +113,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {commit.approvedBy && commit.approvedBy !== "autonomous-mode" && <Pill tone="ok">approved by {commit.approvedBy}</Pill>}
-          {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were set to Autonomous">autonomous</Pill>}
+          {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were on Auto">auto</Pill>}
           {commit.undoes && <Pill title="Takes an earlier change back">undo</Pill>}
           {undone && <Pill title="A later change undid this one">undone</Pill>}
           {author && <MadeBy commit={commit} />}

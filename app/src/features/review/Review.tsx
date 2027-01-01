@@ -6,6 +6,7 @@ import { FlipList } from "../../lib/FlipList";
 import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
 import type { Proposal } from "../../lib/vault/types";
 import { showAgent } from "../agents/show";
+import { ModeButton } from "../agents/ModeButton";
 import { waitWords } from "../agents/policy";
 import { useAgentMode } from "../agents/store";
 import { titleOf } from "../workspace/names";
@@ -17,12 +18,13 @@ import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
 import { stopTrusting, TrustedMark, useStillTrusted, useTrustedSessions } from "./trust";
 import { ErrorLine } from "../../ui/States";
-import { BUTTON, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
+import { AgentBadge, BUTTON, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
 const NO_STATE: CardState = {};
+const MODE = <ModeButton />;
 
 /** The review queue: agent changes that
  * met a guardrail, oldest first and grouped by session, each to accept or
@@ -94,6 +96,7 @@ export function Review() {
       title="Review"
       count={waiting || undefined}
       className="pb-24"
+      aside={MODE}
       middle={
         shown.length > 0 ? (
           <Segmented
@@ -173,7 +176,7 @@ function SessionHeader({ group, live, trustedUntil, onTrust, onAll }: HeaderProp
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <ClientBadge client={group.client} />
+        <AgentBadge client={group.client} />
         <span className="text-13 text-muted" title={`Session ${group.session}`}>
           session …{group.session.slice(-6)} · {count(group.proposals.length, "proposal")}
         </span>

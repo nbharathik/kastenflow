@@ -101,13 +101,13 @@ Words inside a smart page's `index.html` are found by search.
 ## Allow to run
 
 A page you made yourself on this computer runs at once. A page an **agent** made while you
-had agents on **Review everything** (or that you accepted from the review queue) waits for
+had agents on **Ask first** (or that you accepted from the review queue) waits for
 you: you see a card, "Made by Claude Code", with **Allow to run**. One click, once. The same
 applies to a copy of such a page. Look at it first: **Notes** and **History** are
 available before you allow it. Your click is for the code as it is then: if an agent or
 another program changes the code later, the page waits again and says "Its code changed
 since you allowed it". What you change yourself does not ask. With History off, KastenFlow
-cannot tell who made a page ("Not known who made this"), so in Review every page
+cannot tell who made a page ("Not known who made this"), so on Ask first every page
 waits for the click.
 
 **Code from somewhere else** waits too, whoever its history names: a page in a project
@@ -119,7 +119,7 @@ it proves nothing. You are asked once for each such change. Pages that were in y
 before KastenFlow 1.2.6 are taken as they are. In the same way a bundle or a sync can not
 turn smart pages on for you: where one did, the pages wait for your click.
 
-A page an agent made on this computer in Balanced or Autonomous mode runs at once, because
+A page an agent made on this computer on Balanced or Auto runs at once, because
 you were not asking to look at what agents write. (This needs History; with it off, such a
 page asks once for each change.) It still runs in the same closed box, below. See
 [Agent modes](agents.md).
@@ -152,7 +152,7 @@ A smart page is code, so it runs in a closed box.
   a project, and open a note. To change something it can set a property, add tags, add
   a note, append text or tick a to-do. A page cannot ask more than 50 times a second.
 - Those changes obey the **same rules as an agent's**: locked notes are refused, and if
-  the vault or project is on Review everything, a change waits for you. A page is never
+  the vault or project is on Ask first, a change waits for you. A page is never
   trusted more than an agent.
 - Files are limited: text and pictures only (html, js, css, json, svg, txt, png, webp,
   jpg), no programs; each file 2 MB at most, the folder 10 MB, 500 files.
@@ -197,7 +197,7 @@ pages, whiteboards, decks and diagrams, the ones you tick, for new projects.
 Agents (Claude Code, Codex, the chat) can make and fix smart pages when you ask, once
 you have turned smart pages on. While they are off (the usual state), an agent is
 offered one tool instead, `request_smart_pages`: it gives a reason, and the request
-waits in your list of changes to review, in every mode, **Autonomous included**.
+waits in your list of changes to review, in every mode, **Auto included**.
 Nothing turns on until you accept it, and if you decline, nothing changes. An agent in
 a project that has smart pages off is told the same, and its request names that
 project.
@@ -218,7 +218,7 @@ project.
   Edge is installed; an agent in the app's own chat says that it could not see the
   page, and you look.
 - An agent cannot turn a page into a smart page by changing its header, and a page
-  an agent made while you hold agents to Review everything does not run until you
+  an agent made while you hold agents to Ask first does not run until you
   allow it.
 - The skill `skills/kasten-smart-pages` teaches Claude Code how to do this well, with
   three worked examples.

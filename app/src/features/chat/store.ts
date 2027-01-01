@@ -12,11 +12,12 @@ import { registerLastWrite } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import type { AdoptFailure, Binding, DeletedArchived, ThreadSummary } from "./agent-types";
 import { forgetCapabilities } from "./capabilities";
+import { answerAgain } from "./agents/again";
 import { autoApplyIfSmall } from "./changes/auto";
 import { connectChat, type ChatClient } from "./client";
 import { giveBack } from "./message-drafts";
 import { onOtherVault } from "./other-vault";
-import { chatModelFor, keepModel, keepSettings } from "./prefs";
+import { chatModelFor, keepModel, keepSettings, lastWrites } from "./prefs";
 import { outcomeOf, touched } from "./store-events";
 import { fieldActions } from "./store-fields";
 import { historyActions } from "./store-history";
@@ -31,7 +32,7 @@ import { applyEvent, endTurn } from "./thread-turn";
 import { latestFirst } from "./thread-versions";
 import type { ChangesInfo, ChatEvent, ChatProvider, GenerationSettings, ProviderDraft } from "./types";
 import { useUnread, workingCount } from "./unread";
-import type { WriteChoice } from "./writes";
+import { fieldsOf, type WriteChoice } from "./writes";
 
 export { flushSaves } from "./store-persist";
 
@@ -145,9 +146,9 @@ export interface ChatState {
   pinned(id: string, message: string, path: string): void;
   /** The thread's session was undone, or (false) the undo was taken back. */
   undone(id: string, undone?: boolean): void;
-  /** Whether the thread's writes are made at once ("Apply directly") or wait as staged changes. */
+  /** Whether the thread's writes are made at once (Auto) or wait as staged changes. */
   setDirect(id: string, direct: boolean): void;
-  /** How the thread's writes reach the vault: ask first (the default), apply directly, auto, or not at all (look only). */
+  /** How the thread's writes reach the vault: see writes.ts. */
   setWrites(id: string, choice: WriteChoice): void;
   /** What the thread has staged, as the backend last said; none when nothing waits. */
   setChanges(id: string, changes: ChangesInfo | undefined): void;
@@ -303,7 +304,10 @@ export const useChat = create<ChatState>()((set, get, api) => {
 
     start({ id, context = [], open = false, follow } = {}) {
       // Chips a thread starts with were chosen, not followed.
-      const thread = newThread({ ...(id ? { id } : {}), context: context.map((chip) => ({ ...chip, origin: chip.origin ?? "added" })), follow });
+      const made = newThread({ ...(id ? { id } : {}), context: context.map((chip) => ({ ...chip, origin: chip.origin ?? "added" })), follow });
+      // As its changes were last chosen to reach the notes; the message box says it.
+      const writes = lastWrites();
+      const thread = writes === "ask" ? made : { ...made, ...fieldsOf(writes) };
       set((s) => ({
         threads: { ...s.threads, [thread.id]: thread },
         order: [thread.id, ...s.order],
@@ -422,7 +426,9 @@ export const useChat = create<ChatState>()((set, get, api) => {
         if (was && !get().threads[event.chat]?.streaming) useUnread.getState().note(event.chat, outcome);
         void kept.flush(event.chat);
       }
-      // On Auto, what is small and safe is applied now the turn is over; the rest stays staged.
+      // What was allowed for the whole chat is not asked twice.
+      answerAgain(event);
+      // On Balanced, what is small and safe is applied now the turn is over; the rest stays staged.
       if (event.kind === "done" && !event.stopped) void autoApplyIfSmall(event.chat);
       if (event.kind === "done" || event.kind === "error") {
         const client = get().client;

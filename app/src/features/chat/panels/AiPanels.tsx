@@ -51,7 +51,7 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="kasten-chat-empty">
       <h2>Ask about this page</h2>
-      <p>This panel sees the page and only what you add. What it changes waits above the message box for you to review and apply.</p>
+      <p>It sees the page and what you add. Next to “+” you choose whether its changes wait for you or are saved at once.</p>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
         {ASKS.map((text) => (
           <button key={text} type="button" onClick={() => onPick(text)}>

@@ -250,7 +250,7 @@ fn in_review_mode_an_import_says_that_trying_again_does_not_help() {
     let err = import(&k, &s, "Kickoff", None, &pictures(), NOW)
         .unwrap_err()
         .to_string();
-    assert!(err.starts_with("Review everything is on"), "{err}");
+    assert!(err.starts_with("Ask first is on"), "{err}");
     assert!(
         err.contains("do not try it again") && err.contains("import the file in the app"),
         "{err}"

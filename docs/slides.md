@@ -172,6 +172,8 @@ The same menu has **Icon…**, **Video…**, **Audio…**, **Web page…**, **Di
 
 **Assistant** opens the [chat](chat.md) beside the slide. It knows the slide you are on and what you picked, so "tighten this" is enough. Each deck has its own conversation. Changes wait for you to apply them, and **Undo this chat's changes** takes them back later.
 
+You need not apply each one: the button next to **+** in the message box says what happens to the changes. On **Balanced** small changes to this deck are saved by themselves; a larger change, a slide that goes or moves, and a change in another file wait for you. On **Auto** everything is saved as it is made. See [what happens to your notes](chat.md#what-happens-to-your-notes).
+
 **Tools → Write with AI** has the common requests: rewrite, shorten, write speaker notes, suggest a layout, build slides from a note. **Improve the design of this deck** restyles slides without changing words or numbers, and shows each one before and after.
 
 A small star marks what an assistant made or changed, until you accept it or change it yourself. The stars never show in a talk or an export.

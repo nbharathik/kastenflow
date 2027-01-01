@@ -103,7 +103,7 @@ describe("the demo's chat", () => {
     expect((await vault.list()).map((n) => n.path)).toContain(result.paths[0]);
   });
 
-  it("follows how much agents may do: Autonomous writes at once, Review everything never does", async () => {
+  it("follows how much agents may do: on Auto it writes at once, on Ask first it never does", async () => {
     const vault = new MemoryVault(NOTES);
     const chat = demoChat(() => vault, { pace: 0 });
     await vault.setAgentPolicy({ mode: "autonomous", until: null, projects: {} });

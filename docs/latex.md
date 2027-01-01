@@ -281,7 +281,7 @@ the errors and warnings, the page count and the PDF's size) and to keep the PDF 
 built in the document's folder. If the app is closed, the agent is told so in a sentence.
 
 Every change follows your agent mode: a new document, a citation, a sent page and a kept
-PDF wait for your review in **Review everything**; taking out a document's root file, or
+PDF wait for your review on **Ask first**; taking out a document's root file, or
 much of a file, waits unless agents work on their own. A document with `locked: true` is
 read-only to agents. One undo takes a whole session back. In the chat panel, **Fix LaTeX
 errors** asks the assistant to fix what the last build reported (see
