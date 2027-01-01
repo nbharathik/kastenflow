@@ -123,9 +123,9 @@ say how it starts. The icon of a callout opens a menu that lets it fold, or adds
 | **Alt+Shift+Left**, **Alt+Shift+Right** | Move the column, or the columns picked. On a Mac, only picked ones |
 | **Escape** | Picks the table; the same keys then move all of it |
 
-With the pointer over a table, a small handle stands at the edge for its row and one for
-its column: drag it to move the row or column, or press it for a menu that adds, copies,
-moves, clears or deletes it. **+** at the bottom and right edges adds a row or a column. The same
+Click in a cell, and a small handle stands at the edge for its row and one for its column:
+drag it to move the row or column, or press it for a menu that adds, copies, moves, clears or
+deletes it. In the last row and the last column, **+** at the edge adds one more. The same
 is in the menu of **Ctrl+/**. While you pick cells with numbers, a line under the table shows
 their sum and average.
 

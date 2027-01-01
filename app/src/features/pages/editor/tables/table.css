@@ -106,15 +106,9 @@
     place-items: center;
     z-index: 3;
     border-radius: var(--radius);
-    transition: opacity var(--motion-base) var(--ease-standard);
 
     &[data-show="false"]:not(:focus-visible) {
-      opacity: 0;
-    }
-
-    /* Come at once, leave softly. */
-    &[data-show="true"] {
-      transition-duration: var(--motion-fast);
+      visibility: hidden;
     }
   }
 
@@ -127,14 +121,6 @@
       border-radius: 3px;
       background: color-mix(in srgb, var(--notion-text) 54%, var(--notion-bg));
       box-shadow: 0 0 0 2px var(--notion-bg);
-    }
-
-    &[data-show="false"] {
-      pointer-events: none;
-    }
-
-    &:hover::before {
-      background: var(--notion-text-2);
     }
 
     &[aria-expanded="true"]::before,
@@ -167,9 +153,7 @@
     }
   }
 
-  /* "+" at the bottom and at the right edge: a thin grey bar beside the table.
-     The button begins at the table's edge, so the pointer never leaves it on
-     the way there. */
+  /* "+" at the bottom and at the right edge: a thin grey bar beside the table. */
   & .kasten-page-table-add {
     color: var(--notion-text-3);
     cursor: pointer;
@@ -180,14 +164,6 @@
       inset: 0;
       border-radius: var(--radius);
       background: var(--notion-hover);
-    }
-
-    &:hover {
-      color: var(--notion-text);
-    }
-
-    &:hover::before {
-      background: var(--notion-press);
     }
 
     &.is-row {
