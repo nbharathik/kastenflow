@@ -12,11 +12,9 @@ import { useSideWidth } from "../../../ui/SideEdge";
 import { editorReady } from "../../pages/editor/pool";
 import { PANEL_SHARE, usePanelWidth } from "../../panel/panel-store";
 import { usePaneId } from "../pane-context";
-import { usePrefs } from "../prefs";
 
 const Panel = lazyNow(() => import("../../panel/RightPanel").then((m) => m.RightPanel));
 const Comments = laterPart(() => import("../../pages/comments/CommentsColumn").then((m) => m.CommentsColumn));
-const Belongs = laterPart(() => import("../../come-back/BelongsHere").then((m) => m.BelongsHere));
 const Source = laterPart(() => import("./SourcePanel").then((m) => m.SourcePanel));
 
 /** The right panel's room, as wide as the panel was left. */
@@ -47,11 +45,6 @@ function SourcePlace() {
 
 export function SourcePanel(props: ComponentProps<typeof Source>) {
   return <Source {...props} waiting={<SourcePlace />} />;
-}
-
-/** The pages that may belong here, under the text; its code loads with the first page shown, and not when it is turned off. */
-export function BelongsHere(props: ComponentProps<typeof Belongs>) {
-  return usePrefs((s) => s.comeBack) ? <Belongs {...props} /> : null;
 }
 
 /** The code of all of them, with everything else that was put off (and for tests that look at once). */

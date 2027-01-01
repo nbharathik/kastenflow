@@ -50,7 +50,6 @@ export function PageSettings() {
         <Row id="pages.propsFold" {...resetOf(prefs.propsFold, "folded", (propsFold) => prefs.set({ propsFold }))}>
           <Segmented label="Properties on pages" value={prefs.propsFold} options={PROPS} onChange={(propsFold) => prefs.set({ propsFold })} />
         </Row>
-        <Switch id="pages.comeBack" usual checked={prefs.comeBack} onChange={(v) => prefs.set({ comeBack: v })} />
         {voices && (
           <Row id="pages.aloudRate" {...resetOf(prefs.aloudRate, 1, (aloudRate) => prefs.set({ aloudRate }))}>
             <Segmented label="Reading aloud, speed" value={String(prefs.aloudRate)} options={RATES.map((rate) => ({ id: String(rate), label: rateLabel(rate) }))} onChange={(rate) => prefs.set({ aloudRate: Number(rate) })} />

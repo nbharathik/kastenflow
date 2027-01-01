@@ -61,7 +61,7 @@ import { usePanelTab } from "../../panel/panel-store";
 import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
-import { BelongsHere, CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
+import { CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { hasProperties } from "./properties-fold";
 import { pageFontSize } from "./text-size";
@@ -347,7 +347,6 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
           <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} path={session.path} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
-          {showProps && !peek && !smartOn && <BelongsHere note={live} client={client} body={typed} root={bodyRoot} />}
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>

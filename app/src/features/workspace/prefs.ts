@@ -115,8 +115,6 @@ interface Stored extends VaultLists, EasyRead {
   exportChoices: Readonly<Record<string, unknown>> | null;
   /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
   palettePreview: boolean;
-  /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
-  comeBack: boolean;
   /** How fast a page is read aloud, 1 being the voice's own speed. */
   aloudRate: number;
 }
@@ -236,7 +234,6 @@ const DEFAULTS: Stored = {
   contentDensity: "comfortable",
   exportChoices: null,
   palettePreview: true,
-  comeBack: true,
   aloudRate: 1,
 };
 
@@ -306,7 +303,6 @@ function load(): Stored {
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
       exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
       palettePreview: saved.palettePreview !== false,
-      comeBack: saved.comeBack !== false,
       aloudRate: aloudRate(saved.aloudRate),
     };
   } catch {
