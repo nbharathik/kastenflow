@@ -28,7 +28,7 @@ export function Sidebar() {
 
   return (
     <nav ref={nav} id="sidebar" aria-label="Sidebar" className="side">
-      <div className="side-top">
+      <div className="side-top" data-tauri-drag-region="">
         <HideSidebar />
         <button type="button" className="side-search" onClick={() => useShell.getState().setPalette(true)}>
           <Icon name="search" className="size-4" />

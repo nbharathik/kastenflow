@@ -163,6 +163,11 @@ back, with **Undo** in the notice. A page picked in the search (**Ctrl+K**) open
 
 ## Arrange tabs, panes and windows
 
+The row of tabs is the top of the window. Its right end always has the same buttons, and a panel
+at the side opens below it. Drag the free part of the row to move the window, or double-click it to
+make the window as large as the screen. On Windows the buttons to minimize, maximize and close are
+in the row too.
+
 - **Two pages side by side:** press **Ctrl+Alt+→**, or drag a tab to the right edge. Closing a
   pane's last tab closes the pane.
 - **Move a tab:** drag it along the row or to another pane. Its menu has **Move tab left**, **Move

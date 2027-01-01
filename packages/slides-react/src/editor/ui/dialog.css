@@ -5,6 +5,8 @@
   z-index: 70;
   display: grid;
   place-items: center;
+  /* Below the host's own row at the window's top, where it has one. */
+  padding-top: var(--ks-window-top, 0);
   background: var(--ks-scrim);
   transition: opacity var(--ks-base) var(--ks-ease);
   @starting-style {
@@ -25,7 +27,7 @@
 .ks-dialog {
   outline: none;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px - var(--ks-window-top, 0px));
   overflow: auto;
   scrollbar-gutter: stable;
   background: var(--ks-raised);

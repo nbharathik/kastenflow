@@ -37,4 +37,15 @@
    (as a board that presents is). The pane lets go of it for as long (`useOverWindow`). */
 .ks-host .ks-editor {
   --ks-fullscreen-z: 55;
+  /* Its dialogs and the layout designer leave the window's own buttons free (shell/frame/frame.css). */
+  --ks-window-top: var(--window-top, 0px);
+}
+/* The dimming behind a dialog is no higher than the app's own: the window can still be closed. */
+.ks-host .ks-scrim {
+  z-index: var(--z-overlay);
+}
+
+/* Full screen takes those buttons away; until the system has done so they have their room. */
+.ks-host .ks-editor.is-fullscreen .ks-titlebar {
+  padding-right: calc(12px + var(--window-buttons, 0px));
 }

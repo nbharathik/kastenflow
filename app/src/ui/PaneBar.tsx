@@ -67,7 +67,7 @@ interface Step {
 }
 
 interface PaneBarProps {
-  /** It is the pane's first row, as the tabs are left out: it stands where they would. */
+  /** It is the pane's first row, as the tabs are left out: it stands where they would, and the window is moved by it. */
   top?: boolean;
   /** Before the path: the button that brings the sidebar back, and steps with more to them than a press. */
   start?: ReactNode;
@@ -189,7 +189,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     );
 
   return (
-    <header ref={bar} className={`ui-panebar${top ? " is-top" : ""}`} data-measuring={measuring || undefined}>
+    <header ref={bar} className={`ui-panebar${top ? " is-top" : ""}`} data-tauri-drag-region={top ? "deep" : undefined} data-measuring={measuring || undefined}>
       <span data-fixed="" className="ui-panebar-actions">
         {start}
         {back && <IconButton icon="back" label="Back" title={withKeys("Back", back.keys)} disabled={!back.can} onClick={back.onPress} />}

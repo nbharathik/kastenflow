@@ -1,13 +1,10 @@
-import { Activity, useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
 import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
-import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
-import { useAgentPanel } from "../features/agents/panel/state";
 import { usePanels } from "../features/chat/panels/state";
 import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
@@ -51,7 +48,6 @@ import { useSettingsJump } from "../features/workspace/views/settings/jump";
 import { SettingsWindow } from "../features/workspace/views/settings/SettingsWindow";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
-import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { ReplaceMount } from "../features/search/replace/ReplaceMount";
@@ -84,20 +80,19 @@ import { preloadViews } from "./lazy-views";
 import { loadReader } from "../capture/reader";
 import { fetchPutOff, laterPart } from "../lib/later";
 import { Announcer } from "./Announcer";
-import { LeaveFocus } from "./focus-mode";
-import { Panes } from "./Panes";
 import { Watchers } from "./Watchers";
+import { WindowRoom } from "./WindowRoom";
 import { MovePicker } from "./move-picker";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
+/** No row of tabs stands over what the window shows now: it can be moved by its top all the same. */
+const ALONE = { "data-alone": "", "data-tauri-drag-region": "" };
+
 /** Fetched when it is first shown, and not already while the window rests. */
 const WHEN_ASKED = { ahead: false };
 
-// The AI button comes after the first frame and the chat's own code when it is first opened; What's new loads when a release is shown.
-const ChatHost = laterPart(() => import("../features/chat/ChatHost").then((m) => m.default), WHEN_ASKED);
-// The AI panels beside the pages load when the first one is opened (the list of open panels is all that stays here).
-const AiPanels = lazyNow(() => import("../features/chat/panels/AiPanels").then((m) => m.default));
+// What's new loads when a release is shown.
 const WhatsNew = laterPart(() => import("../features/updates/WhatsNew").then((m) => m.default), WHEN_ASKED);
 // The diagram host (the editor in a modal, pictures drawn again off screen) loads only once a diagram asks for it.
 const DiagramHost = laterPart(() => import("../features/diagrams/DiagramHost").then((m) => m.default), WHEN_ASKED);
@@ -137,16 +132,12 @@ const KeptWords = laterPart(() => import("../features/workspace/page/KeptWords")
 const BackupWizard = laterPart(() => import("../features/backup/wizard/WizardHost").then((m) => m.default), WHEN_ASKED);
 // The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = laterPart(() => import("../features/templates/TemplateGallery").then((m) => m.TemplateGallery));
-// What is not on the first frame loads when it is first shown, or before that while the window rests: the shortcuts list, the side
-// stack and a page peek; the vault chooser and its like only when asked for.
+// What is not on the first frame loads when it is first shown, or before that while the window rests: the shortcuts list; the vault
+// chooser and its like only when asked for.
 const ShortcutsHelp = laterPart(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => m.ShortcutsHelp));
 const VaultChooser = laterPart(() => import("../features/vaults/VaultChooser").then((m) => m.VaultChooser), WHEN_ASKED);
 const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").then((m) => m.default), WHEN_ASKED);
 const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
-const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
-const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
-// How much agents may do, at the side of the view.
-const AgentPanel = laterPart(() => import("../features/agents/panel/AgentPanel").then((m) => m.default), WHEN_ASKED);
 const PageChooser = laterPart(() => import("../features/workspace/overlays/PageChooser").then((m) => m.default), WHEN_ASKED);
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 /** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
@@ -184,17 +175,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const moving = useShell((s) => s.moving);
   const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
-  const stackOpen = useWorkspace((s) => s.stackOpen);
-  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
-  const peeking = usePeek((s) => s.peek !== null);
-  const [peeked, setPeeked] = useState(false);
-  if (peeking && !peeked) setPeeked(true);
-  // The same for the agent settings, which stand in the same place.
-  const settingAgents = useAgentPanel((s) => s.open);
-  const [setAgents, setSetAgents] = useState(false);
-  if (settingAgents && !setAgents) setSetAgents(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
-  const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
   const choosing = useWorkspace((s) => s.choosing);
@@ -306,8 +287,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       <ExampleBar />
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
-        <main className="flex min-w-0 flex-1 flex-col">
-          {focusMode && ready && !choosing && !problem && <LeaveFocus />}
+        <main className="flex min-w-0 flex-1 flex-col" {...(ready && !choosing && !problem ? {} : ALONE)}>
           {!ready ? (
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
           ) : choosing ? (
@@ -317,24 +297,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="relative flex min-h-0 flex-1" data-window-room>
-              {/* A page beside the panes takes its room from them alone. */}
-              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-room>
-                <Panes />
-                {peeked && <PagePeek />}
-                {setAgents && <AgentPanel />}
-              </div>
-              {/* Out of sight in focus mode, and as they were after it. */}
-              <Activity mode={focusMode ? "hidden" : "visible"}>
-                {stackOpen && <SideStack />}
-                {panelsOpen && (
-                  <ViewBoundary place="ai-panels">
-                    <AiPanels />
-                  </ViewBoundary>
-                )}
-              </Activity>
-              <ChatHost />
-            </div>
+            <WindowRoom />
           )}
         </main>
       </div>

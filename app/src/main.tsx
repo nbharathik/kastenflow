@@ -19,6 +19,7 @@ import { ownPlace } from "./features/workspace/own-window";
 import { activeTab } from "./features/workspace/tabs";
 import "./features/widgets/slide/setup";
 import { AppShell } from "./shell/AppShell";
+import { drawFrame } from "./shell/frame/WindowButtons";
 import { codeOf } from "./shell/lazy-views";
 import { watchProblems } from "./shell/problems";
 import { ViewBoundary } from "./ui/ViewBoundary";
@@ -67,6 +68,8 @@ function resetLayout(): void {
 const presenter = new URLSearchParams(location.search).get("presenter");
 // A page, whiteboard or deck in a window of its own: `?window=…`.
 const alone = ownPlace();
+// The app's window (a page's own and the presenter's have the system's bar).
+if (!presenter && !alone) drawFrame();
 // The views in sight load while the vault opens, so that they are there with it. One that fails is asked for again as it is drawn, which says so.
 if (!presenter && !alone) for (const pane of useWorkspace.getState().layout.panes) void codeOf(activeTab(pane).place)?.load().catch(() => {});
 const PageWindow = lazy(() => import("./shell/PageWindow").then((m) => ({ default: m.PageWindow })));

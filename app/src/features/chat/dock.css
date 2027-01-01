@@ -12,6 +12,8 @@
 .kasten-chat-dock[data-form="side"] {
   width: var(--chat-dock-width, 420px);
   flex-shrink: 0;
+  /* Below the row at the window's top (shell/frame/frame.css). */
+  margin-top: var(--bar-tabs);
   border-left: 1px solid var(--color-line);
 }
 

@@ -12,6 +12,8 @@
   bottom: 0;
   z-index: 55;
   display: flex;
+  /* Below the row at the window's top, as all that stands at the side (shell/frame/frame.css). */
+  margin-top: var(--bar-tabs);
   width: clamp(420px, 50vw, 820px);
   flex-direction: column;
   border-left: 1px solid var(--color-line);

@@ -17,14 +17,14 @@ import { useBoardParts, useJournalParts, usePageParts } from "./bar-parts";
 import { usePaneBars } from "./pane-bar";
 import { toTop } from "./pane-top";
 import { usePath } from "./path";
-import { GlobalActions } from "./GlobalActions";
+import { useEndRoom } from "./frame/end-room";
 import { NewTabButton } from "./NewTab";
 import { Trouble } from "./StatusAway";
 import { ShowSidebar } from "./SidebarButton";
 import { StepButton } from "./StepButton";
 
 /** A deck has a row of its own, with the way back in it, so this one is left out there.
- * `alone`: the row of tabs is left out (Settings), so what stands at its ends stands here. */
+ * `alone`: the row of tabs is left out (Settings), so this is the window's top, and what stands at its ends stands here. */
 export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean }) {
   const { id: tab, place, back } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
@@ -34,6 +34,7 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
   // A page, or the journal's day once it has a page.
   const note = place.view === "page" ? (place.path ? noteAt(notes, place.path) : undefined) : journal ? noteAt(notes, pageOfPlace(place, isoDay(new Date()))) : undefined;
 
+  useEndRoom(bar, alone);
   const way = usePath(place, parts, back);
   const hidden = useHiddenFromAi(place.path);
   const crumbs = way.map((crumb, i): PaneCrumb => {
@@ -80,7 +81,6 @@ export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean })
           alone && (
             <span className="kasten-tabs-end">
               <NewTabButton pane={pane} />
-              <GlobalActions />
             </span>
           )
         }

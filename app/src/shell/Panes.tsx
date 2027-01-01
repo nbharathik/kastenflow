@@ -93,7 +93,7 @@ function Pane({ pane, first, last, focused, bare, added }: PaneProps) {
       onFocusCapture={() => ws.focusPane(pane.id)}
     >
       <PaneContext.Provider value={pane.id}>
-        {!bare && !noTabs && <TabStrip pane={pane} first={first} actions={last} />}
+        {!bare && !noTabs && <TabStrip pane={pane} first={first} last={last} />}
         {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
         {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} alone={noTabs} />}
         <KeepAlive

@@ -163,6 +163,8 @@
   --z-float: 30;
   --z-surface: 55;
   --z-overlay: 60;
+  /* The window's own buttons (shell/frame): over a dialog and what it dims, and under a menu that needs the room. */
+  --z-window: 65;
   --z-popover: 70;
   --z-submenu: 80;
   --z-toast: 90;

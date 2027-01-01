@@ -181,6 +181,8 @@
   /* In the place of the row of tabs, and as high, so the sidebar's button stands at the same spot in both. */
   .ui-panebar.is-top {
     height: var(--bar-tabs);
+    /* What stands at the window's top right has its room (shell/frame/end-room.ts). */
+    padding-right: calc(4px + var(--end-room, 6px));
     padding-left: var(--space-2);
     border-bottom: 1px solid transparent;
   }
