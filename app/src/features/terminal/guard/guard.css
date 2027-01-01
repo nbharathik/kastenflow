@@ -60,9 +60,6 @@
     min-height: 0;
     flex-shrink: 0;
   }
-  .kg-beside[data-state="closing"] {
-    animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
-  }
   .kg-panel {
     display: flex;
     min-width: 0;

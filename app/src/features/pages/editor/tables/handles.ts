@@ -136,7 +136,6 @@ export class TableHandles {
 
   private grip(axis: Axis): HTMLButtonElement {
     const button = this.button(`kasten-page-table-grip is-${axis}`);
-    button.title = "Drag to move\nClick to open menu";
     button.setAttribute("aria-haspopup", "menu");
     button.setAttribute("aria-expanded", "false");
     button.addEventListener("pointerdown", (event) => this.press(axis, event));
@@ -147,7 +146,6 @@ export class TableHandles {
   private bar(axis: Axis): HTMLButtonElement {
     const button = this.button(`kasten-page-table-add is-${axis}`);
     button.append(iconElement("plus", 12, 2));
-    button.title = `Add ${axis}`;
     button.setAttribute("aria-label", `Add ${axis}`);
     // The caret stays where it is until the new row or column takes it.
     button.addEventListener("pointerdown", (event) => event.preventDefault());

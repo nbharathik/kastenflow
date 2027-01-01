@@ -1,6 +1,5 @@
-import { Activity, useEffect, useRef, useState } from "react";
+import { Activity, useEffect } from "react";
 
-import { useRoomGlide } from "../lib/room-glide";
 import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -183,10 +182,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
   const peeking = usePeek((s) => s.peek !== null);
-  const [peeked, setPeeked] = useState(false);
-  if (peeking && !peeked) setPeeked(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -216,8 +212,6 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const closing = useCloseQuestion((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
-  const main = useRef<HTMLElement>(null);
-  useRoomGlide(main, sidebarShown && !focusMode, () => document.querySelector(".side-slide"));
   useStartWatch();
   useGlobalShortcuts();
   useWeeklyCheck();
@@ -302,7 +296,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       <ExampleBar />
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
-        <main ref={main} className="flex min-w-0 flex-1 flex-col">
+        <main className="flex min-w-0 flex-1 flex-col">
           {focusMode && ready && !choosing && !problem && <LeaveFocus />}
           {!ready ? (
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
@@ -317,7 +311,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
               {/* A page beside the panes takes its room from them alone. */}
               <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-closes data-peek-room>
                 <Panes />
-                {peeked && <PagePeek />}
+                {peeking && <PagePeek />}
               </div>
               {/* Out of sight in focus mode, and as they were after it. */}
               <Activity mode={focusMode ? "hidden" : "visible"}>

@@ -6,6 +6,7 @@ import "./data.css";
 
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
 import { canStack, fitsPie, share, slotOf, totalsOf, type Drawing } from "../../data/chart";
 import { barLayout, Bars, endNames, HEIGHT, liesDown, lineLayout, Lines, LyingBars, lyingRow, PIE, Slices, type MarksProps } from "./ChartMarks";
 
@@ -17,7 +18,7 @@ function useWidth(ref: RefObject<HTMLElement | null>, usual = 600): number {
     if (!el || typeof ResizeObserver === "undefined") return;
     const take = (now: number) => now > 0 && setWidth(Math.floor(now));
     take(el.clientWidth);
-    const watch = new ResizeObserver(([entry]) => take(entry?.contentRect.width ?? 0));
+    const watch = new ResizeObserver(atOnce(([entry]) => take(entry?.contentRect.width ?? 0)));
     watch.observe(el);
     return () => watch.disconnect();
   }, [ref]);

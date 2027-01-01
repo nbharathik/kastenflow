@@ -165,7 +165,7 @@ export function ViewBar({ view, schema, shown, total, rows, onChange, find, subI
             className="kasten-bar-tool"
             icon="sliders"
             label="Properties"
-            title="Properties: what the view shows of its pages"
+            title="Properties"
             aria-haspopup="dialog"
             aria-expanded={open === "properties"}
             onClick={() => setOpen(open === "properties" ? null : "properties")}

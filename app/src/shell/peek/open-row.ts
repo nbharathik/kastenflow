@@ -3,8 +3,9 @@
 // page, so it holds in every list, for rows drawn later too, and no list is
 // drawn again for it.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
+import { usePeek } from "../../features/peek/store";
 import { focusIsLost } from "../../ui/place";
 import { goToPage } from "../parts";
 import { isShown } from "../visible-dom";
@@ -27,6 +28,20 @@ export function useOpenRow(path: string | null): void {
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet);
     };
   }, [path]);
+}
+
+/** For a peek: once it is closed, the list it was opened from has the keyboard again. What it was opened from may be gone, such as the side peek it was. */
+export function useKeysBack(): void {
+  const row = usePeek((s) => s.row);
+  const from = useRef(row);
+  if (row !== null) from.current = row;
+  useEffect(
+    () => () => {
+      const last = from.current;
+      if (usePeek.getState().row === null) requestAnimationFrame(() => backToRow(last));
+    },
+    [],
+  );
 }
 
 /** Gives the keyboard back to the list a peek was opened from, or to the page behind, when what had it went with the peek. */

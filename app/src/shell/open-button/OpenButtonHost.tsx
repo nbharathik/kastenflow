@@ -301,7 +301,6 @@ export default function OpenButtonHost() {
       <button
         ref={main}
         type="button"
-        title={alone ? "Open to the right" : "Open beside"}
         aria-label={alone ? `Open ${name} to the right` : `Open ${name} beside`}
         aria-description="Down arrow for other ways to open it"
         aria-expanded={menu || undefined}

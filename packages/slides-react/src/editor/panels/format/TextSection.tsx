@@ -152,7 +152,7 @@ function ValignButtons({ value, onPick }: { value: VAlign | Mixed; onPick(value:
   return (
     <div className="ks-segmented" role="radiogroup" aria-label="Vertical alignment">
       {VALIGNS.map((v) => (
-        <button key={v.value} type="button" role="radio" aria-checked={value === v.value} aria-label={v.title} data-tip={v.title} className={`ks-seg${value === v.value ? " is-on" : ""}`} onClick={() => onPick(v.value)}>
+        <button key={v.value} type="button" role="radio" aria-checked={value === v.value} aria-label={v.title} title={v.title} className={`ks-seg${value === v.value ? " is-on" : ""}`} onClick={() => onPick(v.value)}>
           <Icon name={v.icon} />
         </button>
       ))}

@@ -13,6 +13,7 @@ import "./bars.css";
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 
+import { atOnce } from "../lib/at-once";
 import { Menu, type MenuEntry } from "../shell/Menu";
 import { Button, IconButton } from "./Button";
 import { fitCount, fitPath } from "./fit";
@@ -134,7 +135,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
       setRoom((was) => (was && was.path === inner - fixed && was.ends === inner ? was : { path: inner - fixed, ends: inner }));
     };
     fit();
-    const watch = new ResizeObserver(fit);
+    const watch = new ResizeObserver(atOnce(fit));
     watch.observe(el);
     for (const part of el.querySelectorAll(":scope > [data-fixed]")) watch.observe(part);
     return () => watch.disconnect();

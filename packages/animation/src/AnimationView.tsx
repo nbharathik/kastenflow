@@ -273,20 +273,20 @@ export function AnimationRow({ state, stage, title, onFill }: { state: StageStat
   const ended = !playing && !endless && step === steps.length - 1 && player.resting;
   return (
     <div className="ka-row" role="toolbar" aria-label={`Controls for ${title}`}>
-      <button type="button" onClick={() => stage.toggle()} aria-label={playing ? "Pause" : ended ? "Play again" : "Play"} title={playing ? "Pause" : ended ? "Play again" : "Play"}>
+      <button type="button" onClick={() => stage.toggle()} aria-label={playing ? "Pause" : ended ? "Play again" : "Play"}>
         <Icon name={playing ? "pause" : ended ? "again" : "play"} />
       </button>
       {!ended && (
-        <button type="button" onClick={() => stage.restart()} aria-label="Start again" title="Start again">
+        <button type="button" onClick={() => stage.restart()} aria-label="Start again">
           <Icon name="again" />
         </button>
       )}
       {more && (
         <>
-          <button type="button" onClick={() => stage.back()} disabled={step === 0} aria-label="Step back" title="Step back">
+          <button type="button" onClick={() => stage.back()} disabled={step === 0} aria-label="Step back">
             <Icon name="back" />
           </button>
-          <button type="button" onClick={() => stage.next()} disabled={step >= steps.length - 1} aria-label="Next step" title="Next step">
+          <button type="button" onClick={() => stage.next()} disabled={step >= steps.length - 1} aria-label="Next step">
             <Icon name="next" />
           </button>
         </>
@@ -319,12 +319,12 @@ export function AnimationRow({ state, stage, title, onFill }: { state: StageStat
         <span className="ka-line" />
       )}
       {more && (
-        <span className="ka-count" title={steps[step]!.name}>
+        <span className="ka-count">
           {step + 1} of {steps.length}
         </span>
       )}
       {onFill && (
-        <button type="button" onClick={onFill} aria-label="Full screen" title="Full screen">
+        <button type="button" onClick={onFill} aria-label="Full screen">
           <Icon name="full" />
         </button>
       )}

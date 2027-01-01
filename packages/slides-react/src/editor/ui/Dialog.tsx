@@ -1,9 +1,9 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
-import { useLeaving } from "../chrome/usePassage.ts";
 import { editorOf, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
 import { isSelectAllKey, isTextField, selectRegionText } from "../select-all/dom.ts";
 import { holdCover } from "./covers.ts";
+import { useLeaving } from "./useLeaving.ts";
 import "./dialog.css";
 
 interface DialogProps {

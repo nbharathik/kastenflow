@@ -2,12 +2,18 @@
    setting does to them. The lengths and the easing are tokens in
    styles.css (--motion-fast, --motion-base, --motion-slow, --ease-standard).
 
-   Entrances: what opens fades in and rises a little; toasts and side peeks
-   come in a little from the side. Menus take the fast step, dialogs the base
-   one and panels the slow one. What can be closed again half-way comes in
+   Only what lies over the page moves: menus, dialogs, toasts. They fade in
+   and rise a little, or come a little from the side; menus take the fast
+   step, dialogs the base one. What can be closed again half-way comes in
    with a transition from @starting-style, not with keyframes. Exits take no
    longer. Distances are variables, so reduced motion can set them to nothing
-   and leave the fade. */
+   and leave the fade.
+
+   What takes room in the window (the sidebar, a panel beside the page, a
+   fold, another pane, another view) is there or gone in one picture, and so
+   is everything that makes room for it: text that is moved or made narrower
+   step by step is drawn anew each time, which is seen as a blur and a shake
+   (test/steady.test.ts). */
 
 @keyframes kasten-fade {
   from {
@@ -84,11 +90,6 @@
 [data-ghost] *::before,
 [data-ghost] *::after {
   transition: none !important;
-}
-
-/* While things glide beside a panel that opens or closes (lib/room-glide.ts): the panel is cut off at the edge of its room. */
-:is(.kasten-page, [data-window-room], .kasten-search-body, .kg-body)[data-gliding] {
-  overflow: clip;
 }
 
 /* The setting is Off: the tokens take no time, and neither does anything

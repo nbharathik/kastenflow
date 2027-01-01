@@ -161,14 +161,8 @@ describe("in a box for code", () => {
 });
 
 describe("an empty slide", () => {
-  it("offers layouts that one click takes, ready for the title, and one undo takes back", async () => {
-    const { session, slot } = await open();
-    const buttons = screen.getByRole("toolbar", { name: "Start from a layout" }).querySelectorAll("button");
-    expect(buttons).toHaveLength(5);
-    fireEvent.click(buttons[0]!);
-    expect(session.state.selection).toEqual([slot("title").id]);
+  it("is empty: nothing to pick stands on it", async () => {
+    await open();
     expect(screen.queryByRole("toolbar", { name: "Start from a layout" })).toBeNull();
-    act(() => session.undo());
-    expect(session.slide.elements).toEqual([]);
   });
 });

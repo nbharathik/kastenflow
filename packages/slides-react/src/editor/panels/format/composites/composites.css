@@ -83,14 +83,6 @@
   height: 24px;
   padding: 0 4px;
 }
-/* The tooltips of the buttons at the right edge open leftward, so the panel does not clip them. */
-.ks-sp-body .ks-cs-tools > [data-tip]:hover::after,
-.ks-sp-body .ks-cs-tools > [data-tip]:focus-visible::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
 /* The language box and its list. */
 .ks-cs-language {
   flex: 1;

@@ -315,7 +315,7 @@ class WikiLinkView implements NodeView {
     if (kind !== "mention") {
       this.shown = null;
       this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : parseWikiTarget(value).heading.startsWith("^") ? " is-one-block" : ""}`;
-      this.dom.title = "";
+      this.dom.removeAttribute("aria-description");
       // What is shown in place has buttons and a name of its own.
       this.dom.removeAttribute("role");
       this.dom.removeAttribute("aria-label");
@@ -364,16 +364,18 @@ class WikiLinkView implements NodeView {
     const here = !target.title && target.heading !== "";
     const block = !embed && !file && !here && this.alone();
     const className = `kasten-mention${block ? " is-block" : ""}${found || named || here ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
-    const tip = here ? "Go to this place on the page" : page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    // For screen readers, where a click does not just open what the link names. Nothing pops up over a link.
+    const more = here || page || named ? "" : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
     // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
     const path = file?.path ?? page?.path ?? "";
     const role = this.tickable ? "checkbox" : "link";
-    const now = JSON.stringify([className, tip, value, glyph, label, path, role]);
+    const now = JSON.stringify([className, more, value, glyph, label, path, role]);
     if (now === this.shown) return;
     this.shown = now;
     this.dom.className = className;
-    this.dom.title = tip;
+    if (more) this.dom.setAttribute("aria-description", more);
+    else this.dom.removeAttribute("aria-description");
     this.dom.dataset.wikiLink = value;
     // Where it goes, for the open button that shows on it (shell/open-button).
     this.dom.dataset.linkPath = path;

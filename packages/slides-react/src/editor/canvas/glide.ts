@@ -1,10 +1,10 @@
 // Things that come to rest instead of jumping: after an undo, a redo, an align or a turn by a quarter, each element that moved
-// glides from where it was to where it is (a drag needs none: it has shown the element where it lands), and moving to another
-// slide fades the new one in. Everything is drawn with the browser's own animations, which cost the page nothing per step.
+// glides from where it was to where it is, so that it is seen what the change did (a drag needs none: it has shown the element where
+// it lands). It is drawn with the browser's own animations, which cost the page nothing per step. Another slide is simply there.
 
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
-import { EASE, fastMs, moveMs, motionOn, play } from "../motion.ts";
+import { EASE, moveMs, play } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorState } from "../session/types.ts";
 import { itemsOf } from "./geometry.ts";
@@ -91,37 +91,4 @@ export function useGlide({ session, state, scaled, page, zoom }: Options): void 
     if (!root || !was || was.slideId !== state.slideId || was.revision === state.revision || state.settle === null) return;
     glideElements(root, page.current, was.spots, spots, zoom);
   }, [state.revision, state.slideId]);
-
-  // Another slide takes the place of the one before, which fades away over it: the slide on the page when the session says
-  // another is wanted is still the old one (the page is drawn after the session changes), so it is copied then.
-  const shown = useRef(state.slideId);
-  const leaving = useRef<HTMLElement | null>(null);
-  useEffect(
-    () =>
-      session.subscribe(() => {
-        const root = scaled.current;
-        const host = page.current;
-        if (!root || !host || session.state.slideId === shown.current || typeof root.animate !== "function") return;
-        if (!motionOn()) return;
-        leaving.current?.remove();
-        const copy = root.cloneNode(true) as HTMLElement;
-        copy.setAttribute("aria-hidden", "true");
-        copy.dataset.leaving = "";
-        copy.style.pointerEvents = "none";
-        root.after(copy);
-        leaving.current = copy;
-        const fade = play(copy, [{ opacity: 1 }, { opacity: 0 }], { duration: fastMs(root), easing: EASE });
-        const done = () => {
-          copy.remove();
-          if (leaving.current === copy) leaving.current = null;
-        };
-        if (fade) void fade.finished.then(done, done);
-        else done();
-      }),
-    [session, scaled, page],
-  );
-  useLayoutEffect(() => {
-    shown.current = state.slideId;
-  }, [state.slideId]);
-  useEffect(() => () => leaving.current?.remove(), []);
 }

@@ -3,10 +3,8 @@
 // each. What needs the person's eye stays in sight: a step that failed, did not
 // finish or waits for review, and the newest picture a step made.
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { useFlip } from "../../../lib/flip";
-import { useFoldGlide } from "../../../lib/fold-glide";
 import { Icon } from "../../../ui/Icon";
 import { useBoards } from "../../boards/store";
 import { useWorkspace } from "../../workspace/store";
@@ -39,25 +37,20 @@ function RunWords({ parts, live }: { parts: ToolPart[]; live: boolean }) {
 /** `since` is when the answer began, given to the run that says the time. */
 export function ToolRun({ parts, live, since }: { parts: ToolPart[]; live: boolean; since?: number }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   // By its place in the run, which only grows: some servers give the same id to more than one call.
   const rows = (list: ToolPart[]) => list.map((part) => <ToolRow key={parts.indexOf(part)} part={part} live={live} />);
   const pictured = parts.findLast((part) => part.pictures?.length);
   const kept = parts.filter((part) => needsEye(part, live) || part === pictured);
-  // Rows that stay in sight slide up as others fold away or finish.
-  useFlip(box, `${open}|${kept.map((p) => p.call.id).join(",")}`);
-  // And so does the answer under them.
-  useFoldGlide(box, open, { stage: kept.length, flips: true });
   // One step that is in sight anyway needs no line over it.
   if (parts.length === 1 && kept.length === 1) return <>{rows(parts)}</>;
   return (
-    <div ref={box} className="kasten-chat-run" data-open={open}>
+    <div className="kasten-chat-run" data-open={open}>
       <button type="button" className="kasten-chat-run-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="chevron" className="kasten-chat-run-chevron size-3.5" />
         <RunWords parts={parts} live={live} />
         {stepNow(parts, live) && <Elapsed since={since} />}
       </button>
-      {open ? <div className="kasten-chat-run-rows is-entering">{rows(parts)}</div> : rows(kept)}
+      {open ? <div className="kasten-chat-run-rows">{rows(parts)}</div> : rows(kept)}
     </div>
   );
 }

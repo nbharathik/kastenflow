@@ -7,6 +7,7 @@ import "./gallery/gallery.css";
 
 import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import { Icon } from "../../../ui/Icon";
 import { RowGroup } from "../../../ui/RowGroup";
 import { RowList } from "../../../ui/RowList";
@@ -35,7 +36,7 @@ function useWidth(): [(el: HTMLElement | null) => void, number] {
     if (!box) return;
     const measure = () => setWidth(box.clientWidth);
     measure();
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);

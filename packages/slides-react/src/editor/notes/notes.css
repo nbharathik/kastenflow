@@ -172,10 +172,3 @@
   z-index: 6;
   height: 26px;
 }
-/* At the window's edge: its words go to the left of it. */
-.ks-notes-aloud[data-tip]:hover::after,
-.ks-notes-aloud[data-tip]:focus-visible::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}

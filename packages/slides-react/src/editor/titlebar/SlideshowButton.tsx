@@ -53,12 +53,12 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
         className="ks-btn ks-text-btn is-primary ks-present-main"
         aria-label="Present"
         disabled={!can}
-        data-tip={can ? `Present from this slide (${keysOf("view.present") ?? "Ctrl+Enter"})` : "Presenting is not available here"}
+        title={can ? `Present from this slide (${keysOf("view.present") ?? "Ctrl+Enter"})` : "Presenting is not available here"}
         onClick={() => void runCommand("view.present", ctx)}
       >
         <Icon name="presentation" />
       </button>
-      <button type="button" className="ks-btn ks-text-btn is-primary ks-present-caret" aria-label="Ways to present" data-tip="Ways to present" disabled={!can} {...dd.trigger}>
+      <button type="button" className="ks-btn ks-text-btn is-primary ks-present-caret" aria-label="Ways to present" title="Ways to present" disabled={!can} {...dd.trigger}>
         <Icon name="chevron-down" size={14} />
       </button>
       <DropMenu

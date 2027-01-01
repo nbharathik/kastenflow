@@ -49,12 +49,6 @@
   }
 }
 
-/* A message or step that appears while the thread is open: a short fade and rise. */
-.is-entering {
-  animation: kasten-enter var(--motion-fast) var(--ease-standard);
-}
-
-:root[data-motion="off"] .is-entering,
 :root[data-motion="off"] .kasten-chat-jump {
   animation: none;
 }

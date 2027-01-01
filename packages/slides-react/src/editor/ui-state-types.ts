@@ -190,12 +190,11 @@ export interface UiState {
   readonly transitionPreview: TransitionPreview | null;
 }
 
-/** What a zoom asks of the canvas besides the number: which place in the window stays where it is, and whether it glides. */
+/** What a zoom asks of the canvas besides the number: which place in the window stays where it is. */
 export interface ZoomIntent {
   about?: { x: number; y: number } | undefined;
   /** Where that place goes in the window, when it is carried as well as zoomed (the fingers of a pinch); `about` when left out. */
   to?: { x: number; y: number } | undefined;
-  instant?: boolean;
 }
 
 /** What the host application gives the editor to call: present, export, and leaving. */

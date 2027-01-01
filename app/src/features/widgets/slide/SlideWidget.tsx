@@ -6,6 +6,7 @@ import "./slide-widget.css";
 import type { SlideBlockProps } from "@kasten-slides/react/blocks";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import { useLocalHost } from "../ask/local-host";
 import { WidgetView } from "../view/WidgetView";
 
@@ -25,7 +26,7 @@ export default function SlideWidget({ source: given, live, width, height }: Slid
     const measure = () => setTall(drawn.offsetHeight);
     measure();
     if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(drawn);
     return () => watch.disconnect();
   }, []);

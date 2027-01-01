@@ -1,12 +1,10 @@
 // How a thread moves and holds up: scrolling and the jump pill, the polite
-// announcement, time while working, folded runs of steps, messages entering,
+// announcement, time while working, folded runs of steps,
 // writing while offline, and a rate limit.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { readFileSync } from "node:fs";
 
 import { announceIn } from "../../../lib/say";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -17,8 +15,6 @@ import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
 import { RATE_WAIT_SECONDS } from "./Failure";
 import { clock } from "./use-elapsed";
-
-const flowCss = readFileSync("src/features/chat/flow.css", "utf8");
 
 let chat: Scripted;
 const store = () => useChat.getState();
@@ -242,28 +238,6 @@ describe("a long run of steps", () => {
     expect(screen.getAllByText(/^Done \d$/)).toHaveLength(8);
     fireEvent.click(fold);
     expect(screen.queryByText("Done 0")).toBeNull();
-  });
-});
-
-describe("entering", () => {
-  it("moves in only what arrives after the thread opened, through the motion tokens", async () => {
-    const { box } = await show();
-    await send(box, "One");
-    const log = screen.getByRole("log");
-    expect(log.querySelectorAll(".is-entering").length).toBe(2);
-    expect(flowCss).toContain("animation: kasten-enter var(--motion-fast) var(--ease-standard)");
-    expect(flowCss).toContain(':root[data-motion="off"] .is-entering');
-    // No duration is written out: the tokens carry them, and carry none when motion is off.
-    expect(flowCss).not.toMatch(/(animation|transition)[^;]*\d+m?s\b/);
-  });
-
-  it("does not move the messages of a thread that was already there", () => {
-    const id = store().start({ open: true });
-    useChat.setState((s) => ({
-      threads: { ...s.threads, [id]: { ...s.threads[id]!, messages: [{ id: "q1", role: "user", text: "Old", context: [] }] } },
-    }));
-    render(<Conversation id={id} variant="full" page={null} />);
-    expect(within(screen.getByRole("log")).getByText("Old").closest(".kasten-chat-question")!.classList.contains("is-entering")).toBe(false);
   });
 });
 

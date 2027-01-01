@@ -3,6 +3,8 @@
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 
+import { atOnce } from "./at-once";
+
 export function useNarrow(ref: RefObject<HTMLElement | null>, limit = 640): boolean {
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -10,7 +12,7 @@ export function useNarrow(ref: RefObject<HTMLElement | null>, limit = 640): bool
     if (!el || typeof ResizeObserver === "undefined") return;
     // Before the first paint: a narrow one never shows its wide layout.
     if (el.clientWidth > 0) setNarrow(el.clientWidth < limit);
-    const watch = new ResizeObserver(([entry]) => setNarrow((entry?.contentRect.width ?? limit) < limit));
+    const watch = new ResizeObserver(atOnce(([entry]) => setNarrow((entry?.contentRect.width ?? limit) < limit)));
     watch.observe(el);
     return () => watch.disconnect();
   }, [ref, limit]);

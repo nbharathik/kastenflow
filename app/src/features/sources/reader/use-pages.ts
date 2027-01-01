@@ -6,6 +6,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "../../../lib/at-once";
 import type { Transform } from "../pdf/geometry";
 import type { PdfPlace } from "../pdf/links";
 import { anchorAt, layoutOf, pageAt, topOf, type Anchor, type PageLayout, type PageSize } from "./page-layout";
@@ -139,7 +140,7 @@ export function usePages({ doc, first, scroller, sheet }: Options): Pages {
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(atOnce(measure));
     observer.observe(root);
     return () => observer.disconnect();
   }, [scroller, doc]);

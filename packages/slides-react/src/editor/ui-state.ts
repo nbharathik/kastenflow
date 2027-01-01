@@ -108,8 +108,7 @@ export class EditorUi {
 
   /**
    * Zooms to `zoom`. The canvas keeps the point of the slide under `how.about` (a place in the window; the middle of the stage
-   * when none is given) where it is, and glides there unless `how.instant` says the zoom is following a wheel or a pinch,
-   * which is its own motion.
+   * when none is given) where it is.
    */
   setZoom(zoom: "fit" | number, how: ZoomIntent = {}): void {
     this.zoomIntent = how;
@@ -135,7 +134,7 @@ export class EditorUi {
     const near = (target: number) => Math.abs(next / target - 1) < 0.02;
     const landed: "fit" | number = near(this.current.fitZoom) ? "fit" : near(1) ? 1 : next;
     this.asked = { zoom: next, shown: landed };
-    this.setZoom(landed, { about, to, instant: true });
+    this.setZoom(landed, { about, to });
   }
 
   /** Records what "fit" comes to, so the zoom shown and the steps from it are right. */

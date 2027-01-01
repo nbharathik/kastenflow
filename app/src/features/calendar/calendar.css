@@ -20,8 +20,7 @@
   margin-block: 16px;
 }
 
-/* The page of days. A new period slides in from the side it lies on; two
-   names for one movement, so that it starts again at every turn. */
+/* The page of days. */
 .kasten-cal-sheet {
   display: flex;
   min-height: 0;
@@ -29,28 +28,6 @@
   & > * {
     flex: 1;
     min-width: 0;
-  }
-
-  &[data-turn="0"] {
-    animation: kasten-cal-turn-a var(--motion-slow) var(--ease-standard);
-  }
-
-  &[data-turn="1"] {
-    animation: kasten-cal-turn-b var(--motion-slow) var(--ease-standard);
-  }
-}
-
-@keyframes kasten-cal-turn-a {
-  from {
-    opacity: 0;
-    translate: calc(var(--way) * var(--motion-side)) 0;
-  }
-}
-
-@keyframes kasten-cal-turn-b {
-  from {
-    opacity: 0;
-    translate: calc(var(--way) * var(--motion-side)) 0;
   }
 }
 

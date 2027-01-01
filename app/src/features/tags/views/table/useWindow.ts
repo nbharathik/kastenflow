@@ -4,6 +4,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
 import { whenIdle } from "../../../../lib/idle";
 import { HEAD_HEIGHT, ROW_HEIGHT } from "./context";
 import { BARELY, overscanFor, windowOf, type Span } from "./grid";
@@ -72,11 +73,12 @@ export function useWindow(scroller: RefObject<HTMLElement | null>, count: number
     const update = () => draw(overscanFor(last.current ?? el.scrollTop, el.scrollTop, height));
     draw([BARELY, BARELY]);
     el.addEventListener("scroll", update, { passive: true });
+    const grown = atOnce(update);
     const observer = new ResizeObserver(() => {
       // It tells the size once as it begins, which is the one known.
       if (el.clientHeight === height) return;
       height = el.clientHeight;
-      update();
+      grown();
     });
     observer.observe(el);
     return () => {

@@ -36,7 +36,6 @@ import { usePopup } from "./use-popup";
 import { useSelectionContext } from "./selection/use-selection";
 import { useChat } from "./store";
 import { following } from "./thread";
-import { useSideDock } from "./use-side";
 import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
 import { useWebInView } from "../browser/web-in-view";
@@ -92,7 +91,6 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   const fits = useWindowWidth() >= POPUP_BELOW && dockLayout(space, width) === "docked";
   const form = wants === "side" && fits ? "side" : "popup";
   const popup = usePopup(dock, { on: form === "popup" && mounted, closing, button });
-  useSideDock(dock, form, mounted && !closing);
   const sheet = form === "popup" && !popup.canMove;
   useLayoutEffect(() => {
     useFrame.setState({ form, sheet });

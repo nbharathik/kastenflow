@@ -1,11 +1,15 @@
 // A control's title shows as the app's tooltip after a moment, its
 // shortcut as a keycap, and goes back on the control when the pointer
-// leaves. The editor's text is left alone.
+// leaves. What can be read, and what an icon says by itself, pops up nowhere.
+// The editor's text is left alone.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { splitTip, TIP_DELAY_MS, tipOf, Tooltips } from "./Tooltips";
+import { Icon } from "./Icon";
+import { splitTip, tipOf } from "./tip";
+import { TIP_DELAY_MS, Tooltips } from "./Tooltips";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -27,12 +31,12 @@ describe("tooltips", () => {
       <>
         <Tooltips />
         <button type="button" title="Zoom in (+)">
-          +
+          %
         </button>
         <p>Elsewhere</p>
       </>,
     );
-    const button = screen.getByRole("button", { name: "+" });
+    const button = screen.getByRole("button", { name: "%" });
     fireEvent.pointerOver(button);
     act(() => void vi.advanceTimersByTime(TIP_DELAY_MS - 50));
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -47,14 +51,52 @@ describe("tooltips", () => {
     expect(button.getAttribute("title")).toBe("Zoom in (+)");
   });
 
-  it("say nothing that can be read already, never contents and never more than one line", () => {
-    const { container } = render(
+  /** What each control of these would say. */
+  const said = (controls: ReactNode) => [...render(controls).container.children].map((el) => tipOf(el as HTMLElement, (el as HTMLElement).title));
+
+  it("say nothing that can be read already, nor its keys", () => {
+    const quiet = said(
       <>
         <button type="button" title="Opens the page">
           Plan
         </button>
         <button type="button" title="Go to today (T)">
           Today
+        </button>
+        <button type="button" title="Picture" aria-label="Picture">
+          <Icon name="image" />
+          Picture
+          <Icon name="chevron-down" />
+        </button>
+      </>,
+    );
+    expect(quiet).toEqual([null, null, null]);
+  });
+
+  it("say nothing over an icon everybody knows, a box to tick, or a picture to pick", () => {
+    const quiet = said(
+      <>
+        <button type="button" title="Open beside" aria-label="Open the plan beside">
+          <Icon name="peek-side" />
+        </button>
+        <button type="button" title="Back (Alt+←)" aria-label="Back" aria-disabled="true">
+          <Icon name="back" />
+        </button>
+        <button type="button" role="checkbox" aria-checked="false" title="Tick it" />
+        <button type="button" role="radio" aria-checked="false" title="Blue" />
+        <button type="button" title="More" aria-haspopup="menu" aria-expanded="true">
+          <svg />
+        </button>
+      </>,
+    );
+    expect(quiet).toEqual([null, null, null, null, null]);
+  });
+
+  it("name an icon that does not explain itself, and say why a thing is off or what is wrong with it", () => {
+    const told = said(
+      <>
+        <button type="button" title="Customize home" aria-label="Customize home">
+          <Icon name="sliders" />
         </button>
         <button type="button" title={"Journal\nWhat was written there"}>
           <svg />
@@ -70,8 +112,7 @@ describe("tooltips", () => {
         </button>
       </>,
     );
-    const said = [...container.querySelectorAll("button")].map((el) => tipOf(el, el.title));
-    expect(said).toEqual([null, { text: "Go to today", keys: "T" }, { text: "Journal" }, { text: "Two comments" }, { text: "The file is not a deck" }, { text: "Sign in first" }]);
+    expect(told.map((tip) => tip?.text)).toEqual(["Customize home", "Journal", "Two comments", "The file is not a deck", "Sign in first"]);
   });
 
   it("say a name in full where there is no room for it, and several beside each other as a list", () => {
@@ -110,6 +151,36 @@ describe("tooltips", () => {
     expect(button.hasAttribute("title")).toBe(false);
     fireEvent.pointerOut(button, { relatedTarget: document.body });
     expect(button.title).toBe("Opens the page");
+  });
+
+  it("serve the blocks in the editor's text that are drawn by themselves, and leave those that hold text alone", () => {
+    render(
+      <>
+        <Tooltips />
+        <div className="ProseMirror" contentEditable suppressContentEditableWarning>
+          <div data-testid="embed" contentEditable={false}>
+            <button type="button" title="Said, not shown (Ctrl+S)" />
+          </div>
+          <div data-testid="toggle" contentEditable={false}>
+            <button type="button" title="Fold this" />
+          </div>
+        </div>
+      </>,
+    );
+    const block = (name: string, contentDOM: Node | null) => {
+      const dom = screen.getByTestId(name);
+      Object.assign(dom, { pmViewDesc: { contentDOM } });
+      return dom.querySelector("button")!;
+    };
+    const mark = block("embed", null);
+    fireEvent.pointerOver(mark);
+    act(() => void vi.advanceTimersByTime(TIP_DELAY_MS));
+    expect(screen.getByRole("tooltip").textContent).toBe("Said, not shownCtrl+S");
+    act(() => void fireEvent.pointerOut(mark, { relatedTarget: document.body }));
+    expect(mark.title).toBe("Said, not shown (Ctrl+S)");
+    const fold = block("toggle", document.body);
+    fireEvent.pointerOver(fold);
+    expect(fold.title).toBe("Fold this");
   });
 
   it("leave the editor's text alone", () => {

@@ -10,8 +10,8 @@
   background: color-mix(in srgb, var(--color-panel) 70%, var(--color-canvas));
 }
 
-.kasten-stack[data-state="closing"] {
-  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+.kasten-stack-list {
+  padding: 0 max(0px, calc(12px - var(--bar))) 24px 12px;
 }
 
 .kasten-stack-card {

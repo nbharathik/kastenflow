@@ -94,17 +94,16 @@ class HandleView {
     this.content.dataset.show = "false";
     this.add = el("button", "kasten-handle-button kasten-handle-add", { type: "button" });
     this.add.append(iconElement("plus", 16, 2));
-    this.add.title = "Click to add below\nAlt-click to add above";
+    // A click adds below, one with Alt above.
     this.add.setAttribute("aria-label", "Add block");
     this.grip = el("button", "kasten-handle-button kasten-handle-grip", { type: "button" });
     this.grip.append(iconElement("grip", 16, 2));
-    this.grip.title = "Drag to move\nClick to open menu";
+    // Dragged, it moves the block; pressed, it opens the block's menu.
     this.grip.setAttribute("aria-label", "Block menu");
     // Beside the "+" of a block above the first divider: folds that first
     // section, which has no divider of its own to carry the button.
     this.fold = el("button", "kasten-handle-button kasten-handle-fold", { type: "button", hidden: true });
     this.fold.append(iconElement("fold", 16, 2));
-    this.fold.title = "Fold this section";
     this.fold.setAttribute("aria-label", "Fold section");
     this.content.append(this.fold, this.add, this.grip);
     this.root.appendChild(this.content);

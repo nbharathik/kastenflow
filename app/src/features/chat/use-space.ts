@@ -3,6 +3,8 @@
 
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
+import { atOnce } from "../../lib/at-once";
+
 /** What sits in the area beside the panes and takes room from them: each is watched, because it changes size without the area doing so. */
 const SIDE_PARTS = [".kasten-stack", ".kasten-ai-panels"];
 
@@ -20,7 +22,7 @@ export function useSpace(dock: RefObject<HTMLElement | null>, shown: boolean): {
     const watched = new Set<Element>();
     const watch =
       parent && typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => measure())
+        ? new ResizeObserver(atOnce(() => measure()))
         : null;
     // The stack and the panels are new elements each time they open: each one that is there is watched for its own resizes.
     const follow = () => {
@@ -47,7 +49,7 @@ export function useSpace(dock: RefObject<HTMLElement | null>, shown: boolean): {
     window.addEventListener("resize", measure);
     if (parent) watch?.observe(parent);
     // Panels opening or closing change the room without changing the area.
-    const kids = parent && typeof MutationObserver !== "undefined" ? new MutationObserver(measure) : null;
+    const kids = parent && typeof MutationObserver !== "undefined" ? new MutationObserver(atOnce(measure)) : null;
     if (parent) kids?.observe(parent, { childList: true });
     return () => {
       again.current = () => {};

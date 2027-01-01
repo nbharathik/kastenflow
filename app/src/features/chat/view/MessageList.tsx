@@ -38,9 +38,6 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   const had = useRef(thread);
   const [away, setAway] = useState(false);
   const [unseen, setUnseen] = useState(false);
-  // Messages that were there when the thread opened do not enter; those that come after do.
-  const opened = useRef({ id: thread.id, count: thread.messages.length });
-  if (opened.current.id !== thread.id) opened.current = { id: thread.id, count: thread.messages.length };
 
   const toBottom = (smooth: boolean) => {
     const el = scroller.current;
@@ -149,7 +146,7 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
             empty
           ) : (
             <div role="log" aria-label="Messages" aria-live="off" aria-busy={thread.streaming} className="kasten-chat-log">
-              {thread.messages.map((message, index) => {
+              {thread.messages.map((message) => {
                 const context = contextOf(message);
                 const shown = context !== null && context !== before;
                 if (context !== null) before = context;
@@ -161,7 +158,7 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
                         <PlanList plan={thread.plan} />
                       </PartBoundary>
                     )}
-                    <MessageRow message={message} thread={thread.id} contextShown={shown} enters={index >= opened.current.count} />
+                    <MessageRow message={message} thread={thread.id} contextShown={shown} />
                   </Fragment>
                 );
               })}
@@ -183,7 +180,7 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
                 </div>
               )}
               {thread.offline?.map((one, i) => (
-                <div key={`offline:${i}:${one.text}`} className="kasten-chat-question is-pending is-entering" aria-label="Waiting for the connection">
+                <div key={`offline:${i}:${one.text}`} className="kasten-chat-question is-pending" aria-label="Waiting for the connection">
                   <p className="kasten-chat-bubble">{one.text}</p>
                   <p className="kasten-chat-pending">Offline — will send when you&apos;re back</p>
                 </div>

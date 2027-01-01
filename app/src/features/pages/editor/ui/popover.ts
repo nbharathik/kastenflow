@@ -260,7 +260,7 @@ export class Popover {
     const row = el("div", `kasten-menu-item${item.danger ? " is-danger" : ""}`);
     row.setAttribute("role", "menuitem");
     row.dataset.key = item.key;
-    if (item.description) row.title = item.description;
+    if (item.description) row.setAttribute("aria-description", item.description);
     if (item.icon?.startsWith("icon:")) {
       const glyph = el("span", item.boxed ? "kasten-menu-icon" : "kasten-menu-glyph");
       glyph.append(iconElement(item.icon.slice(5) as IconName, 16));

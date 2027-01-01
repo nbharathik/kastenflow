@@ -3,7 +3,7 @@
 // spinner while it works; red when the core refused; a link to Review when
 // the change waits there.
 
-import { memo, useState, type MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 
 import { useBoards } from "../../boards/store";
 import { howFrom, useWorkspace } from "../../workspace/store";
@@ -23,8 +23,6 @@ export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; l
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const { result } = part;
-  // A row that appears while the answer streams enters; those of a finished answer opened from the list do not.
-  const [enters] = useState(live);
   const state = result ? (result.ok ? "done" : "failed") : live ? "working" : "unfinished";
   const summary = state === "working" ? stepWords(part, (path) => nameOf(path, { notes, boards })) : summaryOf(part);
   const review = result ? REVIEW.exec(summary) : null;
@@ -36,7 +34,7 @@ export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; l
 
   return (
     <>
-    <div className={enters ? "kasten-chat-tool is-entering" : "kasten-chat-tool"} data-state={state} data-flip={part.call.id || undefined}>
+    <div className="kasten-chat-tool" data-state={state}>
       <span className="kasten-chat-tool-icon" aria-hidden="true">
         {state === "working" ? <span className="kasten-chat-spinner" /> : state === "done" ? <Icon name="check" className="size-3.5" /> : state === "failed" ? <Icon name="alert" className="size-3.5" /> : "–"}
       </span>

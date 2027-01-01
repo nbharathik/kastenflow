@@ -12,9 +12,10 @@ import { fitPeek, PEEK_WIDTH, usePeekWidth, type Fit } from "../../features/peek
 import { isStepButton } from "../../features/workspace/step";
 import { useWorkspace } from "../../features/workspace/store";
 import { currentTab, samePlace } from "../../features/workspace/tabs";
+import { atOnce } from "../../lib/at-once";
 import { useFollowKeys } from "./follow-keys";
 import { growPeek } from "./grow";
-import { backToRow, useOpenRow } from "./open-row";
+import { useKeysBack, useOpenRow } from "./open-row";
 import { PeekBar } from "./PeekBar";
 import { PeekBody } from "./PeekBody";
 import { useNeighboursReady, usePeekTitle } from "./use-peek";
@@ -43,7 +44,7 @@ function useLeavesWithView(row: string | null): void {
   }, [row]);
 }
 
-export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" | "closing"; growing: boolean }) {
+export function SidePeek({ peek }: { peek: Peek }) {
   const row = usePeek((s) => s.row);
   const el = useRef<HTMLElement>(null);
   const width = usePeekWidth((s) => s.width);
@@ -51,10 +52,11 @@ export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" |
   const [room, setRoom] = useState(() => document.querySelector("[data-peek-room]")?.clientWidth ?? 0);
   const fit = fitPeek(width, room);
   const { away, onScroll } = usePeekTitle(peek.path);
-  useOpenRow(state === "open" ? row : null);
+  useOpenRow(row);
   useNeighboursReady(peek.path);
   useLeavesWithView(row);
   useFollowKeys();
+  useKeysBack();
   // Over a browser tab's page it would be hidden behind it (a center peek is a Modal, which steps it aside).
   useOccludes(true, () => (el.current ? boxOf(el.current.getBoundingClientRect()) : null));
 
@@ -64,7 +66,7 @@ export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" |
     if (!both) return;
     setRoom(both.clientWidth);
     if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(() => setRoom(both.clientWidth));
+    const watch = new ResizeObserver(atOnce(() => setRoom(both.clientWidth)));
     watch.observe(both);
     return () => watch.disconnect();
   }, []);
@@ -88,25 +90,13 @@ export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" |
     };
   }, []);
 
-  // Closed: the list it was opened from has the keyboard again.
-  const from = useRef(row);
-  if (state === "open") from.current = row;
-  useEffect(() => {
-    if (state !== "closing") return;
-    if (el.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    backToRow(from.current);
-  }, [state]);
-
   return (
     <aside
       ref={el}
       className="kasten-peek-side is-beside"
       role="dialog"
       aria-label="Page peek"
-      data-state={state}
       data-over={fit.over || undefined}
-      data-growing={growing || undefined}
-      inert={state === "closing" ? true : undefined}
       style={{ width: fit.width }}
       onKeyDown={(event) => {
         // In the text Ctrl+Enter ticks a to-do; anywhere else it is the full page.

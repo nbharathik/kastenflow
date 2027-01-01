@@ -8,7 +8,6 @@ import "./overview-panel.css";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { useLeaveGhost } from "../../../lib/presence";
 import { openLayer } from "../../../ui/layers";
 import { focusMovedOn, placeOf, returnTo } from "../../../ui/place";
 import { SideEdge } from "../../../ui/SideEdge";
@@ -16,9 +15,6 @@ import { boxOf } from "../../browser/bounds";
 import { useOccludes } from "../../browser/occlusion";
 import { usePeek } from "../../peek/store";
 import { isStepButton } from "../../workspace/step";
-
-/** It slides out in this long, as the page peek does. */
-const EXIT_MS = 140;
 
 interface Props {
   /** Its name for screen readers. */
@@ -37,7 +33,6 @@ export function SideFrame({ label, onClose, follows = false, bar, children }: Pr
   useEffect(() => {
     close.current = onClose;
   }, [onClose]);
-  useLeaveGhost(side, EXIT_MS, true);
   // A web page's native window would sit over it.
   useOccludes(true, () => (side.current ? boxOf(side.current.getBoundingClientRect()) : null));
 

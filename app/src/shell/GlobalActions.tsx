@@ -35,7 +35,7 @@ export function GlobalActions() {
       <IconButton
         icon="glance"
         label="Side stack"
-        title={keyTitle("Side stack: find pages and keep them beside this one", "stack")}
+        title={keyTitle("Side stack", "stack")}
         size="sm"
         active={stackOpen}
         aria-pressed={stackOpen}

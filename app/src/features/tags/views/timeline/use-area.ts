@@ -3,6 +3,7 @@
 
 import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 
+import { atOnce } from "../../../../lib/at-once";
 import type { Area } from "./place";
 
 /** How far the area moves at a time, and the least room it keeps beyond each edge. */
@@ -27,7 +28,7 @@ export function useArea(scroller: RefObject<HTMLElement | null>, changes: unknow
     const el = scroller.current;
     if (!el) return;
     el.addEventListener("scroll", measure, { passive: true });
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(atOnce(measure));
     watch.observe(el);
     return () => {
       watch.disconnect();

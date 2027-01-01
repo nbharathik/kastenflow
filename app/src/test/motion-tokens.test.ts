@@ -133,7 +133,7 @@ describe("motion tokens", () => {
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.layout);
   });
 
-  it("never animates a grid's rows or columns: a fold slides what is under it (lib/fold-glide.ts)", () => {
+  it("never animates a grid's rows or columns: a fold is there or gone at once (lib/fold.ts)", () => {
     const users = STYLES.filter((path) => /transition[^;]*grid-template-(?:rows|columns)/s.test(readFileSync(path, "utf8"))).map((path) => relative(SRC, path).replaceAll("\\", "/"));
     expect(users).toEqual([]);
   });
@@ -173,7 +173,7 @@ describe("motion tokens", () => {
 
     const surfaces = new Set(entrances().flatMap((e) => e.classes.filter((c) => SURFACE.test(c))));
     // The classes known to be surfaces are really found, so the scan is not blind.
-    for (const name of ["ui-overlay", "ui-modal", "kasten-popup", "kasten-peek-side", "kasten-tip", "kasten-toast", "kasten-palette", "kasten-pop"]) expect(surfaces).toContain(name);
+    for (const name of ["ui-overlay", "ui-modal", "kasten-popup", "kasten-tip", "kasten-toast", "kasten-palette", "kasten-pop"]) expect(surfaces).toContain(name);
 
     // `.kasten-pop` is not `.kasten-popup`.
     const names = (name: string) => closing.some((selector) => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
@@ -193,7 +193,6 @@ describe("motion tokens", () => {
     const source = (path: string) => readFileSync(join(SRC, path), "utf8");
     expect(source("ui/Modal.tsx")).toContain("useLeaveGhost");
     expect(source("features/pages/page/Popup.tsx")).toContain("useLeaveGhost");
-    expect(source("shell/peek/PagePeek.tsx")).toContain("usePresence");
     expect(source("ui/Tooltips.tsx")).toContain("usePresence");
   });
 

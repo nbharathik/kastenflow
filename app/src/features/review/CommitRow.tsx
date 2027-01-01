@@ -264,7 +264,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (
-    <FoldBox open stage={all} head="box" data-fold-body="" className={className}>
+    <FoldBox open stage={all} head="box" className={className}>
       {shown.map((file) => (
         <FileChange key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}

@@ -77,7 +77,7 @@ function Deadline({ item, today, onEdit }: { item: ProjectItem; today: string; o
     );
   }
   return (
-    <button type="button" tabIndex={tab} className="kasten-prow-day" data-over={over || undefined} data-none={due === null || undefined} aria-haspopup="menu" aria-label={due ? `Deadline of “${title}”: ${longDay(due)}${over ? ", passed" : ""}` : `Set the deadline of “${title}”`} title={due ? `${longDay(due)} (D)` : "Set the deadline (D)"} onClick={onEdit}>
+    <button type="button" tabIndex={tab} className="kasten-prow-day" data-over={over || undefined} data-none={due === null || undefined} aria-haspopup="menu" aria-label={due ? `Deadline of “${title}”: ${longDay(due)}${over ? ", passed" : ""}` : `Set the deadline of “${title}”`} onClick={onEdit}>
       {due && lower(nearDay(due, today))}
     </button>
   );

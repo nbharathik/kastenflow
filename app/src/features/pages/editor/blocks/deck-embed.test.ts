@@ -185,7 +185,7 @@ describe("links to files that are not there", () => {
     const { links } = provider();
     await open("See [[Old talk.deck]] and [[photo.png]].\n\n![[Old talk.deck]]\n\n![[photo.png]]\n", links);
     const mentions = [...root!.querySelectorAll<HTMLElement>(".kasten-mention")];
-    expect(mentions.map((m) => m.title)).toEqual(["No file called Old talk.deck", "Open photo.png", "Open photo.png"]);
+    expect(mentions.map((m) => m.getAttribute("aria-description"))).toEqual(["No file called Old talk.deck", null, null]);
     for (const mention of mentions) press(mention);
     for (const card of root!.querySelectorAll(".kasten-embed")) click(card);
     expect(links.create).not.toHaveBeenCalled();

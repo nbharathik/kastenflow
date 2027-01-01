@@ -19,7 +19,6 @@
     display: flex;
     flex-direction: column;
     background: var(--notion-bg);
-    animation: kasten-fade var(--motion-base) var(--ease-standard);
     container: history-layer / inline-size;
   }
 

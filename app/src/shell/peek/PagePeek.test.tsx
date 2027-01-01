@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockReactFlow } from "../../features/boards/canvas/test/flow-mocks";
@@ -87,7 +87,8 @@ describe("page peeks", () => {
 
     await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek"));
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Open as full page" })));
-    expect(usePeek.getState().peek).toBeNull();
+    // The peek goes as the full page is drawn.
+    await waitFor(() => expect(usePeek.getState().peek).toBeNull());
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "library/plan.md" });
   });
 

@@ -52,7 +52,8 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    padding: var(--space-1) var(--side-margin) var(--space-6);
+    /* The scroll bar stands in the margin; its room is kept (styles.css). */
+    padding: var(--space-1) max(0px, calc(var(--side-margin) - var(--bar))) var(--space-6) var(--side-margin);
     scrollbar-width: thin;
   }
 
@@ -160,9 +161,6 @@
     display: flex;
     flex: none;
     margin-right: -6px;
-  }
-  .ui-side-content.is-unfolding {
-    animation: kasten-fade var(--motion-base) var(--ease-standard);
   }
 
   .ui-side-row {

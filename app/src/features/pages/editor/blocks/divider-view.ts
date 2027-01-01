@@ -35,7 +35,7 @@ class DividerView implements NodeView {
     // Two different marks, icons only: a chevron that turns when the section folds, and a
     // small presentation screen, so neither reads as the other.
     this.fold = withGlyph(el("button", "kasten-divider-fold", { type: "button" }), "icon:chevron-down", 14);
-    this.present = withGlyph(el("button", "kasten-divider-present", { type: "button", title: "Present from here" }), "icon:present", 14);
+    this.present = withGlyph(el("button", "kasten-divider-present", { type: "button" }), "icon:present", 14);
     this.present.setAttribute("aria-label", "Present from here");
     tools.append(this.fold, this.present);
     this.dom.append(el("hr", "kasten-divider-line"), tools);
@@ -82,10 +82,9 @@ class DividerView implements NodeView {
     this.dom.classList.toggle("is-folded", folded);
     this.fold.setAttribute("aria-expanded", String(!folded));
     this.fold.setAttribute("aria-label", folded ? "Unfold section" : "Fold section");
-    this.fold.title = folded ? "Unfold this section" : "Fold this section";
   }
 
-  /** Puts the section's title in the icons' tooltips; the line itself shows no words. */
+  /** Names the icons by the section's title, as the line itself shows no words. */
   private readSection(): void {
     const pos = this.getPos();
     const { doc } = this.view.state;
@@ -93,8 +92,8 @@ class DividerView implements NodeView {
     this.dom.classList.toggle("is-nested", !section);
     const name = section ? sectionTitle(doc, section) : "";
     const verb = this.folded ? "Unfold" : "Fold";
-    this.fold.title = name ? `${verb} “${name}”` : `${verb} this section`;
-    this.present.title = name ? `Present from “${name}”` : "Present from here";
+    this.fold.setAttribute("aria-label", name ? `${verb} “${name}”` : `${verb} section`);
+    this.present.setAttribute("aria-label", name ? `Present from “${name}”` : "Present from here");
   }
 }
 

@@ -46,7 +46,6 @@ describe("a link to a day", () => {
     expect(words()).toEqual(["Today", "Tomorrow", "Yesterday", mentionDay("2026-10-16", "2026-10-07"), mentionDay("2027-01-01", "2026-10-07"), "the launch"]);
     expect(words()[3]).not.toContain("2026");
     expect(words()[4]).toContain("2027");
-    expect(mentions()[5]!.title).toBe(longDay("2027-01-01"));
     expect(mentions()[5]!.getAttribute("aria-label")).toBe(`the launch, ${longDay("2027-01-01")}`);
     expect(mentions().some((m) => m.classList.contains("is-missing"))).toBe(false);
     expect(editor.save()).toBe(body);

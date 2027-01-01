@@ -4,7 +4,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { useFoldGlide } from "../lib/fold-glide";
+import { useFold } from "../lib/fold";
 import { Icon } from "./Icon";
 
 const KEY = "kasten.disclosure.";
@@ -34,7 +34,7 @@ export function Disclosure({ id, title, meta, defaultOpen = false, className = "
   const [open, setOpen] = useState(() => remembered(id, defaultOpen));
   const body = useId();
   const box = useRef<HTMLDivElement>(null);
-  useFoldGlide(box, open);
+  useFold(box, open);
   const toggle = () => {
     setOpen((was) => {
       if (id) {
@@ -55,7 +55,7 @@ export function Disclosure({ id, title, meta, defaultOpen = false, className = "
         {meta !== undefined && <span className="shrink-0 text-faint">{meta}</span>}
       </button>
       {open && (
-        <div id={body} data-fold-body="" className="ui-disclosure-body">
+        <div id={body} className="ui-disclosure-body">
           {children}
         </div>
       )}

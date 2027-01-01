@@ -26,7 +26,6 @@
   font-size: var(--text-14);
   line-height: 1.5;
   color: var(--color-ink);
-  animation: kasten-enter var(--motion-fast) var(--ease-standard);
   /* Never taller than the pane (useInView.ts), and clear of its edges when it is scrolled into view. */
   max-height: calc(var(--kasten-ai-room, 100vh) - 48px);
   scroll-margin-block: 24px;

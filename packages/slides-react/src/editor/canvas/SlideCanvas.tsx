@@ -74,9 +74,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
-  // The parts that take room from the slide: as one opens or closes, the slide is laid out once for the new room and glides to its place.
-  const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
-  const size = useElementSize(stage, beside);
+  const size = useElementSize(stage);
   const { w: slideW, h: slideH } = state.deck.size;
   const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
@@ -97,7 +95,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // Words that link say where they go, and Ctrl with a click follows them.
   useLinks(session, page);
   const pinch = usePinch(ui, () => controller.cancel());
-  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size, beside });
+  useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
@@ -194,12 +192,10 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     (x, y) => controller.move(infoAt(x, y, held.current)),
   );
   // The grey round the slide: a press there clears the selection, and a drag from it draws a selection rectangle.
-  const stagePointer = useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo });
+  const stagePointer = useStagePointer({ session, controller, stage, pan, edge, held, toInfo });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isOnIt(event)) return;
-    // A press while the slide is still gliding to its new size is a press on where it will be: let it arrive first.
-    glide.settle();
     // The middle button, or Space held, pans: the stage does it.
     if (pan.wants(event)) return;
     // A press on the bar over the selection is the bar's: its buttons and menus, not a gesture on the slide.

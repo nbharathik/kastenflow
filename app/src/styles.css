@@ -435,6 +435,18 @@ body {
   background-color: color-mix(in srgb, var(--color-muted) 55%, transparent);
 }
 
+/* The room of a scroll bar is kept, whether there is one or not: a page and a list never move sideways as they get too long for their
+   box, or short enough. `--bar` is how wide one is on this computer (lib/bar-width.ts). */
+:root {
+  --bar: 0px;
+}
+.kasten-page-main,
+[data-scroll-root]:has(> .ui-frame:not(.is-full)),
+:is(.kasten-tasks-scroll, .kasten-search-list, .inbox-list, .inbox-right, .kasten-journal-days-list, .kasten-chat-list-rows, .kasten-overview-body, .kasten-skill-scroll, .kasten-set-main),
+:is(.side-scroll, .ui-side-body, .kasten-stack-list, .ks-sp-body) {
+  scrollbar-gutter: stable;
+}
+
 /* How close together rows and blocks stand (Settings). What can be pressed stays 24px tall. */
 [data-sidebar="compact"] nav[aria-label="Sidebar"] {
   --row-nav: 24px;

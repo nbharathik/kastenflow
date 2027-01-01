@@ -103,7 +103,7 @@ export class BoardEmbed {
 
   /** The grip on the bottom edge: drag it, or use the arrow keys on it, to set the height. */
   private grip(): HTMLElement {
-    const grip = el("div", "kasten-board-embed-grip", { tabIndex: 0, title: "Drag to set the height" });
+    const grip = el("div", "kasten-board-embed-grip", { tabIndex: 0 });
     grip.setAttribute("role", "separator");
     grip.setAttribute("aria-orientation", "horizontal");
     grip.setAttribute("aria-label", "Whiteboard height");

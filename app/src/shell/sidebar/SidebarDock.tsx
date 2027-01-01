@@ -1,9 +1,7 @@
-// Where the sidebar stands: beside the page, or slid out of sight to its
-// left. The page takes its new width once, at the start, and the sidebar
-// slides over the freed or taken room; it stays drawn while it is hidden, so
-// that nothing is made anew while it moves. Hidden, it comes out over the
-// page when the pointer rests at the window's left edge, and goes back once
-// the pointer has left it.
+// Where the sidebar stands: beside the page, or out of sight. It stays drawn
+// while it is hidden, so that it and the page's new width are there in one
+// picture. Hidden, it comes out over the page when the pointer rests at the
+// window's left edge, and goes back once the pointer has left it.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 

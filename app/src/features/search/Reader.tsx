@@ -1,10 +1,8 @@
 // The page of the chosen hit beside the list, scrolled to the words found and
 // with them lit. It is the page itself, so it can be read on and written in.
 
-import { memo, useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect } from "react";
 
-import { useLeaveGhost } from "../../lib/presence";
-import { useTakesRoom } from "../../lib/room-glide";
 import type { VaultClient } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -28,11 +26,9 @@ interface Props {
   onOpen(): void;
   onStep(by: 1 | -1): void;
   onClose(): void;
-  /** What it shares its room with, when it was opened or closed by hand; null when it comes with an answer. */
-  room(): HTMLElement | null;
 }
 
-export const Reader = memo(function Reader({ client, spot, onOpen, onStep, onClose, room }: Props) {
+export const Reader = memo(function Reader({ client, spot, onOpen, onStep, onClose }: Props) {
   const note = useNote(spot.path);
   // Each hit in the same page is a jump of its own.
   useEffect(() => {
@@ -40,7 +36,7 @@ export const Reader = memo(function Reader({ client, spot, onOpen, onStep, onClo
   }, [spot]);
   if (!note) return null;
   return (
-    <Column room={room}>
+    <aside className="kasten-search-reader" aria-label="Page of the chosen hit">
       <header className="kasten-search-reader-head">
         <span className="kasten-search-reader-title">
           <IconOrEmoji icon={iconOf(note)} /> {titleOf(note)}
@@ -53,18 +49,7 @@ export const Reader = memo(function Reader({ client, spot, onOpen, onStep, onClo
       <div className="kasten-search-reader-body">
         <LazyNotePage key={spot.path} client={client} path={spot.path} peek />
       </div>
-    </Column>
-  );
-});
-
-function Column({ room, children }: { room: Props["room"]; children: ReactNode }) {
-  const column = useRef<HTMLElement>(null);
-  useTakesRoom(column, room);
-  useLeaveGhost(column, 140, true);
-  return (
-    <aside ref={column} className="kasten-search-reader" aria-label="Page of the chosen hit">
-      {children}
       <SideEdge of="search" label="Resize the page beside" edge="left" min={340} max={1200} rest={320} />
     </aside>
   );
-}
+});

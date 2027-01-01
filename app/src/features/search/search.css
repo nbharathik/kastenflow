@@ -128,9 +128,6 @@
     border-left: 1px solid var(--color-line);
     background: var(--color-canvas);
   }
-  .kasten-search-reader[data-state="closing"] {
-    animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
-  }
   .kasten-search-reader-head {
     display: flex;
     height: var(--bar-pane);

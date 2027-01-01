@@ -61,7 +61,7 @@ import { usePanelTab } from "../../panel/panel-store";
 import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
-import { BelongsHere, CommentsColumn, fetchPageParts, PanelRoom, RightPanel, SourcePanel } from "./page-parts";
+import { BelongsHere, CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { hasProperties } from "./properties-fold";
 import { pageFontSize } from "./text-size";
@@ -291,7 +291,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   }
 
   return (
-    <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style} lang={language}>
+    <div ref={frame} data-page={session.path} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style} lang={language}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
         {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
@@ -363,12 +363,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
         </ViewBoundary>
       )}
-      {!compact && !peek && (
-        <PanelRoom open={panelOpen}>
-          <WithBody store={typed}>
-            {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}
-          </WithBody>
-        </PanelRoom>
+      {panelOpen && !compact && !peek && (
+        <WithBody store={typed}>
+          {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}
+        </WithBody>
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
       {captured && <HighlightPopHost model={highlights} page={frame} />}

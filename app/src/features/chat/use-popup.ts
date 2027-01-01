@@ -7,6 +7,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { atOnce } from "../../lib/at-once";
 import { motionMs } from "../../lib/motion";
 import { holdWhile } from "../browser/occlusion";
 import { cornerAt, edgesOf, GAP, keepPlace, limitsIn, readPlace, SHEET_BELOW, sizeIn, type Area, type Corner, type PopupPlace } from "./popup-place";
@@ -44,7 +45,7 @@ function useArea(el: RefObject<HTMLElement | null>, on: boolean): Area {
     };
     read();
     window.addEventListener("resize", read);
-    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(atOnce(read));
     watch?.observe(parent);
     return () => {
       window.removeEventListener("resize", read);
