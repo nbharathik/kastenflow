@@ -99,7 +99,7 @@ function SessionRow({ session, commits, checkpoints, onChanged, focus }: RowProp
 
   return (
     <li ref={row} className={`rounded-lg border bg-canvas shadow-(--kr-shadow) ${focus ? "border-(--kasten-agent)" : "border-line"}`}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-panel/60">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="ui-wakes flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-left">
         <ClientBadge client={session.client} />
         <span className="text-13">{sessionSpan(session.started, session.last)}</span>
         <span className="text-13 text-muted">{count(session.commits, "change")}</span>

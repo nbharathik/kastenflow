@@ -1,6 +1,6 @@
 // Picking the links to pages that stand on lines of their own, to do something
-// with all of them at once. A small checkbox takes the icon's place under the
-// pointer and on a selected block; once one is ticked, a click on any such
+// with all of them at once. A small checkbox takes the icon's place once the
+// pointer rests on the link, and on a selected block; once one is ticked, a click on any such
 // link ticks it, Shift+click a run, and Escape lets go. Several blocks selected
 // with nothing but such links in them count as picked too.
 //
@@ -16,6 +16,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { REST_MS } from "../../../../lib/motion";
 import { usePrefs } from "../../../workspace/prefs";
 import { findLink, foundPage, isFileTarget, linksOf, parseWikiTarget } from "../links";
 import { pressGutter } from "../menus/gutter";
@@ -132,7 +133,10 @@ export function viewFromBlocks(view: EditorView, pos: number, several: boolean):
 }
 
 class PickLinks {
+  /** The link that shows its box, for the pointer that rests on it. */
   private hovered: HTMLElement | null = null;
+  private over: HTMLElement | null = null;
+  private rest: ReturnType<typeof setTimeout> | undefined;
   private press: (() => void) | null = null;
   /** The press on a link waits for the button to come up: it may be a drag over several. */
   private held = false;
@@ -156,6 +160,7 @@ class PickLinks {
   }
 
   destroy(): void {
+    clearTimeout(this.rest);
     this.press?.();
     const { dom } = this.view;
     dom.removeEventListener("pointerdown", this.onPointer, true);
@@ -173,6 +178,7 @@ class PickLinks {
   }
 
   private offer(el: HTMLElement | null): void {
+    clearTimeout(this.rest);
     if (this.hovered === el) return;
     this.hovered?.removeAttribute("data-pick");
     el?.setAttribute("data-pick", "");
@@ -182,14 +188,22 @@ class PickLinks {
   private readonly onOver = (event: MouseEvent) => {
     if (event.buttons !== 0) return;
     const el = event.target instanceof Element ? event.target.closest<HTMLElement>(".kasten-mention") : null;
-    if (el === null || el !== this.hovered) this.offer(this.at(el)?.el ?? null);
+    if (el === this.over) return;
+    this.over = el;
+    this.offer(null);
+    if (el) this.rest = setTimeout(() => this.offer(this.at(el)?.el ?? null), REST_MS);
   };
-  private readonly onLeave = () => this.offer(null);
+  private readonly onLeave = () => {
+    this.over = null;
+    this.offer(null);
+  };
 
   private picks(event: MouseEvent): { pos: number } | null {
     if (this.passing || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey) return null;
     const picking = pickedLines(this.view.state).length > 0;
-    const box = event.target instanceof Element && event.target.closest(".kasten-mention-icon") !== null;
+    const icon = event.target instanceof Element ? event.target.closest(".kasten-mention-icon") : null;
+    // A press before the box shows is the link's own.
+    const box = icon !== null && (this.hovered?.contains(icon) || icon.closest(".ProseMirror-selectednode") !== null);
     if (!picking && (!box || event.shiftKey)) return null;
     return this.at(event.target);
   }

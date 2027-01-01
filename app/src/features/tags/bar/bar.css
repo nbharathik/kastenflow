@@ -351,11 +351,6 @@
   flex: none;
   place-items: center;
   color: var(--color-faint);
-  opacity: 0;
-
-  .kasten-bar-prop:is(:hover, :focus-within) & {
-    opacity: 1;
-  }
 }
 
 .kasten-bar-prop-eye {

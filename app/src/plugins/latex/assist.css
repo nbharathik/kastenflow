@@ -62,6 +62,7 @@
 
 .latex-outline-item:hover {
   background: var(--color-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 
 .latex-outline-item .is-major {
@@ -137,6 +138,7 @@
 
 button.latex-problem:hover {
   background: var(--color-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 
 .latex-problem-kind {

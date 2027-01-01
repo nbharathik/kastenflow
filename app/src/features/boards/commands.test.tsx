@@ -25,7 +25,7 @@ beforeAll(mockReactFlow);
 beforeEach(async () => {
   localStorage.clear();
   forgetTrails();
-  useBoardPrefs.setState({ alwaysToolbar: false, minimap: false, doubleClick: "card" });
+  useBoardPrefs.setState({ minimap: false, doubleClick: "card" });
   const vault = new MemoryVault(SEED);
   useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
   await useBoards.getState().load();
@@ -63,8 +63,6 @@ describe("whiteboard commands in the palette", () => {
   it("flip the switches Settings holds, with no board open", () => {
     command("board-minimap").run();
     expect(useBoardPrefs.getState().minimap).toBe(true);
-    command("board-toolbar").run();
-    expect(useBoardPrefs.getState().alwaysToolbar).toBe(true);
     command("board-double-click").run();
     expect(useBoardPrefs.getState().doubleClick).toBe("sticky");
     command("board-double-click").run();

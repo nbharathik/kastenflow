@@ -37,6 +37,7 @@
   }
   .kasten-kanban:not([data-carrying]) .ui-list:not([data-by-keys]) .kasten-kanban-card:hover {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .kasten-kanban-card[data-open] {
     background: var(--color-selected);

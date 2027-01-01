@@ -38,6 +38,8 @@
   --ks-fast: 90ms;
   --ks-base: 140ms;
   --ks-slow: 200ms;
+  /* How long the pointer rests on a thing before that lights up or brings its tools. Passing by brings nothing. */
+  --ks-rest: 200ms;
   --ks-ease: cubic-bezier(0.2, 0, 0, 1);
   /* How far a small thing rises as it comes, and the size a menu or a dialog grows from. */
   --ks-rise: 4px;

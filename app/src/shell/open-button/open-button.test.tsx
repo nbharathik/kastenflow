@@ -7,9 +7,10 @@ import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
 import { derive } from "../../features/workspace/store-layout";
 import { initialLayout } from "../../features/workspace/tabs";
+import { REST_MS } from "../../lib/motion";
 import { openMenuHandlers } from "../open-menu";
 import { OpenButton } from ".";
-import OpenButtonHost, { LEAVE_MS, REST_MS } from "./OpenButtonHost";
+import OpenButtonHost, { LEAVE_MS } from "./OpenButtonHost";
 import { placeIn, SIZE, SMALL } from "./spot";
 import type { Word } from "./words";
 
@@ -117,6 +118,24 @@ describe("the open button", () => {
       await restOn(screen.getByText(text));
       expect(button()?.getAttribute("aria-label")).toBe(`Open ${name} beside`);
     }
+  });
+
+  it("goes once the pointer has left its card, also while it passes over others, and stays on the way to the button", async () => {
+    setup();
+    await restOn(screen.getByText("A card"));
+    for (const text of ["A link", "A sidebar row", "A list row"]) {
+      fireEvent.pointerOver(screen.getByText(text));
+      await wait(LEAVE_MS / 2);
+    }
+    expect(button()).toBeNull();
+    // What it comes to rest on has one of its own.
+    await wait(REST_MS);
+    expect(button()?.getAttribute("aria-label")).toBe("Open Beta beside");
+    fireEvent.pointerOver(screen.getByText("Nothing"));
+    await wait(LEAVE_MS / 2);
+    fireEvent.pointerOver(button()!);
+    await wait(LEAVE_MS * 2);
+    expect(button()).toBeTruthy();
   });
 
   it("does not show on what opens nothing, in a menu, for touch or for the page already in the peek", async () => {

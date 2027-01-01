@@ -84,9 +84,14 @@
   pointer-events: auto;
 }
 
-.ks-show-live-item:hover > .ks-embed-ext,
+.ks-show-live-item:hover > .ks-embed-ext {
+  opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
+}
+
 .ks-embed-ext:focus-visible {
   opacity: 1;
+  transition-delay: 0s;
 }
 
 /* The words of a Kasten page, drawn from the deck's theme, or in the colours the place round it names (`--pv-ink` and the like). They are

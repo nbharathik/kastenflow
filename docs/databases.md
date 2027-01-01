@@ -125,7 +125,7 @@ rename, reorder or remove them.
 
 ## Select rows and change many at once
 
-Point at a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
+Rest the mouse on a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
 `Ctrl+Space` works in any cell). **Shift+click** picks a run, and **Pick all** on the bar takes the
 rest. A row that a filter hides is not picked.
 
@@ -175,7 +175,7 @@ the sidebar too.
 
 - **Turn it on** with **More** → **Sub-items** → **Show sub-items**. A row with sub-items gets a
   **▸** that opens them. **Expand all** and **Collapse all** are in the same menu.
-- **Make one:** point at a row and press the **+** in its title, or press `Ctrl+Shift+Enter`.
+- **Make one:** rest the mouse on a row and press the **+** in its title, or press `Ctrl+Shift+Enter`.
 - **Put a row inside another:** drag it onto the middle of that row, or press **Tab** on its title
   cell to put it under the row above. **Shift+Tab** takes it out.
 - With a filter on, a row that matches still shows when its parent does not. The parent is then
@@ -243,7 +243,7 @@ board. The view is a list of links you chose, and the pages themselves are not c
 
 - **From pages you picked:** choose **Put in a view** in the bar, then **List**, **Table**,
   **Gallery** or **Board**. It goes to the end of the page that is open, or asks **Which page?**.
-- **From links in a page:** point at a link that stands alone on its line, and a checkbox takes its
+- **From links in a page:** rest the mouse on a link that stands alone on its line, and a checkbox takes its
   icon's place. Tick it, click the others, and the same bar shows. The view takes the place of the
   links.
 - **From nothing:** type `/` and choose **List of pages**, then pick the pages.

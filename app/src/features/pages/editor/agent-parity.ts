@@ -286,7 +286,6 @@ export const BOARD_COMMANDS: Readonly<Record<string, Parity>> = {
   "board-connect": "tool exists: connect",
   "board-outline": "UI only: the clipboard; read_board gives the nodes",
   "board-minimap": "UI only: the way the board is shown",
-  "board-toolbar": "UI only: the way the board is shown",
   "board-double-click": "UI only: a preference",
 };
 

@@ -36,7 +36,7 @@ import { undoCommitted } from "../workspace/undo";
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
 
-const ROW = "group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel";
+const ROW = "ui-wakes flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left";
 
 /** Who made a change: the dot in an agent's own colour, and the name. */
 function MadeBy({ commit }: { commit: CommitInfo }) {

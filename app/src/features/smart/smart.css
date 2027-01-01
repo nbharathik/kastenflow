@@ -306,13 +306,8 @@
   margin: 4px 0;
 }
 
-/* A frame in a process of its own keeps the pointer to itself. This edge round it, as wide as the block's
-   margin, is where the window learns that the pointer goes in, and it counts as over the block until it comes out. */
-.kasten-smart-block::before {
-  position: absolute;
-  z-index: -1;
-  inset: -4px;
-  content: "";
+.kasten-smart-block:focus {
+  outline: none;
 }
 
 /* Shown in another page it is that page's own content: no card, no head, as tall as it is. */
@@ -344,7 +339,7 @@
   }
 }
 
-/* Over the block's top right corner, not over the page in it. It reaches into the block by a little, so the pointer can go there. */
+/* Over the block's top right corner, not over the page in it. It comes with a click into the block, or as the keys go there. */
 .kasten-smart-tools {
   position: absolute;
   z-index: 2;
@@ -361,17 +356,11 @@
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
-.kasten-smart-block:hover > .kasten-smart-tools {
+.kasten-smart-block:is(:focus-within, [data-inside]) > .kasten-smart-tools,
+.ProseMirror-selectednode .kasten-smart-tools,
+.kasten-smart-tools:is([data-held], :has([aria-expanded="true"])) {
   opacity: 1;
   pointer-events: auto;
-  transition-delay: var(--motion-rest);
-}
-.kasten-smart-block:focus-within > .kasten-smart-tools,
-.kasten-smart-tools[data-held],
-.kasten-smart-tools:has([aria-expanded="true"]) {
-  opacity: 1;
-  pointer-events: auto;
-  transition-delay: 0ms;
 }
 
 @media (hover: none) {

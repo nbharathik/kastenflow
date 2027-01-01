@@ -150,6 +150,7 @@
 }
 .ks-gal-tile:hover {
   border-color: var(--ks-line-strong);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-gal-tile.is-selected {
   border-color: var(--ks-accent);

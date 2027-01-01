@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REST_MS } from "../../../../lib/motion";
 import { useTestEditor } from "../../../../test/editor";
 import { refreshMentions } from "../blocks/wikilink-view";
 import type { LinkProvider } from "../links";
@@ -16,7 +17,15 @@ const editor = useTestEditor({ links });
 
 const link = (name: string) => [...editor.view.dom.querySelectorAll<HTMLElement>(".kasten-mention")].find((el) => el.dataset.wikiLink === name)!;
 const down = (el: Element, init: MouseEventInit = {}) => el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init }));
-const box = (name: string) => link(name).querySelector(".kasten-mention-icon")!;
+const icon = (name: string) => link(name).querySelector(".kasten-mention-icon")!;
+/** The box of a link, once the pointer has rested on it. */
+const box = (name: string) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  link(name).dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  vi.advanceTimersByTime(REST_MS);
+  vi.useRealTimers();
+  return icon(name);
+};
 const picked = () => pickedLines(editor.view.state).map((line) => line.value);
 const checked = () => [...editor.view.dom.querySelectorAll('[role="checkbox"][aria-checked="true"].kasten-mention')].map((el) => (el as HTMLElement).dataset.wikiLink);
 const selectAll = () => editor.view.dispatch(editor.view.state.tr.setSelection(rangeBetween(editor.doc, 0, editor.doc.content.size - editor.doc.lastChild!.nodeSize)!));
@@ -56,6 +65,19 @@ describe("ticking", () => {
     expect(says()).toEqual(["link", "A"]);
     down(box("A"));
     expect(says()).toEqual(["checkbox", "A"]);
+  });
+
+  it("waits for the pointer to rest on the link: a press in passing opens its page", () => {
+    editor.open(LINKS);
+    link("A").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(link("A").hasAttribute("data-pick")).toBe(false);
+    down(icon("A"));
+    expect(links.open).toHaveBeenCalledTimes(1);
+    expect(picked()).toEqual([]);
+    box("B");
+    expect(link("B").hasAttribute("data-pick")).toBe(true);
+    link("C").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect(link("B").hasAttribute("data-pick")).toBe(false);
   });
 
   it("starts at the checkbox; then a click ticks, Shift+click a run, and Escape lets go", () => {

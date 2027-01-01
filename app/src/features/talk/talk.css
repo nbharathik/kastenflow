@@ -80,8 +80,9 @@
   box-shadow: 0 0 0 1px var(--color-line-strong);
 }
 
-.kasten-talk-slide:hover .kasten-talk-paper {
+.kasten-talk-slide:not([data-current]):hover .kasten-talk-paper {
   box-shadow: 0 0 0 1px var(--color-faint);
+  transition: box-shadow 0s var(--motion-rest);
 }
 
 .kasten-talk-slide[data-current] .kasten-talk-paper {

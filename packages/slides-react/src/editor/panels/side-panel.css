@@ -33,7 +33,7 @@
 }
 .ks-panel-edge:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-panel-edge:focus-visible::after,
 .ks-panel-edge.is-active::after {

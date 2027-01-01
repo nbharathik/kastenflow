@@ -124,7 +124,7 @@ export function ResultTable({ notes, columns, defs, keys }: RowsProps) {
 function ListRow({ note, keys, shown }: RowProps & { shown: PropDef[] }) {
   const { row, picked, open } = useResultRow(keys, note.path);
   return (
-    <li {...row} className={`ui-own-row cursor-default select-none ${open ? "bg-hover" : "hover:bg-hover/60"}`}>
+    <li {...row} className={`ui-own-row ui-wakes cursor-default select-none ${open ? "bg-hover" : ""}`}>
       <span role="gridcell" data-pick="" className="flex items-center self-stretch px-3">
         <PickMark picked={picked} title={titleOf(note)} />
       </span>

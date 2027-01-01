@@ -119,8 +119,8 @@
   color: var(--notion-text-2);
 }
 
-/* The handle beside the hovered block: "+" and the grip (menus/handle.ts).
-   It is placed with a transform, so following the pointer never lays out. */
+/* The handle beside a block: "+" and the grip (menus/handle.ts).
+   It is placed with a transform, so moving it never lays out. */
 .kasten-page-editor .milkdown {
   position: relative;
 }

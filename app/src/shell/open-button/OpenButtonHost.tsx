@@ -16,6 +16,7 @@ import { usePeek } from "../../features/peek/store";
 import { titleOf } from "../../features/workspace/names";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
+import { REST_MS } from "../../lib/motion";
 import { Icon } from "../../ui/Icon";
 import { FloatingMenu } from "../FloatingMenu";
 import { waysToOpen } from "../open-menu/items";
@@ -23,8 +24,6 @@ import { isDeckTarget, openAs } from "../open-menu/target";
 import { findThing, focusedThing, pathOfThing, type Thing } from "./find";
 import { SIZE, spotFor, type Spot } from "./spot";
 
-/** The pointer rests this long before the button shows, so crossing a list draws nothing. */
-export const REST_MS = 140;
 /** It stays this long after the pointer left its thing, to be reached over a small gap. */
 export const LEAVE_MS = 120;
 
@@ -74,6 +73,8 @@ export default function OpenButtonHost() {
     let listing = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let waiting: HTMLElement | null = null;
+    /** Runs once the pointer has left what the button stands on, also while it is on its way over other things. */
+    let leaving: ReturnType<typeof setTimeout> | undefined;
     /** Nothing shows for the pointer until it really moves again: a view that scrolls or changes under it sends events too. */
     let asleep = false;
     /** The focus goes back to its thing on the way to somewhere else. */
@@ -98,8 +99,19 @@ export default function OpenButtonHost() {
       listing = on;
       setMenu(on);
     };
+    const stay = () => {
+      clearTimeout(leaving);
+      leaving = undefined;
+    };
+    const leave = () => {
+      if (now && !now.focus) leaving ??= setTimeout(drop, LEAVE_MS);
+    };
     const hide = () => {
       forget();
+      drop();
+    };
+    const drop = () => {
+      stay();
       if (!now) return;
       // The focus does not go with the button.
       if (inHost(document.activeElement)) quietly(now.focus ?? before);
@@ -113,6 +125,7 @@ export default function OpenButtonHost() {
     };
     const show = (thing: Thing, focus: HTMLElement | null) => {
       forget();
+      stay();
       if (now) leavePlace(now);
       const spot = thing.el.isConnected ? spotFor(thing.el) : null;
       if (!spot) return hide();
@@ -145,16 +158,19 @@ export default function OpenButtonHost() {
       if (event.pointerType === "touch") return hide();
       const within = inHost(event.target);
       if (now) now.el.toggleAttribute("data-open-over", within && now.box.height <= ROW);
-      if (within) return forget();
+      if (within) {
+        stay();
+        return forget();
+      }
       if (asleep || event.buttons !== 0) return;
       const thing = findThing(event.target);
       if (thing && thing.el === waiting) return;
       forget();
-      if (thing && thing.el === now?.el) return;
-      if (thing) {
-        waiting = thing.el;
-        timer = setTimeout(() => show(thing, null), REST_MS);
-      } else if (now && !now.focus) timer = setTimeout(hide, LEAVE_MS);
+      if (thing && thing.el === now?.el) return stay();
+      leave();
+      if (!thing) return;
+      waiting = thing.el;
+      timer = setTimeout(() => show(thing, null), REST_MS);
     };
     const onMove = (event: PointerEvent) => {
       if (!asleep || event.buttons !== 0 || (event.movementX === 0 && event.movementY === 0)) return;
@@ -165,7 +181,7 @@ export default function OpenButtonHost() {
     const onOut = (event: PointerEvent) => {
       if (event.relatedTarget !== null || listing) return;
       forget();
-      if (now && !now.focus) timer = setTimeout(hide, LEAVE_MS);
+      leave();
     };
     const onDown = (event: PointerEvent) => {
       if (inHost(event.target) || (listing && inMenu(event.target))) return;

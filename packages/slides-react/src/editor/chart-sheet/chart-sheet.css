@@ -133,10 +133,20 @@
   background: var(--ks-panel);
   color: var(--ks-muted);
   opacity: 0;
+  transition: opacity var(--ks-fast) var(--ks-ease);
 }
-td:hover > .ks-chs-more,
+td:hover > .ks-chs-more {
+  opacity: 1;
+  transition-delay: var(--ks-rest);
+}
+td.is-open > .ks-chs-more,
 .ks-chs-more:focus-visible {
   opacity: 1;
+  transition-delay: 0s;
+}
+/* What is typed ends before it. */
+.ks-chs-grid td.is-open:is(.is-top, .is-side) > .ks-chs-input {
+  padding-right: 28px;
 }
 .ks-chs-says {
   min-height: 17px;

@@ -36,6 +36,7 @@
 
 .ks-pv-pick:hover .ks-pv-thumb {
   opacity: 1;
+  transition-delay: var(--ks-rest, 200ms);
 }
 
 .ks-pv-thumb {

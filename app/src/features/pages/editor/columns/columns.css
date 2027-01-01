@@ -57,17 +57,16 @@
   transform: translateX(-50%);
 }
 
-.kasten-page-editor .kasten-columns:hover .kasten-columns-gutter::before,
-.kasten-page-editor .kasten-columns-gutter:hover::before,
-.kasten-page-editor .kasten-columns-gutter:focus-visible::before,
-.kasten-page-editor .kasten-columns.is-resizing .kasten-columns-gutter::before {
-  opacity: 0.35;
+/* The line to drag comes as the pointer rests in the gap. */
+.kasten-page-editor .kasten-columns-gutter:hover::before {
+  opacity: 1;
+  transition: opacity 0s var(--motion-rest);
 }
 
-.kasten-page-editor .kasten-columns-gutter:hover::before,
-.kasten-page-editor .kasten-columns-gutter:focus-visible::before,
+.kasten-page-editor .kasten-columns-gutter:is(:active, :focus-visible)::before,
 .kasten-page-editor .kasten-columns.is-resizing .kasten-columns-gutter::before {
   opacity: 1;
+  transition: none;
 }
 
 .kasten-page-editor .kasten-columns-gutter:focus-visible {

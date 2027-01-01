@@ -85,6 +85,32 @@
   --color-hover: var(--color-selected);
 }
 
+/* A row or a card takes its ground, its line and its tools once the pointer rests on it (`--motion-rest` in its own rule). A press, the
+   keys and what is chosen or open never wait. */
+:is(
+  :active,
+  :focus-visible,
+  [data-picked],
+  [data-current],
+  [data-open],
+  [data-held],
+  [data-lit],
+  [data-checked="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-expanded="true"],
+  [aria-current]:not([aria-current="false"]),
+  .is-active,
+  .is-current,
+  .is-on,
+  .is-open,
+  .is-picked,
+  .is-selected
+):hover {
+  transition-delay: 0s !important;
+}
+
 /* A copy left behind by a panel that has closed (lib/presence.ts) plays
    its own exit only: nothing inside it moves again. */
 [data-ghost] *,
@@ -103,8 +129,8 @@
 
 /* The setting is Off: the tokens take no time, and neither does anything
    else that moves, but for spinners and progress bars, which show that
-   work goes on. Until the setting is read, the computer's own choice
-   holds. */
+   work goes on. What waits for the pointer to rest still does. Until the
+   setting is read, the computer's own choice holds. */
 :root[data-motion="off"] {
   --motion-fast: 0ms;
   --motion-base: 0ms;
@@ -117,9 +143,7 @@
   animation-duration: 0.01ms !important;
   /* One pass, so a looping animation rests on its last frame instead of flickering. */
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  /* Shorter than nothing, so that what comes in from its @starting-style is there in the first frame. */
-  transition-delay: -1ms !important;
+  transition-duration: 0s !important;
   scroll-behavior: auto !important;
 }
 

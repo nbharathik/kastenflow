@@ -59,6 +59,7 @@ import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
+import { useRested } from "./useRested.ts";
 import { SeeAs } from "../see-as/SeeAs.tsx";
 import { useNews } from "../../use-kept.ts";
 import { RestOffer } from "../from-page/RestOffer.tsx";
@@ -98,6 +99,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
+  const rested = useRested(hover) !== null;
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
   const [said, setSaid] = useState("");
   const helpId = useId();
@@ -401,7 +403,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
               <TextLayer key={state.editing} session={session} ui={ui} id={state.editing} />
             ) : null}
           </div>
-          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />}
+          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={rested ? hovered : null} entered={entered} gesture={gesture} active={state.tool === "select"} />}
           <CellOutline session={session} zoom={zoom} />
           <CropLayer session={session} zoom={zoom} />
           {gesture === null && state.tool === "select" ? <TableEdges session={session} zoom={zoom} /> : null}

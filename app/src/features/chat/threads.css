@@ -95,10 +95,15 @@
     transition: opacity var(--motion-fast) var(--ease-standard);
   }
 
-  & li:hover > span,
+  & li:hover > span {
+    opacity: 1;
+    transition-delay: var(--motion-rest);
+  }
+
   & li:focus-within > span,
   & li > span:has([aria-expanded="true"]) {
     opacity: 1;
+    transition-delay: 0s;
   }
 
   & .kasten-chat-thread-more {
@@ -131,6 +136,7 @@
     &:hover {
       background: var(--notion-hover);
       color: var(--notion-text);
+      transition: background-color 0s var(--motion-rest), color 0s var(--motion-rest);
     }
 
     &[aria-current="true"] {

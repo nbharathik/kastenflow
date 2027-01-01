@@ -40,6 +40,7 @@
   }
   .td-list:not([data-by-keys]) .td-large:hover .td-slide::after {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .td-list[data-by-keys]:is(:focus-within, [data-led]) .td-large[data-current] .td-slide {
     outline: var(--focus-ring);

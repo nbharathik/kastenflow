@@ -58,8 +58,9 @@
 .ks-gv-frame.is-far {
   background: color-mix(in srgb, var(--ks-ink) 5%, var(--ks-canvas));
 }
-.ks-gv-tile:hover .ks-gv-frame {
+.ks-gv-tile:not(.is-selected, .is-shown):hover .ks-gv-frame {
   border-color: var(--ks-muted);
+  transition: border-color 0s var(--ks-rest);
 }
 .ks-gv-tile.is-selected:not(.is-shown) .ks-gv-frame {
   border-color: color-mix(in srgb, var(--ks-accent) 55%, transparent);

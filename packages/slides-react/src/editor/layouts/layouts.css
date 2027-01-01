@@ -42,6 +42,7 @@
 }
 .ks-lp-item:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-lp-item.is-on {
   border-color: var(--ks-accent);
@@ -118,6 +119,7 @@
 }
 .ks-lp-start:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-lp-start.is-on {
   border-color: var(--ks-accent);
@@ -177,6 +179,7 @@
 }
 .ks-ls-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-ls-row .ks-icon {
   color: var(--ks-muted);
@@ -390,6 +393,7 @@
 }
 .ks-tm-card:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-tm-card.is-on {
   border-color: var(--ks-accent);
@@ -422,6 +426,7 @@
 }
 .ks-tm-row:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-tm-row.is-on {
   background: var(--ks-soft);

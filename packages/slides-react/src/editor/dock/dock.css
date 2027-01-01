@@ -38,7 +38,7 @@
 }
 .ks-dock-edge:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-dock-edge:focus-visible::after,
 .ks-dock-edge.is-active::after {

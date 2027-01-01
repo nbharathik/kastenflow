@@ -55,7 +55,7 @@
   .ui-list:not([data-by-keys]) .ui-row:hover,
   :not(.ui-list, .ui-list *) > .ui-row:hover {
     background: var(--color-hover);
-    transition-duration: 0s;
+    transition: background-color 0s var(--motion-rest);
   }
   .ui-row[data-open] {
     background: var(--color-selected);
@@ -265,8 +265,8 @@
     white-space: nowrap;
   }
 
-  /* What a row can do is always there, and quiet. Only its "…" and "Open beside" wait for the pointer, in room that is kept for them;
-     hidden ones are out of the Tab order too. */
+  /* What a row can do is always there, and quiet. Only its "…" and "Open beside" wait until the pointer rests on the row, in room that
+     is kept for them, where a press is theirs from the start; hidden ones are out of the Tab order too. */
   .ui-row-actions {
     display: flex;
     flex-shrink: 0;
@@ -287,7 +287,14 @@
       background-color var(--motion-fast) var(--ease-standard);
   }
   .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
-  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
+  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      opacity var(--motion-fast) var(--ease-standard) var(--motion-rest),
+      visibility 0s,
+      background-color var(--motion-fast) var(--ease-standard);
+  }
   .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
   :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
   .ui-row-actions:has([aria-expanded="true"]) :is([aria-haspopup="menu"], [data-beside]) {
@@ -296,6 +303,25 @@
   }
 
   /* A whiteboard or a diagram as a card, its picture above its name. */
+  /* A row or a card with no look of its own: its ground, or its line and its shadow, once the pointer rests on it. */
+  .ui-wakes:hover {
+    background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
+  }
+  .ui-lifts {
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-card);
+    transition:
+      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .ui-lifts:hover {
+    border-color: var(--color-line-hover);
+    box-shadow: var(--shadow-hover);
+    transition:
+      border-color 0s var(--motion-rest),
+      box-shadow 0s var(--motion-rest);
+  }
   .ui-tile {
     cursor: default;
     user-select: none;
@@ -319,7 +345,13 @@
       opacity var(--motion-fast) var(--ease-standard),
       visibility var(--motion-fast);
   }
-  .ui-list:not([data-by-keys]) [data-row]:hover .ui-card-more,
+  .ui-list:not([data-by-keys]) [data-row]:hover .ui-card-more {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      opacity var(--motion-fast) var(--ease-standard) var(--motion-rest),
+      visibility 0s;
+  }
   .ui-list[data-by-keys]:is(:focus-within, [data-led]) [data-row][data-current] .ui-card-more,
   [data-row]:focus-within .ui-card-more {
     visibility: visible;

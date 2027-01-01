@@ -71,7 +71,7 @@ format](vault-format.md#smart-pages) describes it.
 ## Settings without code
 
 A smart page can say what may be changed without touching its code, such as its title, its
-colour and the tag it reads. Point at the block (or go to it with Tab) and choose
+colour and the tag it reads. Click the block (or go to it with Tab) and choose
 **Settings**. A change shows at once, is saved for you, and is one step of Undo. The
 starters all have settings. The values are kept in `data/settings.json` in the page's folder.
 

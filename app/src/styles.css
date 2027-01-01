@@ -189,8 +189,8 @@
   --motion-fast: 90ms;
   --motion-base: 140ms;
   --motion-slow: 200ms;
-  /* How long the pointer rests on a block before its tools come. */
-  --motion-rest: 250ms;
+  /* How long the pointer rests on a thing before that lights up or brings its tools (lib/motion.ts has it too). Passing by brings nothing. */
+  --motion-rest: 200ms;
   --ease-*: initial;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --default-transition-duration: var(--motion-fast);

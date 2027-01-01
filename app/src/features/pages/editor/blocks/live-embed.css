@@ -9,10 +9,6 @@
   border: 0;
   cursor: default;
 
-  &:hover {
-    box-shadow: none;
-  }
-
   & .kasten-embed-head {
     height: 32px;
     padding: 0;

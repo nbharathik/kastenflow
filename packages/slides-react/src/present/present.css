@@ -55,7 +55,7 @@
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *,
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::before,
 :root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::after {
-  transition: none !important;
+  transition-duration: 0s !important;
   animation: none !important;
 }
 

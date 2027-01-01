@@ -2,7 +2,7 @@
 // folding (which never touches the file), the guards that keep the caret
 // and edits honest, and the folds kept per page.
 
-import { TextSelection } from "@milkdown/kit/prose/state";
+import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { findText, useTestEditor } from "../../../../test/editor";
@@ -97,7 +97,11 @@ describe("where a page splits", () => {
     expect(dividers[0]!.querySelector(".kasten-divider-tools")!.textContent).toBe("");
     expect(button.getAttribute("aria-label")).toBe("Fold section");
     expect(present.getAttribute("aria-label")).toBe("Present from here");
+    // The pointer that passes changes nothing; picked, the divider has its icons and they say what they are for.
     dividers[0]!.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(button.getAttribute("aria-label")).toBe("Fold section");
+    editor.view.dispatch(editor.view.state.tr.setSelection(NodeSelection.create(editor.doc, sectionsOf(editor.doc)[1]!.divider!)));
+    expect(dividers[0]!.classList.contains("ProseMirror-selectednode")).toBe(true);
     expect(button.getAttribute("aria-label")).toBe("Fold “Plan”");
     expect(present.getAttribute("aria-label")).toBe("Present from “Plan”");
     expect(button.title + present.title).toBe("");

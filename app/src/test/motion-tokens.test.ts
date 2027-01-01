@@ -53,7 +53,9 @@ describe("motion tokens", () => {
     expect(off?.body).toMatch(/--motion-slow:\s*0ms/);
     // Only the setting being Off does so: the computer's request has its own rules below.
     const stopAll = rules(motion).find((r) => r.selector.startsWith(':root[data-motion="off"]:not([data-motion-reduced]) *:not('));
-    expect(stopAll?.body).toMatch(/transition-duration:\s*0\.01ms !important/);
+    expect(stopAll?.body).toMatch(/transition-duration:\s*0s !important/);
+    // What waits for the pointer to rest still does: nothing lights up as it passes.
+    expect(stopAll?.body).not.toMatch(/transition-delay/);
     expect(stopAll?.selector).toContain("::before");
     expect(stopAll?.selector).toContain("::after");
     for (const spinner of [".ui-spinner", ".kasten-chat-spinner", ".kasten-browser-loading", ".latex-progress", "progress"]) expect(stopAll?.selector).toContain(spinner);
@@ -119,7 +121,7 @@ describe("motion tokens", () => {
   it("keeps durations in seconds in the packages to the budget", () => {
     expect(PACKAGES).toBeDefined();
     const n = PACKAGE_STYLES.reduce(
-      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:[^;{}]*(?<![\w.-])\d*\.?\d+s\b/g)].length,
+      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:[^;{}]*(?<![\w.-])(?!0s)\d*\.?\d+s\b/g)].length,
       0,
     );
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.seconds);

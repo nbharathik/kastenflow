@@ -225,7 +225,7 @@ has to wait says "Waiting for another chat to finish"; **Stop** takes it out of 
 
 ## Your own actions
 
-When a question worked well, point at it in the chat and press **Save as action**. Give it a name, select any words that
+When a question worked well, rest the mouse on it in the chat and press **Save as action**. Give it a name, select any words that
 change each time and choose **Make a field**. The action is then behind `/` in the chat and in a page, and under **Ask AI**
 for selected text. One with fields asks for them first.
 

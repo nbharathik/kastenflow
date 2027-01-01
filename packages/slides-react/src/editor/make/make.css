@@ -87,6 +87,7 @@
 }
 .ks-mk-tile:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-mk-tile:has(> :checked) {
   border-color: var(--ks-accent);

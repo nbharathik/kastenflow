@@ -95,23 +95,26 @@
 .ka .ka-start:hover {
   background: color-mix(in srgb, var(--ka-ink) 6%, var(--ka-paper));
 }
-/* The room of the row is always there, so nothing moves when it comes. */
 .ka-row {
   display: flex;
   align-items: center;
   gap: 2px;
   height: 36px;
-  opacity: 0;
   transition: opacity 140ms ease-out;
 }
-.ka[data-over] .ka-row,
-.ka:focus-within .ka-row,
-.ka:focus-visible .ka-row {
+/* On a page it waits for a click or the keys, and in full screen for the pointer to move. Its room is always there, so nothing moves when it comes. */
+.ka:is([data-quiet], :fullscreen):not(:focus-within) .ka-row {
+  opacity: 0;
+  pointer-events: none;
+}
+.ka:fullscreen[data-over] .ka-row {
   opacity: 1;
+  pointer-events: auto;
 }
 @media (hover: none) {
-  .ka-row {
+  .ka[data-quiet]:not(:focus-within) .ka-row {
     opacity: 1;
+    pointer-events: auto;
   }
   .ka button {
     height: 36px;

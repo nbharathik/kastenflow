@@ -2,15 +2,10 @@
    "+" menu, the journal's line, mentions and notes made on a day, the Show
    menu, and the agenda. */
 
-/* A day's free space shows its journal: a quiet hint on hover. */
+/* A day's free space opens its journal. */
 .kasten-cal-cell.is-pickable:not(.is-over),
 .kasten-cal-col.is-pickable:not(.is-over) .kasten-cal-col-body {
   cursor: pointer;
-}
-
-.kasten-cal-cell.is-pickable:not(.is-over):hover,
-.kasten-cal-agenda-day.is-pickable:not(.is-over):hover {
-  background: color-mix(in srgb, var(--color-ink) 2.5%, transparent);
 }
 
 /* The "+" stays in sight while its menu is open. */
@@ -43,6 +38,7 @@
 
   &:hover {
     background: var(--color-hover);
+    transition: background-color 0s var(--motion-rest);
   }
 }
 

@@ -117,12 +117,6 @@ export const ENTRIES: SettingEntry[] = [
     ["smartQuotes", "Curly quotes", "Straight quotes become curly ones as you type.", "slides deck text quotation marks typography typing"],
   ]),
   ...make("boards", [
-    [
-      "toolbar",
-      "Always show the toolbar",
-      "Off, the strip of tools on a board's left edge rests faintly until the pointer comes to it, so it stays out of the way while you work. Every tool is also a key (V, H, D, R, O, L), and every action is in the palette.",
-      "tools strip left edge canvas hide",
-    ],
     ["minimap", "Show the minimap", "A small map of the board in a corner, for large boards. M turns it on and off on a board.", "overview map corner large"],
     ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. More, on a board, sets it too.", "card sticky note create empty"],
   ]),

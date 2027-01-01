@@ -54,12 +54,6 @@
   background: color-mix(in srgb, var(--tint) 8%, var(--board-card));
 }
 
-.react-flow__node:hover > .kasten-card,
-.react-flow__node:hover > .kasten-weblink,
-.react-flow__node:hover > .kasten-nested {
-  box-shadow: var(--shadow-hover);
-}
-
 .react-flow__node.dragging > .kasten-node {
   box-shadow: var(--shadow-lift);
 }
@@ -280,10 +274,6 @@
   font-size: var(--text-14);
   line-height: 1.45;
   transition: box-shadow var(--motion-base) var(--ease-standard);
-}
-
-.react-flow__node:hover > .kasten-sticky {
-  box-shadow: var(--shadow-hover);
 }
 
 .kasten-sticky.is-tinted {

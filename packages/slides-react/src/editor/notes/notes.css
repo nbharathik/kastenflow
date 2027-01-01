@@ -43,7 +43,7 @@
 }
 .ks-notes-grip:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-notes-grip:focus-visible::after,
 .ks-notes-grip.is-active::after {

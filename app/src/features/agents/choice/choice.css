@@ -23,6 +23,7 @@
 
 .kasten-mode-card:hover {
   background: var(--color-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 
 .kasten-mode-card[data-checked="true"] {

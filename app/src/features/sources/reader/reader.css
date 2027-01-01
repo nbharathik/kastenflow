@@ -246,8 +246,9 @@ button.kasten-reader-where:is(:hover, [aria-expanded="true"]) {
     height: 100%;
   }
 
-  .kasten-reader-thumb:hover & {
+  .kasten-reader-thumb:not([aria-selected="true"]):hover & {
     box-shadow: 0 0 0 2px var(--color-line-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
 
   .kasten-reader-thumb[aria-selected="true"] & {

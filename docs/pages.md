@@ -32,7 +32,8 @@ you leave untouched leaves no file behind.
 
 - **Add a block:** type `/` and a word, such as `/table`, `/callout`, `/image` or `/whiteboard`.
 - **Change a block:** press **Ctrl+/**, or click its handle, for **Turn into**, **Colour**,
-  **Duplicate** and the rest. Drag the handle to move it.
+  **Duplicate** and the rest. Drag the handle to move it. It comes beside the block you click, or
+  where the mouse rests in the margin.
 - **Write maths** as TeX between dollar signs: `$E = mc^2$` in a line, or `$$` on lines of its
   own. A price such as $5 stays text.
 - **Give the page a look:** an empty page offers **Add icon**, **Add cover**, **Add property** and
@@ -60,7 +61,7 @@ Pasted into the title of a new page, its first line becomes the title.
 
 Type `@` and a day as you would say it: `@tomorrow`, `@oct 12`, `@in 3 days`, `@next fri 3pm`.
 The link reads as **Today**, **Tomorrow** or **Yesterday**, else as the weekday and the day.
-Point at it for the full date.
+Rest the mouse on it for the full date.
 
 - **Change it:** click it, or pick it with the arrow keys and press **Enter**. Choose a day in the
   small calendar, or type one ("in 3 weeks"). **Escape** leaves it as it was.
@@ -122,7 +123,7 @@ can read through many pages without leaving it.
 ![A table of papers on the left and, beside it, one of the papers open in the side peek with its title and text](screenshots/side-peek.webp)
 
 - **Open one:** move to a row with the arrow keys and press **Space** (in a list of to-dos, where
-  Space ticks, press **→**). Or point at a page or a link and press the small button that shows.
+  Space ticks, press **→**). Or rest the mouse on a page or a link and press the small button that shows.
 - **Go on to another:** press another row, or use **↑** and **↓**. While you are in the page
   itself, **Ctrl+Shift+J** is the next page of the list and **Ctrl+Shift+K** the one before.
 - **Follow a link** in it, and that page shows in the peek too. **Back** goes through the pages
@@ -261,7 +262,7 @@ command palette clears every page's own choice.
 
 ## Split a page into sections
 
-`---` on a line of its own starts a new section. Point at the line for two small buttons, which
+`---` on a line of its own starts a new section. Click the line for two small buttons, which
 fold the section and present from there. Folding changes only how the page looks.
 
 - **Present this page**, in the ••• menu under **Present & export**, shows one section at a time,
@@ -321,10 +322,9 @@ or one of its headings.
   in it. It changes when its page does, and the arrow beside it opens that page.
 
 The link goes to a short name that is written after the block in the file, `^k3x9ab`, as
-Obsidian does it. You do not see it on the page, only a small mark beside the block while
-you point at it. The name stays with the block as you edit, split or move it, and a copy of
-the block does not take it along. When a block is gone, its links still open the page and
-say so.
+Obsidian does it. You do not see it on the page. The name stays with the block as you edit,
+split or move it, and a copy of the block does not take it along. When a block is gone, its
+links still open the page and say so.
 
 ## Move blocks to another page
 

@@ -107,7 +107,7 @@
 }
 .ks-filmstrip-grip:hover::after {
   background: color-mix(in srgb, var(--ks-accent) 45%, transparent);
-  transition-delay: 120ms;
+  transition-delay: var(--ks-rest);
 }
 .ks-filmstrip-grip:focus-visible::after,
 .ks-filmstrip-grip:active::after {

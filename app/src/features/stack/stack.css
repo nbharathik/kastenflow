@@ -25,10 +25,16 @@
     box-shadow var(--motion-base) var(--ease-standard);
 }
 
-.kasten-stack-card:hover,
 .kasten-stack-card:focus-within {
   border-color: var(--color-line-hover);
   box-shadow: var(--shadow-hover);
+}
+.kasten-stack-card:hover {
+  border-color: var(--color-line-hover);
+  box-shadow: var(--shadow-hover);
+  transition:
+    border-color 0s var(--motion-rest),
+    box-shadow 0s var(--motion-rest);
 }
 
 .kasten-stack-card-bar {

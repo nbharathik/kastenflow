@@ -30,6 +30,9 @@ export function applyMotion(pref: MotionPref): void {
   else delete root.motionReduced;
 }
 
+/** How long the mouse rests on something, in ms, before that brings anything: passing by never does. The stylesheets have it as `--motion-rest`. */
+export const REST_MS = 200;
+
 /** `ms`, or no time at all while motion is off. */
 export function motionMs(ms: number): number {
   return document.documentElement.dataset.motion === "off" ? 0 : ms;

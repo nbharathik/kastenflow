@@ -17,6 +17,7 @@
 }
 .ks-tr-kind:hover {
   background: var(--ks-hover);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-tr-kind.is-on {
   background: var(--ks-selected);

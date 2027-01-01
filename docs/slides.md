@@ -83,7 +83,7 @@ The day after the talk, the page asks once whether to keep the version you gave.
 
 ## Make a deck from pages you have
 
-Choose **Present & export → Turn sections into a deck** in a page's menu. A storyboard opens, with a row for each slide: its picture, and its words to change where they stand. Point at a row to pick a layout, move it, split it, merge it with the next or leave it out. **Make the deck** builds it.
+Choose **Present & export → Turn sections into a deck** in a page's menu. A storyboard opens, with a row for each slide: its picture, and its words to change where they stand. Rest the mouse on a row to pick a layout, move it, split it, merge it with the next or leave it out. **Make the deck** builds it.
 
 **Make a talk from pages…** in a project's menu does the same with several pages: tick the pages, untick the sections you do not want, and go on to the storyboard.
 

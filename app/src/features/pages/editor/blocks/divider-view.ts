@@ -1,5 +1,5 @@
-// A divider (`---`) as the page shows it: its line, and on hover two icons, one
-// that folds the section it opens and one that presents the page from it. The
+// A divider (`---`) as the page shows it: its line, and once it is picked two
+// icons, one that folds the section it opens and one that presents the page from it. The
 // line carries no words; the section's title is only in the icons' tooltips.
 // The Markdown is still a thematic break; the buttons are the view's. A divider
 // inside a toggle, a list or a quote cuts no section, so it is a line and
@@ -50,7 +50,6 @@ class DividerView implements NodeView {
       if (pos !== undefined) startPresenting(this.view, pos);
     });
     // The section's title (for the tooltips) is worked out only when someone looks for it.
-    this.dom.addEventListener("mouseenter", () => this.readSection());
     this.dom.addEventListener("focusin", () => this.readSection());
     this.show(folded);
   }
@@ -60,6 +59,18 @@ class DividerView implements NodeView {
     this.node = node;
     this.show(isFolded(decorations));
     return true;
+  }
+
+  /** Picked with a click or the arrow keys: its icons show, and it can be dragged as any picked block. */
+  selectNode(): void {
+    this.readSection();
+    this.dom.classList.add("ProseMirror-selectednode");
+    this.dom.draggable = true;
+  }
+
+  deselectNode(): void {
+    this.dom.classList.remove("ProseMirror-selectednode");
+    this.dom.removeAttribute("draggable");
   }
 
   stopEvent(event: Event): boolean {

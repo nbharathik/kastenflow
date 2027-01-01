@@ -62,10 +62,11 @@ To leave the text with the keyboard, press Escape and then Tab.
 
 ## Moving a block with the mouse
 
-Drag the handle beside a block. A blue line shows where it lands, starting at the level it
-will have; where there is no line, letting go changes nothing. Move left or right to go out
-of a list or toggle, or in; an item held to the right goes under the item above it. Rest on
-a folded toggle and it opens. **Escape** lets go and leaves everything as it was.
+Click a block, or rest the mouse in the margin beside it, and its handle is there. Drag it. A
+blue line shows where it lands, starting at the level it will have; where there is no line,
+letting go changes nothing. Move left or right to go out of a list or toggle, or in; an item
+held to the right goes under the item above it. Rest on a folded toggle and it opens.
+**Escape** lets go and leaves everything as it was.
 
 ## Text and headings
 

@@ -59,6 +59,7 @@
   }
   .st-list:not([data-by-keys]) .st-tile:hover .st-picture::after {
     box-shadow: var(--shadow-ring-strong);
+    transition: box-shadow 0s var(--motion-rest);
   }
   .st-name {
     display: block;

@@ -63,6 +63,7 @@
 
 .kasten-gallery-item:hover {
   background: var(--notion-hover);
+  transition: background-color 0s var(--motion-rest);
 }
 
 .kasten-gallery-item[aria-selected="true"] {

@@ -534,7 +534,7 @@
 
   &:hover::after {
     background: color-mix(in srgb, var(--color-accent) 45%, transparent);
-    transition-delay: 120ms;
+    transition-delay: var(--motion-rest);
   }
 
   /* At once: it says where the keyboard is, and that the edge is held. */

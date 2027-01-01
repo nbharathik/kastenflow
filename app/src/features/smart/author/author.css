@@ -41,9 +41,11 @@
   cursor: pointer;
 }
 
-.kasten-author-file:hover,
-.kasten-author-file:focus-visible {
+.kasten-author-file:is(:hover, :focus-visible) {
   background: var(--color-hover);
+}
+.kasten-author-file:hover:not(:focus-visible) {
+  transition: background-color 0s var(--motion-rest);
 }
 
 .kasten-author-file[aria-current="true"] {

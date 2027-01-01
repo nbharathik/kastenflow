@@ -27,6 +27,7 @@
 }
 .ks-sc-list > button:hover {
   background: var(--ks-panel);
+  transition: background-color 0s var(--ks-rest);
 }
 .ks-sc-list > button.is-current {
   font-weight: 600;
