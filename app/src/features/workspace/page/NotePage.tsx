@@ -45,7 +45,9 @@ import { ConflictBanner } from "./ConflictBanner";
 import { useMovedOn } from "./moved-on";
 import { pageFiles } from "./page-files";
 import { pageDateProps } from "./page-date";
+import { SubPages } from "./SubPages";
 import { subPageFind } from "./sub-page-find";
+import { HeadingRail } from "./HeadingRail";
 import { PageFooter } from "./PageFooter";
 import { PageProperties } from "./PageProperties";
 import type { PageSession } from "./page-session";
@@ -297,6 +299,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
           <ProjectTabs waiting={<div className="kasten-project-tabs-wait" />} project={live} current="page" />
         )}
+        {/* The panel's Details have the same headings. */}
+        {!compact && !headless && !(panelOpen && !peek && panelTab === "details") && <HeadingRail root={bodyRoot} editor={editor} ready={editorReady} body={typed} />}
         {smartOn && !smartOff && <SmartNotesBar onSide={setSide} />}
         {smartOff && (
           <div className="kasten-smart-notes-bar">
@@ -346,9 +350,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
           <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} path={session.path} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          {!compact && !journal && <SubPages note={live} body={typed} />}
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
-          {!compact && <PageFooter note={live} client={client} body={typed} />}
+          {!compact && <PageFooter note={live} />}
         </div>
         {!compact && !session.path.startsWith("templates/") && <PageComments client={client} path={session.path} pageKey={pageKey} editor={editor} ready={editorReady} />}
         {suggested && (

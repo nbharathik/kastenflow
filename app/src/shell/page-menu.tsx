@@ -24,7 +24,9 @@ import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
 import { openInOwnWindow } from "../features/workspace/own-window";
+import { addPageIn } from "../features/workspace/page/add-page";
 import { addAtTop, hasTop } from "../features/workspace/page/at-top";
+import { canHoldPages } from "../features/workspace/page/new-page-home";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
 import { foldKey, foldProperties, hasProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
@@ -76,6 +78,7 @@ export const PALETTE_IDS: Record<string, string> = {
   Cover: "add-cover",
   Property: "add-property",
   Tag: "add-tag",
+  "Sub-page": "add-sub-page",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Merge into…": "merge-page",
@@ -260,6 +263,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     ...(note.cover ? [] : [{ label: "Cover", icon: icon("image"), onSelect: () => addAtTop(note.path, "cover") }]),
     { label: "Property", icon: icon("list-plus"), onSelect: () => addAtTop(note.path, "property") },
     { label: "Tag", icon: icon("tag"), onSelect: () => addAtTop(note.path, "tag") },
+    ...(canHoldPages(note) ? ["divider" as const, { label: "Sub-page", icon: icon("page-plus"), onSelect: () => addPageIn(note) }] : []),
   ];
 
   const opens: MenuEntry[] = [

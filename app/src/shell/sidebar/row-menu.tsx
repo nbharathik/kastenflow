@@ -11,6 +11,7 @@ import { wholeProjectItem } from "../../features/projects/whole-menu";
 import { startNewDeck } from "../../features/slides/store";
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { titleOf } from "../../features/workspace/names";
+import { addPageIn, addPageLabel } from "../../features/workspace/page/add-page";
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
 import { nestNote } from "../../features/workspace/placing";
 import { usePrefs } from "../../features/workspace/prefs";
@@ -50,9 +51,7 @@ export function addPage(row: SideRow): void {
   const { note } = row;
   if (!note || !HOLDS_PAGES.has(note.kind)) return;
   if (!row.open) setOpen(note.path, true);
-  const { newPage } = useWorkspace.getState();
-  if (note.kind === "project") newPage({ project: note.project });
-  else newPage({ parent: note.path });
+  addPageIn(note);
 }
 
 /** Opens the saved table a project's row lists. */
@@ -111,7 +110,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     ...(at >= 0 && at < beside.length - 1 ? [stepDown(() => void moveStep(path, 1))] : []),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
-    ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
+    ...(holdsPages ? [{ label: addPageLabel(note), icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
     ...(project
       ? [
           { label: "Add a whiteboard", icon: icon("board"), onSelect: () => startNewBoard(note.project) },

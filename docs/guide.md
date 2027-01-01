@@ -43,7 +43,8 @@ Press `Ctrl+Shift+N`, give the page a title and write. There is nothing to save.
 - Type `@friday` to link a day.
 - **Add property** under the title gives the page a status, a date or anything else.
 
-A page can hold other pages: **New sub-page** is at its foot.
+A page can hold other pages: type `/page` where you want one, or choose **Add → Sub-page** in the
+page's ••• menu.
 
 More: [Pages](pages.md), [Keys while you write](writing-keys.md), [Widgets](widgets.md).
 

@@ -82,20 +82,11 @@ describe("NotePage", () => {
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.path)).toEqual(["library/links.md", "library/welcome.md"]);
   });
 
-  it("lists its sub-pages, and folds the pages that link here and its details into one line", async () => {
+  it("lists its sub-pages under its text, and nothing else there", async () => {
     await open("library/welcome.md");
-    const footer = screen.getByRole("contentinfo", { name: "About this page" });
-    expect(within(footer).getByRole("region", { name: "Sub-pages" }).textContent).toContain("First steps");
-    const line = await screen.findByRole("button", { name: "1 link, details" });
-    expect(line.getAttribute("aria-expanded")).toBe("false");
-    expect(footer.textContent).not.toContain("library/welcome.md");
-    fireEvent.click(line);
-    expect(footer.textContent).toContain("Links");
-    expect(footer.textContent).toContain("Start at Welcome today.");
-    expect(footer.textContent).toContain("library/welcome.md");
-    // A line left open stays open on the next page.
-    cleanup();
-    await open("library/links.md");
-    expect(screen.getByRole("button", { name: /[Dd]etails$/ }).getAttribute("aria-expanded")).toBe("true");
+    const pages = screen.getByRole("region", { name: "Sub-pages" });
+    expect(within(pages).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["First steps"]);
+    expect(screen.queryByRole("button", { name: /details$/i })).toBeNull();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
   });
 });

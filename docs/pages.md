@@ -185,8 +185,13 @@ name and brings them back together. Opening a set never closes what is open.
 
 ## Sub-pages
 
-A page can hold other pages. Click **New sub-page** at its foot, type the title and press
-**Enter**. In the sidebar, the **•••** of a page has **Add a sub-page**.
+A page can hold other pages.
+
+- **In the text:** type `/page`, then the title. The sub-page stands where you typed.
+- **In the page's ••• menu:** **Add → Sub-page**.
+- **In the sidebar:** the **•••** of a page has **Add a sub-page**.
+
+Sub-pages that the text does not name are listed under it.
 
 ### Order of sub-pages
 
@@ -264,6 +269,12 @@ fold the section and present from there. Folding changes only how the page looks
 - **Sections layout**, under **View**, draws each section as a card, with a strip to jump to a
   section or move it.
 - **Turn sections into a deck** makes [slides](slides.md) from them.
+
+### From heading to heading
+
+A page with two or more headings has a few short lines at its right edge, one for each heading. The
+brightest one is where you are. Click them for the list of headings, and click a heading to go there.
+In a wide window the list stays open beside the text, on every page, until you close it.
 
 ## The panel beside a page
 
