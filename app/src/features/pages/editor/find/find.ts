@@ -253,6 +253,41 @@ export function setQuery(view: EditorView, query: string, stay = false): void {
   else show(view, tr);
 }
 
+/** How long words stay lit in a page that was opened at them, and how long their light takes to go (find.css). */
+const LIT_MS = 3500;
+const OUT_MS = 200;
+
+/** What a page was last opened at: Mod+F goes on from it. */
+const opened = new WeakMap<EditorView, string>();
+export const openedAt = (view: EditorView): string | undefined => opened.get(view);
+
+/** Goes to `query` in a page that is opened at it: the words light up for a moment, and the caret stands after them, to go on
+ * writing there. The light goes by itself, or as soon as the person does something. No find bar: nobody asked to find. */
+export function goToWords(view: EditorView, query: string): void {
+  setQuery(view, query);
+  const lit = findState(view.state);
+  const match = lit.matches[lit.index];
+  if (!match) return;
+  opened.set(view, query);
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, match.to)));
+  view.focus();
+  const around = view.dom.parentElement;
+  const window = view.dom.ownerDocument.defaultView!;
+  const put = (out: boolean) => {
+    for (const event of ["pointerdown", "keydown"]) window.removeEventListener(event, now, true);
+    clearTimeout(timer);
+    if (around) delete around.dataset.lightOut;
+    // The find bar, or another search, may have the marks by now.
+    if (out && !view.isDestroyed && !bars.has(view) && findState(view.state).query === query) clearFind(view);
+  };
+  const now = () => put(true);
+  let timer = window.setTimeout(() => {
+    if (around) around.dataset.lightOut = "";
+    timer = window.setTimeout(now, OUT_MS);
+  }, LIT_MS);
+  for (const event of ["pointerdown", "keydown"]) window.addEventListener(event, now, true);
+}
+
 /** Changes what counts as a match (case, whole words), keeping the query. */
 export function setOptions(view: EditorView, options: FindOptions): void {
   const { query } = findState(view.state);

@@ -124,7 +124,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const chosenPaths = useMemo(() => new Set(chosen.map((r) => r.path)), [chosen]);
   const shownPaths = useMemo(() => new Set(shown.map((r) => r.path)), [shown]);
 
-  /** A page found by search opens at the first match, with the words marked. */
+  /** A page found by search opens at the first match. */
   const markWords = useCallback(
     (path: string) => {
       const find = searchedWords(typed);

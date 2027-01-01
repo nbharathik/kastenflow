@@ -10,6 +10,12 @@
   }
 }
 
+/* Words a page was opened at: their light fades, and then the marks go (find.ts). */
+[data-light-out] .kasten-find-match {
+  background: transparent;
+  transition: background-color var(--motion-slow) var(--ease-standard);
+}
+
 .kasten-find-bar {
   display: flex;
   flex-direction: column;
@@ -85,6 +91,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 

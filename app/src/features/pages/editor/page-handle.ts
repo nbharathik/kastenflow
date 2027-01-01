@@ -14,7 +14,7 @@ import { setPainted, type Painted } from "../../annotations/paint";
 import { findNamed } from "./blocks/block-names";
 import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
-import { findMatches, reveal, setQuery } from "./find/find";
+import { findMatches, goToWords, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
@@ -60,10 +60,12 @@ export interface PageEditorHandle {
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
   pageWords(): string;
-  /** Opens the find bar on the first of `queries` the page holds, marking
-   * every place it occurs. `near` is the sentence to begin in; `quiet` only
-   * marks, without the bar and without taking the focus. */
-  find(queries: readonly string[], how?: { near?: string; quiet?: boolean }): void;
+  /** Goes to the first of `queries` the page holds and lights it for a
+   * moment, with the caret after it. `near` is the sentence to begin in.
+   * `quiet` only marks every place, until the next search, and leaves the
+   * focus where it is; `bar` goes on in the find bar, for a person who is
+   * finding already. */
+  find(queries: readonly string[], how?: { near?: string; quiet?: boolean; bar?: boolean }): void;
   /** The page's sections, cut at its dividers: each with its title, where it
    * is, and whether it is folded. A page with no divider is one section. */
   sections(): SectionInfo[];
@@ -225,14 +227,15 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
     },
     outline: () => outlineOf(view.state.doc),
     pageWords: () => wordsOfPage(view.state.doc),
-    find: (queries, { near, quiet } = {}) => {
+    find: (queries, { near, quiet, bar } = {}) => {
       const { state } = view;
       const spot = near ? matchNear(state.doc, queries, near) : null;
       const query = spot?.query ?? queries.find((q) => findMatches(state.doc, q).length > 0);
       // Looking starts from the caret, so it is put at the words first.
       if (spot) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, spot.from)));
       if (quiet) setQuery(view, query ?? "");
-      else if (query) openFind(query);
+      else if (query && bar) openFind(query);
+      else if (query) goToWords(view, query);
     },
     sections: () => listSections(view.state),
     foldAll: (folded) => foldAll(view, folded),
