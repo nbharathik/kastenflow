@@ -2,6 +2,8 @@
 // its time; here hundreds are made while a person scrolls. So only the fonts whose letters are on the slide go in, which is most of the
 // work of drawing it, and between the steps the window can answer.
 
+import { drawnTogether } from "@kasten-slides/react/render-host";
+
 import { setCapped } from "../../../lib/lru";
 
 /** How long the browser has to draw before it is given up on. */
@@ -74,6 +76,7 @@ export async function smallRaster(html: string, css: string, width: number, heig
   const root = document.createElement("div");
   root.setAttribute("style", `width:${width}px;height:${height}px;margin:0;overflow:hidden`);
   root.innerHTML = html;
+  drawnTogether(root);
   const styles = styleFor(css, root.textContent ?? "");
   const inner = new XMLSerializer().serializeToString(root);
   await pause();

@@ -43,6 +43,12 @@ describe("the SVG that holds the markup", () => {
     expect(style?.textContent).toBe('a > b::after{content:"&"}');
   });
 
+  it("has each picture drawn together with the rest: WebKit draws a large one later, when the canvas is done", () => {
+    const svg = svgDocument('<img class="ks-bg" src="data:image/png;base64,AA=="><div><img src="b.png" decoding="async"></div>', "", 10, 10);
+    expect(svg.match(/decoding="sync"/g)).toHaveLength(2);
+    expect(svg).not.toContain("async");
+  });
+
   it("puts the CSS before the markup it styles", () => {
     const svg = svgDocument("<b>bold</b>", ".x{}", 10, 10);
     expect(svg.indexOf("<style")).toBeGreaterThan(-1);

@@ -21,6 +21,11 @@ export function pixelsOf(width: number, height: number, scale: number): { w: num
   return { w, h };
 }
 
+/** Has each picture in `root` drawn together with the markup round it. WebKit (Macs and Linux) otherwise draws a large one a moment later, and a drawing for a canvas is over by then. */
+export function drawnTogether(root: Element): void {
+  for (const picture of root.querySelectorAll("img")) picture.setAttribute("decoding", "sync");
+}
+
 /**
  * The SVG document that holds the markup: a `foreignObject` of `width` x
  * `height` units, at that size. The canvas makes it larger or smaller, never the
@@ -34,6 +39,7 @@ export function svgDocument(html: string, css: string, width: number, height: nu
   const root = document.createElement("div");
   root.setAttribute("style", `width:${width}px;height:${height}px;margin:0;padding:0;overflow:hidden;background:transparent`);
   root.innerHTML = html;
+  drawnTogether(root);
   const style = document.createElement("style");
   style.textContent = css;
   root.prepend(style);

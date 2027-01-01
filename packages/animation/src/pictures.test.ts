@@ -20,8 +20,10 @@ it("draws a moment at its own size and lets the canvas make it larger: WebKit wo
   const canvas = Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 });
   vi.spyOn(canvas, "getContext").mockReturnValue({ clearRect() {}, drawImage: (_: unknown, ...at: number[]) => void drawn.push(at) } as never);
 
-  await paint(canvas, "<rect/>", { width: 960, height: 540 }, null);
+  await paint(canvas, '<rect/><foreignObject><img src="data:image/png;base64,AA=="/></foreignObject>', { width: 960, height: 540 }, null);
   expect(sources[0]).toMatch(/<svg [^>]*width="960" height="540"><rect\/>/);
+  // And its pictures with it, not a moment later.
+  expect(sources[0]).toContain('<img decoding="sync" src=');
   expect(sources[0]).not.toContain("viewBox");
   expect(drawn).toEqual([[0, 0, 1920, 1080]]);
 });
