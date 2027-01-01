@@ -7,6 +7,7 @@ import type { TransitionKind } from "@kasten-slides/wasm";
 
 import { type Room, filmstripShown, notesShown } from "./chrome/room.ts";
 import { ExportWatch } from "./exporting/watch.ts";
+import type { MakeAsked } from "./make/kinds.ts";
 import { saveNotesOpen } from "./notes/height.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
@@ -252,6 +253,11 @@ export class EditorUi {
     writeFlag(NEW_SLIDES_KEY, mode === "same");
     writeChoice(NEW_SLIDES_MODE_KEY, mode);
     this.patch({ newSlides: mode });
+  }
+
+  /** Opens the window something new is chosen, filled in and looked at in before it goes on the slide. */
+  openMake(make: MakeAsked): void {
+    this.patch({ make, dialog: "make" });
   }
 
   /** Opens the layout designer on the layout `name`, or closes it. */

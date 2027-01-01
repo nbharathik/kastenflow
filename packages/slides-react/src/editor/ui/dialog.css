@@ -19,6 +19,9 @@
 .ks-scrim.is-clear {
   background: transparent;
 }
+.ks-scrim.is-away {
+  visibility: hidden;
+}
 .ks-dialog {
   outline: none;
   max-width: calc(100vw - 32px);

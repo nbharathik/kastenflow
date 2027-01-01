@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { newDeck } from "../../test/engine.ts";
 import { installDomShims } from "../../text/test-support.ts";
 import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
+import { Dialogs, preloadDialogs } from "../dialogs/Dialogs.tsx";
 import { MemoryHost } from "../memory-host.ts";
 import { addSlide } from "../new-slide.ts";
 import { EditorSession } from "../session/session.ts";
@@ -23,7 +24,13 @@ async function open(layout?: string) {
   const session = new EditorSession(await newDeck("Talk"), new MemoryHost(), { saveDelay: 60_000 });
   const ui = new EditorUi();
   ui.setZoom(1);
-  const view = render(<SlideCanvas session={session} ui={ui} />);
+  await preloadDialogs();
+  const view = render(
+    <>
+      <SlideCanvas session={session} ui={ui} />
+      <Dialogs session={session} ui={ui} />
+    </>,
+  );
   act(() => void addSlide(session, ui, layout ? { layout } : {}));
   const stage = view.container.querySelector<HTMLElement>(".ks-stage")!;
   const press = (key: string) => fireEvent.keyDown(view.container.querySelector(".ks-text-editing") ?? stage, { key, keyCode: { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40 }[key] ?? 0 });
@@ -34,7 +41,9 @@ async function open(layout?: string) {
     return element?.type === "text" ? element.text.paragraphs.map((p) => p.runs.map((r) => r.t).join("")).join("/") : null;
   };
   const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
-  return { session, ui, press, write, slot, words, rows };
+  /** The window of the chart that was asked for: its "Insert" puts the chart on the slide. */
+  const insert = () => fireEvent.click(screen.getByRole("button", { name: "Insert" }));
+  return { session, ui, press, write, slot, words, rows, insert };
 }
 
 describe("what a slash asks for", () => {
@@ -48,7 +57,7 @@ describe("what a slash asks for", () => {
 
 describe("the list", () => {
   it("puts a chart in the slot it was asked for in, and one undo gives the empty slot back", async () => {
-    const { session, press, write, slot, rows } = await open("title-body");
+    const { session, press, write, slot, rows, insert } = await open("title-body");
     act(() => session.select([slot("body").id]));
     const before = JSON.stringify(session.slide);
     press("/");
@@ -57,16 +66,19 @@ describe("the list", () => {
     expect(rows()[0]).toBe("Chart");
     press("Enter");
     expect(session.state.editing).toBeNull();
-    expect(session.slide.elements.map((e) => e.type)).toEqual(["text", "chart"]);
+    expect(JSON.stringify(session.slide)).toBe(before);
+    insert();
+    expect(session.slide.elements.map((e) => [e.type, e.placeholder])).toEqual([["text", "title"], ["chart", "body"]]);
     act(() => session.undo());
     expect(JSON.stringify(session.slide)).toBe(before);
   });
 
   it("keeps the words before the slash, and undo takes back the chart alone", async () => {
-    const { session, press, write, slot, words } = await open("title-body");
+    const { session, press, write, slot, words, insert } = await open("title-body");
     act(() => session.startEditing(slot("body").id));
     write("Three points /chart");
     press("Enter");
+    insert();
     expect(words("body")).toBe("Three points ");
     expect(session.slide.elements.map((e) => e.type)).toContain("chart");
     act(() => session.undo());
@@ -114,10 +126,11 @@ describe("the list", () => {
   });
 
   it("gives a blank slide back as it was when the chart is undone", async () => {
-    const { session, press, write } = await open();
+    const { session, press, write, insert } = await open();
     press("/");
     write("chart");
     press("Enter");
+    insert();
     expect(session.slide.elements.map((e) => e.type)).toEqual(["chart"]);
     act(() => session.undo());
     expect(session.slide.elements).toEqual([]);
@@ -145,13 +158,14 @@ describe("in a cell of a table", () => {
 
 describe("in a box for code", () => {
   it("puts something else there while the box is empty, and is a slash after that", async () => {
-    const { session, press, write, slot, rows } = await open("code");
+    const { session, press, write, slot, rows, insert } = await open("code");
     act(() => session.startEditing(slot("code").id));
     write("/");
     expect(rows()).toContain("Chart");
     expect(rows()).not.toContain("Bulleted list");
     write("chart");
     press("Enter");
+    insert();
     expect(session.slide.elements.map((e) => e.type)).toEqual(["text", "chart"]);
     act(() => session.undo());
     act(() => session.startEditing(slot("code").id));

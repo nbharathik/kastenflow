@@ -72,7 +72,6 @@ const DIALOGS: DialogName[] = [
   "insert",
   "embed",
   "video",
-  "table",
   "link",
   "export",
   "about",

@@ -54,16 +54,16 @@ describe("icons and blocks", () => {
     expect(paletteItems(c).filter((item) => item.label === "Icon…")).toHaveLength(1);
   });
 
-  it("put each block on the slide from the command, listed under Smart parts and in the palette", async () => {
+  it("list each ready-made part under Smart parts and in the palette, and ask for its words first", async () => {
     const c = await context();
     const smart = insertItems(c, "smart").map((item) => item.command);
     for (const block of BLOCKS) {
       expect(smart, block.kind).toContain(`insert.block.${block.kind}`);
-      expect(paletteItems(c).filter((item) => item.label === (block.kind === "steps" ? "Numbered steps" : block.label)), block.kind).toHaveLength(1);
+      expect(paletteItems(c).filter((item) => item.label === `${block.kind === "steps" ? "Numbered steps" : block.label}…`), block.kind).toHaveLength(1);
     }
     await runCommand("insert.block.timeline", c);
-    expect(c.session.slide.elements).toHaveLength(1);
-    expect(c.session.slide.elements[0]?.type).toBe("group");
+    expect(c.ui.state).toMatchObject({ dialog: "make", make: { kind: "block", block: "timeline" } });
+    expect(c.session.slide.elements).toHaveLength(0);
   });
 });
 

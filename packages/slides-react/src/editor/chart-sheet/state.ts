@@ -138,6 +138,14 @@ export class ChartSheet {
     return odd && odd.was === held ? { text: odd.text, odd: true } : { text: held, odd: false };
   }
 
+  /** What there is to say of the picked cell, or of the last paste: that a word stands where a number goes. */
+  says(chart: ChartElement): string {
+    const { at, typing, note } = this.current;
+    const table = tableOf(chart);
+    const picked = this.shown(table, at);
+    return picked.odd && !typing ? `“${picked.text}” is not a number. The chart has ${textAt(table, at) || "nothing"} here.` : note;
+  }
+
   pick(at: Cell, extend = false): void {
     this.leave();
     const chart = this.chart;

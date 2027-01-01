@@ -84,8 +84,7 @@
 }
 .ks-dg-layout:focus-visible,
 .ks-dg-theme:focus-visible,
-.ks-dg-slide:focus-visible,
-.ks-dg-cell:focus-visible {
+.ks-dg-slide:focus-visible {
   outline: 2px solid var(--ks-accent);
   outline-offset: 1px;
 }
@@ -161,33 +160,6 @@
   border-radius: var(--ks-radius);
   background: var(--ks-panel);
   color: var(--ks-ink);
-}
-
-/* Insert table. */
-.ks-dg-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 22px);
-  gap: 3px;
-  justify-content: center;
-}
-.ks-dg-cell {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--ks-line-strong);
-  border-radius: 3px;
-  background: var(--ks-canvas);
-  cursor: pointer;
-}
-.ks-dg-cell.is-in {
-  border-color: var(--ks-accent);
-  background: var(--ks-soft);
-}
-.ks-dg-size {
-  margin: 4px 0 0;
-  color: var(--ks-muted);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Link. */

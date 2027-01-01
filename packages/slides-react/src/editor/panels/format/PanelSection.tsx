@@ -34,6 +34,9 @@ export function FoldsProvider({ folds, children }: { folds: Folds; children: Rea
   return <FoldsContext value={folds}>{children}</FoldsContext>;
 }
 
+/** Whether the sections stand without their title and their fold: in a window that holds only the one. */
+export const PlainSections = createContext(false);
+
 interface PanelSectionProps {
   /** Names the section for its folded state. */
   id: string;
@@ -49,12 +52,20 @@ export function PanelSection({ id, title, children }: PanelSectionProps) {
   const [alone, setAlone] = useState(true);
   const open = folds ? !folds.isClosed(id) : alone;
   const body = useId();
+  const plain = useContext(PlainSections);
 
   const toggle = () => {
     if (folds) folds.toggle(id);
     else setAlone(!open);
   };
 
+  if (plain) {
+    return (
+      <section className="ks-sp-section is-plain" data-section={id} aria-label={title}>
+        <div className="ks-sp-section-body">{children}</div>
+      </section>
+    );
+  }
   return (
     <section className="ks-sp-section" data-section={id}>
       <h3 className="ks-sp-section-title">

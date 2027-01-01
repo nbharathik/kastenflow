@@ -32,6 +32,7 @@ const INITIAL: UiState = {
   lintBadges: false,
   newSlides: "blank",
   layoutDesign: null,
+  make: null,
   transitionPreview: null,
 };
 

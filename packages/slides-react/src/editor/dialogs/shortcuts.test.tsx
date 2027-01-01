@@ -1,4 +1,3 @@
-import type { Element } from "@kasten-slides/wasm";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -7,8 +6,6 @@ import { shortcutGroups } from "./ShortcutsDialog.tsx";
 import { mountDialogs } from "./test-kit.tsx";
 
 afterEach(cleanup);
-
-const button = (name: string) => screen.getByRole("button", { name });
 
 describe("Keyboard shortcuts", () => {
   it("lists every command that has keys, once, with its keys as they read on this system", async () => {
@@ -86,71 +83,5 @@ describe("Keyboard shortcuts", () => {
     const redo = [...document.querySelectorAll(".ks-dg-keys-group li")].find((r) => r.textContent?.startsWith("Redo"));
     expect([...(redo?.querySelectorAll("kbd") ?? [])].map((k) => k.textContent)).toEqual([showCombo("Mod+Shift+Z"), showCombo("Mod+Y")]);
     expect(redo?.querySelector(".ks-dg-or")?.textContent).toBe("or");
-  });
-});
-
-describe("Insert table", () => {
-  const cell = (columns: number, rows: number) => screen.getByRole("button", { name: `${columns} ${columns === 1 ? "column" : "columns"} by ${rows} ${rows === 1 ? "row" : "rows"}` });
-  const tables = (kit: Awaited<ReturnType<typeof mountDialogs>>) => kit.session.slide.elements.filter((e): e is Extract<Element, { type: "table" }> => e.type === "table");
-
-  it("is a grid of eight by eight, that says the size it points at", async () => {
-    await mountDialogs({ dialog: "table" });
-    expect(document.querySelectorAll(".ks-dg-cell")).toHaveLength(64);
-    expect(screen.getByRole("status").textContent).toBe("3 × 3");
-    fireEvent.mouseEnter(cell(5, 3));
-    expect(screen.getByRole("status").textContent).toBe("5 × 3");
-    expect(document.querySelectorAll(".ks-dg-cell.is-in")).toHaveLength(15);
-    fireEvent.mouseEnter(cell(8, 8));
-    expect(screen.getByRole("status").textContent).toBe("8 × 8");
-    expect(document.querySelectorAll(".ks-dg-cell.is-in")).toHaveLength(64);
-  });
-
-  it("puts a table of that size on the slide, opens its first cell, and closes", async () => {
-    const kit = await mountDialogs({ dialog: "table" });
-    fireEvent.mouseEnter(cell(5, 3));
-    fireEvent.click(cell(5, 3));
-    const [made] = tables(kit);
-    expect(made?.rows).toHaveLength(3);
-    expect(made?.columns).toHaveLength(5);
-    expect(made?.rows.every((r) => r.cells.length === 5)).toBe(true);
-    expect(made?.headerRow).toBe(true);
-    // 5 columns of 160 by 3 rows of 44, in the middle of what the margins of a blank slide leave.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([80, 191, 800, 132]);
-    expect(kit.session.state.selection).toEqual([made?.id]);
-    expect(kit.ui.state.dialog).toBeNull();
-    expect(kit.errors).toEqual([]);
-  });
-
-  it("keeps a big table inside the slide", async () => {
-    const kit = await mountDialogs({ dialog: "table" });
-    fireEvent.click(cell(8, 8));
-    const [made] = tables(kit);
-    // Eight columns would be 1280 wide: the slide less a margin of 64 each side is 832. Eight rows of 44 fit.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([64, 81, 832, 352]);
-  });
-
-  it("takes the arrow keys and Enter", async () => {
-    const kit = await mountDialogs({ dialog: "table" });
-    const grid = screen.getByRole("group", { name: "Table size" });
-    fireEvent.keyDown(grid, { key: "ArrowRight" });
-    fireEvent.keyDown(grid, { key: "ArrowRight" });
-    fireEvent.keyDown(grid, { key: "ArrowDown" });
-    expect(screen.getByRole("status").textContent).toBe("5 × 4");
-    // Only the place the keys are at can be tabbed to.
-    expect(cell(5, 4).getAttribute("tabindex")).toBe("0");
-    expect(cell(1, 1).getAttribute("tabindex")).toBe("-1");
-    // They stop at the edges.
-    for (let i = 0; i < 5; i++) fireEvent.keyDown(grid, { key: "ArrowUp" });
-    fireEvent.keyDown(grid, { key: "ArrowLeft" });
-    expect(screen.getByRole("status").textContent).toBe("4 × 1");
-    fireEvent.click(cell(4, 1));
-    expect(tables(kit)[0]?.columns).toHaveLength(4);
-  });
-
-  it("can be left with Cancel, putting nothing on the slide", async () => {
-    const kit = await mountDialogs({ dialog: "table" });
-    fireEvent.click(button("Cancel"));
-    expect(kit.ui.state.dialog).toBeNull();
-    expect(tables(kit)).toHaveLength(0);
   });
 });

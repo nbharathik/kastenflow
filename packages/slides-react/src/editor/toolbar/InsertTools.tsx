@@ -39,7 +39,7 @@ export function InsertTools({ session, ui, room }: { session: EditorSession; ui:
         <>
           <CommandButton id="insert.icon" ctx={ctx} label="Icon" icon="smile" text="Icon" />
           <CommandButton id="insert.table" ctx={ctx} label="Table" text="Table" />
-          <CommandButton id="insert.chart" ctx={ctx} text="Chart" />
+          <CommandButton id="insert.chart" ctx={ctx} label="Chart" text="Chart" />
           <MenuButton ui={ui} label="Diagram" icon="network" text="Diagram" items={() => diagramItems(ctx)} />
         </>
       )}
