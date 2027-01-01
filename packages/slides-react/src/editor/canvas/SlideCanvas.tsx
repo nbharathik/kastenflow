@@ -43,7 +43,6 @@ import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
 import { selectionLine } from "./announce.ts";
-import { LayoutOffer, focusOffer } from "./empty-offer/LayoutOffer.tsx";
 import { SlideVoice } from "./SlideVoice.tsx";
 import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
@@ -312,7 +311,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     } else if (event.key === "Tab") {
       event.preventDefault();
       const objects = session.scope.filter((e) => !e.locked);
-      if (objects.length === 0 && focusOffer(stage.current)) return;
       const next = cycle(objects.map((e) => e.id), state.selection[0] ?? null, event.shiftKey);
       if (next) {
         session.select([next]);
@@ -418,7 +416,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <CanvasTools session={session} ui={ui} zoom={zoom} /> : null}
           <RestOffer session={session} />
-          {slide.elements.length === 0 && state.tool === "select" && gesture === null && !ui.designing ? <LayoutOffer key={slide.id} session={session} width={slideW * zoom} /> : null}
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
           <ReplaceBars session={session} zoom={zoom} hidden={gesture !== null || inPlace.playing} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />
