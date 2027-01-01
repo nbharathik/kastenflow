@@ -57,6 +57,7 @@ import { WithBody } from "./WithBody";
 import { usePageHeader } from "./use-page-header";
 import { useMentionSync } from "./use-mention-sync";
 import { usePageLinks } from "./use-page-links";
+import { usePanelTab } from "../../panel/panel-store";
 import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
@@ -68,7 +69,7 @@ import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
 import { SmartNotesBar, SmartOffLine } from "../../smart/SmartTabs";
 import { useSmartSide } from "../../smart/use-smart-side";
-import { useLook, useLookEnds, useLookPlace } from "../../history/looking";
+import { useLook, useLookEnds, useLookPlace, useLookWithHistory } from "../../history/looking";
 import { useStudios } from "../../studio/studios";
 
 import { ProjectHome } from "../../projects/ProjectHome";
@@ -198,6 +199,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const looked = useLook(lookPlace, session.path);
   const look = compact || headless || peek ? null : looked;
   const panelOpen = useShell((s) => s.panels.includes(paneId));
+  const panelTab = usePanelTab(paneId);
+  useLookWithHistory(lookPlace, panelOpen && panelTab === "history");
   const sourceOpen = useShell((s) => s.sourceOpen);
   // This note's own metadata only (compared field by field): a save of any other note does not draw this page.
   const listed = useWorkspace(useShallow((s) => noteAt(s.notes, session.path)));

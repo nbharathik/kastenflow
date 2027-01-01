@@ -1,9 +1,10 @@
 // Which page shows an earlier version of itself, and which one. The History
 // tab and the page both read it, and the page's bar walks on from there. It
-// belongs to a tab: a tab that is hidden comes back as it was left, and going
-// to another page ends it.
+// belongs to a tab: a tab that is hidden comes back as it was left. Whatever
+// leaves History ends it: Back, Esc, the panel that closes or goes on to its
+// next tab, and opening a page, this one again too.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
 import { useGone } from "../../lib/use-kept";
@@ -32,9 +33,12 @@ export const scrolledTo = new Map<string, number>();
 
 export const lookAt = (place: string, look: Look): void => useLooking.setState((s) => ({ at: { ...s.at, [place]: look } }));
 
-export function stopLooking(place: string): void {
+/** The page as it is now again. False when it was so already. */
+export function stopLooking(place: string): boolean {
   scrolledTo.delete(place);
-  if (useLooking.getState().at[place]) useLooking.setState((s) => ({ at: Object.fromEntries(Object.entries(s.at).filter(([key]) => key !== place)) }));
+  if (!useLooking.getState().at[place]) return false;
+  useLooking.setState((s) => ({ at: Object.fromEntries(Object.entries(s.at).filter(([key]) => key !== place)) }));
+  return true;
 }
 
 /** The history was read again: the older and the newer one are looked for in it. */
@@ -58,6 +62,15 @@ export function useLookPlace(): string {
 export function useLook(place: string, path: string): Look | null {
   const look = useLooking((s) => s.at[place]);
   return look && nowAt(look.path) === nowAt(path) ? look : null;
+}
+
+/** An earlier version is part of History: with the panel closed, or on another of its tabs, the page is as it is now again. `open`: the panel stands there with History in it. */
+export function useLookWithHistory(place: string, open: boolean): void {
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current && !open) stopLooking(place);
+    was.current = open;
+  }, [place, open]);
 }
 
 /** For the view that shows the page at `path`: another page, or none, ends the looking; a hidden tab does not. Null for a page that is no place of its own (a peek, a card). */

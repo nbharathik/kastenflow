@@ -263,8 +263,9 @@ The button beside the ••• menu, or **Ctrl+.**, opens a panel with what bel
   to that heading. [Find things again](search.md#see-what-belongs-together) says more about links.
 - **History** lists who changed the page and when, for everyone, only you or only the agents. Pick
   an entry to see the page as it was. **Show changes** marks what that version changed, **Name…**
-  gives it a name to find it by, and **Restore** brings it back, with **Undo**. **Back to now**, or
-  **Esc**, returns to your page. **Ctrl+Shift+Y** opens History at once.
+  gives it a name to find it by, and **Restore** brings it back, with **Undo**. **Exit history**,
+  **Esc**, the Back arrow or closing the panel returns to your page as it is now.
+  **Ctrl+Shift+Y** opens History at once.
 - **Comments** has the notes about the page.
 
 ## Comment on a page

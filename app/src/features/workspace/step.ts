@@ -1,6 +1,7 @@
 // One step back or forward: the same for the toolbar, the keyboard, the
 // mouse and the palette.
 
+import { stopLooking, useLooking } from "../history/looking";
 import { usePeek } from "../peek/store";
 import { useWorkspace } from "./store";
 import { canGoBack, canGoForward, currentTab, type Layout } from "./tabs";
@@ -31,10 +32,14 @@ export function goSteps(way: Way, steps = 1): void {
   else goForward(steps);
 }
 
-/** One step back. An open peek is the last thing that was opened: the pages seen in it come first, one by one, then it closes, and closing it is a step too. */
+/** One step back. An open peek is the last thing that was opened: the pages seen in it come first, one by one, then it closes, and closing it is a step too.
+ * So is leaving an earlier version for the page as it is now: Back never goes past the page that was being looked at. */
 export function stepBack(): void {
   const { peek, step, close } = usePeek.getState();
-  if (!peek) return goSteps("back");
+  if (!peek) {
+    if (!stopLooking(currentTab(useWorkspace.getState().layout).id)) goSteps("back");
+    return;
+  }
   stepping = "back";
   if (!step("back")) close(spotOf(useWorkspace.getState().layout));
 }
@@ -51,7 +56,8 @@ export function stepForward(): void {
 /** Whether Back would do anything now. */
 export function canStepBack(): boolean {
   const { layout } = useWorkspace.getState();
-  return usePeek.getState().peek !== null || canGoBack(layout, currentTab(layout));
+  const tab = currentTab(layout);
+  return usePeek.getState().peek !== null || useLooking.getState().at[tab.id] !== undefined || canGoBack(layout, tab);
 }
 
 export function canStepForward(): boolean {

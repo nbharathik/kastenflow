@@ -4,6 +4,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { followOnBoards, moveKey } from "../boards/canvas/state/registry";
+import { stopLooking } from "../history/looking";
 import { usePeek } from "../peek/store";
 import { closeAfterAsking } from "./before-close";
 import { keepPane, keepYesterday } from "./earlier";
@@ -150,6 +151,8 @@ export function layoutSlice(set: Set, get: Get) {
   const opened = (next: Layout, place: Place) => {
     const { id } = tabs.currentTab(next);
     const was = get().layout.panes.flatMap((p) => p.tabs).find((t) => t.id === id);
+    // Opened again while it shows an earlier version, a page is as it is now.
+    stopLooking(id);
     if (was && !tabs.samePlace(was.place, place)) {
       forgetPlaceState(placeIn(id, place));
       if (place.path) startAnew(id, place.path);
