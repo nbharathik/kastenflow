@@ -72,11 +72,11 @@ export function CardTable({ groups, by, selected, stats, tagColors, marked, word
   }, [some]);
 
   return (
-    <div className="@container overflow-x-auto rounded-xl border border-line bg-raised shadow-card">
-      <table className="w-full table-fixed border-collapse text-13" role="presentation">
+    <div className="@container overflow-x-auto">
+      <table className="ui-table table-fixed" role="presentation">
         <thead role="rowgroup">
-          <tr role="row" className="border-b border-line bg-panel/70 text-left text-12 text-muted">
-            <th role="columnheader" className="w-11 py-2 pl-4 pr-2 font-medium">
+          <tr role="row">
+            <th role="columnheader" className="w-9 pl-2 pr-0">
               <input
                 ref={header}
                 type="checkbox"
@@ -93,13 +93,9 @@ export function CardTable({ groups, by, selected, stats, tagColors, marked, word
                   key={column.key}
                   role="columnheader"
                   aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-                  className={`${column.width} ${ROOM[column.key]} py-1.5 pr-3 font-medium ${column.right ? "text-right" : ""}`}
+                  className={`${column.width} ${ROOM[column.key]} ${column.right ? "text-right" : ""}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSort(column.key)}
-                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 outline-none transition-colors hover:bg-line/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent ${active ? "text-ink" : ""} ${column.right ? "-mr-1" : "-ml-1"}`}
-                  >
+                  <button type="button" onClick={() => onSort(column.key)} className={column.right ? "-mr-1" : undefined}>
                     {column.label}
                     {active && <Glyph name={sort.dir === "asc" ? "up" : "down"} className="size-3" />}
                   </button>
@@ -111,8 +107,8 @@ export function CardTable({ groups, by, selected, stats, tagColors, marked, word
         {groups.map((group) => (
           <GroupBox as="tbody" key={group.key} open={!group.folded} label={group.label || undefined}>
             {by !== "none" && (
-              <tr role="presentation" className="border-b border-line/70 bg-panel/40">
-                <th role="presentation" colSpan={2} className="whitespace-nowrap px-2 py-1 text-left font-normal">
+              <tr role="presentation">
+                <th role="presentation" colSpan={2} className="whitespace-nowrap font-normal">
                   <GroupHeading group={group} tagColors={tagColors} />
                 </th>
                 {/* One cell for each column that shows: a cell over more columns than there are would take the titles' room. */}
@@ -157,9 +153,9 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words, 
       data-current={current ? "" : undefined}
       data-open={open ? "" : undefined}
       draggable
-      className={`ui-own-row kasten-library-item group cursor-pointer select-none border-b border-line/70 transition-colors last:border-b-0 ${picked ? "bg-soft" : "hover:bg-panel"}`}
+      className={`ui-own-row kasten-library-item group cursor-pointer select-none ${picked ? "bg-soft" : ""}`}
     >
-      <td role="gridcell" data-pick="" className="py-2 pl-4 pr-2">
+      <td role="gridcell" data-pick="" className="pl-2 pr-0">
         <span
           role="checkbox"
           aria-checked={picked}
@@ -169,8 +165,8 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words, 
           <Glyph name="tick" className="size-2.5" />
         </span>
       </td>
-      <td role="gridcell" className="py-2 pr-3">
-        <span className="flex max-w-full items-center gap-2 font-medium text-ink">
+      <td role="gridcell">
+        <span className="flex max-w-full items-center gap-2 text-14 font-medium text-ink">
           <KindTile kind={row.note.kind} icon={row.icon} small />
           <span className="truncate" title={row.title}>
             <Marked text={row.title} words={words} />
@@ -182,19 +178,19 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words, 
           </span>
         </span>
       </td>
-      {said !== "type" && <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.type}`}>{kindLabel(row.note.kind)}</td>}
+      {said !== "type" && <td role="gridcell" className={`truncate text-muted ${ROOM.type}`}>{kindLabel(row.note.kind)}</td>}
       {said !== "place" && (
-        <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.place}`} title={row.placeLabel}>
+        <td role="gridcell" className={`truncate text-muted ${ROOM.place}`} title={row.placeLabel}>
           {row.placeLabel}
         </td>
       )}
-      <td role="gridcell" className={`py-2 pr-3 ${ROOM.tags}`}>
+      <td role="gridcell" className={ROOM.tags}>
         <TagChips tags={row.note.tags} colors={tagColors} max={2} small />
       </td>
-      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.created}`} title={row.created === null ? undefined : fullDate(row.created)}>
+      <td role="gridcell" className={`truncate text-muted ${ROOM.created}`} title={row.created === null ? undefined : fullDate(row.created)}>
         {row.created === null ? "—" : relativeTime(row.created)}
       </td>
-      <td role="gridcell" className="truncate py-2 pr-3 text-muted" title={fullDate(row.updated)}>
+      <td role="gridcell" className="truncate text-muted" title={fullDate(row.updated)}>
         {relativeTime(row.updated)}
       </td>
       <Count value={stats?.boards} className={ROOM.boards} />
@@ -204,5 +200,5 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words, 
 });
 
 function Count({ value, className = "" }: { value: number | undefined; className?: string }) {
-  return <td role="gridcell" className={`py-2 pr-4 text-right tabular-nums ${value ? "text-ink" : "text-muted/60"} ${className}`}>{value ?? "–"}</td>;
+  return <td role="gridcell" className={`text-right tabular-nums ${value ? "text-ink" : "text-muted/60"} ${className}`}>{value ?? "–"}</td>;
 }

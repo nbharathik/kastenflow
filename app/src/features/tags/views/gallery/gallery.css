@@ -53,8 +53,13 @@
     flex-direction: column;
   }
   .kasten-card-cover {
-    display: block;
+    display: grid;
     flex-shrink: 0;
+    place-items: center;
+    background: var(--color-panel);
+    color: var(--color-faint);
+    font-size: var(--text-20);
+    line-height: 1;
   }
   .kasten-card-text {
     display: block;

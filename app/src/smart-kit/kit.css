@@ -300,15 +300,12 @@ blockquote { margin: 0 0 0.75em; padding-left: 0.875rem; border-left: 2px solid 
 .kit-gallery-blank { background: var(--color-panel); }
 
 /* ---- table ---- */
-.kit-table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-xl); }
+.kit-table-wrap { overflow-x: auto; }
 .kit-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.kit-table th, .kit-table td { padding: 0.6em 0.875rem; text-align: left; border-bottom: 1px solid var(--color-line); }
-.kit-table th { background: var(--color-panel); font-size: var(--text-12); font-weight: 500; color: var(--color-muted); white-space: nowrap; border-bottom-color: var(--color-line-strong); }
-.kit-table tr:last-child td { border-bottom: 0; }
+.kit-table th, .kit-table td { padding: 0.6em 1.25rem 0.6em 0; text-align: left; border-bottom: 1px solid var(--color-line); }
+.kit-table th { font-size: var(--text-13); font-weight: 400; color: var(--color-muted); white-space: nowrap; }
 .kit-table .kit-link { color: var(--color-ink); text-decoration: none; }
 .kit-table .kit-link:hover { color: var(--color-accent); }
-.kit-table tbody tr:hover { background: var(--color-hover); }
-.kit-table .kit-more { border-top: 1px solid var(--color-line); }
 .kit-table td:not(:first-child) { white-space: nowrap; }
 .kit-table [data-align="right"] { text-align: right; }
 .kit-table [data-align="center"] { text-align: center; }

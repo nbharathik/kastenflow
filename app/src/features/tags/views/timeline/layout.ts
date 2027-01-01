@@ -99,8 +99,6 @@ export interface Tick {
   x: number;
   /** What the header says: a day of the month, or a month's short name. */
   label: string;
-  /** Read out in full by screen readers. */
-  title: string;
   /** A tick that starts something bigger: a week, a month, a quarter. */
   strong: boolean;
 }
@@ -115,7 +113,6 @@ export interface Band {
 
 const MONTH_LONG = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
 const MONTH_SHORT = new Intl.DateTimeFormat(undefined, { month: "short" });
-const FULL_DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** The small ticks of the header: every day at the week scale, every Monday
  * at the month scale, the first of every month at the quarter scale. */
@@ -127,7 +124,7 @@ export function ticks(span: Span, scale: Scale): Tick[] {
     const day = isoDay(date);
     const dow = date.getDay();
     const of = date.getDate();
-    const entry = (label: string, strong: boolean): Tick => ({ day, x: xOf(day, span.from, scale), label, title: FULL_DAY.format(date), strong });
+    const entry = (label: string, strong: boolean): Tick => ({ day, x: xOf(day, span.from, scale), label, strong });
     if (scale === "week") out.push(entry(String(of), dow === 1));
     else if (scale === "month" && dow === 1) out.push(entry(String(of), of <= 7));
     else if (scale === "quarter" && of === 1) out.push(entry(MONTH_SHORT.format(date), date.getMonth() % 3 === 0));

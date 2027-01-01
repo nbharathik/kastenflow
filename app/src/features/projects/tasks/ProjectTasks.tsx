@@ -296,6 +296,7 @@ export function ProjectTasks({ project, inPage = false }: { project: NoteMeta; i
         {(picked) => (
           <TasksBar
             picked={picked}
+            place={inPage ? "under" : "foot"}
             total={rows.reduce((n, g) => n + (g.folded ? 0 : g.items.length), 0)}
             folder={folder}
             keys={taskProps}

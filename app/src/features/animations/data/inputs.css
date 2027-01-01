@@ -61,8 +61,6 @@
 }
 .kasten-animation-table {
   overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
 }
 .kasten-animation-table table {
   width: 100%;
@@ -72,7 +70,7 @@
 }
 .kasten-animation-table :is(th, td) {
   overflow: hidden;
-  padding: 3px 8px;
+  padding: 3px 12px 3px 0;
   border-bottom: 1px solid var(--color-line);
   font-weight: 400;
   text-align: left;

@@ -315,6 +315,7 @@ mod sync;
 mod sync_property;
 mod synced;
 mod table_wire;
+mod tag_entries;
 mod tag_many;
 mod tag_props;
 mod tag_rename;

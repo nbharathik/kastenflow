@@ -103,7 +103,7 @@ function Cards(props: ViewProps) {
       ) : (
         <RowList label={list.label} keys={keys} still={typing.at !== null} {...list.handlers}>
           {groups?.map((group) => (
-            <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
+            <RowGroup key={group.head} id={group.head} name={group.label} count={group.total} mark={<GroupMark group={group} spec={list.spec!} schema={schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
               {cards(group.paths, list.canMakeIn ? after(group.head, group.label) : [])}
             </RowGroup>
           ))}

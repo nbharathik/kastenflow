@@ -88,6 +88,25 @@ function setup() {
 }
 
 describe("the open button", () => {
+  it("stands right behind what is too short for it, such as a timeline's bar of two days", async () => {
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const short = { ...rect, left: 100, right: 130, width: 30, x: 100 };
+      return this.hasAttribute("data-open-after") ? { ...short, left: 134, right: 210, width: 76, x: 134 } : this.hasAttribute("data-opens") ? short : rect;
+    });
+    render(
+      <>
+        <div data-opens="library/a.md">
+          <span data-open-after="">Alpha</span>
+        </div>
+        <OpenButtonHost />
+      </>,
+    );
+    await restOn(screen.getByText("Alpha"));
+    // Behind the name, which stands beside the bar, and on its middle.
+    const at = button()!.closest<HTMLElement>("[style]")!.style;
+    expect([at.left, at.top]).toEqual(["214px", "15px"]);
+  });
+
   it("shows on a card, a link in text and a row, after a short rest", async () => {
     setup();
     fireEvent.pointerOver(screen.getByText("A card"));

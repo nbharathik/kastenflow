@@ -21,6 +21,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, us
 import { isoDay } from "../../../lib/dates";
 import type { NoteMeta, PropDef, TagView } from "../../../lib/vault/types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { AcrossBar } from "../../../ui/AcrossBar";
 import { PagesBar } from "../../pick/PagesBar";
 import { usePageActions } from "../../pick/use-page-actions";
 import { useWorkspace } from "../../workspace/store";
@@ -29,6 +30,8 @@ import { useFrontActions } from "../in-front";
 import { MadeContext } from "../use-membership";
 import { addSubItem } from "./table/sub-moves";
 import { openBeside } from "./beside";
+import { countOf, cutRows, useEntries, useStay } from "./entries";
+import { EntriesFoot } from "./EntriesFoot";
 import { useNewPage } from "./new-page";
 import { withShownOrder } from "./shown";
 import { Body, Empty } from "./table/Body";
@@ -37,7 +40,7 @@ import { CalcFoot } from "./table/CalcFoot";
 import { gridTemplate, tableColumns, widthOf, withWidth, type Column } from "./table/columns";
 import { HEAD_HEIGHT, useLatest } from "./table/context";
 import { displayClasses, rowHeightOf } from "./table/display";
-import { groupId, groupValues, inheritedIds } from "./table/group";
+import { groupId, groupSpec as specOf, groupValues, inheritedIds } from "./table/group";
 import { Header } from "./table/Header";
 import { usePeekOrder } from "../../peek/order";
 import { canOrder } from "./table/manual-order";
@@ -71,7 +74,7 @@ export function TableView(props: ViewProps) {
 }
 
 function Table(props: ViewProps) {
-  const { tag, schema, view, notes: listed, pool, onChange, add, label, takeOut, reorder, saveProperties } = props;
+  const { tag, schema, view, notes: listed, pool, onChange, add, label, takeOut, reorder, saveProperties, inPage = false } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const idBase = useId();
@@ -79,16 +82,24 @@ function Table(props: ViewProps) {
   const widths = useMemo(() => columns.map((c) => widthOf(view, c)), [columns, view]);
   // With sub-items the rows are the visible ones of a tree; else the notes as given.
   const sub = useSubTable(tag, view, listed, pool);
+  // The first entries, in each group: everything from here on is about those shown.
+  const entries = useEntries(tag, view, inPage);
+  const spec = useMemo(() => specOf(view, schema), [view, schema]);
+  const cut = useMemo(
+    () => cutRows(sub.rows, sub.meta, spec && (() => (sub.meta ? inheritedIds(sub.meta, spec) : sub.rows.map((n) => groupId(n, spec)))), { most: entries.most, kept: entries.kept }),
+    [sub.rows, sub.meta, spec, entries.most, entries.kept],
+  );
+  useStay(entries, sub.rows, cut.rows);
   // Grouped, the rows come group by group with a header row before each.
-  const grouped = useGroups(tag, view, schema, columns, listed, pool, sub);
-  const notes = grouped ? grouped.rows : sub.rows;
+  const grouped = useGroups(tag, view, schema, columns, listed, pool, cut);
+  const notes = grouped ? grouped.rows : cut.rows;
   usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
-  const meta = grouped ? grouped.meta : sub.meta;
+  const meta = grouped ? grouped.meta : cut.meta;
   const items = grouped ? grouped.items : null;
   const itemCount = items ? items.length : notes.length;
   const calcs = showsCalcs(view);
   const rowHeight = rowHeightOf(view);
-  useScrollMemory(scroller, `${tag.toLowerCase()}|${view.name}`);
+  useScrollMemory(scroller, `${inPage ? "page " : ""}${tag.toLowerCase()}|${view.name}`);
   const span = useWindow(scroller, itemCount, rowHeight);
   const itemOf = grouped ? grouped.itemOf : null;
   const layout = useMemo(() => ({ rowHeight, itemOf, footHeight: calcs ? HEAD_HEIGHT : 0 }), [rowHeight, itemOf, calcs]);
@@ -145,22 +156,26 @@ function Table(props: ViewProps) {
 
   // Picked rows (a checkbox, Shift ranges, Space, Shift+arrows) and the bar that acts on them.
   // A parent greyed because only a sub-item of it matches is not taken by "Select all" or a group's checkbox.
-  const matching = useMemo(() => (sub.meta ? sub.rows.filter((_, i) => !sub.meta![i]?.dim) : sub.rows), [sub.rows, sub.meta]);
-  const selection = useSelection(sub.rows, notes, matching);
+  const matching = useMemo(() => (cut.meta ? cut.rows.filter((_, i) => !cut.meta![i]?.dim) : cut.rows), [cut]);
+  const selection = useSelection(cut.rows, notes, matching);
   const groupSpec = grouped?.spec ?? null;
   const groupPaths = useMemo(() => {
     if (!groupSpec) return null;
-    const ids = sub.meta ? inheritedIds(sub.meta, groupSpec) : sub.rows.map((n) => groupId(n, groupSpec));
+    const ids = cut.meta ? inheritedIds(cut.meta, groupSpec) : cut.rows.map((n) => groupId(n, groupSpec));
     const out = new Map<string | null, string[]>();
-    sub.rows.forEach((n, i) => {
-      if (sub.meta?.[i]?.dim) return;
+    cut.rows.forEach((n, i) => {
+      if (cut.meta?.[i]?.dim) return;
       const id = ids[i] ?? null;
       const list = out.get(id);
       if (list) list.push(n.path);
       else out.set(id, [n.path]);
     });
     return out;
-  }, [groupSpec, sub.rows, sub.meta]);
+  }, [groupSpec, cut]);
+  const count = useMemo(() => {
+    const shut = new Set((items ?? []).flatMap((item) => (typeof item !== "number" && item.collapsed ? [item.id] : [])));
+    return countOf([...cut.counts].flatMap(([id, count]) => (shut.has(id) ? [] : [count])));
+  }, [items, cut]);
   const groupLatest = useLatest(groupPaths);
   const heads = useMemo(() => new Map((items ?? []).flatMap((item) => (typeof item === "number" ? [] : [[item.id, item.label] as const]))), [items]);
   const headsLatest = useLatest(heads);
@@ -279,10 +294,11 @@ function Table(props: ViewProps) {
       if (!event.repeat) range.clear();
       return;
     }
-    // Down from the last row goes on to the new one; a held key stops at the end.
+    // Down from the last row goes on to the next ones, or to the new one; a held key stops at the end.
     if (onGrid && event.key === "ArrowDown" && !event.shiftKey && !ctrl && !event.altKey && !event.repeat && (at ? at.row === notes.length - 1 : notes.length === 0)) {
       event.preventDefault();
-      setAdding(true);
+      if (count.left > 0) entries.more();
+      else setAdding(true);
       return;
     }
     if (rowKeys.onKeyDown(event)) return;
@@ -291,7 +307,7 @@ function Table(props: ViewProps) {
   return (
     <RowToolsContext.Provider value={tools}>
       <SchemaToolsContext.Provider value={schemaTools}>
-      <div className={`kasten-table${displayClasses(view)}${selection.picked.paths.size > 0 ? " has-picks" : ""}`} style={{ "--row-h": `${rowHeight}px` } as CSSProperties}>
+      <div className={`kasten-table${displayClasses(view)}${inPage ? " is-in-page" : ""}${selection.picked.paths.size > 0 ? " has-picks" : ""}`} style={{ "--row-h": `${rowHeight}px` } as CSSProperties}>
         <p id={`${idBase}-keys`} className="sr-only">
           Arrow keys and Tab move between cells, and Shift with the arrows picks a range of them. Enter edits a cell and opens a title. Escape goes from the cell to its row, and then leaves the table. Control and Space
           picks the row. The down arrow on the last row makes a new one.
@@ -307,7 +323,8 @@ function Table(props: ViewProps) {
           aria-describedby={`${idBase}-keys`}
           aria-activedescendant={drawn ? cellId(idBase, drawn.row, drawn.col) : undefined}
           tabIndex={0}
-          className="kasten-table-scroll"
+          className={`kasten-table-scroll${inPage ? " ui-across-box" : ""}`}
+          data-in-page={inPage ? "" : undefined}
           style={{ [COLS_VAR]: gridTemplate(widths) } as CSSProperties}
           aria-multiselectable="true"
           onKeyDown={onKeyDown}
@@ -370,9 +387,11 @@ function Table(props: ViewProps) {
             under={sub.under}
             group={adding !== true && adding ? adding.label : null}
           />
-          {selection.chosen.length > 0 && <div aria-hidden="true" className="kasten-table-bar-room" />}
+          {selection.chosen.length > 0 && !inPage && <div aria-hidden="true" className="kasten-table-bar-room" />}
           {calcs && <CalcFoot columns={columns} view={view} notes={listed} pos={itemCount + 1} change={change} />}
         </div>
+        {inPage && <AcrossBar of={scroller} />}
+        <EntriesFoot entries={entries} count={count} view={view} inPage={inPage} onChange={change} />
         {rowMenu.menu}
         {menuAt && grouped && (
           <PointMenu
@@ -387,7 +406,7 @@ function Table(props: ViewProps) {
           />
         )}
       </div>
-      <PagesBar rows={selection.chosen} total={matching.length} onPickAll={selection.api.selectAll} onClear={selection.api.clear} properties={properties} noun="row" place="over" asked={asked} takeOut={takeOut} />
+      <PagesBar rows={selection.chosen} total={matching.length} onPickAll={selection.api.selectAll} onClear={selection.api.clear} properties={properties} noun="row" place={inPage ? "under" : "over"} asked={asked} takeOut={takeOut} />
       </SchemaToolsContext.Provider>
     </RowToolsContext.Provider>
   );

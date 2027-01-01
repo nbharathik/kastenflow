@@ -51,6 +51,8 @@ describe("the page menu's structure", () => {
       "  Cover",
       "  Property",
       "  Tag",
+      "-",
+      "  Sub-page",
       "Duplicate",
       "Move to…",
       "Merge into…",

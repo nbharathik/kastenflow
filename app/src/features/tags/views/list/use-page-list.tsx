@@ -13,6 +13,7 @@ import { titleOf } from "../../../workspace/names";
 import { usePlaceState } from "../../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../../workspace/store";
 import { openBeside } from "../beside";
+import { countOf, firstOf, useEntries, useStay, type Count, type Entries } from "../entries";
 import { shownDefs, type ShownDef } from "../shown";
 import type { GroupSpec } from "../table/group";
 import type { ViewProps } from "../types";
@@ -27,15 +28,23 @@ export interface RowApi {
   menu(path: string, at: { x: number; y: number }): void;
 }
 
+/** A group with the pages shown of it, and how many it has. */
+export interface ShownGroup extends PageGroup {
+  total: number;
+}
+
 export interface PageList {
   keys: ListKeys;
   label: string;
+  /** The pages shown: the first ones, where the view says how many. */
   notes: readonly NoteMeta[];
   paths: readonly string[];
+  entries: Entries;
+  count: Count;
   byPath: ReadonlyMap<string, NoteMeta>;
   defs: readonly ShownDef[];
   /** The groups, or null when the view has none. */
-  groups: readonly PageGroup[] | null;
+  groups: readonly ShownGroup[] | null;
   spec: GroupSpec | null;
   /** Whether a page can be made in a group: not in one by the month a page was made, say. */
   canMakeIn: boolean;
@@ -68,7 +77,7 @@ export interface ListHandlers {
 const NO_FOLDS: readonly string[] = [];
 
 export function usePageList(props: ViewProps, layout: ListLayout = "list", columns = 1): PageList {
-  const { tag, schema, view, notes: given, label, takeOut, bare } = props;
+  const { tag, schema, view, notes: given, label, takeOut, bare, inPage = false } = props;
   const root = useRef<HTMLDivElement>(null);
   const spec = useMemo(() => listSpec(view, schema), [view, schema]);
   const canMakeIn = spec !== null && valuesIn(spec, null, schema) !== null;
@@ -82,19 +91,26 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
       [spec, schema],
     ),
   );
-  const notes = useMemo(() => withFreshLast(given, typing.fresh), [given, typing.fresh]);
-  const byPath = useMemo(() => new Map(notes.map((n) => [n.path, n])), [notes]);
+  const all = useMemo(() => withFreshLast(given, typing.fresh), [given, typing.fresh]);
+  const byPath = useMemo(() => new Map(all.map((n) => [n.path, n])), [all]);
   const defs = useMemo(() => shownDefs(view, schema), [view, schema]);
 
   // Relations are ids; the header says the page's title.
   const vault = useWorkspace((s) => (spec?.kind === "relation" ? s.notes : null));
-  const groups = useMemo(() => {
+  const whole = useMemo(() => {
     if (!spec) return null;
-    return groupsOf(notes, spec, vault ? (id) => { const found = relatedNote(vault, id); return found ? titleOf(found) : id; } : undefined);
-  }, [notes, spec, vault]);
+    return groupsOf(all, spec, vault ? (id) => { const found = relatedNote(vault, id); return found ? titleOf(found) : id; } : undefined);
+  }, [all, spec, vault]);
+  // The first pages, in each group: everything from here on is about those shown.
+  const entries = useEntries(tag, view, inPage);
+  const { most, kept } = entries;
+  const groups = useMemo(() => whole && whole.map((g): ShownGroup => ({ ...g, paths: firstOf(g.paths, { most, kept }, (path) => path), total: g.paths.length })), [whole, most, kept]);
+  const notes = useMemo(() => (groups ? groups.flatMap((g) => g.paths.map((path) => byPath.get(path)!)) : firstOf(all, { most, kept }, (n) => n.path)), [groups, all, byPath, most, kept]);
+  useStay(entries, all, notes);
   // Remembered with the place, under the view's name: a page can show several.
   const [folded, setFolded] = usePlaceState<readonly string[]>(`folds ${tag.toLowerCase()} ${view.name} ${view.group_by ?? ""}`, NO_FOLDS);
   const paths = useMemo(() => notes.map((n) => n.path), [notes]);
+  const count = groups ? countOf(groups.flatMap((g) => (folded.includes(g.head) ? [] : [{ total: g.total, left: g.total - g.paths.length }]))) : { total: all.length, left: all.length - notes.length };
   const rows = useMemo(() => (groups ? groups.map((g) => ({ id: g.head, items: g.paths, folded: folded.includes(g.head) })) : paths), [groups, paths, folded]);
   const fold = useCallback((head: string, shut: boolean) => setFolded((was) => (shut ? [...was.filter((h) => h !== head), head] : was.filter((h) => h !== head))), [setFolded]);
 
@@ -154,9 +170,9 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
   );
   const handlers = useArrange({ props, spec, groups, notes, byPath, keys });
   const typed = (head: string) => typing.at === head || typing.waiting.some((line) => line.head === head);
-  const empty = notes.length === 0 && typing.at === null && typing.waiting.length === 0;
+  const empty = all.length === 0 && typing.at === null && typing.waiting.length === 0;
   // The first page typed into an empty view makes the first group: the field stays where it is.
   const plain = !groups || !canMakeIn || groups.length === 0 || typed(ALL);
   const menu = menuAt && <PageRowMenu at={menuAt} keys={keys} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />;
-  return { keys, label: label ?? `Notes tagged #${tag}`, notes, paths, byPath, defs, groups, spec, canMakeIn, empty, plain, newIn, typing, asked, api, root, handlers, menu };
+  return { keys, label: label ?? `Notes tagged #${tag}`, notes, paths, entries, count, byPath, defs, groups, spec, canMakeIn, empty, plain, newIn, typing, asked, api, root, handlers, menu };
 }

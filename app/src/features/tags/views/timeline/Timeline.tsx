@@ -1,108 +1,94 @@
 // The timeline of a tag database: notes as bars (a start and an end date) or
 // markers (a start only) along a scale of days, in lanes by a select
-// property, with today's line, opened where its notes are, and the notes
-// without dates listed beside it. Dragging a bar or its edge, or Alt+←/→ on
-// it, changes its dates in one change with an Undo (the calendar's moves,
-// calendar/use-moves.ts). Plain CSS, no library.
+// property, with today's line, opened where its notes are. Dragging a bar or
+// its edge, or Alt+←/→ on it, changes its dates in one change with an Undo
+// (the calendar's moves, calendar/use-moves.ts); dragging the empty ground
+// moves the grid. In a page it is as high as what it shows, the page scrolls
+// it, and its scale and its sideways bar stay in sight. Plain CSS, no library.
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
-import { openingDay } from "../../../calendar/opening";
-import { dayFrom, daysBetween } from "../../../../lib/dates";
-import { scrollMotion } from "../../../../lib/motion";
+import { addDays, dayFrom } from "../../../../lib/dates";
 import type { TagView } from "../../../../lib/vault/types";
+import { AcrossBar } from "../../../../ui/AcrossBar";
+import { openingDay } from "../../../calendar/opening";
 import { useMoves } from "../../../calendar/use-moves";
+import { optionSwatch } from "../../../panel/properties/schemas";
+import { usePeek } from "../../../peek/store";
 import { howFromView } from "../../../workspace/store-layout";
 import { useWorkspace } from "../../../workspace/store";
-import { Dropdown } from "../../../library/Dropdown";
-import { Button } from "../../../../ui/Button";
 import { useFrontActions } from "../../in-front";
 import { isBeside, openBeside } from "../beside";
+import { countOf, useEntries, useStay } from "../entries";
+import { EntriesFoot } from "../EntriesFoot";
 import { colorDef } from "../kanban/model";
 import { toneOf } from "../kanban/values";
+import { useNewPage } from "../new-page";
+import type { ViewProps } from "../types";
 import { Bar } from "./Bar";
 import { Header, Lines } from "./Header";
-import { daysOf, laneDef, lanesOf, newDatesTarget, readItems, targetOf, withPending, type Item, type Keys } from "./items";
+import { daysOf, laneDef, lanesOf, newDatesTarget, readItems, targetOf, withPending, type Item, type Keys, type Lane } from "./items";
 import { actionOf, neighbour } from "./keys";
-import { DAY_WIDTH, SCALES, SCALE_LABELS, carry, scaleOf, viewSpan, widthOf, xOf, type Grip, type Scale } from "./layout";
+import { carry, dayAt, scaleOf, viewSpan, widthOf, type Grip, type Scale } from "./layout";
 import { NoDates } from "./NoDates";
 import { barsIn, drawnWhole, LANE_PAD, placeLanes, ROW_H, rowsOf } from "./place";
+import { Tools } from "./Tools";
 import { useArea } from "./use-area";
 import { useBarDrag } from "./use-bar-drag";
-import type { ViewProps } from "../types";
+import { useStand } from "./use-stand";
 
-/** Width of the lane labels. */
-export const LABEL_W = 168;
+/** How long a page made by a double-click runs at first, long enough to be caught at its edges. */
+const NEW_DAYS: Record<Scale, number> = { week: 3, month: 7, quarter: 28 };
 
-interface TimelineProps extends Pick<ViewProps, "tag" | "schema" | "notes" | "onChange" | "label"> {
-  view: TagView;
+interface TimelineProps extends ViewProps {
   keys: Keys;
 }
 
-export function Timeline({ tag, view, schema, notes, keys, onChange, label }: TimelineProps) {
+export function Timeline(props: TimelineProps) {
+  const { tag, view, schema, notes, keys, onChange, label, inPage = false } = props;
   const today = dayFrom(0);
   const scale = scaleOf(view.scale);
   const scroller = useRef<HTMLDivElement>(null);
+  const corner = useRef<HTMLDivElement>(null);
   const moves = useMoves();
+  const make = useNewPage(props);
+  const entries = useEntries(tag, view, inPage);
   const hint = useId();
   const [active, setActive] = useState<string | null>(null);
+  const shownBeside = usePeek((s) => s.peek?.path ?? null);
   const follow = useRef<string | null>(null);
   const goTo = useRef<string | null>(null);
-  const touched = useRef(false);
 
   const { dated, undated } = useMemo(() => readItems(notes, keys), [notes, keys]);
-  const shown = useMemo(() => withPending(dated, moves.pending), [dated, moves.pending]);
+  const items = useMemo(() => withPending(dated, moves.pending), [dated, moves.pending]);
   const def = laneDef(view, schema);
-  const lanes = useMemo(() => lanesOf(shown, def), [shown, def]);
+  const lanes = useMemo(() => lanesOf(items, def), [items, def]);
   // A bar has its option's colour, of what the view is coloured by or else its lane's.
   const paint = colorDef(view, schema) ?? (def?.type === "relation" ? null : def);
 
   // The days the grid covers change only when the first or last date does.
-  const [first, last] = useMemo(() => reach(shown, today), [shown, today]);
+  const [first, last] = useMemo(() => reach(items, today), [items, today]);
   const span = useMemo(() => viewSpan([first, last], today, scale), [first, last, today, scale]);
-  const width = widthOf(span, scale);
 
-  // Each lane's bars in rows, and all the rows in order for the arrow keys.
-  const placed = useMemo(() => placeLanes(lanes, span.from, scale), [lanes, span.from, scale]);
+  // Each lane's bars in rows, the first rows where the view asks for no more, and all the rows in order for the arrow keys.
+  const placed = useMemo(() => placeLanes(lanes, span.from, scale, entries), [lanes, span.from, scale, entries]);
+  const all = useMemo(() => items.map((item) => item.note), [items]);
+  const drawn = useMemo(() => placed.flatMap((lane) => lane.bars.map((bar) => bar.item.note)), [placed]);
+  useStay(entries, all, drawn);
   const rows = useMemo(() => rowsOf(placed), [placed]);
-  const ids = useMemo(() => new Set(shown.map((i) => i.id)), [shown]);
-  const activeId = active && ids.has(active) ? active : (rows.find((r) => r.length > 0)?.[0]?.id ?? null);
+  const activeId = active && rows.some((row) => row.some((bar) => bar.id === active)) ? active : (rows.find((r) => r.length > 0)?.[0]?.id ?? null);
 
   // Handlers read the latest state from here, so the bars are not redrawn for nothing.
-  const latest = useRef({ shown, keys, rows, move: moves.move });
+  const latest = useRef({ items, keys, rows, entries, move: moves.move });
   useLayoutEffect(() => {
-    latest.current = { shown, keys, rows, move: moves.move };
+    latest.current = { items, keys, rows, entries, move: moves.move };
   });
 
-  const centre = useCallback(
-    (calm: boolean, day = today) => {
-      const el = scroller.current;
-      if (!el) return;
-      const left = Math.max(0, xOf(day, span.from, scale) + DAY_WIDTH[scale] / 2 - (el.clientWidth - (def ? LABEL_W : 0)) / 2);
-      // Opening and changing the scale jump there; the Today button glides unless motion is off.
-      if (!calm && scrollMotion() === "smooth" && typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "smooth" });
-      else el.scrollLeft = left;
-    },
-    [def, scale, span.from, today],
-  );
   // Today, or the notes nearest to it while its month has none.
-  const opens = useMemo(() => openingDay(shown.map((i) => ({ start: i.dates!.start, end: i.dates!.end ?? i.dates!.start })), today), [shown, today]);
-  // Opening, and changing the scale, centre that day; a grid that grows to the left keeps what is in view.
-  const origin = useRef<{ from: string; scale: Scale } | null>(null);
-  useLayoutEffect(() => {
-    const was = origin.current;
-    origin.current = { from: span.from, scale };
-    const el = scroller.current;
-    if (!was || was.scale !== scale || !touched.current) {
-      if (was?.scale !== scale) touched.current = false;
-      centre(true, opens);
-    } else if (el && was.from !== span.from) {
-      el.scrollLeft += daysBetween(span.from, was.from) * DAY_WIDTH[scale];
-    }
-  }, [span.from, scale, centre, opens]);
-
+  const opens = useMemo(() => openingDay(items.map((i) => ({ start: i.dates!.start, end: i.dates!.end ?? i.dates!.start })), today), [items, today]);
+  const stand = useStand({ scroller, names: corner, from: span.from, scale, day: opens, share: 1 / 2 });
   // After the place is set above: only the bars in view are drawn.
-  const area = useArea(scroller, placed);
+  const area = useArea(scroller, placed, inPage);
   const whole = useMemo(() => drawnWhole(placed), [placed]);
 
   // The bar an arrow key went to is drawn by now, wherever it stands.
@@ -111,7 +97,6 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
     goTo.current = null;
     if (id) barElement(scroller.current, id)?.focus();
   });
-
   // A bar moved by key may leave the screen: it is brought back into view.
   useLayoutEffect(() => {
     const id = follow.current;
@@ -123,11 +108,13 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
   const drag = useBarDrag(scroller, scale, (id, grip, delta) => change(id, grip, delta, false));
 
   function change(id: string, grip: Grip, delta: number, later: boolean) {
-    const { shown: items, keys: used, move } = latest.current;
+    const { items, keys: used, entries: now, move } = latest.current;
     const item = items.find((i) => i.id === id);
     if (!item?.dates || item.locked) return;
     const next = carry(item.dates, grip, delta);
     if (next.start === item.dates.start && next.end === item.dates.end) return;
+    // Let go where many stand already, it stays in sight.
+    if (now.most !== Infinity) now.hold([id]);
     const target = targetOf(item, used);
     move(target, daysOf(next, target), later);
     if (later) follow.current = id;
@@ -150,88 +137,94 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
       setActive(next);
     }
   }, []);
-  const setDates = useCallback((item: Item) => {
-    const { target, days } = newDatesTarget(item, latest.current.keys, dayFrom(0));
-    latest.current.move(target, days);
-  }, []);
+  const setDates = (item: Item) => {
+    const { target, days } = newDatesTarget(item, keys, today);
+    moves.move(target, days);
+    if (entries.most !== Infinity) entries.hold([item.id]);
+  };
+
+  /** A page on the day that was double-clicked, in that lane, beside the timeline with its title ready to type. */
+  const newAt = async (event: MouseEvent<HTMLElement>, lane: Lane) => {
+    if (keys.startLocked || (event.target as HTMLElement).closest("[data-bar]")) return;
+    const day = dayAt(event.clientX - event.currentTarget.getBoundingClientRect().left, span.from, scale);
+    const end = keys.end !== null && !keys.endLocked ? { [keys.end]: addDays(day, NEW_DAYS[scale] - 1) } : {};
+    const option = def && def.type !== "relation" && def.options.includes(lane.key) ? { [def.key]: def.type === "multi_select" ? [lane.key] : lane.key } : {};
+    const made = await make("", { [keys.start]: day, ...end, ...option }, true);
+    if (made) openBeside(made.path);
+  };
 
   const saveScale = (next: string) => {
     const kept: TagView = { ...view, start: keys.start, scale: next as Scale };
     if (keys.end) kept.end = keys.end;
     onChange(kept);
   };
-  const nothing = shown.length === 0;
   // The palette's way to Today and the scale (see tags/commands.ts).
-  useFrontActions("timeline", scroller, { today: () => centre(false), setScale: saveScale });
+  useFrontActions("timeline", scroller, { today: () => stand.goTo(today, true), setScale: saveScale });
 
+  const stays = inPage ? " ui-stays" : "";
   return (
-    <div className="kasten-tl" data-scale={scale}>
-      <div className="kasten-tl-tools">
-        <Dropdown label="Scale" value={scale} options={SCALES.map((s) => ({ value: s, label: SCALE_LABELS[s] }))} onChange={saveScale} />
-        <Button size="sm" tone="quiet" onClick={() => centre(false)}>
-          Today
-        </Button>
-      </div>
+    <div className={`kasten-tl${def ? " has-lanes" : ""}${inPage ? " is-in-page" : ""}`} data-scale={scale}>
+      <Tools scale={scale} onScale={saveScale} onStep={stand.step} onToday={() => stand.goTo(today, true)}>
+        {undated.length > 0 && <NoDates items={undated} canSet={!keys.startLocked} startKey={keys.start} onSet={setDates} onOpen={open} />}
+      </Tools>
       <span id={hint} className="sr-only">
         Arrow keys move between bars. Alt with left or right arrow shifts the dates by a day, and with Shift moves the end. Enter opens the page, Space opens it beside.
       </span>
-      {nothing && (
+      {items.length === 0 && (
         <p className="kasten-tl-empty" role="note">
-          {undated.length > 0
-            ? `None of these pages has a “${keys.start}” date yet. Set dates puts one on today, to drag from there.`
-            : "No pages here yet"}
+          {undated.length > 0 ? `None of these pages has a “${keys.start}” date yet.` : "No pages here yet"}
         </p>
       )}
-      <div className="kasten-tl-body">
-        <div
-          ref={scroller}
-          className="kasten-tl-scroll"
-          data-keep-scroll={`timeline ${tag}`}
-          role="group"
-          aria-label={label ?? `Timeline of notes tagged #${tag}`}
-          // Once the person has scrolled or used the grid, it keeps its place when dates change.
-          onWheel={() => (touched.current = true)}
-          onPointerDown={() => (touched.current = true)}
-          onKeyDownCapture={() => (touched.current = true)}
-        >
-          <div className="kasten-tl-grid" style={{ gridTemplateColumns: `${def ? LABEL_W : 0}px ${width}px` }}>
-            <Lines span={span} scale={scale} today={today} left={def ? LABEL_W : 0} />
-            <div className="kasten-tl-corner" />
-            <Header span={span} scale={scale} />
-            {placed.map((place) => (
-              <div key={place.lane.key} className="kasten-tl-lane" role="presentation">
-                {def && (
-                  <div className="kasten-tl-label" title={place.lane.label}>
-                    <span>{place.lane.label}</span>
-                    <span className="kasten-tl-count">{place.lane.items.length}</span>
-                  </div>
-                )}
-                <div className="kasten-tl-track" role="group" aria-label={place.lane.label || "Notes"} style={{ height: place.height }}>
-                  {barsIn(place, area, [activeId, drag.preview?.id], whole).map(({ item, row }) => (
-                    <Bar
-                      key={item.id}
-                      item={item}
-                      from={span.from}
-                      scale={scale}
-                      top={LANE_PAD + row * ROW_H}
-                      tone={toneOf(item.note, paint)}
-                      today={today}
-                      active={item.id === activeId}
-                      preview={drag.preview?.id === item.id ? drag.preview : null}
-                      hint={hint}
-                      onPress={drag.press}
-                      onOpen={open}
-                      onKey={onKey}
-                      onFocusBar={setActive}
-                    />
-                  ))}
+      <div
+        ref={scroller}
+        className={`kasten-tl-scroll ${inPage ? "ui-across-box" : "ui-bars"}`}
+        data-keep-scroll={`timeline ${tag}`}
+        role="group"
+        aria-label={label ?? `Timeline of notes tagged #${tag}`}
+        onPointerDown={stand.onPointerDown}
+      >
+        <div className="kasten-tl-grid" style={{ gridTemplateColumns: `var(--tl-names) ${widthOf(span, scale)}px` }}>
+          <Lines span={span} scale={scale} today={today} />
+          <div ref={corner} className={`kasten-tl-corner${stays}`} />
+          <Header span={span} scale={scale} today={today} stays={inPage} />
+          {placed.map((place) => (
+            <div key={place.lane.key} className="kasten-tl-lane" role="presentation">
+              {def && (
+                <div className="kasten-tl-label" title={place.lane.label}>
+                  {def.type !== "relation" && <i aria-hidden="true" style={def.options.includes(place.lane.key) ? { background: optionSwatch(place.lane.key, def.options).fg } : undefined} />}
+                  <span>{place.lane.label}</span>
+                  <span className="kasten-tl-count">{place.lane.items.length}</span>
                 </div>
+              )}
+              <div className="kasten-tl-track" role="group" aria-label={place.lane.label || "Notes"} style={{ height: place.height }} onDoubleClick={(event) => void newAt(event, place.lane)}>
+                {barsIn(place, area, [activeId, drag.preview?.id], whole).map(({ item, row, inside, holds }) => (
+                  <Bar
+                    key={item.id}
+                    item={item}
+                    from={span.from}
+                    scale={scale}
+                    top={LANE_PAD + row * ROW_H}
+                    inside={inside}
+                    holds={holds}
+                    tone={toneOf(item.note, paint)}
+                    today={today}
+                    active={item.id === activeId}
+                    open={item.id === shownBeside}
+                    preview={drag.preview?.id === item.id ? drag.preview : null}
+                    hint={hint}
+                    onPress={drag.press}
+                    onOpen={open}
+                    onKey={onKey}
+                    onFocusBar={setActive}
+                  />
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
-        {undated.length > 0 && <NoDates items={undated} canSet={!keys.startLocked} startKey={keys.start} onSet={setDates} onOpen={open} />}
       </div>
+      {inPage && <AcrossBar of={scroller} />}
+      <EntriesFoot entries={entries} count={countOf(placed.map((lane) => lane.count))} view={view} inPage={inPage} onChange={onChange} />
     </div>
   );
 }

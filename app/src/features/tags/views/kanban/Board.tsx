@@ -9,6 +9,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type Ke
 
 import { dayFrom } from "../../../../lib/dates";
 import type { NoteMeta, PropDef, TagView } from "../../../../lib/vault/types";
+import { AcrossBar } from "../../../../ui/AcrossBar";
 import { RowList } from "../../../../ui/RowList";
 import { useListKeys, useListState, type ListKeys } from "../../../../ui/useListKeys";
 import { PagesBar } from "../../../pick/PagesBar";
@@ -22,6 +23,8 @@ import { strays } from "../../save-value";
 import { withRevealed } from "../../use-membership";
 import { useListPeek } from "../../../peek/order";
 import { openBeside } from "../beside";
+import { countOf, firstOf, useEntries, useStay } from "../entries";
+import { EntriesFoot } from "../EntriesFoot";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
 import type { RowApi } from "../list/use-page-list";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
@@ -68,7 +71,7 @@ export function shownNow(notes: NoteMeta[], pending: Pending, order: readonly st
 }
 
 export function Board(props: ViewProps & { def: PropDef }) {
-  const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label, foot, saveProperties } = props;
+  const { tag, schema, view, notes: given, onChange, def, bare = false, inPage = false, add, reorder, takeOut, label, foot, saveProperties } = props;
   const tools = useSchemaTools(schema, add ? null : tag, saveProperties);
   const moves = useMoves();
   const { move } = moves;
@@ -90,9 +93,26 @@ export function Board(props: ViewProps & { def: PropDef }) {
     useCallback((head: string) => ({ [def.key]: head === NO_VALUE ? null : (def.options.find((o) => columnKey(o) === head) ?? head) }), [def]),
   );
   const pending = useMemo(() => (placing.held.size === 0 ? moves.pending : new Map([...moves.pending, ...placing.held])), [moves.pending, placing.held]);
-  const notes = useMemo(() => withFreshLast(shownNow(given, pending, placing.order, { view, schema, reorder }), typing.fresh), [given, pending, placing.order, view, schema, reorder, typing.fresh]);
+  const all = useMemo(() => withFreshLast(shownNow(given, pending, placing.order, { view, schema, reorder }), typing.fresh), [given, pending, placing.order, view, schema, reorder, typing.fresh]);
   const steady = useRef<Column[]>([]);
-  const columns = useMemo(() => (steady.current = steadyColumns(steady.current, columnsOf(notes, def))), [notes, def]);
+  const whole = useMemo(() => (steady.current = steadyColumns(steady.current, columnsOf(all, def))), [all, def]);
+  const totals = useMemo(() => new Map(whole.map((c) => [columnKey(c.value), c.notes.length])), [whole]);
+  // The first cards of each column: everything from here on is about those shown. A column cut before is the same object again, so that it is not drawn for nothing.
+  const entries = useEntries(tag, view, inPage);
+  const { most, kept } = entries;
+  const cuts = useRef({ most, kept, of: new WeakMap<Column, Column>() });
+  const columns = useMemo(() => {
+    if (cuts.current.most !== most || cuts.current.kept !== kept) cuts.current = { most, kept, of: new WeakMap() };
+    const { of } = cuts.current;
+    return whole.map((column) => {
+      if (column.notes.length <= most) return column;
+      const cut = of.get(column) ?? { ...column, notes: [...firstOf(column.notes, { most, kept }, (n) => n.path)] };
+      of.set(column, cut);
+      return cut;
+    });
+  }, [whole, most, kept]);
+  const notes = useMemo(() => columns.flatMap((c) => c.notes), [columns]);
+  useStay(entries, all, notes);
   const hiding = hidesEmpty(view);
   // All of them where none has a card: an empty board is a place to begin.
   const drawn = useMemo(() => {
@@ -121,7 +141,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
   }, [bare]);
   const rows = useMemo(() => drawn.map((c) => ({ id: `column ${columnKey(c.value)}`, items: c.notes.map((n) => n.path) })), [drawn]);
   const beside = useListPeek(useMemo(() => rows.flatMap((c) => c.items), [rows]));
-  const byPath = useMemo(() => new Map(notes.map((n) => [n.path, n])), [notes]);
+  const byPath = useMemo(() => new Map(all.map((n) => [n.path, n])), [all]);
   const openField = typing.open;
   const keys = useListKeys({
     rows,
@@ -144,19 +164,19 @@ export function Board(props: ViewProps & { def: PropDef }) {
     },
   });
 
-  const latest = useRef({ props, columns, drawn, notes, byPath, land: placing.land, move, order: placing.order });
+  const latest = useRef({ props, columns, drawn, all, byPath, entries, land: placing.land, move, order: placing.order });
   useLayoutEffect(() => {
-    latest.current = { props, columns, drawn, notes, byPath, land: placing.land, move, order: placing.order };
+    latest.current = { props, columns, drawn, all, byPath, entries, land: placing.land, move, order: placing.order };
   });
 
   /** The order of all pages once the cards stand at the spot, for the view or its source to keep; null when none is kept or nothing changes. */
   const orderAt = useCallback((paths: readonly string[], spot: Spot | null): NewOrder | null => {
-    const { props, notes, order } = latest.current;
+    const { props, all, order } = latest.current;
     const { tag, view, schema, pool, reorder } = props;
-    if (!spot || !canPlace(view, props, notes)) return null;
+    if (!spot || !canPlace(view, props, all)) return null;
     // Every page in its order now, filters aside, so that a hidden one keeps its place.
-    const all = reorder ? (pool ?? notes) : applyView(notesWith(useWorkspace.getState().notes, tag), { ...view, filter: [] }, schema);
-    const whole = order ? inOrder(all, order) : all;
+    const every = reorder ? (pool ?? all) : applyView(notesWith(useWorkspace.getState().notes, tag), { ...view, filter: [] }, schema);
+    const whole = order ? inOrder(every, order) : every;
     const next = placed(whole.map((n) => n.path), paths, spot);
     if (!next) return null;
     if (reorder) return { paths: next, ids: null };
@@ -166,12 +186,14 @@ export function Board(props: ViewProps & { def: PropDef }) {
 
   const drop = useCallback(
     (paths: readonly string[], to: string, spot: Spot | null, later = false) => {
-      const { props, columns, byPath, land } = latest.current;
+      const { props, columns, byPath, entries, land } = latest.current;
       const { key } = props.def;
       const target = valueIn(columns, to);
       if (!target || !takesCards(target.value, props.def)) return;
       const cards = paths.flatMap((path) => byPath.get(path) ?? []);
       const going = cards.filter((note) => columnKey(fromValue(note, key)) !== to);
+      // Let go under the last card shown, they stand after those a column shows.
+      if (entries.most !== Infinity) entries.hold(paths);
       land({ cards, moves: going, key, value: target.value, label: target.label, order: orderAt(paths, spot) }, later);
     },
     [orderAt],
@@ -263,15 +285,20 @@ export function Board(props: ViewProps & { def: PropDef }) {
   const { open, close, write, send, again, forget } = typing;
   const resting = useMemo<Typing>(() => ({ at: null, text: "", waiting: [], fresh: [], open, close, write, send, again, forget }), [open, close, write, send, again, forget]);
   const out = columns.length - drawn.length;
+  const count = countOf(drawn.map(({ value, notes }) => {
+    const total = totals.get(columnKey(value)) ?? 0;
+    return { total, left: total - notes.length };
+  }));
+  const board = useMemo(() => ({ get current() { return keys.el; } }), [keys]);
   return (
     <BoardContext.Provider value={shared}>
-      <div ref={root} className="kasten-kanban">
+      <div ref={root} className={`kasten-kanban${inPage ? " is-in-page" : ""}`}>
         {columns.length > 0 ? (
-          <RowList label={label ?? `Board of #${tag}`} keys={keys} still aria-describedby={hint} className="kasten-kanban-board" data-board="" data-keep-scroll={`board ${tag}`} onKeyDown={onKeyDown}>
+          <RowList label={label ?? `Board of #${tag}`} keys={keys} still aria-describedby={hint} className={`kasten-kanban-board${inPage ? " ui-across-box" : ""}`} data-board="" data-keep-scroll={`board ${tag}`} onKeyDown={onKeyDown}>
             {drawn.map((column) => {
               const key = columnKey(column.value);
               const busy = typing.at === key || typing.waiting.some((line) => line.head === key);
-              return <BoardColumn key={key} column={column} def={def} schema={schema} look={look} typing={busy ? typing : resting} menu={menu} onNew={openField} foot={footOf(foot, column)} />;
+              return <BoardColumn key={key} column={column} total={totals.get(key) ?? 0} def={def} schema={schema} look={look} typing={busy ? typing : resting} menu={menu} onNew={openField} foot={footOf(foot, column)} />;
             })}
             {out > 0 && (
               <button type="button" className="kasten-kanban-out" onClick={() => onChange(withHideEmpty(view, false))}>
@@ -283,10 +310,12 @@ export function Board(props: ViewProps & { def: PropDef }) {
         ) : (
           <p className="kasten-tag-empty">“{def.key}” has no options yet. Each one you add becomes a column.</p>
         )}
+        {inPage && columns.length > 0 && <AcrossBar of={board} />}
+        <EntriesFoot entries={entries} count={count} view={view} inPage={inPage} onChange={onChange} />
         <p id={hint} className="sr-only">
           Alt with ← or → moves the card to the column before or after, with ↑ or ↓ one place in its own.
         </p>
-        <Foot keys={keys} notes={notes} properties={properties} asked={asked} takeOut={takeOut} />
+        <Foot keys={keys} notes={notes} properties={properties} asked={asked} takeOut={takeOut} place={inPage ? "under" : "foot"} />
         {menuAt && <PageRowMenu at={menuAt} keys={keys} asked={asked} takeOut={takeOut} onClose={() => setMenuAt(null)} />}
       </div>
     </BoardContext.Provider>
@@ -294,8 +323,8 @@ export function Board(props: ViewProps & { def: PropDef }) {
 }
 
 /** The bar for picked cards. It follows the picks by itself, so that picking a card draws that card and the bar, not the board. */
-function Foot({ keys, notes, properties, asked, takeOut }: { keys: ListKeys; notes: readonly NoteMeta[]; properties?: readonly PropDef[]; asked: PageActions; takeOut?: ViewProps["takeOut"] }) {
+function Foot({ keys, notes, properties, asked, takeOut, place }: { keys: ListKeys; notes: readonly NoteMeta[]; properties?: readonly PropDef[]; asked: PageActions; takeOut?: ViewProps["takeOut"]; place: "foot" | "under" }) {
   const picked = useListState(keys, (s) => s.picked);
   const rows = useMemo(() => (picked.size === 0 ? [] : notes.filter((n) => picked.has(n.path))), [notes, picked]);
-  return <PagesBar keys={keys} rows={rows} total={notes.length} onPickAll={keys.pickAll} onClear={keys.clear} properties={properties} noun="card" asked={asked} takeOut={takeOut} />;
+  return <PagesBar keys={keys} rows={rows} total={notes.length} onPickAll={keys.pickAll} onClear={keys.clear} properties={properties} noun="card" asked={asked} takeOut={takeOut} place={place} />;
 }

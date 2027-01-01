@@ -50,7 +50,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
       data-open={open ? "" : undefined}
       data-done={isDoneIn(note.props) ? "" : undefined}
       draggable
-      style={{ "--name-top": `${cover || preview === "text" ? shape.top : 0}px` } as CSSProperties}
+      style={{ "--name-top": `${shape.top}px` } as CSSProperties}
       className="kasten-card"
       onPointerEnter={tipIfCut}
     >
@@ -60,7 +60,12 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
         </span>
       </span>
       <span role="gridcell" className="kasten-card-main">
-        {cover && <span aria-hidden="true" className="kasten-card-cover" style={{ height: shape.top, background: cover }} />}
+        {preview === "cover" && shape.top > 0 && (
+          // Beside cards with a picture, one without keeps the room, so that the names stand in one line.
+          <span aria-hidden="true" className="kasten-card-cover" style={{ height: shape.top, background: cover ?? undefined }}>
+            {!cover && <IconOrEmoji icon={iconOf(note)} />}
+          </span>
+        )}
         {preview === "text" && (
           <span className="kasten-card-text" style={{ height: shape.top }}>
             <span style={{ WebkitLineClamp: shape.lines }}>{startOf(note)}</span>

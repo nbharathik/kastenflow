@@ -59,24 +59,12 @@
   flex: none;
 }
 
-/* Inside a page a view is as tall as it needs to be, up to a screen's worth, and scrolls sideways on its own. */
+/* Inside a page a view is as tall as what it shows, and the page is what scrolls it. */
 .kasten-project-view.is-in-page {
   height: auto;
   max-width: none;
   padding: 0;
   container-type: inline-size;
-
-  & .kasten-tagdb-body {
-    height: auto;
-    max-height: min(560px, 70vh);
-    overflow: auto;
-    scrollbar-gutter: stable;
-  }
-
-  & .kasten-kanban {
-    height: auto;
-    min-height: 0;
-  }
 
   & .kasten-project-view-missing {
     padding: 24px 16px;

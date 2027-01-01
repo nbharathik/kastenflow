@@ -324,13 +324,13 @@
 
 .kasten-tp th,
 .kasten-tp td {
-  padding: 5px 8px;
-  border: 1px solid var(--notion-line);
+  padding: 5px 16px 5px 0;
+  border-bottom: 1px solid var(--notion-line-soft);
   text-align: left;
 }
 
 .kasten-tp th {
-  background: var(--notion-gray-bg);
+  color: var(--notion-text-2);
   font-weight: 500;
 }
 

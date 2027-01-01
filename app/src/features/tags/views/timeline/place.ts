@@ -2,28 +2,42 @@
 // timeline of thousands draws the bars on screen and a little beyond, the
 // rest are only known by their place. Pure functions, unit tested.
 
+import type { Count, Entries } from "../entries";
 import type { Item, Lane } from "./items";
 import type { Rows } from "./keys";
-import { DAY_WIDTH, boxOf, packRows, type Scale } from "./layout";
+import { boxOf, packRows, type Scale } from "./layout";
+import { nameWidth } from "./names";
 
 /** The scale's height (`--tl-head`), a row's height, and the room above and below a lane's rows. */
-const HEAD = 52;
-export const ROW_H = 30;
+export const HEAD = 52;
+export const ROW_H = 34;
 export const LANE_PAD = 6;
 
 /** Fewer bars than this are drawn whole: leaving some out would save nothing. */
 const WHOLE = 80;
 
-/** The room a marker's title takes beside it, estimated from its length. */
-const labelRoom = (title: string) => Math.min(180, title.length * 7) + 18;
+/** What stands around a name: its icon, and the room at both its sides. */
+const AROUND = 22 + 16;
+/** A bar this wide holds a longer name too, which then ends in "…". */
+const ENOUGH = 180;
+/** A name beside its bar is no wider than this (timeline-bars.css). */
+export const MOST_NAME = 260;
+/** The room kept after a short bar, or the name beside it, for the icon that opens the page beside. */
+const OPENS = 32;
+/** From this width on that icon stands in the bar. */
+const HOLDS = 140;
 
 export interface PlacedBar {
   item: Item;
   row: number;
-  /** The pixels it takes across the grid, a marker's title included. */
+  /** The pixels it takes across the grid, with a name that stands beside it. */
   left: number;
   right: number;
   centre: number;
+  /** Its name has room in it. */
+  inside: boolean;
+  /** So has the icon that opens the page beside. */
+  holds: boolean;
 }
 
 export interface PlacedLane {
@@ -31,21 +45,32 @@ export interface PlacedLane {
   /** Where its track starts in the grid, and how tall it is. */
   top: number;
   height: number;
+  /** The bars shown: those in the first rows, as many as the view asks for. */
   bars: PlacedBar[];
+  count: Count;
 }
 
-/** Every lane's bars in rows that do not overlap. */
-export function placeLanes(lanes: readonly Lane[], from: string, scale: Scale): PlacedLane[] {
+/** Every lane's bars in rows that do not overlap. Where a view shows only its first rows, `most` of them are kept in each lane, and the bars named in `kept` wherever they stand. */
+export function placeLanes(lanes: readonly Lane[], from: string, scale: Scale, { most, kept }: Pick<Entries, "most" | "kept"> = { most: Infinity, kept: [] }): PlacedLane[] {
   let top = HEAD;
   return lanes.map((lane) => {
-    const boxes = lane.items.map((item) => {
+    const all = lane.items.map((item) => {
       const { start, end } = item.dates!;
       const box = boxOf(start, end, from, scale);
+      const name = Math.min(nameWidth(item.title) + AROUND, MOST_NAME);
       const point = end === null || end < start;
-      return { id: item.id, item, left: box.left, right: box.left + (point ? DAY_WIDTH[scale] + labelRoom(item.title) : box.width), centre: box.left + box.width / 2 };
+      const inside = !point && box.width >= Math.min(name, ENOUGH);
+      const holds = inside && box.width >= HOLDS;
+      const right = box.left + box.width;
+      return { id: item.id, item, left: box.left, right: inside ? (holds ? right : right + OPENS) : right + name + OPENS, centre: box.left + box.width / 2, inside, holds };
     });
-    const { rows, count } = packRows(boxes);
-    const placed = { lane, top, height: count * ROW_H + LANE_PAD * 2, bars: boxes.map(({ id, ...box }) => ({ ...box, row: rows.get(id)! })) };
+    let bars = all;
+    let { rows, count } = packRows(all);
+    if (count > most) {
+      bars = all.filter(({ id }) => rows.get(id)! < most || kept.includes(id));
+      ({ rows, count } = packRows(bars));
+    }
+    const placed = { lane, top, height: count * ROW_H + LANE_PAD * 2, bars: bars.map(({ id, ...bar }) => ({ ...bar, row: rows.get(id)! })), count: { total: all.length, left: all.length - bars.length } };
     top += placed.height;
     return placed;
   });

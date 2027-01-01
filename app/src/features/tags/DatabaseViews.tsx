@@ -9,6 +9,7 @@ import { AddExistingPages } from "./AddExistingPages";
 import { withoutFilters } from "./bar/fields";
 import { FilteredEmpty } from "./bar/FilteredEmpty";
 import type { Views } from "./bar/use-views";
+import type { DropSpot } from "./drop-place";
 import { FormulaProblems, useFormulaRows } from "./formula/use-formula-rows";
 import { applyView, findInView } from "./model";
 import { askToRename } from "./rename/request";
@@ -21,6 +22,7 @@ import { ViewBar } from "./ViewBar";
 import { ViewBody } from "./ViewBody";
 import { ViewTabs } from "./ViewTabs";
 import { openBeside } from "./views/beside";
+import { KeptContext, useKept } from "./views/entries";
 import { canPlace } from "./views/kanban/place";
 import { useViewNow } from "./use-view-now";
 import { useNewPage } from "./views/new-page";
@@ -53,6 +55,11 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
   const [editing, setEditing] = useState(false);
   // Pages dropped on the body, or picked with "Add existing pages", gain the tag.
   const membership = useTagMembership(tag, view, schema, folder);
+  const kept = useKept(view.name, view, inPage);
+  const takeIn = (paths: string[], spot?: DropSpot) => {
+    kept.keep(paths);
+    membership.add(paths, spot);
+  };
   const listed = useMemo(() => withRevealed(shown, tagged, membership.revealed), [shown, tagged, membership.revealed]);
   const sub = useSubItems(tag, view, schema, tagged, listed, titles);
 
@@ -66,6 +73,7 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
     making.current = false;
     if (!made) return;
     membership.made(made.path);
+    kept.keep([made.path]);
     openBeside(made.path);
   };
 
@@ -102,7 +110,7 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
         onRenameTag={inPage ? undefined : () => askToRename(tag)}
       />
       {nothing && keepsShape(view) && <FilteredEmpty line searched={searched} onClear={clear} />}
-      <TagDropZone tag={tag} place={homeless ? undefined : place} onDrop={membership.add} className={inPage ? "" : "kasten-tagdb-body"}>
+      <TagDropZone tag={tag} place={homeless ? undefined : place} onDrop={takeIn} className={inPage ? "" : "kasten-tagdb-body"}>
         {homeless ? (
           <p className="kasten-tag-empty">This view lists the notes filed in one project. In a project&rsquo;s page, type /database and pick it from the list.</p>
         ) : (
@@ -113,7 +121,9 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
               <FormulaProblems value={calculated.problems}>
                 <ParentTitlesProvider value={sub.chips}>
                   <MadeContext.Provider value={membership.made}>
-                    <ViewBody tag={tag} schema={schema} view={view} notes={sub.notes} pool={sub.pool} searched={nothing && typed.trim() !== ""} onChange={change} />
+                    <KeptContext.Provider value={kept}>
+                      <ViewBody tag={tag} schema={schema} view={view} notes={sub.notes} pool={sub.pool} searched={nothing && typed.trim() !== ""} onChange={change} inPage={inPage} />
+                    </KeptContext.Provider>
                   </MadeContext.Provider>
                 </ParentTitlesProvider>
               </FormulaProblems>
@@ -121,7 +131,7 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
           </>
         )}
       </TagDropZone>
-      {membership.picking && <AddExistingPages tag={tag} onAdd={(paths) => membership.add(paths)} onClose={() => membership.setPicking(false)} />}
+      {membership.picking && <AddExistingPages tag={tag} onAdd={(paths) => takeIn(paths)} onClose={() => membership.setPicking(false)} />}
       {editing && <SchemaEditor tag={tag} schema={schema} onClose={() => setEditing(false)} />}
     </>
   );

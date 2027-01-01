@@ -27,6 +27,7 @@ import { ViewBody } from "../../tags/TagDatabase";
 import { useTags } from "../../tags/store";
 import { MadeContext, RevealedLine, withRevealed } from "../../tags/use-membership";
 import { ViewBar } from "../../tags/ViewBar";
+import { KeptContext, useKept } from "../../tags/views/entries";
 import { fillOf } from "../../tags/views/table/prefill";
 import type { ColumnFoot } from "../../tags/views/types";
 import { schemaOf } from "../../panel/properties/schemas";
@@ -89,6 +90,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
     },
     [view, folder, schema],
   );
+  const kept = useKept(`${of} ${view.name}`, view, inPage);
   const home = useMemo(() => ({ project: folder, parent: null }), [folder]);
   const add = useMemo(
     () => (of === "tasks" ? (title: string, props?: Record<string, unknown>) => addNote(TASK_TAG, title, propsFor(view, props ?? fillOf(view, task)), { project: folder }).then((note) => note?.meta ?? null) : (title: string, props?: Record<string, unknown>) => makeProjectPage(folder, title, view, props)),
@@ -164,6 +166,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
             <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={() => reveal([])} />
             <FormulaProblems value={rows.problems}>
               <MadeContext.Provider value={made}>
+              <KeptContext.Provider value={kept}>
               {view.type === "calendar" && of === "pages" ? (
                 <PagesCalendar key={view.name} folder={folder} view={view} schema={pages} notes={listed} add={add} />
               ) : (
@@ -176,6 +179,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 onChange={onChange}
                 project={folder}
                 bare={inPage}
+                inPage={inPage}
                 add={add}
                 reorder={reorder}
                 pool={pool}
@@ -183,6 +187,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 label={`${view.name} in ${titleOf(project)}`}
               />
               )}
+              </KeptContext.Provider>
               </MadeContext.Provider>
             </FormulaProblems>
             {view.type === "timeline" && of === "tasks" && <TimelineFoot project={project} view={view} schema={schema} />}

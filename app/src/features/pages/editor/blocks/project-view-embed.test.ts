@@ -62,7 +62,7 @@ describe("a project's view in a page", () => {
   it("opens in its project from its button, and lets go of the view when it is deleted", async () => {
     const { links, unmount } = provider();
     await open("![[Trip#view:Board]]\n\nWords\n", links);
-    const button = embeds()[0]!.querySelector(".kasten-board-embed-open")!;
+    const button = embeds()[0]!.querySelector(".kasten-live-name")!;
     button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     expect(links.openProjectView).toHaveBeenCalledWith("Trip", "Board", "here");
     const view = crepe!.editor.ctx.get(editorViewCtx);

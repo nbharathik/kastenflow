@@ -72,20 +72,20 @@ interface RowProps {
 function TableRow({ note, keys, columns, defs }: RowProps & { columns: readonly string[]; defs: ReadonlyMap<string, PropDef> }) {
   const { row, picked, open } = useResultRow(keys, note.path);
   return (
-    <tr {...row} className={`ui-own-row cursor-default select-none border-t border-line ${open ? "bg-hover" : "hover:bg-hover/60"}`}>
-      <td role="gridcell" data-pick="" className="px-2 py-1.5">
+    <tr {...row} className={`ui-own-row cursor-default select-none ${open ? "bg-selected" : picked ? "bg-soft" : ""}`}>
+      <td role="gridcell" data-pick="" className="pl-2 pr-0">
         <PickMark picked={picked} title={titleOf(note)} />
       </td>
       {columns.map((key) =>
         key === "title" ? (
-          <td key={key} role="gridcell" className="w-1/2 max-w-0 px-2 py-1.5">
-            <span className="flex min-w-0 items-center gap-2 font-medium">
+          <td key={key} role="gridcell" className="w-1/2 max-w-0">
+            <span className="flex min-w-0 items-center gap-2 text-14 font-medium">
               <IconOrEmoji icon={iconOf(note)} />
               <span className="truncate">{titleOf(note)}</span>
             </span>
           </td>
         ) : (
-          <td key={key} role="gridcell" className="max-w-[18rem] truncate px-2 py-1.5 text-muted">
+          <td key={key} role="gridcell" className="max-w-[18rem] truncate text-muted">
             {cell(note, key, defs)}
           </td>
         ),
@@ -98,14 +98,14 @@ export function ResultTable({ notes, columns, defs, keys }: RowsProps) {
   const shown = columns.length > 0 ? columns : DEFAULT_COLUMNS;
   return (
     <RowList label={FOUND} keys={keys} still>
-      <table className="w-full border-collapse text-14" role="presentation">
+      <table className="ui-table" role="presentation">
         <thead role="rowgroup">
-          <tr role="row" className="text-left text-12 text-muted">
-            <th role="columnheader" className="w-8 px-2 py-1.5 font-medium">
+          <tr role="row">
+            <th role="columnheader" className="w-9">
               <span className="sr-only">Pick</span>
             </th>
             {shown.map((key) => (
-              <th key={key} role="columnheader" className="px-2 py-1.5 font-medium">
+              <th key={key} role="columnheader">
                 {label(key)}
               </th>
             ))}

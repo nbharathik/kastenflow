@@ -5,6 +5,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./ui/ui.css";
+@import "./ui/table.css";
 @import "./ui/seen.css";
 @import "./motion.css";
 @import "./easy-read.css";

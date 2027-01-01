@@ -20,8 +20,25 @@
   height: 34px;
 }
 
+/* "New", and beside it in the same button the other ways. */
 .kasten-bar-new {
+  display: inline-flex;
+  flex: none;
   margin-left: var(--space-1);
+
+  & > .ui-btn:not(:last-child) {
+    padding-right: var(--space-2);
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  & > :not(:first-child) > .ui-btn {
+    width: 24px;
+    padding: 0;
+    border-left: 1px solid color-mix(in srgb, var(--color-on-accent) 28%, var(--color-accent));
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
 }
 
 .kasten-bar-search {
@@ -41,7 +58,7 @@
 /* The views. In a narrow pane they scroll sideways, and the buttons stay. */
 .kasten-bar-tabs {
   display: flex;
-  min-width: 72px;
+  min-width: 120px;
   flex: 0 1 auto;
   align-items: center;
   gap: 2px;
@@ -57,6 +74,17 @@
   overflow-x: auto;
   scrollbar-width: none;
 
+  /* A soft edge where more views are out of sight. */
+  &:is(.is-clipped-start, .is-clipped-end) {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start, 0px), black calc(100% - var(--fade-end, 0px)), transparent);
+  }
+  &.is-clipped-start {
+    --fade-start: 24px;
+  }
+  &.is-clipped-end {
+    --fade-end: 24px;
+  }
+
   &[data-reordering] {
     cursor: grabbing;
   }
@@ -67,7 +95,7 @@
   height: var(--control);
   flex: none;
   align-items: center;
-  border-radius: var(--radius-md);
+  border-radius: 999px;
   color: var(--color-muted);
 
   &:hover {
@@ -92,7 +120,7 @@
     height: 100%;
     align-items: center;
     gap: 6px;
-    padding: 0 var(--space-2);
+    padding: 0 10px;
     border-radius: inherit;
     font-weight: 500;
   }
@@ -102,10 +130,10 @@
   display: inline-grid;
   width: 22px;
   height: 22px;
-  margin-right: 3px;
-  margin-left: -4px;
+  margin-right: 4px;
+  margin-left: -6px;
   place-items: center;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   color: var(--color-muted);
 
   &:hover,

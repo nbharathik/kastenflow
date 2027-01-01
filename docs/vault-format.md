@@ -345,6 +345,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `density` | table | `compact` or `comfortable`. |
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
+| `limit`, `page_limit` | all but calendar and chart | How many entries are shown before **Show more**: a whole number, or `all`. `limit` is for the view on its own (`all` when absent), `page_limit` for the view put in a page (`15` when absent). It counts in each group or column, and in a timeline the rows of each lane. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
 | `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
 | `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |

@@ -1,7 +1,9 @@
 // Where the open button goes on its thing, so that it never lies on words: in
 // a link in text, in the place of its icon; on a row, and on a link that has a
 // line to itself, in the free place furthest to the right, since the icon there
-// is the box to pick it; on a card, at the end of its title's line. A name
+// is the box to pick it; on a card, at the end of its title's line; after what
+// is too short for it and says so (`data-open-after`), such as a timeline's bar
+// of a few days, which keeps the place free. A name
 // that fills the line is cut a little earlier while the button is there. Where
 // there is no place there is no button: the right-click menu has every way to
 // open it. Only the thing it is for is measured.
@@ -18,6 +20,8 @@ const GAP = 4;
 const CARD = 80;
 /** Narrower than this is a chip, which has no place for it. */
 const CHIP = 140;
+/** What keeps a place for the button behind it. */
+const AFTER = "[data-open-after]";
 /** What stays to be read of a name that makes room. */
 const NAME = 72;
 /** The letters of a line end a little inside its box, so a box may lie this far over it. */
@@ -97,6 +101,11 @@ export function spotFor(el: HTMLElement): Spot | null {
     const box = icon?.getBoundingClientRect();
     if (!icon || !box || box.width === 0 || !inside(box, view)) return null;
     return { left: Math.round((box.left + box.right - SMALL) / 2), top: Math.round((box.top + box.bottom - SMALL) / 2), size: SMALL, icon };
+  }
+  const after = (el.matches(AFTER) ? el : el.querySelector(AFTER))?.getBoundingClientRect();
+  if (after) {
+    const spot = { left: Math.round(after.right + GAP), top: Math.round((after.top + after.bottom - SIZE) / 2), size: SIZE };
+    return inside({ ...spot, right: spot.left + SIZE, bottom: spot.top + SIZE }, view) ? spot : null;
   }
   const box = el.getBoundingClientRect();
   if (box.width < CHIP || box.height < SIZE) return null;
