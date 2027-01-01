@@ -10,15 +10,15 @@ import { useListState } from "../../ui/useListKeys";
 import { kindLabel, type Row, type Sort, type SortKey } from "./filters";
 import { GroupBox } from "./GroupBox";
 import { GroupHeading } from "./GroupHeading";
-import { shownRows, type Group } from "./groups";
+import { shownRows, type Group, type GroupBy } from "./groups";
 import { AgentStar, Glyph, Marked, TagChips, fullDate } from "./parts";
 import { KindTile } from "./kind-tile";
 
 export interface CardTableProps {
   /** The rows as drawn, in groups (one group with no heading when not grouped). */
   groups: readonly Group[];
-  /** Whether the groups have headings, which fold them. */
-  grouped: boolean;
+  /** What the rows are grouped by: the groups have headings then, which fold them. */
+  by: GroupBy;
   selected: ReadonlySet<string>;
   stats: ReadonlyMap<string, NoteStats> | null;
   tagColors: Record<string, string>;
@@ -32,36 +32,48 @@ export interface CardTableProps {
   onCheckAll(): void;
 }
 
-// A narrow table keeps room for titles: the least needed columns go first.
-const WIDE = "hidden @5xl:table-cell";
-const MEDIUM = "hidden @4xl:table-cell";
+// A title always has the most room: it takes what the other columns leave, and they come as the table gets wider, the most needed first.
+const ROOM = {
+  title: "",
+  updated: "",
+  place: "hidden @xl:table-cell",
+  backlinks: "hidden @2xl:table-cell",
+  tags: "hidden @3xl:table-cell",
+  boards: "hidden @4xl:table-cell",
+  type: "hidden @5xl:table-cell",
+  created: "hidden @5xl:table-cell",
+} satisfies Partial<Record<SortKey, string>>;
 
-const COLUMNS: { key: SortKey; label: string; width: string; right?: boolean }[] = [
+const COLUMNS: { key: keyof typeof ROOM; label: string; width: string; right?: boolean }[] = [
   { key: "title", label: "Title", width: "" },
-  { key: "type", label: "Type", width: `w-[80px] ${WIDE}` },
+  { key: "type", label: "Type", width: "w-[80px]" },
   { key: "place", label: "Project", width: "w-[124px]" },
   { key: "tags", label: "Tags", width: "w-[160px]" },
-  { key: "created", label: "Created", width: `w-[104px] ${WIDE}` },
+  { key: "created", label: "Created", width: "w-[104px]" },
   { key: "updated", label: "Updated", width: "w-[104px]" },
-  { key: "boards", label: "Boards", width: `w-[68px] ${MEDIUM}`, right: true },
+  { key: "boards", label: "Boards", width: "w-[68px]", right: true },
   { key: "backlinks", label: "Backlinks", width: "w-[84px]", right: true },
 ];
+/** What the headings of the groups say already is no column as well. */
+const SAID: Partial<Record<GroupBy, keyof typeof ROOM>> = { project: "place", type: "type" };
 
 /** Every note as a row, under foldable headings when grouped: click a header
  * to sort, tick rows to act on them together. It stands in a RowList, which has
  * the keys and the clicks and is the grid that these are the rows of. */
-export function CardTable({ groups, grouped, selected, stats, tagColors, marked, words, sort, onSort, onCheckAll }: CardTableProps) {
+export function CardTable({ groups, by, selected, stats, tagColors, marked, words, sort, onSort, onCheckAll }: CardTableProps) {
   const rows = useMemo(() => shownRows(groups), [groups]);
   const all = rows.length > 0 && rows.every((r) => selected.has(r.path));
   const some = !all && rows.some((r) => selected.has(r.path));
   const header = useRef<HTMLInputElement>(null);
+  const said = SAID[by];
+  const columns = COLUMNS.filter((column) => column.key !== said);
   useEffect(() => {
     if (header.current) header.current.indeterminate = some;
   }, [some]);
 
   return (
     <div className="@container overflow-x-auto rounded-xl border border-line bg-raised shadow-card">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-13" role="presentation">
+      <table className="w-full table-fixed border-collapse text-13" role="presentation">
         <thead role="rowgroup">
           <tr role="row" className="border-b border-line bg-panel/70 text-left text-12 text-muted">
             <th role="columnheader" className="w-11 py-2 pl-4 pr-2 font-medium">
@@ -74,14 +86,14 @@ export function CardTable({ groups, grouped, selected, stats, tagColors, marked,
                 className="size-3.5 cursor-pointer accent-accent"
               />
             </th>
-            {COLUMNS.map((column) => {
+            {columns.map((column) => {
               const active = sort.key === column.key;
               return (
                 <th
                   key={column.key}
                   role="columnheader"
                   aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-                  className={`${column.width} py-1.5 pr-3 font-medium ${column.right ? "text-right" : ""}`}
+                  className={`${column.width} ${ROOM[column.key]} py-1.5 pr-3 font-medium ${column.right ? "text-right" : ""}`}
                 >
                   <button
                     type="button"
@@ -98,15 +110,19 @@ export function CardTable({ groups, grouped, selected, stats, tagColors, marked,
         </thead>
         {groups.map((group) => (
           <GroupBox as="tbody" key={group.key} open={!group.folded} label={group.label || undefined}>
-            {grouped && (
-              <tr role="presentation">
-                <th role="presentation" colSpan={COLUMNS.length + 1} className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
+            {by !== "none" && (
+              <tr role="presentation" className="border-b border-line/70 bg-panel/40">
+                <th role="presentation" colSpan={2} className="whitespace-nowrap px-2 py-1 text-left font-normal">
                   <GroupHeading group={group} tagColors={tagColors} />
                 </th>
+                {/* One cell for each column that shows: a cell over more columns than there are would take the titles' room. */}
+                {columns.slice(1).map((column) => (
+                  <td key={column.key} role="presentation" className={ROOM[column.key]} />
+                ))}
               </tr>
             )}
             {group.rows.map((row) => (
-              <TableRow key={row.path} row={row} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} />
+              <TableRow key={row.path} row={row} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} said={said} />
             ))}
           </GroupBox>
         ))}
@@ -121,9 +137,11 @@ interface RowProps {
   tagColors: Record<string, string>;
   marked: boolean;
   words: readonly string[];
+  /** The column that is left out, as the group's heading says it. */
+  said: keyof typeof ROOM | undefined;
 }
 
-const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }: RowProps) {
+const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words, said }: RowProps) {
   const keys = useRowList()!.keys;
   const { current, picked } = useRowState(row.path);
   const open = useListState(keys, (s) => s.peek === row.path);
@@ -164,21 +182,23 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }
           </span>
         </span>
       </td>
-      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>
-      <td role="gridcell" className="truncate py-2 pr-3 text-muted" title={row.placeLabel}>
-        {row.placeLabel}
-      </td>
-      <td role="gridcell" className="py-2 pr-3">
+      {said !== "type" && <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.type}`}>{kindLabel(row.note.kind)}</td>}
+      {said !== "place" && (
+        <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.place}`} title={row.placeLabel}>
+          {row.placeLabel}
+        </td>
+      )}
+      <td role="gridcell" className={`py-2 pr-3 ${ROOM.tags}`}>
         <TagChips tags={row.note.tags} colors={tagColors} max={2} small />
       </td>
-      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${WIDE}`} title={row.created === null ? undefined : fullDate(row.created)}>
+      <td role="gridcell" className={`truncate py-2 pr-3 text-muted ${ROOM.created}`} title={row.created === null ? undefined : fullDate(row.created)}>
         {row.created === null ? "—" : relativeTime(row.created)}
       </td>
       <td role="gridcell" className="truncate py-2 pr-3 text-muted" title={fullDate(row.updated)}>
         {relativeTime(row.updated)}
       </td>
-      <Count value={stats?.boards} className={MEDIUM} />
-      <Count value={stats?.backlinks} />
+      <Count value={stats?.boards} className={ROOM.boards} />
+      <Count value={stats?.backlinks} className={ROOM.backlinks} />
     </tr>
   );
 });

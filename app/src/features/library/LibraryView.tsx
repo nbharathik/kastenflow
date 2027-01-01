@@ -290,7 +290,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             ) : (
               <CardTable
                 groups={drawn}
-                grouped={group !== "none"}
+                by={group}
                 selected={chosenPaths}
                 stats={stats}
                 tagColors={tagColors}
