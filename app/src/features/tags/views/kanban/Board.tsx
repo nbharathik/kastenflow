@@ -22,7 +22,6 @@ import { applyView, columnsOf, filterView, notesWith, type Column } from "../../
 import { strays } from "../../save-value";
 import { withRevealed } from "../../use-membership";
 import { useListPeek } from "../../../peek/order";
-import { openBeside } from "../beside";
 import { countOf, firstOf, useEntries, useStay } from "../entries";
 import { EntriesFoot } from "../EntriesFoot";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
@@ -270,10 +269,6 @@ export function Board(props: ViewProps & { def: PropDef }) {
 
   const api = useMemo<RowApi>(
     () => ({
-      beside(path) {
-        keys.goTo(path);
-        openBeside(path);
-      },
       menu: (path, at) => keys.options.onMenu?.(path, at),
     }),
     [keys],

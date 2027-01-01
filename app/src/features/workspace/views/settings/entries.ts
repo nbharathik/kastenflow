@@ -82,7 +82,7 @@ export const ENTRIES: SettingEntry[] = [
       ["peek", "Pages in views", "A page picked in the calendar, a table, a board of cards or Tasks.", "open peek center side full page beside list"],
       ["sidebar", "Pages in the sidebar", "Where a click on a page in the sidebar opens it.", "open peek center side full page same tab right new tab"],
       ["project", "Project overview", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "open project home dashboard panel tab side peek full size status progress"],
-      ["openButton", "Open button on pages", "A small button to open beside, on pages and links under the pointer.", "hover peek side point show hide"],
+      ["openButton", "Open button on pages", "A small button to open beside, in the place of the icon of a page or a link under the pointer.", "hover peek side point show hide"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "side split replace add tab"],
       ["newTabs", "Pages open in new tabs", "What you click opens in its own tab, so the page you are on stays open, Home included.", "open click tabs"],
       ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],

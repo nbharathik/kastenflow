@@ -22,10 +22,6 @@ const AROUND = 22 + 16;
 const ENOUGH = 180;
 /** A name beside its bar is no wider than this (timeline-bars.css). */
 export const MOST_NAME = 260;
-/** The room kept after a short bar, or the name beside it, for the icon that opens the page beside. */
-const OPENS = 32;
-/** From this width on that icon stands in the bar. */
-const HOLDS = 140;
 
 export interface PlacedBar {
   item: Item;
@@ -36,8 +32,6 @@ export interface PlacedBar {
   centre: number;
   /** Its name has room in it. */
   inside: boolean;
-  /** So has the icon that opens the page beside. */
-  holds: boolean;
 }
 
 export interface PlacedLane {
@@ -60,9 +54,8 @@ export function placeLanes(lanes: readonly Lane[], from: string, scale: Scale, {
       const name = Math.min(nameWidth(item.title) + AROUND, MOST_NAME);
       const point = end === null || end < start;
       const inside = !point && box.width >= Math.min(name, ENOUGH);
-      const holds = inside && box.width >= HOLDS;
       const right = box.left + box.width;
-      return { id: item.id, item, left: box.left, right: inside ? (holds ? right : right + OPENS) : right + name + OPENS, centre: box.left + box.width / 2, inside, holds };
+      return { id: item.id, item, left: box.left, right: inside ? right : right + name, centre: box.left + box.width / 2, inside };
     });
     let bars = all;
     let { rows, count } = packRows(all);

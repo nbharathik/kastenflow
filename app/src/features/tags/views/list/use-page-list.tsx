@@ -12,7 +12,6 @@ import { usePageActions, type PageActions } from "../../../pick/use-page-actions
 import { titleOf } from "../../../workspace/names";
 import { usePlaceState } from "../../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../../workspace/store";
-import { openBeside } from "../beside";
 import { countOf, firstOf, useEntries, useStay, type Count, type Entries } from "../entries";
 import { shownDefs, type ShownDef } from "../shown";
 import type { GroupSpec } from "../table/group";
@@ -22,9 +21,8 @@ import { PageRowMenu, type RowMenuAt } from "./PageRowMenu";
 import { useArrange } from "./use-arrange";
 import { useTyping, withFreshLast, type Typing } from "./use-typing";
 
-/** What a row's own buttons ask of the list: one object for all rows, so they stay memoised. */
+/** What a row's own button asks of the list: one object for all rows, so they stay memoised. */
 export interface RowApi {
-  beside(path: string): void;
   menu(path: string, at: { x: number; y: number }): void;
 }
 
@@ -156,10 +154,6 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
   });
   const api = useMemo<RowApi>(
     () => ({
-      beside(path) {
-        keys.goTo(path);
-        openBeside(path);
-      },
       menu(path, at) {
         // A picked row's menu is for all that are picked.
         const { picked } = keys.state;

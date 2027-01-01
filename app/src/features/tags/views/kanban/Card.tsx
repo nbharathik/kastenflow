@@ -15,7 +15,7 @@ import { useListState } from "../../../../ui/useListKeys";
 import { iconOf, startOf, titleOf } from "../../../workspace/names";
 import { ParentChip } from "../../sub-items";
 import { useCover } from "../cover";
-import { PageActionsButtons } from "../list/PageRow";
+import { PageMore } from "../list/PageRow";
 import type { CardPreview, ShownDef } from "../shown";
 import { hasValue, ValueText } from "../value-text";
 import { useBoard } from "./context";
@@ -63,11 +63,9 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
         {cover && <span aria-hidden="true" className="kasten-kanban-cover" style={{ background: cover }} />}
         <span role="gridcell" className="kasten-kanban-body">
           <span className="kasten-kanban-title">
-            {note.icon && (
-              <span className="kasten-kanban-icon" aria-hidden="true">
-                <IconOrEmoji icon={iconOf(note)} />
-              </span>
-            )}
+            <span className="kasten-kanban-icon" aria-hidden="true">
+              <IconOrEmoji icon={iconOf(note)} />
+            </span>
             <span className="kasten-kanban-name ui-card-name" data-cuts="">
               {title}
             </span>
@@ -85,7 +83,7 @@ export const Card = memo(function Card({ note, look: { defs, preview, colorBy, t
           )}
         </span>
         <span role="gridcell" className="ui-card-more kasten-kanban-card-more">
-          <PageActionsButtons path={path} title={title} api={api} />
+          <PageMore path={path} title={title} api={api} />
         </span>
         <span role="gridcell" className="kasten-kanban-pick" data-pick="">
           <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">

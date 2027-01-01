@@ -17,23 +17,20 @@ import type { RowApi } from "./use-page-list";
 
 const isDay = ({ def }: ShownDef) => def === null || def.type === "date";
 
-/** The row's own buttons, the same on a card. */
-export function PageActionsButtons({ path, title, api }: { path: string; title: string; api: RowApi }) {
+/** The row's own button, the same on a card. */
+export function PageMore({ path, title, api }: { path: string; title: string; api: RowApi }) {
   return (
-    <>
-      <IconButton icon="peek-side" size="sm" label={`Open ${title} beside`} title="Open beside" data-beside="" onClick={() => api.beside(path)} />
-      <IconButton
-        icon="more"
-        size="sm"
-        label={`More for ${title}`}
-        title="More"
-        aria-haspopup="menu"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          api.menu(path, { x: box.left, y: box.bottom + 4 });
-        }}
-      />
-    </>
+    <IconButton
+      icon="more"
+      size="sm"
+      label={`More for ${title}`}
+      title="More"
+      aria-haspopup="menu"
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect();
+        api.menu(path, { x: box.left, y: box.bottom + 4 });
+      }}
+    />
   );
 }
 
@@ -59,7 +56,7 @@ export const PageRow = memo(function PageRow({ note, defs, api }: { note: NoteMe
       facts={facts}
       done={isDoneIn(note.props)}
       draggable
-      actions={<PageActionsButtons path={note.path} title={title} api={api} />}
+      actions={<PageMore path={note.path} title={title} api={api} />}
     />
   );
 });

@@ -123,7 +123,8 @@ can read through many pages without leaving it.
 ![A table of papers on the left and, beside it, one of the papers open in the side peek with its title and text](screenshots/side-peek.webp)
 
 - **Open one:** move to a row with the arrow keys and press **Space** (in a list of to-dos, where
-  Space ticks, press **→**). Or rest the mouse on a page or a link and press the small button that shows.
+  Space ticks, press **→**). Or rest the mouse on a page or a link: its icon, at the left of the
+  name, becomes a small button that opens it beside.
 - **Go on to another:** press another row, or use **↑** and **↓**. While you are in the page
   itself, **Ctrl+Shift+J** is the next page of the list and **Ctrl+Shift+K** the one before.
 - **Follow a link** in it, and that page shows in the peek too. **Back** goes through the pages

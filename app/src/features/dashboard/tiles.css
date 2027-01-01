@@ -161,6 +161,12 @@
   color: var(--color-ink);
   font-size: var(--text-13);
   font-weight: 500;
+
+  & > svg {
+    display: inline;
+    margin-right: 5px;
+    vertical-align: -2px;
+  }
 }
 .kasten-mini-detail {
   color: var(--color-muted);

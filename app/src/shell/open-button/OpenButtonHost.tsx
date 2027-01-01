@@ -4,8 +4,11 @@
 // lists the other ways.
 //
 // It listens once, on the document, and draws one thing, so a list of
-// thousands costs nothing. It stands where nothing else does (spot.ts), and
-// goes at once when the view scrolls, a key is typed or a drag starts.
+// thousands costs nothing. It takes the place of the icon at the left of the
+// name (spot.ts), and goes at once when the view scrolls, a key is typed or a
+// drag starts. The pointer goes through it to its thing, which so keeps the
+// look it has under the pointer: a press on the button is taken here, before
+// the thing hears of it.
 
 import "./open-button.css";
 
@@ -18,6 +21,7 @@ import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { REST_MS } from "../../lib/motion";
 import { Icon } from "../../ui/Icon";
+import { ROW_OPENED } from "../../ui/useListKeys";
 import { FloatingMenu } from "../FloatingMenu";
 import { waysToOpen } from "../open-menu/items";
 import { isDeckTarget, openAs } from "../open-menu/target";
@@ -37,23 +41,9 @@ const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
 /** The menu's own box, which is drawn elsewhere on the page. */
 const inMenu = (target: EventTarget | null) => target instanceof Element && target.closest(".kasten-popup") !== null;
 const moved = (a: DOMRect, b: DOMRect) => a.left !== b.left || a.top !== b.top || a.right !== b.right || a.bottom !== b.bottom;
-/** Lower than this is a row, which keeps its look with the pointer on the button. */
-const ROW = 80;
 
-/** Makes the button's place: the name ends earlier, or the link's icon goes. */
-function makePlace({ room, icon }: Spot): void {
-  if (icon) icon.dataset.openHere = "";
-  if (!room) return;
-  room.el.dataset.openRoom = "";
-  room.el.style.setProperty("--open-room", `${room.width}px`);
-}
-function leavePlace({ el, room, icon }: Shown): void {
-  delete el.dataset.openOver;
-  delete icon?.dataset.openHere;
-  if (!room) return;
-  delete room.el.dataset.openRoom;
-  room.el.style.removeProperty("--open-room");
-}
+/** Opens the thing as a press on the button does: beside, and what has no peek to the right. */
+const openIt = (path: string) => openAs(path, isDeckTarget(path) ? "right" : "peek-side");
 
 interface Actions {
   menu(): void;
@@ -81,11 +71,16 @@ export default function OpenButtonHost() {
     let passing = false;
     /** Put away with Escape, until the focus moves on. */
     let dismissed: Element | null = null;
+    /** The press that goes on is the button's: what it will do. */
+    let pressed: "open" | "shut" | null = null;
     /** Where the focus was before the menu took it. */
     let before: Element | null = null;
     let frame = 0;
 
     const inHost = (target: EventTarget | null) => target instanceof Node && host.current?.contains(target) === true;
+    /** The pointer is on the button. */
+    const onIt = ({ clientX: x, clientY: y }: MouseEvent) => now !== null && x >= now.left && x < now.left + now.size && y >= now.top && y < now.top + now.size;
+    const lightUp = (on: boolean) => host.current?.toggleAttribute("data-over", on);
     const forget = () => {
       clearTimeout(timer);
       waiting = null;
@@ -115,7 +110,7 @@ export default function OpenButtonHost() {
       if (!now) return;
       // The focus does not go with the button.
       if (inHost(document.activeElement)) quietly(now.focus ?? before);
-      leavePlace(now);
+      delete now.icon.dataset.openHere;
       now = null;
       watch.disconnect();
       cancelAnimationFrame(frame);
@@ -126,10 +121,10 @@ export default function OpenButtonHost() {
     const show = (thing: Thing, focus: HTMLElement | null) => {
       forget();
       stay();
-      if (now) leavePlace(now);
+      if (now) delete now.icon.dataset.openHere;
       const spot = thing.el.isConnected ? spotFor(thing.el) : null;
       if (!spot) return hide();
-      makePlace(spot);
+      spot.icon.dataset.openHere = "";
       now = { ...thing, ...spot, focus, box: thing.el.getBoundingClientRect() };
       setShown(now);
       watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-opens", "data-link-path", "data-row"] });
@@ -156,9 +151,7 @@ export default function OpenButtonHost() {
     const onOver = (event: PointerEvent) => {
       if (listing) return;
       if (event.pointerType === "touch") return hide();
-      const within = inHost(event.target);
-      if (now) now.el.toggleAttribute("data-open-over", within && now.box.height <= ROW);
-      if (within) {
+      if (onIt(event)) {
         stay();
         return forget();
       }
@@ -173,6 +166,7 @@ export default function OpenButtonHost() {
       timer = setTimeout(() => show(thing, null), REST_MS);
     };
     const onMove = (event: PointerEvent) => {
+      if (now) lightUp(onIt(event));
       if (!asleep || event.buttons !== 0 || (event.movementX === 0 && event.movementY === 0)) return;
       asleep = false;
       onOver(event);
@@ -184,8 +178,33 @@ export default function OpenButtonHost() {
       leave();
     };
     const onDown = (event: PointerEvent) => {
+      pressed = null;
       if (inHost(event.target) || (listing && inMenu(event.target))) return;
-      sleep();
+      if (event.button === 1 || !onIt(event)) return sleep();
+      take(event);
+      if (event.button === 0) pressed = listing ? "shut" : "open";
+      if (listing) list(false);
+    };
+    /** Nobody else hears of it, and neither the focus nor a drag starts with it. */
+    const take = (event: Event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const onPress = (event: MouseEvent) => {
+      if (event.button !== 1 && (pressed || onIt(event)) && !inHost(event.target)) take(event);
+    };
+    const onClick = (event: MouseEvent) => {
+      const does = pressed;
+      pressed = null;
+      if (!does || inHost(event.target)) return;
+      take(event);
+      const path = now?.path;
+      if (path !== undefined && does === "open" && onIt(event)) act.current?.open(() => openIt(path));
+    };
+    const onMenu = (event: MouseEvent) => {
+      if (inHost(event.target) || !onIt(event)) return;
+      take(event);
+      act.current?.menu();
     };
     const onScroll = (event: Event) => {
       if (listing && inMenu(event.target)) return;
@@ -256,7 +275,9 @@ export default function OpenButtonHost() {
       },
       shut: () => list(false),
       open: (go) => {
+        const el = now?.el;
         sleep();
+        el?.dispatchEvent(new CustomEvent(ROW_OPENED, { bubbles: true }));
         go();
       },
     };
@@ -268,6 +289,11 @@ export default function OpenButtonHost() {
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerout", onOut);
     document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("mousedown", onPress, true);
+    document.addEventListener("pointerup", onPress, true);
+    document.addEventListener("mouseup", onPress, true);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("contextmenu", onMenu, true);
     document.addEventListener("dragstart", sleep, true);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey, true);
@@ -282,6 +308,11 @@ export default function OpenButtonHost() {
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerout", onOut);
       document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("mousedown", onPress, true);
+      document.removeEventListener("pointerup", onPress, true);
+      document.removeEventListener("mouseup", onPress, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("contextmenu", onMenu, true);
       document.removeEventListener("dragstart", sleep, true);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onKey, true);
@@ -307,12 +338,6 @@ export default function OpenButtonHost() {
       ref={host}
       className="kasten-open-button"
       style={{ left: shown.left, top: shown.top, width: shown.size, height: shown.size }}
-      // The focus stays where it is while the pointer presses.
-      onMouseDown={(event) => event.preventDefault()}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        act.current?.menu();
-      }}
     >
       <button
         ref={main}
@@ -320,7 +345,11 @@ export default function OpenButtonHost() {
         aria-label={alone ? `Open ${name} to the right` : `Open ${name} beside`}
         aria-description="Down arrow for other ways to open it"
         aria-expanded={menu || undefined}
-        onClick={() => act.current?.open(() => openAs(path, alone ? "right" : "peek-side"))}
+        onClick={() => act.current?.open(() => openIt(path))}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          act.current?.menu();
+        }}
       >
         <Icon name={alone ? "split" : "peek-side"} className={glyph} />
       </button>

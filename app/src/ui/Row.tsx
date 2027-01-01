@@ -1,7 +1,7 @@
 // One line of a list: a mark, the title, quiet facts at the right, and what
 // can be done with it. Its buttons are always there; only "…" (`aria-haspopup`)
-// and Open beside (`data-beside`) wait for the pointer or the keyboard, in room
-// that is kept, so nothing shifts and little changes as the pointer passes by.
+// waits for the pointer or the keyboard, in room that is kept, so nothing
+// shifts and little changes as the pointer passes by.
 //
 // In a RowList it is one of the list's rows: it reads its own state (current,
 // picked, open beside) from the list's keys, so a step draws two rows and not

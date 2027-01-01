@@ -14,10 +14,10 @@
 
 import "./rows.css";
 
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { useFlip, useNow } from "../lib/flip";
-import { useListState, type ListGroup, type ListKeys } from "./useListKeys";
+import { ROW_OPENED, useListState, type ListGroup, type ListKeys } from "./useListKeys";
 
 /** What the list is to screen readers. */
 export type ListRole = "grid" | "listbox" | "tree";
@@ -68,6 +68,16 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
   useLayoutEffect(() => {
     keys.keepFocus();
   });
+
+  useEffect(() => {
+    const el = box.current;
+    const goOn = (event: Event) => {
+      const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+      if (id !== undefined) keys.goTo(id);
+    };
+    el?.addEventListener(ROW_OPENED, goOn);
+    return () => el?.removeEventListener(ROW_OPENED, goOn);
+  }, [keys]);
 
   /** The row an event happened in, and whether it was in the row's own part (not a button in it). */
   const rowOf = (target: EventTarget): { id: string; own: boolean; check: boolean } | null => {

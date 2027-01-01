@@ -10,6 +10,7 @@ import { inFocusedPane, modalOpen, typingIn } from "../../../../lib/keys";
 import { usePrefs } from "../../../workspace/prefs";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { commandOf, type ListCommand } from "../../../../ui/list-core";
+import { ROW_OPENED } from "../../../../ui/useListKeys";
 import type { PageActions } from "../../../pick/use-page-actions";
 import { titleOf } from "../../../workspace/names";
 import { openBeside, useBeside } from "../beside";
@@ -194,6 +195,19 @@ export function useRowKeys(args: Args): RowKeys {
       },
     };
   }, [latest]);
+
+  // A row opened with the button at its icon: the keys go on from there.
+  const { scroller } = args;
+  useEffect(() => {
+    const el = scroller.current;
+    const goOn = (event: Event) => {
+      const path = (event.target as HTMLElement).closest<HTMLElement>("[data-opens]")?.dataset.opens;
+      const row = latest.current.rows.findIndex((note) => note.path === path);
+      if (row >= 0) latest.current.grid.ctx.activate(row, 0);
+    };
+    el?.addEventListener(ROW_OPENED, goOn);
+    return () => el?.removeEventListener(ROW_OPENED, goOn);
+  }, [scroller, latest]);
 
   // Escape lets go of the picked rows from anywhere (the bar's own buttons, say); an open panel takes it first.
   const holds = args.selection.picked.paths.size > 0 && !args.asked.asking;

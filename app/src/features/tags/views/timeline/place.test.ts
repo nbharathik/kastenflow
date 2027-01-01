@@ -57,15 +57,15 @@ describe("the bars in view", () => {
     }
   });
 
-  it("has a name in its bar where there is room, else beside it, with a place for the icon that opens the page beside", () => {
+  it("has a name in its bar where there is room, else beside it, where it takes its room from the next bar", () => {
     const named = (title: string, start: string, end: string | null): Item => ({ ...item(1, start, end), id: title, title });
     const [lane] = placeLanes([{ key: "", label: "", items: [named("Short", from, addDays(from, 29)), named("A day", from, from), named("Marker", from, null), named("Long ".repeat(60).trim(), from, addDays(from, 29)), named("Long in short ".repeat(60).trim(), from, addDays(from, 6))] }], from, "month");
     const bars = new Map(lane!.bars.map((bar) => [bar.item.id.split(" ").slice(0, 3).join(" "), bar]));
     const day = DAY_WIDTH.month;
-    expect(bars.get("Short")).toMatchObject({ inside: true, holds: true, left: 0, right: 30 * day });
+    expect(bars.get("Short")).toMatchObject({ inside: true, left: 0, right: 30 * day });
     // What stands at a bar's side takes its room from the next bar of the row.
     for (const beside of ["A day", "Marker"]) {
-      expect(bars.get(beside)).toMatchObject({ inside: false, holds: false });
+      expect(bars.get(beside)).toMatchObject({ inside: false });
       expect(bars.get(beside)!.right).toBeGreaterThan(day * 2);
     }
     // A long name is cut in a bar wide enough to hold its start, and beside one that is not.

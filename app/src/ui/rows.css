@@ -265,8 +265,8 @@
     white-space: nowrap;
   }
 
-  /* What a row can do is always there, and quiet. Only its "…" and "Open beside" wait until the pointer rests on the row, in room that
-     is kept for them, where a press is theirs from the start; hidden ones are out of the Tab order too. */
+  /* What a row can do is always there, and quiet. Only its "…" waits until the pointer rests on the row, in room that is kept for it,
+     where a press is its own from the start; a hidden one is out of the Tab order too. */
   .ui-row-actions {
     display: flex;
     flex-shrink: 0;
@@ -278,7 +278,7 @@
   .ui-row.is-two > .ui-row-actions {
     translate: 0 -11px;
   }
-  .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
+  .ui-row-actions [aria-haspopup="menu"] {
     visibility: hidden;
     opacity: 0;
     transition:
@@ -286,8 +286,8 @@
       visibility var(--motion-fast),
       background-color var(--motion-fast) var(--ease-standard);
   }
-  .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
-  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
+  .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions [aria-haspopup="menu"],
+  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions [aria-haspopup="menu"] {
     visibility: visible;
     opacity: 1;
     transition:
@@ -295,9 +295,9 @@
       visibility 0s,
       background-color var(--motion-fast) var(--ease-standard);
   }
-  .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
-  :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions :is([aria-haspopup="menu"], [data-beside]),
-  .ui-row-actions:has([aria-expanded="true"]) :is([aria-haspopup="menu"], [data-beside]) {
+  .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions [aria-haspopup="menu"],
+  :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions [aria-haspopup="menu"],
+  .ui-row-actions:has([aria-expanded="true"]) [aria-haspopup="menu"] {
     visibility: visible;
     opacity: 1;
   }
@@ -333,7 +333,7 @@
     outline-offset: var(--focus-offset);
   }
 
-  /* A card's "…" (and Open beside) stands at the right end of its name, in room that is kept for it: never on a picture or on words. */
+  /* A card's "…" stands at the right end of its name, in room that is kept for it: never on a picture or on words. */
   .ui-card-more {
     display: flex;
     flex-shrink: 0;
@@ -428,7 +428,7 @@
     }
     .ui-row-check,
     .ui-card-more,
-    .ui-row-actions :is([aria-haspopup="menu"], [data-beside]) {
+    .ui-row-actions [aria-haspopup="menu"] {
       visibility: visible;
       opacity: 1;
     }

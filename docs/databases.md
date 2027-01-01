@@ -176,7 +176,7 @@ the sidebar too.
 
 - **Turn it on** with **More** → **Sub-items** → **Show sub-items**. A row with sub-items gets a
   **▸** that opens them. **Expand all** and **Collapse all** are in the same menu.
-- **Make one:** rest the mouse on a row and press the **+** in its title, or press `Ctrl+Shift+Enter`.
+- **Make one:** choose **Add sub-item** in a row's menu, or press `Ctrl+Shift+Enter` on the row.
 - **Put a row inside another:** drag it onto the middle of that row, or press **Tab** on its title
   cell to put it under the row above. **Shift+Tab** takes it out.
 - With a filter on, a row that matches still shows when its parent does not. The parent is then
@@ -199,7 +199,7 @@ a marker. A name too long for its bar stands beside it.
 - **More** has **Starts at**, **Ends at**, **Lanes by** and **Rows shown**.
 - **Drag a bar** to shift both dates, or an edge to change one. With the keyboard, **Alt+←/→**
   shifts a bar by a day and **Alt+Shift+←/→** moves only its end.
-- **Open a page beside** with the small icon at its bar.
+- **Open a page beside:** rest the mouse on its bar, and its icon becomes the button for it.
 - Pages without dates are behind a button such as **3 without a date**, where you give them some.
 - When the tag has no date, **Add Start and Due** makes the two.
 

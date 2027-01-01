@@ -14,7 +14,7 @@ import { useListState, type ListKeys } from "../../../../ui/useListKeys";
 import { iconOf, startOf, titleOf } from "../../../workspace/names";
 import { useParentTitle } from "../../sub-items";
 import { useCover } from "../cover";
-import { PageActionsButtons } from "../list/PageRow";
+import { PageMore } from "../list/PageRow";
 import type { RowApi } from "../list/use-page-list";
 import type { CardPreview, ShownDef } from "../shown";
 import { hasValue, ValueText } from "../value-text";
@@ -93,7 +93,7 @@ export const PageCard = memo(function PageCard({ note, defs, api, keys, preview,
         </span>
       </span>
       <span role="gridcell" className="ui-card-more kasten-card-actions">
-        <PageActionsButtons path={path} title={title} api={api} />
+        <PageMore path={path} title={title} api={api} />
       </span>
     </div>
   );

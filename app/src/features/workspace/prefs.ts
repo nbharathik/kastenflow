@@ -65,7 +65,7 @@ interface Stored extends VaultLists, EasyRead {
   pageLinksOpen: Opens;
   /** Where a plain click in the sidebar opens a page; null for as links do. */
   sidebarOpens: Opens | null;
-  /** A small button to open beside shows on pages and links under the pointer. */
+  /** A small button to open beside takes the place of the icon of a page or a link under the pointer. */
   openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;

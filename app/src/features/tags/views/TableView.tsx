@@ -29,7 +29,6 @@ import { useUnsent, useUnsentAt } from "../../workspace/unsent";
 import { useFrontActions } from "../in-front";
 import { MadeContext } from "../use-membership";
 import { addSubItem } from "./table/sub-moves";
-import { openBeside } from "./beside";
 import { countOf, cutRows, useEntries, useStay } from "./entries";
 import { EntriesFoot } from "./EntriesFoot";
 import { useNewPage } from "./new-page";
@@ -207,7 +206,6 @@ function Table(props: ViewProps) {
         event.dataTransfer.effectAllowed = "move";
       },
       dropRows: order.dropRows,
-      openSide: openBeside,
       menu: rowMenu.open,
     }),
     [selection.api, ordering, order.dropRows, rowMenu.open, together],

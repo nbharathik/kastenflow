@@ -24,9 +24,8 @@ export interface BarProps {
   scale: Scale;
   /** Its row in the lane, and the row height. */
   top: number;
-  /** Its name has room in it, and so has the icon that opens it beside (place.ts). */
+  /** Its name has room in it (place.ts). */
   inside: boolean;
-  holds: boolean;
   /** Its option's colour, or null for the plain one. */
   tone: string | null;
   /** Today, for dates in words. */
@@ -53,7 +52,7 @@ export function describe(item: Item, today: string): string {
 }
 
 export const Bar = memo(
-  function Bar({ item, from, scale, top, inside, holds, tone, today, active, open, preview, hint, onPress, onOpen, onKey, onFocusBar }: BarProps) {
+  function Bar({ item, from, scale, top, inside, tone, today, active, open, preview, hint, onPress, onOpen, onKey, onFocusBar }: BarProps) {
     const dates = item.dates!;
     const shown = preview ? carry(dates, preview.grip, preview.delta) : dates;
     const box = boxOf(shown.start, shown.end, from, scale);
@@ -66,8 +65,6 @@ export const Bar = memo(
         tabIndex={active ? 0 : -1}
         data-bar={item.id}
         data-opens={item.id}
-        // The icon that opens it beside stands after a bar too short for it.
-        data-open-after={inside && !holds ? "" : undefined}
         data-kind={point ? "point" : "bar"}
         data-start={shown.start}
         data-end={shown.end ?? undefined}
@@ -91,7 +88,7 @@ export const Bar = memo(
       >
         {edges && <span data-grip="start" className="kasten-tl-grip is-start" aria-hidden="true" />}
         {point && <span className="kasten-tl-dot" aria-hidden="true" />}
-        <span className="kasten-tl-name" data-outside={inside ? undefined : ""} data-open-after={inside ? undefined : ""}>
+        <span className="kasten-tl-name" data-outside={inside ? undefined : ""}>
           <IconOrEmoji icon={iconOf(item.note)} />
           <span className="kasten-tl-words">{item.title}</span>
         </span>
@@ -113,7 +110,6 @@ export const Bar = memo(
     a.scale === b.scale &&
     a.top === b.top &&
     a.inside === b.inside &&
-    a.holds === b.holds &&
     a.tone === b.tone &&
     a.today === b.today &&
     a.active === b.active &&

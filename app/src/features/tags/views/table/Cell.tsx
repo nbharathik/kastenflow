@@ -178,19 +178,6 @@ function TitleCell(props: CellProps) {
       )}
       <span className="kasten-table-row-tools">
         <IconButton
-          icon="peek-side"
-          size="sm"
-          tabIndex={-1}
-          label={`Open ${titleOf(note)} beside the table`}
-          title="Open beside (Space)"
-          data-beside=""
-          onClick={(e) => {
-            e.stopPropagation();
-            ctx.activate(row, col);
-            tools.openSide(note.path);
-          }}
-        />
-        <IconButton
           icon="more"
           size="sm"
           tabIndex={-1}

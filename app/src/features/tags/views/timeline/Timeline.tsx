@@ -197,7 +197,7 @@ export function Timeline(props: TimelineProps) {
                 </div>
               )}
               <div className="kasten-tl-track" role="group" aria-label={place.lane.label || "Notes"} style={{ height: place.height }} onDoubleClick={(event) => void newAt(event, place.lane)}>
-                {barsIn(place, area, [activeId, drag.preview?.id], whole).map(({ item, row, inside, holds }) => (
+                {barsIn(place, area, [activeId, drag.preview?.id], whole).map(({ item, row, inside }) => (
                   <Bar
                     key={item.id}
                     item={item}
@@ -205,7 +205,6 @@ export function Timeline(props: TimelineProps) {
                     scale={scale}
                     top={LANE_PAD + row * ROW_H}
                     inside={inside}
-                    holds={holds}
                     tone={toneOf(item.note, paint)}
                     today={today}
                     active={item.id === activeId}

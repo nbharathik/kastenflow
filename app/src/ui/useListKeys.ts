@@ -438,6 +438,9 @@ export class ListKeys {
   }
 }
 
+/** Sent by what opened a row beside without the list (the open button, shell/open-button), from the row: the keys go on from there. */
+export const ROW_OPENED = "kasten-row-opened";
+
 /** The keys of one list. Give the result to `RowList`; read what is picked with `useListState`. */
 export function useListKeys(options: ListOptions): ListKeys {
   const uid = useId();

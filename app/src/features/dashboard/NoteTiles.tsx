@@ -79,7 +79,7 @@ export function DeckTile({ deck, detail }: { deck: DeckInfo; detail?: ReactNode 
   );
 }
 
-/** A whiteboard as a compact row: a small sketch, a one-line title and what is on it. */
+/** A whiteboard as a compact row: a small sketch, its icon and a one-line title, and what is on it. */
 export function BoardMini({ board }: { board: BoardInfo }) {
   const view = usePreview(board);
   const things = board.nodes === 1 ? "1 thing" : `${board.nodes} things`;
@@ -89,7 +89,10 @@ export function BoardMini({ board }: { board: BoardInfo }) {
         <BoardThumb board={view} />
       </span>
       <span className="kasten-mini-text">
-        <span className="kasten-mini-title">{board.title}</span>
+        <span className="kasten-mini-title">
+          <IconOrEmoji icon={lineIcon("board")} />
+          {board.title}
+        </span>
         <span className="kasten-mini-detail">
           {things} · {relativeTime(board.modified)}
         </span>
@@ -98,7 +101,7 @@ export function BoardMini({ board }: { board: BoardInfo }) {
   );
 }
 
-/** A deck as a compact row: its first slide small, a one-line title and its length. */
+/** A deck as a compact row: its first slide small, its icon and a one-line title, and its length. */
 export function DeckMini({ deck }: { deck: DeckInfo }) {
   const preview = useDeckPreview(deck);
   const slides = deck.slides === 1 ? "1 slide" : `${deck.slides} slides`;
@@ -108,7 +111,10 @@ export function DeckMini({ deck }: { deck: DeckInfo }) {
         <DeckThumb deck={preview} frame="fill" />
       </span>
       <span className="kasten-mini-text">
-        <span className="kasten-mini-title">{deck.title}</span>
+        <span className="kasten-mini-title">
+          <IconOrEmoji icon={lineIcon("present")} />
+          {deck.title}
+        </span>
         <span className="kasten-mini-detail">
           {slides} · {relativeTime(deck.modified)}
         </span>
