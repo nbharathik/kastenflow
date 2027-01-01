@@ -4,9 +4,8 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { followOnBoards, moveKey } from "../boards/canvas/state/registry";
-import { stopLooking } from "../history/looking";
+import { stopLooking } from "../history/look-state";
 import { usePeek } from "../peek/store";
-import { closeAfterAsking } from "./before-close";
 import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
@@ -98,8 +97,8 @@ export interface LayoutState {
   setWebUrl(tabId: string, url: string): void;
   /** A search tab looks for something else: its place keeps it, with no step in its way back. */
   setSearchQuery(tabId: string, query: string): void;
-  /** A tab's place is known better now (a terminal that was started in it), with no step in its way back. */
-  settlePlace(tabId: string, place: Place): void;
+  /** A tab's place is known better now (a terminal that was started in it), with no step in its way back. Steps and tabs that lead to the one before follow, unless it is `alone`. */
+  settlePlace(tabId: string, place: Place, alone?: boolean): void;
   openInStack(path: string): void;
   /** Puts pages on the side stack in the given order, first on top. */
   stackAll(paths: readonly string[]): void;
@@ -187,19 +186,12 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.openTabs(get().layout, places, pinned));
       },
       closeRight(paneId: string, tabId: string) {
-        const pane = get().layout.panes.find((p) => p.id === paneId);
-        const at = pane?.tabs.findIndex((t) => t.id === tabId) ?? -1;
-        const closing = at < 0 ? [] : pane!.tabs.slice(at + 1).filter((t) => !t.pinned);
-        closeAfterAsking(closing, () => apply(tabs.closeRight(get().layout, paneId, tabId)));
+        apply(tabs.closeRight(get().layout, paneId, tabId));
       },
       closeTab(paneId?: string, tabId?: string) {
         const { layout } = get();
         const pane = paneId ? (layout.panes.find((p) => p.id === paneId) ?? tabs.focusedPane(layout)) : tabs.focusedPane(layout);
-        const id = tabId ?? pane.active;
-        closeAfterAsking(
-          pane.tabs.filter((t) => t.id === id && !t.pinned),
-          () => apply(tabs.closeTab(get().layout, pane.id, id)),
-        );
+        apply(tabs.closeTab(layout, pane.id, tabId ?? pane.active));
       },
       reopenTab() {
         apply(tabs.reopenTab(get().layout));
@@ -221,12 +213,9 @@ export function layoutSlice(set: Set, get: Get) {
         opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
-        const closing = get().layout.panes.length > 1 ? (get().layout.panes.find((p) => p.id === paneId)?.tabs ?? []) : [];
-        closeAfterAsking(closing, () => {
-          const { layout, notes } = get();
-          keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
-          apply(tabs.closePane(layout, paneId));
-        });
+        const { layout, notes } = get();
+        keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
+        apply(tabs.closePane(layout, paneId));
       },
       cycleTab(step: 1 | -1) {
         apply(tabs.cycleTab(get().layout, step));
@@ -242,8 +231,8 @@ export function layoutSlice(set: Set, get: Get) {
         const next = tabs.setSearchQuery(get().layout, tabId, query);
         if (next !== get().layout) apply(next);
       },
-      settlePlace(tabId: string, place: Place) {
-        const next = tabs.settlePlace(get().layout, tabId, place);
+      settlePlace(tabId: string, place: Place, alone = false) {
+        const next = tabs.settlePlace(get().layout, tabId, place, alone);
         if (next !== get().layout) apply(next);
       },
       moveTab(paneId: string, tabId: string, toPane: string, index: number) {

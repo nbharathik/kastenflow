@@ -44,8 +44,12 @@ function Heading({ title, count, middle, aside, actions = [], more = [] }: PaneB
       {middle}
       <span className="flex-1" />
       {aside}
-      {actions.map(({ id, label, icon, onSelect, text, active, disabled }) =>
-        text ? (
+      {actions.map(({ id, label, icon, onSelect, text, active, disabled, menu }) =>
+        menu ? (
+          <Menu key={id} label={label} items={menu} buttonClass="ui-icon-btn">
+            <Icon name={icon} className="size-[17px]" />
+          </Menu>
+        ) : text ? (
           <Button key={id} tone="primary" icon={icon} disabled={disabled} aria-pressed={active} onClick={onSelect}>
             {label}
           </Button>

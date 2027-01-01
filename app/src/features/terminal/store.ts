@@ -26,6 +26,12 @@ export interface TerminalState {
   code: number | null;
   /** Why it could not start. */
   problem: string | null;
+  /** When it was started, in milliseconds since the Unix epoch. */
+  since: number;
+  /** What its program says it is at (title.ts). */
+  title: string | null;
+  /** A line was entered in it: a shell nobody used goes with its tab. */
+  used: boolean;
 }
 
 interface Terminals {
@@ -57,6 +63,12 @@ const NAMES: Record<TerminalKind, string> = { "claude-code": "Claude Code", code
 
 /** What a tab with it is called. */
 export const kindName = (kind: TerminalKind | null): string => (kind ? NAMES[kind] : "Terminal");
+
+/** What it is called among others: a shell by its own name. */
+export const runName = (kind: TerminalKind): string => (kind === "shell" ? "Shell" : NAMES[kind]);
+
+/** How many run now, in a tab or without one. */
+export const useRunningCount = (): number => useTerminals((s) => Object.values(s.of).filter(isLive).length);
 
 // A terminal's place: "#terminal/claude-code/x1". The "#" says that it is no
 // file (as for a tag's database), so no list of files looks for it; the kind

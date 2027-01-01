@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useBoards } from "../features/boards/store";
-import { useLooking } from "../features/history/looking";
+import { useLooking } from "../features/history/look-state";
 import { dayOfPath } from "../features/journal/day-path";
 import { usePeek } from "../features/peek/store";
 import { keyTitle } from "../features/shortcuts/store";

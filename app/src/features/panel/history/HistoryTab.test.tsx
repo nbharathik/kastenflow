@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
-import { stopLooking, useLooking } from "../../history/looking";
+import { stopLooking, useLooking } from "../../history/look-state";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { openHistoryBefore, usePanel } from "../panel-store";

@@ -361,6 +361,19 @@ do here and shows every file it would add. Nothing is written until you press
 
 An agent signs in with its own sign-in. KastenFlow never sees it.
 
+### More than one terminal
+
+The Terminal view lists everything that is running, with what it is at and since when,
+and below it what you can start.
+
+- **Closing a tab ends nothing.** The terminal keeps running. Open it again under
+  **Running** in the Terminal view. **End** there, or in the terminal's `…`, ends it. A shell
+  you never typed in goes with its tab.
+- **Split view**, the button over a terminal, puts another terminal or the page you were on
+  beside it. The same button stands in each row of the Terminal view. **Terminal beside this
+  page** in `Ctrl+K` does it from a page.
+- KastenFlow asks only when you close the app while something is still running.
+
 ### What you see while it works
 
 A quiet bar stands over the terminal, such as *Claude Code · 12 changes · 3 to
@@ -383,7 +396,7 @@ look at*.
 - If an agent rewrites or deletes the vault's history, KastenFlow puts the history
   back within seconds, and the list says so.
 - If KastenFlow was closed while an agent worked, or a copy still waits for your
-  look, the terminal's start screen lists it under **From before**.
+  look, the Terminal view lists it under **From before**.
 
 ### Working in a copy
 

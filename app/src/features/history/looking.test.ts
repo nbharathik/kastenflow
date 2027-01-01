@@ -7,7 +7,7 @@ import { canStepBack, stepBack } from "../workspace/step";
 import { useWorkspace } from "../workspace/store";
 import { currentTab, initialLayout } from "../workspace/tabs";
 import type { Entry } from "./entries";
-import { lookAt, useLooking } from "./looking";
+import { lookAt, useLooking } from "./look-state";
 
 const PAGE = { view: "page", path: "projects/garden.md" } as const;
 const ws = () => useWorkspace.getState();

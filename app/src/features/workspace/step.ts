@@ -1,7 +1,7 @@
 // One step back or forward: the same for the toolbar, the keyboard, the
 // mouse and the palette.
 
-import { stopLooking, useLooking } from "../history/looking";
+import { stopLooking, useLooking } from "../history/look-state";
 import { usePeek } from "../peek/store";
 import { useWorkspace } from "./store";
 import { canGoBack, canGoForward, currentTab, type Layout } from "./tabs";

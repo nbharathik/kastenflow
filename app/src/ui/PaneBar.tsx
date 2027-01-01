@@ -55,6 +55,8 @@ export interface PaneAction {
   active?: boolean;
   disabled?: boolean;
   iconClass?: string;
+  /** Its choices: a press opens them, and `onSelect` is left alone. Keep the list while nothing changed (`useMemo`). */
+  menu?: MenuEntry[];
 }
 
 interface Step {
@@ -158,7 +160,11 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   }, [actions, measured, measuring, more.length, room, unnamed]);
 
   const panelLabel = panel?.label ?? "Outline and details";
-  const folded = actions.slice(shown).map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
+  const folded = actions.slice(shown).map((a): MenuEntry => {
+    const icon = <Icon name={a.icon} className="size-4" />;
+    if (a.menu) return { label: a.label, icon, submenu: a.menu };
+    return { label: a.label, icon, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) };
+  });
   const entries: MenuEntry[] = [...folded, ...(folded.length > 0 && more.length > 0 ? ["divider" as const] : []), ...more];
   const [from, to] = hidden;
   const inRow = given.filter((a) => actions.indexOf(a) < shown).sort((a, b) => Number(a.text ?? false) - Number(b.text ?? false));
@@ -167,6 +173,12 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
       <Button key={action.id} data-action={action.id} tone="primary" icon={action.icon} title={action.keys && withKeys(action.label, action.keys)} disabled={action.disabled} aria-pressed={action.active} onClick={action.onSelect}>
         {action.label}
       </Button>
+    ) : action.menu ? (
+      <span key={action.id} data-action={action.id} className="inline-flex">
+        <Menu label={action.label} items={action.menu} buttonClass="ui-icon-btn">
+          <Icon name={action.icon} className={action.iconClass} />
+        </Menu>
+      </span>
     ) : (
       <IconButton
         key={action.id}
