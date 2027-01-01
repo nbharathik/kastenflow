@@ -172,6 +172,27 @@ fn finds_linked_and_unlinked_mentions() {
 }
 
 #[test]
+fn finds_the_pages_a_database_stands_in() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    for (path, body) in [
+        (
+            "library/venues.md",
+            "Where to go.\n\n![[tags/venue.yaml#Board]]\n\n![[tags/Venue.yaml]]\n",
+        ),
+        ("inbox/other.md", "No more than the word venue.\n"),
+        ("templates/trip.md", "![[tags/venue.yaml]]\n"),
+    ] {
+        fs::write(root.join(path), format!("---\ntitle: {path}\n---\n{body}")).unwrap();
+    }
+    let found = index_of(&t).backlinks("tags/venue.yaml").unwrap();
+    assert_eq!(
+        found.iter().map(|b| b.path.as_str()).collect::<Vec<_>>(),
+        ["library/venues.md"]
+    );
+}
+
+#[test]
 fn keeps_up_with_changes_by_path_and_by_scan() {
     let t = dev_vault();
     let root = t.vault.root().to_owned();

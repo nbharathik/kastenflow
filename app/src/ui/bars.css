@@ -225,16 +225,6 @@
     color: var(--color-ink);
     font-weight: 500;
   }
-  /* The name of the page waits until its title has scrolled away. It keeps its room, so the path never moves. */
-  .ui-panebar :is(.ui-panebar-crumb, .ui-panebar-slot) {
-    transition:
-      opacity var(--motion-base) var(--ease-standard),
-      visibility var(--motion-base);
-  }
-  .ui-panebar [data-away] {
-    opacity: 0;
-    visibility: hidden;
-  }
   /* From one part to the next: an arrow, and a press on it lists what else is there. */
   .ui-panebar-slot {
     display: grid;

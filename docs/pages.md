@@ -104,6 +104,16 @@ A click with a key opens it elsewhere this once:
 
 A right-click on a page in the sidebar or a list has the same ways by name.
 
+### Where you are
+
+The names at the top lead to what is open: the project, each page above this one, and the page
+itself. All of them are links.
+
+- **Go back up:** click any name. The last one, the page you are on, takes you to its top.
+- **Go to a page beside it:** the arrow before a name lists the pages next to it.
+- **From a database, a whiteboard or a diagram** back to the page it stands in: that page is in
+  the row too.
+
 ### Beside a list
 
 A **side peek** shows a page beside the list you picked it in. The list goes on working, so you
@@ -120,7 +130,8 @@ can read through many pages without leaving it.
 - **Make it wider or narrower:** drag its edge. Double-click the edge for the usual width.
 - **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
   in the bar.
-- **Close it:** **Esc**, or a press on empty space beside it.
+- **Close it:** the first button in its bar, or **Esc**. A click in the page or beside it leaves
+  it open.
 
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams have
 no peek: they open in full.

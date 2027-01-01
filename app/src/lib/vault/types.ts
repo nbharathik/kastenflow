@@ -239,7 +239,7 @@ export interface VaultClient
   search(query: string, limit?: number): Promise<Hit[]>;
   /** The things on boards and in diagrams whose words match, best first. */
   searchThings(query: string, limit?: number): Promise<ThingHit[]>;
-  /** Notes whose links go to the note at `path`. */
+  /** Notes whose links go to the note at `path`, or to a file that is no note, such as the database `tags/x.yaml`. */
   backlinks(path: string): Promise<Backlink[]>;
   listTrash(): Promise<Trashed[]>;
   /** The text of something in the trash, to look at before restoring it. */

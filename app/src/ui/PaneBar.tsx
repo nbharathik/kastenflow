@@ -26,19 +26,17 @@ export interface PaneCrumb {
   short?: string;
   /** An IconOrEmoji or an Icon. */
   icon?: ReactNode;
-  /** Goes there; how is in the event (`howFrom`). The last crumb is where you are and has none. */
+  /** Goes there; how is in the event (`howFrom`). For the last one, where you are, it is the way to its top. */
   onOpen?: (event: MouseEvent) => void;
   onContextMenu?: (event: MouseEvent) => void;
   /** The file it opens, to be got ready while the pointer rests on it. */
   ahead?: string;
   /** A quiet number after the name, such as how many a list holds. */
   count?: number | string;
-  /** The list of what is beside it, opened by the arrow before its name, ↓ on it or, for where you are, a press. */
+  /** The list of what is beside it, opened by the arrow before its name or ↓ on it. */
   siblings?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
   /** A quiet mark after the name, such as "Hidden from AI". */
   mark?: ReactNode;
-  /** Where you are is already named in sight, by the page's own title: its name waits, and takes no room from the way there. */
-  away?: boolean;
   /** The tab says the same: with too little room it is left out, and nothing stands in its place. */
   named?: boolean;
 }
@@ -141,24 +139,20 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     return () => watch.disconnect();
   }, [middle !== undefined, aside !== undefined, panel !== undefined, Boolean(end)]);
 
-  const unnamed = crumbs[crumbs.length - 1]?.away === true;
   const { shown, hidden } = useMemo(() => {
     const all = { shown: actions.length, hidden: [0, 0] as readonly [number, number] };
     // Nothing is laid out yet (or ever, in a test): everything shows.
     if (measuring || !measured || !room || room.ends <= 0) return all;
     const last = measured.crumbs.length - 1;
     const crumbs = measured.crumbs.map((w, i) => (i === last ? Math.min(w, NAME_MAX) : w));
-    // The actions leave room for the name even while it waits, so none of them comes or goes as the title scrolls.
     const path = crumbs.reduce((sum, w) => sum + w, 0);
     const space = room.path - Math.min(path, PATH_MIN);
     let shown = fitCount(measured.actions, space, GAP);
     // One that folds needs the "more" button, where there was none.
     if (shown < actions.length && more.length === 0) shown = fitCount(measured.actions, space - ICON - GAP, GAP);
     const used = measured.actions.slice(0, shown).reduce((sum, w) => sum + w + GAP, 0);
-    // The way there does: it gives way to a name that can be read, not to one that waits.
-    if (unnamed) crumbs[last] = 0;
     return { shown, hidden: fitPath(crumbs, room.path - used - 8, 32) };
-  }, [actions, measured, measuring, more.length, room, unnamed]);
+  }, [actions, measured, measuring, more.length, room]);
 
   const panelLabel = panel?.label ?? "Outline and details";
   const folded = actions.slice(shown).map((a): MenuEntry => {
@@ -270,17 +264,17 @@ function Crumb({ crumb, name, next }: { crumb: PaneCrumb; name: string; next: Pa
   const here = last ? ("page" as const) : undefined;
   const lists = siblings ? ({ "aria-haspopup": "dialog", "aria-expanded": open } as const) : {};
   return (
-    <span data-crumb="" data-away={crumb.away || undefined} className="ui-panebar-crumb">
-      {(onOpen && !last) || siblings ? (
+    <span data-crumb="" className="ui-panebar-crumb">
+      {onOpen || siblings ? (
         <button
           ref={part}
           type="button"
           title={crumb.label}
           aria-current={here}
           {...lists}
-          aria-description={siblings && !last ? "Press the down arrow for what is beside it" : undefined}
-          onClick={last || !onOpen ? toggle : onOpen}
-          onAuxClick={(event) => event.button === 1 && !last && onOpen?.(event)}
+          aria-description={siblings && onOpen ? "Press the down arrow for what is beside it" : undefined}
+          onClick={onOpen ?? toggle}
+          onAuxClick={(event) => event.button === 1 && onOpen?.(event)}
           onContextMenu={crumb.onContextMenu}
           data-ahead={crumb.ahead}
           onKeyDown={(event) => {
@@ -306,11 +300,10 @@ function Crumb({ crumb, name, next }: { crumb: PaneCrumb; name: string; next: Pa
 function Beside({ next }: { next: PaneCrumb }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  // With no name after it, it says what a press on it does.
-  const arrow = <Icon name={next.away && next.siblings ? "chevron-down" : "chevron"} className="size-3.5" />;
+  const arrow = <Icon name="chevron" className="size-3.5" />;
   if (!next.siblings) {
     return (
-      <span aria-hidden="true" className="ui-panebar-slot" data-away={next.away || undefined}>
+      <span aria-hidden="true" className="ui-panebar-slot">
         {arrow}
       </span>
     );
@@ -318,8 +311,8 @@ function Beside({ next }: { next: PaneCrumb }) {
   const name = `Beside ${next.label}`;
   return (
     <>
-      {/* Tab goes to the name after it, which opens the same list, while that one is in sight. */}
-      <button ref={button} type="button" tabIndex={next.away ? undefined : -1} className="ui-panebar-slot" title={name} aria-label={name} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+      {/* Tab goes to the name after it, where the down arrow opens the same list. */}
+      <button ref={button} type="button" tabIndex={-1} className="ui-panebar-slot" title={name} aria-label={name} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
         {arrow}
       </button>
       {open && next.siblings(button, () => setOpen(false))}

@@ -3,7 +3,8 @@
 // so is everything that makes room for it: words that are moved, scaled or
 // made narrower step by step are drawn anew at each one, which is seen as a
 // blur and a shake. Only what lies over the page may move (menus, dialogs,
-// toasts), and rows that change places (lib/flip.ts).
+// toasts, a side peek on its way out), and rows that change places
+// (lib/flip.ts).
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -30,7 +31,8 @@ it("gives nothing that takes room in the window a movement of its own", () => {
     return [...bare.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, head, body]) => {
       // The last compound of each selector: what the rule is about.
       const about = head!.split(",").map((one) => one.trim().split(/[\s>+~]+/).pop() ?? "");
-      const docked = about.some((last) => !last.includes("::") && DOCKED.some((name) => new RegExp(`^(?:[^(]*)\\.${name}(?![\\w-])`).test(last)));
+      // What is closed gave its room back, and lies over the page on its way out.
+      const docked = about.some((last) => !last.includes("::") && !/\[data-state="closing"\]|\[data-ghost\]/.test(last) && DOCKED.some((name) => new RegExp(`^(?:[^(]*)\\.${name}(?![\\w-])`).test(last)));
       const moves = [...body!.matchAll(/(?<![\w-])(transition|animation)\s*:\s*([^;]+);/g)].filter(([, , value]) => value!.trim() !== "none" && /translate|transform|opacity|scale|width|height|margin|padding|all|kasten-|ks-/.test(value!));
       return docked && moves.length > 0 ? [`${named(path)} ${head!.trim().replace(/\s+/g, " ")}`] : [];
     });

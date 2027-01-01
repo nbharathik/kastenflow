@@ -44,7 +44,7 @@
   }
 }
 
-/* Exits: a fade; a side peek also slips back out. */
+/* Exits: a fade. A page that stood beside the view slides out to its edge, over the view that has its room back. */
 @keyframes kasten-leave {
   to {
     opacity: 0;
@@ -58,6 +58,13 @@
   }
 }
 
+@keyframes kasten-slide-out {
+  to {
+    opacity: var(--motion-out-fade);
+    translate: var(--motion-out) 0;
+  }
+}
+
 /* How far things move. Under reduced motion they stay put and only fade. */
 :root {
   --motion-nudge: 4px;
@@ -65,6 +72,8 @@
   --motion-side: 12px;
   --motion-rise: 8px;
   --motion-pop-from: 0.98;
+  --motion-out: 100%;
+  --motion-out-fade: 1;
 }
 
 /* What is pointed at or pressed looks so in the same frame; only the way back takes its time. While it is pressed, whatever has the wash of
@@ -127,6 +136,8 @@
   --motion-side: 0px;
   --motion-rise: 0px;
   --motion-pop-from: 1;
+  --motion-out: 0%;
+  --motion-out-fade: 0;
 }
 
 :root[data-motion="off"][data-motion-reduced] *:not(.ui-spinner, .kasten-chat-spinner, .kasten-browser-loading, .latex-progress, .latex-progress > span, progress),

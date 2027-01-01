@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 
-import { firstVisible } from "./visible-dom";
+import { scrollerIn } from "./pane-top";
 
 /** Gives the focus to the pane in use when one of `ids` has gone and nothing has the focus. */
 export function useFocusAfterPane(row: RefObject<HTMLElement | null>, ids: string, inUse: string): void {
@@ -14,9 +14,7 @@ export function useFocusAfterPane(row: RefObject<HTMLElement | null>, ids: strin
     last.current = ids;
     if (!gone || (document.activeElement && document.activeElement !== document.body)) return;
     const pane = row.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(inUse)}"]`);
-    const view = pane && firstVisible<HTMLElement>("[data-scroll-root]", pane);
-    // A page scrolls in its own box.
-    const to = view?.querySelector<HTMLElement>(":scope > .kasten-page > .kasten-page-main") ?? view;
+    const to = pane && scrollerIn(pane);
     if (!to) return;
     if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
     to.dataset.focusRests = "";

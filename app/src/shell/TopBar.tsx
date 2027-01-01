@@ -7,14 +7,15 @@ import { useRef } from "react";
 import { HiddenMark } from "../features/hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../features/hidden-from-ai/store";
 import { pageOfPlace } from "../features/journal/day-path";
-import { useWorkspace } from "../features/workspace/store";
+import { howFrom, useWorkspace } from "../features/workspace/store";
 import { activeTab, type Pane } from "../features/workspace/tabs";
 import { noteAt } from "../features/workspace/tree";
 import { isoDay } from "../lib/dates";
-import { PaneBar } from "../ui/PaneBar";
+import { PaneBar, type PaneCrumb } from "../ui/PaneBar";
 import { AutonomousMark } from "./AutonomousMark";
 import { useBoardParts, useJournalParts, usePageParts } from "./bar-parts";
 import { usePaneBars } from "./pane-bar";
+import { toTop } from "./pane-top";
 import { usePath } from "./path";
 import { GlobalActions } from "./GlobalActions";
 import { NewTabButton } from "./NewTab";
@@ -25,19 +26,22 @@ import { StepButton } from "./StepButton";
 /** A deck has a row of its own, with the way back in it, so this one is left out there.
  * `alone`: the row of tabs is left out (Settings), so what stands at its ends stands here. */
 export function TopBar({ pane, alone = false }: { pane: Pane; alone?: boolean }) {
-  const { id: tab, place } = activeTab(pane);
+  const { id: tab, place, back } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
   const parts = usePaneBars((s) => s.of[tab]);
-  const titleAway = usePaneBars((s) => s.titleAway[tab] === true);
   const bar = useRef<HTMLElement>(null);
   const journal = place.view === "journal";
   // A page, or the journal's day once it has a page.
   const note = place.view === "page" ? (place.path ? noteAt(notes, place.path) : undefined) : journal ? noteAt(notes, pageOfPlace(place, isoDay(new Date()))) : undefined;
 
-  const way = usePath(place, parts, titleAway);
+  const way = usePath(place, parts, back);
   const hidden = useHiddenFromAi(place.path);
-  // Beside the name of what is open, where that is what the path ends with.
-  const crumbs = hidden ? way.map((crumb) => (crumb.id === place.path ? { ...crumb, mark: <HiddenMark path={place.path} /> } : crumb)) : way;
+  const crumbs = way.map((crumb, i): PaneCrumb => {
+    if (i < way.length - 1) return crumb;
+    // Where you are: a press goes to the top of it, and with a key it is as any other link. What is hidden from AI says so beside its name.
+    const mark = hidden && crumb.id === place.path ? <HiddenMark path={place.path} /> : crumb.mark;
+    return { ...crumb, mark, onOpen: (event) => (howFrom(event) === "here" ? toTop(pane.id) : crumb.onOpen ? crumb.onOpen(event) : useWorkspace.getState().go(place, howFrom(event))) };
+  });
   const page = usePageParts(note, pane.id, bar);
   const board = useBoardParts(place.view === "boards" && place.path ? place.path : null, pane.id);
   const day = useJournalParts(place.path, journal);

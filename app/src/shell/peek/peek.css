@@ -34,6 +34,16 @@
   box-shadow: var(--shadow-side);
 }
 
+/* Closed: the view has its room back at once, and the page slides out over it. */
+.kasten-peek-side:is([data-state="closing"], [data-ghost]) {
+  animation: kasten-slide-out var(--motion-slow) var(--ease-standard) forwards;
+  pointer-events: none;
+}
+
+.kasten-peek-side.is-beside[data-state="closing"] {
+  position: absolute;
+}
+
 /* Too little room for both: it lies over the view. */
 .kasten-peek-side.is-beside[data-over] {
   position: absolute;
@@ -64,7 +74,6 @@
   white-space: nowrap;
 }
 
-/* The page names itself; the bar does once that is out of sight. */
 .kasten-peek-title {
   min-width: 0;
   flex: 1;
@@ -74,12 +83,6 @@
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-
-.is-beside > .kasten-peek-head > .kasten-peek-title:not([data-away]),
-.kasten-peek-center > .kasten-peek-head > .kasten-peek-title:not([data-away]) {
-  opacity: 0;
 }
 
 /* The row that is open in the peek. A list of names has its wash and its bold name for that, as the sidebar has. */

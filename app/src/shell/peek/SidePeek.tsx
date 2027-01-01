@@ -1,7 +1,7 @@
 // The side peek: a column beside the view, which makes room for it and stays
-// alive. A press on another row shows that page here at once; a press on empty
-// space, Escape, or leaving the view closes it. Its left edge is dragged to
-// make it wider or narrower.
+// alive. A press on another row shows that page here at once, and no press
+// closes it, in it or beside it: that is for its button, Escape, and leaving
+// the view. Its left edge is dragged to make it wider or narrower.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
@@ -9,7 +9,6 @@ import { boxOf } from "../../features/browser/bounds";
 import { useOccludes } from "../../features/browser/occlusion";
 import { usePeek, type Peek } from "../../features/peek/store";
 import { fitPeek, PEEK_WIDTH, usePeekWidth, type Fit } from "../../features/peek/width";
-import { isStepButton } from "../../features/workspace/step";
 import { useWorkspace } from "../../features/workspace/store";
 import { currentTab, samePlace } from "../../features/workspace/tabs";
 import { atOnce } from "../../lib/at-once";
@@ -18,19 +17,7 @@ import { growPeek } from "./grow";
 import { useKeysBack, useOpenRow } from "./open-row";
 import { PeekBar } from "./PeekBar";
 import { PeekBody } from "./PeekBody";
-import { useNeighboursReady, usePeekTitle } from "./use-peek";
-
-/** What a press in the view behind may be for: anything here keeps the peek open. */
-const LIVE =
-  'a, button, input, textarea, select, label, summary, canvas, [contenteditable="true"], [data-opens], [data-row], [draggable="true"], [role="row"], [role="menuitem"], [role="tab"], [role="treeitem"], [role="separator"], .kasten-board, .ks-editor, .ProseMirror';
-
-/** Whether a press landed on nothing: not on a row, a button, a text, nor on a scrollbar. */
-function onNothing(event: PointerEvent): boolean {
-  const target = event.target as Element | null;
-  if (!target?.closest?.("[data-peek-closes]") || target.closest(LIVE)) return false;
-  const box = target.getBoundingClientRect();
-  return !(target.clientWidth > 0 && event.clientX > box.left + target.clientWidth) && !(target.clientHeight > 0 && event.clientY > box.top + target.clientHeight);
-}
+import { useNeighboursReady } from "./use-peek";
 
 /** The peek belongs to the tab it was opened over: it closes when that one shows something else, or is no longer in front. */
 function useLeavesWithView(row: string | null): void {
@@ -44,21 +31,21 @@ function useLeavesWithView(row: string | null): void {
   }, [row]);
 }
 
-export function SidePeek({ peek }: { peek: Peek }) {
+/** `closing`: it is closed, and on its way out over the view, which has its room back. */
+export function SidePeek({ peek, closing = false }: { peek: Peek; closing?: boolean }) {
   const row = usePeek((s) => s.row);
   const el = useRef<HTMLElement>(null);
   const width = usePeekWidth((s) => s.width);
   // Known before the first drawing, so that it comes as wide as it stays.
   const [room, setRoom] = useState(() => document.querySelector("[data-peek-room]")?.clientWidth ?? 0);
   const fit = fitPeek(width, room);
-  const { away, onScroll } = usePeekTitle(peek.path);
   useOpenRow(row);
   useNeighboursReady(peek.path);
   useLeavesWithView(row);
   useFollowKeys();
-  useKeysBack();
+  useKeysBack(closing);
   // Over a browser tab's page it would be hidden behind it (a center peek is a Modal, which steps it aside).
-  useOccludes(true, () => (el.current ? boxOf(el.current.getBoundingClientRect()) : null));
+  useOccludes(!closing, () => (el.current ? boxOf(el.current.getBoundingClientRect()) : null));
 
   // The room both have: the view's and the peek's together.
   useLayoutEffect(() => {
@@ -72,23 +59,19 @@ export function SidePeek({ peek }: { peek: Peek }) {
   }, []);
 
   useEffect(() => {
-    // Menus and pickers the page opens float outside the views, so using those keeps it open.
-    // A press that is itself a step (the toolbar's, the mouse's) closes it as its step.
-    const onDown = (event: PointerEvent) => {
-      if (isStepButton(event.button) || (event.target as Element | null)?.closest?.("[data-steps]")) return;
-      if (onNothing(event)) usePeek.getState().close();
-    };
     // On the window: a list, a menu or the editor has Escape first.
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[aria-modal="true"]')) usePeek.getState().close();
     };
-    document.addEventListener("pointerdown", onDown, true);
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // What had the keys in it lets go of them, for the list beside (useKeysBack).
+  useLayoutEffect(() => {
+    const { activeElement } = document;
+    if (closing && el.current?.contains(activeElement)) (activeElement as HTMLElement).blur();
+  }, [closing]);
 
   return (
     <aside
@@ -97,6 +80,8 @@ export function SidePeek({ peek }: { peek: Peek }) {
       role="dialog"
       aria-label="Page peek"
       data-over={fit.over || undefined}
+      data-state={closing ? "closing" : "open"}
+      inert={closing}
       style={{ width: fit.width }}
       onKeyDown={(event) => {
         // In the text Ctrl+Enter ticks a to-do; anywhere else it is the full page.
@@ -106,8 +91,8 @@ export function SidePeek({ peek }: { peek: Peek }) {
       }}
     >
       <Edge fit={fit} room={room} />
-      <PeekBar peek={peek} titleAway={away} />
-      <PeekBody path={peek.path} onScroll={onScroll} />
+      <PeekBar peek={peek} />
+      <PeekBody path={peek.path} />
     </aside>
   );
 }

@@ -1,4 +1,4 @@
-import { Activity, useEffect } from "react";
+import { Activity, useEffect, useState } from "react";
 
 import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
@@ -182,7 +182,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
+  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
   const peeking = usePeek((s) => s.peek !== null);
+  const [peeked, setPeeked] = useState(false);
+  if (peeking && !peeked) setPeeked(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -309,9 +312,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : (
             <div className="relative flex min-h-0 flex-1" data-window-room>
               {/* A page beside the panes takes its room from them alone. */}
-              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-closes data-peek-room>
+              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-room>
                 <Panes />
-                {peeking && <PagePeek />}
+                {peeked && <PagePeek />}
               </div>
               {/* Out of sight in focus mode, and as they were after it. */}
               <Activity mode={focusMode ? "hidden" : "visible"}>

@@ -9,7 +9,7 @@ const shown = () => usePeek.getState().peek?.path;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  document.body.innerHTML = `<div data-peek-closes><div class="kasten-pane"><input>${["a.md", "b.md", "c.md"].map((path) => `<button data-opens="${path}"></button>`).join("")}</div></div>`;
+  document.body.innerHTML = `<div data-peek-room><div class="kasten-pane"><input>${["a.md", "b.md", "c.md"].map((path) => `<button data-opens="${path}"></button>`).join("")}</div></div>`;
   usePeek.setState({ peek: { path: "a.md", mode: "side" }, row: "a.md", back: [], forward: [] });
   renderHook(() => useFollowKeys());
   row("a.md").focus();

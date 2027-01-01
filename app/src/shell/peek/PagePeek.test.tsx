@@ -76,13 +76,22 @@ describe("page peeks", () => {
     expect(useWorkspace.getState().place.path).toBe("library/notes.md");
   });
 
-  it("moves to the side, closes on a press behind it, and opens as a full page", async () => {
+  it("moves to the side, stays wherever one presses, closes by its button, and opens as a full page", async () => {
     await shell();
     await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek"));
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Open in side peek" })));
     expect(usePeek.getState().peek).toEqual({ path: "library/plan.md", mode: "side" });
+    const peek = screen.getByRole("dialog", { name: "Page peek" });
     const pane = screen.getAllByRole("region", { name: "Pane" })[0]!;
-    await act(async () => fireEvent.pointerDown(pane));
+    // On its own empty space, behind it and in the sidebar.
+    for (const place of [peek, peek.querySelector(".kasten-peek-body")!, peek.querySelector(".kasten-peek-head")!, pane, screen.getByRole("navigation", { name: "Sidebar" })]) {
+      await act(async () => {
+        fireEvent.pointerDown(place);
+        fireEvent.click(place);
+      });
+      expect(usePeek.getState().peek?.path).toBe("library/plan.md");
+    }
+    await act(async () => fireEvent.click(within(peek).getByRole("button", { name: "Close" })));
     expect(usePeek.getState().peek).toBeNull();
 
     await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek"));
@@ -104,6 +113,29 @@ describe("page peeks", () => {
     expect(usePeek.getState().peek?.path).toBe("library/plan.md");
     await act(async () => useWorkspace.getState().openPath("library/other.md", "full"));
     expect(usePeek.getState().peek).toBeNull();
+  });
+
+  it("slides out once it is closed, out of reach, and the view has its room and the keys at once", async () => {
+    document.documentElement.dataset.motion = "on";
+    try {
+      await shell();
+      await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+      const peek = await screen.findByRole("dialog", { name: "Page peek" });
+      expect(peek.dataset.state).toBe("open");
+      within(peek).getByRole("button", { name: "Close" }).focus();
+      await act(async () => fireEvent.keyDown(document.body, { key: "Escape" }));
+      expect(usePeek.getState().peek).toBeNull();
+      expect(peek.isConnected).toBe(true);
+      expect([peek.dataset.state, peek.hasAttribute("inert")]).toEqual(["closing", true]);
+      expect(peek.contains(document.activeElement)).toBe(false);
+      // Opened again meanwhile, it is the same one, back in its place.
+      await act(async () => useWorkspace.getState().openPath("library/other.md", "peek-side"));
+      expect([peek.isConnected, peek.dataset.state, peek.hasAttribute("inert")]).toEqual([true, "open", false]);
+      await act(async () => usePeek.getState().close());
+      await waitFor(() => expect(peek.isConnected).toBe(false));
+    } finally {
+      delete document.documentElement.dataset.motion;
+    }
   });
 
   it("is made wider from its edge with the keys, and keeps that", async () => {

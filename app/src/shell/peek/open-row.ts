@@ -30,18 +30,19 @@ export function useOpenRow(path: string | null): void {
   }, [path]);
 }
 
-/** For a peek: once it is closed, the list it was opened from has the keyboard again. What it was opened from may be gone, such as the side peek it was. */
-export function useKeysBack(): void {
+/** For a peek: once it is closed, the list it was opened from has the keyboard again. What it was opened from may be gone, such as the side peek it was.
+ * `closing`: it is closed, and still to be seen on its way out. */
+export function useKeysBack(closing = false): void {
   const row = usePeek((s) => s.row);
   const from = useRef(row);
   if (row !== null) from.current = row;
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (closing) return;
+    return () => {
       const last = from.current;
       if (usePeek.getState().row === null) requestAnimationFrame(() => backToRow(last));
-    },
-    [],
-  );
+    };
+  }, [closing]);
 }
 
 /** Gives the keyboard back to the list a peek was opened from, or to the page behind, when what had it went with the peek. */

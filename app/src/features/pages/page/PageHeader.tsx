@@ -8,7 +8,6 @@ import { lineIconName } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
 import { byKeyboard } from "../../../ui/last-input";
 import { focusIsLost } from "../../../ui/place";
-import { useTitleInSight } from "../../../shell/pane-bar";
 import { composing } from "../editor/ui/ime";
 import { CoverPicker } from "./CoverPicker";
 import { coverBackground, randomCover } from "./covers";
@@ -65,8 +64,6 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
   const background = coverBackground(meta.cover, files?.url);
   const iconButton = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
-  const titleRow = useRef<HTMLDivElement>(null);
-  useTitleInSight(titleRow);
   const glyph = iconGlyph(meta.icon);
   // One of the app's line icons ("icon:project"), drawn; else the emoji.
   const line = lineIconName(glyph);
@@ -169,7 +166,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
             </>
           )}
         </div>
-        <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
+        <div className={`kasten-page-title-row${date ? " has-date" : ""}`}>
           {/* A heading for screen readers to jump to, with no look of its own: the field in it has that. */}
           <h1 className="kasten-page-name" aria-label={meta.title.trim() || "Untitled"}>
             <TitleField
