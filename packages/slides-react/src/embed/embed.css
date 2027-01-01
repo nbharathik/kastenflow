@@ -105,6 +105,7 @@
 .ks-pv[data-scroll] {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .ks-pv h1,

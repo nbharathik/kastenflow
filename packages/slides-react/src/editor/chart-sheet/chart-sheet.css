@@ -22,6 +22,7 @@
   min-height: 0;
   margin: 4px 12px 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
 }
@@ -170,6 +171,7 @@ td:hover > .ks-chs-more,
   min-height: 0;
   padding: 6px 12px 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .ks-chs-pane > .ks-chs-foot {
   padding: 4px 0 10px;
@@ -182,6 +184,7 @@ td:hover > .ks-chs-more,
   margin: 0;
   padding: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .ks-chs-tag {
@@ -212,6 +215,7 @@ td:hover > .ks-chs-more,
   margin: 0;
   padding: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 0;
 }
 .ks-chs-columns legend {
@@ -239,6 +243,7 @@ td:hover > .ks-chs-more,
 .ks-chs-scroll {
   max-height: 320px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
 }

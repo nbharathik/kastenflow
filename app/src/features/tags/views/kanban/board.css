@@ -107,10 +107,12 @@
     position: relative;
     min-height: 0;
     flex: 1;
-    margin: 0 -4px;
-    padding: 2px 4px 0;
+    /* The scroll bar stands in the gap beside the column. */
+    margin: 0 calc(-1 * max(4px, var(--bar))) 0 -4px;
+    padding: 2px max(0px, calc(4px - var(--bar))) 0 4px;
     overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     /* What was reckoned and what was measured is made good by hand. */
     overflow-anchor: none;
     scrollbar-width: thin;
@@ -120,7 +122,7 @@
     content: "";
     position: absolute;
     top: var(--gap-top);
-    right: 4px;
+    right: max(0px, calc(4px - var(--bar)));
     left: 4px;
     height: var(--gap-height);
     border-radius: var(--radius-xl);

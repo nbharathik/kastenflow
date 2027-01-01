@@ -113,6 +113,7 @@ textarea.ui-field.kasten-animation-words {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-animation-data-body textarea.ui-field {
   height: 100%;

@@ -202,6 +202,7 @@
   & .kasten-embed-body {
     max-height: 480px;
     overflow: auto;
+    scrollbar-gutter: stable;
     padding: 2px 14px 8px;
     font-size: 0.95em;
 

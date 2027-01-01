@@ -19,6 +19,7 @@
   flex: 1 1 50%;
   flex-direction: column;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 4px;
   border-top: 1px solid var(--color-line);
   font-size: var(--text-13);
@@ -106,6 +107,7 @@
 .latex-problems-list {
   max-height: 148px;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 /* A row: the problem (a button that jumps to it) and, when the chat is there, "Fix this one" and "Explain" beside it. */

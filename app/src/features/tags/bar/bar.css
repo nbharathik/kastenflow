@@ -212,8 +212,9 @@
   max-height: var(--room);
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-2) max(0px, calc(var(--space-2) - var(--bar))) var(--space-2) var(--space-2);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   font-size: var(--text-13);
 
   &.is-form {
@@ -267,6 +268,7 @@
 .kasten-bar-props {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-bar-props-head {

@@ -288,7 +288,8 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    padding: var(--space-1) var(--space-4) var(--space-5);
+    scrollbar-gutter: stable;
+    padding: var(--space-1) max(0px, calc(var(--space-4) - var(--bar))) var(--space-5) var(--space-4);
   }
   .nd-designs {
     display: grid;

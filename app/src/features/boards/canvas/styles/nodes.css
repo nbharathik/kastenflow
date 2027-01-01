@@ -227,6 +227,7 @@
 
 .kasten-card-page.is-scrolling {
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-card-page .kasten-page.is-compact {

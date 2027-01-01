@@ -27,10 +27,11 @@
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--ks-raised);
   border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-pop);
-  padding: 20px;
+  padding: 20px max(0px, calc(20px - var(--bar, 0px))) 20px 20px;
   transition:
     translate var(--ks-base) var(--ks-ease),
     scale var(--ks-base) var(--ks-ease);

@@ -172,6 +172,7 @@
     margin: 0;
     padding: 4px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     list-style: none;
 
     & li {
@@ -209,6 +210,7 @@
     margin: 6px 0 0;
     padding: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     list-style: none;
 
     & li {

@@ -71,6 +71,7 @@
 .kasten-table-pop-list {
   margin-top: 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 
   & li {
     display: flex;
@@ -247,6 +248,7 @@
   flex-direction: column;
   gap: 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 
   & li {
     display: flex;

@@ -16,6 +16,7 @@
   max-height: 20rem;
   margin-top: 6px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border-radius: var(--radius-lg);
   box-shadow: inset 0 0 0 1px var(--color-line);
 

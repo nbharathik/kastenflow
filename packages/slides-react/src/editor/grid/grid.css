@@ -4,7 +4,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 28px;
+  scrollbar-gutter: stable;
+  padding: 28px max(0px, calc(28px - var(--bar, 0px))) 28px 28px;
   background: var(--ks-well);
   /* The focus shows on the slide that is shown, below. */
   outline: none;

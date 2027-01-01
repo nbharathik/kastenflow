@@ -15,6 +15,7 @@
   /* A definite height, so the table inside windows its rows and keeps its header. */
   height: min(560px, 60vh);
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 4px 10px 10px;
   font-family: var(--font-sans);
   font-size: var(--text-13);

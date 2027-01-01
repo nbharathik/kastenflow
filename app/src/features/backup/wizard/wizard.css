@@ -3,6 +3,7 @@
   width: min(100%, 520px);
   --modal-drop: 8vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-wiz {
   display: flex;
@@ -133,6 +134,7 @@
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-wiz-repo {
   display: flex;

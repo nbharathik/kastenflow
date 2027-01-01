@@ -149,6 +149,7 @@
 .kasten-cal-agenda {
   min-height: 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);

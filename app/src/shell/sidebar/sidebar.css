@@ -90,6 +90,7 @@
     /* As wide as the pages under them, which keep the room of their scroll bar. */
     padding-right: max(0px, calc(var(--bar) - 6px));
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-view {
     display: flex;
@@ -148,6 +149,7 @@
     /* The scroll bar stands in the margin; its room is kept (styles.css). */
     padding: 0 max(0px, calc(6px - var(--bar))) var(--space-2) 6px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-tree-box {
     position: relative;
@@ -475,6 +477,7 @@
     min-height: 0;
     flex: 0 1 auto;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .side-all-head {
     padding: var(--space-2) var(--space-2) var(--space-1);

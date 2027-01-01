@@ -57,8 +57,70 @@ it("moves things from code in these places only", () => {
   expect(Object.keys(MOVES).filter((path) => !found.includes(path))).toEqual([]);
 });
 
-it("keeps the room of the scroll bar in the page and in the views that scroll", () => {
+/** Each rule of a style sheet with what it sets itself, without the rules nested in it. */
+function rulesOf(css: string): { name: string; sets: string }[] {
+  const out: { name: string; sets: string }[] = [];
+  const open: typeof out = [];
+  let text = "";
+  for (const sign of css.replace(/\/\*[\s\S]*?\*\//g, "")) {
+    if (sign === "{") {
+      const own = text.lastIndexOf(";") + 1;
+      if (open.length > 0) open.at(-1)!.sets += text.slice(0, own);
+      const rule = { name: text.slice(own).trim().replace(/\s+/g, " ").replace(/^& /, ""), sets: "" };
+      out.push(rule);
+      open.push(rule);
+      text = "";
+    } else if (sign === "}") {
+      const rule = open.pop();
+      if (rule) rule.sets += text;
+      text = "";
+    } else text += sign;
+  }
+  return out;
+}
+
+it("keeps the room of its scroll bar in everything that scrolls up and down", () => {
+  // These are as long as what is in them when they open (menus), scroll to the side only, or are drawn to their own size.
+  const WITHOUT: Record<string, string> = {
+    ".kasten-popup.kasten-menu-box": "a menu",
+    ".kasten-popup.kasten-menu-list": "a menu",
+    ".kasten-siblings > .ui-list": "a menu",
+    ".kasten-pop.is-floating": "a menu",
+    ".kasten-board-menu": "a menu",
+    ".kasten-chat-model-menu": "a menu, with the list that scrolls in it",
+    ".kasten-form-list": "a menu",
+    ".ks-popover": "a menu",
+    ".ks-pv-menu": "a menu",
+    ".ui-days-panel": "a month of days, which fits",
+    ".kasten-ext-pop-host .kasten-popup.kasten-ext-pop": "one event of a calendar",
+    ".kasten-browser-stage": "a web page, which has bars of its own",
+    ".kasten-cal-hours": "no bar is drawn",
+    ".maths-text": "lines that do not wrap",
+    ".ks-cp-code": "lines that do not wrap",
+    ".ks-pv pre": "lines that do not wrap",
+    ".ks-cs-area.is-code": "lines that do not wrap",
+    ".kae-words textarea": "lines that lie over others, letter on letter",
+    ".ks-stage": "the slide, as large as there is room",
+    ".ks-side-panel": "holds the box that scrolls",
+    ".ks-presenter": "holds the boxes that scroll",
+    ".kae": "holds the boxes that scroll",
+  };
+  const kept = new Set<string>();
+  const found = ["app/src", "packages/slides-react/src", "packages/animation/src"]
+    .flatMap((dir) => files(join(ROOT, dir), /\.css$/))
+    .filter((path) => !/[\\/](dev|smart-kit|site)[\\/]/.test(path))
+    .flatMap((path) => {
+      return rulesOf(readFileSync(path, "utf8")).flatMap(({ name, sets }) => {
+        if (!/(?<![\w-])overflow(-y)?\s*:\s*(auto|scroll|hidden auto|hidden scroll)\s*(;|$)/.test(sets) || /scrollbar-gutter\s*:/.test(sets)) return [];
+        const reason = Object.keys(WITHOUT).find((one) => one === name || one.endsWith(` ${name}`));
+        if (reason) kept.add(reason);
+        return reason ? [] : [`${named(path)} ${name}`];
+      });
+    });
+  expect(found).toEqual([]);
+  // The list is true.
+  expect(Object.keys(WITHOUT).filter((one) => !kept.has(one))).toEqual([]);
+  // And those written with a class of Tailwind, and the pane of a view.
   const styles = readFileSync(join(PLACES[0]!, "styles.css"), "utf8");
-  const rule = /\.kasten-page-main,([^{}]*)\{\s*scrollbar-gutter: stable;/.exec(styles)?.[1];
-  for (const name of ["[data-scroll-root]:has(> .ui-frame:not(.is-full))", ".side-scroll", ".ui-side-body", ".ks-sp-body"]) expect(rule).toContain(name);
+  expect(styles).toMatch(/:where\(\.overflow-y-auto, \.overflow-auto\):not\(\[data-scroll-root\]\),\s*\[data-scroll-root\]:has\(> \.ui-frame:not\(\.is-full\)\) \{\s*scrollbar-gutter: stable;/);
 });

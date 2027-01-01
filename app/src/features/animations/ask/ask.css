@@ -7,8 +7,9 @@
   gap: 12px;
   width: min(100%, 720px);
   max-height: 88vh;
-  padding: 16px 20px 20px;
+  padding: 16px max(0px, calc(20px - var(--bar))) 20px 20px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .kasten-ask-head {
   display: flex;
@@ -71,4 +72,5 @@
   max-height: 320px;
   margin: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }

@@ -226,6 +226,7 @@
   width: 264px;
   max-height: min(70vh, 480px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 6px;
   font-family: var(--font-sans);
 }

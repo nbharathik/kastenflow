@@ -42,4 +42,5 @@
 .kasten-stack-card-body {
   max-height: 60vh;
   overflow: auto;
+  scrollbar-gutter: stable;
 }

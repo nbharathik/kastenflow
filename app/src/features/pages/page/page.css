@@ -50,6 +50,7 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* The room the caret keeps when the browser itself scrolls to it (the arrows); the editor keeps the same (crepe.ts). */
   scroll-padding: 48px 0 96px;
 }
@@ -212,6 +213,7 @@
     margin: 0;
     padding: 12px 14px;
     overflow: auto;
+    scrollbar-gutter: stable;
     color: var(--notion-text);
     font-family: var(--notion-font-code);
     font-size: var(--text-12);

@@ -25,6 +25,7 @@
   margin: 0 -8px;
   padding-top: 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .ks-rs-note {

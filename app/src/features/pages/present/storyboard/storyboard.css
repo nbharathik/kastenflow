@@ -163,6 +163,7 @@
     max-height: 180px;
     flex: 1;
     overflow: auto;
+    scrollbar-gutter: stable;
     border-radius: var(--radius-sm);
   }
   .sb-piece:focus-visible {

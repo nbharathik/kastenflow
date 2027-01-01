@@ -462,7 +462,7 @@
   .ui-dialog {
     --modal-drop: 10vh;
     width: min(100%, 440px);
-    padding: 20px 22px 16px;
+    padding: 20px max(0px, calc(22px - var(--bar))) 16px 22px;
     gap: 10px;
   }
   .ui-dialog-title {
@@ -485,6 +485,7 @@
   /* In a low window a small dialog scrolls, so its buttons are never cut off. */
   .ui-modal.ui-dialog {
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 }
 

@@ -87,6 +87,7 @@
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 0 max(0px, calc(8px - var(--bar))) 24px 8px;
 }
 

@@ -5,6 +5,7 @@
 .kasten-view-in-page {
   max-height: min(560px, 60vh);
   overflow: auto;
+  scrollbar-gutter: stable;
 
   &.is-table,
   &.is-timeline {

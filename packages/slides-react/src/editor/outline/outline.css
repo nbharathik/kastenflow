@@ -4,7 +4,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px 24px 72px;
+  scrollbar-gutter: stable;
+  padding: 24px max(0px, calc(24px - var(--bar, 0px))) 72px 24px;
   background: var(--ks-well);
   outline: none;
 }

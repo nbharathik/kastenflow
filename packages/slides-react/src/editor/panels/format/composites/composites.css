@@ -92,8 +92,9 @@
 .ks-cs-options {
   max-height: 240px;
   margin: 0;
-  padding: 4px;
+  padding: 4px max(0px, calc(4px - var(--bar, 0px))) 4px 4px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .ks-cs-option {
@@ -159,6 +160,7 @@
   gap: 6px;
   max-height: 240px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ks-cs-gallery:empty {
   display: none;

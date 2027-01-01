@@ -60,9 +60,10 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* Slides that come and go above keep what is seen where it is. */
   overflow-anchor: auto;
-  padding: var(--space-1) var(--space-4) var(--space-12);
+  padding: var(--space-1) max(0px, calc(var(--space-4) - var(--bar))) var(--space-12) var(--space-4);
   outline: none;
 }
 
@@ -115,9 +116,10 @@
   position: relative;
   flex: none;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   max-height: 45%;
   margin: 0 var(--space-3) var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-3) max(0px, calc(var(--space-3) - var(--bar))) var(--space-3) var(--space-3);
   font-size: var(--text-12);
 }
 

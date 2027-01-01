@@ -44,6 +44,7 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--color-canvas);
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
@@ -243,6 +244,7 @@
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     list-style: none;
   }
 

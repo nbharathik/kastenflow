@@ -90,4 +90,5 @@
   margin-inline: -20px;
   padding-inline: 20px;
   overflow: auto;
+  scrollbar-gutter: stable;
 }

@@ -48,7 +48,8 @@
   width: 320px;
   flex-shrink: 0;
   overflow-y: auto;
-  padding: var(--space-4);
+  scrollbar-gutter: stable;
+  padding: var(--space-4) max(0px, calc(var(--space-4) - var(--bar))) var(--space-4) var(--space-4);
   border-left: 1px solid var(--color-line);
 }
 .kasten-publish-part {
@@ -145,6 +146,7 @@ button.kasten-publish-page[aria-pressed="true"] {
   .kasten-publish-body {
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .kasten-publish-preview {
     flex: none;

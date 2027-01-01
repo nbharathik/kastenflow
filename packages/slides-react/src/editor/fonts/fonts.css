@@ -11,6 +11,7 @@
 .ks-fonts-list {
   max-height: 280px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line);
   border-radius: var(--ks-radius);
 }

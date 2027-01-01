@@ -435,15 +435,14 @@ body {
   background-color: color-mix(in srgb, var(--color-muted) 55%, transparent);
 }
 
-/* The room of a scroll bar is kept, whether there is one or not: a page and a list never move sideways as they get too long for their
-   box, or short enough. `--bar` is how wide one is on this computer (lib/bar-width.ts). */
+/* The room of a scroll bar is kept, whether there is one or not: words never move sideways as what they stand in gets too long for its
+   box, or short enough. Every box that scrolls says so itself (test/steady.test.ts); here are those without a style of their own.
+   `--bar` is how wide a bar is on this computer (lib/bar-width.ts): a margin it stands in is that much smaller. */
 :root {
   --bar: 0px;
 }
-.kasten-page-main,
-[data-scroll-root]:has(> .ui-frame:not(.is-full)),
-:is(.kasten-tasks-scroll, .kasten-search-list, .inbox-list, .inbox-right, .kasten-journal-days-list, .kasten-chat-list-rows, .kasten-overview-body, .kasten-skill-scroll, .kasten-set-main),
-:is(.side-scroll, .ui-side-body, .kasten-stack-list, .ks-sp-body) {
+:where(.overflow-y-auto, .overflow-auto):not([data-scroll-root]),
+[data-scroll-root]:has(> .ui-frame:not(.is-full)) {
   scrollbar-gutter: stable;
 }
 

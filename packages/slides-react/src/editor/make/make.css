@@ -47,8 +47,9 @@
   min-height: 0;
   /* The ring round a field at the edge is not cut off. */
   margin: -3px;
-  padding: 3px;
+  padding: 3px max(0px, calc(3px - var(--bar, 0px))) 3px 3px;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 /* The choices along the top. */
@@ -234,6 +235,7 @@
 .ks-mk-cells {
   max-height: 260px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
 }
@@ -298,6 +300,7 @@
     margin: -3px;
     padding: 3px;
     overflow: auto;
+    scrollbar-gutter: stable;
   }
   .ks-mk-body {
     display: flex;

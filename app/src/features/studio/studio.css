@@ -81,6 +81,7 @@
   padding: 6px;
   list-style: none;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-studio-files button {
@@ -121,6 +122,7 @@
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
+  scrollbar-gutter: stable;
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--text-12);

@@ -42,6 +42,7 @@
   width: min(320px, calc(100vw - 32px));
   max-height: 60vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 12px;
   border-radius: var(--radius-xl);
   background: var(--color-raised);

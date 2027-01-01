@@ -157,6 +157,7 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .history-page > .kasten-page-column {
     position: relative;

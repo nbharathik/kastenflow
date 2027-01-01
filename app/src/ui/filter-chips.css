@@ -67,6 +67,7 @@
 .kasten-popup.ui-filter-choices {
   position: static;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   width: 256px;
   max-width: calc(100vw - 16px);
   outline: none;

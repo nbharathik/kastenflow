@@ -15,7 +15,8 @@
   min-height: 0;
   /* A table wider than a narrow pane (a split) scrolls sideways instead of being cut off. */
   overflow: auto;
-  padding: 12px 24px 32px;
+  scrollbar-gutter: stable;
+  padding: 12px max(0px, calc(24px - var(--bar))) 32px 24px;
 
   /* A view fills the room, its header in view, and a graph fills it too. */
   & > .kasten-tagdb {

@@ -83,6 +83,7 @@
   min-width: 0;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   container: setmain / inline-size;
 }
 

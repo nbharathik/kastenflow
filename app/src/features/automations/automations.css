@@ -356,7 +356,8 @@
   flex-direction: column;
   gap: var(--space-3);
   overflow-y: auto;
-  padding: var(--space-4) var(--space-5);
+  scrollbar-gutter: stable;
+  padding: var(--space-4) max(0px, calc(var(--space-5) - var(--bar))) var(--space-4) var(--space-5);
 
   & .kasten-changes-view {
     max-height: none;
@@ -392,6 +393,7 @@
 .kasten-auto-prompt {
   max-height: 240px;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-well);

@@ -43,6 +43,7 @@
   margin: 6px 0 0;
   padding-left: 18px;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .ks-im-mode {
   display: flex;

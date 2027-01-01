@@ -116,6 +116,7 @@
   min-height: 48px;
   max-height: 360px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 8px 10px;
   border-radius: var(--radius-md);
   background: var(--color-hover);

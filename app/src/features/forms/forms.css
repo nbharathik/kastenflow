@@ -326,6 +326,7 @@
   .kasten-form-picker > ul {
     max-height: 320px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     margin: 0;
     padding: 6px;
     list-style: none;

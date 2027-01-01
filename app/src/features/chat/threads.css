@@ -51,6 +51,7 @@
   min-height: 0;
   padding: 0 max(0px, calc(8px - var(--bar))) 8px 8px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .kasten-chat-list-count {
