@@ -47,7 +47,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     placeName: (href) => current()?.placeName?.(href) ?? null,
     people: () => current()?.people?.() ?? [],
     weekStart: () => current()?.weekStart?.() ?? 1,
-    openMenu: (event, path) => current()?.openMenu?.(event, path) ?? false,
+    openMenu: (event, path, select) => current()?.openMenu?.(event, path, select) ?? false,
     databases: () => current()?.databases?.() ?? [],
     mountDatabase: (host, tag, view) => current()?.mountDatabase?.(host, tag, view) ?? (() => {}),
     openDatabase: (tag, how) => current()?.openDatabase?.(tag, how),

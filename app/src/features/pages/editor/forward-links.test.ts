@@ -93,6 +93,14 @@ describe("forwardLinks", () => {
     expect(page.turnTableIntoDatabase).toHaveBeenCalledWith({ tag: "x" }, { index: 0 });
   });
 
+  it("hands on all a call was given, also what picks a link in its menu", () => {
+    const page = everyCall();
+    const held = forwardLinks(() => page);
+    const [event, select] = [new MouseEvent("contextmenu"), { picked: false, run: vi.fn() }];
+    expect(held.openMenu?.(event, "library/a.md", select)).toBe(true);
+    expect(page.openMenu).toHaveBeenCalledWith(event, "library/a.md", select);
+  });
+
   it("leaves the optional calls out when the page has none, so the menus do not offer them", () => {
     const held = forwardLinks(() => ({ pages: () => [], find: () => null, open: vi.fn() }) as unknown as LinkProvider);
     expect(held.copyLocation).toBeUndefined();

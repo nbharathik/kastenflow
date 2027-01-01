@@ -138,8 +138,9 @@ export interface LinkProvider {
   mountAskBlock?(host: HTMLElement, spec: AskBlockSpec): () => void;
   /** Shows the Open menu at a right-click on a link to the vault file at
    * `path`; true when it did (it has taken the click, so the browser's own
-   * menu stays away). */
-  openMenu?(event: MouseEvent, path: string): boolean;
+   * menu stays away). `select` picks the link, or lets go of it, to do
+   * something with several: only a link that can be picked has it. */
+  openMenu?(event: MouseEvent, path: string, select?: { picked: boolean; run(): void }): boolean;
   /** The title of the web page at `url`, read when a pasted link is turned
    * into a bookmark or a mention; null when it could not be read. */
   webTitle?(url: string): Promise<string | null>;

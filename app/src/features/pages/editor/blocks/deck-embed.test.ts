@@ -160,10 +160,11 @@ describe("opening what a link names", () => {
     await settle();
     const menu = (node: Element) => node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     const [page, deck, missing] = [...root!.querySelectorAll<HTMLElement>(".kasten-mention")];
+    // Neither stands alone on its line, so the menu has nothing to pick them with.
     menu(page!);
-    expect(links.openMenu).toHaveBeenLastCalledWith(expect.any(MouseEvent), "library/trip-plan.md");
+    expect(links.openMenu).toHaveBeenLastCalledWith(expect.any(MouseEvent), "library/trip-plan.md", undefined);
     menu(deck!);
-    expect(links.openMenu).toHaveBeenLastCalledWith(expect.any(MouseEvent), "projects/trip/talks/pitch.deck");
+    expect(links.openMenu).toHaveBeenLastCalledWith(expect.any(MouseEvent), "projects/trip/talks/pitch.deck", undefined);
     expect(links.openMenu).toHaveBeenCalledTimes(2);
     // On the embedded deck only its header is the link; a page that is not there has no menu.
     const embed = root!.querySelector<HTMLElement>(".kasten-deck-embed")!;

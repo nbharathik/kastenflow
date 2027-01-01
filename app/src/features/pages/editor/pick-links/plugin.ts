@@ -1,8 +1,9 @@
 // Picking the links to pages that stand on lines of their own, to do something
-// with all of them at once. A small checkbox takes the icon's place once the
-// pointer rests on the link, and on a selected block; once one is ticked, a click on any such
-// link ticks it, Shift+click a run, and Escape lets go. Several blocks selected
-// with nothing but such links in them count as picked too.
+// with all of them at once. It begins with "Select" in a link's menu, or X on
+// a selected one: each such link shows a small checkbox then, a click ticks it,
+// Shift+click a run, and Escape lets go. Until then a link keeps its icon
+// wherever the pointer is. Several blocks selected with nothing but such links
+// in them count as picked too.
 //
 // What is picked is the editor's own state, moved along as the page is edited.
 // It is never in the document, so nothing of it reaches the file or the undo.
@@ -16,7 +17,6 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
-import { REST_MS } from "../../../../lib/motion";
 import { usePrefs } from "../../../workspace/prefs";
 import { findLink, foundPage, isFileTarget, linksOf, parseWikiTarget } from "../links";
 import { pressGutter } from "../menus/gutter";
@@ -123,6 +123,25 @@ type Ask = (what: "all" | "view", lines: readonly PickLine[]) => void;
 const askers = new WeakMap<EditorView, Ask>();
 export const onPickAsk = (view: EditorView, ask: Ask | null): void => void (ask ? askers.set(view, ask) : askers.delete(view));
 
+/** "Select" in the menu of the link at `pos`: begins picking with it, or lets go of it. Undefined for a link that cannot be picked. */
+export function selectAt(ctx: Ctx, view: EditorView, pos: number): { picked: boolean; run(): void } | undefined {
+  const pickable = () => {
+    const line = lineAt(view.state.doc, pos);
+    return line !== null && pageOf(ctx, line) !== null;
+  };
+  if (!pickable()) return undefined;
+  return {
+    picked: pickedLines(view.state).some((line) => line.pos === pos),
+    run: () => {
+      // The page may have changed while the menu was open.
+      if (view.isDestroyed || !pickable()) return;
+      // Escape and the other keys are the page's from here.
+      view.focus();
+      toggle(ctx, view, pos, false);
+    },
+  };
+}
+
 /** What "Put in a view" in the block menu acts on: the block at `pos` or those selected, when they are links to pages and nothing else. Null offers nothing. */
 export function viewFromBlocks(view: EditorView, pos: number, several: boolean): (() => void) | null {
   const ask = askers.get(view);
@@ -133,10 +152,6 @@ export function viewFromBlocks(view: EditorView, pos: number, several: boolean):
 }
 
 class PickLinks {
-  /** The link that shows its box, for the pointer that rests on it. */
-  private hovered: HTMLElement | null = null;
-  private over: HTMLElement | null = null;
-  private rest: ReturnType<typeof setTimeout> | undefined;
   private press: (() => void) | null = null;
   /** The press on a link waits for the button to come up: it may be a drag over several. */
   private held = false;
@@ -149,24 +164,18 @@ class PickLinks {
     // Before the link's own listeners, which open its page.
     view.dom.addEventListener("pointerdown", this.onPointer, true);
     view.dom.addEventListener("mousedown", this.onDown, true);
-    view.dom.addEventListener("mouseover", this.onOver);
-    view.dom.addEventListener("mouseleave", this.onLeave);
   }
 
   update(view: EditorView, before: EditorState): void {
-    if (view.state.doc !== before.doc) this.offer(null);
     if (view.state.doc === before.doc && view.state.selection === before.selection && key.getState(view.state) === key.getState(before)) return;
     for (const then of watchers.get(view) ?? []) then();
   }
 
   destroy(): void {
-    clearTimeout(this.rest);
     this.press?.();
     const { dom } = this.view;
     dom.removeEventListener("pointerdown", this.onPointer, true);
     dom.removeEventListener("mousedown", this.onDown, true);
-    dom.removeEventListener("mouseover", this.onOver);
-    dom.removeEventListener("mouseleave", this.onLeave);
   }
 
   /** The link under the pointer that can be picked, and where it is. */
@@ -177,35 +186,10 @@ class PickLinks {
     return line && pageOf(this.ctx, line) !== null ? { el, pos: line.pos } : null;
   }
 
-  private offer(el: HTMLElement | null): void {
-    clearTimeout(this.rest);
-    if (this.hovered === el) return;
-    this.hovered?.removeAttribute("data-pick");
-    el?.setAttribute("data-pick", "");
-    this.hovered = el;
-  }
-
-  private readonly onOver = (event: MouseEvent) => {
-    if (event.buttons !== 0) return;
-    const el = event.target instanceof Element ? event.target.closest<HTMLElement>(".kasten-mention") : null;
-    if (el === this.over) return;
-    this.over = el;
-    this.offer(null);
-    if (el) this.rest = setTimeout(() => this.offer(this.at(el)?.el ?? null), REST_MS);
-  };
-  private readonly onLeave = () => {
-    this.over = null;
-    this.offer(null);
-  };
-
+  /** The link a press ticks, once picking has begun. */
   private picks(event: MouseEvent): { pos: number } | null {
     if (this.passing || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey) return null;
-    const picking = pickedLines(this.view.state).length > 0;
-    const icon = event.target instanceof Element ? event.target.closest(".kasten-mention-icon") : null;
-    // A press before the box shows is the link's own.
-    const box = icon !== null && (this.hovered?.contains(icon) || icon.closest(".ProseMirror-selectednode") !== null);
-    if (!picking && (!box || event.shiftKey)) return null;
-    return this.at(event.target);
+    return pickedLines(this.view.state).length > 0 ? this.at(event.target) : null;
   }
 
   private readonly onPointer = (event: PointerEvent) => {

@@ -125,9 +125,10 @@ rename, reorder or remove them.
 
 ## Select rows and change many at once
 
-Rest the mouse on a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
-`Ctrl+Space` works in any cell). **Shift+click** picks a run, and **Pick all** on the bar takes the
-rest. A row that a filter hides is not picked.
+Choose **Select** in a row's menu, or press `X` on it (in a table, on its title cell;
+`Ctrl+Space` works in any cell). Every row then shows a checkbox until you press `Esc`.
+**Shift+click** picks a run, and **Pick all** on the bar takes the rest. A row that a filter hides
+is not picked.
 
 | Button | Key | What it does |
 | --- | --- | --- |
@@ -243,9 +244,9 @@ board. The view is a list of links you chose, and the pages themselves are not c
 
 - **From pages you picked:** choose **Put in a view** in the bar, then **List**, **Table**,
   **Gallery** or **Board**. It goes to the end of the page that is open, or asks **Which page?**.
-- **From links in a page:** rest the mouse on a link that stands alone on its line, and a checkbox takes its
-  icon's place. Tick it, click the others, and the same bar shows. The view takes the place of the
-  links.
+- **From links in a page:** select the lines they stand on, or choose **Select** in the menu of a link that
+  stands alone on its line and click the others. The same bar shows, and the view takes the place of
+  the links.
 - **From nothing:** type `/` and choose **List of pages**, then pick the pages.
 - **Add pages** by dragging them to their place in the view, or with **New**, which makes a sub-page
   of the page you are on.

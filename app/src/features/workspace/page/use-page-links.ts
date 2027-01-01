@@ -8,6 +8,7 @@ import { webTitle } from "../../../lib/api";
 import { isDay } from "../../../lib/dates";
 import { noteLink } from "../../../lib/kasten-links";
 import { showOpenMenu } from "../../../shell/open-menu";
+import { selectItem } from "../../../shell/select-entry";
 import type { VaultClient } from "../../../lib/vault/types";
 import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
@@ -93,8 +94,8 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       ...peopleLinks(),
       webTitle,
       placeName,
-      openMenu: (event, path) => {
-        showOpenMenu(event, path);
+      openMenu: (event, path, select) => {
+        showOpenMenu(event, path, select && [selectItem(select.picked, select.run)]);
         return true;
       },
       ...databaseLinks(() => (HOLDS_PAGES.has(noteAt(useWorkspace.getState().notes, session.path)?.kind ?? "") ? session.path : null)),

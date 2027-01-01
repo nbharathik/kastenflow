@@ -3,7 +3,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { REST_MS } from "../../../../lib/motion";
 import { useTestEditor } from "../../../../test/editor";
 import { refreshMentions } from "../blocks/wikilink-view";
 import type { LinkProvider } from "../links";
@@ -12,19 +11,28 @@ import { pickLines } from "./lines";
 import { onPickAsk, pickedLines, tickOnly, viewFromBlocks } from "./plugin";
 
 const titles = ["A", "B", "C", "D"];
-const links: LinkProvider = { pages: () => titles.map((title) => ({ title, path: `library/${title}.md` })), open: vi.fn(), create: vi.fn() };
+type Select = Parameters<NonNullable<LinkProvider["openMenu"]>>[2];
+/** What the menu of the last right-click offers. */
+let select: Select;
+const links: LinkProvider = {
+  pages: () => titles.map((title) => ({ title, path: `library/${title}.md` })),
+  open: vi.fn(),
+  create: vi.fn(),
+  openMenu: (_event, _path, offered) => {
+    select = offered;
+    return true;
+  },
+};
 const editor = useTestEditor({ links });
 
 const link = (name: string) => [...editor.view.dom.querySelectorAll<HTMLElement>(".kasten-mention")].find((el) => el.dataset.wikiLink === name)!;
 const down = (el: Element, init: MouseEventInit = {}) => el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init }));
 const icon = (name: string) => link(name).querySelector(".kasten-mention-icon")!;
-/** The box of a link, once the pointer has rested on it. */
-const box = (name: string) => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  link(name).dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-  vi.advanceTimersByTime(REST_MS);
-  vi.useRealTimers();
-  return icon(name);
+/** What a right-click on a link offers for picking. */
+const menuOf = (name: string): Select => {
+  select = undefined;
+  link(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  return select;
 };
 const picked = () => pickedLines(editor.view.state).map((line) => line.value);
 const checked = () => [...editor.view.dom.querySelectorAll('[role="checkbox"][aria-checked="true"].kasten-mention')].map((el) => (el as HTMLElement).dataset.wikiLink);
@@ -63,28 +71,31 @@ describe("ticking", () => {
     refreshMentions();
     refreshMentions();
     expect(says()).toEqual(["link", "A"]);
-    down(box("A"));
+    menuOf("A")!.run();
     expect(says()).toEqual(["checkbox", "A"]);
   });
 
-  it("waits for the pointer to rest on the link: a press in passing opens its page", () => {
+  it("leaves a link as it is under the pointer, and as a selected block: its icon opens the page", () => {
     editor.open(LINKS);
+    const before = link("A").outerHTML;
+    vi.useFakeTimers();
     link("A").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    expect(link("A").hasAttribute("data-pick")).toBe(false);
+    vi.advanceTimersByTime(5000);
+    vi.useRealTimers();
+    expect(link("A").outerHTML).toBe(before);
+    editor.view.dispatch(editor.view.state.tr.setSelection(rangeBetween(editor.doc, 0, 0)!));
     down(icon("A"));
     expect(links.open).toHaveBeenCalledTimes(1);
     expect(picked()).toEqual([]);
-    box("B");
-    expect(link("B").hasAttribute("data-pick")).toBe(true);
-    link("C").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    expect(link("B").hasAttribute("data-pick")).toBe(false);
   });
 
-  it("starts at the checkbox; then a click ticks, Shift+click a run, and Escape lets go", () => {
+  it("starts with Select in a link's menu; then a click ticks, Shift+click a run, and Escape lets go", () => {
     editor.open(LINKS);
     down(link("B"));
     expect(links.open).toHaveBeenCalledTimes(1);
-    down(box("A"));
+    expect(menuOf("A")).toMatchObject({ picked: false });
+    menuOf("A")!.run();
+    expect(menuOf("A")).toMatchObject({ picked: true });
     expect(picked()).toEqual(["A"]);
     down(link("C"), { shiftKey: true });
     expect(checked()).toEqual(["A", "B", "C"]);
@@ -98,6 +109,15 @@ describe("ticking", () => {
     expect(editor.view.dom.querySelector('.kasten-mention[role="checkbox"]')).toBeNull();
     expect(link("A").getAttribute("role")).toBe("link");
     expect(editor.save()).toBe(LINKS);
+  });
+
+  it("is not offered for a link that is only part of its line", () => {
+    editor.open("See [[A]] first\n\n[[B]]\n");
+    expect(menuOf("A")).toBeUndefined();
+    const offered = menuOf("B")!;
+    editor.view.dispatch(editor.view.state.tr.insertText("Now ", editor.doc.child(0).nodeSize + 1));
+    offered.run();
+    expect(picked()).toEqual([]);
   });
 
   it("goes along with edits, and lets go of a link that is gone or gets words beside it", () => {

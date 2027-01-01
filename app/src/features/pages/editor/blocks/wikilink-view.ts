@@ -32,6 +32,7 @@ import { chooseLink } from "./link-chooser";
 import { OPEN_LINK, type ClickKeys } from "./link-here";
 import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
 import { viewInHeading } from "../project-view";
+import { selectAt } from "../pick-links/plugin";
 import { isTickable } from "../pick-links/tickable";
 import { wikiLinkSchema } from "../wikilink";
 
@@ -110,7 +111,9 @@ class WikiLinkView implements NodeView {
     this.dom.addEventListener("contextmenu", (event) => {
       if (this.dom.classList.contains("kasten-embed") && !inHead(event.target)) return;
       const path = this.vaultPath();
-      if (path && linksOf(this.ctx).openMenu?.(event, path)) event.preventDefault();
+      const pos = this.getPos?.();
+      const select = this.view && pos !== undefined ? selectAt(this.ctx, this.view, pos) : undefined;
+      if (path && linksOf(this.ctx).openMenu?.(event, path, select)) event.preventDefault();
     });
     onOpenDay(this.dom, () => this.pickDay());
     this.render();
