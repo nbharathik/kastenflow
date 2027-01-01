@@ -276,12 +276,12 @@ describe("Explain", () => {
 
   it("carries on in a new chat with the passage and the answer ready to build on", async () => {
     chat.answer = "A short explanation.";
-    useShell.setState({ chatOpen: false });
+    useShell.setState({ miniOpen: false });
     select("Check the poles.");
     const panel = await opened("explain", "Explain");
     await act(async () => fireEvent.click(await within(panel).findByRole("button", { name: "Continue in chat" })));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     const id = useChat.getState().active!;
     const draft = drafts.get(id)!;
     expect(draft).toContain("About this passage in “Trip”:");
@@ -326,14 +326,14 @@ describe("AI actions in the panel", () => {
   });
 
   it("opens the chat with “Lay out this page” ready, which asks nothing yet, and puts nothing in the page from here", async () => {
-    useShell.setState({ chatOpen: false });
+    useShell.setState({ miniOpen: false });
     editor.caret("The tent goes last.", true);
     const panel = await opened("ask", "Ask AI");
     const row = await within(panel).findByRole("group", { name: "AI actions" });
     await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Lay out this page" })));
     // The panel is gone and the chat is open, with what the action says waiting for the person.
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(useShell.getState().chatOpen).toBe(true));
+    await waitFor(() => expect(useShell.getState().miniOpen).toBe(true));
     const ready = useReadyActions.getState()[useChat.getState().active!]!;
     expect(ready.title).toBe("Lay out this page");
     expect(ready.words).toContain("read_page_blocks");

@@ -49,19 +49,32 @@ KastenFlow. For running Claude Code or Codex in a terminal, see
 
 ## Open, fold and move the chat
 
-The round button at the lower right opens the chat over the page. The page does not move, and you can go on
-writing in it or go to another one. The chat stays, with the words you have not sent and the answer being written.
+The window has two chats. Each has a conversation of its own, and both can be open at once.
 
-- `Ctrl+Shift+A` (`Cmd+Shift+A` on a Mac) opens the chat with the cursor in its box. Pressed in the box, it folds the chat.
-  You can start typing at once, also while the chat is still opening.
-- `Esc` stops an answer that is being written; the next `Esc` folds the chat. A folded chat goes on with its answer.
-- The button shows a dot while an answer is written, and a number when chats have finished or need you.
-- Drag the chat by its top to another corner, or choose **Move to the left** or **Move to the top** in its ••• menu.
-  Drag an edge to change its size.
-- **Open at the side** and **Open in the Chat view** change where it stands and keep the conversation.
-  In a narrow window it always opens over the page.
+| | Mini chat | Main chat |
+| --- | --- | --- |
+| Opens with | The round button at the lower right | The chat button at the top right, which is always there |
+| Where it is | A small window over the page; the page does not move | A column beside the page |
+| Good for | A quick question | Longer work |
 
-In a deck, the deck's own assistant takes the button's place: press **Assistant** at the top right. It knows the slide you are on.
+You can go on writing in the page or go to another one. A chat keeps the words you have not sent, and goes on with its
+answer when you put it away.
+
+- Press a chat's button again to put it away.
+- `Ctrl+Shift+A` (`Cmd+Shift+A` on a Mac) opens the chat you used last, with the cursor in its box. Pressed in the box, it
+  folds that chat. You can start typing at once, also while the chat is still opening.
+- **Open at the side** moves a conversation from the mini chat to the main chat. **Open as the mini chat**, in the main
+  chat's ••• menu, moves it back. **Open in the Chat view** shows it in a tab of its own.
+- `Esc` stops an answer that is being written; the next `Esc` folds the mini chat.
+- Drag the mini chat by its top to another corner, or choose **Move to the left** or **Move to the top** in its ••• menu.
+  Drag an edge of either chat to change its size.
+- A button shows a dot while an answer is written, and a number when chats have finished or need you. The round button
+  speaks for the mini chat, and the one at the top for all others.
+
+In a narrow window the main chat opens over the page, one of the two is open at a time, and `Esc` closes either.
+
+In a deck, the deck's own assistant takes the round button's place: press **Assistant** at the top right. It knows the slide
+you are on.
 
 ## Ask about a page
 
@@ -74,8 +87,8 @@ and also decks and days. The chips show what goes with your question.
 Type `/` for things the chat can do, such as **Outline**, **Extract action items** or **Draw a diagram**, and for
 [your skills](agents.md#skills).
 
-**Ask AI about this page** in a page's ••• menu starts a chat about it. The **AI panel** button at the top of a page opens
-a chat beside that page, so two open pages can each have their own.
+**Ask AI about this page** in a page's ••• menu starts a chat about it, in the chat you used last. **AI panel beside this
+page** in the same menu opens a chat that belongs to that page alone, so two open pages can each have their own.
 
 Under an answer you can **Copy** it or **Try again**. Its **More** menu has **Insert in page** and **Pin as card**, which keeps the answer as a card.
 **Edit and resend** changes a question you sent. When an answer links to a page that is not in your notes, or that was
@@ -214,6 +227,8 @@ The attachments of all chats share 200 MB. When that is full, delete old chats t
 - **Use that page’s chat:** each page keeps its own. If it has none, your first message there starts one.
 - **Start a new chat** every time you switch.
 
+With both chats open, the last two change the chat you used last, and the other one stays as it is.
+
 You can also tie a chat by hand: **Tie to this page** in the chat's ••• menu, and **Untie from** to undo it. The tie
 follows the page when you rename or move it.
 
@@ -253,8 +268,7 @@ These are in Settings → AI.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| Show the AI button | On, Off (the chat then has a button at the top right) | On |
-| Open the chat | Over the page, At the side | Over the page |
+| Show the AI button | On, Off (no mini chat; the main chat stays at the top right) | On |
 | Selected text | Add automatically, Only with “Add to chat”, Never | Add automatically |
 | When I switch pages | Keep this chat and follow the page, Use that page’s chat, Start a new chat | Keep this chat |
 | Live blocks in answers | Automatic, Fewer (only when you ask), Off | Automatic |

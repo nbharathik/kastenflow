@@ -26,7 +26,7 @@ beforeEach(async () => {
   chat = scriptedChat();
   resetChat(chat);
   drafts.clear();
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   useDiagrams.setState({ list: [], loaded: false, templateFor: null });
   useDiagramHost.setState({ modal: null, picker: null, pickFor: null, queue: [], seen: [], editing: [] });
   setEditorBackend({ status: async () => MISSING, install: async () => "installed", cancel: async () => {}, remove: async () => {} });
@@ -48,7 +48,7 @@ describe("Draw with AI in the Diagrams view", () => {
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(thread.context).toEqual([]);
     expect(drafts.get(thread.id)).toBe("Draw a diagram of ");
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(chat.requests).toEqual([]);
   });
 });
@@ -64,7 +64,7 @@ describe("Draw with AI in Insert → Diagram…", () => {
     expect(await asked).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Choose a diagram" })).toBeNull();
     expect(useDiagramHost.getState().pickFor).toBeNull();
-    await waitFor(() => expect(useShell.getState().chatOpen).toBe(true));
+    await waitFor(() => expect(useShell.getState().miniOpen).toBe(true));
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(useReadyActions.getState()[thread.id]?.words).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "draw-diagram")!.instruction);
     expect(thread.context).toMatchObject([{ kind: "deck", label: "talk", ref: ["library/talk.deck"] }]);

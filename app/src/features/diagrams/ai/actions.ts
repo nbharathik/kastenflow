@@ -5,8 +5,8 @@
 // the diagram tools, and what it changes waits in the chat's change bar to be
 // looked at and applied. Nothing here writes a diagram.
 
-import { useShell } from "../../../lib/store";
 import { diagramChip } from "../../chat/context";
+import { openChat } from "../../chat/frame";
 import { prefillMessage } from "../../chat/message-drafts";
 import { runInChat } from "../../chat/run-action";
 import { useChat } from "../../chat/store";
@@ -20,27 +20,11 @@ export interface Named {
   title: string;
 }
 
-/** The chat's message box, once the dock has it on the page. */
-const messageBox = () => document.querySelector<HTMLTextAreaElement>('.kasten-chat-dock textarea[aria-label="Message"]');
-
-/** Puts the cursor in the message box, which the dock may take a few frames to show. */
-function focusMessageBox(tries = 8): void {
-  if (typeof requestAnimationFrame !== "function") return;
-  requestAnimationFrame(() => {
-    const box = messageBox();
-    if (box) {
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    } else if (tries > 0) focusMessageBox(tries - 1);
-  });
-}
-
-/** A new chat in the dock about `chips`, with `words` ready in its message box and the cursor after them: the person finishes the sentence. */
+/** A new chat about `chips`, with `words` ready in its message box and the cursor after them: the person finishes the sentence. */
 export function startDraft(chips: Chip[], words: string): string {
   const id = useChat.getState().start({ context: chips, open: true, follow: false });
-  useShell.getState().toggleChat(true);
   prefillMessage(id, words);
-  focusMessageBox();
+  openChat();
   return id;
 }
 

@@ -1,42 +1,58 @@
-// The AI beside the page: the round button at the lower right, and the chat
-// it opens. The chat's own code loads when it is first opened (or when the
-// pointer is on the button), and it is then kept: folded, it is out of sight
-// with its place, its half-written words and its running answer.
+// The window's two chats (front.ts): the mini chat with its round button, in
+// the pages' room, and the main chat beside it. Their code loads when one is
+// first opened (or when the pointer is on the button), and a chat is then
+// kept: folded, it is out of sight with its place, its half-written words and
+// its running answer.
 
 import { Activity, useState } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
-import { useShell } from "../../lib/store";
 import { usePresence } from "../../lib/presence";
+import { useShell } from "../../lib/store";
 import { ViewBoundary } from "../../ui/ViewBoundary";
 import { AiButton } from "./AiButton";
-import { useFrame } from "./frame";
 
-/** As long as the pop-up takes to fold (dock.css). */
+/** As long as the mini chat takes to fade out (dock.css). */
 const FOLD_MS = 140;
 
-const ChatDock = lazyNow(() => import("./ChatDock").then((m) => m.ChatDock));
+const MiniChat = lazyNow(() => import("./MiniChat").then((m) => m.MiniChat));
+const MainChat = lazyNow(() => import("./MainChat").then((m) => m.MainChat));
 
 // Only ahead of time: a load that fails here is tried again, and told, when the chat opens.
-const warm = () => void ChatDock.load().catch(() => {});
+const warm = () => void MiniChat.load().catch(() => {});
 
-export default function ChatHost() {
-  const open = useShell((s) => s.chatOpen && !s.focusMode);
-  // The pop-up folds back into its button; a column is gone at once.
-  const popup = useFrame((s) => s.form === "popup");
-  const { present, state } = usePresence(open, popup ? FOLD_MS : 0);
-  const [opened, setOpened] = useState(open);
-  if (open && !opened) setOpened(true);
+/** True from the first time `open` is. */
+function useOnceOpen(open: boolean): boolean {
+  const [once, setOnce] = useState(open);
+  if (open && !once) setOnce(true);
+  return once || open;
+}
+
+export function MiniHost() {
+  const open = useShell((s) => s.miniOpen && !s.focusMode);
+  const { present, state } = usePresence(open, FOLD_MS);
   return (
     <>
-      {opened && (
-        <ViewBoundary place="chat">
+      {useOnceOpen(open) && (
+        <ViewBoundary place="mini-chat">
           <Activity mode={present ? "visible" : "hidden"}>
-            <ChatDock closing={state === "closing"} />
+            <MiniChat closing={state === "closing"} />
           </Activity>
         </ViewBoundary>
       )}
-      <AiButton open={open} warm={warm} />
+      <AiButton warm={warm} />
     </>
   );
+}
+
+/** A column is there or gone in one picture, like all that takes room from the page. */
+export function MainHost() {
+  const open = useShell((s) => s.chatOpen && !s.focusMode);
+  return useOnceOpen(open) ? (
+    <ViewBoundary place="chat">
+      <Activity mode={open ? "visible" : "hidden"}>
+        <MainChat />
+      </Activity>
+    </ViewBoundary>
+  ) : null;
 }

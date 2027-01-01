@@ -19,6 +19,7 @@ import { startNewDeck } from "../../slides/store";
 import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
+import { chatIsOpen, useFront } from "../../chat/front";
 import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
@@ -235,11 +236,11 @@ function undoCommands(): Command[] {
 /** The app's own commands, then those of the plugins that are on. */
 export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
 
-/** A new chat, in the dock when that is open, else in the Chat view. */
+/** A new chat, in the window's chat used last when one is open, else in the Chat view. */
 async function newChat(): Promise<void> {
   const chat = await import("../../chat/view/new-chat");
   chat.newChat();
-  if (shell().chatOpen) focusComposer();
+  if (chatIsOpen(useFront.getState().front)) focusComposer();
   else workspace().go({ view: "chat" });
 }
 

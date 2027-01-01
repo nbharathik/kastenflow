@@ -89,6 +89,8 @@ it("keeps the room of its scroll bar in everything that scrolls up and down", ()
     ".kasten-siblings > .ui-list": "a menu",
     ".kasten-pop.is-floating": "a menu",
     ".kasten-board-menu": "a menu",
+    ".kasten-chat-menu": "a menu",
+    ".kasten-chat-changes-menu": "a menu",
     ".kasten-chat-model-menu": "a menu, with the list that scrolls in it",
     ".kasten-form-list": "a menu",
     ".ks-popover": "a menu",

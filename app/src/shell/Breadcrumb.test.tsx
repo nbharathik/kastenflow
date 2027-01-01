@@ -81,9 +81,9 @@ describe("the breadcrumb", () => {
   });
 
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
-    // Each part is 120 wide, in a row of 704 with two buttons at its end: the middle gives way.
+    // Each part is 120 wide, in a row of 584 with the page's buttons at its end: the middle gives way.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(704);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(584);
     const crumbs = bar();
     const names = () => [...crumbs.querySelectorAll("button:not(.ui-panebar-slot)")].map((b) => b.textContent?.trim());
     expect(names()).toEqual(["Demo", "…", "Three", "Four"]);

@@ -1,6 +1,6 @@
 // A chat's header, one calm row: its name, which opens the list of chats right
-// under it, and "…" for what is done with the chat. The window's chat also has
-// a new chat, its other forms and folding here.
+// under it, and "…" for what is done with the chat. Each of the window's two
+// chats also has a new chat here, a larger place for it, and its way out.
 
 import "../../pages/page/popups.css";
 
@@ -12,7 +12,8 @@ import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { bindingTitle } from "../binding/target";
 import { focusComposer } from "../focus";
-import type { ChatFrameActions } from "../frame";
+import { openChat, type ChatFrameActions } from "../frame";
+import { otherChat, useFront } from "../front";
 import { useChat } from "../store";
 import { isEmptyThread, threadTitle, type Thread } from "../thread";
 import { ChatList } from "./ChatList";
@@ -32,10 +33,15 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
     // The field had the focus and is gone: it goes to the name, unless it was taken elsewhere.
     requestAnimationFrame(() => document.activeElement === document.body && button.current?.focus());
   };
-  // This header goes with the chat that was left, and its button with it: the next chat is there to be written in.
+  // This header goes with the chat that was left, and its button with it: the next chat is there to be written in. One that the window's
+  // other chat shows came to the front there.
   const chosen = () => {
+    const elsewhere = frame && useFront.getState().front !== frame.form ? otherChat(frame.form) : null;
     setListed(false);
-    requestAnimationFrame(() => focusIsLost() && focusComposer());
+    requestAnimationFrame(() => {
+      if (elsewhere) openChat({ form: elsewhere });
+      else if (focusIsLost()) focusComposer();
+    });
   };
   const name = (
     <button
@@ -57,11 +63,11 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
         {/* A chat with a name of its own, or its first question, starts from that; a new one from nothing. */}
         <div className="kasten-chat-name-box">{renaming ? <NameField name={thread.title ?? (isEmptyThread(thread) ? "" : title)} onDone={named} /> : frame ? name : <h1>{name}</h1>}</div>
         {frame && <HeadButton icon="compose" label="New chat" disabled={isEmptyThread(thread)} onClick={newChat} />}
-        <ChatOptions thread={thread} moves={frame?.moves} onRename={() => setRenaming(true)} />
-        {/* One button for both ways, so the keyboard stays on it as the chat changes its form. */}
-        {frame?.side ? <HeadButton icon="panel" label="Open at the side" onClick={frame.side} /> : frame?.popup && <HeadButton icon="glance" label="Open as a pop-up" onClick={frame.popup} />}
-        {frame && <HeadButton icon="expand" label="Open in the Chat view" onClick={frame.full} />}
-        {frame && <HeadButton icon="minus" label="Fold the chat" onClick={frame.fold} />}
+        <ChatOptions thread={thread} frame={frame} onRename={() => setRenaming(true)} />
+        {/* The next larger place in sight, the others in "…". */}
+        {frame?.form === "popup" && frame.move && <HeadButton icon="panel" label="Open at the side" onClick={frame.move} />}
+        {frame?.form === "side" && <HeadButton icon="expand" label="Open in the Chat view" onClick={frame.full} />}
+        {frame && (frame.form === "popup" ? <HeadButton icon="minus" label="Fold the chat" onClick={frame.fold} /> : <HeadButton icon="close" label="Close the chat" onClick={frame.fold} />)}
       </header>
       {/* Beside the header, not in it: a press in the list is no drag of the chat. */}
       {listed && (

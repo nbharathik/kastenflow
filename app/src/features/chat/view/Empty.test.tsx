@@ -60,24 +60,24 @@ describe("the starts", () => {
 });
 
 describe("without an AI", () => {
-  it("says what stays on this computer, and hides its button with a way back", () => {
+  it("says what stays on this computer, and hides the button, with the mini chat, with a way back", () => {
     const toast = vi.fn();
     useWorkspace.setState({ toast });
-    useShell.setState({ chatOpen: true });
-    render(<NoProvider thread="t1" problem={null} framed />);
+    useShell.setState({ miniOpen: true });
+    render(<NoProvider thread="t1" problem={null} mini />);
     expect(screen.getByRole("button", { name: "Set up AI" })).toBeTruthy();
     expect(screen.getByText(/Your notes stay in your folder/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide this button" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide the AI button" }));
     expect(usePanelPrefs.getState().button).toBe(false);
-    expect(useShell.getState().chatOpen).toBe(false);
-    expect(screen.queryByRole("button", { name: "Hide this button" })).toBeNull();
+    expect(useShell.getState().miniOpen).toBe(false);
+    expect(screen.queryByRole("button", { name: "Hide the AI button" })).toBeNull();
     act(() => toast.mock.calls[0]![1].run());
     expect(usePanelPrefs.getState().button).toBe(true);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
   });
 
   it("offers to hide the button only in the chat that the button opens", () => {
     render(<NoProvider thread="t1" problem={null} />);
-    expect(screen.queryByRole("button", { name: "Hide this button" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hide the AI button" })).toBeNull();
   });
 });

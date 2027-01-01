@@ -8,6 +8,7 @@ import { said } from "../lib/said";
 import { canReadAloud } from "../features/aloud/local-voices";
 import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
+import { closeAiPanel, openAiPanel, panelKey } from "../features/chat/panels/state";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
@@ -59,6 +60,8 @@ export interface PageMenuState {
   language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
+  /** The page's own AI panel is open. */
+  aiOpen?: boolean;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -128,6 +131,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "AI panel beside this page": "ai-panel",
   "Read this page aloud": "read-page-aloud",
   "Use as an AI skill": "page-skill",
   "Stop using as a skill": "page-skill",
@@ -196,7 +200,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, aiOpen = false, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -288,6 +292,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     ...(note.kind === "project" ? [wholeProjectItem(note)] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    // A chat of this page's own, for who works on several pages at once.
+    { label: "AI panel beside this page", icon: icon("panel"), checked: aiOpen, onSelect: () => void (aiOpen ? closeAiPanel(panelKey(note)) : openAiPanel(note)) },
     ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),
     ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },

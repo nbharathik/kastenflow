@@ -122,7 +122,7 @@ describe("the row at the top", () => {
       [["shell", "peek", "peek.css"], ".kasten-peek-side {"],
       [["features", "stack", "stack.css"], ".kasten-stack {"],
       [["features", "chat", "panels", "ai-panels.css"], ".kasten-ai-panels {"],
-      [["features", "chat", "dock.css"], '.kasten-chat-dock[data-form="side"] {'],
+      [["features", "chat", "dock.css"], '.kasten-chat-dock[data-chat="side"] {'],
     ] as const) {
       const text = css(...path);
       const from = text.indexOf(`\n${selector}`);

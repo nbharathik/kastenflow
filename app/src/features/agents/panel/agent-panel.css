@@ -6,6 +6,10 @@
   outline: none;
 }
 
+/* The last row can be scrolled clear of the round AI button. */
+.kasten-agent-panel .ui-side-body {
+  padding-bottom: 52px;
+}
 .kasten-agent-panel .kasten-mode-cards {
   padding: 0 0 var(--space-2);
 }

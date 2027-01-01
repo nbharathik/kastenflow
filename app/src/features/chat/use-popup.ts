@@ -1,8 +1,6 @@
-// The pop-up chat's frame: its corner and size, how it is dragged to another
-// corner, and how it grows out of the AI button and folds back into it. While
-// dragged it follows the pointer; let go, it glides to the nearest corner.
-// Opening and folding are one transition between two states, so either can
-// turn round half-way.
+// The mini chat's frame: its corner and size, and how it is dragged to another
+// corner. While dragged it follows the pointer; let go, it glides to the
+// nearest corner.
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -55,36 +53,12 @@ function useArea(el: RefObject<HTMLElement | null>, on: boolean): Area {
   return area;
 }
 
-export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, button }: { on: boolean; closing: boolean; button: boolean }): Popup {
+/** `button` says that the round button stands in the lower right corner, which it then leaves free. */
+export function usePopup(el: RefObject<HTMLElement | null>, { on, button }: { on: boolean; button: boolean }): Popup {
   const area = useArea(el, on);
   const [place, setPlace] = useState(readPlace);
   const canMove = area.width >= SHEET_BELOW;
   const size = useMemo(() => (canMove ? sizeIn(place, area, button) : { width: area.width, height: Math.min(place.height, limitsIn(area, "br", false).maxHeight) }), [place, area, button, canMove]);
-
-  /** Whether it was a column a moment ago: it is open already then, and does not grow out of the button. */
-  const column = useRef(false);
-  // Out of the button and back into it: `data-shown` is the open state, and the CSS goes between the two.
-  useLayoutEffect(() => {
-    const box = el.current;
-    if (!box || !on) {
-      column.current = Boolean(box) && !closing;
-      return;
-    }
-    // Before anything is measured, or the folded state would be drawn after all.
-    if (column.current && !closing) box.dataset.shown = "";
-    column.current = false;
-    const mark = document.querySelector<HTMLElement>(".kasten-ai-button")?.getBoundingClientRect();
-    const parent = box.parentElement?.getBoundingClientRect();
-    // Offsets are where it stands without its transform.
-    if (mark?.width && parent) box.style.transformOrigin = `${mark.left + mark.width / 2 - parent.left - box.offsetLeft}px ${mark.top + mark.height / 2 - parent.top - box.offsetTop}px`;
-    else box.style.transformOrigin = "";
-    if (closing) return;
-    // The folded state has to be drawn once before there is a way from it.
-    void box.offsetWidth;
-    box.dataset.shown = "";
-    // Out of sight it is folded again, so that the next opening starts there.
-    return () => void delete box.dataset.shown;
-  }, [el, on, closing]);
 
   const latest = useRef({ place, area });
   latest.current = { place, area };

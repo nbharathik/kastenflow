@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ChatDock } from "../features/chat/ChatDock";
+import { MiniChat } from "../features/chat/MiniChat";
 import { resetChat, scriptedChat } from "../features/chat/test-kit";
 import { RecentRow } from "../features/home/RecentRow";
 import { useBoards } from "../features/boards/store";
@@ -66,7 +66,7 @@ describe("a very long page title", () => {
 
   it("in a context chip is in the chip's tooltip and in its buttons' names", async () => {
     useWorkspace.getState().openPath(noteAt(useWorkspace.getState().notes, "library/long.md")!.path);
-    render(<ChatDock />);
+    render(<MiniChat />);
     const chips = await screen.findByRole("group", { name: "Context" });
     const chip = chips.querySelector<HTMLElement>(".kasten-chat-chip")!;
     expect(chip.getAttribute("title")).toBe(LONG);

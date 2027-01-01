@@ -18,24 +18,23 @@ import type { Thread } from "../thread";
 import { FoundHere, useFoundHere } from "./FoundHere";
 import { useChatLinks } from "./links";
 
-/** Takes the AI button out of the window, for who wants no AI, with a way back. */
+/** Takes the AI button out of the window, and the mini chat with it, for who wants no AI, with a way back. */
 function hideButton(): void {
   const { set } = usePanelPrefs.getState();
   set({ button: false });
-  useShell.getState().toggleChat(false);
   useWorkspace.getState().toast("The AI button is hidden", {
     label: "Undo",
     run: () => {
       set({ button: true });
-      useShell.getState().toggleChat(true);
+      useShell.getState().toggleMini(true);
       return true;
     },
   });
 }
 
 /** No AI to answer; `problem` when what is set up could not even be read. What is on this computer already is offered
- * first: one press, and the message box is ready. `framed` in the window's own chat, which its button opens. */
-export function NoProvider({ problem, thread, framed = false }: { problem: string | null; thread: string; framed?: boolean }) {
+ * first: one press, and the message box is ready. `mini` in the mini chat, which the AI button opens. */
+export function NoProvider({ problem, thread, mini = false }: { problem: string | null; thread: string; mini?: boolean }) {
   const button = usePanelPrefs((s) => s.button);
   const box = useRef<HTMLDivElement>(null);
   const chat = useRef<Element | null>(null);
@@ -57,9 +56,9 @@ export function NoProvider({ problem, thread, framed = false }: { problem: strin
         Set up AI
       </Button>
       <p className="kasten-chat-empty-note">Your notes stay in your folder. Only what a question needs goes to the AI you choose, and keys stay in the system keychain.</p>
-      {framed && button && (
+      {mini && button && (
         <button type="button" className="kasten-chat-empty-quiet" onClick={hideButton}>
-          Hide this button
+          Hide the AI button
         </button>
       )}
     </div>

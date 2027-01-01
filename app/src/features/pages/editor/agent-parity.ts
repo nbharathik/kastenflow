@@ -145,7 +145,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
   "Publish to the web…": "UI only: what others may see is the person's choice",
   "Published on the web…": "UI only: what others may see is the person's choice",
-  "Ask AI about this page": "UI only: opens the assistant panel",
+  "Ask AI about this page": "UI only: opens the chat",
+  "AI panel beside this page": "UI only: opens a panel beside the page; the assistant there uses the same tools",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
 

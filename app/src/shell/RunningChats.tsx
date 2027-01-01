@@ -1,4 +1,4 @@
-// The chats that work or paused, from the Chat button: each row is the chat's name, what it is doing and the document it is tied to.
+// The chats that work or paused, from their button at the top right: each row is the chat's name, what it is doing and the document it is tied to.
 // A click opens the document and the chat (a deck opens with its assistant in the dock). Loaded when the popover first opens.
 
 import "../features/pages/editor/styles/tokens.css";
@@ -6,13 +6,13 @@ import "../features/pages/page/popups.css";
 
 import { type RefObject, useMemo } from "react";
 
+import { openChat } from "../features/chat/frame";
 import { useChat } from "../features/chat/store";
 import { threadStatus, threadTitle } from "../features/chat/thread";
 import { STATUS_WORDS } from "../features/chat/unread";
 import { Popup } from "../features/pages/page/Popup";
 import { wantAssistant } from "../features/slides/deck-ui";
 import { deckTitle, useDecks } from "../features/slides/store";
-import { useShell } from "../lib/store";
 import { useWorkspace } from "../features/workspace/store";
 import { noteAt } from "../features/workspace/tree";
 import { Icon } from "../ui/Icon";
@@ -37,7 +37,7 @@ export function openRunning(row: RunningRow): void {
   }
   if (row.bound?.kind !== "deck") {
     useChat.getState().open(row.id);
-    useShell.getState().toggleChat(true);
+    openChat();
   }
   useRunningChats.getState().show(false);
 }
@@ -75,7 +75,7 @@ export default function RunningChats({ anchor }: { anchor: RefObject<HTMLElement
         <div className="px-2 pb-2 pt-1 text-13 text-muted">
           <p>No chat is working right now.</p>
           <button type="button" className="mt-2 rounded-md px-2 py-1 text-13 text-ink hover:bg-hover" onClick={() => {
-              useShell.getState().toggleChat(true);
+              openChat();
               useRunningChats.getState().show(false);
             }}>
             Open Chat

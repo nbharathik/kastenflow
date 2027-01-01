@@ -61,7 +61,7 @@ beforeEach(() => {
   useDiagramHost.setState({ modal: null, queue: [], seen: [], editing: [] });
   useDiagrams.setState({ list: [], loaded: false, templateFor: null });
   useWorkspace.setState({ toasts: [] });
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   drafts.clear();
   chat = scriptedChat();
   resetChat(chat);
@@ -117,7 +117,7 @@ describe("the header's AI tools", () => {
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(thread.context).toMatchObject([{ kind: "diagram", label: "Flow", ref: [path] }]);
     expect(drafts.get(thread.id)).toBe("Change this diagram: ");
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(chat.requests).toEqual([]);
   });
 
@@ -125,7 +125,7 @@ describe("the header's AI tools", () => {
     await setup(MISSING);
     render(<DiagramEditor path={path} />);
     fireEvent.click(await screen.findByRole("button", { name: "Check diagram" }));
-    await waitFor(() => expect(useShell.getState().chatOpen).toBe(true));
+    await waitFor(() => expect(useShell.getState().miniOpen).toBe(true));
     const thread = useChat.getState().threads[useChat.getState().active!]!;
     expect(useReadyActions.getState()[thread.id]?.words).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "check-diagram")!.instruction);
     expect(thread.context).toMatchObject([{ kind: "diagram", label: "Flow", ref: [path] }]);

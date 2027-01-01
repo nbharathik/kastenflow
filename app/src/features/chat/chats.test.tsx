@@ -15,8 +15,9 @@ import { askAboutPage } from "./ask-page";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
 import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
-// The shell loads the dock on first use; here it is loaded before the clock of a test runs.
-import "./ChatDock";
+// The shell loads the chats on first use; here they are loaded before the clock of a test runs.
+import "./MainChat";
+import "./MiniChat";
 import { chatButton, resetChat, scriptedChat } from "./test-kit";
 
 const SEED = {
@@ -32,10 +33,10 @@ const width = (px: number) => {
 
 function reset() {
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], stack: [], stackOpen: false });
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ chatOpen: false, miniOpen: false });
 }
 
-/** The dock's width as its style says it. */
+/** The main chat's width as its style says it. */
 function px(dock: HTMLElement): string {
   return dock.style.getPropertyValue("--chat-dock-width") || /--chat-dock-width:\s*([\d.]+px)/.exec(dock.getAttribute("style") ?? "")?.[1] || "";
 }
@@ -60,11 +61,18 @@ async function openTwoPages() {
   await act(async () => useWorkspace.getState().openPath("library/notes.md", "split"));
 }
 
-async function openDock() {
+async function openMini() {
   await act(async () => fireEvent.click(await screen.findByRole("button", { name: chatButton }, { timeout: 20_000 })));
-  const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
+  const dock = await screen.findByRole("complementary", { name: "Mini chat" }, { timeout: 20_000 });
   const context = await within(dock).findByRole("group", { name: "Context" });
   return { dock, context };
+}
+
+async function openMain() {
+  await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Main chat" })));
+  const dock = await screen.findByRole("complementary", { name: "Main chat" }, { timeout: 20_000 });
+  await within(dock).findByRole("group", { name: "Context" });
+  return dock;
 }
 
 /** Puts the pane showing `path` in focus, as clicking in it does. */
@@ -76,7 +84,7 @@ async function focusPage(path: string) {
 
 const chips = (context: HTMLElement) => [...context.querySelectorAll(".kasten-chat-chip-label")].map((c) => c.textContent);
 
-describe("the chat dock's page", () => {
+describe("a chat's page", () => {
   it("knows the page in the focused pane's active tab, not a peek or the side stack", async () => {
     await openTwoPages();
     expect(activePath()).toBe("library/notes.md");
@@ -95,7 +103,7 @@ describe("the chat dock's page", () => {
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => useWorkspace.getState().openPath("library/plan.md"));
     await act(async () => useWorkspace.getState().openPath("library/notes.md", "split"));
-    const { dock, context } = await openDock();
+    const { dock, context } = await openMini();
     await expect.poll(() => chips(context)).toEqual(["Notes"]);
     const box = within(dock).getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "How does this fit?" } });
@@ -103,14 +111,14 @@ describe("the chat dock's page", () => {
     // Only the page, and not the follow marker: that stays in the window.
     expect(chat.requests[0]!.context).toEqual([{ kind: "note", label: "Notes", ref: ["library/notes.md"] }]);
     await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Fold the chat" })));
-    expect(screen.queryByRole("complementary", { name: "Chat dock" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mini chat" })).toBeNull());
   });
 });
 
 describe("following the active page", () => {
   it("swaps the page chip when the page in front changes, and keeps pinned and added chips", async () => {
     await openTwoPages();
-    const { context } = await openDock();
+    const { context } = await openMini();
     await expect.poll(() => chips(context)).toEqual(["Notes"]);
 
     await focusPage("library/plan.md");
@@ -135,7 +143,7 @@ describe("following the active page", () => {
 
   it("stays on the page it names once Follow the page in front is off, and follows again when turned on", async () => {
     await openTwoPages();
-    const { dock, context } = await openDock();
+    const { dock, context } = await openMini();
     await expect.poll(() => chips(context)).toEqual(["Notes"]);
     // The choice is at the foot of the "+" menu, not among the chips.
     const follow = () => within(dock).getByRole("menuitemcheckbox", { name: "Follow the page in front" });
@@ -152,7 +160,7 @@ describe("following the active page", () => {
 
   it("leaves a removed page chip out until the page in front changes", async () => {
     await openTwoPages();
-    const { context } = await openDock();
+    const { context } = await openMini();
     await expect.poll(() => chips(context)).toEqual(["Notes"]);
     await act(async () => fireEvent.click(within(context).getByRole("button", { name: "Remove Notes" })));
     expect(chips(context)).toEqual([]);
@@ -166,7 +174,7 @@ describe("following the active page", () => {
 
   it("lists the pages of an 'open pages' chip so what will be sent is in view", async () => {
     await openTwoPages();
-    const { context } = await openDock();
+    const { context } = await openMini();
     fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Every open page/ }));
     await expect.poll(() => chips(context)).toContain("2 open pages");
@@ -182,19 +190,17 @@ describe("following the active page", () => {
   });
 });
 
-describe("the width of the chat at the side", () => {
-  beforeEach(() => usePanelPrefs.getState().set({ form: "side" }));
-
+describe("the main chat's width", () => {
   it("is set from the keyboard, in steps, within 320 and 720, and remembered", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
+    const dock = await openMain();
     const handle = within(dock).getByRole("separator", { name: "Resize the chat" });
     expect(handle.getAttribute("aria-valuenow")).toBe("420");
     expect(handle.getAttribute("aria-valuemin")).toBe("320");
     expect(handle.getAttribute("aria-valuemax")).toBe("720");
     expect(px(dock)).toBe("420px");
 
-    // The handle is on the dock's left edge: the left arrow widens it.
+    // The handle is on the left edge: the left arrow widens it.
     await act(async () => fireEvent.keyDown(handle, { key: "ArrowLeft" }));
     expect(handle.getAttribute("aria-valuenow")).toBe("436");
     await act(async () => fireEvent.keyDown(handle, { key: "ArrowLeft", shiftKey: true }));
@@ -213,73 +219,76 @@ describe("the width of the chat at the side", () => {
     expect(localStorage.getItem(WIDTH_KEY)).toBe("420");
   });
 
-  it("is the same after the dock is closed and opened, and after a restart", async () => {
+  it("is the same after it is closed and opened, and after a restart", async () => {
     await openTwoPages();
-    let { dock } = await openDock();
+    let dock = await openMain();
     await act(async () => fireEvent.keyDown(within(dock).getByRole("separator", { name: "Resize the chat" }), { key: "ArrowLeft", shiftKey: true }));
     expect(px(dock)).toBe("484px");
-    await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Fold the chat" })));
-    ({ dock } = await openDock());
+    await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Close the chat" })));
+    dock = await openMain();
     expect(px(dock)).toBe("484px");
     cleanup();
     reset();
     // A new window reads it from storage.
     await openTwoPages();
-    ({ dock } = await openDock());
+    dock = await openMain();
     expect(px(dock)).toBe("484px");
   });
 
   it("never passes what the window leaves the panes", async () => {
     width(1100);
     await openTwoPages();
-    const { dock } = await openDock();
+    const dock = await openMain();
     const handle = within(dock).getByRole("separator", { name: "Resize the chat" });
     expect(handle.getAttribute("aria-valuemax")).toBe("620");
     await act(async () => fireEvent.keyDown(handle, { key: "End" }));
     expect(handle.getAttribute("aria-valuenow")).toBe("620");
-    expect(dock.dataset.form).toBe("side");
+    expect(dock.dataset.over).toBeUndefined();
+  });
+
+  it("has the whole of it over the page where the window has no room for a column, and Esc puts the chat away", async () => {
+    width(960);
+    await openTwoPages();
+    const dock = await openMain();
+    expect(dock.dataset.over).toBeDefined();
+    expect(px(dock)).toBe("420px");
+    // A native web view is told what is covered, not that all is.
+    expect(Object.values(useOcclusion.getState().holds)).not.toContain("all");
+    // Nothing of it is under the round button, which would stand on its Send.
+    expect(screen.queryByRole("button", { name: chatButton })).toBeNull();
+    await act(async () => width(1400));
+    expect(dock.dataset.over).toBeUndefined();
+    expect(screen.getByRole("button", { name: chatButton })).toBeTruthy();
+    // At the side it stays open, whatever Esc is pressed for in it.
+    const box = within(dock).getByRole("textbox", { name: "Message" });
+    await act(async () => fireEvent.keyDown(box, { key: "Escape" }));
+    expect(useShell.getState().chatOpen).toBe(true);
+    await act(async () => width(960));
+    await act(async () => fireEvent.keyDown(box, { key: "Escape" }));
+    expect(useShell.getState().chatOpen).toBe(false);
   });
 });
 
-describe("the pop-up", () => {
+describe("the mini chat", () => {
   it("stands over the page, folds and comes back with the same chat and the words half written", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
-    expect(dock.dataset.form).toBe("popup");
+    const { dock } = await openMini();
     expect(dock.dataset.corner).toBe("br");
     // A native web view is told what is covered, not that all is.
     expect(Object.values(useOcclusion.getState().holds)).not.toContain("all");
     const id = useChat.getState().active;
     fireEvent.change(within(dock).getByRole("textbox", { name: "Message" }), { target: { value: "half a" } });
     await act(async () => fireEvent.keyDown(within(dock).getByRole("textbox", { name: "Message" }), { key: "Escape" }));
-    expect(useShell.getState().chatOpen).toBe(false);
-    expect(screen.queryByRole("complementary", { name: "Chat dock" })).toBeNull();
-    const again = await openDock();
+    expect(useShell.getState().miniOpen).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mini chat" })).toBeNull());
+    const again = await openMini();
     expect(useChat.getState().active).toBe(id);
     expect((within(again.dock).getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("half a");
   });
 
-  it("becomes the column at the side and the pop-up again, with everything in it", async () => {
-    await openTwoPages();
-    const { dock } = await openDock();
-    const box = within(dock).getByRole("textbox", { name: "Message" });
-    fireEvent.change(box, { target: { value: "half a" } });
-    const side = within(dock).getByRole("button", { name: "Open at the side" });
-    side.focus();
-    await act(async () => fireEvent.click(side));
-    expect(dock.dataset.form).toBe("side");
-    // The keyboard is on the way back.
-    expect(document.activeElement).toBe(within(dock).getByRole("button", { name: "Open as a pop-up" }));
-    // The very same box: nothing was drawn anew.
-    expect(within(dock).getByRole("textbox", { name: "Message" })).toBe(box);
-    await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Open as a pop-up" })));
-    expect(dock.dataset.form).toBe("popup");
-    expect((box as HTMLTextAreaElement).value).toBe("half a");
-  });
-
   it("keeps the keyboard when a page is asked about while the chat is open", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
+    const { dock } = await openMini();
     const before = within(dock).getByRole("textbox", { name: "Message" });
     const note = useWorkspace.getState().notes.find((n) => n.path === "library/plan.md")!;
     await act(async () => askAboutPage(note));
@@ -290,7 +299,7 @@ describe("the pop-up", () => {
 
   it("puts the cursor in the box of a new chat", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
+    const { dock } = await openMini();
     const id = useChat.getState().active!;
     await act(async () => void (await useChat.getState().send(id, "First")));
     const button = within(dock).getByRole("button", { name: "New chat" });
@@ -302,7 +311,7 @@ describe("the pop-up", () => {
 
   it("is in the box of a chat opened from the list under the chat's name", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
+    const { dock } = await openMini();
     const first = useChat.getState().active!;
     await act(async () => void (await useChat.getState().send(first, "The first one")));
     act(() => void useChat.getState().start({ open: true }));
@@ -317,16 +326,16 @@ describe("the pop-up", () => {
 
   it("stays open when it comes back after a page's AI panel was opened", async () => {
     await openTwoPages();
-    await openDock();
-    act(() => useShell.getState().toggleChat(false));
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat dock" })).toBeNull());
+    await openMini();
+    act(() => useShell.getState().toggleMini(false));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Mini chat" })).toBeNull());
     act(() => void openAiPanel({ path: "library/plan.md" }));
-    act(() => useShell.getState().toggleChat(true));
-    await screen.findByRole("complementary", { name: "Chat dock" });
-    expect(useShell.getState().chatOpen).toBe(true);
+    act(() => useShell.getState().toggleMini(true));
+    await screen.findByRole("complementary", { name: "Mini chat" });
+    expect(useShell.getState().miniOpen).toBe(true);
     // One opened while the chat is there still has the room.
     act(() => void openAiPanel({ path: "library/notes.md" }));
-    expect(useShell.getState().chatOpen).toBe(false);
+    expect(useShell.getState().miniOpen).toBe(false);
     act(() => usePanels.getState().clear());
   });
 
@@ -343,26 +352,21 @@ describe("the pop-up", () => {
     await openTwoPages();
     resetChat(scriptedChat([]));
     await act(async () => chatShortcut());
-    const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
+    const dock = await screen.findByRole("complementary", { name: "Mini chat" }, { timeout: 20_000 });
     const setUp = await within(dock).findByRole("button", { name: "Set up AI" });
     await waitFor(() => expect(document.activeElement).toBe(setUp));
   });
 
-  it("is what the chat is in a window too narrow for a column, and the pages stay", async () => {
-    usePanelPrefs.getState().set({ form: "side" });
-    width(960);
+  it("is gone with its button when the button is turned off, and the chat's key opens the main chat", async () => {
     await openTwoPages();
-    const { dock } = await openDock();
-    expect(dock.dataset.form).toBe("popup");
-    expect(within(dock).queryByRole("button", { name: "Open at the side" })).toBeNull();
-    await act(async () => width(1400));
-    expect(dock.dataset.form).toBe("side");
-  });
-
-  it("is gone with its button when the button is turned off, and the chat is at the top right", async () => {
-    usePanelPrefs.getState().set({ button: false });
-    await openTwoPages();
-    expect(await screen.findByRole("button", { name: "Chat" })).toBeTruthy();
+    await openMini();
+    await act(async () => usePanelPrefs.getState().set({ button: false }));
     expect(screen.queryByRole("button", { name: chatButton })).toBeNull();
+    expect(useShell.getState().miniOpen).toBe(false);
+    await act(async () => chatShortcut());
+    const main = await screen.findByRole("complementary", { name: "Main chat" }, { timeout: 20_000 });
+    // There is no mini chat to go on in.
+    fireEvent.click(within(main).getByRole("button", { name: "Chat options" }));
+    expect(screen.queryByRole("menuitem", { name: "Open as the mini chat" })).toBeNull();
   });
 });

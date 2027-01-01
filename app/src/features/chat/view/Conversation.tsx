@@ -1,4 +1,4 @@
-// One thread, as the Chat view and the window's chat dock show it: a
+// One thread, as the Chat view and the window's two chats show it: a
 // header with its actions, the messages, and the message box.
 
 import "../../pages/editor/styles/tokens.css";
@@ -50,7 +50,7 @@ interface Props {
   /** The page "This page" adds. */
   page: NoteMeta | null;
   autoFocus?: boolean;
-  /** The window's chat, over the page or at its side: its header changes its size and folds it. */
+  /** One of the window's two chats: its header also takes it elsewhere and folds it. */
   frame?: ChatFrameActions;
 }
 
@@ -58,7 +58,8 @@ export function Conversation({ id, variant, page, autoFocus = false, frame }: Pr
   const thread = useChat((s) => s.threads[id]);
   const providers = useChat((s) => s.providers);
   const problem = useChat((s) => s.providersError);
-  const failed = useChat((s) => (s.failedOpen && !s.threads[s.failedOpen] ? s.failedOpen : null));
+  // Said where it was asked for: in the chat in front.
+  const failed = useChat((s) => (s.failedOpen && s.active === id && !s.threads[s.failedOpen] ? s.failedOpen : null));
   const links = useMemo(() => linksFor(variant), [variant]);
   const composer = useRef<ComposerHandle>(null);
   const section = useRef<HTMLElement>(null);
@@ -78,7 +79,7 @@ export function Conversation({ id, variant, page, autoFocus = false, frame }: Pr
           <AdoptFailed id={failed} />
         ) : (
           <>
-            <MessageList thread={thread} empty={none ? <NoProvider problem={problem} thread={id} framed={Boolean(frame)} /> : <Welcome thread={thread} onPick={(text, send) => (send ? composer.current?.send(text) : composer.current?.fill(text))} />} />
+            <MessageList thread={thread} empty={none ? <NoProvider problem={problem} thread={id} mini={frame?.form === "popup"} /> : <Welcome thread={thread} onPick={(text, send) => (send ? composer.current?.send(text) : composer.current?.fill(text))} />} />
             <div className="kasten-chat-foot">
               <WaitingNotice thread={thread} />
               <NotKept id={thread.id} />

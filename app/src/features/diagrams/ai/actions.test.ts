@@ -29,7 +29,7 @@ beforeEach(() => {
   localStorage.clear();
   chat = scriptedChat();
   resetChat(chat);
-  useShell.setState({ chatOpen: false });
+  useShell.setState({ miniOpen: false });
   drafts.clear();
   useDecks.setState({ list: [] });
 });
@@ -39,7 +39,7 @@ describe("Check, Explain and Tidy", () => {
     expect(await explainWithAi(FLOW)).toBe(true);
     expect(chat.requests).toHaveLength(1);
     expect(chat.requests[0]).toMatchObject({ text: action("explain-diagram").instruction, context: [DIAGRAM_CHIP] });
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     // About that diagram and nothing else: it does not take up the page in front.
     expect(opened().follow).toBe(false);
     expect(opened().context.map((c) => c.origin)).toEqual(["added"]);
@@ -50,7 +50,7 @@ describe("Check, Explain and Tidy", () => {
     ["tidy-diagram", tidyWithAi],
   ] as const)("%s, which may change the diagram, opens a chat about it and waits", async (slug, run) => {
     expect(await run(FLOW)).toBe(true);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(chat.requests).toEqual([]);
     expect(waiting()).toMatchObject({ title: action(slug).title, words: action(slug).instruction });
     expect(opened().context).toMatchObject([DIAGRAM_CHIP]);
@@ -67,7 +67,7 @@ describe("Draw with AI", () => {
   it("opens a chat about the diagram with the start of a sentence ready, and sends nothing", () => {
     const id = drawWithAi(FLOW);
     expect(chat.requests).toEqual([]);
-    expect(useShell.getState().chatOpen).toBe(true);
+    expect(useShell.getState().miniOpen).toBe(true);
     expect(drafts.get(id)).toBe("Change this diagram: ");
     expect(useChat.getState().active).toBe(id);
     expect(useChat.getState().threads[id]!.context).toMatchObject([DIAGRAM_CHIP]);
